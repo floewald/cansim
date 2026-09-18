@@ -30,8 +30,7 @@ are implemented and reviewed.
 - [Automation and AI exploration](docs/plans/automation-and-ai-exploration.md)
 - [Discovery findings](docs/discovery/workflow-findings.md)
 - [Vector interoperability](docs/compatibility/vector-interoperability.md)
-- [ESP32 bench](docs/hardware/esp32-bench.md)
-- [Hardware inventory](docs/hardware/inventory.md)
+- [HIL bench](hil/README.md)
 
 ## Planned local workflow
 

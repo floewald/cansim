@@ -24,6 +24,12 @@
 # Rendered documentation is reproducible from Markdown and is not source.
 /docs/generated/
 
+# HIL build output and local test captures
+/hil/firmware/.pio/
+/hil/firmware/build/
+/hil/host/target/
+/hil/artifacts/
+
 # OS and editor files
 .DS_Store
 .idea/

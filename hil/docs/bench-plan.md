@@ -1,22 +1,22 @@
-# ESP32 CAN bench
+# ESP32 Classic-CAN bench plan
 
 The ESP32 rig is an opt-in hardware-in-the-loop (HIL) lane. It verifies that a
 physical CAN bus and the serial transport behave as the virtual model predicts;
 it is not a dependency for ordinary development.
 
-The current inventory and remaining verification checks live in
-[inventory.md](inventory.md).
+Read [hardware-inventory.md](hardware-inventory.md) before wiring.
 
 ## Initial topology
 
-- Two ESP32 boards, each using its CAN/TWAI controller and an external CAN
-  transceiver.
+- Two ESP32 boards, each using its built-in TWAI controller and an external
+  SN65HVD230 CAN transceiver.
 - `CANH` connected to `CANH`, `CANL` to `CANL`, and a shared ground.
 - One 120-ohm terminator at each physical end of this short two-node bus.
-- One board is a USB-connected gateway; the other is an ECU simulator.
+- One board eventually acts as a USB-connected gateway; the other as a simple
+  simulated ECU.
 
-The exact board, transceiver model, pinout, power arrangement, and bit rate
-must be recorded before firmware work begins.
+The exact GPIO assignment, module pins, power arrangement, and nominal bitrate
+must be recorded in the fixture/firmware documentation before firmware work.
 
 ## First HIL scenario
 
@@ -24,10 +24,13 @@ must be recorded before firmware work begins.
 2. ECU sends a periodic heartbeat and status frame.
 3. Desktop receives, timestamps, records, filters, and DBC-decodes them.
 4. Desktop sends a command through the gateway.
-5. ECU responds deterministically; the captured trace matches the documented
-   expected sequence.
+5. ECU responds deterministically; the test checks causal order/content and
+   documented timing tolerances—not exact host timestamps.
 6. Disconnect/reconnect and malformed serial-frame behavior are visible and
    safely handled.
 
+## Safety
+
 Hardware transmission is disabled unless an operator explicitly selects and
-arms the connected adapter/session.
+arms the connected adapter/session. This bench is low-voltage and self-contained
+only; it is never a vehicle connection setup.
