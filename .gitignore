@@ -1,0 +1,27 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Node / Tauri
+/node_modules/
+**/node_modules/
+/dist/
+**/dist/
+
+# Test, coverage, and tooling output
+/coverage/
+/playwright-report/
+/test-results/
+/.cache/
+
+# Local configuration and hardware captures
+.env
+.env.*
+!.env.example
+/local/
+/recordings/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/

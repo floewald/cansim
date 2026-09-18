@@ -1,0 +1,31 @@
+# Cansim
+
+Cansim is a simulator-first, automation-friendly CAN workbench. It is intended
+to make CAN traffic observable, reproducible, and testable—from a virtual
+network, through an ESP32 learning bench, and eventually with professional CAN
+interfaces.
+
+## Status
+
+The project is in foundation planning. There is deliberately no application
+scaffold yet: scope, safety, architecture, and the development harness come
+first.
+
+The tool must not be used to transmit traffic on a vehicle or safety-relevant
+network until the relevant safety controls, hardware support, and validation
+are implemented and reviewed.
+
+## Read first
+
+- [Product vision and scope](docs/product/vision-and-scope.md)
+- [Architecture](docs/architecture/overview.md)
+- [Engineering harness](docs/engineering/harness.md)
+- [Vector interoperability](docs/compatibility/vector-interoperability.md)
+- [ESP32 bench](docs/hardware/esp32-bench.md)
+
+## Planned local workflow
+
+Once the Rust/Tauri scaffold exists, a single set of repo commands will be the
+canonical local and CI interface: formatting, linting, core tests, UI tests,
+coverage, and an explicitly opt-in hardware lane. The intended command surface
+is documented in the [engineering harness](docs/engineering/harness.md).

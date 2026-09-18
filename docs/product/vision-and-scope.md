@@ -1,0 +1,42 @@
+# Product vision and scope
+
+## Vision
+
+Build a CAN workbench that is enjoyable for learning and credible for daily
+engineering work: a clear trace, trustworthy recording and replay, flexible
+simulation, and automation that does not require CAPL expertise.
+
+The product is simulator-first. A fully virtual CAN network is a first-class
+environment for exploration, tests, demos, and AI-assisted automation. The
+ESP32 bench then verifies the same behavior on a physical bus.
+
+## Initial product wedge
+
+- Connect to a virtual CAN bus and show a live trace.
+- Send single and cyclic frames.
+- Record and replay traffic with faithful timestamps.
+- Import a DBC and decode messages and signals.
+- Run simple simulated ECUs with a deterministic virtual clock.
+- Expose the engine through a local structured automation API.
+
+## Direction, not an early promise
+
+Longer term, Cansim may grow into a CANoe-inspired desktop workbench for CAN,
+CAN FD, diagnostics, testing, signal panels, and real interfaces. Its design
+should make that possible without pretending to clone every CANoe feature.
+
+## Explicit non-goals for the first releases
+
+- Faithful execution of CAPL.
+- Opening or reproducing arbitrary CANoe `.cfg` projects.
+- Production-vehicle or safety-critical operation.
+- A hardware bench required for normal development or test runs.
+- Broad protocol support before classic CAN behavior is trustworthy.
+
+## Success measures
+
+- A new user can learn CAN through the virtual example network without wiring.
+- A known trace produces the same decoded output every run.
+- The ESP32 bench validates a documented end-to-end scenario.
+- A user can move common interchange artifacts between Cansim and Vector where
+  format support is explicitly promised.
