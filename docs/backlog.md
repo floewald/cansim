@@ -18,7 +18,7 @@ GitHub issue with the same acceptance checks.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| F1 | ADR: CAN frame/event contract. | D1, D4 | Classic/FD scope, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. |
+| F1 | ADR: CAN frame/event contract. | D1, D4 | Classic/FD scope, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. The capability boundary is selected; the vocabulary remains to be specified. |
 | F2 | ADR: time, simulation, and replay. | F1 | Virtual clock, tie-breaks, causality, seeds, replay modes, and virtual-versus-hardware time semantics are defined. |
 | F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
@@ -30,7 +30,7 @@ GitHub issue with the same acceptance checks.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| T1 | Deterministic virtual network. | F1, F2 | A two-ECU fixture proves exact event order, periodic traffic, command/response, and controlled faults without wall-clock waits. |
+| T1 | Deterministic virtual network. | F1, F2 | Classic-CAN and CAN-FD fixtures prove exact event order, periodic traffic, command/response, and controlled faults without wall-clock waits. |
 | T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
 | T4 | Desktop trace-rendering probe. | T1, D3 | Bounded/paged trace updates remain useful at representative load while recording stays independent; this validates or revisits Tauri. |
@@ -40,7 +40,7 @@ GitHub issue with the same acceptance checks.
 
 | ID | Outcome | Depends on |
 | --- | --- | --- |
-| M1 | Virtual session: trace, one-off/cyclic transmit, ID/direction filter. | T1, T4 |
+| M1 | Virtual Classic-CAN and CAN-FD session: trace, one-off/cyclic transmit, ID/direction filter. | T1, T4 |
 | M2 | Recording/replay with explicit recorder health and failures. | T2, M1 |
 | M3 | DBC workspace views with clear unsupported-feature diagnostics. | T3, M1 |
 | M4 | Versioned declarative network/ECU definitions. | F4, T1 |
@@ -52,7 +52,7 @@ GitHub issue with the same acceptance checks.
 | --- | --- | --- |
 | H1 | ESP32 bench specification and gateway protocol. | F1, F5, D4 |
 | H2 | Opt-in ESP32 HIL: heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1–M3 |
-| L1 | Active CAN FD support with suitable adapter and conformance fixtures. | F1, MVP |
+| L1 | Physical CAN FD adapter and HIL validation. | M1, a suitable FD-capable interface/bench |
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
 | L3 | Declarative panels, Python extensions, and diagnostics/UDS. | M4, M5 |
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |

@@ -13,6 +13,7 @@ ESP32 bench then verifies the same behavior on a physical bus.
 ## Initial product wedge
 
 - Connect to a virtual CAN bus and show a live trace.
+- Support Classic CAN and CAN FD in the virtual workbench.
 - Send single and cyclic frames.
 - Record and replay traffic with faithful timestamps.
 - Import a DBC and decode messages and signals.

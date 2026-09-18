@@ -62,7 +62,7 @@ Collect, without placing confidential company material in this repository:
 - platform and interface expectations; and
 - ESP32/transceiver/controller specifications.
 
-## Step 1 — V1 CAN capability boundary (open)
+## Step 1 — V1 CAN capability boundary (decided)
 
 **Bounded question:** What must Cansim's first canonical model represent, and
 what must the first implementation actively send/receive? This does not yet
@@ -74,27 +74,23 @@ choose a UI framework, file format, script language, or hardware adapter.
 | B. FD-aware model; Classic CAN active first | ESP32 rig remains simple while domain types, recordings, and capabilities can represent FD; future adapters can reject unsupported modes clearly. | More up-front design and test cases; risks modelling features not used soon. | Keeps a clean route to CAN FD without promising it in v1. |
 | C. Active Classic CAN and CAN FD from the first release | Earlier usefulness with modern real networks and FD logs. | Needs FD-capable adapters/test hardware and larger performance/compatibility scope; cannot be proved by a Classic-only ESP32 rig. | Delays the first end-to-end learning tool. |
 
-**Provisional lean:** B, *only if* the extra model remains small and the
-evidence pass suggests CAN FD is plausible in the intended work environment.
-Otherwise A is the honest smaller start. C needs concrete FD hardware and use
-cases, not aspiration alone.
+**Decision:** Cansim will represent and actively support both Classic CAN and
+CAN FD in its initial virtual workbench. Its core, simulator, trace, recording,
+replay, and capability model must not treat FD as an afterthought.
+
+The current ESP32 bench remains Classic CAN only. No claim of physically
+validated CAN FD is made until suitable hardware exists. Virtual CAN FD is a
+first-class software validation target; later physical CAN FD testing is a
+separate hardware/HIL milestone.
 
 **Validation before implementation:** examples in the contract must show
-Classic standard and extended frames, and—if B or C is selected—FD frames and
-an explicit `unsupported capability` result from a Classic-only adapter.
+Classic standard and extended frames, CAN FD frames, and an explicit
+`unsupported capability` result from a Classic-only adapter.
 
-**Revisit triggers:** a real FD artifact/interface requirement, a confirmed
-Classic-only target for the foreseeable future, or ESP32/controller constraints
-that affect even passive FD handling.
+**Revisit triggers:** a real FD artifact/interface requirement that exposes a
+missing model feature, or a hardware limitation that changes what a future
+physical FD adapter can guarantee.
 
-**Questions to settle step 1:**
-
-1. Is CAN FD already common or expected in the work environment?
-2. Is first value a learning tool for the ESP32 Classic-CAN bench, or must it
-   soon inspect real FD recordings/networks?
-3. Do we want to support only one bus in the first virtual fixture, or make
-   multi-bus/session topology part of the initial model?
-4. Are standard and extended identifiers both important to your learning/work
-   use cases?
-
-We do not advance to Step 2 until the Step 1 boundary is explicitly chosen.
+Step 1 is now closed. Step 2 will define the exact canonical vocabulary; it is
+where we will decide the details of IDs, data/remote/status/error events,
+directions, timestamps, and adapter lifecycle.
