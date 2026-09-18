@@ -27,6 +27,8 @@ are implemented and reviewed.
 - [Prioritized backlog](docs/backlog.md)
 - [Decision walkthrough](docs/plans/decision-walkthrough.md)
 - [Architecture decision exploration](docs/plans/architecture-decision-exploration.md)
+- [Automation and AI exploration](docs/plans/automation-and-ai-exploration.md)
+- [Discovery findings](docs/discovery/workflow-findings.md)
 - [Vector interoperability](docs/compatibility/vector-interoperability.md)
 - [ESP32 bench](docs/hardware/esp32-bench.md)
 

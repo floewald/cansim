@@ -5,6 +5,11 @@ This is the product backlog while the project is small. It is intentionally
 underlying architecture. When an item is selected, turn it into a small plan or
 GitHub issue with the same acceptance checks.
 
+Current evidence is tracked separately in
+[discovery findings](discovery/workflow-findings.md). Items remain open until
+we have enough non-confidential examples and workflow knowledge to make the
+corresponding decision.
+
 ## Discovery — do now
 
 | ID | Outcome | Done when |
@@ -14,6 +19,7 @@ GitHub issue with the same acceptance checks.
 | D3 | Define a representative workload. | We record expected capture duration, bus count, approximate rate, file size, target operating systems, and what makes a trace UI feel better than Vector for our use. |
 | D4 | Inventory the ESP32 bench. | Exact boards, CAN controllers, transceivers, pinout, power, termination parts, and possible CAN FD support are recorded. |
 | D5 | Discover LIN use and hardware. | We know whether LIN is needed for tracing, rest-bus simulation, diagnostics, or testing; identify LDF use, master/schedule-table requirements, and the colleague's actual Vector interface/piggies. |
+| D6 | Classify CAPL and AI/privacy needs. | We know which CAPL responsibilities are panels, simple simulation, complex behavior, diagnostics, tests, or analysis; establish whether Python is allowed and which model/data-sharing constraints apply. |
 
 ## Foundation — decide before core code
 
@@ -24,7 +30,7 @@ GitHub issue with the same acceptance checks.
 | F2 | ADR: time, simulation, and replay. | F1 | Virtual clock, tie-breaks, causality, seeds, replay modes, and virtual-versus-hardware time semantics are defined. |
 | F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
-| F5 | ADR: automation and physical-bus safety. | F1 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, and script boundaries are defined. |
+| F5 | ADR: automation, privacy, and physical-bus safety. | F1, D6 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, script boundaries, workspace trust, and data-sharing rules are defined. |
 | F6 | Toolchain and CI contract. | D3 | Supported OSs, pinned versions, canonical commands, required gates, artifacts, and flaky-HIL policy are defined. |
 | F7 | DBC and ASC compatibility profiles. | D1, F1 | Supported semantics, import/export failure behavior, round-trip meaning, and licensed fixture rules are published. |
 
@@ -56,7 +62,11 @@ GitHub issue with the same acceptance checks.
 | H2 | Opt-in ESP32 HIL: heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1–M3 |
 | L1 | Physical CAN FD adapter and HIL validation. | M1, a suitable FD-capable interface/bench |
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
-| L3 | Declarative panels, Python extensions, and diagnostics/UDS. | M4, M5 |
+| L3a | Declarative panels and declarative ECU/scenario rules. | M4, M5 |
+| L3b | Python SDK and deterministic scripting tracer bullet. | F5, M5 |
+| L3c | MCP adapter and AI-generated artifact review/preview workflow. | F5, M5 |
+| L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
+| L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 
