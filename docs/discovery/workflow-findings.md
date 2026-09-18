@@ -9,6 +9,7 @@ not a place for company databases, traces, credentials, or proprietary details.
 | A K-Matrix is central to the work flow and relates to/produces ARXML and other network data. | Confirmed at a high level | Interoperability must begin with real artifact/workflow discovery, not only DBC. | Exact source format, ownership, generation path, and an approved anonymized sample or schema. |
 | CAPL is frequently used. | Confirmed | Cansim needs a credible alternative for panels, simulations, tests, and message manipulation. | Classify concrete CAPL responsibilities and identify what must remain custom. |
 | A colleague uses Vector hardware with CAN/LIN piggies. | Probable | LIN remains a first-class discovery candidate and physical interfaces must advertise capabilities. | Exact interface/piggy models and actual LIN usage. |
+| Two ESP32-class boards and two SN65HVD230 transceiver modules are available. | Confirmed from supplied purchase descriptions; exact board markings still pending | Enables a two-node Classic-CAN HIL bench. It does not provide physical CAN FD. | Photograph/read the module markings and verify module termination/pin labels before wiring. |
 
 ## Safe next request for colleagues
 

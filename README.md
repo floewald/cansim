@@ -31,6 +31,7 @@ are implemented and reviewed.
 - [Discovery findings](docs/discovery/workflow-findings.md)
 - [Vector interoperability](docs/compatibility/vector-interoperability.md)
 - [ESP32 bench](docs/hardware/esp32-bench.md)
+- [Hardware inventory](docs/hardware/inventory.md)
 
 ## Planned local workflow
 

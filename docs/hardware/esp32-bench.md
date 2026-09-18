@@ -4,6 +4,9 @@ The ESP32 rig is an opt-in hardware-in-the-loop (HIL) lane. It verifies that a
 physical CAN bus and the serial transport behave as the virtual model predicts;
 it is not a dependency for ordinary development.
 
+The current inventory and remaining verification checks live in
+[inventory.md](inventory.md).
+
 ## Initial topology
 
 - Two ESP32 boards, each using its CAN/TWAI controller and an external CAN
