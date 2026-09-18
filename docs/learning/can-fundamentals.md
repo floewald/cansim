@@ -1,0 +1,81 @@
+# CAN fundamentals primer
+
+This is a practical map for discussing Cansim. It is not a protocol
+specification and does not decide what the first release supports.
+
+## One bus, several frame formats
+
+At the data-link layer, people commonly mean one of these when they say “CAN”:
+
+| Name | Payload per data frame | Identifier forms | What it means for Cansim |
+| --- | ---: | --- | --- |
+| Classic CAN / CAN CC | 0–8 bytes | 11-bit standard or 29-bit extended | The starting point for the ESP32 bench. |
+| CAN FD | 0–64 bytes | 11-bit standard or 29-bit extended | More payload and a faster data phase; common future requirement. |
+| CAN XL | 1–2048 bytes | 11-bit priority plus separate addressing information | A distinct future/backbone concern, not an early target. |
+
+The 11-bit and 29-bit variants are not separate buses. They are two identifier
+formats. Lower numeric identifiers win arbitration when nodes try to transmit at
+the same time, which is one reason the identifier is central to CAN design.
+
+Classic CAN also has a legacy **remote frame**: a node requests another node to
+send data. CAN FD does not support remote frames. At the wire level, CAN also
+has error and overload frames. Applications generally do not create those;
+adapters may report them as status/error events when their hardware exposes
+them.
+
+CAN FD keeps the same arbitration idea as Classic CAN, but permits up to 64 data
+bytes and may use a faster rate for its data phase. A legacy Classic-CAN-only
+node cannot simply share a bus carrying CAN FD traffic: it treats an FD frame as
+an error. A CAN FD-capable controller can, however, operate with Classic CAN
+frames. This is why adapter and network capability must be explicit.
+
+CAN XL is newer and designed for much larger payloads and higher throughput. It
+should influence our long-term vocabulary, but supporting it would need separate
+hardware, transport, capture, and UI work.
+
+## Things often called “types of CAN” that are actually different layers
+
+- **CANopen, J1939, ISO-TP, UDS, and OBD** are higher-layer protocols carried
+  over CAN frames. They are not replacements for Classic CAN or CAN FD.
+- **DBC, ARXML, FIBEX, and LDF** describe a network or signals; they are files,
+  not bus protocols.
+- **High-speed CAN, low-speed/fault-tolerant CAN, SIC, and transceivers** are
+  physical-layer/hardware concerns.
+- **CAN FD Light** is a constrained special-purpose variant. It is not a
+  general-v1 requirement unless a real target calls for it.
+
+## Why an event contract exists
+
+The engine will receive more than “an ID plus eight bytes.” It may receive a
+frame, a bus-state change, an adapter disconnect, a recording gap, or a gateway
+error. A **CAN frame/event contract** is simply the documented vocabulary shared
+by the simulator, recorder, UI, and hardware adapters. It answers questions
+such as:
+
+- Was this a Classic, FD, or eventually XL frame?
+- Is the identifier standard or extended?
+- Did the frame arrive from the bus, originate locally, or echo after sending?
+- Where did its timestamp come from, and how precise is it?
+- What happened if an adapter dropped frames or went bus-off?
+
+Without this vocabulary, two transports can look compatible while silently
+disagreeing about time, direction, or failures. It is a design contract, not a
+promise to implement every frame format immediately.
+
+## Options we will discuss before choosing
+
+| Option | Benefit | Cost/risk |
+| --- | --- | --- |
+| Classic-only model and implementation | Smallest first tracer bullet | Later FD support changes core data and recording assumptions. |
+| FD-aware model, Classic-only first implementation | Preserves a migration path while the ESP32 bench stays simple | Slightly more up-front model design. |
+| Active Classic and FD support in the first release | Useful sooner for workplace files/hardware | Needs FD-capable test hardware and a larger validation scope. |
+
+No option is selected yet. The next decision discussion should use the actual
+ESP32/controller and transceiver capabilities, plus representative work files
+and interfaces.
+
+## Further reading
+
+- [CiA: CAN data-link layer generations](https://www.can-cia.org/can-knowledge/can-data-link-layer-generations)
+- [CiA: CAN FD basic idea](https://www.can-cia.org/can-knowledge/can-fd-the-basic-idea)
+- [CiA: CAN XL overview](https://www.can-cia.org/can-knowledge/can-xl)

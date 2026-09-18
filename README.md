@@ -20,6 +20,8 @@ are implemented and reviewed.
 - [Product vision and scope](docs/product/vision-and-scope.md)
 - [Architecture](docs/architecture/overview.md)
 - [Engineering harness](docs/engineering/harness.md)
+- [CAN fundamentals primer](docs/learning/can-fundamentals.md)
+- [Open fundamental decisions](docs/plans/open-fundamental-decisions.md)
 - [Vector interoperability](docs/compatibility/vector-interoperability.md)
 - [ESP32 bench](docs/hardware/esp32-bench.md)
 

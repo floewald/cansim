@@ -21,6 +21,9 @@
 /local/
 /recordings/
 
+# Rendered documentation is reproducible from Markdown and is not source.
+/docs/generated/
+
 # OS and editor files
 .DS_Store
 .idea/
