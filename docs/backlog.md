@@ -1,0 +1,62 @@
+# Cansim backlog
+
+This is the product backlog while the project is small. It is intentionally
+**decision-gated**: no item below implies that we have already chosen the
+underlying architecture. When an item is selected, turn it into a small plan or
+GitHub issue with the same acceptance checks.
+
+## Discovery — do now
+
+| ID | Outcome | Done when |
+| --- | --- | --- |
+| D1 | Inventory real workflows and non-confidential artifacts. | We know which DBC/ARXML/ASC/BLF samples, bus types, tools, panels, CAPL uses, diagnostics, and CAN FD use cases are must-have, later, or out of scope. |
+| D2 | Study the open-source landscape. | BusMaster, SavvyCAN, can-utils, cantools, and Wireshark CAN support are compared for workflow ideas, architecture lessons, test fixtures, and licences; no code is reused without a licence decision. |
+| D3 | Define a representative workload. | We record expected capture duration, bus count, approximate rate, file size, target operating systems, and what makes a trace UI feel better than Vector for our use. |
+| D4 | Inventory the ESP32 bench. | Exact boards, CAN controllers, transceivers, pinout, power, termination parts, and possible CAN FD support are recorded. |
+
+## Foundation — decide before core code
+
+| ID | Outcome | Depends on | Done when |
+| --- | --- | --- | --- |
+| F1 | ADR: CAN frame/event contract. | D1, D4 | Classic/FD scope, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. |
+| F2 | ADR: time, simulation, and replay. | F1 | Virtual clock, tie-breaks, causality, seeds, replay modes, and virtual-versus-hardware time semantics are defined. |
+| F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
+| F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
+| F5 | ADR: automation and physical-bus safety. | F1 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, and script boundaries are defined. |
+| F6 | Toolchain and CI contract. | D3 | Supported OSs, pinned versions, canonical commands, required gates, artifacts, and flaky-HIL policy are defined. |
+| F7 | DBC and ASC compatibility profiles. | D1, F1 | Supported semantics, import/export failure behavior, round-trip meaning, and licensed fixture rules are published. |
+
+## Tracer bullets — prove the risky assumptions
+
+| ID | Outcome | Depends on | Done when |
+| --- | --- | --- | --- |
+| T1 | Deterministic virtual network. | F1, F2 | A two-ECU fixture proves exact event order, periodic traffic, command/response, and controlled faults without wall-clock waits. |
+| T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
+| T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
+| T4 | Desktop trace-rendering probe. | T1, D3 | Bounded/paged trace updates remain useful at representative load while recording stays independent; this validates or revisits Tauri. |
+| T5 | Local automation API probe. | T1, F5 | A structured external client can safely inspect and control a virtual session with audited capabilities. |
+
+## MVP — virtual workbench
+
+| ID | Outcome | Depends on |
+| --- | --- | --- |
+| M1 | Virtual session: trace, one-off/cyclic transmit, ID/direction filter. | T1, T4 |
+| M2 | Recording/replay with explicit recorder health and failures. | T2, M1 |
+| M3 | DBC workspace views with clear unsupported-feature diagnostics. | T3, M1 |
+| M4 | Versioned declarative network/ECU definitions. | F4, T1 |
+| M5 | Versioned automation API for the virtual MVP workflows. | T5, M1–M4 |
+
+## Hardware and later expansion
+
+| ID | Outcome | Depends on |
+| --- | --- | --- |
+| H1 | ESP32 bench specification and gateway protocol. | F1, F5, D4 |
+| H2 | Opt-in ESP32 HIL: heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1–M3 |
+| L1 | Active CAN FD support with suitable adapter and conformance fixtures. | F1, MVP |
+| L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
+| L3 | Declarative panels, Python extensions, and diagnostics/UDS. | M4, M5 |
+| L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
+
+The proposed immediate sequence is **D1–D4**, then discussion and ADRs
+**F1–F5**. F6 and F7 finish the foundation alongside those decisions. No code
+work is scheduled before that foundation is approved.

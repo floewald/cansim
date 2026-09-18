@@ -22,6 +22,8 @@ are implemented and reviewed.
 - [Engineering harness](docs/engineering/harness.md)
 - [CAN fundamentals primer](docs/learning/can-fundamentals.md)
 - [Open fundamental decisions](docs/plans/open-fundamental-decisions.md)
+- [Prioritized backlog](docs/backlog.md)
+- [Architecture decision exploration](docs/plans/architecture-decision-exploration.md)
 - [Vector interoperability](docs/compatibility/vector-interoperability.md)
 - [ESP32 bench](docs/hardware/esp32-bench.md)
 
