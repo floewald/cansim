@@ -23,6 +23,7 @@ are implemented and reviewed.
 - [CAN fundamentals primer](docs/learning/can-fundamentals.md)
 - [Open fundamental decisions](docs/plans/open-fundamental-decisions.md)
 - [Prioritized backlog](docs/backlog.md)
+- [Decision walkthrough](docs/plans/decision-walkthrough.md)
 - [Architecture decision exploration](docs/plans/architecture-decision-exploration.md)
 - [Vector interoperability](docs/compatibility/vector-interoperability.md)
 - [ESP32 bench](docs/hardware/esp32-bench.md)
