@@ -13,12 +13,14 @@ GitHub issue with the same acceptance checks.
 | D2 | Study the open-source landscape. | BusMaster, SavvyCAN, can-utils, cantools, and Wireshark CAN support are compared for workflow ideas, architecture lessons, test fixtures, and licences; no code is reused without a licence decision. |
 | D3 | Define a representative workload. | We record expected capture duration, bus count, approximate rate, file size, target operating systems, and what makes a trace UI feel better than Vector for our use. |
 | D4 | Inventory the ESP32 bench. | Exact boards, CAN controllers, transceivers, pinout, power, termination parts, and possible CAN FD support are recorded. |
+| D5 | Discover LIN use and hardware. | We know whether LIN is needed for tracing, rest-bus simulation, diagnostics, or testing; identify LDF use, master/schedule-table requirements, and the colleague's actual Vector interface/piggies. |
 
 ## Foundation — decide before core code
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| F1 | ADR: CAN frame/event contract. | D1, D4 | Classic/FD scope, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. The capability boundary is selected; the vocabulary remains to be specified. |
+| F0 | ADR: protocol-family boundary. | D1, D5 | Shared session/recording/clock concerns are separated from CAN and LIN protocol semantics. We avoid a misleading generic `Frame` type. |
+| F1 | ADR: CAN frame/event contract. | F0, D4 | Classic/FD scope, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. The capability boundary is selected; the vocabulary remains to be specified. |
 | F2 | ADR: time, simulation, and replay. | F1 | Virtual clock, tie-breaks, causality, seeds, replay modes, and virtual-versus-hardware time semantics are defined. |
 | F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
@@ -56,7 +58,8 @@ GitHub issue with the same acceptance checks.
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
 | L3 | Declarative panels, Python extensions, and diagnostics/UDS. | M4, M5 |
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
+| L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 
-The proposed immediate sequence is **D1–D4**, then discussion and ADRs
-**F1–F5**. F6 and F7 finish the foundation alongside those decisions. No code
+The proposed immediate sequence is **D1–D5**, then discussion and ADRs
+**F0–F5**. F6 and F7 finish the foundation alongside those decisions. No code
 work is scheduled before that foundation is approved.

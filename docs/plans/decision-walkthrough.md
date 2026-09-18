@@ -25,7 +25,8 @@ permanent architecture constraint.
 | --- | --- | --- |
 | 0 | Evidence pass: real workflows/artifacts, expected workload, target OSs, ESP32 inventory. | Prevents decisions based on guesses. This is discovery, not an ADR. |
 | 1 | V1 CAN capability boundary. | Establishes what the model must represent: Classic CAN only, FD-aware, or active CAN FD; multi-bus scope; explicit exclusions. |
-| 2 | Canonical frame and event vocabulary. | Defines what simulator, recorder, UI, and adapters can exchange. Depends on step 1. |
+| 1b | Protocol-family boundary: CAN and potential LIN. | Keeps shared concerns separate from incompatible bus semantics before defining CAN events. |
+| 2 | Canonical CAN frame and event vocabulary. | Defines what simulator, recorder, UI, and adapters exchange for CAN. Depends on steps 1 and 1b. |
 | 3 | Time, scheduling, and replay semantics. | A timestamp means nothing until clock and ordering rules are chosen. |
 | 4 | Recording truth and performance envelope. | Defines reliable capture before UI or file-format promises. |
 | 5 | Workspace and simulation ownership. | Chooses Cansim configuration, schema/versioning, fixtures, and imported-artifact boundaries. |
@@ -91,6 +92,19 @@ Classic standard and extended frames, CAN FD frames, and an explicit
 missing model feature, or a hardware limitation that changes what a future
 physical FD adapter can guarantee.
 
-Step 1 is now closed. Step 2 will define the exact canonical vocabulary; it is
-where we will decide the details of IDs, data/remote/status/error events,
-directions, timestamps, and adapter lifecycle.
+Step 1 is now closed. Before opening Step 2's exact CAN vocabulary, Step 1b
+will establish the CAN/LIN protocol boundary. Step 2 then decides CAN IDs,
+data/remote/status/error events, directions, timestamps, and adapter lifecycle.
+
+## Step 1b — protocol-family boundary (open, discovery first)
+
+LIN is now a candidate requirement. It should not be represented as an unusual
+kind of CAN frame: LIN is master-scheduled and has a header/response exchange,
+whereas CAN uses multi-master arbitration. The decision is not whether to build
+LIN immediately; it is how to avoid making future LIN support require an
+unprincipled rewrite.
+
+We will first collect D5 evidence. The likely direction to evaluate is a small
+shared session/clock/recording envelope with protocol-specific CAN and LIN
+models underneath it. We must not create a vague universal `Frame` abstraction
+until concrete CAN and LIN requirements prove which fields are genuinely shared.

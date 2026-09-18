@@ -22,6 +22,7 @@ are implemented and reviewed.
 - [Engineering harness](docs/engineering/harness.md)
 - [CAN fundamentals primer](docs/learning/can-fundamentals.md)
 - [Simulation and HIL primer](docs/learning/simulation-and-hil.md)
+- [LIN fundamentals primer](docs/learning/lin-fundamentals.md)
 - [Open fundamental decisions](docs/plans/open-fundamental-decisions.md)
 - [Prioritized backlog](docs/backlog.md)
 - [Decision walkthrough](docs/plans/decision-walkthrough.md)
