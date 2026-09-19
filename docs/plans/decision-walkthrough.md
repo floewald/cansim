@@ -94,19 +94,18 @@ Classic standard and extended frames, CAN FD frames, and an explicit
 missing model feature, or a hardware limitation that changes what a future
 physical FD adapter can guarantee.
 
-Step 1 is now closed. Before opening Step 2's exact CAN vocabulary, Step 1b
-will establish the CAN/LIN protocol boundary. Step 2 then decides CAN IDs,
-data/remote/status/error events, directions, timestamps, and adapter lifecycle.
+Step 1 is now closed. Step 1b has established the CAN/LIN protocol boundary.
+Step 2 now decides CAN IDs, data/remote/status/error events, directions,
+timestamps, and adapter lifecycle.
 
-## Step 1b — protocol-family boundary (open, discovery first)
+## Step 1b — protocol-family boundary (decided)
 
-LIN is now a candidate requirement. It should not be represented as an unusual
-kind of CAN frame: LIN is master-scheduled and has a header/response exchange,
-whereas CAN uses multi-master arbitration. The decision is not whether to build
-LIN immediately; it is how to avoid making future LIN support require an
-unprincipled rewrite.
+[ADR 0003](../adr/0003-protocol-family-boundary.md) records a narrow shared
+session/clock/recording/audit coordination layer with separate CAN and future
+LIN models and ports. It explicitly rejects a universal `Frame`, generic send
+API, LIN placeholder implementation, or early protocol-plugin framework.
 
-We will first collect D5 evidence. The likely direction to evaluate is a small
-shared session/clock/recording envelope with protocol-specific CAN and LIN
-models underneath it. We must not create a vague universal `Frame` abstraction
-until concrete CAN and LIN requirements prove which fields are genuinely shared.
+LIN remains a discovery candidate rather than an implementation commitment.
+D5 is still required before a LIN simulator, LDF profile, adapter, or HIL lane
+is proposed. The decision only prevents today’s CAN core from baking in a
+misleading CAN-shaped future-LIN model.

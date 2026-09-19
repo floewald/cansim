@@ -5,11 +5,17 @@ below need an explicit discussion and a short decision record before the first
 core tracer bullet. The point is to reduce expensive corrections later—not to
 turn planning into an attempt to predict every future feature.
 
+## Resolved foundation
+
+- **Protocol-family boundary:** [ADR 0003](../adr/0003-protocol-family-boundary.md)
+  separates shared session/recording/clock coordination from typed CAN and
+  future LIN semantics. It does not commit Cansim to implementing LIN yet.
+
 ## Must resolve before the first core tracer bullet
 
-1. **Frame/event vocabulary.** Decide the v1 model for Classic CAN, whether it
-   is FD-aware from day one, identifier forms, data/remote/error events,
-   direction/TX echo, timestamp representation, and adapter lifecycle.
+1. **CAN frame/event vocabulary.** Within ADR 0003's boundary, decide the v1
+   model for Classic CAN and CAN FD: identifier forms, data/remote/error
+   events, direction/TX echo, timestamp representation, and adapter lifecycle.
 2. **Time and replay.** Define clock origins, virtual-clock behavior, ordering
    for equal timestamps, causality, replay modes, seed policy, and the
    difference between exact virtual time and real hardware time.

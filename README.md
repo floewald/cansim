@@ -19,6 +19,7 @@ are implemented and reviewed.
 
 - [Product vision and scope](docs/product/vision-and-scope.md)
 - [Architecture](docs/architecture/overview.md)
+- [Protocol-family boundary (ADR)](docs/adr/0003-protocol-family-boundary.md)
 - [Engineering harness](docs/engineering/harness.md)
 - [CAN fundamentals primer](docs/learning/can-fundamentals.md)
 - [Simulation and HIL primer](docs/learning/simulation-and-hil.md)

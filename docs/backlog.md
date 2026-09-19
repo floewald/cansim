@@ -25,8 +25,8 @@ corresponding decision.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| F0 | ADR: protocol-family boundary. | D1, D5 | Shared session/recording/clock concerns are separated from CAN and LIN protocol semantics. We avoid a misleading generic `Frame` type. |
-| F1 | ADR: CAN frame/event contract. | F0, D4 | Classic/FD scope, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. The capability boundary is selected; the vocabulary remains to be specified. |
+| F0 | [ADR 0003: protocol-family boundary](adr/0003-protocol-family-boundary.md). | D1/D5 inform later protocol acceptance profiles. | Shared session/recording/clock concerns are separated from CAN and LIN protocol semantics. We avoid a misleading generic `Frame` type. |
+| F1 | ADR: CAN frame/event contract. | F0, D4 | Classic/FD semantics, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. The CAN capability boundary is selected; the vocabulary remains to be specified. |
 | F2 | ADR: time, simulation, and replay. | F1 | Virtual clock, tie-breaks, causality, seeds, replay modes, and virtual-versus-hardware time semantics are defined. |
 | F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
@@ -70,6 +70,7 @@ corresponding decision.
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 
-The proposed immediate sequence is **D1–D5**, then discussion and ADRs
-**F0–F5**. F6 and F7 finish the foundation alongside those decisions. No code
-work is scheduled before that foundation is approved.
+The proposed immediate sequence is ongoing **D1–D5** discovery alongside
+discussion and ADRs **F1–F5**. F0 is decided; F6 and F7 finish the foundation
+alongside those decisions. No code work is scheduled before that foundation is
+approved.

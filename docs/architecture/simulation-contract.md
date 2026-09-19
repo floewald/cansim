@@ -9,8 +9,9 @@ The virtual network is a product transport, not a test double.
   faults.
 - A deterministic virtual clock that tests can advance without waiting for wall
   time.
-- The same frame transport contract used by ESP32 serial and future hardware
-  adapters.
+- The same **CAN** transport contract used by ESP32 serial and future CAN
+  hardware adapters. A future LIN simulation will have its own LIN transport
+  contract while sharing only session/clock/recording coordination.
 - Reusable network fixtures for tests, demos, UI development, and automation.
 
 ## Rules

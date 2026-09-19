@@ -32,6 +32,24 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
 The eventual Rust engine is independent of Tauri and React. Tauri is the
 provisional desktop shell, not an architectural dependency of the core.
 
+## Protocol-family boundary
+
+The domain has a small shared coordination layer for session lifecycle, virtual
+clock ownership, event provenance, recording/audit integration, and passive
+subscriptions. Protocol modules own their own semantics and adapter ports:
+
+```text
+shared session / clock / recording / audit coordination
+             ├── CAN module: Classic CAN, CAN FD, CAN adapters
+             └── future LIN module: LIN schedules, responses, LIN adapters
+```
+
+The shared layer does not define a universal frame, generic send API, or
+protocol-neutral physical-transmit permission. It can carry a typed event's
+operational metadata; CAN and future LIN retain their own frame/event models.
+The UI may derive common trace rows for display without replacing canonical
+typed data. See [ADR 0003](../adr/0003-protocol-family-boundary.md).
+
 ## Early guardrails
 
 - Keep transports replaceable at coarse boundaries; do not create an interface

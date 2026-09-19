@@ -21,11 +21,12 @@ that determines when headers are sent. [Vector's LIN header overview](https://ce
 
 ## Why it changes Cansim's architecture
 
-Cansim can share useful cross-protocol concepts—session, timestamp, recorder,
-trace query, selected physical interface, and safety/audit policy. But CAN and
-LIN need separate protocol models and simulators. In particular, a LIN
-simulation needs a master/schedule-table concept; it cannot be implemented by
-reusing CAN arbitration logic.
+Cansim can share useful cross-protocol concepts—session, timestamp provenance,
+recorder, trace query, selected physical interface, and safety/audit policy.
+But CAN and LIN need separate protocol models and simulators. In particular, a
+LIN simulation needs a master/schedule-table concept; it cannot be implemented
+by reusing CAN arbitration logic. This is the architectural rule recorded in
+[ADR 0003](../adr/0003-protocol-family-boundary.md).
 
 ## The Vector hardware terms you heard
 
