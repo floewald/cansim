@@ -65,12 +65,17 @@ and transmit/observation semantics belongs in the canonical event contract.
 
 - Initial position is `0` ticks, at the minimum endpoint.
 - At 100% commanded speed, the motor moves `100` ticks per virtual second.
+- Internally, position uses integer centi-ticks (`0…100000`), so a 1% command
+  advances exactly one centi-tick per 10 ms scheduler tick. Published
+  `position_ticks` is the floored integer-tick value; no floating-point math is
+  used.
 - The motor updates on fixed 10 ms virtual scheduler ticks; `MotorStatusFd`
   publishes every 100 ms.
-- An enabled non-zero direction moves position by `direction × speed × delta`.
-- Position is clamped to `[0, 1000]`. Reaching an endpoint sets the matching
-  end-stop flag and stops motion; reversing releases that endpoint on the next
-  update.
+- An enabled non-zero direction moves position by `direction × speed_percent`
+  centi-ticks per scheduler tick.
+- Position is clamped to `[0, 100000]` centi-ticks. Reaching an endpoint sets
+  the matching end-stop flag and stops motion; reversing releases that endpoint
+  on the next update.
 - Disabling or sending `stop` stops motion without changing position.
 - Equal-time events use the canonical scheduler ordering to be established in
   the time/replay contract. No test relies on wall-clock sleeps.

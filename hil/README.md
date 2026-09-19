@@ -15,8 +15,8 @@ hil/
 ```
 
 Start with [the hardware inventory](docs/hardware-inventory.md), then read the
-[bench plan](docs/bench-plan.md). Vendor PDFs and their source/version manifest
-are in [docs/vendor](docs/vendor/README.md).
+[bench plan](docs/bench-plan.md) and the [first firmware/gateway plan](docs/first-firmware-and-gateway-plan.md).
+Vendor PDFs and their source/version manifest are in [docs/vendor](docs/vendor/README.md).
 
 ## Scope
 

@@ -5,6 +5,8 @@ physical CAN bus and the serial transport behave as the virtual model predicts;
 it is not a dependency for ordinary development.
 
 Read [hardware-inventory.md](hardware-inventory.md) before wiring.
+The first board roles and desktop/gateway boundary are defined in
+[first-firmware-and-gateway-plan.md](first-firmware-and-gateway-plan.md).
 
 ## Initial topology
 
@@ -22,7 +24,9 @@ must be recorded in the fixture/firmware documentation before firmware work.
 
 1. Gateway and ECU agree on a configured nominal bitrate.
 2. ECU sends a periodic heartbeat and status frame.
-3. Desktop receives, timestamps, records, filters, and DBC-decodes them.
+3. Desktop receives, timestamps, records, filters, and validates the raw
+   fixture bytes/logical fields; DBC decoding is a later compatibility-lane
+   extension.
 4. Desktop sends a command through the gateway.
 5. ECU responds deterministically; the test checks causal order/content and
    documented timing tolerances—not exact host timestamps.

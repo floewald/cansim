@@ -58,7 +58,7 @@ corresponding decision.
 
 | ID | Outcome | Depends on |
 | --- | --- | --- |
-| H1 | ESP32 bench specification and gateway protocol. | F1, F5, D4 |
+| H1 | ESP32 bench specification and gateway protocol; proposed two-board roles are in the [HIL firmware/gateway plan](../hil/docs/first-firmware-and-gateway-plan.md). | F1, F5, D4; wire/event and safety contracts remain prerequisites. |
 | H2 | Opt-in ESP32 HIL: heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1–M3 |
 | L1 | Physical CAN FD adapter and HIL validation. | M1, a suitable FD-capable interface/bench |
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
