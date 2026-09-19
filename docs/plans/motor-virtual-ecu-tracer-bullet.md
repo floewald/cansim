@@ -38,8 +38,9 @@ Virtual controller ── MotorCommand ──> virtual motor ECU
   persistent file recording, Python, a Cansim DSL, AI, and a desktop panel.
 - Real motor physics: voltage, current, inertia, PID, thermal behavior, and
   mechanical load are deliberately out of scope.
-- A generic multi-protocol frame abstraction. This fixture uses the CAN module;
-  the separate CAN/LIN boundary remains an open architecture decision.
+- A generic multi-protocol frame abstraction. This fixture uses the CAN module
+  under the separate protocol-family boundary in
+  [ADR 0003](../adr/0003-protocol-family-boundary.md).
 
 ## Logical motor contract
 
