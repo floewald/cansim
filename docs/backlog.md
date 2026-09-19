@@ -38,7 +38,7 @@ corresponding decision.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| T1 | Deterministic virtual network. | F1, F2 | Classic-CAN and CAN-FD fixtures prove exact event order, periodic traffic, command/response, and controlled faults without wall-clock waits. |
+| T1 | Deterministic virtual motor network. | F1, F2 | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and controlled faults without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
 | T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
 | T4 | Desktop trace-rendering probe. | T1, D3 | Bounded/paged trace updates remain useful at representative load while recording stays independent; this validates or revisits Tauri. |

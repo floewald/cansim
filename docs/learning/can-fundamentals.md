@@ -62,17 +62,19 @@ Without this vocabulary, two transports can look compatible while silently
 disagreeing about time, direction, or failures. It is a design contract, not a
 promise to implement every frame format immediately.
 
-## Options we will discuss before choosing
+## The scope decision we made
 
 | Option | Benefit | Cost/risk |
 | --- | --- | --- |
 | Classic-only model and implementation | Smallest first tracer bullet | Later FD support changes core data and recording assumptions. |
 | FD-aware model, Classic-only first implementation | Preserves a migration path while the ESP32 bench stays simple | Slightly more up-front model design. |
-| Active Classic and FD support in the first release | Useful sooner for workplace files/hardware | Needs FD-capable test hardware and a larger validation scope. |
+| Active Classic and FD support in the initial virtual workbench | Useful for the confirmed CAN-FD work environment | Needs FD-capable adapters for later physical validation. |
 
-No option is selected yet. The next decision discussion should use the actual
-ESP32/controller and transceiver capabilities, plus representative work files
-and interfaces.
+Cansim selected the third option for its **virtual** workbench: the core,
+simulator, trace, recording, and replay support both Classic CAN and CAN FD.
+The available ESP32 bench remains Classic CAN only; physical CAN FD is
+explicitly unvalidated until suitable hardware is available. See
+[ADR 0002](../adr/0002-classic-can-and-can-fd-virtual-scope.md).
 
 ## Further reading
 

@@ -24,6 +24,7 @@ The virtual network is a product transport, not a test double.
   malformed payloads, bus-off/error states where the abstraction can represent
   them, and missing periodic traffic.
 
-The first simulation fixture will be small: two ECUs with a heartbeat, a
-status message, and a command/response path. It must be enough to exercise the
-trace, transmit, filter, recording, replay, and DBC views.
+The first simulation fixture is a virtual motor ECU: command input, periodic
+status, bounded mechanical position, and end stops. It must exercise trace,
+transmit, filtering, recording, replay, deterministic time, and the future
+panel boundary without depending on hardware, DBC parsing, or automation code.

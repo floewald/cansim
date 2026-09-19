@@ -1,0 +1,115 @@
+# Virtual motor ECU tracer bullet
+
+## Status
+
+Approved as the first implementation target, with the wire/event and
+virtual-time subcontracts still to be written before code. This plan is deliberately narrow:
+it proves the simulator core before a desktop UI, hardware adapter, DBC parser,
+CAPL replacement, Python, LIN, or production recording format exists.
+
+## Goal
+
+Model a motor moving between two mechanical endpoints on deterministic virtual
+time. A virtual controller sends commands; a virtual motor ECU publishes status.
+The fixture supplies a realistic, understandable first system for future trace,
+recording, replay, panels, and automation work.
+
+```text
+Virtual controller ── MotorCommand ──> virtual motor ECU
+                         <── MotorStatusFd ──
+                                      ↓
+                         deterministic virtual clock
+```
+
+## Scope
+
+### Included
+
+- A single virtual CAN session and a motor/controller fixture.
+- A Classic-CAN command and a CAN-FD status frame, so the fixture genuinely
+  exercises both formats.
+- Virtual time, periodic publishing, command handling, endpoint behavior,
+  in-memory capture/replay, and deterministic tests.
+- A small logical message definition owned by the fixture; no DBC parser yet.
+
+### Explicitly excluded
+
+- Physical ESP32 traffic, LIN, diagnostics, ARXML/DBC/LDF parsing, BLF/MF4,
+  persistent file recording, Python, a Cansim DSL, AI, and a desktop panel.
+- Real motor physics: voltage, current, inertia, PID, thermal behavior, and
+  mechanical load are deliberately out of scope.
+- A generic multi-protocol frame abstraction. This fixture uses the CAN module;
+  the separate CAN/LIN boundary remains an open architecture decision.
+
+## Logical motor contract
+
+This is a synthetic learning network, not a workplace message definition.
+
+| Message | Direction | Logical fields |
+| --- | --- | --- |
+| `MotorCommand` | controller → motor | Classic CAN: `enabled`, `direction` (`reverse`, `stop`, `forward`), `speed_percent` (0–100) |
+| `MotorStatusFd` | motor → controller | 16-byte CAN FD: `position_ticks` (0–1000), `moving`, `direction`, `speed_percent`, `at_min_end_stop`, `at_max_end_stop`, rolling counter, reserved bytes |
+
+Proposed fixture encoding, subject to the canonical CAN event contract:
+
+| Frame | Proposed ID / form | Layout |
+| --- | --- | --- |
+| `MotorCommand` | Standard ID `0x100`, Classic CAN, DLC 3 | byte 0: enabled (`0`/`1`); byte 1: direction (`0` stop, `1` forward, `2` reverse); byte 2: speed percent. |
+| `MotorStatusFd` | Standard ID `0x101`, CAN FD, 16-byte payload, no BRS in this first fixture | bytes 0–1: little-endian position; byte 2: status bits; byte 3: speed percent; byte 4: rolling counter; bytes 5–15: zero/reserved. |
+
+The fixture codec is intentionally local test data, not a replacement for a
+DBC/ARXML parser. The exact validation of IDs, DLC/payload length, FD flags,
+and transmit/observation semantics belongs in the canonical event contract.
+
+## Deterministic behavior
+
+- Initial position is `0` ticks, at the minimum endpoint.
+- At 100% commanded speed, the motor moves `100` ticks per virtual second.
+- The motor updates on fixed 10 ms virtual scheduler ticks; `MotorStatusFd`
+  publishes every 100 ms.
+- An enabled non-zero direction moves position by `direction × speed × delta`.
+- Position is clamped to `[0, 1000]`. Reaching an endpoint sets the matching
+  end-stop flag and stops motion; reversing releases that endpoint on the next
+  update.
+- Disabling or sending `stop` stops motion without changing position.
+- Equal-time events use the canonical scheduler ordering to be established in
+  the time/replay contract. No test relies on wall-clock sleeps.
+
+## Acceptance criteria
+
+1. From position `0`, an enabled forward 100% command followed by one virtual
+   second yields position `100` and periodic CAN-FD status events.
+2. Advancing beyond the maximum clamps exactly at `1000`, marks the maximum
+   endpoint, and emits no further position increase until reversed.
+3. Reversing from the maximum reaches exactly `0` and marks the minimum
+   endpoint.
+4. Repeating the same virtual command/time sequence yields identical ordered
+   event content and timestamps.
+5. The 16-byte CAN-FD status is represented, captured, and replayed without
+   changing Classic-CAN command behavior.
+6. The fixture and all tests run with no desktop UI, network access, wall-clock
+   delay, ESP32, or CAN hardware.
+7. Advancing directly to one virtual second produces the same motor state and
+   ordered events as equivalent incremental advances.
+8. Invalid command payloads and unsupported FD adapter capabilities fail
+   explicitly without mutating motor state.
+
+## Implementation sequence
+
+1. Write the precise CAN frame/event and virtual-time subcontracts needed by
+   this fixture, including explicit unresolved points.
+2. Scaffold the minimal Rust domain/test workspace and canonical commands.
+3. Write failing domain tests for criteria 1–8.
+4. Implement three separate pieces in the smallest vertical slices:
+   `MotorPlant` (pure position/end-stop mechanics), `MotorEcu` (fixture codec,
+   command/status behavior), and `VirtualCanBus` (transport/event delivery).
+5. Add in-memory capture/replay and prove criterion 4.
+6. Review actual boundaries and measurements before choosing a UI or extending
+   automation.
+
+## Revisit triggers
+
+- A real artifact reveals a required CAN/CAN-FD semantic absent from the model.
+- The first trace-rendering probe reveals missing event/query metadata.
+- A future motor model needs physical behavior beyond the deliberately simple
+  position/speed/end-stop model.

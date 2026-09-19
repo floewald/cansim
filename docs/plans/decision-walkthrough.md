@@ -48,9 +48,10 @@ runtime events: adapters / simulation → domain → recorder, application, UI
 
 Current known facts:
 
-- The learning bench has two ESP32 boards and CAN transceivers; exact models
-  are not yet recorded.
-- Work may involve ARXML; DBC/ASC/BLF/CAN FD/UDS/CAPL usage is not yet known.
+- The learning bench has two original-ESP32-class boards and SN65HVD230 CAN
+  transceivers; it is a Classic-CAN-only physical bench.
+- Work uses CAN FD, a K-Matrix/ARXML-related workflow, and frequent CAPL use.
+- LIN may also be used; its role and hardware details remain to be discovered.
 - The desired product starts simulator-first and may eventually complement or
   replace portions of a CANoe workflow.
 
@@ -58,7 +59,8 @@ Collect, without placing confidential company material in this repository:
 
 - a capability list for typical work sessions (trace, recording, decoding,
   diagnostics, simulation, panels, test automation);
-- a format/bus inventory (Classic CAN, CAN FD, DBC, ARXML, ASC, BLF, etc.);
+- a format/bus inventory (Classic CAN, CAN FD, LIN, DBC, ARXML, ASC, BLF,
+  LDF, etc.);
 - a workload profile (bus count, rough traffic volume, recording length);
 - platform and interface expectations; and
 - ESP32/transceiver/controller specifications.
