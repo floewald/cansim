@@ -26,7 +26,7 @@ permanent architecture constraint.
 | 0 | Evidence pass: real workflows/artifacts, expected workload, target OSs, ESP32 inventory. | Prevents decisions based on guesses. This is discovery, not an ADR. |
 | 1 | V1 CAN capability boundary. | Establishes what the model must represent: Classic CAN only, FD-aware, or active CAN FD; multi-bus scope; explicit exclusions. |
 | 1b | Protocol-family boundary: CAN and potential LIN. | Keeps shared concerns separate from incompatible bus semantics before defining CAN events. |
-| 2 | Canonical CAN frame and event vocabulary. | Defines what simulator, recorder, UI, and adapters exchange for CAN. Depends on steps 1 and 1b. |
+| 2 | Canonical CAN frame and event vocabulary. | F1a's tagged journal is decided; finish F1b's raw frame, observation, and adapter vocabulary for simulator, recorder, UI, and adapters. Depends on steps 1 and 1b. |
 | 3 | Time, scheduling, and replay semantics. | A timestamp means nothing until clock and ordering rules are chosen. |
 | 4 | Toolchain and local validation. | Pins a portable local development/test workflow before the scaffold; hosted CI is optional. |
 | 5 | Virtual motor core tracer bullet. | Implements only the deterministic CAN/FD motor core after steps 2–4; no recording, workspace format, automation, or hardware is implied. |

@@ -25,6 +25,11 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
   persistence.
 - The domain owns canonical frame/timestamp semantics, deterministic simulation,
   recording/replay, and decoding.
+- The domain's canonical history is a typed session journal: raw CAN frames are
+  immutable values; observations, transmit lifecycle, controller state, loss,
+  and audit facts remain distinct events. Decoded signals and UI rows are
+  projections, not replacements for raw evidence (see
+  [ADR 0004](../adr/0004-tagged-can-session-journal.md)).
 - The domain owns the contracts (ports); adapters depend on those contracts and
   translate external systems into them. In Rust crate dependencies this points
   inward: adapters must not cause the domain to import serial or vendor details.

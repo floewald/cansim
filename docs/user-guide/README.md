@@ -25,6 +25,11 @@ The initial learning flow will let a user:
 The [motor tracer-bullet plan](../plans/motor-virtual-ecu-tracer-bullet.md)
 defines what this first tutorial will and will not prove.
 
+Before the UI exists, see
+[from CAN frames to signal analysis](../learning/trace-and-signal-analysis.md)
+for the mental model behind trace rows, latest values, charts, simulation views,
+and panel feedback.
+
 ## Guide sections that will grow with delivered behavior
 
 - Virtual sessions, trace filtering, and deterministic replay.

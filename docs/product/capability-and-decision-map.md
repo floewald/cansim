@@ -26,9 +26,9 @@ must be honest about what each layer proves.
 
 | Capability | User value | Technical background | Status / decision point |
 | --- | --- | --- | --- |
-| Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | Virtual Classic CAN and CAN FD are decided. Exact CAN event contract is open (F1). |
+| Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | Virtual Classic CAN and CAN FD are decided. F1a selects a tagged typed journal; detailed F1b frame/observation vocabulary remains open. |
 | Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | First motor tracer bullet (T1). |
-| Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | Event shape is under discussion; truth/performance is F3. |
+| Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | F1a journal shape is decided; recording truth/performance remains F3. |
 | ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Motor first; declarative network definitions later (M4). |
 | Controlled virtual faults | Test missing, late, wrong, or offline behavior repeatably. | Faults target a named layer and create/suppress/newly derive events with provenance. | Planned after nominal simulation (M6). |
 | Panels and tests | Build a useful operator/test interface without CAPL expertise. | Declarative layouts and scenario rules should use the same engine contract as the UI. | Later (L3a); no CAPL clone. |
@@ -57,6 +57,9 @@ for the technical background and realistic fault examples.
   session/recording/clock coordination ([ADR 0003](../adr/0003-protocol-family-boundary.md)).
 - A completed/observed frame is immutable evidence. ECU/plant/fault state is
   mutable and generates new events; it never rewrites history.
+- The session journal keeps transmit intent, adapter outcomes, frame
+  observations, controller/lifecycle/loss facts, and audit facts distinct;
+  signals/charts are raw-linked derived views ([ADR 0004](../adr/0004-tagged-can-session-journal.md)).
 - No early CAPL clone, general plugin framework, embedded chat, or physical
   transmission by default.
 
@@ -64,7 +67,6 @@ for the technical background and realistic fault examples.
 
 | Decision | Viable choices | Why your choice matters |
 | --- | --- | --- |
-| CAN event shape (F1a) | One trace-shaped frame stream; separate trace/audit streams; one tagged journal with typed events. | Determines whether “requested,” “queued,” “sent,” and “observed” can be explained honestly. |
 | Frame semantics (F1b) | Data-only initially; data plus Classic remote frames; broad raw-wire model. | Determines compatibility and validation complexity. |
 | Simulation fidelity | Stop at controlled logical faults; add bus-aware load/arbitration; pursue wire/controller fidelity. | Controls effort, realism, and what the tool may truthfully claim. |
 | CAPL replacement path | Declarative rules only; then Python SDK; later a small constrained DSL. | Controls approachability versus expressiveness and safety. |

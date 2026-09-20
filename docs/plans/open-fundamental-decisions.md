@@ -15,10 +15,12 @@ feature.
 
 ## Must resolve before the first virtual core tracer bullet
 
-1. **CAN frame/event vocabulary.** Within ADR 0003's boundary, decide the v1
-   model for Classic CAN and CAN FD: identifier forms, data/remote/error
-   events, direction/TX echo, timestamp representation, and adapter lifecycle.
-   Start with the [first event-shape decision brief](can-event-contract-decision-brief.md).
+1. **Raw CAN frame and observation vocabulary (F1b).** F1a has selected the
+   [tagged session journal](../adr/0004-tagged-can-session-journal.md). Within
+   that boundary, decide the v1 model for Classic CAN and CAN FD: identifier
+   forms, data/remote/error events, capture/direction and TX-echo vocabulary,
+   event timestamp/provenance fields, and adapter lifecycle fields. F2 then
+   defines their clock and ordering semantics.
 2. **Time and replay.** Define clock origins, virtual-clock behavior, ordering
    for equal timestamps, causality, replay modes, seed policy, and the
    difference between exact virtual time and real hardware time.

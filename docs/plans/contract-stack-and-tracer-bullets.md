@@ -56,15 +56,17 @@ CanTransmitRequest
   = selected CAN endpoint + frame + correlation
 
 CanFrameObservation
-  = frame + capture point + timestamp provenance + source sequence
+  = frame + capture point + timestamp provenance + optional source/capture sequence
 
 CanAdapterEvent
   = TX accepted/result | controller state | lifecycle | capture loss
 ```
 
 The important distinction is that a requested send, a queued send, a confirmed
-result, and an observed frame are different facts. The open F1a choice is how
-to journal those facts; see the [CAN event-shape brief](can-event-contract-decision-brief.md).
+result, and an observed frame are different facts. F1a selected a tagged,
+typed journal for those facts in
+[ADR 0004](../adr/0004-tagged-can-session-journal.md); F1b/F2 still decide
+their exact fields and ordering.
 
 ### `motor-v1` fixture
 
@@ -144,7 +146,7 @@ work.
 
 | Topic | Choices worth discussing | Why it matters |
 | --- | --- | --- |
-| CAN event journal | One flat trace stream; separate streams; typed tagged journal. | Defines whether trace, TX result, and capture evidence remain honest. |
+| Raw frame/observation vocabulary (F1b) | Data-only initially; data plus Classic remote frames; broader raw-wire model. | Defines validation, capture/echo semantics, and what adapters may report. |
 | Virtual time | Simple deterministic scheduler; richer causal microsteps; later real-time pacing. | Determines repeatability and how simulated ECUs react at equal times. |
 | Motor fidelity | Ideal kinematic plant; optional detailed actuator profile; controller/MIL model. | Determines learning/control value versus parameters and numerical complexity. |
 | Fixture authoring | Compiled fixture first; later declarative definitions; later Python/DSL. | Determines ease of use without premature scripting/plugin complexity. |

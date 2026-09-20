@@ -26,7 +26,7 @@ corresponding decision.
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
 | F0 | [ADR 0003: protocol-family boundary](adr/0003-protocol-family-boundary.md). | D1/D5 inform later protocol acceptance profiles. | Shared session/recording/clock concerns are separated from CAN and LIN protocol semantics. We avoid a misleading generic `Frame` type. |
-| F1 | ADR: CAN frame/event contract. | F0, D4 | Classic/FD semantics, IDs, payloads, remote/status/error events, direction/TX echo, timestamps, and lifecycle are defined with examples and explicit unsupported cases. The CAN capability boundary is selected; the vocabulary remains to be specified. |
+| F1 | ADRs: CAN frame/event contract. | F0, D4 | F1a is decided by [ADR 0004](adr/0004-tagged-can-session-journal.md): a tagged session journal keeps raw frames, observations, transmit lifecycle, controller/loss, and audit facts distinct. F1b still defines Classic/FD fields, IDs, payloads, remote/status/error events, capture/TX echo, event timestamp/provenance fields, and lifecycle vocabulary with explicit unsupported cases. |
 | F2 | ADR: time, simulation, and replay. | F1 | Virtual clock, tie-breaks, causality, seeds, replay modes, and virtual-versus-hardware time semantics are defined. |
 | F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
@@ -41,7 +41,7 @@ corresponding decision.
 | T1 | Deterministic virtual motor network. | F1, F2, F6 | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and a clean extension seam for later controlled faults—without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
 | T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
-| T4 | Desktop trace-rendering probe. | T1, D3 | Bounded/paged trace updates remain useful at representative load while recording stays independent; this validates or revisits Tauri. |
+| T4 | Desktop trace-rendering probe. | T1, D3 | A bounded/paged raw trace, latest decoded-value monitor, and raw-linked signal chart remain useful at representative load; a slow renderer cannot change the virtual journal or simulation. This validates or revisits Tauri before durable-recording claims. |
 | T5 | Local automation API probe. | T1, F5 | A structured external client can safely inspect and control a virtual session with audited capabilities. |
 
 ## MVP — virtual workbench
@@ -72,6 +72,7 @@ corresponding decision.
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |
 | L3f | Optional CAN arbitration/load/timing model with documented assumptions and a concrete latency/load use case. | M6, D3 |
 | L3g | Optional actuator-plant fidelity profile (for example, brushed-DC commutation/ripple when motor type and a concrete control/learning use case justify it). | Stable `motor-v1`, parameter/reference data, and a selected sampling/filtering model |
+| L3h | Optional offline ML analysis/plant-identification lane: anomaly detection, trace clustering, or parameter fitting over immutable recordings, with outputs linked to recording ranges, model/version/configuration, and evaluation evidence; no direct physical control. PyTorch is a possible implementation, not a dependency. | M2, D6, explicit data/privacy/evaluation criteria |
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 

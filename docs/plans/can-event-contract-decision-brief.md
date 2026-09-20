@@ -2,15 +2,15 @@
 
 ## Status
 
-**Open for discussion; not an ADR and not code.** This is F1a, the first small
-choice within the larger CAN frame/event contract. It decides how Cansim keeps
-the raw CAN value separate from observing it or asking an adapter to send it.
+**Decided as [ADR 0004](../adr/0004-tagged-can-session-journal.md); not code.**
+This brief remains as the beginner-friendly comparison behind F1a, the first
+small choice within the larger CAN frame/event contract.
 
 ## Bounded question
 
-Should Cansim represent all CAN activity as one trace-shaped frame stream, or
-should it preserve separate typed facts for a CAN frame, a send request, an
-adapter outcome, an observation, and controller health?
+This decision asked whether Cansim should represent all CAN activity as one
+trace-shaped frame stream, or preserve separate typed facts for a CAN frame, a
+send request, an adapter outcome, an observation, and controller health.
 
 This does **not** yet freeze the exact Rust fields, timestamp ordering rules,
 recording durability guarantee, DBC profile, or physical-bus policy. Those
@@ -37,11 +37,12 @@ belong to later F1 subdecisions and F2–F5.
 | B | A frame-observation stream plus a separate command/audit store | Preserves the difference between wire observation and user intent. | Two streams need reliable correlation and recording rules; a UI may still accidentally collapse them. |
 | C | One tagged session journal containing distinct typed CAN and audit events | Keeps a single ordered record while preserving every fact's meaning; compatible with virtual and physical adapters. | More event variants and explicit correlation IDs; trace UI needs a deliberate projection. |
 
-## Provisional recommendation: option C
+## Decision: option C
 
 Use a tagged session journal whose items have F0's operational envelope
 (session, typed endpoint, provenance, clock-domain metadata, source
-sequence/capture-order metadata, and optional correlation/causation). Its
+sequence/capture-order metadata where reported, and optional
+correlation/causation). Its
 payloads remain separate types:
 
 ```text
@@ -75,7 +76,7 @@ individual virtual ECUs stays internal and must not create duplicate trace
 rows. A physical adapter exposes a local echo only when it truly reports one;
 the later contract will define the exact echo/deduplication policy.
 
-## Consequences if accepted
+## Consequences
 
 - A send has explicit stages: intent → policy/admission → queued/accepted →
   terminal outcome. `accepted` is not success; a lost result produces an

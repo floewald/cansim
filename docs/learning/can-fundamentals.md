@@ -78,6 +78,7 @@ explicitly unvalidated until suitable hardware is available. See
 
 ## Further reading
 
+- [From CAN frames to signal analysis](trace-and-signal-analysis.md)
 - [CiA: CAN data-link layer generations](https://www.can-cia.org/can-knowledge/can-data-link-layer-generations)
 - [CiA: CAN FD basic idea](https://www.can-cia.org/can-knowledge/can-fd-the-basic-idea)
 - [CiA: CAN XL overview](https://www.can-cia.org/can-knowledge/can-xl)

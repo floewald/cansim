@@ -3,3 +3,8 @@
 Architecture decision records (ADRs) capture decisions that affect more than
 one feature slice. Keep each one short: context, decision, consequences, and
 revisit trigger.
+
+- [ADR 0001: Provisional desktop stack and engine boundary](0001-provisional-stack-and-boundaries.md)
+- [ADR 0002: Classic CAN and CAN FD virtual scope](0002-classic-can-and-can-fd-virtual-scope.md)
+- [ADR 0003: Protocol-family boundary](0003-protocol-family-boundary.md)
+- [ADR 0004: Tagged session journal and immutable CAN frame values](0004-tagged-can-session-journal.md)
