@@ -19,6 +19,7 @@ are implemented and reviewed.
 
 - [Product vision and scope](docs/product/vision-and-scope.md)
 - [Capability and decision map](docs/product/capability-and-decision-map.md)
+- [Contract stack and tracer bullets](docs/plans/contract-stack-and-tracer-bullets.md)
 - [Architecture](docs/architecture/overview.md)
 - [Protocol-family boundary (ADR)](docs/adr/0003-protocol-family-boundary.md)
 - [Engineering harness](docs/engineering/harness.md)

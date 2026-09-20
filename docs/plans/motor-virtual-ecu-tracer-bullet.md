@@ -65,6 +65,8 @@ Proposed fixture encoding, subject to the canonical CAN event contract:
 The fixture codec is intentionally local test data, not a replacement for a
 DBC/ARXML parser. The exact validation of IDs, DLC/payload length, FD flags,
 and transmit/observation semantics belongs in the canonical event contract.
+Its core/fixture boundary and future motor-fidelity profiles are documented in
+[`motor-v1`](../fixtures/motor-v1.md).
 
 ## Deterministic behavior
 

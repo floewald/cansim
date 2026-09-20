@@ -18,6 +18,9 @@ Start with [the hardware inventory](docs/hardware-inventory.md), then read the
 [bench plan](docs/bench-plan.md) and the [first firmware/gateway plan](docs/first-firmware-and-gateway-plan.md).
 Vendor PDFs and their source/version manifest are in [docs/vendor](docs/vendor/README.md).
 
+Before the gateway implementation, the optional [H0 ping/pong tracer](docs/bringup-pingpong.md)
+can prove the isolated two-board wiring. It is intentionally not Cansim firmware.
+
 ## Scope
 
 The current parts support a self-contained **Classic CAN** bench only. Cansim's

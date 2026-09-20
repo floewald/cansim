@@ -7,6 +7,10 @@ bench for the motor fixture. It must validate physical wiring, controller
 behavior, serial framing, and causal message flow. It does not validate CAN FD
 on the wire and does not replace Cansim's virtual simulator.
 
+The optional [H0 bench-only ping/pong tracer](bringup-pingpong.md) may be used
+first to prove wiring and basic two-way Classic CAN. It has no Cansim serial
+protocol or motor behavior and is deliberately not part of this H1 plan.
+
 ## Board roles
 
 ```text
@@ -243,9 +247,11 @@ gateway/ECU firmware.
    sequence through the desktop HIL runner.
 6. Add disconnect, malformed serial packet, bus-off/error, and reconnect tests.
 
-No physical wiring or firmware work begins until the canonical CAN event/time
-subcontract and the HIL message validation rules are approved. Firmware tests
-separate protocol codec, gateway safety state machine, and ESP-IDF TWAI/serial
-driver; motor firmware separates receive/codec, command mailbox, plant loop,
-and status/heartbeat publisher. The first HIL checks raw fixture bytes and
-logical motor fields; DBC decoding is a later compatibility-lane extension.
+No **Cansim-connected gateway or motor-HIL** firmware begins until the canonical
+CAN event/time subcontract and the HIL message validation rules are approved.
+The H0 bench-only tracer is the narrow exception for electrical bring-up.
+Firmware tests separate protocol codec, gateway safety state machine, and
+ESP-IDF TWAI/serial driver; motor firmware separates receive/codec, command
+mailbox, plant loop, and status/heartbeat publisher. The first HIL checks raw
+fixture bytes and logical motor fields; DBC decoding is a later
+compatibility-lane extension.

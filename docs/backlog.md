@@ -59,6 +59,7 @@ corresponding decision.
 
 | ID | Outcome | Depends on |
 | --- | --- | --- |
+| H0 | Bench-only two-ESP Classic-CAN ping/pong electrical tracer; fixed low-rate messages prove wiring/ACK without claiming Cansim gateway behavior. See [H0 plan](../hil/docs/bringup-pingpong.md). | D4 |
 | H1 | ESP32 bench specification and gateway protocol; proposed two-board roles are in the [HIL firmware/gateway plan](../hil/docs/first-firmware-and-gateway-plan.md). | F1, F5, D4; wire/event and safety contracts remain prerequisites. |
 | H2 | Opt-in ESP32 HIL: raw heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1 |
 | H3 | Opt-in ESP32 fault-observation procedures: controlled board reset/power-cycle or USB/session disconnect, malformed serial traffic, pre-bus capability rejection, bounded backpressure with `DataLoss`/overflow/sequence-gap evidence, and documented manual/supervised recovery experiments. | H2, F5 |
@@ -70,10 +71,13 @@ corresponding decision.
 | L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |
 | L3f | Optional CAN arbitration/load/timing model with documented assumptions and a concrete latency/load use case. | M6, D3 |
+| L3g | Optional actuator-plant fidelity profile (for example, brushed-DC commutation/ripple when motor type and a concrete control/learning use case justify it). | Stable `motor-v1`, parameter/reference data, and a selected sampling/filtering model |
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 
 The proposed immediate sequence is ongoing **D1–D5** discovery alongside
 discussion and ADRs **F1–F5**. F0 is decided; F6 and F7 finish the foundation
-alongside those decisions. No code work is scheduled before that foundation is
-approved.
+alongside those decisions. No Cansim core, Cansim-connected gateway, or
+motor-HIL code is scheduled before that foundation is approved. **H0** is the
+narrow, separately labelled electrical bring-up exception after D4: it proves
+only the isolated bench wiring and must not grow into production gateway code.
