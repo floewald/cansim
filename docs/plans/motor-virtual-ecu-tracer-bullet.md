@@ -2,8 +2,9 @@
 
 ## Status
 
-Approved as the first implementation target, with the wire/event and
-virtual-time subcontracts still to be written before code. This plan is deliberately narrow:
+Approved as the first implementation target, but not yet implemented: the
+wire/event, virtual-time, and local toolchain/quality-gate subcontracts must be
+written before a Rust scaffold or code begins. This plan is deliberately narrow:
 it proves the simulator core before a desktop UI, hardware adapter, DBC parser,
 CAPL replacement, Python, LIN, or production recording format exists.
 

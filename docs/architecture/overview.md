@@ -32,6 +32,32 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
 The eventual Rust engine is independent of Tauri and React. Tauri is the
 provisional desktop shell, not an architectural dependency of the core.
 
+## Automation API versus hardware adapter
+
+These are deliberately different boundaries:
+
+```text
+UI / Python / AI client
+        ↓ local structured automation API
+application: workspace, signal definitions, sessions, safety, audit
+        ↓
+CAN domain contracts
+        ↑ implemented inward by
+hardware adapter: ESP serial | SocketCAN | vendor API | future interface
+```
+
+The local automation API will let an authorized client inspect Cansim-owned
+project material—such as configured buses, supported imported definitions,
+fixtures, scenarios, and safe actions. It does not infer what a target ECU
+"uses" by inspecting the hardware adapter.
+
+Conversely, a hardware adapter translates between Cansim's typed CAN contract
+and a specific device protocol. Its capability report says things such as
+Classic/FD support, bitrates, controller mode, timestamp provenance, and loss
+behavior. It carries raw CAN frames, not motor signals, DBC meaning, ARXML
+semantics, panels, or project policy. An ordinary automotive ECU only needs to
+speak CAN; a custom gateway/interface may implement a Cansim device protocol.
+
 ## Protocol-family boundary
 
 The domain has a small shared coordination layer for session lifecycle, virtual

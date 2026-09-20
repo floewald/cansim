@@ -1,44 +1,26 @@
 # Cansim
 
-Cansim is a simulator-first, automation-friendly CAN workbench. It is intended
-to make CAN traffic observable, reproducible, and testable—from a virtual
-network, through an ESP32 learning bench, and eventually with professional CAN
-interfaces.
+Cansim is a simulator-first CAN workbench for learning, testing, and eventually
+engineering workflows. It makes virtual CAN/CAN FD networks observable and
+repeatable first, then adds optional physical adapters and HIL—without making
+hardware necessary for normal development.
 
-## Status
+## Quick start
 
-The project is in foundation planning. There is deliberately no application
-scaffold yet: scope, safety, architecture, and the development harness come
-first.
+Cansim is currently in foundation planning; there is no runnable application
+yet.
 
-The tool must not be used to transmit traffic on a vehicle or safety-relevant
-network until the relevant safety controls, hardware support, and validation
-are implemented and reviewed.
+1. To understand the intended first experience, read the pre-release
+   [user guide](docs/user-guide/README.md).
+2. To contribute, begin with [developer getting started](docs/development/getting-started.md)
+   and run the real, current [local quality gate](docs/development/local-quality-gate.md).
+3. Keep experiments virtual by default. The ESP32 bench is isolated and
+   opt-in; do not use Cansim on a vehicle or safety-relevant network.
 
-## Read first
+## Learn more
 
+- [Documentation map](docs/README.md)
 - [Product vision and scope](docs/product/vision-and-scope.md)
-- [Capability and decision map](docs/product/capability-and-decision-map.md)
-- [Contract stack and tracer bullets](docs/plans/contract-stack-and-tracer-bullets.md)
-- [Architecture](docs/architecture/overview.md)
-- [Protocol-family boundary (ADR)](docs/adr/0003-protocol-family-boundary.md)
-- [Engineering harness](docs/engineering/harness.md)
-- [CAN fundamentals primer](docs/learning/can-fundamentals.md)
-- [Simulation and HIL primer](docs/learning/simulation-and-hil.md)
-- [Simulation faults and fidelity](docs/learning/simulation-faults-and-fidelity.md)
-- [LIN fundamentals primer](docs/learning/lin-fundamentals.md)
-- [Open fundamental decisions](docs/plans/open-fundamental-decisions.md)
-- [Prioritized backlog](docs/backlog.md)
-- [Decision walkthrough](docs/plans/decision-walkthrough.md)
-- [Architecture decision exploration](docs/plans/architecture-decision-exploration.md)
-- [Automation and AI exploration](docs/plans/automation-and-ai-exploration.md)
-- [Discovery findings](docs/discovery/workflow-findings.md)
-- [Vector interoperability](docs/compatibility/vector-interoperability.md)
-- [HIL bench](hil/README.md)
-
-## Planned local workflow
-
-Once the Rust/Tauri scaffold exists, a single set of repo commands will be the
-canonical local and CI interface: formatting, linting, core tests, UI tests,
-coverage, and an explicitly opt-in hardware lane. The intended command surface
-is documented in the [engineering harness](docs/engineering/harness.md).
+- [Architecture overview](docs/architecture/overview.md)
+- [First virtual tracer-bullet plan](docs/plans/motor-virtual-ecu-tracer-bullet.md)
+- [ESP32 HIL bench](hil/README.md)

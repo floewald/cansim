@@ -28,13 +28,14 @@ permanent architecture constraint.
 | 1b | Protocol-family boundary: CAN and potential LIN. | Keeps shared concerns separate from incompatible bus semantics before defining CAN events. |
 | 2 | Canonical CAN frame and event vocabulary. | Defines what simulator, recorder, UI, and adapters exchange for CAN. Depends on steps 1 and 1b. |
 | 3 | Time, scheduling, and replay semantics. | A timestamp means nothing until clock and ordering rules are chosen. |
-| 4 | Recording truth and performance envelope. | Defines reliable capture before UI or file-format promises. |
-| 5 | Workspace and simulation ownership. | Chooses Cansim configuration, schema/versioning, fixtures, and imported-artifact boundaries. |
-| 6 | Safety and automation boundary. | Defines virtual automation first, then physical transmission controls. |
-| 7 | Interchange profiles. | Specifies DBC/ASC support based on the earlier model and real samples. |
-| 8 | Engine/UI deployment architecture. | Chooses process boundaries, storage approach, and validates Tauri/Electron with evidence. |
-| 9 | Toolchain and CI specifics. | Pins the supported development environment before the scaffold. |
-| 10 | Tracer bullets and MVP slices. | Proves the risky assumptions in the agreed architecture. |
+| 4 | Toolchain and local validation. | Pins a portable local development/test workflow before the scaffold; hosted CI is optional. |
+| 5 | Virtual motor core tracer bullet. | Implements only the deterministic CAN/FD motor core after steps 2–4; no recording, workspace format, automation, or hardware is implied. |
+| 6 | Recording truth and performance envelope. | Defines reliable capture before recording/replay or file-format promises. |
+| 7 | Workspace and simulation ownership. | Chooses Cansim configuration, schema/versioning, fixtures, and imported-artifact boundaries. |
+| 8 | Safety and automation boundary. | Defines virtual automation first, then physical transmission controls. |
+| 9 | Interchange profiles. | Specifies DBC/ASC support based on the earlier model and real samples. |
+| 10 | Engine/UI deployment architecture. | Chooses process boundaries, storage approach, and validates Tauri/Electron with evidence. |
+| 11 | Further tracer bullets and MVP slices. | Proves recording, UI, automation, and HIL assumptions after their corresponding decisions. |
 
 Runtime data flow and source-code dependency direction are intentionally
 different:

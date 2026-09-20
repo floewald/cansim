@@ -1,0 +1,48 @@
+# Cansim documentation
+
+## Status vocabulary
+
+Cansim is in the foundation-planning stage. There is no Rust workspace,
+desktop application, `justfile`, production gateway, or user-runnable virtual
+demo yet.
+
+To keep planning useful without presenting plans as software, documents use
+these meanings:
+
+- **Implemented** means behavior exists in the repository and has its stated
+  verification.
+- **Approved target** means we agreed on the direction, but implementation may
+  still be blocked by prerequisite decisions.
+- **Candidate / proposed** means it is an option or a detailed plan that has
+  not become a final contract.
+
+## Choose a route
+
+| If you want to… | Start here |
+| --- | --- |
+| Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
+| Use the future application | [User guide](user-guide/README.md). It is intentionally a pre-release guide today. |
+| Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
+| Understand an accepted architectural boundary | [Architecture overview](architecture/overview.md), [simulation contract](architecture/simulation-contract.md), and the [ADR index](adr/README.md). |
+| Understand the first end-to-end slice | [Contract stack and tracer bullets](plans/contract-stack-and-tracer-bullets.md), then the [motor fixture](fixtures/motor-v1.md). |
+| Learn the domain concepts | [CAN fundamentals](learning/can-fundamentals.md), [simulation and HIL](learning/simulation-and-hil.md), and [LIN fundamentals](learning/lin-fundamentals.md). |
+| Work with the isolated ESP32 bench | [HIL guide](../hil/README.md). Hardware is opt-in and not needed for normal development. |
+
+## How the planning documents fit together
+
+| Document | Role |
+| --- | --- |
+| [Capability and decision map](product/capability-and-decision-map.md) | Product-level value, current status, and major trade-offs. |
+| [Backlog](backlog.md) | Ordered work queue and dependencies. |
+| [Open fundamental decisions](plans/open-fundamental-decisions.md) | Gate dashboard: what must be decided before virtual core work or each later feature. |
+| [Decision walkthrough](plans/decision-walkthrough.md) | Suggested order and questions for making those decisions. |
+| [Architecture overview](architecture/overview.md) | Accepted current boundaries and dependency direction. |
+| [Plans](plans/README.md) | Reviewable plans for a particular risky or non-trivial slice. |
+
+## Documentation as a product artifact
+
+Markdown in this repository is the source of truth. A behavior change must
+update the relevant architecture, developer, and user-facing documentation in
+the same slice. Generated PDFs may be created under `docs/generated/`; that
+directory is intentionally ignored by Git so that source Markdown remains
+reviewable.

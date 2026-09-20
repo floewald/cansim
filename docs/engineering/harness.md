@@ -32,23 +32,40 @@ the plan before implementation.
 Coverage is a blind-spot detector, not a percentage game. Risky features and
 bug fixes must add tests at the lowest layer that proves the behavior.
 
-## Planned canonical commands
+## Local-first quality gate
 
-The scaffold will provide one command surface (likely `just`):
+Before the application scaffold exists, the only genuine local checks are
+documented in the [local quality gate](../development/local-quality-gate.md). No
+Rust test suite, desktop test, `justfile`, hook, or GitHub Actions workflow
+exists yet.
+
+The first scaffold will provide one portable command surface. F6 selects its
+implementation—`just` is a candidate, as is a Rust task runner—but it must not
+use shell-specific recipes that exclude Windows. The logical command surface
+will be:
 
 ```text
-just fmt       # format Rust and UI code
-just lint      # static analysis and type checks
-just test      # normal deterministic test suite
-just test-core # domain and integration tests
-just test-ui   # critical desktop flows
-just coverage  # coverage report
-just check     # full local quality gate
-just hardware  # opt-in ESP32 bench validation
+fmt       # format Rust and UI code
+lint      # static analysis and type checks
+test      # normal deterministic test suite
+test-core # domain and integration tests
+test-ui   # deterministic UI/component flows
+coverage  # coverage report
+docs      # Markdown formatting and internal-relative-link checks
+check     # normal local quality gate; excludes coverage and hardware
+hardware  # opt-in ESP32 bench validation
 ```
 
-Local hooks and CI will invoke these same commands, never a parallel secret
-workflow.
+For example, F6 may expose these through `just fmt` and `just check`; no such
+commands are currently runnable. The chosen implementation must also add a
+local documentation check for formatting and internal relative links without
+requiring network access. `check` runs formatting, linting, the normal
+deterministic test suite, and documentation validation; `coverage` produces a
+measurement from that suite when a slice or milestone calls for it. Hooks and
+optional CI invoke the same commands, never a parallel secret workflow;
+hardware is always explicit and opt-in. Native desktop-window smoke tests may
+be a separate supported-platform milestone when they are too slow or
+environment-sensitive for the deterministic gate.
 
 ## Ready and done
 

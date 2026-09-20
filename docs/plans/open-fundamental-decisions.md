@@ -1,9 +1,11 @@
 # Open fundamental decisions
 
-This project is intentionally not ready for an application scaffold. The items
-below need an explicit discussion and a short decision record before the first
-core tracer bullet. The point is to reduce expensive corrections later—not to
-turn planning into an attempt to predict every future feature.
+This project is intentionally not ready for an application scaffold. The first
+section below needs an explicit discussion and a short decision record before
+the first virtual core tracer bullet; the later section identifies decisions
+that gate their corresponding feature. The point is to reduce expensive
+corrections later—not to turn planning into an attempt to predict every future
+feature.
 
 ## Resolved foundation
 
@@ -11,7 +13,7 @@ turn planning into an attempt to predict every future feature.
   separates shared session/recording/clock coordination from typed CAN and
   future LIN semantics. It does not commit Cansim to implementing LIN yet.
 
-## Must resolve before the first core tracer bullet
+## Must resolve before the first virtual core tracer bullet
 
 1. **CAN frame/event vocabulary.** Within ADR 0003's boundary, decide the v1
    model for Classic CAN and CAN FD: identifier forms, data/remote/error
@@ -20,23 +22,26 @@ turn planning into an attempt to predict every future feature.
 2. **Time and replay.** Define clock origins, virtual-clock behavior, ordering
    for equal timestamps, causality, replay modes, seed policy, and the
    difference between exact virtual time and real hardware time.
-3. **Recording truth.** Define what “lossless” guarantees, how overload and
-   disk failure are represented, bounded-memory behavior, file finalization,
-   provenance, and initial measurable traffic/load targets.
-4. **Safety boundary.** Define the first physical-transmit policy: selected
-   adapter/bus binding, session expiry, disarm behavior, rate limits, ID
-   allowlists, automation separation, and audit record.
-5. **Configuration ownership.** Choose a human-authored workspace/simulation
-   format, schema validation and migrations, asset-path rules, and provenance
-   for imported DBC/ARXML/trace fixtures.
+3. **Toolchain and local validation.** Select pinned Rust and UI toolchains,
+   supported development OSs, one portable command surface, and the required
+   local formatting, test, coverage, and documentation gates. Hosted CI may
+   mirror those commands later, but cannot replace a local pass.
 
 ## Must resolve before the corresponding feature
 
+- **Recording truth.** Define what “lossless” guarantees, how overload and
+  disk failure are represented, bounded-memory behavior, file finalization,
+  provenance, and initial measurable traffic/load targets before recording or
+  replay features.
+- **Configuration ownership.** Choose a human-authored workspace/simulation
+  format, schema validation and migrations, asset-path rules, and provenance
+  for imported DBC/ARXML/trace fixtures before owned configuration or imports.
+- **Physical/automation safety.** Define the first physical-transmit policy:
+  selected adapter/bus binding, session expiry, disarm behavior, rate limits,
+  ID allowlists, automation separation, and audit record before hardware
+  transmission or automation control.
 - **Desktop stack:** keep Tauri/React provisional until a trace-rendering
   tracer bullet tests a representative capture load.
-- **CI and tools:** supported OSs, pinned Rust/Node/package-manager versions,
-  canonical `just` commands, required gates, artifact retention, and flaky-HIL
-  quarantine policy.
 - **Interchange:** DBC/ASC semantic support profile, error behavior, fixture
   licence/provenance, and whether “round trip” means semantic or byte equality.
 - **ESP32 bench:** exact board/controller, transceiver, pinout, power,

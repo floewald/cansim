@@ -1,5 +1,10 @@
 # First HIL firmware and gateway plan
 
+> **Candidate plan, not runnable firmware.** The serial encoding and exact
+> gateway contract remain intentionally open until F1, F2, and F5 are decided.
+> This document records a design direction for H1; it is not permission to
+> bypass the virtual-first foundation or implement a production gateway.
+
 ## Purpose
 
 Turn the available two-board ESP32 setup into a small, honest Classic-CAN HIL
