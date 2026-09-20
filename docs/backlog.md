@@ -38,7 +38,7 @@ corresponding decision.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| T1 | Deterministic virtual motor network. | F1, F2 | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and controlled faults without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
+| T1 | Deterministic virtual motor network. | F1, F2 | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and a clean extension seam for later controlled faults—without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
 | T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
 | T4 | Desktop trace-rendering probe. | T1, D3 | Bounded/paged trace updates remain useful at representative load while recording stays independent; this validates or revisits Tauri. |
@@ -53,13 +53,15 @@ corresponding decision.
 | M3 | DBC workspace views with clear unsupported-feature diagnostics. | T3, M1 |
 | M4 | Versioned declarative network/ECU definitions. | F4, T1 |
 | M5 | Versioned automation API for the virtual MVP workflows. | T5, M1–M4 |
+| M6 | Deterministic virtual fault scenarios across plant, ECU, receiver/logical transport, and controller-state layers, with explicit provenance and deterministic re-run behavior. | M1, M2, M4 |
 
 ## Hardware and later expansion
 
 | ID | Outcome | Depends on |
 | --- | --- | --- |
 | H1 | ESP32 bench specification and gateway protocol; proposed two-board roles are in the [HIL firmware/gateway plan](../hil/docs/first-firmware-and-gateway-plan.md). | F1, F5, D4; wire/event and safety contracts remain prerequisites. |
-| H2 | Opt-in ESP32 HIL: heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1–M3 |
+| H2 | Opt-in ESP32 HIL: raw heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1 |
+| H3 | Opt-in ESP32 fault-observation procedures: controlled board reset/power-cycle or USB/session disconnect, malformed serial traffic, pre-bus capability rejection, bounded backpressure with `DataLoss`/overflow/sequence-gap evidence, and documented manual/supervised recovery experiments. | H2, F5 |
 | L1 | Physical CAN FD adapter and HIL validation. | M1, a suitable FD-capable interface/bench |
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
 | L3a | Declarative panels and declarative ECU/scenario rules. | M4, M5 |
@@ -67,6 +69,7 @@ corresponding decision.
 | L3c | MCP adapter and AI-generated artifact review/preview workflow. | F5, M5 |
 | L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |
+| L3f | Optional CAN arbitration/load/timing model with documented assumptions and a concrete latency/load use case. | M6, D3 |
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 

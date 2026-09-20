@@ -18,11 +18,13 @@ are implemented and reviewed.
 ## Read first
 
 - [Product vision and scope](docs/product/vision-and-scope.md)
+- [Capability and decision map](docs/product/capability-and-decision-map.md)
 - [Architecture](docs/architecture/overview.md)
 - [Protocol-family boundary (ADR)](docs/adr/0003-protocol-family-boundary.md)
 - [Engineering harness](docs/engineering/harness.md)
 - [CAN fundamentals primer](docs/learning/can-fundamentals.md)
 - [Simulation and HIL primer](docs/learning/simulation-and-hil.md)
+- [Simulation faults and fidelity](docs/learning/simulation-faults-and-fidelity.md)
 - [LIN fundamentals primer](docs/learning/lin-fundamentals.md)
 - [Open fundamental decisions](docs/plans/open-fundamental-decisions.md)
 - [Prioritized backlog](docs/backlog.md)

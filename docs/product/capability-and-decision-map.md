@@ -1,0 +1,92 @@
+# Cansim capability and decision map
+
+## Purpose
+
+This is an overview for deciding what makes Cansim valuable. It is deliberately
+not an implementation plan or a promise to reproduce all of CANoe. The goal is
+a working simulator-first workbench that is useful for learning and eventually
+for selected real engineering workflows.
+
+## The product in one picture
+
+```text
+Messages and signal definitions
+          ↓
+Virtual network and simulated ECUs ──→ trace / recording / replay
+          ↓                                      ↓
+Panels, tests, and local automation            imported/exported artifacts
+          ↓
+Optional physical adapters and HIL
+```
+
+A useful workbench does not need wire-level electrical fidelity everywhere. It
+must be honest about what each layer proves.
+
+## Capability map
+
+| Capability | User value | Technical background | Status / decision point |
+| --- | --- | --- | --- |
+| Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | Virtual Classic CAN and CAN FD are decided. Exact CAN event contract is open (F1). |
+| Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | First motor tracer bullet (T1). |
+| Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | Event shape is under discussion; truth/performance is F3. |
+| ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Motor first; declarative network definitions later (M4). |
+| Controlled virtual faults | Test missing, late, wrong, or offline behavior repeatably. | Faults target a named layer and create/suppress/newly derive events with provenance. | Planned after nominal simulation (M6). |
+| Panels and tests | Build a useful operator/test interface without CAPL expertise. | Declarative layouts and scenario rules should use the same engine contract as the UI. | Later (L3a); no CAPL clone. |
+| Local automation | Let scripts or an AI client inspect/control virtual scenarios safely. | Versioned API with capability boundaries, not GUI clicking. | Later (M5, L3b–L3d). |
+| Physical CAN/HIL | Prove the electrical/controller/adapter parts that a simulator cannot. | Adapter-specific capabilities, arming, timestamp quality, and audit are required. | ESP32 Classic-CAN lane; CAN FD hardware later. |
+| Vector interoperability | Use selected real artifacts alongside Cansim-owned projects. | DBC/ASC, then other formats, each need an explicit compatibility profile. | Discovery and F7; no arbitrary CANoe project compatibility promise. |
+
+## Fidelity is a ladder, not a switch
+
+| Level | What it gives us | Main limitation | When it is worth building |
+| --- | --- | --- | --- |
+| 1. Nominal deterministic simulation | ECUs, periodic frames, panels later, tests, rest-bus behavior, exact deterministic reruns. | Not electrical CAN or bus-load truth. | Now: the motor tracer bullet. |
+| 2. Controlled virtual faults | Missing/late/wrong signals, stuck plant state, offline controllers, reproducible timeout tests. | Must state whether the fault is plant, ECU, receiver, or logical transport. | Next high-value simulation layer. |
+| 3. Bus-aware logical simulation | Contention, identifier arbitration, queues, approximate frame duration and load. | Requires documented assumptions; still does not prove a controller/transceiver. | Only if a real load/latency use case needs it. |
+| 4. Wire/controller fidelity and HIL | Adapter behavior, ACK/retry/error state, physical wiring, controller recovery, and adapter-provided timestamp quality. | Expensive and hardware-specific; hardware timestamps require an adapter that actually supports them, and the current ESP32 cannot validate CAN FD. | Opt-in HIL and later professional hardware. |
+
+See [simulation faults and fidelity](../learning/simulation-faults-and-fidelity.md)
+for the technical background and realistic fault examples.
+
+## Decisions already made
+
+- Simulator-first development; hardware is opt-in.
+- Virtual Classic CAN and CAN FD support from the start; the ESP32 bench is
+  Classic CAN only ([ADR 0002](../adr/0002-classic-can-and-can-fd-virtual-scope.md)).
+- CAN and future LIN have separate protocol semantics but share narrow
+  session/recording/clock coordination ([ADR 0003](../adr/0003-protocol-family-boundary.md)).
+- A completed/observed frame is immutable evidence. ECU/plant/fault state is
+  mutable and generates new events; it never rewrites history.
+- No early CAPL clone, general plugin framework, embedded chat, or physical
+  transmission by default.
+
+## Decisions still genuinely open
+
+| Decision | Viable choices | Why your choice matters |
+| --- | --- | --- |
+| CAN event shape (F1a) | One trace-shaped frame stream; separate trace/audit streams; one tagged journal with typed events. | Determines whether “requested,” “queued,” “sent,” and “observed” can be explained honestly. |
+| Frame semantics (F1b) | Data-only initially; data plus Classic remote frames; broad raw-wire model. | Determines compatibility and validation complexity. |
+| Simulation fidelity | Stop at controlled logical faults; add bus-aware load/arbitration; pursue wire/controller fidelity. | Controls effort, realism, and what the tool may truthfully claim. |
+| CAPL replacement path | Declarative rules only; then Python SDK; later a small constrained DSL. | Controls approachability versus expressiveness and safety. |
+| UI shell | Tauri/React; Electron/React; Qt/QML. | Affects desktop integration and trace performance; the tracer bullet must measure it. |
+| Artifact priorities | DBC/ASC first; ARXML; BLF/MF4; LDF/LIN later. | Controls which real workflows become useful earliest. |
+| Hardware path | ESP32 learning bench; SocketCAN; professional CAN/CAN FD interfaces. | Controls physical proof, timestamp quality, and cost. |
+
+The [decision walkthrough](../plans/decision-walkthrough.md) keeps these choices
+in a deliberate order. A recommendation is never a hidden commitment: an item
+becomes an ADR only after we discuss it and decide it.
+
+## A pragmatic route to a valuable product
+
+```text
+Foundation contracts
+    → motor simulation with a trace
+    → recording/replay and DBC signal views
+    → declarative ECU/panel/test scenarios
+    → controlled virtual faults and local automation
+    → optional ESP32 / professional-adapter HIL
+```
+
+That route gives a usable virtual workbench early. It leaves room to deepen
+fidelity where it pays off, rather than trying to build an entire CANoe clone
+before anyone can use the tool.

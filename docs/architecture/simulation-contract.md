@@ -21,9 +21,14 @@ The virtual network is a product transport, not a test double.
   timestamps, and decoded values.
 - Simulators begin declarative. Python or another script extension is for
   complex behavior only, and must run through the same safety/audit boundary.
-- Virtual faults are explicit events: dropped frames, delayed messages,
-  malformed payloads, bus-off/error states where the abstraction can represent
-  them, and missing periodic traffic.
+- Virtual faults are explicit, scheduled, and recorded events. They identify
+  their layer (plant, ECU, receiver, logical transport, or controller state)
+  and may suppress, delay, or derive a new event; they never mutate a frame
+  already observed/recorded. Wire-level errors such as CRC/stuffing failures
+  are separate controller/wire faults, not fabricated malformed data frames.
+
+See [simulation faults and fidelity](../learning/simulation-faults-and-fidelity.md)
+for the staged realism model and its limits.
 
 The first simulation fixture is a virtual motor ECU: command input, periodic
 status, bounded mechanical position, and end stops. It must exercise trace,

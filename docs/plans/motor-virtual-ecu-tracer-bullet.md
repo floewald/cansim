@@ -29,7 +29,8 @@ Virtual controller ── MotorCommand ──> virtual motor ECU
 - A Classic-CAN command and a CAN-FD status frame, so the fixture genuinely
   exercises both formats.
 - Virtual time, periodic publishing, command handling, endpoint behavior,
-  in-memory capture/replay, and deterministic tests.
+  an in-memory event transcript, and deterministic rerun tests. Final
+  recording/trace-playback semantics remain later F2/F3 work.
 - A small logical message definition owned by the fixture; no DBC parser yet.
 
 ### Explicitly excluded
@@ -38,6 +39,9 @@ Virtual controller ── MotorCommand ──> virtual motor ECU
   persistent file recording, Python, a Cansim DSL, AI, and a desktop panel.
 - Real motor physics: voltage, current, inertia, PID, thermal behavior, and
   mechanical load are deliberately out of scope.
+- Fault injection is deliberately staged after this nominal tracer. The later
+  fault layer must create/suppress/derive new events with provenance rather
+  than mutate an already observed frame.
 - A generic multi-protocol frame abstraction. This fixture uses the CAN module
   under the separate protocol-family boundary in
   [ADR 0003](../adr/0003-protocol-family-boundary.md).
@@ -91,8 +95,8 @@ and transmit/observation semantics belongs in the canonical event contract.
    endpoint.
 4. Repeating the same virtual command/time sequence yields identical ordered
    event content and timestamps.
-5. The 16-byte CAN-FD status is represented, captured, and replayed without
-   changing Classic-CAN command behavior.
+5. The 16-byte CAN-FD status is represented and retained in the in-memory event
+   transcript without changing Classic-CAN command behavior.
 6. The fixture and all tests run with no desktop UI, network access, wall-clock
    delay, ESP32, or CAN hardware.
 7. Advancing directly to one virtual second produces the same motor state and
@@ -109,7 +113,7 @@ and transmit/observation semantics belongs in the canonical event contract.
 4. Implement three separate pieces in the smallest vertical slices:
    `MotorPlant` (pure position/end-stop mechanics), `MotorEcu` (fixture codec,
    command/status behavior), and `VirtualCanBus` (transport/event delivery).
-5. Add in-memory capture/replay and prove criterion 4.
+5. Add an in-memory event transcript and prove criterion 4.
 6. Review actual boundaries and measurements before choosing a UI or extending
    automation.
 
