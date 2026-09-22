@@ -1,11 +1,11 @@
 # Open fundamental decisions
 
 This project is intentionally not ready for a desktop application scaffold.
-The first section below needs an explicit discussion and a short decision
-record before the first virtual core tracer bullet; the later section identifies
-decisions that gate their corresponding feature. The point is to reduce
-expensive corrections later—not to turn planning into an attempt to predict
-every future feature.
+A narrow virtual transport foundation is implemented; the first section below
+now identifies the remaining decision before the virtual **motor** tracer
+bullet. The later section identifies decisions that gate their corresponding
+feature. The point is to reduce expensive corrections later—not to turn
+planning into an attempt to predict every future feature.
 
 ## Resolved foundation
 
@@ -17,21 +17,27 @@ every future feature.
   selects pinned Rust, Cargo workspace/commands, deterministic tests, and
   offline docs checks. F6b remains a later UI/Node, coverage, desktop-test,
   and hardware/CI decision; it does not block the core-only virtual tracer.
+- **Virtual CAN transport (F1b.2a):**
+  [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
+  implements a typed in-memory virtual journal, logical delivery, exact virtual
+  provenance, one default monitor observation, and honest rejection behavior.
+  Physical adapter vocabulary remains F1b.2b.
+- **Initial virtual time (F2a):**
+  [ADR 0008](../adr/0008-initial-discrete-virtual-time.md) implements a
+  session-wide integer clock that only moves when explicitly advanced. It does
+  not yet decide scheduling or replay.
 
-## Must resolve before the first virtual core tracer bullet
+## Must resolve before the virtual motor tracer bullet
 
-1. **CAN observation and adapter vocabulary (F1b.2).** F1a selected the
-   [tagged session journal](../adr/0004-tagged-can-session-journal.md), and
-   F1b.1 selected [Classic data, Classic remote, and CAN FD data as the closed
-   v1 frame forms](../adr/0005-v1-can-frame-forms-and-extension-seam.md).
-   Within that boundary, decide exact observation/lifecycle field
-   representation and validation,
-   capture/direction and TX-echo vocabulary, event timestamp/provenance fields,
-   adapter capabilities/results, and lifecycle fields. F2 then defines their
-   clock and ordering semantics.
-2. **Time and replay.** Define clock origins, virtual-clock behavior, ordering
-   for equal timestamps, causality, replay modes, seed policy, and the
-   difference between exact virtual time and real hardware time.
+1. **Deterministic scheduling and causal ordering (F2b).** The session has a
+   clock, but periodic motor ticks and same-time command/status behavior still
+   need an explicit phase order, registration tie-break, past-time rule,
+   recurrence/no-drift rule, and receiver-reaction rule. Replay modes, seed
+   policy, and real hardware time remain later portions of F2.
+
+Physical adapter capability, capture/echo, controller/loss, and hardware-clock
+vocabulary remain an F1b.2b feature gate. They do not block the virtual motor
+fixture and must not be inferred from the virtual path.
 
 ## Must resolve before the corresponding feature
 

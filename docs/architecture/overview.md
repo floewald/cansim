@@ -6,6 +6,16 @@ Keep CAN behavior deterministic, testable without a desktop UI, and independent
 of a particular physical interface. The UI should be excellent at exploration;
 it must not own capture, timing, or protocol truth.
 
+## Current implementation boundary
+
+The Rust core currently implements immutable Classic CAN/CAN FD frame values,
+a session-wide manually advanced virtual clock, an append-only in-memory CAN
+journal, virtual bus registration, and logical receiver delivery. It does not
+yet implement a scheduler, ECU behavior, a motor fixture, durable
+recording/replay, decoding, a desktop UI, or a physical adapter. See
+[ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
+[ADR 0008](../adr/0008-initial-discrete-virtual-time.md).
+
 ## Ownership and dependency direction
 
 ```text
@@ -30,6 +40,11 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
   and audit facts remain distinct events. Decoded signals and UI rows are
   projections, not replacements for raw evidence (see
   [ADR 0004](../adr/0004-tagged-can-session-journal.md)).
+- The implemented virtual slice keeps one clock and one in-memory journal at
+  session scope, even when multiple virtual buses are present. A successful
+  logical transmission yields one `VirtualBusMonitor` observation; receiver
+  mailboxes are transport delivery, not duplicate trace facts (see
+  [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)).
 - The v1 CAN frame value has three application-usable forms—Classic data,
   Classic remote, and CAN FD data. Controller/wire facts remain separate typed
   journal entries; unsupported native artifacts are not hidden in a generic

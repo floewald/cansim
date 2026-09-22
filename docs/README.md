@@ -3,8 +3,9 @@
 ## Status vocabulary
 
 Cansim is in the foundation-and-first-core-implementation stage. A pinned Rust
-workspace, a small tested CAN-domain crate, and a portable local quality gate
-exist. There is still no desktop application, production gateway, or
+workspace, portable local quality gate, immutable CAN frame domain, and a
+deterministic in-memory virtual CAN session/journal exist. There is still no
+desktop application, production gateway, durable recording/replay, or
 user-runnable virtual motor demo.
 
 To keep planning useful without presenting plans as software, documents use

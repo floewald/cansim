@@ -2,8 +2,24 @@
 
 //! Deterministic, transport-independent CAN domain types for Cansim.
 
+/// Typed, append-only facts produced by the virtual CAN transport.
+pub mod journal;
+/// A deliberately in-memory, deterministic virtual CAN bus.
+pub mod virtual_bus;
+/// Discrete time values and a clock controlled by the virtual session.
+pub mod virtual_time;
+
 use std::error::Error;
 use std::fmt;
+
+pub use journal::{
+    AdapterId, CanCapturePoint, CanEndpointId, CanFrameObserved, CanJournal, CanJournalEntry,
+    CanJournalError, CanJournalPayload, CanObservationProvenance, CanTransmitIntent,
+    CanTransmitOrigin, CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId,
+    CanTxRejectReason, CanTxRejected, JournalSequence, VirtualActorId,
+};
+pub use virtual_bus::{VirtualCanSession, VirtualCanSessionError, VirtualTransmitResult};
+pub use virtual_time::{VirtualClock, VirtualDuration, VirtualInstant, VirtualTimeError};
 
 /// Identifies whether a CAN identifier uses the standard or extended format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

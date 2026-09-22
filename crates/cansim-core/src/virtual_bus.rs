@@ -1,0 +1,309 @@
+//! Deterministic virtual CAN transport for the first tracer bullet.
+//!
+//! A [`VirtualCanSession`] owns the one virtual clock and one canonical journal
+//! shared by all of its virtual buses. The transport models logical delivery
+//! only. It intentionally does not model arbitration, frame duration, CAN ACK,
+//! wire faults, controller state, or physical adapter behavior.
+
+use std::collections::BTreeMap;
+use std::error::Error;
+use std::fmt;
+
+use crate::{
+    CanCapturePoint, CanEndpointId, CanFrame, CanFrameObserved, CanJournal, CanJournalError,
+    CanJournalPayload, CanObservationProvenance, CanTransmitIntent, CanTransmitOrigin,
+    CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId, CanTxRejectReason,
+    CanTxRejected, VirtualActorId, VirtualClock, VirtualDuration, VirtualInstant, VirtualTimeError,
+};
+
+/// A deterministic virtual CAN session with a shared clock and journal.
+#[derive(Debug, Default)]
+pub struct VirtualCanSession {
+    clock: VirtualClock,
+    journal: CanJournal,
+    buses: BTreeMap<CanEndpointId, VirtualBusState>,
+    last_tx_id: u64,
+}
+
+impl VirtualCanSession {
+    /// Creates an empty virtual session at virtual time zero.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a named-by-ID virtual CAN bus to this session.
+    pub fn add_bus(&mut self, endpoint: CanEndpointId) -> Result<(), VirtualCanSessionError> {
+        if self.buses.contains_key(&endpoint) {
+            return Err(VirtualCanSessionError::BusAlreadyRegistered { endpoint });
+        }
+
+        self.buses.insert(endpoint, VirtualBusState::default());
+        Ok(())
+    }
+
+    /// Returns the session-wide virtual time used for every emitted journal fact.
+    #[must_use]
+    pub const fn now(&self) -> VirtualInstant {
+        self.clock.now()
+    }
+
+    /// Advances the one session-wide virtual clock to an explicit target.
+    pub fn advance_to(&mut self, target: VirtualInstant) -> Result<(), VirtualTimeError> {
+        self.clock.advance_to(target)
+    }
+
+    /// Advances the one session-wide virtual clock by a duration.
+    pub fn advance_by(&mut self, duration: VirtualDuration) -> Result<(), VirtualTimeError> {
+        self.clock.advance_by(duration)
+    }
+
+    /// Registers one simulated actor as a logical receiver on a virtual bus.
+    ///
+    /// Registering a receiver does not add trace rows or affect time. An actor
+    /// may transmit without also being registered as a receiver.
+    pub fn register_receiver(
+        &mut self,
+        endpoint: CanEndpointId,
+        actor: VirtualActorId,
+    ) -> Result<(), VirtualCanSessionError> {
+        let bus = self
+            .buses
+            .get_mut(&endpoint)
+            .ok_or(VirtualCanSessionError::UnknownEndpoint { endpoint })?;
+        if bus.receivers.contains_key(&actor) {
+            return Err(VirtualCanSessionError::ReceiverAlreadyRegistered { endpoint, actor });
+        }
+
+        bus.receivers.insert(actor, Vec::new());
+        Ok(())
+    }
+
+    /// Returns immutable received frames for a registered simulated actor.
+    ///
+    /// Each accepted transmission is delivered once to every registered actor
+    /// other than its sender; a receiver mailbox is not another trace capture
+    /// point. A future named loopback mode can opt into self-delivery.
+    pub fn received_by(
+        &self,
+        endpoint: CanEndpointId,
+        actor: VirtualActorId,
+    ) -> Result<&[CanFrame], VirtualCanSessionError> {
+        let bus = self
+            .buses
+            .get(&endpoint)
+            .ok_or(VirtualCanSessionError::UnknownEndpoint { endpoint })?;
+        bus.receivers
+            .get(&actor)
+            .map(Vec::as_slice)
+            .ok_or(VirtualCanSessionError::UnknownReceiver { endpoint, actor })
+    }
+
+    /// Returns the one canonical in-memory journal shared by all virtual buses.
+    #[must_use]
+    pub const fn journal(&self) -> &CanJournal {
+        &self.journal
+    }
+
+    /// Transmits one already-validated raw CAN frame on the selected virtual bus.
+    ///
+    /// For a registered bus, successful virtual transport emits at the current
+    /// virtual instant: intent, acceptance, exactly one `VirtualBusMonitor`
+    /// observation, logical receiver delivery, then completion. For an unknown
+    /// endpoint it emits intent then terminal rejection, with no observation or
+    /// receiver delivery. Neither outcome asserts wire timing, CAN ACK, ECU
+    /// semantic acceptance, or mechanical movement.
+    pub fn transmit(
+        &mut self,
+        endpoint: CanEndpointId,
+        sender: VirtualActorId,
+        frame: CanFrame,
+    ) -> Result<VirtualTransmitResult, VirtualCanSessionError> {
+        let known_endpoint = self.buses.contains_key(&endpoint);
+        let lifecycle_entry_count = if known_endpoint { 4 } else { 2 };
+        self.journal.ensure_capacity_for(lifecycle_entry_count)?;
+        let tx_id = self.allocate_tx_id()?;
+        let at = self.now();
+
+        self.journal.append(
+            at,
+            CanJournalPayload::TransmitIntent(CanTransmitIntent::new(
+                tx_id,
+                endpoint,
+                CanTransmitOrigin::VirtualActor(sender),
+                frame.clone(),
+            )),
+        )?;
+
+        if !known_endpoint {
+            let reason = CanTxRejectReason::UnknownEndpoint;
+            self.journal.append(
+                at,
+                CanJournalPayload::TransmitRejected(CanTxRejected::new(tx_id, endpoint, reason)),
+            )?;
+            return Ok(VirtualTransmitResult::Rejected { tx_id, reason });
+        }
+
+        self.journal.append(
+            at,
+            CanJournalPayload::TransmitAccepted(CanTxAccepted::new(tx_id, endpoint)),
+        )?;
+        self.journal.append(
+            at,
+            CanJournalPayload::FrameObserved(CanFrameObserved::new(
+                endpoint,
+                frame.clone(),
+                CanCapturePoint::VirtualBusMonitor,
+                CanObservationProvenance::VirtualActor(sender),
+                Some(tx_id),
+            )),
+        )?;
+
+        let bus = self
+            .buses
+            .get_mut(&endpoint)
+            .expect("endpoint existence was checked before virtual delivery");
+        for (receiver, mailbox) in &mut bus.receivers {
+            if *receiver != sender {
+                mailbox.push(frame.clone());
+            }
+        }
+
+        self.journal.append(
+            at,
+            CanJournalPayload::TransmitCompleted(CanTxCompleted::new(
+                tx_id,
+                endpoint,
+                CanTxCompletionEvidence::VirtualBusDelivered,
+            )),
+        )?;
+
+        Ok(VirtualTransmitResult::Delivered(tx_id))
+    }
+
+    fn allocate_tx_id(&mut self) -> Result<CanTxId, VirtualCanSessionError> {
+        let next = self
+            .last_tx_id
+            .checked_add(1)
+            .ok_or(VirtualCanSessionError::TransmissionIdExhausted)?;
+        self.last_tx_id = next;
+        Ok(CanTxId::new(next))
+    }
+}
+
+#[derive(Debug, Default)]
+struct VirtualBusState {
+    receivers: BTreeMap<VirtualActorId, Vec<CanFrame>>,
+}
+
+/// The terminal virtual transport result for one attempted transmission.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VirtualTransmitResult {
+    /// The virtual bus completed its logical receiver-delivery step.
+    Delivered(CanTxId),
+    /// The virtual transport rejected the request before observation or delivery.
+    Rejected {
+        /// The journal correlation identifier for this attempted transmission.
+        tx_id: CanTxId,
+        /// The exact preflight rejection reason.
+        reason: CanTxRejectReason,
+    },
+}
+
+impl VirtualTransmitResult {
+    /// Returns the unique transmission correlation identifier for either result.
+    #[must_use]
+    pub const fn tx_id(self) -> CanTxId {
+        match self {
+            Self::Delivered(tx_id) | Self::Rejected { tx_id, .. } => tx_id,
+        }
+    }
+}
+
+/// Failure while operating the deliberately small virtual CAN session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VirtualCanSessionError {
+    /// A bus with this endpoint identity is already present in the session.
+    BusAlreadyRegistered {
+        /// The duplicate bus endpoint.
+        endpoint: CanEndpointId,
+    },
+    /// The selected endpoint has not been added to this virtual session.
+    UnknownEndpoint {
+        /// The missing bus endpoint.
+        endpoint: CanEndpointId,
+    },
+    /// The requested receiver is already attached to the selected virtual bus.
+    ReceiverAlreadyRegistered {
+        /// The bus endpoint.
+        endpoint: CanEndpointId,
+        /// The duplicate receiver identity.
+        actor: VirtualActorId,
+    },
+    /// The requested receiver is not attached to the selected virtual bus.
+    UnknownReceiver {
+        /// The bus endpoint.
+        endpoint: CanEndpointId,
+        /// The missing receiver identity.
+        actor: VirtualActorId,
+    },
+    /// The session cannot allocate another unique logical transmission ID.
+    TransmissionIdExhausted,
+    /// The canonical in-memory journal cannot append the required lifecycle.
+    Journal(CanJournalError),
+}
+
+impl fmt::Display for VirtualCanSessionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::BusAlreadyRegistered { endpoint } => write!(
+                formatter,
+                "virtual CAN endpoint {} is already registered",
+                endpoint.value()
+            ),
+            Self::UnknownEndpoint { endpoint } => write!(
+                formatter,
+                "virtual CAN endpoint {} is not registered",
+                endpoint.value()
+            ),
+            Self::ReceiverAlreadyRegistered { endpoint, actor } => write!(
+                formatter,
+                "virtual receiver {} is already registered on endpoint {}",
+                actor.value(),
+                endpoint.value()
+            ),
+            Self::UnknownReceiver { endpoint, actor } => write!(
+                formatter,
+                "virtual receiver {} is not registered on endpoint {}",
+                actor.value(),
+                endpoint.value()
+            ),
+            Self::TransmissionIdExhausted => {
+                write!(
+                    formatter,
+                    "virtual CAN transmission identifier is exhausted"
+                )
+            }
+            Self::Journal(error) => write!(formatter, "virtual CAN journal error: {error}"),
+        }
+    }
+}
+
+impl Error for VirtualCanSessionError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Journal(error) => Some(error),
+            Self::BusAlreadyRegistered { .. }
+            | Self::UnknownEndpoint { .. }
+            | Self::ReceiverAlreadyRegistered { .. }
+            | Self::UnknownReceiver { .. }
+            | Self::TransmissionIdExhausted => None,
+        }
+    }
+}
+
+impl From<CanJournalError> for VirtualCanSessionError {
+    fn from(error: CanJournalError) -> Self {
+        Self::Journal(error)
+    }
+}

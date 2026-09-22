@@ -43,8 +43,10 @@ generic Cansim    ──does not depend on──> motor, ESP-IDF, serial, or UI 
 
 ## What each contract looks like
 
-These are illustrative shapes, not final Rust/C types. F1 and F2 still decide
-their exact fields and ordering rules.
+These are illustrative shapes, not a full adapter API. The virtual-only
+F1b.2a/F2a shapes are implemented by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
+and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md); physical adapter
+facts and scheduler ordering remain later decisions.
 
 ### Generic CAN core
 
@@ -68,8 +70,10 @@ result, and an observed frame are different facts. F1a selected a tagged,
 typed journal for those facts in
 [ADR 0004](../adr/0004-tagged-can-session-journal.md). F1b.1 selected the
 three closed frame forms in
-[ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md); F1b.2/F2
-still decide observation fields and ordering.
+[ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md). ADR 0007
+implements virtual intent/acceptance/observation/completion and ADR 0008
+implements manual virtual time; F1b.2b/F2b still decide physical adapter fields
+and deterministic scheduling order.
 
 ### `motor-v1` fixture
 
@@ -149,8 +153,8 @@ work.
 
 | Topic | Choices worth discussing | Why it matters |
 | --- | --- | --- |
-| Observation and adapter vocabulary (F1b.2) | Capture/echo vocabulary; capability/result shape; timestamp/provenance fields. | Defines what a trace, simulator, and adapter can report honestly. |
-| Virtual time | Simple deterministic scheduler; richer causal microsteps; later real-time pacing. | Determines repeatability and how simulated ECUs react at equal times. |
+| Physical adapter vocabulary (F1b.2b) | Capture/echo vocabulary; capability/result shape; timestamp/provenance fields. | Defines what a physical trace and adapter can report honestly. |
+| Virtual scheduling (F2b) | Simple deterministic scheduler; richer causal microsteps; later real-time pacing. | Determines repeatability and how simulated ECUs react at equal times. |
 | Motor fidelity | Ideal kinematic plant; optional detailed actuator profile; controller/MIL model. | Determines learning/control value versus parameters and numerical complexity. |
 | Fixture authoring | Compiled fixture first; later declarative definitions; later Python/DSL. | Determines ease of use without premature scripting/plugin complexity. |
 | ESP firmware stack | ESP-IDF C; Rust; Arduino/PlatformIO. | Determines bring-up risk, reproducibility, and later firmware testability. |

@@ -10,3 +10,5 @@ revisit trigger.
 - [ADR 0004: Tagged session journal and immutable CAN frame values](0004-tagged-can-session-journal.md)
 - [ADR 0005: V1 CAN frame forms and controlled extension seam](0005-v1-can-frame-forms-and-extension-seam.md)
 - [ADR 0006: Rust core bootstrap and local quality gate](0006-rust-core-bootstrap-and-local-quality-gate.md)
+- [ADR 0007: Virtual CAN journal and logical transport slice](0007-virtual-can-journal-and-logical-transport.md)
+- [ADR 0008: Initial discrete virtual time](0008-initial-discrete-virtual-time.md)

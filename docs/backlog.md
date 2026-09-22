@@ -26,8 +26,8 @@ corresponding decision.
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
 | F0 | [ADR 0003: protocol-family boundary](adr/0003-protocol-family-boundary.md). | D1/D5 inform later protocol acceptance profiles. | Shared session/recording/clock concerns are separated from CAN and LIN protocol semantics. We avoid a misleading generic `Frame` type. |
-| F1 | ADRs: CAN frame/event contract. | F0, D4 | F1a is decided by [ADR 0004](adr/0004-tagged-can-session-journal.md): a tagged session journal keeps raw frames, observations, transmit lifecycle, controller/loss, and audit facts distinct. F1b.1 is decided by [ADR 0005](adr/0005-v1-can-frame-forms-and-extension-seam.md): Classic data, Classic remote, and CAN FD data are the closed v1 frame forms. F1b.2 still defines exact field representation, capture/TX echo, event timestamp/provenance fields, adapter capabilities/results, and lifecycle vocabulary with explicit unsupported cases. |
-| F2 | ADR: time, simulation, and replay. | F1 | Virtual clock, tie-breaks, causality, seeds, replay modes, and virtual-versus-hardware time semantics are defined. |
+| F1 | ADRs: CAN frame/event contract. | F0, D4 | F1a is decided by [ADR 0004](adr/0004-tagged-can-session-journal.md): a tagged session journal keeps raw frames, observations, transmit lifecycle, controller/loss, and audit facts distinct. F1b.1 is decided by [ADR 0005](adr/0005-v1-can-frame-forms-and-extension-seam.md): Classic data, Classic remote, and CAN FD data are the closed v1 frame forms. F1b.2a is decided and implemented by [ADR 0007](adr/0007-virtual-can-journal-and-logical-transport.md): a virtual-only lifecycle, provenance, in-memory journal, and single monitor observation. F1b.2b still defines physical capture/TX echo, adapter capabilities/results, controller/loss facts, and explicit unsupported cases. |
+| F2 | ADR: time, simulation, and replay. | F1 | F2a is decided and implemented by [ADR 0008](adr/0008-initial-discrete-virtual-time.md): session-relative integer virtual time and monotonic manual advance. F2b still defines scheduler tie-breaks/causality, periodic work, seeds, replay modes, and virtual-versus-hardware time semantics. |
 | F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
 | F5 | ADR: automation, privacy, and physical-bus safety. | F1, D6 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, script boundaries, workspace trust, and data-sharing rules are defined. |
@@ -38,7 +38,7 @@ corresponding decision.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| T1 | Deterministic virtual motor network. | F1b.2, F2, F6a | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and a clean extension seam for later controlled faults—without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
+| T1 | Deterministic virtual motor network. | F1b.2a, F2b, F6a | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and a clean extension seam for later controlled faults—without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
 | T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
 | T4 | Desktop trace-rendering probe. | T1, D3 | A bounded/paged raw trace, latest decoded-value monitor, and raw-linked signal chart remain useful at representative load; a slow renderer cannot change the virtual journal or simulation. This validates or revisits Tauri before durable-recording claims. |
@@ -77,12 +77,12 @@ corresponding decision.
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 
 The proposed immediate sequence is ongoing **D1–D5** discovery alongside the
-remaining virtual-tracer decisions **F1b.2** and **F2**. F0, F1b.1, and F6a are
-decided; the narrow raw-frame domain implementation has begun. No virtual bus
-or motor-fixture code is scheduled before F1b.2/F2 are approved: they define
-what the virtual tracer observes and how it remains deterministic. F3–F5 and
-F7 stay explicit gates for recording, workspace/configuration,
-physical/automation safety, and interchange features respectively; they do not
-block the intentionally narrow compiled virtual fixture. **H0** is the separate
-electrical bring-up exception after D4: it proves only the isolated bench wiring
-and must not grow into production gateway code.
+remaining virtual-tracer decision **F2b**. F0, F1b.1, F1b.2a, F2a, and F6a are
+decided; a narrow session-wide virtual transport and manual clock are compiled
+and tested. The next small contract is deterministic scheduling, then the motor
+fixture. F3–F5 and F7 stay explicit gates for recording,
+workspace/configuration, physical/automation safety, and interchange features
+respectively; they do not block the intentionally narrow compiled virtual
+fixture. **H0** is the separate electrical bring-up exception after D4: it
+proves only the isolated bench wiring and must not grow into production gateway
+code.

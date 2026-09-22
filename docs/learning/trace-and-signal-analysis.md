@@ -82,15 +82,18 @@ desktop framework or window arrangement.
 - UI lag/coalescing is distinct from capture loss. Detectable recorder or
   adapter loss becomes explicit journal evidence rather than silent gaps.
 
-The first visual tracer will operate at the motor fixture's low rate. A later
-trace-rendering probe measures pages, batching, filtering, chart decimation,
-and whether a slow renderer can leave the virtual journal/simulation unchanged
-at a representative workload before performance claims are made.
+The first visual tracer will operate at the motor fixture's low rate. The
+implemented virtual core already has an in-memory typed journal, but no trace
+UI or derived views yet. A later trace-rendering probe measures pages,
+batching, filtering, chart decimation, and whether a slow renderer can leave
+the virtual journal/simulation unchanged at a representative workload before
+performance claims are made.
 
 ## Recording and replay later
 
-The first tracer uses an in-memory journal and derived views. F3 will decide
-the durable recording format and guarantees. A candidate analysis model is:
+The current virtual transport uses an in-memory journal; the first tracer will
+add derived views on top of it. F3 will decide the durable recording format and
+guarantees. A candidate analysis model is:
 
 1. Preserve raw typed journal facts first, with recorder health/gap evidence
    when loss is detectable. A later recorder must distinguish known, estimated,
