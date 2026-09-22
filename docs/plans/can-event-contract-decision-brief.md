@@ -83,9 +83,10 @@ the later contract will define the exact echo/deduplication policy.
   explicit unknown outcome and never an automatic physical retry.
 - Controller state (`error-active`, `error-passive`, `bus-off`, recovery) and
   adapter diagnostics/overflow are typed events, not fake CAN data frames.
-- The canonical frame model can later represent Classic data, CAN FD data, and
+- The canonical v1 frame model represents Classic data, CAN FD data, and
   Classic remote frames without pretending CAN FD remote frames or raw
-  wire-level error/overload frames are portable capture data.
+  wire-level error/overload frames are portable capture data; see
+  [ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md).
 - The ESP32 gateway can expose Classic-only capabilities and software-timestamp
   provenance honestly while the virtual CAN FD path remains fully modeled.
 - F2 still decides exact clock values, tie-breaking, causality, and replay;
@@ -94,12 +95,9 @@ the later contract will define the exact echo/deduplication policy.
 
 ## Follow-on questions after this choice
 
-1. **Raw CAN value and validation:** typed standard/extended IDs; Classic and
-   FD data forms; FD DLC/payload mapping; BRS/ESI; Classic remote frames; and
-   explicit CAN XL exclusion.
-2. **Observation and TX policy:** capture-point vocabulary, local echo versus
+1. **Observation and TX policy:** capture-point vocabulary, local echo versus
    confirmed transmit, correlation IDs, and the one-trace-row rule.
-3. **Adapter/controller vocabulary:** normalized capabilities, modes, state,
+2. **Adapter/controller vocabulary:** normalized capabilities, modes, state,
    diagnostics, loss, and native-detail boundaries.
 
 ## Acceptance checks for the eventual F1 ADR

@@ -49,8 +49,9 @@ their exact fields and ordering rules.
 ### Generic CAN core
 
 ```text
-CanFrame
-  = identifier + Classic/FD form + legal payload/DLC + CAN-specific flags
+CanFrameV1
+  = ClassicData | ClassicRemote | FdData
+  = typed identifier + form-specific legal DLC/payload + CAN-specific flags
 
 CanTransmitRequest
   = selected CAN endpoint + frame + correlation
@@ -65,8 +66,10 @@ CanAdapterEvent
 The important distinction is that a requested send, a queued send, a confirmed
 result, and an observed frame are different facts. F1a selected a tagged,
 typed journal for those facts in
-[ADR 0004](../adr/0004-tagged-can-session-journal.md); F1b/F2 still decide
-their exact fields and ordering.
+[ADR 0004](../adr/0004-tagged-can-session-journal.md). F1b.1 selected the
+three closed frame forms in
+[ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md); F1b.2/F2
+still decide observation fields and ordering.
 
 ### `motor-v1` fixture
 
@@ -146,7 +149,7 @@ work.
 
 | Topic | Choices worth discussing | Why it matters |
 | --- | --- | --- |
-| Raw frame/observation vocabulary (F1b) | Data-only initially; data plus Classic remote frames; broader raw-wire model. | Defines validation, capture/echo semantics, and what adapters may report. |
+| Observation and adapter vocabulary (F1b.2) | Capture/echo vocabulary; capability/result shape; timestamp/provenance fields. | Defines what a trace, simulator, and adapter can report honestly. |
 | Virtual time | Simple deterministic scheduler; richer causal microsteps; later real-time pacing. | Determines repeatability and how simulated ECUs react at equal times. |
 | Motor fidelity | Ideal kinematic plant; optional detailed actuator profile; controller/MIL model. | Determines learning/control value versus parameters and numerical complexity. |
 | Fixture authoring | Compiled fixture first; later declarative definitions; later Python/DSL. | Determines ease of use without premature scripting/plugin complexity. |

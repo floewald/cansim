@@ -76,6 +76,21 @@ The available ESP32 bench remains Classic CAN only; physical CAN FD is
 explicitly unvalidated until suitable hardware is available. See
 [ADR 0002](../adr/0002-classic-can-and-can-fd-virtual-scope.md).
 
+## Cansim's first frame-model boundary
+
+For its first application-facing CAN value, Cansim supports three explicit
+forms: Classic data, Classic remote, and CAN FD data. That covers the normal
+data traffic plus the legacy Classic remote request without implying that every
+adapter or ECU has the same remote-frame behavior.
+
+Error/overload behavior remains controller/adapter evidence, not ordinary
+application frames. CAN XL is deliberately outside the model for now. There is
+no generic `Other bytes` escape hatch: if an adapter sees something outside the
+model, it must keep that fact explicit rather than treating it as normal
+traffic. The small future extension path is documented in
+[the frame-forms decision brief](../plans/can-frame-forms-decision-brief.md)
+and [ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md).
+
 ## Further reading
 
 - [From CAN frames to signal analysis](trace-and-signal-analysis.md)

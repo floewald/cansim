@@ -30,6 +30,10 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
   and audit facts remain distinct events. Decoded signals and UI rows are
   projections, not replacements for raw evidence (see
   [ADR 0004](../adr/0004-tagged-can-session-journal.md)).
+- The v1 CAN frame value has three application-usable forms—Classic data,
+  Classic remote, and CAN FD data. Controller/wire facts remain separate typed
+  journal entries; unsupported native artifacts are not hidden in a generic
+  frame fallback (see [ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md)).
 - The domain owns the contracts (ports); adapters depend on those contracts and
   translate external systems into them. In Rust crate dependencies this points
   inward: adapters must not cause the domain to import serial or vendor details.

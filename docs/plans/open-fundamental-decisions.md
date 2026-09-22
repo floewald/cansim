@@ -15,12 +15,14 @@ feature.
 
 ## Must resolve before the first virtual core tracer bullet
 
-1. **Raw CAN frame and observation vocabulary (F1b).** F1a has selected the
-   [tagged session journal](../adr/0004-tagged-can-session-journal.md). Within
-   that boundary, decide the v1 model for Classic CAN and CAN FD: identifier
-   forms, data/remote/error events, capture/direction and TX-echo vocabulary,
-   event timestamp/provenance fields, and adapter lifecycle fields. F2 then
-   defines their clock and ordering semantics.
+1. **CAN observation and adapter vocabulary (F1b.2).** F1a selected the
+   [tagged session journal](../adr/0004-tagged-can-session-journal.md), and
+   F1b.1 selected [Classic data, Classic remote, and CAN FD data as the closed
+   v1 frame forms](../adr/0005-v1-can-frame-forms-and-extension-seam.md).
+   Within that boundary, decide exact field representation and validation,
+   capture/direction and TX-echo vocabulary, event timestamp/provenance fields,
+   adapter capabilities/results, and lifecycle fields. F2 then defines their
+   clock and ordering semantics.
 2. **Time and replay.** Define clock origins, virtual-clock behavior, ordering
    for equal timestamps, causality, replay modes, seed policy, and the
    difference between exact virtual time and real hardware time.

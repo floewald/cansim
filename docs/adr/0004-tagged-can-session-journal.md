@@ -27,7 +27,7 @@ same narrow session coordination boundary from ADR 0003.
 
 Each item carries the operational envelope where applicable: session and typed
 endpoint context, provenance, locally reported source/capture sequence,
-clock-domain metadata, and optional correlation/causation references. F1b
+clock-domain metadata, and optional correlation/causation references. F1b.2
 defines the event timestamp/provenance field vocabulary and adapter capability
 reporting. F2 defines timestamp values, clock semantics, equal-time ordering,
 cross-clock correlation, and replay behavior; journal order does not claim
@@ -89,9 +89,10 @@ delivery to simulated ECUs is not duplicate trace evidence.
 
 ## Explicitly deferred
 
-- **F1b:** exact Rust types; identifier/DLC/FD/BRS/ESI/remote-frame validation;
-  capture-point and direction vocabulary; event timestamp/provenance fields;
-  echo/deduplication; TX-result strength; adapter capability fields.
+- **F1b.1:** [v1 frame forms and their semantic validation](0005-v1-can-frame-forms-and-extension-seam.md).
+- **F1b.2:** exact Rust representation within those forms; capture-point and
+  direction vocabulary; event timestamp/provenance fields; echo/deduplication;
+  TX-result strength; adapter capability fields.
 - **F2:** virtual timestamp values, causality/tie-breaking, clock correlation,
   and analysis replay versus deterministic virtual re-run semantics.
 - **F3:** persistent recording format, chunk/index layout, durability,
@@ -119,7 +120,7 @@ delivery to simulated ECUs is not duplicate trace evidence.
 
 ## Revisit trigger
 
-Revisit if F1b/F2 validation shows the journal cannot express a real adapter's
+Revisit if F1b.2/F2 validation shows the journal cannot express a real adapter's
 honest capture/TX lifecycle, or if F3 evidence shows it cannot support the
 required recording/query performance without violating the raw-versus-derived
 boundary.
