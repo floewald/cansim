@@ -2,9 +2,10 @@
 
 ## Status vocabulary
 
-Cansim is in the foundation-planning stage. There is no Rust workspace,
-desktop application, `justfile`, production gateway, or user-runnable virtual
-demo yet.
+Cansim is in the foundation-and-first-core-implementation stage. A pinned Rust
+workspace, a small tested CAN-domain crate, and a portable local quality gate
+exist. There is still no desktop application, production gateway, or
+user-runnable virtual motor demo.
 
 To keep planning useful without presenting plans as software, documents use
 these meanings:

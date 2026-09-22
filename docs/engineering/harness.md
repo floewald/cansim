@@ -34,38 +34,28 @@ bug fixes must add tests at the lowest layer that proves the behavior.
 
 ## Local-first quality gate
 
-Before the application scaffold exists, the only genuine local checks are
-documented in the [local quality gate](../development/local-quality-gate.md). No
-Rust test suite, desktop test, `justfile`, hook, or GitHub Actions workflow
-exists yet.
-
-The first scaffold will provide one portable command surface. F6 selects its
-implementation—`just` is a candidate, as is a Rust task runner—but it must not
-use shell-specific recipes that exclude Windows. The logical command surface
-will be:
+F6a has selected a portable Rust-core command surface in
+[ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md). It uses
+a standard-library-only `xtask` binary invoked through Cargo, with no
+shell-specific recipes:
 
 ```text
-fmt       # format Rust and UI code
-lint      # static analysis and type checks
-test      # normal deterministic test suite
-test-core # domain and integration tests
-test-ui   # deterministic UI/component flows
-coverage  # coverage report
-docs      # Markdown formatting and internal-relative-link checks
-check     # normal local quality gate; excludes coverage and hardware
-hardware  # opt-in ESP32 bench validation
+cargo xtask fmt
+cargo xtask lint
+cargo xtask test
+cargo xtask test-core
+cargo xtask docs
+cargo xtask check
 ```
 
-For example, F6 may expose these through `just fmt` and `just check`; no such
-commands are currently runnable. The chosen implementation must also add a
-local documentation check for formatting and internal relative links without
-requiring network access. `check` runs formatting, linting, the normal
-deterministic test suite, and documentation validation; `coverage` produces a
-measurement from that suite when a slice or milestone calls for it. Hooks and
-optional CI invoke the same commands, never a parallel secret workflow;
-hardware is always explicit and opt-in. Native desktop-window smoke tests may
-be a separate supported-platform milestone when they are too slow or
-environment-sensitive for the deterministic gate.
+`check` runs formatting, linting, the normal deterministic test suite, and
+offline documentation validation. A coverage tool, UI command surface,
+hardware command, hook, and optional CI mirror are deliberately deferred; they
+must not be faked as passing commands. F6b/T4 will select UI tooling only when
+the desktop tracer gives evidence for that choice. Hardware remains explicit
+and opt-in. Native desktop-window smoke tests will be a separate
+supported-platform milestone when they are too slow or environment-sensitive
+for the deterministic gate.
 
 ## Ready and done
 

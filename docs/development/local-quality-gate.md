@@ -7,47 +7,34 @@ GitHub Actions are optional later mirrors of the local gate, not a requirement
 for everyday development and not a source of truth that consumes the project's
 limited hosted minutes.
 
-## Current documentation-only gate
+## Current Rust-core gate
 
-There is no application or test runner yet. Before committing documentation,
-run the checks that genuinely exist:
-
-```text
-git diff --check
-git diff --cached --check
-git status --short
-```
-
-Review every changed and untracked Markdown file, including its local links.
-`git diff --check` catches whitespace errors; it does not validate Markdown
-semantics or links. Do not claim that a nonexistent `just check`, Rust test,
-desktop test, or CI workflow passed.
-
-## Gate required with the first scaffold
-
-The first Rust/UI scaffold must add one portable command surface and make it
-the local source of truth. F6 will choose its implementation; the logical
-commands must include:
+The source of truth is the portable, Rust-based task runner selected in
+[ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md):
 
 ```text
-fmt         formatting check or formatter
-lint        static analysis and type checks
-test        normal deterministic test suite
-test-core   deterministic domain and integration tests
-test-ui     deterministic UI/component flows
-coverage    coverage report for the deterministic suite
-docs        Markdown formatting and internal-relative-link checks, without network access
-check       formatting, lint, normal tests, and docs; excludes coverage/hardware
-hardware    explicitly opt-in ESP32/HIL validation
+cargo xtask fmt
+cargo xtask lint
+cargo xtask test
+cargo xtask test-core
+cargo xtask docs
+cargo xtask check
 ```
 
 `check` is the pre-commit standard: it runs formatting, linting, the normal
-deterministic test suite, and documentation validation. `coverage` uses that
-same deterministic suite to produce a measurement; run it whenever a slice's
-acceptance criteria or a milestone requires coverage evidence. A future
-`check-fast` may support the inner loop, but it must never replace `check` as
-the claimed quality gate. Hardware is excluded from hooks, normal checks, and
-any default CI run.
+deterministic Rust/Rustdoc test suite, and documentation validation. The
+documentation task checks final newlines, trailing whitespace, and simple
+local-relative link targets; it rejects local absolute paths and workspace
+escapes, ignores fenced/inline code examples, and intentionally does not
+validate anchors, external URLs, reference-style links, or every Markdown
+feature. Also run `git diff --check` and inspect `git status --short` before a
+commit, especially for new files.
+
+Coverage is an evidence-on-demand milestone tool, not a percentage target. No
+coverage runner is installed yet, so do not claim a coverage measurement.
+Desktop/UI tests and hardware commands are also intentionally absent: they will
+be added only with their corresponding UI/HIL slice. Hardware is excluded from
+hooks, normal checks, and any default CI run.
 
 ## Cross-platform rule
 

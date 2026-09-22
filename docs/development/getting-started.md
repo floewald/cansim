@@ -2,15 +2,25 @@
 
 ## Current state
 
-This repository is documentation-first: no Rust/Tauri application scaffold,
-test suite, package manifest, task runner, or GitHub Actions workflow exists
-yet. Do not expect `cargo`, `pnpm`, or `just` project commands to work here
-until the first implementation scaffold deliberately adds them.
+This repository has a small Rust-only implementation scaffold: a pinned Cargo
+workspace, the transport-independent `cansim-core` domain crate, and a portable
+`cargo xtask` quality gate. There is no Tauri/React application, Node package
+manifest, physical adapter, hardware command, or GitHub Actions workflow.
 
-The next implementation target is the approved virtual motor tracer bullet.
-It is blocked by the focused CAN event-contract, virtual-time, and local
-toolchain/quality-gate decisions described in the
-[decision walkthrough](../plans/decision-walkthrough.md).
+Install Rustup if needed. Cargo reads `rust-toolchain.toml` and will select (or
+on a fresh machine, download) Rust `1.96.1` with `rustfmt` and `clippy`.
+
+Run the complete current local gate from the workspace root:
+
+```text
+cargo xtask check
+```
+
+The next implementation target is the virtual motor tracer. Its remaining
+gates are the focused observation/adapter and virtual-time decisions described
+in the [decision walkthrough](../plans/decision-walkthrough.md); F6a's
+Rust-core harness is settled by
+[ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md).
 
 ## Read in this order
 
@@ -41,10 +51,18 @@ Hardware remains a separately selected, explicitly armed HIL lane. It is not a
 substitute for deterministic virtual tests and must never be required for the
 normal local gate.
 
-## Toolchain decision, later
+## Current command surface
 
-Foundation decision F6 will pin the Rust toolchain, Node/package-manager
-versions, lockfiles, and one portable command surface. `just` is a reasonable
-candidate, but it is not installed or selected by this repository today. We
-will not document fictional commands or rely on shell-only behavior that fails
-on Windows.
+| Command | What it checks |
+| --- | --- |
+| `cargo xtask fmt` | Rust formatting without rewriting files. |
+| `cargo xtask lint` | Clippy with warnings denied. |
+| `cargo xtask test` | All deterministic Rust and Rustdoc tests. |
+| `cargo xtask test-core` | The Cansim domain crate's tests. |
+| `cargo xtask docs` | Markdown final-newline/trailing-whitespace and simple local-relative-link checks. |
+| `cargo xtask check` | Format, lint, test, and docs in that order. |
+
+Coverage tooling, UI tests, Node/pnpm, desktop tooling, hardware commands, and
+CI are intentionally deferred. See
+[ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md) for the
+reason and revisit points.

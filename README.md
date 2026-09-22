@@ -7,14 +7,16 @@ hardware necessary for normal development.
 
 ## Quick start
 
-Cansim is currently in foundation planning; there is no runnable application
-yet.
+Cansim has begun with a small, tested Rust CAN-domain library. There is no
+runnable desktop application, motor simulation, or hardware gateway yet.
 
-1. To understand the intended first experience, read the pre-release
+1. Install Rustup; the pinned Rust toolchain is selected automatically from
+   `rust-toolchain.toml`.
+2. Run `cargo xtask check` to verify formatting, linting, deterministic tests,
+   and local documentation links.
+3. To understand the intended first experience, read the pre-release
    [user guide](docs/user-guide/README.md).
-2. To contribute, begin with [developer getting started](docs/development/getting-started.md)
-   and run the real, current [local quality gate](docs/development/local-quality-gate.md).
-3. Keep experiments virtual by default. The ESP32 bench is isolated and
+4. Keep experiments virtual by default. The ESP32 bench is isolated and
    opt-in; do not use Cansim on a vehicle or safety-relevant network.
 
 ## Learn more

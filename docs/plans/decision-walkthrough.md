@@ -28,7 +28,7 @@ permanent architecture constraint.
 | 1b | Protocol-family boundary: CAN and potential LIN. | Keeps shared concerns separate from incompatible bus semantics before defining CAN events. |
 | 2 | Canonical CAN observation and adapter vocabulary. | F1a's tagged journal and F1b.1's three frame forms are decided; finish F1b.2's observation and adapter vocabulary for simulator, recorder, UI, and adapters. Depends on steps 1 and 1b. |
 | 3 | Time, scheduling, and replay semantics. | A timestamp means nothing until clock and ordering rules are chosen. |
-| 4 | Toolchain and local validation. | Pins a portable local development/test workflow before the scaffold; hosted CI is optional. |
+| 4 | Rust-core toolchain and local validation (decided as F6a). | Pins the portable Rust development/test workflow before the core scaffold; UI tooling stays deferred to F6b/T4 and hosted CI is optional. |
 | 5 | Virtual motor core tracer bullet. | Implements only the deterministic CAN/FD motor core after steps 2–4; no recording, workspace format, automation, or hardware is implied. |
 | 6 | Recording truth and performance envelope. | Defines reliable capture before recording/replay or file-format promises. |
 | 7 | Workspace and simulation ownership. | Chooses Cansim configuration, schema/versioning, fixtures, and imported-artifact boundaries. |

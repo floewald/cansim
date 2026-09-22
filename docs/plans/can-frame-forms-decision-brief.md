@@ -2,10 +2,10 @@
 
 ## Status
 
-**Decided as [ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md);
-not code.** This is the beginner-friendly explanation of the first part of
-F1b. It does not decide capture/echo semantics, timestamps, replay, recording,
-or physical transmit safety.
+**Decided as [ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md)
+and implemented in the Rust core.** This is the beginner-friendly explanation
+of the first part of F1b. It does not decide capture/echo semantics, timestamps,
+replay, recording, or physical transmit safety.
 
 ## Bounded question
 

@@ -3,8 +3,10 @@
 ## Status
 
 Approved as the first implementation target, but not yet implemented: the
-wire/event, virtual-time, and local toolchain/quality-gate subcontracts must be
-written before a Rust scaffold or code begins. This plan is deliberately narrow:
+wire/observation and virtual-time subcontracts must be written before the motor
+fixture begins. The Rust-core toolchain/quality gate is implemented by
+[ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md). This
+plan is deliberately narrow:
 it proves the simulator core before a desktop UI, hardware adapter, DBC parser,
 CAPL replacement, Python, LIN, or production recording format exists.
 

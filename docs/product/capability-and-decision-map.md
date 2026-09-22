@@ -26,7 +26,7 @@ must be honest about what each layer proves.
 
 | Capability | User value | Technical background | Status / decision point |
 | --- | --- | --- | --- |
-| Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | Virtual Classic CAN and CAN FD are decided. F1a selects a tagged typed journal; F1b.1 selects Classic data, Classic remote, and CAN FD data; observation/adapter details remain open. |
+| Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | The initial Rust domain implementation validates Classic data, Classic remote, and CAN FD data forms. Observation/adapter details remain F1b.2 work. |
 | Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | First motor tracer bullet (T1). |
 | Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | F1a journal shape is decided; recording truth/performance remains F3. |
 | ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Motor first; declarative network definitions later (M4). |

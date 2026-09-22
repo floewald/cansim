@@ -21,7 +21,7 @@ corresponding decision.
 | D5 | Discover LIN use and hardware. | We know whether LIN is needed for tracing, rest-bus simulation, diagnostics, or testing; identify LDF use, master/schedule-table requirements, and the colleague's actual Vector interface/piggies. |
 | D6 | Classify CAPL and AI/privacy needs. | We know which CAPL responsibilities are panels, simple simulation, complex behavior, diagnostics, tests, or analysis; establish whether Python is allowed and which model/data-sharing constraints apply. |
 
-## Foundation — decide before core code
+## Foundation contracts
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
@@ -31,14 +31,14 @@ corresponding decision.
 | F3 | ADR: recording truth. | F1, D3 | Lossless conditions, bounded queues, drop/gap/disk-error events, finalization, provenance, and initial performance targets are defined. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
 | F5 | ADR: automation, privacy, and physical-bus safety. | F1, D6 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, script boundaries, workspace trust, and data-sharing rules are defined. |
-| F6 | Toolchain and local-validation contract. | D3 | Supported OSs, pinned versions, one portable local command surface, documentation/test/coverage gates, artifacts, and flaky-HIL policy are defined. Hosted CI is an optional mirror, not a prerequisite. |
+| F6 | Toolchain and local-validation contract. | D3 | F6a is decided and implemented by [ADR 0006](adr/0006-rust-core-bootstrap-and-local-quality-gate.md): pinned Rust, Cargo workspace, `cargo xtask`, deterministic tests, and offline docs checks for the Rust core. F6b still selects UI/Node tooling, coverage tooling when required, desktop tests, and later hardware/CI integration. |
 | F7 | DBC and ASC compatibility profiles. | D1, F1 | Supported semantics, import/export failure behavior, round-trip meaning, and licensed fixture rules are published. |
 
 ## Tracer bullets — prove the risky assumptions
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| T1 | Deterministic virtual motor network. | F1, F2, F6 | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and a clean extension seam for later controlled faults—without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
+| T1 | Deterministic virtual motor network. | F1b.2, F2, F6a | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and a clean extension seam for later controlled faults—without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
 | T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
 | T4 | Desktop trace-rendering probe. | T1, D3 | A bounded/paged raw trace, latest decoded-value monitor, and raw-linked signal chart remain useful at representative load; a slow renderer cannot change the virtual journal or simulation. This validates or revisits Tauri before durable-recording claims. |
@@ -77,12 +77,12 @@ corresponding decision.
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 
 The proposed immediate sequence is ongoing **D1–D5** discovery alongside the
-first virtual-tracer decisions **F1**, **F2**, and **F6**. F0 is decided. No
-Cansim core code is scheduled before those three decisions are approved:
-they define what the virtual tracer means, how it remains deterministic, and
-how it is tested locally. F3–F5 and F7 stay explicit gates for recording,
-workspace/configuration, physical/automation safety, and interchange features
-respectively; they do not block the intentionally narrow compiled virtual
-fixture. **H0** is the separate electrical bring-up exception after D4: it
-proves only the isolated bench wiring and must not grow into production gateway
-code.
+remaining virtual-tracer decisions **F1b.2** and **F2**. F0, F1b.1, and F6a are
+decided; the narrow raw-frame domain implementation has begun. No virtual bus
+or motor-fixture code is scheduled before F1b.2/F2 are approved: they define
+what the virtual tracer observes and how it remains deterministic. F3–F5 and
+F7 stay explicit gates for recording, workspace/configuration,
+physical/automation safety, and interchange features respectively; they do not
+block the intentionally narrow compiled virtual fixture. **H0** is the separate
+electrical bring-up exception after D4: it proves only the isolated bench wiring
+and must not grow into production gateway code.

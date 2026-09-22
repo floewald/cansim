@@ -1,17 +1,22 @@
 # Open fundamental decisions
 
-This project is intentionally not ready for an application scaffold. The first
-section below needs an explicit discussion and a short decision record before
-the first virtual core tracer bullet; the later section identifies decisions
-that gate their corresponding feature. The point is to reduce expensive
-corrections later—not to turn planning into an attempt to predict every future
-feature.
+This project is intentionally not ready for a desktop application scaffold.
+The first section below needs an explicit discussion and a short decision
+record before the first virtual core tracer bullet; the later section identifies
+decisions that gate their corresponding feature. The point is to reduce
+expensive corrections later—not to turn planning into an attempt to predict
+every future feature.
 
 ## Resolved foundation
 
 - **Protocol-family boundary:** [ADR 0003](../adr/0003-protocol-family-boundary.md)
   separates shared session/recording/clock coordination from typed CAN and
   future LIN semantics. It does not commit Cansim to implementing LIN yet.
+- **Rust-core toolchain and local validation (F6a):**
+  [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md)
+  selects pinned Rust, Cargo workspace/commands, deterministic tests, and
+  offline docs checks. F6b remains a later UI/Node, coverage, desktop-test,
+  and hardware/CI decision; it does not block the core-only virtual tracer.
 
 ## Must resolve before the first virtual core tracer bullet
 
@@ -19,17 +24,14 @@ feature.
    [tagged session journal](../adr/0004-tagged-can-session-journal.md), and
    F1b.1 selected [Classic data, Classic remote, and CAN FD data as the closed
    v1 frame forms](../adr/0005-v1-can-frame-forms-and-extension-seam.md).
-   Within that boundary, decide exact field representation and validation,
+   Within that boundary, decide exact observation/lifecycle field
+   representation and validation,
    capture/direction and TX-echo vocabulary, event timestamp/provenance fields,
    adapter capabilities/results, and lifecycle fields. F2 then defines their
    clock and ordering semantics.
 2. **Time and replay.** Define clock origins, virtual-clock behavior, ordering
    for equal timestamps, causality, replay modes, seed policy, and the
    difference between exact virtual time and real hardware time.
-3. **Toolchain and local validation.** Select pinned Rust and UI toolchains,
-   supported development OSs, one portable command surface, and the required
-   local formatting, test, coverage, and documentation gates. Hosted CI may
-   mirror those commands later, but cannot replace a local pass.
 
 ## Must resolve before the corresponding feature
 
