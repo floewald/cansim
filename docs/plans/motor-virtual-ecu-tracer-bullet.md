@@ -4,13 +4,13 @@
 
 Approved as the first implementation target. Its Rust-core toolchain/quality
 gate is implemented by [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md),
-and its virtual transport/manual-clock foundation is implemented by
+and its virtual transport/clock/scheduler foundation is implemented by
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
-[ADR 0008](../adr/0008-initial-discrete-virtual-time.md). The motor plant,
-motor ECU, and deterministic scheduler are not yet implemented. This plan is
-deliberately narrow: it proves the simulator core before a desktop UI, hardware
-adapter, DBC parser, CAPL replacement, Python, LIN, or production recording
-format exists.
+[ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
+[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). The motor plant
+and motor ECU are not yet implemented. This plan is deliberately narrow: it
+proves the simulator core before a desktop UI, hardware adapter, DBC parser,
+CAPL replacement, Python, LIN, or production recording format exists.
 
 ## Goal
 
@@ -89,8 +89,9 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
   the matching end-stop flag and stops motion; reversing releases that endpoint
   on the next update.
 - Disabling or sending `stop` stops motion without changing position.
-- Equal-time events use the canonical scheduler ordering to be established in
-  F2b. No test relies on wall-clock sleeps.
+- Equal-time events use the implemented canonical scheduler order from
+  [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). No test relies
+  on wall-clock sleeps.
 
 ## Acceptance criteria
 
@@ -113,14 +114,12 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
 
 ## Implementation sequence
 
-1. Decide and test the F2b deterministic scheduler contract needed by this
-   fixture, including equal-time phases and periodic no-drift behavior.
-2. Write failing domain tests for criteria 1–8.
-3. Implement three separate pieces in the smallest vertical slices:
+1. Write failing domain tests for criteria 1–8.
+2. Implement three separate pieces in the smallest vertical slices:
    `MotorPlant` (pure position/end-stop mechanics), `MotorEcu` (fixture codec,
    command/status behavior), and `VirtualCanSession` (transport/event delivery).
-4. Prove criterion 4 using the existing in-memory session journal.
-5. Review actual boundaries and measurements before choosing a UI or extending
+3. Prove criterion 4 using the existing in-memory session journal.
+4. Review actual boundaries and measurements before choosing a UI or extending
    automation.
 
 ## Revisit triggers

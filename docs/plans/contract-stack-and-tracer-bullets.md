@@ -44,9 +44,11 @@ generic Cansim    ──does not depend on──> motor, ESP-IDF, serial, or UI 
 ## What each contract looks like
 
 These are illustrative shapes, not a full adapter API. The virtual-only
-F1b.2a/F2a shapes are implemented by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
-and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md); physical adapter
-facts and scheduler ordering remain later decisions.
+F1b.2a/F2a/F2b.1 shapes are implemented by
+[ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md),
+[ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
+[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md); physical adapter
+facts and replay semantics remain later decisions.
 
 ### Generic CAN core
 
@@ -71,9 +73,9 @@ typed journal for those facts in
 [ADR 0004](../adr/0004-tagged-can-session-journal.md). F1b.1 selected the
 three closed frame forms in
 [ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md). ADR 0007
-implements virtual intent/acceptance/observation/completion and ADR 0008
-implements manual virtual time; F1b.2b/F2b still decide physical adapter fields
-and deterministic scheduling order.
+implements virtual intent/acceptance/observation/completion, ADR 0008
+implements manual virtual time, and ADR 0009 implements wake-up scheduling;
+F1b.2b/F2b.2 still decide physical adapter fields and replay semantics.
 
 ### `motor-v1` fixture
 
@@ -154,7 +156,7 @@ work.
 | Topic | Choices worth discussing | Why it matters |
 | --- | --- | --- |
 | Physical adapter vocabulary (F1b.2b) | Capture/echo vocabulary; capability/result shape; timestamp/provenance fields. | Defines what a physical trace and adapter can report honestly. |
-| Virtual scheduling (F2b) | Simple deterministic scheduler; richer causal microsteps; later real-time pacing. | Determines repeatability and how simulated ECUs react at equal times. |
+| Simulation/replay evolution (F2b.2) | Deterministic re-run versus analysis replay, seeds, richer causal microsteps, later real-time pacing. | Determines replay truth without changing the implemented scheduler order. |
 | Motor fidelity | Ideal kinematic plant; optional detailed actuator profile; controller/MIL model. | Determines learning/control value versus parameters and numerical complexity. |
 | Fixture authoring | Compiled fixture first; later declarative definitions; later Python/DSL. | Determines ease of use without premature scripting/plugin complexity. |
 | ESP firmware stack | ESP-IDF C; Rust; Arduino/PlatformIO. | Determines bring-up risk, reproducibility, and later firmware testability. |

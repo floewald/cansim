@@ -5,15 +5,17 @@ The virtual network is a product transport, not a test double.
 ## Implementation status
 
 The Rust core currently provides an in-memory `VirtualCanSession` with a
-session-wide explicit virtual clock, typed journal, zero or more registered
-CAN endpoints, logical receiver mailboxes, and a Classic/FD/remote raw-frame
-path. It is not yet a runnable simulation demo: there are no ECUs, scheduler,
-periodic traffic, receiver-triggered reactions, trace UI, durable recording,
+session-wide explicit virtual clock and deterministic wake-up queue, typed
+journal, zero or more registered CAN endpoints, logical receiver mailboxes,
+and a Classic/FD/remote raw-frame path. It is not yet a runnable simulation
+demo: there are no ECUs, motor periodic traffic, trace UI, durable recording,
 replay, faults, or hardware adapters.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
-and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md). In particular,
-logical delivery is not CAN arbitration, wire timing, ACK, or HIL proof.
+and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
+[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). In particular,
+logical delivery/scheduling is not CAN arbitration, wire timing, ACK, or HIL
+proof.
 
 ## Target contract
 

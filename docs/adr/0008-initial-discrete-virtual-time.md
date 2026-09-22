@@ -3,7 +3,8 @@
 ## Status
 
 Accepted and implemented as **F2a** for the clock value and monotonic manual
-advance. Scheduler/replay semantics remain deliberately open.
+advance. [ADR 0009](0009-session-owned-virtual-scheduler.md) separately adds
+F2b.1 scheduling; replay semantics remain deliberately open.
 
 ## Context
 

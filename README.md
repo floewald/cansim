@@ -8,9 +8,9 @@ hardware necessary for normal development.
 ## Quick start
 
 Cansim has begun with a small, tested Rust CAN-domain library: immutable
-Classic/FD frames plus an in-memory, explicitly clocked virtual CAN session
-with typed transport facts. There is no runnable desktop application, motor
-simulation, durable recording/replay, or hardware gateway yet.
+Classic/FD frames plus an in-memory, explicitly clocked/scheduled virtual CAN
+session with typed transport facts. There is no runnable desktop application,
+motor simulation, durable recording/replay, or hardware gateway yet.
 
 1. Install Rustup; the pinned Rust toolchain is selected automatically from
    `rust-toolchain.toml`.

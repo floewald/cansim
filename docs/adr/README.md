@@ -12,3 +12,4 @@ revisit trigger.
 - [ADR 0006: Rust core bootstrap and local quality gate](0006-rust-core-bootstrap-and-local-quality-gate.md)
 - [ADR 0007: Virtual CAN journal and logical transport slice](0007-virtual-can-journal-and-logical-transport.md)
 - [ADR 0008: Initial discrete virtual time](0008-initial-discrete-virtual-time.md)
+- [ADR 0009: Session-owned deterministic virtual scheduler](0009-session-owned-virtual-scheduler.md)

@@ -27,7 +27,7 @@ permanent architecture constraint.
 | 1 | V1 CAN capability boundary. | Establishes what the model must represent: Classic CAN only, FD-aware, or active CAN FD; multi-bus scope; explicit exclusions. |
 | 1b | Protocol-family boundary: CAN and potential LIN. | Keeps shared concerns separate from incompatible bus semantics before defining CAN events. |
 | 2 | Canonical CAN observation and adapter vocabulary. | F1b.2a now defines the implemented virtual slice. F1b.2b remains later physical adapter/capability vocabulary, rather than blocking the motor fixture. |
-| 3 | Time, scheduling, and replay semantics. | F2a now defines the implemented manual virtual clock. F2b must still decide deterministic scheduler order before the motor fixture. |
+| 3 | Time, scheduling, and replay semantics. | F2a defines the implemented virtual clock and F2b.1 the deterministic scheduler; F2b.2 replay remains later and does not block the motor fixture. |
 | 4 | Rust-core toolchain and local validation (decided as F6a). | Pins the portable Rust development/test workflow before the core scaffold; UI tooling stays deferred to F6b/T4 and hosted CI is optional. |
 | 5 | Virtual motor core tracer bullet. | Implements only the deterministic CAN/FD motor core after steps 2–4; no recording, workspace format, automation, or hardware is implied. |
 | 6 | Recording truth and performance envelope. | Defines reliable capture before recording/replay or file-format promises. |
@@ -98,10 +98,11 @@ physical FD adapter can guarantee.
 Step 1 is now closed. Step 1b has established the CAN/LIN protocol boundary.
 F1b.1 has selected Classic data, Classic remote, and CAN FD data as the closed
 v1 frame forms. [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
-implements the deliberately narrow virtual observation/lifecycle slice, and
-[ADR 0008](../adr/0008-initial-discrete-virtual-time.md) implements its manual
-clock. The next decision is F2b: deterministic scheduling order for the motor
-fixture. Physical adapter vocabulary remains later F1b.2b work.
+implements the deliberately narrow virtual observation/lifecycle slice,
+[ADR 0008](../adr/0008-initial-discrete-virtual-time.md) implements its clock,
+and [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md) implements the
+scheduler required for the motor fixture. The next vertical slice is the
+motor plant/ECU; physical adapter vocabulary remains later F1b.2b work.
 
 ## Step 1b — protocol-family boundary (decided)
 

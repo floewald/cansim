@@ -187,6 +187,29 @@ fn virtual_sender_does_not_receive_its_own_frame_without_an_explicit_loopback_mo
 }
 
 #[test]
+fn draining_a_fixture_mailbox_does_not_mutate_the_canonical_journal() {
+    let endpoint = CanEndpointId::new(7);
+    let sender = VirtualActorId::new(10);
+    let receiver = VirtualActorId::new(20);
+    let frame = CanFrame::classic_data(CanIdentifier::standard(0x222).unwrap(), &[3]).unwrap();
+    let mut session = VirtualCanSession::new();
+    session.add_bus(endpoint).unwrap();
+    session.register_receiver(endpoint, receiver).unwrap();
+    session.transmit(endpoint, sender, frame.clone()).unwrap();
+    let journal_entries_before = session.journal().entries().to_vec();
+
+    let delivered = session.drain_received_by(endpoint, receiver).unwrap();
+
+    assert_eq!(delivered, vec![frame]);
+    assert!(session.received_by(endpoint, receiver).unwrap().is_empty());
+    assert_eq!(
+        session.journal().entries(),
+        journal_entries_before.as_slice()
+    );
+    assert_eq!(session.journal().frame_observations().count(), 1);
+}
+
+#[test]
 fn virtual_buses_share_one_session_clock_journal_and_transmission_id_space() {
     let first_endpoint = CanEndpointId::new(7);
     let second_endpoint = CanEndpointId::new(8);

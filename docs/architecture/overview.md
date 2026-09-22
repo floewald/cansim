@@ -9,12 +9,13 @@ it must not own capture, timing, or protocol truth.
 ## Current implementation boundary
 
 The Rust core currently implements immutable Classic CAN/CAN FD frame values,
-a session-wide manually advanced virtual clock, an append-only in-memory CAN
-journal, virtual bus registration, and logical receiver delivery. It does not
-yet implement a scheduler, ECU behavior, a motor fixture, durable
-recording/replay, decoding, a desktop UI, or a physical adapter. See
+a session-wide virtual clock/scheduler, an append-only in-memory CAN journal,
+virtual bus registration, and logical receiver delivery. It does not yet
+implement ECU behavior, a motor fixture, durable recording/replay, decoding, a
+desktop UI, or a physical adapter. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
-[ADR 0008](../adr/0008-initial-discrete-virtual-time.md).
+[ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
+[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).
 
 ## Ownership and dependency direction
 
@@ -45,6 +46,10 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
   logical transmission yields one `VirtualBusMonitor` observation; receiver
   mailboxes are transport delivery, not duplicate trace facts (see
   [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)).
+- The session-owned scheduler advances only the one session clock. It orders
+  fixture wake-ups by time, `Input → Plant → Publish`, and deterministic
+  registration sequence; it does not model CAN wire timing (see
+  [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md)).
 - The v1 CAN frame value has three application-usable forms—Classic data,
   Classic remote, and CAN FD data. Controller/wire facts remain separate typed
   journal entries; unsupported native artifacts are not hidden in a generic

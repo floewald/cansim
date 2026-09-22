@@ -27,17 +27,19 @@ planning into an attempt to predict every future feature.
   session-wide integer clock that only moves when explicitly advanced. It does
   not yet decide scheduling or replay.
 
-## Must resolve before the virtual motor tracer bullet
+## Ready for the virtual motor tracer bullet
 
-1. **Deterministic scheduling and causal ordering (F2b).** The session has a
-   clock, but periodic motor ticks and same-time command/status behavior still
-   need an explicit phase order, registration tie-break, past-time rule,
-   recurrence/no-drift rule, and receiver-reaction rule. Replay modes, seed
-   policy, and real hardware time remain later portions of F2.
+The necessary scheduling/causal-ordering subset is now implemented by
+[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md): explicit phases,
+registration tie-breaks, past-time rejection, no-drift recurrence, and a
+single session clock. The motor tracer may now start with failing plant/ECU
+tests.
 
 Physical adapter capability, capture/echo, controller/loss, and hardware-clock
 vocabulary remain an F1b.2b feature gate. They do not block the virtual motor
-fixture and must not be inferred from the virtual path.
+fixture and must not be inferred from the virtual path. Replay modes, seed
+policy, and real hardware time remain F2b.2 work and likewise do not block the
+nominal virtual motor fixture.
 
 ## Must resolve before the corresponding feature
 

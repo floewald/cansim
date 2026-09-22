@@ -19,7 +19,10 @@ pub use journal::{
     CanTxRejectReason, CanTxRejected, JournalSequence, VirtualActorId,
 };
 pub use virtual_bus::{VirtualCanSession, VirtualCanSessionError, VirtualTransmitResult};
-pub use virtual_time::{VirtualClock, VirtualDuration, VirtualInstant, VirtualTimeError};
+pub use virtual_time::{
+    ScheduledVirtualWork, VirtualClock, VirtualDuration, VirtualInstant, VirtualPhase,
+    VirtualScheduleId, VirtualScheduleStep, VirtualSchedulerError, VirtualTimeError,
+};
 
 /// Identifies whether a CAN identifier uses the standard or extended format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

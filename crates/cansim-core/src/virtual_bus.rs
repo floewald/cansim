@@ -9,11 +9,13 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
+use crate::virtual_time::VirtualScheduler;
 use crate::{
     CanCapturePoint, CanEndpointId, CanFrame, CanFrameObserved, CanJournal, CanJournalError,
     CanJournalPayload, CanObservationProvenance, CanTransmitIntent, CanTransmitOrigin,
     CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId, CanTxRejectReason,
-    CanTxRejected, VirtualActorId, VirtualClock, VirtualDuration, VirtualInstant, VirtualTimeError,
+    CanTxRejected, VirtualActorId, VirtualClock, VirtualDuration, VirtualInstant, VirtualPhase,
+    VirtualScheduleId, VirtualScheduleStep, VirtualSchedulerError, VirtualTimeError,
 };
 
 /// A deterministic virtual CAN session with a shared clock and journal.
@@ -22,6 +24,7 @@ pub struct VirtualCanSession {
     clock: VirtualClock,
     journal: CanJournal,
     buses: BTreeMap<CanEndpointId, VirtualBusState>,
+    scheduler: VirtualScheduler,
     last_tx_id: u64,
 }
 
@@ -49,13 +52,76 @@ impl VirtualCanSession {
     }
 
     /// Advances the one session-wide virtual clock to an explicit target.
-    pub fn advance_to(&mut self, target: VirtualInstant) -> Result<(), VirtualTimeError> {
-        self.clock.advance_to(target)
+    ///
+    /// If scheduled work is due at or before `target`, use
+    /// [`Self::advance_to_next_due`] instead so the fixture cannot silently skip
+    /// its deterministic wake-up.
+    pub fn advance_to(&mut self, target: VirtualInstant) -> Result<(), VirtualCanSessionError> {
+        let now = self.now();
+        self.scheduler.ensure_manual_advance_allowed(now, target)?;
+        self.clock.advance_to(target)?;
+        Ok(())
     }
 
     /// Advances the one session-wide virtual clock by a duration.
-    pub fn advance_by(&mut self, duration: VirtualDuration) -> Result<(), VirtualTimeError> {
-        self.clock.advance_by(duration)
+    ///
+    /// Scheduled work is never skipped; see [`Self::advance_to`].
+    pub fn advance_by(&mut self, duration: VirtualDuration) -> Result<(), VirtualCanSessionError> {
+        let now = self.now();
+        let target = now
+            .checked_add(duration)
+            .ok_or(VirtualTimeError::Overflow { now, duration })?;
+        self.advance_to(target)
+    }
+
+    /// Schedules one fixture-owned wake-up at an exact virtual instant.
+    pub fn schedule_at(
+        &mut self,
+        due: VirtualInstant,
+        phase: VirtualPhase,
+    ) -> Result<VirtualScheduleId, VirtualCanSessionError> {
+        let now = self.now();
+        Ok(self.scheduler.schedule_at(now, due, phase)?)
+    }
+
+    /// Schedules recurring fixture-owned wake-ups from an exact first instant.
+    ///
+    /// Recurrence is calculated from the prior due time and therefore does not
+    /// drift when a caller advances through a large virtual-time interval.
+    pub fn schedule_periodic_at(
+        &mut self,
+        first_due: VirtualInstant,
+        period: VirtualDuration,
+        phase: VirtualPhase,
+    ) -> Result<VirtualScheduleId, VirtualCanSessionError> {
+        let now = self.now();
+        Ok(self
+            .scheduler
+            .schedule_periodic_at(now, first_due, period, phase)?)
+    }
+
+    /// Advances only far enough to release the next due fixture wake-up.
+    ///
+    /// Call this repeatedly until it returns [`VirtualScheduleStep::ReachedTarget`].
+    /// Between `Due` steps the fixture may send frames or schedule same-time
+    /// work; it may not manually advance the session clock.
+    pub fn advance_to_next_due(
+        &mut self,
+        target: VirtualInstant,
+    ) -> Result<VirtualScheduleStep, VirtualCanSessionError> {
+        let now = self.now();
+        let step = self.scheduler.next_step(now, target)?;
+        match step {
+            VirtualScheduleStep::Due(work) => self.clock.advance_to(work.due())?,
+            VirtualScheduleStep::ReachedTarget => self.clock.advance_to(target)?,
+        }
+        Ok(step)
+    }
+
+    /// Returns the number of fixture wake-ups still waiting in this session.
+    #[must_use]
+    pub fn pending_scheduled_work_count(&self) -> usize {
+        self.scheduler.pending_count()
     }
 
     /// Registers one simulated actor as a logical receiver on a virtual bus.
@@ -97,6 +163,26 @@ impl VirtualCanSession {
             .get(&actor)
             .map(Vec::as_slice)
             .ok_or(VirtualCanSessionError::UnknownReceiver { endpoint, actor })
+    }
+
+    /// Removes and returns frames delivered to one fixture receiver mailbox.
+    ///
+    /// Draining only consumes the fixture-facing logical-delivery queue. It
+    /// never alters the canonical journal or creates/removes trace observations.
+    pub fn drain_received_by(
+        &mut self,
+        endpoint: CanEndpointId,
+        actor: VirtualActorId,
+    ) -> Result<Vec<CanFrame>, VirtualCanSessionError> {
+        let bus = self
+            .buses
+            .get_mut(&endpoint)
+            .ok_or(VirtualCanSessionError::UnknownEndpoint { endpoint })?;
+        let mailbox = bus
+            .receivers
+            .get_mut(&actor)
+            .ok_or(VirtualCanSessionError::UnknownReceiver { endpoint, actor })?;
+        Ok(std::mem::take(mailbox))
     }
 
     /// Returns the one canonical in-memory journal shared by all virtual buses.
@@ -249,6 +335,10 @@ pub enum VirtualCanSessionError {
     },
     /// The session cannot allocate another unique logical transmission ID.
     TransmissionIdExhausted,
+    /// The virtual clock rejected a requested time movement.
+    Time(VirtualTimeError),
+    /// The deterministic schedule rejected a wake-up or time movement.
+    Scheduler(VirtualSchedulerError),
     /// The canonical in-memory journal cannot append the required lifecycle.
     Journal(CanJournalError),
 }
@@ -284,6 +374,8 @@ impl fmt::Display for VirtualCanSessionError {
                     "virtual CAN transmission identifier is exhausted"
                 )
             }
+            Self::Time(error) => write!(formatter, "virtual CAN time error: {error}"),
+            Self::Scheduler(error) => write!(formatter, "virtual CAN scheduler error: {error}"),
             Self::Journal(error) => write!(formatter, "virtual CAN journal error: {error}"),
         }
     }
@@ -293,6 +385,8 @@ impl Error for VirtualCanSessionError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Journal(error) => Some(error),
+            Self::Time(error) => Some(error),
+            Self::Scheduler(error) => Some(error),
             Self::BusAlreadyRegistered { .. }
             | Self::UnknownEndpoint { .. }
             | Self::ReceiverAlreadyRegistered { .. }
@@ -305,5 +399,17 @@ impl Error for VirtualCanSessionError {
 impl From<CanJournalError> for VirtualCanSessionError {
     fn from(error: CanJournalError) -> Self {
         Self::Journal(error)
+    }
+}
+
+impl From<VirtualTimeError> for VirtualCanSessionError {
+    fn from(error: VirtualTimeError) -> Self {
+        Self::Time(error)
+    }
+}
+
+impl From<VirtualSchedulerError> for VirtualCanSessionError {
+    fn from(error: VirtualSchedulerError) -> Self {
+        Self::Scheduler(error)
     }
 }

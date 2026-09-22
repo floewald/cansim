@@ -27,7 +27,7 @@ must be honest about what each layer proves.
 | Capability | User value | Technical background | Status / decision point |
 | --- | --- | --- | --- |
 | Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | The Rust core validates the three v1 forms and implements virtual intent/observation/completion facts. Physical adapter capability/capture details remain F1b.2b. |
-| Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | Session clock and logical virtual transport exist; deterministic scheduling and the motor tracer bullet (T1) remain next. |
+| Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | Session clock, scheduler, and logical virtual transport exist; the motor tracer bullet (T1) is next. |
 | Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | F1a journal shape is decided; recording truth/performance remains F3. |
 | ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Motor first; declarative network definitions later (M4). |
 | Controlled virtual faults | Test missing, late, wrong, or offline behavior repeatably. | Faults target a named layer and create/suppress/newly derive events with provenance. | Planned after nominal simulation (M6). |
@@ -68,6 +68,8 @@ for the technical background and realistic fault examples.
   observation ([ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)).
 - Virtual time is session-relative integer nanoseconds and moves only through
   explicit calls ([ADR 0008](../adr/0008-initial-discrete-virtual-time.md)).
+- The session owns a deterministic wake-up queue with phase ordering and
+  no-drift periodic timing ([ADR 0009](../adr/0009-session-owned-virtual-scheduler.md)).
 - No early CAPL clone, general plugin framework, embedded chat, or physical
   transmission by default.
 
@@ -76,7 +78,7 @@ for the technical background and realistic fault examples.
 | Decision | Viable choices | Why your choice matters |
 | --- | --- | --- |
 | Physical adapter semantics (F1b.2b) | Different capture/echo, capability, timestamp, and diagnostic vocabularies. | Determines what future adapters can claim honestly without changing the virtual transport truth. |
-| Scheduler/replay semantics (F2b) | Equal-time phases, recurrence, causal reactions, deterministic re-run, and analysis replay. | Determines repeatability of periodic ECUs and what an event timestamp means in a scenario. |
+| Replay semantics (F2b.2) | Deterministic re-run, analysis replay, seed policy, and hardware-clock correlation. | Determines what a replay means without weakening the implemented scheduler order. |
 | Simulation fidelity | Stop at controlled logical faults; add bus-aware load/arbitration; pursue wire/controller fidelity. | Controls effort, realism, and what the tool may truthfully claim. |
 | CAPL replacement path | Declarative rules only; then Python SDK; later a small constrained DSL. | Controls approachability versus expressiveness and safety. |
 | UI shell | Tauri/React; Electron/React; Qt/QML. | Affects desktop integration and trace performance; the tracer bullet must measure it. |
