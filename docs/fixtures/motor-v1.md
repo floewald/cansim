@@ -5,10 +5,11 @@
 The fixture shape is approved. Its pure `MotorPlant`, local CAN codec, stateful
 `MotorEcu`, and deterministic virtual-time scenario are implemented in the
 separate `cansim-motor-v1` crate with fixed-step, malformed-input, byte-
-contract, and virtual-bus tests. A runnable command-line demo is not
-implemented yet. It is a synthetic learning/demo network and an
-integration-test asset; it is not a Cansim core API, workplace message
-database, or generic actuator framework.
+contract, and virtual-bus tests. The `cansim-cli demo motor-v1` command runs a
+one-second summary or optional raw trace through the separate application
+report layer. It is a synthetic learning/demo network and an integration-test
+asset; it is not a Cansim core API, workplace message database, or generic
+actuator framework. See the [virtual motor tutorial](../user-guide/virtual-motor-tracer.md).
 
 ## Ownership
 

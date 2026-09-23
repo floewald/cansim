@@ -4,9 +4,9 @@
 
 Cansim is in the foundation-and-first-core-implementation stage. A pinned Rust
 workspace, portable local quality gate, immutable CAN frame domain, and a
-deterministic in-memory virtual CAN session/journal/scheduler exist. There is
-still no desktop application, production gateway, durable recording/replay, or
-user-runnable virtual motor demo.
+deterministic in-memory virtual CAN session/journal/scheduler exist. The first
+user-runnable virtual motor CLI demo also exists. There is still no desktop
+application, production gateway, or durable recording/replay.
 
 To keep planning useful without presenting plans as software, documents use
 these meanings:
@@ -23,7 +23,7 @@ these meanings:
 | If you want to… | Start here |
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
-| Use the future application | [User guide](user-guide/README.md). It is intentionally a pre-release guide today. |
+| Run the current virtual application | [Virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md), then the [user guide](user-guide/README.md). |
 | Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
 | Understand an accepted architectural boundary | [Architecture overview](architecture/overview.md), [simulation contract](architecture/simulation-contract.md), and the [ADR index](adr/README.md). |
 | Understand the first end-to-end slice | [Contract stack and tracer bullets](plans/contract-stack-and-tracer-bullets.md), then the [motor fixture](fixtures/motor-v1.md). |

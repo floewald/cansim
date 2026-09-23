@@ -9,10 +9,11 @@ and its virtual transport/clock/scheduler foundation is implemented by
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). The pure motor
 plant, local CAN codec, stateful motor ECU, and deterministic virtual-time
-scenario are now implemented in the separate fixture crate; a runnable demo is
-not implemented yet. This plan is deliberately narrow: it proves the simulator
-core before a desktop UI, hardware adapter, DBC parser, CAPL replacement,
-Python, LIN, or production recording format exists.
+scenario are now implemented in the separate fixture crate. A thin application
+report and `cansim-cli demo motor-v1 [--trace]` runnable demo are also
+implemented. This plan is deliberately narrow: it proves the simulator core
+before a desktop UI, hardware adapter, DBC parser, CAPL replacement, Python,
+LIN, or production recording format exists.
 
 ## Goal
 
@@ -62,7 +63,7 @@ This is a synthetic learning network, not a workplace message definition.
 | `MotorCommand` | controller → motor | Classic CAN: `enabled`, `direction` (`reverse`, `stop`, `forward`), `speed_percent` (0–100) |
 | `MotorStatusFd` | motor → controller | 16-byte CAN FD: `position_ticks` (0–1000), `moving`, `direction`, `speed_percent`, `at_min_end_stop`, `at_max_end_stop`, rolling counter, reserved bytes |
 
-Proposed fixture encoding, subject to the canonical CAN event contract:
+Implemented fixture encoding, owned by this synthetic fixture:
 
 | Frame | Proposed ID / form | Layout |
 | --- | --- | --- |
@@ -125,8 +126,8 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
    delay, ESP32, or CAN hardware.
 7. Advancing directly to one virtual second produces the same motor state and
    ordered events as equivalent incremental advances.
-8. Invalid command payloads and unsupported FD adapter capabilities fail
-   explicitly without mutating motor state.
+8. Invalid addressed command payloads are rejected without mutating motor
+   state. Physical FD-adapter capability rejection remains later F1b.2b work.
 
 ## Implementation sequence
 
@@ -136,9 +137,9 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
 3. The virtual-session scenario implements mailbox delivery, 10 ms plant
    wake-ups, and 100 ms status publication using `VirtualCanSession` transport
    and the in-memory journal.
-4. Add a small command-line demonstration and user-facing trace summary before
-   choosing a desktop UI.
-5. Review actual boundaries and measurements before choosing a UI or extending
+4. The application report and small command-line demonstration provide a
+   user-facing trace summary plus optional raw rows.
+5. Review actual boundaries and measurements before choosing a desktop UI or extending
    automation.
 
 ## Revisit triggers

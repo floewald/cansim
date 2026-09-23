@@ -27,9 +27,9 @@ must be honest about what each layer proves.
 | Capability | User value | Technical background | Status / decision point |
 | --- | --- | --- | --- |
 | Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | The Rust core validates the three v1 forms and implements virtual intent/observation/completion facts. Physical adapter capability/capture details remain F1b.2b. |
-| Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | Session clock, scheduler, and logical virtual transport exist; the motor tracer bullet (T1) is next. |
+| Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | Session clock, scheduler, logical virtual transport, motor ECU fixture, and a local CLI tracer are implemented. |
 | Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | F1a journal shape is decided; recording truth/performance remains F3. |
-| ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Motor first; declarative network definitions later (M4). |
+| ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Nominal virtual motor is implemented; declarative network definitions later (M4). |
 | Controlled virtual faults | Test missing, late, wrong, or offline behavior repeatably. | Faults target a named layer and create/suppress/newly derive events with provenance. | Planned after nominal simulation (M6). |
 | Panels and tests | Build a useful operator/test interface without CAPL expertise. | Declarative layouts and scenario rules should use the same engine contract as the UI. | Later (L3a); no CAPL clone. |
 | Local automation | Let scripts or an AI client inspect/control virtual scenarios safely. | Versioned API with capability boundaries, not GUI clicking. | Later (M5, L3b–L3d). |
@@ -40,7 +40,7 @@ must be honest about what each layer proves.
 
 | Level | What it gives us | Main limitation | When it is worth building |
 | --- | --- | --- | --- |
-| 1. Nominal deterministic simulation | ECUs, periodic frames, panels later, tests, rest-bus behavior, exact deterministic reruns. | Not electrical CAN or bus-load truth. | Now: the motor tracer bullet. |
+| 1. Nominal deterministic simulation | ECUs, periodic frames, panels later, tests, rest-bus behavior, exact deterministic reruns. | Not electrical CAN or bus-load truth. | Implemented first proof: the virtual motor tracer. |
 | 2. Controlled virtual faults | Missing/late/wrong signals, stuck plant state, offline controllers, reproducible timeout tests. | Must state whether the fault is plant, ECU, receiver, or logical transport. | Next high-value simulation layer. |
 | 3. Bus-aware logical simulation | Contention, identifier arbitration, queues, approximate frame duration and load. | Requires documented assumptions; still does not prove a controller/transceiver. | Only if a real load/latency use case needs it. |
 | 4. Wire/controller fidelity and HIL | Adapter behavior, ACK/retry/error state, physical wiring, controller recovery, and adapter-provided timestamp quality. | Expensive and hardware-specific; hardware timestamps require an adapter that actually supports them, and the current ESP32 cannot validate CAN FD. | Opt-in HIL and later professional hardware. |

@@ -2,10 +2,11 @@
 
 ## Current state
 
-This repository has a small Rust-only implementation scaffold: a pinned Cargo
-workspace, the transport-independent `cansim-core` domain crate, and a portable
-`cargo xtask` quality gate. There is no Tauri/React application, Node package
-manifest, physical adapter, hardware command, or GitHub Actions workflow.
+This repository has a small Rust-only implementation: a pinned Cargo workspace,
+the transport-independent `cansim-core` domain crate, a separate `motor-v1`
+fixture, a thin application report/CLI layer, and a portable `cargo xtask`
+quality gate. There is no Tauri/React application, Node package manifest,
+physical adapter, hardware command, or GitHub Actions workflow.
 
 Install Rustup if needed. Cargo reads `rust-toolchain.toml` and will select (or
 on a fresh machine, download) Rust `1.96.1` with `rustfmt` and `clippy`.
@@ -16,10 +17,13 @@ Run the complete current local gate from the workspace root:
 cargo xtask check
 ```
 
-The next implementation target is the virtual motor tracer. Its remaining
-gates are the focused observation/adapter and virtual-time decisions described
-in the [decision walkthrough](../plans/decision-walkthrough.md); F6a's
-Rust-core harness is settled by
+Run the user-facing virtual tracer independently of the development gate:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --trace
+```
+
+It proves no physical hardware behavior. F6a's Rust-core harness is settled by
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md).
 
 ## Read in this order
@@ -61,6 +65,7 @@ normal local gate.
 | `cargo xtask test-core` | The Cansim domain crate's tests. |
 | `cargo xtask docs` | Markdown final-newline/trailing-whitespace and simple local-relative-link checks. |
 | `cargo xtask check` | Format, lint, test, and docs in that order. |
+| `cargo run --quiet --locked -p cansim-cli -- demo motor-v1` | One-second all-virtual motor tracer summary. Add `--trace` for raw frame rows. |
 
 Coverage tooling, UI tests, Node/pnpm, desktop tooling, hardware commands, and
 CI are intentionally deferred. See

@@ -10,9 +10,11 @@ it must not own capture, timing, or protocol truth.
 
 The Rust core currently implements immutable Classic CAN/CAN FD frame values,
 a session-wide virtual clock/scheduler, an append-only in-memory CAN journal,
-virtual bus registration, and logical receiver delivery. It does not yet
-implement ECU behavior, a motor fixture, durable recording/replay, decoding, a
-desktop UI, or a physical adapter. See
+virtual bus registration, and logical receiver delivery. A separate
+`motor-v1` fixture implements a deterministic plant, local codec/ECU, and
+virtual scenario; an application report and thin text CLI render its first
+trace. It does not yet implement a desktop UI, durable recording/replay,
+general artifact decoding, or a physical adapter. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).
@@ -60,6 +62,16 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
 
 The eventual Rust engine is independent of Tauri and React. Tauri is the
 provisional desktop shell, not an architectural dependency of the core.
+
+The implemented demo follows the intended direction even before a desktop UI:
+
+```text
+cansim-cli → cansim-application → motor-v1 fixture → cansim-core
+```
+
+The CLI only parses arguments and renders a report. The application layer owns
+the fixed demo operation; the fixture owns motor meaning; the core owns raw CAN
+and deterministic virtual time.
 
 ## Automation API versus hardware adapter
 

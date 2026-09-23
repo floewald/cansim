@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "cansim-application"
+version = "0.1.0"
+dependencies = [
+ "cansim-core",
+ "cansim-motor-v1",
+]
+
+[[package]]
+name = "cansim-cli"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+]
+
+[[package]]
 name = "cansim-core"
 version = "0.1.0"
 

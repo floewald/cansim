@@ -1,18 +1,18 @@
 # Cansim user guide
 
-## Pre-release status
+## Current starting point
 
-Cansim has no runnable desktop application yet. This guide is being written
-alongside the product so that every delivered feature has clear, task-oriented
-instructions. Pages marked **planned** describe the agreed user journey; they
-are not commands a user can run today.
+Cansim has a small runnable, all-virtual command-line tracer. It is not a
+desktop application yet, and it does not record/replay files or connect to
+hardware. This guide grows alongside the product so every delivered feature has
+clear, task-oriented instructions.
 
-The first usable tutorial will be a fully virtual motor network. It will not
-require ESP32 hardware, a vehicle, a DBC, or external CAN tooling.
+The first tutorial is a fully virtual motor network. It does not require ESP32
+hardware, a vehicle, a DBC, or external CAN tooling.
 
-## Planned first tutorial: virtual motor tracer
+## First tutorial: virtual motor tracer
 
-The initial learning flow will let a user:
+Follow [Run the virtual motor tracer](virtual-motor-tracer.md) to:
 
 1. Open a virtual CAN session containing a controller and a motor ECU.
 2. Send a forward, stop, or reverse motor command.
@@ -23,7 +23,7 @@ The initial learning flow will let a user:
    the same result.
 
 The [motor tracer-bullet plan](../plans/motor-virtual-ecu-tracer-bullet.md)
-defines what this first tutorial will and will not prove.
+defines what this first tutorial does and does not prove.
 
 Before the UI exists, see
 [from CAN frames to signal analysis](../learning/trace-and-signal-analysis.md)

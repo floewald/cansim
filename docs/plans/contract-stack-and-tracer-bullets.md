@@ -142,8 +142,8 @@ under test and Cansim simulates the surrounding network.
 | --- | --- | --- |
 | **H0: two-ESP ping/pong** | GPIOs, transceivers, termination, bitrate, ACK, and two-way Classic CAN. | Cansim protocol, CAN FD, motor behavior, timestamps, or high-rate capture. |
 | **T1.1: pure motor plant** | Deterministic position/end-stop math with no CAN dependency. | Bus, UI, ESP32, detailed motor physics. |
-| **T1.2: virtual motor fixture** | Classic command, CAN-FD status, scheduler, one trace observation, and expected state vectors. | Hardware, DBC, persistent recording, faults, panels. |
-| **T1.3: bundled demo** | A default virtual network for learning and future UI/automation tests. | Generic fixture/plugin framework. |
+| **T1.2: virtual motor fixture** | **Implemented:** Classic command, CAN-FD status, scheduler, one trace observation, and expected state vectors. | Hardware, DBC, persistent recording, faults, panels. |
+| **T1.3: bundled demo** | **Implemented:** a default virtual network, application report, and CLI for learning and future UI/automation tests. | Generic fixture/plugin framework. |
 | **H1: real gateway contract** | Cansim ↔ gateway serial mapping, capability discovery, arm/result/loss behavior. | CAN FD on this hardware and a full CANcase replacement claim. |
 | **H2: motor rest-bus/HIL** | Cansim simulated peers around the physical ESP32 motor ECU, compared with shared vectors. | Exact host time, electrical fault injection, or virtual FD on the ESP32 bus. |
 

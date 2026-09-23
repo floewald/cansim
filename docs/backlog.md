@@ -76,13 +76,12 @@ corresponding decision.
 | L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
 
-The proposed immediate sequence is ongoing **D1–D5** discovery alongside the
-remaining virtual-tracer implementation **T1**. F0, F1b.1, F1b.2a, F2a,
-F2b.1, and F6a are decided; a narrow session-wide virtual transport, explicit
-clock, and deterministic scheduler are compiled and tested. The next small
-vertical slice is the motor fixture. F3–F5 and F7 stay explicit gates for recording,
-workspace/configuration, physical/automation safety, and interchange features
-respectively; they do not block the intentionally narrow compiled virtual
-fixture. **H0** is the separate electrical bring-up exception after D4: it
-proves only the isolated bench wiring and must not grow into production gateway
-code.
+The immediate sequence is ongoing **D1–D5** discovery alongside the next
+virtual probes **T2–T5**. **T1** is implemented: the compiled motor fixture
+has deterministic Classic-CAN command handling, CAN-FD status publication,
+virtual-time tests, and a small local CLI demonstration. F0, F1b.1, F1b.2a,
+F2a, F2b.1, and F6a are decided. F3–F5 and F7 stay explicit gates for
+recording, workspace/configuration, physical/automation safety, and
+interchange features respectively. **H0** is the separate electrical bring-up
+exception after D4: it proves only the isolated bench wiring and must not grow
+into production gateway code.

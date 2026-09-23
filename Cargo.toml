@@ -1,5 +1,11 @@
 [workspace]
-members = ["crates/cansim-core", "crates/cansim-motor-v1", "xtask"]
+members = [
+    "crates/cansim-application",
+    "crates/cansim-cli",
+    "crates/cansim-core",
+    "crates/cansim-motor-v1",
+    "xtask",
+]
 resolver = "3"
 
 [workspace.package]

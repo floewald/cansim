@@ -7,18 +7,27 @@ hardware necessary for normal development.
 
 ## Quick start
 
-Cansim has begun with a small, tested Rust CAN-domain library: immutable
-Classic/FD frames plus an in-memory, explicitly clocked/scheduled virtual CAN
-session with typed transport facts. There is no runnable desktop application,
-motor simulation, durable recording/replay, or hardware gateway yet.
+Cansim currently includes a small, tested Rust CAN-domain library and a
+runnable virtual motor tracer: immutable Classic/FD frames, an explicitly
+clocked/scheduled virtual CAN session with typed transport facts, and a
+synthetic motor ECU that uses both Classic CAN and CAN FD. There is no desktop
+application, durable recording/replay, or hardware gateway yet.
 
 1. Install Rustup; the pinned Rust toolchain is selected automatically from
    `rust-toolchain.toml`.
-2. Run `cargo xtask check` to verify formatting, linting, deterministic tests,
+2. Run the first fully virtual tracer—no ESP32, network access, or wall-clock
+   waiting is involved:
+
+   ```text
+   cargo run --quiet --locked -p cansim-cli -- demo motor-v1
+   ```
+
+   Add `--trace` to print all 11 raw observed frames and payload bytes.
+3. Run `cargo xtask check` to verify formatting, linting, deterministic tests,
    and local documentation links.
-3. To understand the intended first experience, read the pre-release
-   [user guide](docs/user-guide/README.md).
-4. Keep experiments virtual by default. The ESP32 bench is isolated and
+4. Read the [virtual motor tracer tutorial](docs/user-guide/virtual-motor-tracer.md)
+   and the [user guide](docs/user-guide/README.md).
+5. Keep experiments virtual by default. The ESP32 bench is isolated and
    opt-in; do not use Cansim on a vehicle or safety-relevant network.
 
 ## Learn more

@@ -7,9 +7,10 @@ The virtual network is a product transport, not a test double.
 The Rust core currently provides an in-memory `VirtualCanSession` with a
 session-wide explicit virtual clock and deterministic wake-up queue, typed
 journal, zero or more registered CAN endpoints, logical receiver mailboxes,
-and a Classic/FD/remote raw-frame path. It is not yet a runnable simulation
-demo: there are no ECUs, motor periodic traffic, trace UI, durable recording,
-replay, faults, or hardware adapters.
+and a Classic/FD/remote raw-frame path. The `motor-v1` fixture supplies a
+runnable deterministic ECU/periodic-traffic scenario and a text CLI projection.
+There is still no desktop trace UI, durable recording, replay, faults, or
+hardware adapter.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
