@@ -8,11 +8,11 @@ and its virtual transport/clock/scheduler foundation is implemented by
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). The pure motor
-plant is now implemented in its separate fixture crate; the CAN codec, motor
-ECU, scenario, and runnable demo are not yet implemented. This plan is
-deliberately narrow: it proves the simulator core before a desktop UI, hardware
-adapter, DBC parser, CAPL replacement, Python, LIN, or production recording
-format exists.
+plant, local CAN codec, and stateful motor ECU are now implemented in the
+separate fixture crate; the virtual-time scenario and runnable demo are not
+implemented yet. This plan is deliberately narrow: it proves the simulator core
+before a desktop UI, hardware adapter, DBC parser, CAPL replacement, Python,
+LIN, or production recording format exists.
 
 ## Goal
 
@@ -69,6 +69,15 @@ Proposed fixture encoding, subject to the canonical CAN event contract:
 | `MotorCommand` | Standard ID `0x100`, Classic CAN, DLC 3 | byte 0: enabled (`0`/`1`); byte 1: direction (`0` stop, `1` forward, `2` reverse); byte 2: speed percent. |
 | `MotorStatusFd` | Standard ID `0x101`, CAN FD, 16-byte payload, no BRS in this first fixture | bytes 0–1: little-endian position; byte 2: status bits; byte 3: speed percent; byte 4: rolling counter; bytes 5–15: zero/reserved. |
 
+`MotorStatusFd` byte 2 is exact: bit 0 is `moving`; bits 1–2 encode direction
+(`0` stop, `1` forward, `2` reverse); bit 3 is the minimum end stop; bit 4 is
+the maximum end stop; bits 5–7 are zero/reserved. The status direction and
+speed are **effective physical motion**, not merely the last command: at an
+end stop, the status reports `stop` and zero even if the stored command still
+requests motion outward. Byte 4 is an unsigned eight-bit rolling counter that
+starts at zero and increments after each status publication. The initial FD
+flags are BRS off and error-state indicator `ErrorActive`.
+
 The fixture codec is intentionally local test data, not a replacement for a
 DBC/ARXML parser. The exact validation of IDs, DLC/payload length, FD flags,
 and transmit/observation semantics belongs in the canonical event contract.
@@ -117,11 +126,13 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
 ## Implementation sequence
 
 1. `MotorPlant` is implemented with pure position/end-stop test coverage.
-2. Write failing codec/ECU integration tests for the remaining criteria.
-3. Implement `MotorEcu` (fixture codec, command/status behavior) using
-   `VirtualCanSession` transport/event delivery.
-4. Prove criterion 4 using the existing in-memory session journal.
-5. Review actual boundaries and measurements before choosing a UI or extending
+2. The fixture-local command/status codec and `MotorEcu` are implemented and
+   tested without transport or wall-clock dependencies.
+3. Write a failing virtual-session scenario test for the remaining criteria.
+4. Implement scenario-owned mailbox delivery, 10 ms plant wake-ups, and 100 ms
+   status publication using `VirtualCanSession` transport/event delivery.
+5. Prove criterion 4 using the existing in-memory session journal.
+6. Review actual boundaries and measurements before choosing a UI or extending
    automation.
 
 ## Revisit triggers
