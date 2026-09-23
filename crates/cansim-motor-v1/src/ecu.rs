@@ -82,9 +82,23 @@ impl MotorEcu {
     /// counter modulo 256. It does not advance the plant or virtual time.
     #[must_use]
     pub fn next_status_frame(&mut self) -> CanFrame {
-        let frame = encode_motor_status(self.current_status());
-        self.next_rolling_counter = self.next_rolling_counter.wrapping_add(1);
+        let frame = self.pending_status_frame();
+        self.confirm_status_published();
         frame
+    }
+
+    /// Builds the status frame currently pending publication without consuming
+    /// its rolling counter. The virtual scenario calls this before attempting
+    /// transport so a rejected transport cannot silently skip a counter value.
+    #[must_use]
+    pub(crate) fn pending_status_frame(&self) -> CanFrame {
+        encode_motor_status(self.current_status())
+    }
+
+    /// Confirms that the pending status frame was published and advances the
+    /// fixture rolling counter modulo 256.
+    pub(crate) fn confirm_status_published(&mut self) {
+        self.next_rolling_counter = self.next_rolling_counter.wrapping_add(1);
     }
 
     const fn effective_speed_percent(&self) -> u8 {

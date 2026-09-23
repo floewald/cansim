@@ -8,6 +8,8 @@ pub mod codec;
 pub mod ecu;
 /// Pure deterministic position and end-stop mechanics for the fixture.
 pub mod plant;
+/// The deterministic virtual-bus composition of the synthetic motor fixture.
+pub mod scenario;
 
 pub use codec::{
     MOTOR_COMMAND_ID, MOTOR_STATUS_FD_FLAGS, MOTOR_STATUS_FD_ID, MotorCommandFrameDisposition,
@@ -17,4 +19,8 @@ pub use codec::{
 pub use ecu::{MotorEcu, MotorEcuCommandResult};
 pub use plant::{
     MotorCommand, MotorCommandError, MotorDirection, MotorPlant, MotorPlantError, MotorPlantState,
+};
+pub use scenario::{
+    MOTOR_V1_CONTROLLER_ACTOR, MOTOR_V1_ENDPOINT, MOTOR_V1_MOTOR_ACTOR, MotorScenario,
+    MotorScenarioError,
 };

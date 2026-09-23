@@ -2,12 +2,13 @@
 
 ## Status
 
-The fixture shape is approved. Its pure `MotorPlant`, local CAN codec, and
-stateful `MotorEcu` are implemented in the separate `cansim-motor-v1` crate
-with fixed-step, malformed-input, and byte-contract tests. The virtual-time
-scenario and runnable demo are not implemented yet. It is a synthetic
-learning/demo network and an integration-test asset; it is not a Cansim core
-API, workplace message database, or generic actuator framework.
+The fixture shape is approved. Its pure `MotorPlant`, local CAN codec, stateful
+`MotorEcu`, and deterministic virtual-time scenario are implemented in the
+separate `cansim-motor-v1` crate with fixed-step, malformed-input, byte-
+contract, and virtual-bus tests. A runnable command-line demo is not
+implemented yet. It is a synthetic learning/demo network and an
+integration-test asset; it is not a Cansim core API, workplace message
+database, or generic actuator framework.
 
 ## Ownership
 
@@ -27,8 +28,8 @@ payload layouts, and expected traces. The core must never import the fixture.
 The implemented plant accepts a typed fixture command and produces a typed
 mechanical state for exactly one 10 ms tick. It deliberately has no CAN ID,
 payload, virtual-clock, or scheduler dependency. The implemented `MotorEcu`
-owns command decoding and status publication; the later scenario owns delivery
-from the core's mailbox and use of the core's wake-up queue.
+owns command decoding and status publication; the implemented scenario owns
+delivery from the core's mailbox and use of the core's wake-up queue.
 
 ## Default fidelity: ideal position plant
 

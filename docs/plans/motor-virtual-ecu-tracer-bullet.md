@@ -8,11 +8,11 @@ and its virtual transport/clock/scheduler foundation is implemented by
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). The pure motor
-plant, local CAN codec, and stateful motor ECU are now implemented in the
-separate fixture crate; the virtual-time scenario and runnable demo are not
-implemented yet. This plan is deliberately narrow: it proves the simulator core
-before a desktop UI, hardware adapter, DBC parser, CAPL replacement, Python,
-LIN, or production recording format exists.
+plant, local CAN codec, stateful motor ECU, and deterministic virtual-time
+scenario are now implemented in the separate fixture crate; a runnable demo is
+not implemented yet. This plan is deliberately narrow: it proves the simulator
+core before a desktop UI, hardware adapter, DBC parser, CAPL replacement,
+Python, LIN, or production recording format exists.
 
 ## Goal
 
@@ -94,6 +94,11 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
   used.
 - The motor updates on fixed 10 ms virtual scheduler ticks; `MotorStatusFd`
   publishes every 100 ms.
+- A controller frame is journaled and logically delivered at its transmit
+  instant, then the motor consumes its mailbox in the `Input` phase of the
+  next strictly future 10 ms tick. Therefore a command at time zero affects
+  the 10 ms plant update; `Input → Plant → Publish` is the canonical order at
+  a shared instant.
 - An enabled non-zero direction moves position by `direction × speed_percent`
   centi-ticks per scheduler tick.
 - Position is clamped to `[0, 100000]` centi-ticks. Reaching an endpoint sets
@@ -128,11 +133,12 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
 1. `MotorPlant` is implemented with pure position/end-stop test coverage.
 2. The fixture-local command/status codec and `MotorEcu` are implemented and
    tested without transport or wall-clock dependencies.
-3. Write a failing virtual-session scenario test for the remaining criteria.
-4. Implement scenario-owned mailbox delivery, 10 ms plant wake-ups, and 100 ms
-   status publication using `VirtualCanSession` transport/event delivery.
-5. Prove criterion 4 using the existing in-memory session journal.
-6. Review actual boundaries and measurements before choosing a UI or extending
+3. The virtual-session scenario implements mailbox delivery, 10 ms plant
+   wake-ups, and 100 ms status publication using `VirtualCanSession` transport
+   and the in-memory journal.
+4. Add a small command-line demonstration and user-facing trace summary before
+   choosing a desktop UI.
+5. Review actual boundaries and measurements before choosing a UI or extending
    automation.
 
 ## Revisit triggers
