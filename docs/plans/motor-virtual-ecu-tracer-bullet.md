@@ -7,10 +7,12 @@ gate is implemented by [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-qual
 and its virtual transport/clock/scheduler foundation is implemented by
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
-[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). The motor plant
-and motor ECU are not yet implemented. This plan is deliberately narrow: it
-proves the simulator core before a desktop UI, hardware adapter, DBC parser,
-CAPL replacement, Python, LIN, or production recording format exists.
+[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). The pure motor
+plant is now implemented in its separate fixture crate; the CAN codec, motor
+ECU, scenario, and runnable demo are not yet implemented. This plan is
+deliberately narrow: it proves the simulator core before a desktop UI, hardware
+adapter, DBC parser, CAPL replacement, Python, LIN, or production recording
+format exists.
 
 ## Goal
 
@@ -114,12 +116,12 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
 
 ## Implementation sequence
 
-1. Write failing domain tests for criteria 1–8.
-2. Implement three separate pieces in the smallest vertical slices:
-   `MotorPlant` (pure position/end-stop mechanics), `MotorEcu` (fixture codec,
-   command/status behavior), and `VirtualCanSession` (transport/event delivery).
-3. Prove criterion 4 using the existing in-memory session journal.
-4. Review actual boundaries and measurements before choosing a UI or extending
+1. `MotorPlant` is implemented with pure position/end-stop test coverage.
+2. Write failing codec/ECU integration tests for the remaining criteria.
+3. Implement `MotorEcu` (fixture codec, command/status behavior) using
+   `VirtualCanSession` transport/event delivery.
+4. Prove criterion 4 using the existing in-memory session journal.
+5. Review actual boundaries and measurements before choosing a UI or extending
    automation.
 
 ## Revisit triggers

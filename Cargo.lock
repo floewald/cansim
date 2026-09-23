@@ -7,5 +7,12 @@ name = "cansim-core"
 version = "0.1.0"
 
 [[package]]
+name = "cansim-motor-v1"
+version = "0.1.0"
+dependencies = [
+ "cansim-core",
+]
+
+[[package]]
 name = "xtask"
 version = "0.1.0"
