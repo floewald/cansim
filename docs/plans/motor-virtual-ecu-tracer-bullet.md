@@ -10,10 +10,12 @@ and its virtual transport/clock/scheduler foundation is implemented by
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md). The pure motor
 plant, local CAN codec, stateful motor ECU, and deterministic virtual-time
 scenario are now implemented in the separate fixture crate. A thin application
-report and `cansim-cli demo motor-v1 [--trace]` runnable demo are also
-implemented. This plan is deliberately narrow: it proves the simulator core
-before a desktop UI, hardware adapter, DBC parser, CAPL replacement, Python,
-LIN, or production recording format exists.
+report and `cansim-cli demo motor-v1 [--trace] [--html PATH]` runnable demo are
+also implemented. The optional HTML output is a read-only visual checkpoint,
+not a desktop-shell decision or control panel. This plan is deliberately
+narrow: it proves the simulator core before a desktop UI, hardware adapter,
+DBC parser, CAPL replacement, Python, LIN, or production recording format
+exists.
 
 ## Goal
 
@@ -138,7 +140,8 @@ Its core/fixture boundary and future motor-fidelity profiles are documented in
    wake-ups, and 100 ms status publication using `VirtualCanSession` transport
    and the in-memory journal.
 4. The application report and small command-line demonstration provide a
-   user-facing trace summary plus optional raw rows.
+   user-facing trace summary, optional raw rows, and an optional static visual
+   report without choosing a desktop shell.
 5. Review actual boundaries and measurements before choosing a desktop UI or extending
    automation.
 

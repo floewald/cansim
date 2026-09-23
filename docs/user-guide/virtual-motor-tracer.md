@@ -30,6 +30,18 @@ To print the raw trace rows and payload bytes as well:
 cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --trace
 ```
 
+To generate a read-only visual report with the same topology, position chart,
+and raw rows:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --html target/cansim/motor-v1-demo.html
+```
+
+Open the generated HTML file in a browser. It is a local static inspection
+artifact: it has no JavaScript, network calls, or physical-bus control. It is
+useful for checking the visual information hierarchy before choosing Tauri,
+Electron, or another desktop shell.
+
 The first row is command ID `0x100` with payload `[01 01 64]`: enabled,
 forward, 100%. Status ID `0x101` is a 16-byte CAN-FD frame. At one virtual
 second its leading payload bytes are `[64 00 03 64 09 …]`, meaning position
@@ -45,8 +57,9 @@ report output and the same ordered journal facts.
 
 ## What this does not prove
 
-This is not a desktop trace UI, durable recording/replay implementation, DBC or
-ARXML decoder, physical CAN proof, or CAN-FD hardware validation. The ESP32
-bench remains a separate, opt-in Classic-CAN learning setup. See the
+This is not a live desktop trace UI, durable recording/replay implementation,
+DBC or ARXML decoder, physical CAN proof, or CAN-FD hardware validation. The
+static report is deliberately not a control panel. The ESP32 bench remains a
+separate, opt-in Classic-CAN learning setup. See the
 [motor tracer plan](../plans/motor-virtual-ecu-tracer-bullet.md) and
 [physical-bus safety boundary](../safety/physical-bus-and-automation.md).

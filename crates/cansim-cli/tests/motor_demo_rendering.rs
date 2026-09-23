@@ -1,5 +1,8 @@
 use cansim_application::run_motor_demo;
-use cansim_cli::{CliCommand, CliParseError, parse_arguments, render_motor_demo};
+use cansim_cli::{
+    CliCommand, CliParseError, parse_arguments, render_motor_demo, render_motor_demo_html,
+};
+use std::path::PathBuf;
 
 #[test]
 fn parser_accepts_only_the_small_explicit_demo_grammar() {
@@ -7,13 +10,28 @@ fn parser_accepts_only_the_small_explicit_demo_grammar() {
     assert_eq!(
         parse_arguments(&["demo".into(), "motor-v1".into()]).unwrap(),
         CliCommand::DemoMotorV1 {
-            include_trace: false
+            include_trace: false,
+            html_output: None,
         }
     );
     assert_eq!(
         parse_arguments(&["demo".into(), "motor-v1".into(), "--trace".into()]).unwrap(),
         CliCommand::DemoMotorV1 {
-            include_trace: true
+            include_trace: true,
+            html_output: None,
+        }
+    );
+    assert_eq!(
+        parse_arguments(&[
+            "demo".into(),
+            "motor-v1".into(),
+            "--html".into(),
+            "target/cansim/motor-v1.html".into(),
+        ])
+        .unwrap(),
+        CliCommand::DemoMotorV1 {
+            include_trace: false,
+            html_output: Some(PathBuf::from("target/cansim/motor-v1.html")),
         }
     );
     assert_eq!(
@@ -51,4 +69,19 @@ fn repeat_rendering_is_byte_identical() {
     let second = render_motor_demo(&run_motor_demo().unwrap(), true);
 
     assert_eq!(first, second);
+}
+
+#[test]
+fn rendered_html_is_a_read_only_visual_trace_with_raw_rows_and_chart() {
+    let html = render_motor_demo_html(&run_motor_demo().unwrap());
+
+    assert!(html.starts_with("<!doctype html>"));
+    assert!(html.contains("Virtual only · read-only report"));
+    assert!(html.contains("<svg viewBox=\"0 0 640 200\""));
+    assert!(html.contains("<polyline"));
+    assert!(html.contains("0x100"));
+    assert!(html.contains("[01 01 64]"));
+    assert!(html.contains("position=100; moving=true; direction=Forward; speed=100 %; counter=9"));
+    assert!(html.contains("cannot transmit to hardware"));
+    assert!(!html.contains("<script"));
 }

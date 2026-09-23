@@ -22,7 +22,9 @@ application, durable recording/replay, or hardware gateway yet.
    cargo run --quiet --locked -p cansim-cli -- demo motor-v1
    ```
 
-   Add `--trace` to print all 11 raw observed frames and payload bytes.
+   Add `--trace` to print all 11 raw observed frames and payload bytes. Add
+   `--html target/cansim/motor-v1-demo.html` to generate a static visual report
+   without choosing a desktop framework.
 3. Run `cargo xtask check` to verify formatting, linting, deterministic tests,
    and local documentation links.
 4. Read the [virtual motor tracer tutorial](docs/user-guide/virtual-motor-tracer.md)

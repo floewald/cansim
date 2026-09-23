@@ -3,16 +3,21 @@
 //! Argument parsing and text rendering for Cansim's local demonstration CLI.
 
 use std::fmt::Write;
+use std::path::{Path, PathBuf};
 
 use cansim_application::{
     MotorDemoRawFrameForm, MotorDemoReport, MotorDemoStatus, MotorDemoTraceKind,
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local demo commands:\n  demo motor-v1 [--trace]  Run the deterministic virtual motor tracer\n";
+pub const HELP_TEXT: &str = "Cansim local demo commands:\n  demo motor-v1 [--trace] [--html PATH]  Run the deterministic virtual motor tracer\n";
+
+mod html;
+
+pub use html::render_motor_demo_html;
 
 /// One validated Cansim CLI action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliCommand {
     /// Show the local CLI help text.
     Help,
@@ -20,6 +25,8 @@ pub enum CliCommand {
     DemoMotorV1 {
         /// Whether all observed frame rows should be rendered after the summary.
         include_trace: bool,
+        /// Optional local path for a read-only visual HTML report.
+        html_output: Option<PathBuf>,
     },
 }
 
@@ -43,6 +50,13 @@ pub enum CliParseError {
         /// The rejected option or argument.
         value: String,
     },
+    /// The `--html` option was supplied without an output path.
+    MissingHtmlOutputPath,
+    /// An option that may occur only once was supplied more than once.
+    DuplicateDemoOption {
+        /// The duplicated option name.
+        value: String,
+    },
 }
 
 impl std::fmt::Display for CliParseError {
@@ -53,6 +67,15 @@ impl std::fmt::Display for CliParseError {
             Self::UnknownDemoName { value } => write!(formatter, "unknown Cansim demo: {value}"),
             Self::UnknownDemoOption { value } => {
                 write!(formatter, "unsupported option for demo motor-v1: {value}")
+            }
+            Self::MissingHtmlOutputPath => {
+                write!(formatter, "the --html option requires an output path")
+            }
+            Self::DuplicateDemoOption { value } => {
+                write!(
+                    formatter,
+                    "demo motor-v1 option may only be supplied once: {value}"
+                )
             }
         }
     }
@@ -82,18 +105,58 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
         });
     }
 
-    match arguments.get(2..) {
-        Some([]) => Ok(CliCommand::DemoMotorV1 {
-            include_trace: false,
-        }),
-        Some([option]) if option == "--trace" => Ok(CliCommand::DemoMotorV1 {
-            include_trace: true,
-        }),
-        Some([option, ..]) => Err(CliParseError::UnknownDemoOption {
-            value: option.clone(),
-        }),
-        None => unreachable!("the demo name was already present"),
+    let mut include_trace = false;
+    let mut html_output = None;
+    let mut index = 2;
+    while let Some(option) = arguments.get(index) {
+        match option.as_str() {
+            "--trace" => {
+                if include_trace {
+                    return Err(CliParseError::DuplicateDemoOption {
+                        value: option.clone(),
+                    });
+                }
+                include_trace = true;
+                index += 1;
+            }
+            "--html" => {
+                if html_output.is_some() {
+                    return Err(CliParseError::DuplicateDemoOption {
+                        value: option.clone(),
+                    });
+                }
+                let Some(path) = arguments.get(index + 1) else {
+                    return Err(CliParseError::MissingHtmlOutputPath);
+                };
+                html_output = Some(PathBuf::from(path));
+                index += 2;
+            }
+            _ => {
+                return Err(CliParseError::UnknownDemoOption {
+                    value: option.clone(),
+                });
+            }
+        }
     }
+
+    Ok(CliCommand::DemoMotorV1 {
+        include_trace,
+        html_output,
+    })
+}
+
+/// Writes the static, read-only visual report to an explicit local file path.
+///
+/// The report contains no JavaScript, network calls, or physical-bus actions.
+/// Parent directories are created when the requested path has a non-empty
+/// parent component.
+pub fn write_motor_demo_html(path: &Path, report: &MotorDemoReport) -> std::io::Result<()> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, render_motor_demo_html(report))
 }
 
 /// Renders a concise deterministic summary, optionally followed by raw rows.
