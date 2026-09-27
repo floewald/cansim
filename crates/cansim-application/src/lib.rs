@@ -6,6 +6,7 @@
 //! values. The command-line demo renders them today; a desktop UI can reuse the
 //! same application operation instead of owning simulation timing or CAN truth.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
@@ -69,6 +70,23 @@ impl MotorDemoSession {
         self.preset
     }
 
+    /// Returns compact completed-session data without projecting trace rows.
+    #[must_use]
+    pub fn summary(&self) -> MotorDemoSessionSummary {
+        let state = self.scenario.motor_state();
+        MotorDemoSessionSummary {
+            preset: self.preset,
+            duration_nanos: MOTOR_DEMO_DURATION_NANOS,
+            final_state: MotorDemoMotorState {
+                position_ticks: state.position_ticks(),
+                moving: state.moving(),
+                direction: state.direction(),
+                at_min_end_stop: state.at_min_end_stop(),
+                at_max_end_stop: state.at_max_end_stop(),
+            },
+        }
+    }
+
     /// Returns the completed scenario's presentation-neutral tutorial report.
     pub fn report(&self) -> Result<MotorDemoReport, MotorDemoError> {
         let trace_rows = self
@@ -86,18 +104,12 @@ impl MotorDemoSession {
                 | CanJournalPayload::TransmitCompleted(_) => None,
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let state = self.scenario.motor_state();
+        let summary = self.summary();
 
         Ok(MotorDemoReport {
-            preset: self.preset,
-            duration_nanos: MOTOR_DEMO_DURATION_NANOS,
-            final_state: MotorDemoMotorState {
-                position_ticks: state.position_ticks(),
-                moving: state.moving(),
-                direction: state.direction(),
-                at_min_end_stop: state.at_min_end_stop(),
-                at_max_end_stop: state.at_max_end_stop(),
-            },
+            preset: summary.preset,
+            duration_nanos: summary.duration_nanos,
+            final_state: summary.final_state,
             trace_rows,
         })
     }
@@ -106,6 +118,200 @@ impl MotorDemoSession {
     #[must_use]
     pub fn query_trace(&self, query: MotorTraceQuery) -> MotorTracePage {
         query_motor_v1_trace(&self.scenario, query)
+    }
+}
+
+/// Compact completed-session data for a desktop or automation presentation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MotorDemoSessionSummary {
+    preset: MotorDemoPreset,
+    duration_nanos: u64,
+    final_state: MotorDemoMotorState,
+}
+
+impl MotorDemoSessionSummary {
+    /// Returns the fixed input preset used to produce this session.
+    #[must_use]
+    pub const fn preset(self) -> MotorDemoPreset {
+        self.preset
+    }
+
+    /// Returns the explicit virtual duration completed by this session.
+    #[must_use]
+    pub const fn duration_nanos(self) -> u64 {
+        self.duration_nanos
+    }
+
+    /// Returns the final effective mechanical state.
+    #[must_use]
+    pub const fn final_state(self) -> MotorDemoMotorState {
+        self.final_state
+    }
+}
+
+/// Opaque application-owned identity for one completed motor demonstration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MotorDemoSessionId(u64);
+
+impl MotorDemoSessionId {
+    /// Returns this ID only for a typed external continuation request.
+    #[must_use]
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+}
+
+/// One started motor session and its compact summary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MotorDemoSessionStarted {
+    session_id: MotorDemoSessionId,
+    summary: MotorDemoSessionSummary,
+}
+
+impl MotorDemoSessionStarted {
+    /// Returns the opaque handle required to continue this session's trace.
+    #[must_use]
+    pub const fn session_id(self) -> MotorDemoSessionId {
+        self.session_id
+    }
+
+    /// Returns compact completed-session data without raw trace projection.
+    #[must_use]
+    pub const fn summary(self) -> MotorDemoSessionSummary {
+        self.summary
+    }
+}
+
+/// Application-owned fixed-demo session service for the desktop tracer probe.
+///
+/// The service bounds retained completed sessions and stores trace continuation
+/// state beside the session. A presentation adapter supplies the opaque ID; it
+/// cannot replace or page another session through ambient global state.
+pub struct MotorDemoWorkspace {
+    next_session_id: u64,
+    sessions: BTreeMap<MotorDemoSessionId, MotorDemoWorkspaceSession>,
+}
+
+struct MotorDemoWorkspaceSession {
+    session: MotorDemoSession,
+    next_cursor: Option<MotorTraceCursor>,
+}
+
+const MAX_RETAINED_MOTOR_DEMO_SESSIONS: usize = 8;
+
+impl Default for MotorDemoWorkspace {
+    fn default() -> Self {
+        Self {
+            next_session_id: 1,
+            sessions: BTreeMap::new(),
+        }
+    }
+}
+
+impl MotorDemoWorkspace {
+    /// Parses a decimal continuation token without asserting that it exists.
+    ///
+    /// Existence is checked by [`Self::next_trace_page`]; zero is reserved so
+    /// a malformed/default UI token cannot name a started session.
+    #[must_use]
+    pub const fn session_id_from_token(value: u64) -> Option<MotorDemoSessionId> {
+        if value == 0 {
+            None
+        } else {
+            Some(MotorDemoSessionId(value))
+        }
+    }
+
+    /// Starts a bounded completed virtual demo session and returns its handle.
+    pub fn start(
+        &mut self,
+        preset: MotorDemoPreset,
+    ) -> Result<MotorDemoSessionStarted, MotorDemoWorkspaceError> {
+        let session = MotorDemoSession::start(preset).map_err(MotorDemoWorkspaceError::Start)?;
+        let summary = session.summary();
+        let session_id = MotorDemoSessionId(self.next_session_id);
+        self.next_session_id = self
+            .next_session_id
+            .checked_add(1)
+            .ok_or(MotorDemoWorkspaceError::SessionIdExhausted)?;
+        self.sessions.insert(
+            session_id,
+            MotorDemoWorkspaceSession {
+                session,
+                next_cursor: None,
+            },
+        );
+        while self.sessions.len() > MAX_RETAINED_MOTOR_DEMO_SESSIONS {
+            let oldest = *self.sessions.first_key_value().expect("non-empty map").0;
+            self.sessions.remove(&oldest);
+        }
+
+        Ok(MotorDemoSessionStarted {
+            session_id,
+            summary,
+        })
+    }
+
+    /// Continues one identified completed session's bounded observation view.
+    pub fn next_trace_page(
+        &mut self,
+        session_id: MotorDemoSessionId,
+        limit: usize,
+    ) -> Result<MotorTracePage, MotorDemoWorkspaceError> {
+        let session = self
+            .sessions
+            .get_mut(&session_id)
+            .ok_or(MotorDemoWorkspaceError::UnknownSession { session_id })?;
+        let query = match session.next_cursor {
+            Some(cursor) => MotorTraceQuery::after(cursor, limit),
+            None => MotorTraceQuery::first(limit),
+        }
+        .map_err(MotorDemoWorkspaceError::TraceQuery)?;
+        let page = session.session.query_trace(query);
+        session.next_cursor = Some(page.next_cursor());
+        Ok(page)
+    }
+}
+
+/// Errors from the application-owned completed-demo session service.
+#[derive(Debug)]
+pub enum MotorDemoWorkspaceError {
+    /// A fixed virtual preset could not build or complete.
+    Start(MotorDemoError),
+    /// The requested completed-session handle is absent or has been evicted.
+    UnknownSession { session_id: MotorDemoSessionId },
+    /// The bounded trace page request was invalid.
+    TraceQuery(MotorTraceQueryError),
+    /// The finite opaque session-handle space was exhausted.
+    SessionIdExhausted,
+}
+
+impl fmt::Display for MotorDemoWorkspaceError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Start(error) => write!(formatter, "could not start virtual motor demo: {error}"),
+            Self::UnknownSession { session_id } => write!(
+                formatter,
+                "unknown or expired virtual motor session {}",
+                session_id.value()
+            ),
+            Self::TraceQuery(error) => {
+                write!(formatter, "virtual motor trace query error: {error}")
+            }
+            Self::SessionIdExhausted => {
+                write!(formatter, "virtual motor session ID space exhausted")
+            }
+        }
+    }
+}
+
+impl Error for MotorDemoWorkspaceError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Start(error) => Some(error),
+            Self::TraceQuery(error) => Some(error),
+            Self::UnknownSession { .. } | Self::SessionIdExhausted => None,
+        }
     }
 }
 

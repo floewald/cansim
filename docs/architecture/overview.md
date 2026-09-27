@@ -72,12 +72,13 @@ The implemented CLI and desktop probe follow the intended direction:
 cansim-cli / cansim-desktop → cansim-application → motor-v1 fixture → cansim-core
 ```
 
-The CLI only parses arguments and renders a report. The desktop backend starts
-a fixed-preset completed virtual session, maps presentation data, and retains
-only a continuation cursor for its bounded observation query; it has no adapter
-capability. The application layer owns the fixed demo operation and the bounded
-`motor-v1` observation-query probe; the fixture owns motor meaning; the core
-owns raw CAN and deterministic virtual time. The probes are documented in the
+The CLI only parses arguments and renders a report. The desktop backend asks an
+application-owned fixed-demo workspace to start a completed virtual session and
+continue it by opaque session ID; it maps the returned presentation data and has
+no adapter capability. The application layer owns the fixed demo operation,
+bounded session continuation, and `motor-v1` observation-query probe; the
+fixture owns motor meaning; the core owns raw CAN and deterministic virtual
+time. The probes are documented in the
 [T1.4 plan](../plans/virtual-trace-query-probe.md) and
 [desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md).
 

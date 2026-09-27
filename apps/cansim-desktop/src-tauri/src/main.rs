@@ -3,33 +3,27 @@
 use std::sync::Mutex;
 
 use cansim_application::{
-    MotorDemoPreset, MotorDemoSession, MotorTraceCursor, MotorTraceObservation, MotorTraceQuery,
-    MotorV1TraceDecode,
+    MotorDemoPreset, MotorDemoSessionId, MotorDemoSessionStarted, MotorDemoSessionSummary,
+    MotorDemoWorkspace, MotorTraceObservation, MotorTracePage, MotorV1TraceDecode,
 };
 use serde::Serialize;
 use tauri::State;
 
 const TRACE_PAGE_SIZE: usize = 4;
 
-/// UI-owned continuation state for one already-completed virtual preset.
-///
-/// The contained application session owns the immutable simulation/journal;
-/// this adapter retains only the cursor required to page its observation view.
-struct DesktopTraceSession {
-    session: MotorDemoSession,
-    next_cursor: Option<MotorTraceCursor>,
-}
-
+/// Tauri owns synchronization only; the application workspace owns sessions,
+/// their bounded continuation state, and virtual simulation truth.
 struct DesktopState {
-    trace_session: Mutex<Option<DesktopTraceSession>>,
+    workspace: Mutex<MotorDemoWorkspace>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DesktopMotorReport {
+    session_id: String,
     preset: &'static str,
     description: &'static str,
-    duration_nanos: u64,
+    duration_nanos: String,
     final_state: DesktopMotorState,
     trace_page: DesktopTracePage,
 }
@@ -54,8 +48,8 @@ struct DesktopTracePage {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DesktopTraceRow {
-    sequence: u64,
-    at_nanos: u64,
+    sequence: String,
+    at_nanos: String,
     identifier: String,
     identifier_format: &'static str,
     form: String,
@@ -64,7 +58,7 @@ struct DesktopTraceRow {
     decoded: String,
     capture_point: String,
     provenance: String,
-    caused_by_tx: Option<u64>,
+    caused_by_tx: Option<String>,
 }
 
 #[tauri::command]
@@ -73,40 +67,36 @@ fn run_motor_preset(
     preset: String,
 ) -> Result<DesktopMotorReport, String> {
     let preset = motor_preset_for_token(&preset)?;
-    let mut trace_session = DesktopTraceSession {
-        session: MotorDemoSession::start(preset).map_err(|error| error.to_string())?,
-        next_cursor: None,
-    };
-    let report = desktop_report_for(&mut trace_session)?;
-
-    let mut stored_session = state
-        .trace_session
+    let mut workspace = state
+        .workspace
         .lock()
-        .map_err(|_| "desktop trace session lock was poisoned".to_owned())?;
-    *stored_session = Some(trace_session);
-    Ok(report)
+        .map_err(|_| "virtual motor workspace lock was poisoned".to_owned())?;
+    let started = workspace.start(preset).map_err(|error| error.to_string())?;
+    let trace_page = workspace
+        .next_trace_page(started.session_id(), TRACE_PAGE_SIZE)
+        .map_err(|error| error.to_string())?;
+    Ok(desktop_report_for(started, trace_page))
 }
 
-/// Loads the next bounded observation page for the selected virtual preset.
+/// Loads the next bounded page for one specific virtual session.
 ///
-/// It has no argument for a raw CAN frame, adapter, endpoint, or bus: this
-/// command can only continue the fixed read-only trace view created above.
+/// The opaque session ID prevents a page request from accidentally continuing a
+/// different preset after rapid UI actions. This accepts no CAN frame, adapter,
+/// endpoint, or bus argument.
 #[tauri::command]
-fn load_next_trace_page(state: State<'_, DesktopState>) -> Result<DesktopTracePage, String> {
-    let mut stored_session = state
-        .trace_session
+fn load_next_trace_page(
+    state: State<'_, DesktopState>,
+    session_id: String,
+) -> Result<DesktopTracePage, String> {
+    let session_id = session_id_for_token(&session_id)?;
+    let mut workspace = state
+        .workspace
         .lock()
-        .map_err(|_| "desktop trace session lock was poisoned".to_owned())?;
-    let trace_session = selected_trace_session(&mut stored_session)?;
-    next_trace_page_for(trace_session)
-}
-
-fn selected_trace_session(
-    stored_session: &mut Option<DesktopTraceSession>,
-) -> Result<&mut DesktopTraceSession, String> {
-    stored_session
-        .as_mut()
-        .ok_or_else(|| "choose a virtual motor preset before loading trace rows".to_owned())
+        .map_err(|_| "virtual motor workspace lock was poisoned".to_owned())?;
+    let page = workspace
+        .next_trace_page(session_id, TRACE_PAGE_SIZE)
+        .map_err(|error| error.to_string())?;
+    Ok(desktop_trace_page(page))
 }
 
 fn motor_preset_for_token(token: &str) -> Result<MotorDemoPreset, String> {
@@ -115,45 +105,48 @@ fn motor_preset_for_token(token: &str) -> Result<MotorDemoPreset, String> {
     })
 }
 
-fn desktop_report_for(
-    trace_session: &mut DesktopTraceSession,
-) -> Result<DesktopMotorReport, String> {
-    let report = trace_session
-        .session
-        .report()
-        .map_err(|error| error.to_string())?;
-    let final_state = report.final_state();
-
-    Ok(DesktopMotorReport {
-        preset: report.preset().token(),
-        description: report.preset().description(),
-        duration_nanos: report.duration_nanos(),
-        final_state: DesktopMotorState {
-            position_ticks: final_state.position_ticks(),
-            moving: final_state.moving(),
-            direction: format!("{:?}", final_state.direction()),
-            at_min_end_stop: final_state.at_min_end_stop(),
-            at_max_end_stop: final_state.at_max_end_stop(),
-        },
-        trace_page: next_trace_page_for(trace_session)?,
-    })
+fn session_id_for_token(token: &str) -> Result<MotorDemoSessionId, String> {
+    let value = token
+        .parse::<u64>()
+        .map_err(|_| "invalid virtual motor session ID".to_owned())?;
+    // Only IDs previously returned by the application can exist in its
+    // workspace. This conversion preserves a decimal UI token without granting
+    // a caller any capability beyond read-only continuation.
+    MotorDemoWorkspace::session_id_from_token(value)
+        .ok_or_else(|| "invalid virtual motor session ID".to_owned())
 }
 
-fn next_trace_page_for(
-    trace_session: &mut DesktopTraceSession,
-) -> Result<DesktopTracePage, String> {
-    let query = match trace_session.next_cursor {
-        Some(cursor) => MotorTraceQuery::after(cursor, TRACE_PAGE_SIZE),
-        None => MotorTraceQuery::first(TRACE_PAGE_SIZE),
+fn desktop_report_for(
+    started: MotorDemoSessionStarted,
+    page: MotorTracePage,
+) -> DesktopMotorReport {
+    let summary = started.summary();
+    DesktopMotorReport {
+        session_id: started.session_id().value().to_string(),
+        preset: summary.preset().token(),
+        description: summary.preset().description(),
+        duration_nanos: summary.duration_nanos().to_string(),
+        final_state: desktop_motor_state(summary),
+        trace_page: desktop_trace_page(page),
     }
-    .map_err(|error| error.to_string())?;
-    let page = trace_session.session.query_trace(query);
-    trace_session.next_cursor = Some(page.next_cursor());
+}
 
-    Ok(DesktopTracePage {
+fn desktop_motor_state(summary: MotorDemoSessionSummary) -> DesktopMotorState {
+    let state = summary.final_state();
+    DesktopMotorState {
+        position_ticks: state.position_ticks(),
+        moving: state.moving(),
+        direction: format!("{:?}", state.direction()),
+        at_min_end_stop: state.at_min_end_stop(),
+        at_max_end_stop: state.at_max_end_stop(),
+    }
+}
+
+fn desktop_trace_page(page: MotorTracePage) -> DesktopTracePage {
+    DesktopTracePage {
         rows: page.observations().iter().map(desktop_trace_row).collect(),
         has_more: page.has_more(),
-    })
+    }
 }
 
 fn desktop_trace_row(observation: &MotorTraceObservation) -> DesktopTraceRow {
@@ -166,9 +159,7 @@ fn desktop_trace_row(observation: &MotorTraceObservation) -> DesktopTraceRow {
             command.direction(),
             command.speed_percent()
         ),
-        MotorV1TraceDecode::RejectedCommand(error) => {
-            format!("rejected motor command: {error:?}")
-        }
+        MotorV1TraceDecode::RejectedCommand(error) => format!("rejected motor command: {error:?}"),
         MotorV1TraceDecode::Status(status) => format!(
             "motor status: position={}; moving={}; direction={:?}; speed={} %; counter={}",
             status.position_ticks(),
@@ -182,8 +173,8 @@ fn desktop_trace_row(observation: &MotorTraceObservation) -> DesktopTraceRow {
     };
 
     DesktopTraceRow {
-        sequence: observation.sequence().value(),
-        at_nanos: observation.at().as_nanos(),
+        sequence: observation.sequence().value().to_string(),
+        at_nanos: observation.at().as_nanos().to_string(),
         identifier: format!("0x{:03x}", frame.identifier().raw()),
         identifier_format: if frame.identifier().is_standard() {
             "standard (11-bit)"
@@ -196,14 +187,17 @@ fn desktop_trace_row(observation: &MotorTraceObservation) -> DesktopTraceRow {
         decoded,
         capture_point: format!("{:?}", observation.raw().capture_point()),
         provenance: format!("{:?}", observation.raw().provenance()),
-        caused_by_tx: observation.raw().caused_by_tx().map(|tx| tx.value()),
+        caused_by_tx: observation
+            .raw()
+            .caused_by_tx()
+            .map(|tx| tx.value().to_string()),
     }
 }
 
 fn main() {
     tauri::Builder::default()
         .manage(DesktopState {
-            trace_session: Mutex::new(None),
+            workspace: Mutex::new(MotorDemoWorkspace::default()),
         })
         .invoke_handler(tauri::generate_handler![
             run_motor_preset,
@@ -217,52 +211,50 @@ fn main() {
 mod tests {
     use super::*;
 
-    fn trace_session_for(preset: MotorDemoPreset) -> DesktopTraceSession {
-        DesktopTraceSession {
-            session: MotorDemoSession::start(preset).unwrap(),
-            next_cursor: None,
-        }
-    }
-
     #[test]
-    fn forward_stop_reverse_maps_pages_from_the_virtual_observation_query() {
-        let mut session = trace_session_for(MotorDemoPreset::ForwardStopReverse);
-        let report = desktop_report_for(&mut session).unwrap();
+    fn interleaved_pages_remain_bound_to_the_session_that_started_them() {
+        let mut workspace = MotorDemoWorkspace::default();
+        let forward = workspace.start(MotorDemoPreset::Forward).unwrap();
+        let reverse = workspace
+            .start(MotorDemoPreset::ForwardStopReverse)
+            .unwrap();
 
-        assert_eq!(report.preset, "forward-stop-reverse");
-        assert_eq!(report.final_state.position_ticks, 10);
-        assert!(report.final_state.moving);
-        assert_eq!(report.final_state.direction, "Reverse");
-        assert_eq!(report.trace_page.rows.len(), TRACE_PAGE_SIZE);
-        assert!(report.trace_page.has_more);
-        assert_eq!(report.trace_page.rows[0].sequence, 3);
-        assert_eq!(report.trace_page.rows[0].form, "ClassicData");
-        assert_eq!(report.trace_page.rows[0].payload, vec![1, 1, 100]);
-        assert_eq!(report.trace_page.rows[1].form, "FdData");
-        assert!(
-            report.trace_page.rows[0]
-                .decoded
-                .starts_with("accepted motor command")
+        let forward_page = workspace
+            .next_trace_page(forward.session_id(), TRACE_PAGE_SIZE)
+            .unwrap();
+        let reverse_page = workspace
+            .next_trace_page(reverse.session_id(), TRACE_PAGE_SIZE)
+            .unwrap();
+
+        assert_eq!(forward_page.observations().len(), TRACE_PAGE_SIZE);
+        assert_eq!(reverse_page.observations().len(), TRACE_PAGE_SIZE);
+        assert_ne!(forward.session_id(), reverse.session_id());
+        assert_eq!(desktop_trace_page(forward_page).rows[0].sequence, "3");
+        let forward_next = workspace
+            .next_trace_page(forward.session_id(), TRACE_PAGE_SIZE)
+            .unwrap();
+        let reverse_next = workspace
+            .next_trace_page(reverse.session_id(), TRACE_PAGE_SIZE)
+            .unwrap();
+        assert_eq!(
+            forward_next.observations()[0].frame().payload().unwrap(),
+            [40, 0, 3, 100, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         );
-
-        let second_page = next_trace_page_for(&mut session).unwrap();
-        assert_eq!(second_page.rows.len(), TRACE_PAGE_SIZE);
-        assert_eq!(second_page.rows[1].payload, vec![0, 0, 0]);
+        assert_eq!(
+            reverse_next.observations()[1].frame().payload().unwrap(),
+            [0, 0, 0]
+        );
+        let stale_session = MotorDemoWorkspace::session_id_from_token(999).unwrap();
+        assert!(
+            workspace
+                .next_trace_page(stale_session, TRACE_PAGE_SIZE)
+                .is_err()
+        );
     }
 
     #[test]
-    fn token_parser_rejects_a_non_virtual_preset() {
-        let error = motor_preset_for_token("physical-can").unwrap_err();
-
-        assert!(error.contains("unknown motor preset"));
-        assert!(error.contains("forward-stop-reverse"));
-    }
-
-    #[test]
-    fn paging_without_a_selected_virtual_session_is_rejected() {
-        assert!(matches!(
-            selected_trace_session(&mut None),
-            Err(error) if error.contains("choose a virtual motor preset")
-        ));
+    fn token_parser_rejects_non_virtual_inputs() {
+        assert!(motor_preset_for_token("physical-can").is_err());
+        assert!(session_id_for_token("not-a-session").is_err());
     }
 }

@@ -139,14 +139,18 @@ Start a meaningful behavior or architecture slice on a short-lived branch named
 the branch rule applies to the next slice onward.
 
 1. State the outcome, non-goals, and evidence matrix in the plan or issue.
-2. Run the narrowest relevant test while implementing, then the final relevant
+2. For a deep-lane slice, obtain one targeted read-only review before the final
+   gate. A second reviewer needs an independent named risk—for example,
+   architecture direction plus state/concurrency correctness—not merely a
+   second opinion. Resolve findings or record why they do not apply.
+3. Run the narrowest relevant test while implementing, then the final relevant
    gate: normally `cargo xtask check`, plus the explicit desktop or HIL command
    if that surface changed.
-3. Inspect `git diff --check` and `git status --short`; stage only the files
+4. Inspect `git diff --check` and `git status --short`; stage only the files
    belonging to the slice and inspect `git diff --cached --check`.
-4. Commit only after the stated evidence passes. The commit message names the
+5. Commit only after the stated evidence passes. The commit message names the
    user-visible outcome, not an implementation accident.
-5. Before merging a branch to `main`, rerun the same final evidence against the
+6. Before merging a branch to `main`, rerun the same final evidence against the
    branch tip and retain the plan's honest non-claims.
 
 This is intentionally a documented local workflow, not a mandatory hook or CI
