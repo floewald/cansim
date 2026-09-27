@@ -16,7 +16,7 @@ corresponding decision.
 | --- | --- | --- |
 | D1 | Inventory real workflows and non-confidential artifacts. | We know which DBC/ARXML/ASC/BLF samples, bus types, tools, panels, CAPL uses, diagnostics, and CAN FD use cases are must-have, later, or out of scope. |
 | D2 | Study the open-source landscape. | BusMaster, SavvyCAN, can-utils, cantools, and Wireshark CAN support are compared for workflow ideas, architecture lessons, test fixtures, and licences; no code is reused without a licence decision. |
-| D3 | Define a representative workload. | We record expected capture duration, bus count, approximate rate, file size, target operating systems, and what makes a trace UI feel better than Vector for our use. |
+| D3 | Define a representative workload. | An initial deterministic mixed CAN/CAN-FD virtual profile is recorded in the [D3 workload plan](plans/d3-representative-virtual-workload.md): channels, rates, duration, burst, trace experience, and non-claims. Real non-confidential data may revise it before a release performance commitment. |
 | D4 | Inventory the ESP32 bench. | Exact boards, CAN controllers, transceivers, pinout, power, termination parts, and possible CAN FD support are recorded. |
 | D5 | Discover LIN use and hardware. | We know whether LIN is needed for tracing, rest-bus simulation, diagnostics, or testing; identify LDF use, master/schedule-table requirements, and the colleague's actual Vector interface/piggies. |
 | D6 | Classify CAPL and AI/privacy needs. | We know which CAPL responsibilities are panels, simple simulation, complex behavior, diagnostics, tests, or analysis; establish whether Python is allowed and which model/data-sharing constraints apply. |
