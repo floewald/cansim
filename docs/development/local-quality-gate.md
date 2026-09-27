@@ -60,3 +60,20 @@ native UI test.
 
 An optional hook installer may be added later, but it must run the same local
 `check` command and must not silently skip failures.
+
+## Commit workflow
+
+Use a short-lived `codex/<slice-name>` branch for the next meaningful slice.
+Before committing, run the narrow relevant tests, `cargo xtask check`, and any
+explicit desktop/HIL check changed by that slice. Then inspect:
+
+```text
+git diff --check
+git status --short
+git diff --cached --check
+```
+
+The plan's evidence matrix records which acceptance claims those commands
+support and what remains unproven. This is a local workflow rather than a hook
+or hosted CI requirement; no physical hardware test is required to commit or
+merge virtual work.

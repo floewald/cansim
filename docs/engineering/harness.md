@@ -132,6 +132,46 @@ for a boundary, and a native/manual check only where it adds evidence a build
 cannot provide. Do not add coverage percentages, snapshot churn, or routine
 end-to-end runs without a specific blind spot they close.
 
+## Branch, verification, and commit loop
+
+Start a meaningful behavior or architecture slice on a short-lived branch named
+`codex/<concise-slice-name>`. Do not rewrite a commit already shared on `main`;
+the branch rule applies to the next slice onward.
+
+1. State the outcome, non-goals, and evidence matrix in the plan or issue.
+2. Run the narrowest relevant test while implementing, then the final relevant
+   gate: normally `cargo xtask check`, plus the explicit desktop or HIL command
+   if that surface changed.
+3. Inspect `git diff --check` and `git status --short`; stage only the files
+   belonging to the slice and inspect `git diff --cached --check`.
+4. Commit only after the stated evidence passes. The commit message names the
+   user-visible outcome, not an implementation accident.
+5. Before merging a branch to `main`, rerun the same final evidence against the
+   branch tip and retain the plan's honest non-claims.
+
+This is intentionally a documented local workflow, not a mandatory hook or CI
+job. It keeps verification close to the commit without consuming hosted CI
+minutes or making hardware availability a release condition.
+
+## Useful quality indicators
+
+Use indicators to reveal a blind spot, not to optimize a vanity number:
+
+- **Acceptance evidence coverage:** every non-trivial acceptance claim has one
+  entry in the evidence matrix, including its still-unproven neighbor.
+- **Near-miss coverage:** a new public action, parser, transport boundary, or
+  safety transition has at least one closest-invalid or wrong-order test.
+- **Determinism:** virtual simulation tests repeat equal input/time sequences
+  and assert stable order, timestamps, and result; wall-clock waits are not
+  accepted as proof.
+- **Performance:** record latency, memory, row rate, and loss only once D3
+  provides a representative workload. Until then, a benchmark number would be
+  misleading.
+- **Code coverage:** use it on demand for a risky regression, a complex new
+  module, or a release milestone. Do not set a repository-wide percentage or
+  add a coverage runner to every default check yet: it measures execution, not
+  whether Cansim's CAN semantics, safety, or UI claims are meaningful.
+
 For a deep-lane slice, include one read-only adversarial review before the
 final relevant gate. The review must name its distinct risk, inspect the actual
 acceptance tests/diff, and end once it has a pass verdict or actionable
