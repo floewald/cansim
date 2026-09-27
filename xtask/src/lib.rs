@@ -27,6 +27,8 @@ pub fn run(arguments: &[String]) -> Result<(), String> {
                 "clippy",
                 "--locked",
                 "--workspace",
+                "--exclude",
+                "cansim-desktop",
                 "--all-targets",
                 "--",
                 "-D",
@@ -44,6 +46,8 @@ pub fn run(arguments: &[String]) -> Result<(), String> {
                     "clippy",
                     "--locked",
                     "--workspace",
+                    "--exclude",
+                    "cansim-desktop",
                     "--all-targets",
                     "--",
                     "-D",
@@ -100,9 +104,26 @@ fn run_cargo<const N: usize>(workspace_root: &Path, arguments: [&str; N]) -> Res
 fn run_workspace_tests(workspace_root: &Path) -> Result<(), String> {
     run_cargo(
         workspace_root,
-        ["test", "--locked", "--workspace", "--all-targets"],
+        [
+            "test",
+            "--locked",
+            "--workspace",
+            "--exclude",
+            "cansim-desktop",
+            "--all-targets",
+        ],
     )?;
-    run_cargo(workspace_root, ["test", "--locked", "--workspace", "--doc"])
+    run_cargo(
+        workspace_root,
+        [
+            "test",
+            "--locked",
+            "--workspace",
+            "--exclude",
+            "cansim-desktop",
+            "--doc",
+        ],
+    )
 }
 
 fn run_core_tests(workspace_root: &Path) -> Result<(), String> {
@@ -157,6 +178,9 @@ fn collect_markdown_files(
     paths.sort();
 
     for path in paths {
+        if is_excluded_markdown_directory(workspace_root, &path) {
+            continue;
+        }
         let metadata = fs::symlink_metadata(&path)
             .map_err(|error| format!("could not inspect {}: {error}", path.display()))?;
         if metadata.file_type().is_symlink() {
@@ -164,9 +188,6 @@ fn collect_markdown_files(
                 "refusing to follow symlink while checking Markdown: {}",
                 path.display()
             ));
-        }
-        if path == workspace_root.join("docs/generated") {
-            continue;
         }
         if metadata.is_dir() {
             collect_markdown_files(workspace_root, &path, files)?;
@@ -176,6 +197,31 @@ fn collect_markdown_files(
     }
 
     Ok(())
+}
+
+/// Markdown validation covers source documentation, not generated output or
+/// ignored local HIL SDK/build directories. Skipping their roots before
+/// inspecting children also preserves the no-symlink-following rule for SDK
+/// helper links.
+fn is_excluded_markdown_directory(workspace_root: &Path, path: &Path) -> bool {
+    let declared_roots = [
+        workspace_root.join("docs/generated"),
+        workspace_root.join("hil/.toolchains"),
+        workspace_root.join("hil/firmware/.pio"),
+        workspace_root.join("hil/firmware/build"),
+        workspace_root.join("hil/host/target"),
+        workspace_root.join("hil/artifacts"),
+    ];
+    if declared_roots.iter().any(|excluded| path == excluded) {
+        return true;
+    }
+
+    let h0_project = workspace_root.join("hil/firmware/bringup-pingpong");
+    path.parent() == Some(h0_project.as_path())
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name == "build" || name.starts_with("build-"))
 }
 
 fn validate_markdown_file(workspace_root: &Path, path: &Path) -> Vec<String> {
@@ -357,7 +403,10 @@ fn lexical_normalize(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{local_relative_target, markdown_link_targets, validate_markdown_file};
+    use super::{
+        collect_markdown_files, local_relative_target, markdown_link_targets,
+        validate_markdown_file,
+    };
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -468,6 +517,60 @@ mod tests {
                 .iter()
                 .any(|issue| issue.contains("escapes the workspace"))
         );
+        fs::remove_dir_all(directory).expect("test directory can be removed");
+    }
+
+    #[test]
+    fn ignores_project_local_hil_toolchains_when_collecting_markdown() {
+        let directory = temporary_directory("local-toolchain");
+        let hil_directory = directory.join("hil");
+        let documentation_directory = hil_directory.join("docs");
+        let local_toolchain_directory = hil_directory.join(".toolchains");
+        fs::create_dir_all(&documentation_directory)
+            .expect("HIL documentation directory can be created");
+        fs::create_dir_all(&local_toolchain_directory)
+            .expect("local toolchain directory can be created");
+
+        let documentation_file = documentation_directory.join("README.md");
+        let local_toolchain_markdown = local_toolchain_directory.join("README.md");
+        fs::write(&documentation_file, "# HIL docs\n")
+            .expect("HIL documentation file can be written");
+        fs::write(&local_toolchain_markdown, "# Third-party SDK material\n")
+            .expect("local toolchain Markdown can be written");
+
+        let mut files = Vec::new();
+        collect_markdown_files(&directory, &hil_directory, &mut files)
+            .expect("Markdown collection can complete");
+
+        assert_eq!(files, vec![documentation_file]);
+        fs::remove_dir_all(directory).expect("test directory can be removed");
+    }
+
+    #[test]
+    fn ignores_named_h0_build_directories_when_collecting_markdown() {
+        let directory = temporary_directory("h0-build-output");
+        let hil_directory = directory.join("hil");
+        let documentation_directory = hil_directory.join("docs");
+        let h0_build_directory = hil_directory
+            .join("firmware")
+            .join("bringup-pingpong")
+            .join("build-physical-ping");
+        fs::create_dir_all(&documentation_directory)
+            .expect("HIL documentation directory can be created");
+        fs::create_dir_all(&h0_build_directory).expect("H0 build directory can be created");
+
+        let documentation_file = documentation_directory.join("README.md");
+        let build_markdown = h0_build_directory.join("README.md");
+        fs::write(&documentation_file, "# HIL docs\n")
+            .expect("HIL documentation file can be written");
+        fs::write(&build_markdown, "# Generated build notes\n")
+            .expect("generated Markdown file can be written");
+
+        let mut files = Vec::new();
+        collect_markdown_files(&directory, &hil_directory, &mut files)
+            .expect("Markdown collection can complete");
+
+        assert_eq!(files, vec![documentation_file]);
         fs::remove_dir_all(directory).expect("test directory can be removed");
     }
 

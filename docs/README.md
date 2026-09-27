@@ -5,8 +5,12 @@
 Cansim is in the foundation-and-first-core-implementation stage. A pinned Rust
 workspace, portable local quality gate, immutable CAN frame domain, and a
 deterministic in-memory virtual CAN session/journal/scheduler exist. The first
-user-runnable virtual motor CLI demo also exists. There is still no desktop
-application, production gateway, or durable recording/replay.
+user-runnable virtual motor CLI demo and its bounded observation-query probe
+also exist. An experimental Tauri/React desktop tracer renders fixed virtual
+motor reports but has no hardware or general-workbench capability. The isolated
+H0 ESP32 tracer now has a safe buildable firmware project and host-level
+contract tests, but no physical bench evidence. There is still no production
+gateway or durable recording/replay.
 
 To keep planning useful without presenting plans as software, documents use
 these meanings:

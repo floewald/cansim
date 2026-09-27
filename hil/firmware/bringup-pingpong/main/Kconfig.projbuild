@@ -1,0 +1,12 @@
+menu "Cansim H0 bench tracer"
+
+config CANSIM_H0_PHYSICAL_PROFILE
+    bool "Enable the H0 physical profile"
+    default n
+    help
+        Enables the isolated, D4-verified H0 CAN bench profile. The build also
+        requires main/h0_board_config.local.h with the observed board role and
+        GPIOs. This is not a Cansim gateway profile and must never be used on a
+        vehicle or company bus.
+
+endmenu

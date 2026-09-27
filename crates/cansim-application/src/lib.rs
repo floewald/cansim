@@ -16,59 +16,195 @@ use cansim_motor_v1::{
     decode_motor_status,
 };
 
+mod motor_trace;
+
+pub use motor_trace::{
+    MAX_MOTOR_TRACE_PAGE_ROWS, MotorTraceCursor, MotorTraceObservation, MotorTracePage,
+    MotorTraceQuery, MotorTraceQueryError, MotorV1TraceDecode, query_motor_v1_trace,
+};
+
 /// Virtual duration used by Cansim's built-in initial motor demonstration.
 pub const MOTOR_DEMO_DURATION_NANOS: u64 = 1_000_000_000;
 
-/// Runs the built-in all-virtual forward motor tracer demonstration.
+/// Runs the default all-virtual forward motor tracer demonstration.
 ///
 /// The controller sends one enabled 100% forward Classic-CAN command at time
 /// zero. The scenario advances to one virtual second and returns a structured
 /// report of the final mechanics plus every observed command/status frame.
 pub fn run_motor_demo() -> Result<MotorDemoReport, MotorDemoError> {
+    run_motor_demo_preset(MotorDemoPreset::Forward)
+}
+
+/// Runs one named, deterministic virtual motor demonstration preset.
+///
+/// Presets are deliberately application-owned examples rather than a general
+/// panel or scripting API. They exercise the same virtual transport and
+/// produce the same presentation-neutral report as the default demonstration.
+pub fn run_motor_demo_preset(preset: MotorDemoPreset) -> Result<MotorDemoReport, MotorDemoError> {
+    MotorDemoSession::start(preset)?.report()
+}
+
+/// A completed, deterministic virtual motor demonstration session.
+///
+/// The session owns the fixture scenario so a presentation adapter can request
+/// bounded, passive observation pages without reaching into the domain journal.
+/// It is not a general session registry, workspace, recorder, or live runtime.
+pub struct MotorDemoSession {
+    preset: MotorDemoPreset,
+    scenario: MotorScenario,
+}
+
+impl MotorDemoSession {
+    /// Builds and deterministically completes one named virtual motor preset.
+    pub fn start(preset: MotorDemoPreset) -> Result<Self, MotorDemoError> {
+        Ok(Self {
+            preset,
+            scenario: build_motor_demo_scenario(preset)?,
+        })
+    }
+
+    /// Returns the fixed preset that produced this virtual session.
+    #[must_use]
+    pub const fn preset(&self) -> MotorDemoPreset {
+        self.preset
+    }
+
+    /// Returns the completed scenario's presentation-neutral tutorial report.
+    pub fn report(&self) -> Result<MotorDemoReport, MotorDemoError> {
+        let trace_rows = self
+            .scenario
+            .journal()
+            .entries()
+            .iter()
+            .filter_map(|entry| match entry.payload() {
+                CanJournalPayload::FrameObserved(observation) => Some(
+                    MotorDemoTraceRow::from_observation(entry.at().as_nanos(), observation),
+                ),
+                CanJournalPayload::TransmitIntent(_)
+                | CanJournalPayload::TransmitAccepted(_)
+                | CanJournalPayload::TransmitRejected(_)
+                | CanJournalPayload::TransmitCompleted(_) => None,
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let state = self.scenario.motor_state();
+
+        Ok(MotorDemoReport {
+            preset: self.preset,
+            duration_nanos: MOTOR_DEMO_DURATION_NANOS,
+            final_state: MotorDemoMotorState {
+                position_ticks: state.position_ticks(),
+                moving: state.moving(),
+                direction: state.direction(),
+                at_min_end_stop: state.at_min_end_stop(),
+                at_max_end_stop: state.at_max_end_stop(),
+            },
+            trace_rows,
+        })
+    }
+
+    /// Reads a bounded raw-observation page without changing this session.
+    #[must_use]
+    pub fn query_trace(&self, query: MotorTraceQuery) -> MotorTracePage {
+        query_motor_v1_trace(&self.scenario, query)
+    }
+}
+
+/*
+ * The fixed presets remain application-owned examples. A future general panel
+ * or scripting lane must use its own configuration and safety contract rather
+ * than extending this completed tutorial session with arbitrary commands.
+ */
+fn build_motor_demo_scenario(preset: MotorDemoPreset) -> Result<MotorScenario, MotorDemoError> {
     let mut scenario = MotorScenario::new();
-    let command = MotorCommand::new(true, MotorDirection::Forward, 100)
-        .expect("the built-in motor demo command is valid");
-    scenario.send_controller_command(command)?;
+    match preset {
+        MotorDemoPreset::Forward => {
+            scenario.send_controller_command(built_in_command(
+                true,
+                MotorDirection::Forward,
+                100,
+            ))?;
+        }
+        MotorDemoPreset::ForwardStopReverse => {
+            scenario.send_controller_command(built_in_command(
+                true,
+                MotorDirection::Forward,
+                100,
+            ))?;
+            scenario.advance_to(VirtualInstant::from_nanos(400_000_000))?;
+            scenario.send_controller_command(built_in_command(false, MotorDirection::Stop, 0))?;
+            scenario.advance_to(VirtualInstant::from_nanos(700_000_000))?;
+            scenario.send_controller_command(built_in_command(
+                true,
+                MotorDirection::Reverse,
+                100,
+            ))?;
+        }
+    }
     scenario.advance_to(VirtualInstant::from_nanos(MOTOR_DEMO_DURATION_NANOS))?;
 
-    let trace_rows = scenario
-        .journal()
-        .entries()
-        .iter()
-        .filter_map(|entry| match entry.payload() {
-            CanJournalPayload::FrameObserved(observation) => Some(
-                MotorDemoTraceRow::from_observation(entry.at().as_nanos(), observation),
-            ),
-            CanJournalPayload::TransmitIntent(_)
-            | CanJournalPayload::TransmitAccepted(_)
-            | CanJournalPayload::TransmitRejected(_)
-            | CanJournalPayload::TransmitCompleted(_) => None,
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let state = scenario.motor_state();
+    Ok(scenario)
+}
 
-    Ok(MotorDemoReport {
-        duration_nanos: MOTOR_DEMO_DURATION_NANOS,
-        final_state: MotorDemoMotorState {
-            position_ticks: state.position_ticks(),
-            moving: state.moving(),
-            direction: state.direction(),
-            at_min_end_stop: state.at_min_end_stop(),
-            at_max_end_stop: state.at_max_end_stop(),
-        },
-        trace_rows,
-    })
+fn built_in_command(enabled: bool, direction: MotorDirection, speed_percent: u8) -> MotorCommand {
+    MotorCommand::new(enabled, direction, speed_percent)
+        .expect("the built-in motor demo command is valid")
+}
+
+/// One deliberately small, named virtual motor input sequence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MotorDemoPreset {
+    /// One enabled 100% forward command at virtual time zero.
+    Forward,
+    /// Forward at zero, disabled stop at 400 ms, then reverse at 700 ms.
+    ForwardStopReverse,
+}
+
+impl MotorDemoPreset {
+    /// Returns the stable CLI token for this built-in preset.
+    #[must_use]
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::Forward => "forward",
+            Self::ForwardStopReverse => "forward-stop-reverse",
+        }
+    }
+
+    /// Returns a concise, user-visible description of the fixed sequence.
+    #[must_use]
+    pub const fn description(self) -> &'static str {
+        match self {
+            Self::Forward => "enabled forward at 100 percent",
+            Self::ForwardStopReverse => "forward at 0 ms; stop at 400 ms; reverse at 700 ms",
+        }
+    }
+
+    /// Parses a stable built-in preset token.
+    #[must_use]
+    pub fn from_token(token: &str) -> Option<Self> {
+        match token {
+            "forward" => Some(Self::Forward),
+            "forward-stop-reverse" => Some(Self::ForwardStopReverse),
+            _ => None,
+        }
+    }
 }
 
 /// A structured result for the built-in virtual motor tracer demonstration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MotorDemoReport {
+    preset: MotorDemoPreset,
     duration_nanos: u64,
     final_state: MotorDemoMotorState,
     trace_rows: Vec<MotorDemoTraceRow>,
 }
 
 impl MotorDemoReport {
+    /// Returns the fixed input preset used to produce this report.
+    #[must_use]
+    pub const fn preset(&self) -> MotorDemoPreset {
+        self.preset
+    }
+
     /// Returns the explicit virtual duration advanced by the demonstration.
     #[must_use]
     pub const fn duration_nanos(&self) -> u64 {

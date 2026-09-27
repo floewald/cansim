@@ -10,8 +10,9 @@ hardware necessary for normal development.
 Cansim currently includes a small, tested Rust CAN-domain library and a
 runnable virtual motor tracer: immutable Classic/FD frames, an explicitly
 clocked/scheduled virtual CAN session with typed transport facts, and a
-synthetic motor ECU that uses both Classic CAN and CAN FD. There is no desktop
-application, durable recording/replay, or hardware gateway yet.
+synthetic motor ECU that uses both Classic CAN and CAN FD. An experimental
+Tauri/React desktop tracer can display the same fixed virtual report. There is
+no durable recording/replay or hardware gateway yet.
 
 1. Install Rustup; the pinned Rust toolchain is selected automatically from
    `rust-toolchain.toml`.
@@ -23,13 +24,25 @@ application, durable recording/replay, or hardware gateway yet.
    ```
 
    Add `--trace` to print all 11 raw observed frames and payload bytes. Add
-   `--html target/cansim/motor-v1-demo.html` to generate a static visual report
-   without choosing a desktop framework.
+   `--html target/cansim/motor-v1-demo.html` to generate a self-contained,
+   read-only workbench snapshot with timeline and frame-form filters—without
+   choosing a desktop framework. Add `--preset forward-stop-reverse` to run
+   the built-in three-command virtual sequence.
 3. Run `cargo xtask check` to verify formatting, linting, deterministic tests,
    and local documentation links.
-4. Read the [virtual motor tracer tutorial](docs/user-guide/virtual-motor-tracer.md)
+4. Optionally open the experimental virtual-only desktop tracer:
+
+   ```text
+   cd apps/cansim-desktop
+   npm install
+   npm run tauri dev
+   ```
+
+   It has no ESP32, physical-CAN, file, network, recording, replay, or
+   arbitrary-send capability.
+5. Read the [virtual motor tracer tutorial](docs/user-guide/virtual-motor-tracer.md)
    and the [user guide](docs/user-guide/README.md).
-5. Keep experiments virtual by default. The ESP32 bench is isolated and
+6. Keep experiments virtual by default. The ESP32 bench is isolated and
    opt-in; do not use Cansim on a vehicle or safety-relevant network.
 
 ## Learn more

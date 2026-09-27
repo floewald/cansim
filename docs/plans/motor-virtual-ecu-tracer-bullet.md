@@ -11,7 +11,8 @@ and its virtual transport/clock/scheduler foundation is implemented by
 plant, local CAN codec, stateful motor ECU, and deterministic virtual-time
 scenario are now implemented in the separate fixture crate. A thin application
 report and `cansim-cli demo motor-v1 [--trace] [--html PATH]` runnable demo are
-also implemented. The optional HTML output is a read-only visual checkpoint,
+also implemented. The optional HTML output is a read-only visual checkpoint:
+its small embedded interaction filters pre-rendered virtual rows and samples,
 not a desktop-shell decision or control panel. This plan is deliberately
 narrow: it proves the simulator core before a desktop UI, hardware adapter,
 DBC parser, CAPL replacement, Python, LIN, or production recording format

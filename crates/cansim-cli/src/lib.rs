@@ -6,11 +6,11 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use cansim_application::{
-    MotorDemoRawFrameForm, MotorDemoReport, MotorDemoStatus, MotorDemoTraceKind,
+    MotorDemoPreset, MotorDemoRawFrameForm, MotorDemoReport, MotorDemoStatus, MotorDemoTraceKind,
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local demo commands:\n  demo motor-v1 [--trace] [--html PATH]  Run the deterministic virtual motor tracer\n";
+pub const HELP_TEXT: &str = "Cansim local demo commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n";
 
 mod html;
 
@@ -27,6 +27,8 @@ pub enum CliCommand {
         include_trace: bool,
         /// Optional local path for a read-only visual HTML report.
         html_output: Option<PathBuf>,
+        /// The fixed virtual input sequence to run.
+        preset: MotorDemoPreset,
     },
 }
 
@@ -52,6 +54,13 @@ pub enum CliParseError {
     },
     /// The `--html` option was supplied without an output path.
     MissingHtmlOutputPath,
+    /// The `--preset` option was supplied without a preset token.
+    MissingMotorDemoPreset,
+    /// The requested built-in motor preset does not exist.
+    UnknownMotorDemoPreset {
+        /// The rejected preset token.
+        value: String,
+    },
     /// An option that may occur only once was supplied more than once.
     DuplicateDemoOption {
         /// The duplicated option name.
@@ -71,6 +80,13 @@ impl std::fmt::Display for CliParseError {
             Self::MissingHtmlOutputPath => {
                 write!(formatter, "the --html option requires an output path")
             }
+            Self::MissingMotorDemoPreset => {
+                write!(formatter, "the --preset option requires a preset name")
+            }
+            Self::UnknownMotorDemoPreset { value } => write!(
+                formatter,
+                "unknown motor-v1 preset: {value} (expected forward or forward-stop-reverse)"
+            ),
             Self::DuplicateDemoOption { value } => {
                 write!(
                     formatter,
@@ -107,6 +123,8 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
 
     let mut include_trace = false;
     let mut html_output = None;
+    let mut preset = MotorDemoPreset::Forward;
+    let mut has_preset = false;
     let mut index = 2;
     while let Some(option) = arguments.get(index) {
         match option.as_str() {
@@ -131,6 +149,23 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
                 html_output = Some(PathBuf::from(path));
                 index += 2;
             }
+            "--preset" => {
+                if has_preset {
+                    return Err(CliParseError::DuplicateDemoOption {
+                        value: option.clone(),
+                    });
+                }
+                let Some(value) = arguments.get(index + 1) else {
+                    return Err(CliParseError::MissingMotorDemoPreset);
+                };
+                preset = MotorDemoPreset::from_token(value).ok_or_else(|| {
+                    CliParseError::UnknownMotorDemoPreset {
+                        value: value.clone(),
+                    }
+                })?;
+                has_preset = true;
+                index += 2;
+            }
             _ => {
                 return Err(CliParseError::UnknownDemoOption {
                     value: option.clone(),
@@ -142,12 +177,14 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     Ok(CliCommand::DemoMotorV1 {
         include_trace,
         html_output,
+        preset,
     })
 }
 
-/// Writes the static, read-only visual report to an explicit local file path.
+/// Writes the self-contained, read-only visual workbench snapshot to a local path.
 ///
-/// The report contains no JavaScript, network calls, or physical-bus actions.
+/// Its embedded script filters already-rendered virtual evidence only; it makes
+/// no network call or physical-bus action.
 /// Parent directories are created when the requested path has a non-empty
 /// parent component.
 pub fn write_motor_demo_html(path: &Path, report: &MotorDemoReport) -> std::io::Result<()> {
@@ -171,7 +208,7 @@ pub fn render_motor_demo(report: &MotorDemoReport, include_trace: bool) -> Strin
         format_seconds(report.duration_nanos())
     )
     .expect("writing to a String cannot fail");
-    writeln!(output, "script: enabled forward at 100 percent")
+    writeln!(output, "script: {}", report.preset().description())
         .expect("writing to a String cannot fail");
 
     let state = report.final_state();

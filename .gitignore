@@ -7,6 +7,11 @@
 **/node_modules/
 /dist/
 **/dist/
+/apps/cansim-desktop/src-tauri/gen/
+/apps/cansim-desktop/src-tauri/icons/android/
+/apps/cansim-desktop/src-tauri/icons/ios/
+/apps/cansim-desktop/src-tauri/icons/Square*Logo.png
+/apps/cansim-desktop/src-tauri/icons/StoreLogo.png
 
 # Test, coverage, and tooling output
 /coverage/
@@ -25,8 +30,12 @@
 /docs/generated/
 
 # HIL build output and local test captures
+/hil/.toolchains/
 /hil/firmware/.pio/
 /hil/firmware/build/
+/hil/firmware/bringup-pingpong/build*/
+/hil/firmware/bringup-pingpong/main/h0_board_config.local.h
+/hil/firmware/bringup-pingpong/sdkconfig*
 /hil/host/target/
 /hil/artifacts/
 

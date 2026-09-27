@@ -18,7 +18,37 @@ observable acceptance checks, run targeted validation, then one final relevant
 gate. Use a deep lane for transports, concurrency/timing, recordings, decoding,
 simulation, diagnostics, performance-sensitive paths, or physical transmission:
 write a fuller plan, define non-goals and performance expectations, and review
-the plan before implementation.
+the plan before implementation. A deep lane receives one targeted adversarial
+review of its plan or completed diff; it does not automatically justify several
+parallel reviews of the same question.
+
+## Efficient evidence discipline
+
+Engineering time and context are finite resources. A slice should obtain enough
+evidence to make its next decision, then move forward; it must not turn routine
+implementation into unbounded rediscovery.
+
+- State one immediate outcome, non-goals, and the smallest acceptance checks
+  before starting. Keep a short decision record and link to it instead of
+  repeatedly re-explaining settled architecture.
+- Use the smallest useful loop: implement, run focused tests, inspect the
+  result, then run one relevant final gate. Escalate to a broader gate only
+  when the targeted result or changed boundary warrants it.
+- Give every review a named risk and a stop condition. Default to one reviewer
+  for a deep lane; add another only when it covers a genuinely independent
+  risk or the first review finds a material safety/semantic gap.
+- Do not run parallel agents merely to restate the same architecture. Share
+  the current decision and ask each reviewer a narrow, independent question.
+- Summarize successful commands by purpose and result. Keep full build logs in
+  their ignored build directory; surface only the decisive failure, warning,
+  artifact, or final status. Do not spend conversational context on routine
+  third-party compilation output.
+- Pause for a user decision when it changes product scope or a foundational
+  choice. Otherwise make the narrow documented assumption and continue.
+
+The final handoff for a slice records the changed artifacts, acceptance/gate
+results, intentional non-claims, and the next smallest useful step. This is the
+lessons-learned record for both success and failure.
 
 ## Test pyramid
 
@@ -31,6 +61,19 @@ the plan before implementation.
 
 Coverage is a blind-spot detector, not a percentage game. Risky features and
 bug fixes must add tests at the lowest layer that proves the behavior.
+
+## Protocol-identity checks
+
+For protocol routing, filtering, decoding, or trace enrichment, specify the
+complete match key rather than only a convenient display value. For CAN this
+includes identifier format, numeric identifier, frame form, payload/DLC, and
+applicable CAN-FD flags. Test the closest meaningful near miss and state
+whether it is ignored, rejected, or retained as raw evidence.
+
+For example, standard `0x100` and extended `0x100` are different CAN
+identities even though their displayed numeric values match. This applies to
+future fixture codecs, DBC/ARXML matching, adapter filters, and trace
+projections as well as the built-in motor fixture.
 
 ## Local-first quality gate
 
@@ -48,14 +91,19 @@ cargo xtask docs
 cargo xtask check
 ```
 
-`check` runs formatting, linting, the normal deterministic test suite, and
-offline documentation validation. A coverage tool, UI command surface,
-hardware command, hook, and optional CI mirror are deliberately deferred; they
-must not be faked as passing commands. F6b/T4 will select UI tooling only when
-the desktop tracer gives evidence for that choice. Hardware remains explicit
-and opt-in. Native desktop-window smoke tests will be a separate
-supported-platform milestone when they are too slow or environment-sensitive
-for the deterministic gate.
+`check` runs formatting, linting, the normal deterministic Rust-core test
+suite, and offline documentation validation. A coverage tool, hardware command,
+hook, and optional CI mirror are deliberately deferred; they must not be faked
+as passing commands. The low-rate Tauri probe has its own focused frontend
+build and Rust-adapter tests, but remains outside the ordinary gate while T4
+measures the stack. Hardware remains explicit and opt-in. Native
+desktop-window smoke tests will be a separate supported-platform milestone when
+they are too slow or environment-sensitive for the deterministic gate.
+
+The documentation validator scans source Markdown only. It excludes generated
+documentation and declared local HIL SDK/build roots before inspecting their
+contents, so an optional project-local toolchain cannot break ordinary Rust
+development or cause the validator to follow third-party helper symlinks.
 
 ## Ready and done
 
@@ -63,3 +111,31 @@ A meaningful slice is ready when scope, acceptance criteria, verification
 commands, risks, and non-goals are known. It is done when its criteria pass,
 tests exist at the appropriate layer, architecture remains intact, and any
 known trade-off is documented.
+
+## Evidence matrix for non-trivial slices
+
+Every non-trivial slice plan records one short evidence matrix before its final
+gate. This is a traceability aid, not a new test framework or a reason to add
+duplicate tests:
+
+| Item | Record |
+| --- | --- |
+| Acceptance claim | The observable behavior or boundary being asserted. |
+| Evidence | The smallest named test, build, inspection, or manual check that supports it. |
+| Near miss | The closest meaningful invalid input, ordering, identity, or safety case and its expected result. |
+| Still unproven | The adjacent claim the evidence does not establish, such as native rendering, representative load, recording durability, or hardware behavior. |
+
+One test can support several closely related assertions, but a claim is not
+considered proved merely because a broad command exited successfully. Prefer a
+deterministic lowest-layer test for semantic behavior, a thin integration test
+for a boundary, and a native/manual check only where it adds evidence a build
+cannot provide. Do not add coverage percentages, snapshot churn, or routine
+end-to-end runs without a specific blind spot they close.
+
+For a deep-lane slice, include one read-only adversarial review before the
+final relevant gate. The review must name its distinct risk, inspect the actual
+acceptance tests/diff, and end once it has a pass verdict or actionable
+findings; a second review needs a stated independent reason. Check that the
+implementation preserves its stated semantic identities and that current-status
+documentation agrees with the exercised acceptance tests. The Markdown gate
+validates formatting and links; it does not establish semantic truth.

@@ -75,6 +75,29 @@ fn non_motor_traffic_is_ignored_but_malformed_addressed_traffic_is_rejected() {
 }
 
 #[test]
+fn identifier_format_is_part_of_the_fixture_message_identity() {
+    let extended_command = CanFrame::classic_data(
+        CanIdentifier::extended(MOTOR_COMMAND_ID).unwrap(),
+        &[1, 1, 100],
+    )
+    .unwrap();
+    assert_eq!(
+        decode_motor_command(&extended_command),
+        MotorCommandFrameDisposition::Ignored
+    );
+
+    let extended_status_identifier = CanIdentifier::extended(MOTOR_STATUS_FD_ID).unwrap();
+    let extended_status =
+        CanFrame::fd_data(extended_status_identifier, &[0; 16], MOTOR_STATUS_FD_FLAGS).unwrap();
+    assert_eq!(
+        decode_motor_status(&extended_status),
+        Err(MotorStatusFrameError::UnexpectedIdentifier {
+            actual: extended_status_identifier,
+        })
+    );
+}
+
+#[test]
 fn ecu_only_changes_its_pending_command_after_an_exact_valid_command() {
     let mut ecu = MotorEcu::new();
     let valid =

@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "apps/cansim-desktop/src-tauri",
     "crates/cansim-application",
     "crates/cansim-cli",
     "crates/cansim-core",

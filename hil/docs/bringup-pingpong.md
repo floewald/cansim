@@ -9,6 +9,15 @@ and normal CAN acknowledgement work on an isolated two-node Classic-CAN bench.
 It is **not** the Cansim gateway protocol, a CANcase-equivalent product, or a
 motor/HIL implementation. It must stay separate from eventual gateway firmware.
 
+## Implementation status
+
+The isolated [H0 firmware project](../firmware/bringup-pingpong/README.md)
+now pins ESP-IDF C and contains a host-tested portable codec/runner plus one
+small TWAI adapter. Its tracked `safe` profile is electrically disabled. The
+`physical` profile requires D4's ignored local board role/GPIO configuration
+and an explicit build selection. It has not yet been flashed or used on a
+physical bus, so H0 itself remains open.
+
 ## Topology
 
 ```text
@@ -48,16 +57,18 @@ as motor-fixture, workplace, or future Cansim workspace messages.
    `BenchPong`.
 5. The host-side board accepts only a matching pong, prints `PASS sequence=N`,
    and sends the next ping.
-6. Missing pong after one second prints `TIMEOUT`; there is no automatic retry.
-7. Unexpected frames, controller errors, or bus-off stop the run and require an
-   operator restart.
+6. A terminal TX result or matching pong at its one-second deadline fails; no
+   automatic retry occurs.
+7. Unexpected frames or a missing pong require the operator to check the bench
+   and enter a new `start 3`. Controller/TX faults, bus-off, and a missing TX
+   outcome remain locked until board reset.
 
 A successful sequence is:
 
 ```text
 host-side TX success
 → ECU receives exact ping
-→ ECU TX success
+→ ECU queues matching pong
 → host-side receives matching pong
 ```
 
@@ -83,6 +94,29 @@ project labelled **BENCH-ONLY / NOT CANSIM ADAPTER**. It uses human-readable
 UART logs only—no COBS/CRC gateway packets, arm lease, desktop API, or imports
 from future Rust/domain code. Freeze it after it proves the wiring; do not grow
 it incrementally into the real gateway.
+
+Before each physical attempt, complete the [H0 run-record template](../fixtures/h0-run-record-template.md).
+It captures the selected toolchain, board/pin identity, termination evidence,
+manual three-ping outcome, and explicit non-claims without making hardware a
+normal development-gate dependency.
+
+## Implementation guardrails
+
+The checked-in H0 firmware uses the legacy queued ESP-IDF TWAI API only for
+this low-rate bench tracer. It starts normal-mode Classic CAN at 500 kbit/s
+with one queued TX slot, bounded RX queue, accept-all hardware filtering, and
+strict validation in the portable H0 core. The transmit port requests
+single-shot operation. There is no intentional application retry; if the
+controller reports `TX_RETRIED`, the run stops rather than claiming that no
+retry occurred.
+
+The runner handles a very fast pong arriving before the host processes a
+TX-success alert by latching it. It still waits at least one second from that
+TX-success point before issuing the next ping. Any controller-error, queue
+overflow, retry, bus-off, timeout, or unexpected frame halts an active
+BenchPing run. BenchPong fault-latches too, so neither role keeps sending after
+controller/TX faults. Some faults require board reset; otherwise the operator
+must explicitly start a new BenchPing run.
 
 ## What it proves and does not prove
 

@@ -1,0 +1,3 @@
+# This file is selected only by -D H0_BUILD_PROFILE=physical at the project
+# boundary. It has no effect on the checked-in safe profile.
+CONFIG_CANSIM_H0_PHYSICAL_PROFILE=y

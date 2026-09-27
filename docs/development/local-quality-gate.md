@@ -30,10 +30,23 @@ validate anchors, external URLs, reference-style links, or every Markdown
 feature. Also run `git diff --check` and inspect `git status --short` before a
 commit, especially for new files.
 
+It scans source Markdown, not generated output or the ignored local HIL SDK and
+build roots. Installing an optional ESP-IDF toolchain must therefore neither
+become a normal Rust-gate dependency nor make the validator follow its helper
+symlinks.
+
+Run the narrowest relevant command first and report successful commands by
+purpose and result, not by pasting routine compiler output. Full third-party
+toolchain logs remain in ignored build directories; retain only a decisive
+failure excerpt or the final artifact/status when it helps diagnose a change.
+This keeps the local gate useful without making validation itself an excessive
+coordination cost.
+
 Coverage is an evidence-on-demand milestone tool, not a percentage target. No
-coverage runner is installed yet, so do not claim a coverage measurement.
-Desktop/UI tests and hardware commands are also intentionally absent: they will
-be added only with their corresponding UI/HIL slice. Hardware is excluded from
+coverage runner is installed yet, so do not claim a coverage measurement. The
+early Tauri desktop probe has focused Rust adapter tests and an explicit
+frontend build, but it is excluded from `cargo xtask` to keep the Rust-core
+gate independent of Node/native-window tooling. Hardware remains excluded from
 hooks, normal checks, and any default CI run.
 
 ## Cross-platform rule

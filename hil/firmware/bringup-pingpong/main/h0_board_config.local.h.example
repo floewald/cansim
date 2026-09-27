@@ -1,0 +1,15 @@
+/*
+ * This file is intentionally incomplete. Copy it to h0_board_config.local.h
+ * only after the D4 preflight is recorded and the isolated bench is ready.
+ * The local filename is ignored by Git so actual board-specific pins do not
+ * silently become a project-wide assumption.
+ *
+ * Do not blindly use GPIO21/GPIO22: they are only candidates from the plan.
+ */
+
+/*
+#define H0_BOARD_WIRING_VERIFIED 1
+#define H0_BOARD_ROLE H0_BOARD_ROLE_BENCH_PING
+#define H0_TWAI_TX_GPIO <observed TX GPIO>
+#define H0_TWAI_RX_GPIO <observed RX GPIO>
+*/

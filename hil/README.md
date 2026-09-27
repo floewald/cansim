@@ -20,6 +20,9 @@ Vendor PDFs and their source/version manifest are in [docs/vendor](docs/vendor/R
 
 Before the gateway implementation, the optional [H0 ping/pong tracer](docs/bringup-pingpong.md)
 can prove the isolated two-board wiring. It is intentionally not Cansim firmware.
+Its separate [firmware project](firmware/bringup-pingpong/README.md) is
+host-tested and has a safe disabled-by-default ESP-IDF build; it still awaits
+D4 preflight and a real physical run.
 
 ## Scope
 

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Cansim's virtual-only desktop tracer probe.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

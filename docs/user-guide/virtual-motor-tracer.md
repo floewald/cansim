@@ -30,17 +30,49 @@ To print the raw trace rows and payload bytes as well:
 cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --trace
 ```
 
-To generate a read-only visual report with the same topology, position chart,
-and raw rows:
+To generate a read-only workbench snapshot with the same topology, position
+chart, and raw rows:
 
 ```text
 cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --html target/cansim/motor-v1-demo.html
 ```
 
-Open the generated HTML file in a browser. It is a local static inspection
-artifact: it has no JavaScript, network calls, or physical-bus control. It is
-useful for checking the visual information hierarchy before choosing Tauri,
+Open the generated HTML file in a browser. It is a local inspection artifact:
+its embedded interaction filters already-rendered rows by Classic/CAN-FD form
+and virtual-time cursor, and dims future chart samples. It has no network
+calls, does not advance the simulation, and cannot control a physical bus. It
+is useful for checking the visual information hierarchy before choosing Tauri,
 Electron, or another desktop shell.
+
+The default preset sends one forward command. A second fixed virtual input
+sequence gives the trace and chart a stop/reverse transition without making the
+browser a simulator controller:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- demo motor-v1 \
+  --preset forward-stop-reverse --html target/cansim/motor-forward-stop-reverse.html
+```
+
+It sends forward at 0 ms, disabled stop at 400 ms, and reverse at 700 ms. The
+ECU applies each command at its next 10 ms input phase, so the final one-second
+status reports position 10 and reverse motion. These two fixed presets are
+demonstration inputs, not a general panel, scripting, or automation API.
+
+## Try the experimental desktop tracer
+
+The native tracer is another view of those same fixed virtual sessions:
+
+```text
+cd apps/cansim-desktop
+npm run tauri dev
+```
+
+It initially shows four raw observations. Select a row to inspect its source
+journal sequence, CAN identity/form, raw payload, capture point, provenance,
+and optional motor interpretation. Use **Load next virtual trace page** to
+continue. Paging is read-only: it cannot advance virtual time, change the
+motor, or access a physical adapter. It is a small trace-rendering probe, not a
+recorder, replay tool, or general CAN panel.
 
 The first row is command ID `0x100` with payload `[01 01 64]`: enabled,
 forward, 100%. Status ID `0x101` is a 16-byte CAN-FD frame. At one virtual
@@ -57,9 +89,9 @@ report output and the same ordered journal facts.
 
 ## What this does not prove
 
-This is not a live desktop trace UI, durable recording/replay implementation,
-DBC or ARXML decoder, physical CAN proof, or CAN-FD hardware validation. The
-static report is deliberately not a control panel. The ESP32 bench remains a
-separate, opt-in Classic-CAN learning setup. See the
+This is not a durable recording/replay implementation, DBC or ARXML decoder,
+physical CAN proof, or CAN-FD hardware validation. The fixed presets are
+deliberately not a general control panel. The ESP32 bench remains a separate,
+opt-in Classic-CAN learning setup. See the
 [motor tracer plan](../plans/motor-virtual-ecu-tracer-bullet.md) and
 [physical-bus safety boundary](../safety/physical-bus-and-automation.md).

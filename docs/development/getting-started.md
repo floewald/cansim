@@ -5,8 +5,9 @@
 This repository has a small Rust-only implementation: a pinned Cargo workspace,
 the transport-independent `cansim-core` domain crate, a separate `motor-v1`
 fixture, a thin application report/CLI layer, and a portable `cargo xtask`
-quality gate. There is no Tauri/React application, Node package manifest,
-physical adapter, hardware command, or GitHub Actions workflow.
+quality gate. An experimental Tauri/React desktop tracer probe also exists;
+it renders bounded, read-only pages from fixed virtual motor sessions. There is
+no physical adapter, hardware command, or GitHub Actions workflow.
 
 Install Rustup if needed. Cargo reads `rust-toolchain.toml` and will select (or
 on a fresh machine, download) Rust `1.96.1` with `rustfmt` and `clippy`.
@@ -25,6 +26,27 @@ cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --trace
 
 It proves no physical hardware behavior. F6a's Rust-core harness is settled by
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md).
+
+## Experimental desktop tracer
+
+The desktop probe is deliberately outside the ordinary Rust-core quality gate:
+it adds Node and native-window tooling, neither of which should slow down every
+core change. It is a low-rate usability/toolchain experiment, not evidence for
+recording throughput or a final framework choice.
+
+```text
+cd apps/cansim-desktop
+npm install
+npm run build
+npm run tauri dev
+```
+
+It offers two fixed virtual presets, a paged observation view, and a raw-row
+inspector. It can neither connect to the ESP32 bench nor send, record, replay,
+read files, or access a network. Before changing its backend mapping, run
+`cargo test -p cansim-desktop`; the initial macOS compile check is
+`cargo check -p cansim-desktop`. See the
+[desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md) for its limits.
 
 ## Read in this order
 
@@ -66,8 +88,11 @@ normal local gate.
 | `cargo xtask docs` | Markdown final-newline/trailing-whitespace and simple local-relative-link checks. |
 | `cargo xtask check` | Format, lint, test, and docs in that order. |
 | `cargo run --quiet --locked -p cansim-cli -- demo motor-v1` | One-second all-virtual motor tracer summary. Add `--trace` for raw frame rows. |
+| `npm run build` in `apps/cansim-desktop` | Type-check and build the experimental React view. |
+| `npm run tauri dev` in `apps/cansim-desktop` | Open the virtual-only desktop tracer on the current host. |
 
-Coverage tooling, UI tests, Node/pnpm, desktop tooling, hardware commands, and
-CI are intentionally deferred. See
+Coverage tooling, representative-load UI tests, hardware commands, and CI are
+intentionally deferred. The isolated desktop probe's Node/native checks are
+run only when that surface changes. See
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md) for the
 reason and revisit points.

@@ -40,6 +40,15 @@ capability needs checking before we assume the same behavior.
 - A short twisted pair for CANH/CANL and a shared ground.
 - Safe GPIO choices after verifying the board pinout.
 
+## H0 planned pin mapping
+
+The board labels have now been inspected. Both ESP32 boards expose `D21` and
+`D22`, and the WCMCU-230 modules expose `CTX` and `CRX`; no `RS` pin is exposed.
+The planned H0 mapping is therefore `D21` (GPIO 21) → `CTX` and `CRX` → `D22`
+(GPIO 22), plus 3.3 V and ground for each local module. The complete setup,
+including still-pending bus termination, is recorded in the
+[H0 first-bench setup](../fixtures/h0-first-bench-setup.md).
+
 ## Physical CAN FD status
 
 The Cansim simulator will exercise CAN FD. This bench must explicitly report

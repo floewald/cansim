@@ -39,9 +39,10 @@ corresponding decision.
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
 | T1 | Deterministic virtual motor network. | F1b.2a, F2b.1, F6a | A bounded motor ECU fixture proves Classic-CAN command/status behavior, a CAN-FD event path, exact event order, periodic traffic, and a clean extension seam for later controlled faults—without wall-clock waits. See the [tracer-bullet plan](plans/motor-virtual-ecu-tracer-bullet.md). |
+| T1.4 | Virtual trace-query probe. | T1 | A fixture-scoped application query exposes bounded, cursor-paged raw observations from the canonical journal without changing simulation state. It prepares T2/T4; it is not recording, replay, an audit export, a desktop UI, or the full M1 trace workflow. See the [trace-query plan](plans/virtual-trace-query-probe.md). |
 | T2 | Recording/replay load probe. | F1–F3, D3 | The representative workload measures gaps/loss, memory, disk behavior, and replay correctness against F3. |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
-| T4 | Desktop trace-rendering probe. | T1, D3 | A bounded/paged raw trace, latest decoded-value monitor, and raw-linked signal chart remain useful at representative load; a slow renderer cannot change the virtual journal or simulation. This validates or revisits Tauri before durable-recording claims. |
+| T4 | Desktop trace-rendering probe. | T1, D3 | The initial low-rate fixed-preset Tauri tracer renders raw trace rows, latest motor state, and a raw-linked chart. It still needs D3's representative workload to prove bounded/paged delivery and rendering without changing the virtual journal or simulation; that evidence validates or revisits Tauri before durable-recording claims. |
 | T5 | Local automation API probe. | T1, F5 | A structured external client can safely inspect and control a virtual session with audited capabilities. |
 
 ## MVP — virtual workbench
@@ -59,8 +60,8 @@ corresponding decision.
 
 | ID | Outcome | Depends on |
 | --- | --- | --- |
-| H0 | Bench-only two-ESP Classic-CAN ping/pong electrical tracer; fixed low-rate messages prove wiring/ACK without claiming Cansim gateway behavior. See [H0 plan](../hil/docs/bringup-pingpong.md). | D4 |
-| H1 | ESP32 bench specification and gateway protocol; proposed two-board roles are in the [HIL firmware/gateway plan](../hil/docs/first-firmware-and-gateway-plan.md). | F1, F5, D4; wire/event and safety contracts remain prerequisites. |
+| H0 | Bench-only two-ESP Classic-CAN ping/pong electrical tracer; fixed low-rate messages prove wiring/ACK without claiming Cansim gateway behavior. The separated ESP-IDF project and portable host tests exist, but D4 and the physical three-ping evidence remain open. See [H0 plan](../hil/docs/bringup-pingpong.md). | D4 |
+| H1 | ESP32 bench specification and gateway protocol; proposed two-board roles are in the [HIL firmware/gateway plan](../hil/docs/first-firmware-and-gateway-plan.md). | F1b.2b, physical-time part of F2b.2, F5, D4; wire/event and safety contracts remain prerequisites. |
 | H2 | Opt-in ESP32 HIL: raw heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1 |
 | H3 | Opt-in ESP32 fault-observation procedures: controlled board reset/power-cycle or USB/session disconnect, malformed serial traffic, pre-bus capability rejection, bounded backpressure with `DataLoss`/overflow/sequence-gap evidence, and documented manual/supervised recovery experiments. | H2, F5 |
 | L1 | Physical CAN FD adapter and HIL validation. | M1, a suitable FD-capable interface/bench |
@@ -79,8 +80,12 @@ corresponding decision.
 The immediate sequence is ongoing **D1–D5** discovery alongside the next
 virtual probes **T2–T5**. **T1** is implemented: the compiled motor fixture
 has deterministic Classic-CAN command handling, CAN-FD status publication,
-virtual-time tests, and a small local CLI demonstration. F0, F1b.1, F1b.2a,
-F2a, F2b.1, and F6a are decided. F3–F5 and F7 stay explicit gates for
+virtual-time tests, and a small local CLI demonstration. **T1.4** is also
+implemented as a bounded, read-only observation-query probe; it deliberately
+does not satisfy recording, replay, or audit-export claims. **T4** has a
+low-rate desktop tracer slice only; representative-load evidence is still open.
+F0, F1b.1, F1b.2a, F2a, F2b.1, and F6a are decided. F3–F5 and F7 stay
+explicit gates for
 recording, workspace/configuration, physical/automation safety, and
 interchange features respectively. **H0** is the separate electrical bring-up
 exception after D4: it proves only the isolated bench wiring and must not grow

@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use cansim_application::run_motor_demo;
+use cansim_application::run_motor_demo_preset;
 use cansim_cli::{
     CliCommand, HELP_TEXT, parse_arguments, render_motor_demo, write_motor_demo_html,
 };
@@ -11,7 +11,8 @@ fn main() {
         Ok(CliCommand::DemoMotorV1 {
             include_trace,
             html_output,
-        }) => match run_motor_demo() {
+            preset,
+        }) => match run_motor_demo_preset(preset) {
             Ok(report) => {
                 print!("{}", render_motor_demo(&report, include_trace));
                 if let Some(path) = html_output {
@@ -19,7 +20,7 @@ fn main() {
                         eprintln!("Cansim visual report failed: {error}");
                         std::process::exit(1);
                     }
-                    println!("Wrote read-only visual report: {}", path.display());
+                    println!("Wrote read-only workbench snapshot: {}", path.display());
                 }
             }
             Err(error) => {

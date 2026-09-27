@@ -8,9 +8,11 @@ The Rust core currently provides an in-memory `VirtualCanSession` with a
 session-wide explicit virtual clock and deterministic wake-up queue, typed
 journal, zero or more registered CAN endpoints, logical receiver mailboxes,
 and a Classic/FD/remote raw-frame path. The `motor-v1` fixture supplies a
-runnable deterministic ECU/periodic-traffic scenario and a text CLI projection.
-There is still no desktop trace UI, durable recording, replay, faults, or
-hardware adapter.
+runnable deterministic ECU/periodic-traffic scenario, a bounded read-only
+application observation-query probe, a text CLI projection, and an early
+Tauri/React native tracer for bounded pages from fixed sessions. The desktop
+tracer does not own the journal or simulation and has no hardware capability.
+There is still no durable recording, replay, faults, or hardware adapter.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus

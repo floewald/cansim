@@ -13,8 +13,11 @@ a session-wide virtual clock/scheduler, an append-only in-memory CAN journal,
 virtual bus registration, and logical receiver delivery. A separate
 `motor-v1` fixture implements a deterministic plant, local codec/ECU, and
 virtual scenario; an application report and thin text CLI render its first
-trace. It does not yet implement a desktop UI, durable recording/replay,
-general artifact decoding, or a physical adapter. See
+trace. The application also has a fixture-scoped, bounded observation-query
+probe and an early Tauri/React desktop tracer for fixed virtual reports; neither
+makes the in-memory journal a recorder or audit export. Cansim does not yet
+implement durable recording/replay, general artifact decoding, or a physical
+adapter. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).
@@ -63,15 +66,20 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
 The eventual Rust engine is independent of Tauri and React. Tauri is the
 provisional desktop shell, not an architectural dependency of the core.
 
-The implemented demo follows the intended direction even before a desktop UI:
+The implemented CLI and desktop probe follow the intended direction:
 
 ```text
-cansim-cli → cansim-application → motor-v1 fixture → cansim-core
+cansim-cli / cansim-desktop → cansim-application → motor-v1 fixture → cansim-core
 ```
 
-The CLI only parses arguments and renders a report. The application layer owns
-the fixed demo operation; the fixture owns motor meaning; the core owns raw CAN
-and deterministic virtual time.
+The CLI only parses arguments and renders a report. The desktop backend starts
+a fixed-preset completed virtual session, maps presentation data, and retains
+only a continuation cursor for its bounded observation query; it has no adapter
+capability. The application layer owns the fixed demo operation and the bounded
+`motor-v1` observation-query probe; the fixture owns motor meaning; the core
+owns raw CAN and deterministic virtual time. The probes are documented in the
+[T1.4 plan](../plans/virtual-trace-query-probe.md) and
+[desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md).
 
 ## Automation API versus hardware adapter
 
