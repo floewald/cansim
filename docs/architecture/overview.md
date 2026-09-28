@@ -19,9 +19,12 @@ makes the in-memory journal a recorder or audit export. An identified virtual
 recorder coordinator can retain bounded, ordered health evidence in memory. A
 private local-filesystem adapter can persist a small, managed virtual recording
 as integrity-protected one-fact chunks and report a clean local writer result
-or an unclean verified prefix. It is not a public format, analysis/replay API,
-universal power-loss guarantee, or source-fidelity claim. Cansim does not yet
-implement replay, general artifact decoding, or a physical adapter. See
+or an unclean verified prefix. It can decode that private format into bounded,
+immutable historical-fact pages through an application-owned read-only
+inspection service. This is not fixture re-execution, virtual or physical
+transmission, a public format, a universal power-loss guarantee, or a
+source-fidelity claim. Cansim does not yet implement replay-as-simulation,
+desktop recording views, or a physical adapter. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).

@@ -14,9 +14,10 @@ Tauri/React native tracer for bounded pages from fixed sessions. The desktop
 tracer does not own the journal or simulation and has no hardware capability.
 An identified virtual recorder coordinator can add bounded, ordered in-memory
 recording-health facts. A private local adapter can persist a small managed
-virtual attempt and recover only its finalization state or verified contiguous
-prefix; it does not expose analysis/replay facts. There is still no replay,
-faults, or hardware adapter.
+virtual attempt and recover its finalization state or verified contiguous
+prefix; its application-owned inspection path returns bounded immutable typed
+historical facts. It does not re-run a fixture, mutate a session, or transmit.
+There is still no replay-as-simulation, faults, or hardware adapter.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus

@@ -14,12 +14,15 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use cansim_core::{
-    CanCapturePoint, CanFrame, CanFrameForm, CanJournalEntry, CanJournalFactSink,
-    CanJournalFactSinkAppend, CanJournalPayload, CanObservationProvenance, CanTransmitOrigin,
-    CanTxCompletionEvidence, CanTxRejectReason, JournalSequence, RecordingId, VirtualActorId,
-    VirtualCanSession, VirtualRecordingCapacity, VirtualRecordingCoordinator,
-    VirtualRecordingCoordinatorError, VirtualRecordingHealth, VirtualRecordingStartError,
-    VirtualRecordingStatus, VirtualTransmitResult,
+    AdapterId, CanCapturePoint, CanEndpointId, CanFdFlags, CanFrame, CanFrameForm, CanIdentifier,
+    CanJournalEntry, CanJournalFactSink, CanJournalFactSinkAppend, CanJournalPayload,
+    CanObservationProvenance, CanTransmitIntent, CanTransmitOrigin, CanTxAccepted, CanTxCompleted,
+    CanTxCompletionEvidence, CanTxId, CanTxRejectReason, CanTxRejected, ClassicDlc,
+    ErrorStateIndicator, JournalSequence, RecordedCanJournalFact, RecordingBackpressureChanged,
+    RecordingId, RecordingPersistenceGap, RecordingStarted, RecordingWriteFailed,
+    RecordingWriteFailure, VirtualActorId, VirtualCanSession, VirtualRecordingCapacity,
+    VirtualRecordingCoordinator, VirtualRecordingCoordinatorError, VirtualRecordingHealth,
+    VirtualRecordingStartError, VirtualRecordingStatus, VirtualTransmitResult,
 };
 
 const HEADER_NAME: &str = "header.v1";
@@ -432,6 +435,236 @@ pub fn recover(directory: impl AsRef<Path>) -> Result<LocalRecordingRecovery, Lo
     }
 }
 
+/// Detects the one semantic identity violation that must never be downgraded
+/// into a merely unclean prefix: a health fact attributed to another attempt.
+fn reject_mismatched_health_fact(
+    directory: &Path,
+    recording_id: RecordingId,
+) -> Result<(), LocalRecoveryError> {
+    let chunks = match fs::read_dir(directory.join(CHUNKS_DIRECTORY)) {
+        Ok(chunks) => chunks,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(LocalRecoveryError::Io(error)),
+    };
+    for entry in chunks {
+        let entry = entry.map_err(LocalRecoveryError::Io)?;
+        if parse_chunk_file_name(entry.file_name().to_string_lossy().as_ref()).is_none() {
+            continue;
+        }
+        let bytes = fs::read(entry.path()).map_err(LocalRecoveryError::Io)?;
+        if matches!(
+            parse_chunk(&bytes, recording_id),
+            Err(LocalRecoveryError::RecordingIdentityMismatch)
+        ) {
+            return Err(LocalRecoveryError::RecordingIdentityMismatch);
+        }
+    }
+    Ok(())
+}
+
+/// The integrity disposition of one immutable local-reader snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalRecordingDisposition {
+    /// Header, chunks, and terminal manifest agreed at open time.
+    Finalized {
+        final_sequence: u64,
+        fact_count: u64,
+    },
+    /// Only a verified contiguous prefix was available at open time.
+    RecoverableUncleanPrefix {
+        verified_through: Option<u64>,
+        fact_count: u64,
+    },
+}
+
+/// One bounded, immutable page from a private local recording.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalRecordingFactPage {
+    facts: Vec<RecordedCanJournalFact>,
+    next_sequence: Option<u64>,
+    has_more: bool,
+}
+
+impl LocalRecordingFactPage {
+    #[must_use]
+    pub fn facts(&self) -> &[RecordedCanJournalFact] {
+        &self.facts
+    }
+    #[must_use]
+    pub const fn next_sequence(&self) -> Option<u64> {
+        self.next_sequence
+    }
+    #[must_use]
+    pub const fn has_more(&self) -> bool {
+        self.has_more
+    }
+}
+
+/// Read-only, validated view of one private-v1 local artifact.
+///
+/// It stores only snapshot metadata. Individual chunks are decoded anew for a
+/// requested page, so opening a long recording does not retain its facts.
+#[derive(Debug)]
+pub struct LocalRecordingReader {
+    directory: PathBuf,
+    recording_id: RecordingId,
+    disposition: LocalRecordingDisposition,
+}
+
+impl LocalRecordingReader {
+    /// Opens one private-v1 directory as historical evidence.
+    pub fn open(directory: impl Into<PathBuf>) -> Result<Self, LocalRecordingReadError> {
+        let directory = directory.into();
+        let recovery = recover(&directory).map_err(LocalRecordingReadError::Recovery)?;
+        let (recording_id, disposition) = match recovery {
+            LocalRecordingRecovery::Finalized {
+                recording_id,
+                final_sequence,
+                fact_count,
+            } => (
+                recording_id,
+                LocalRecordingDisposition::Finalized {
+                    final_sequence,
+                    fact_count,
+                },
+            ),
+            LocalRecordingRecovery::RecoverableUncleanPrefix {
+                recording_id,
+                verified_through,
+                fact_count,
+            } => (
+                recording_id,
+                LocalRecordingDisposition::RecoverableUncleanPrefix {
+                    verified_through,
+                    fact_count,
+                },
+            ),
+        };
+        reject_mismatched_health_fact(&directory, recording_id)
+            .map_err(LocalRecordingReadError::Recovery)?;
+        Ok(Self {
+            directory,
+            recording_id,
+            disposition,
+        })
+    }
+
+    #[must_use]
+    pub const fn recording_id(&self) -> RecordingId {
+        self.recording_id
+    }
+    #[must_use]
+    pub const fn disposition(&self) -> LocalRecordingDisposition {
+        self.disposition
+    }
+
+    /// Returns at most 256 persisted facts starting at the requested sequence.
+    ///
+    /// The artifact is revalidated before every page. A changed directory does
+    /// not retain the earlier clean or prefix claim.
+    pub fn page_from(
+        &self,
+        first_sequence: u64,
+        limit: usize,
+    ) -> Result<LocalRecordingFactPage, LocalRecordingReadError> {
+        if !(1..=256).contains(&limit) {
+            return Err(LocalRecordingReadError::InvalidLimit);
+        }
+        self.ensure_snapshot_unchanged()?;
+        let horizon = match self.disposition {
+            LocalRecordingDisposition::Finalized { final_sequence, .. } => Some(final_sequence),
+            LocalRecordingDisposition::RecoverableUncleanPrefix {
+                verified_through, ..
+            } => verified_through,
+        };
+        let Some(horizon) = horizon else {
+            return if first_sequence == 1 {
+                Ok(LocalRecordingFactPage {
+                    facts: Vec::new(),
+                    next_sequence: None,
+                    has_more: false,
+                })
+            } else {
+                Err(LocalRecordingReadError::SequenceOutsideSnapshot)
+            };
+        };
+        if first_sequence == 0 || first_sequence > horizon.saturating_add(1) {
+            return Err(LocalRecordingReadError::SequenceOutsideSnapshot);
+        }
+        if first_sequence == horizon.saturating_add(1) {
+            return Ok(LocalRecordingFactPage {
+                facts: Vec::new(),
+                next_sequence: None,
+                has_more: false,
+            });
+        }
+        let last = first_sequence.saturating_add(limit as u64 - 1).min(horizon);
+        let mut facts = Vec::with_capacity((last - first_sequence + 1) as usize);
+        for sequence in first_sequence..=last {
+            let bytes = fs::read(self.directory.join(CHUNKS_DIRECTORY).join(chunk_file_name(
+                JournalSequence::from_recorded(sequence).expect("page sequences are non-zero"),
+            )))
+            .map_err(LocalRecordingReadError::Io)?;
+            let chunk = parse_chunk(&bytes, self.recording_id)
+                .map_err(LocalRecordingReadError::Recovery)?;
+            if chunk.sequence != sequence {
+                return Err(LocalRecordingReadError::ArtifactChanged);
+            }
+            facts.push(chunk.fact);
+        }
+        let has_more = last < horizon;
+        Ok(LocalRecordingFactPage {
+            facts,
+            next_sequence: has_more.then_some(last + 1),
+            has_more,
+        })
+    }
+
+    fn ensure_snapshot_unchanged(&self) -> Result<(), LocalRecordingReadError> {
+        let current = Self::open(self.directory.clone())?;
+        if current.recording_id != self.recording_id || current.disposition != self.disposition {
+            return Err(LocalRecordingReadError::ArtifactChanged);
+        }
+        Ok(())
+    }
+}
+
+/// Failure while opening or paging a private local recording artifact.
+#[derive(Debug)]
+pub enum LocalRecordingReadError {
+    Recovery(LocalRecoveryError),
+    Io(io::Error),
+    InvalidLimit,
+    SequenceOutsideSnapshot,
+    ArtifactChanged,
+}
+
+impl fmt::Display for LocalRecordingReadError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Recovery(error) => write!(formatter, "invalid local recording artifact: {error}"),
+            Self::Io(error) => write!(formatter, "local recording read failed: {error}"),
+            Self::InvalidLimit => write!(formatter, "recording page limit must be 1 through 256"),
+            Self::SequenceOutsideSnapshot => {
+                write!(formatter, "recording cursor is outside its snapshot")
+            }
+            Self::ArtifactChanged => {
+                write!(formatter, "recording artifact changed after it was opened")
+            }
+        }
+    }
+}
+
+impl Error for LocalRecordingReadError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Recovery(error) => Some(error),
+            Self::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug)]
 struct LocalWriter {
     directory: PathBuf,
@@ -640,6 +873,8 @@ impl Error for LocalWriterError {
 pub enum LocalRecoveryError {
     /// Header bytes are absent, malformed, or incompatible with this private v1 reader.
     InvalidHeader,
+    /// A persisted recording-health fact named a different recording attempt.
+    RecordingIdentityMismatch,
     /// Metadata could not be read from the local filesystem.
     Io(io::Error),
 }
@@ -648,6 +883,10 @@ impl fmt::Display for LocalRecoveryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidHeader => write!(formatter, "invalid private local recording header"),
+            Self::RecordingIdentityMismatch => write!(
+                formatter,
+                "recording-health fact identity differs from the local header"
+            ),
             Self::Io(error) => write!(formatter, "local recording metadata error: {error}"),
         }
     }
@@ -657,7 +896,7 @@ impl Error for LocalRecoveryError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
-            Self::InvalidHeader => None,
+            Self::InvalidHeader | Self::RecordingIdentityMismatch => None,
         }
     }
 }
@@ -789,9 +1028,10 @@ struct HeaderMetadata {
     profile: VirtualCaptureProfile,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct ChunkMetadata {
     sequence: u64,
+    fact: RecordedCanJournalFact,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -842,12 +1082,16 @@ fn parse_chunk(
                 .try_into()
                 .expect("checked entry sequence width"),
         ) != sequence
-        || decode_entry(payload).is_err()
         || !reader.finish_with_valid_crc()
     {
         return Err(LocalRecoveryError::InvalidHeader);
     }
-    Ok(ChunkMetadata { sequence })
+    let entry = decode_entry(payload).map_err(|_| LocalRecoveryError::InvalidHeader)?;
+    if entry.sequence != sequence {
+        return Err(LocalRecoveryError::InvalidHeader);
+    }
+    let fact = entry.into_recorded_fact(recording_id)?;
+    Ok(ChunkMetadata { sequence, fact })
 }
 
 fn parse_manifest(
@@ -1051,6 +1295,142 @@ struct StoredFrame {
 }
 
 impl StoredEntry {
+    fn into_recorded_fact(
+        self,
+        recording_id: RecordingId,
+    ) -> Result<RecordedCanJournalFact, LocalRecoveryError> {
+        let sequence = JournalSequence::from_recorded(self.sequence)
+            .ok_or(LocalRecoveryError::InvalidHeader)?;
+        let health_recording_id = match &self.payload {
+            StoredPayload::RecordingStarted { recording_id }
+            | StoredPayload::Backpressure { recording_id, .. }
+            | StoredPayload::WriteFailed { recording_id, .. }
+            | StoredPayload::PersistenceGap { recording_id, .. } => Some(*recording_id),
+            _ => None,
+        };
+        if health_recording_id.is_some_and(|id| id != recording_id.value()) {
+            return Err(LocalRecoveryError::RecordingIdentityMismatch);
+        }
+        let payload = match self.payload {
+            StoredPayload::RecordingStarted { recording_id: id } if id == recording_id.value() => {
+                CanJournalPayload::RecordingStarted(RecordingStarted::new(recording_id))
+            }
+            StoredPayload::Backpressure {
+                recording_id: id,
+                backpressured,
+            } if id == recording_id.value() => CanJournalPayload::RecordingBackpressureChanged(
+                RecordingBackpressureChanged::new(recording_id, backpressured),
+            ),
+            StoredPayload::WriteFailed {
+                recording_id: id,
+                failure,
+            } if id == recording_id.value() => {
+                let failure = match failure {
+                    1 => RecordingWriteFailure::SinkRejected,
+                    2 => RecordingWriteFailure::SinkIndeterminate,
+                    _ => return Err(LocalRecoveryError::InvalidHeader),
+                };
+                CanJournalPayload::RecordingWriteFailed(RecordingWriteFailed::new(
+                    recording_id,
+                    failure,
+                ))
+            }
+            StoredPayload::PersistenceGap {
+                recording_id: id,
+                first,
+                last,
+            } if id == recording_id.value() => {
+                let first = JournalSequence::from_recorded(first)
+                    .ok_or(LocalRecoveryError::InvalidHeader)?;
+                let last = JournalSequence::from_recorded(last)
+                    .ok_or(LocalRecoveryError::InvalidHeader)?;
+                if first > last {
+                    return Err(LocalRecoveryError::InvalidHeader);
+                }
+                CanJournalPayload::RecordingPersistenceGap(RecordingPersistenceGap::new(
+                    recording_id,
+                    first,
+                    last,
+                ))
+            }
+            StoredPayload::Intent {
+                tx_id: id,
+                endpoint,
+                origin,
+                frame,
+            } => CanJournalPayload::TransmitIntent(CanTransmitIntent::new(
+                tx_id(id)?,
+                CanEndpointId::new(endpoint),
+                origin.into_origin()?,
+                frame.into_frame()?,
+            )),
+            StoredPayload::Accepted {
+                tx_id: id,
+                endpoint,
+            } => CanJournalPayload::TransmitAccepted(CanTxAccepted::new(
+                tx_id(id)?,
+                CanEndpointId::new(endpoint),
+            )),
+            StoredPayload::Rejected {
+                tx_id: id,
+                endpoint,
+                reason,
+                unsupported_form,
+            } => {
+                let reason = match (reason, unsupported_form) {
+                    (1, None) => CanTxRejectReason::UnknownEndpoint,
+                    (2, None) => CanTxRejectReason::EndpointUnavailable,
+                    (3, Some(form)) => CanTxRejectReason::UnsupportedFrameForm {
+                        form: decode_frame_form(form)?,
+                    },
+                    _ => return Err(LocalRecoveryError::InvalidHeader),
+                };
+                CanJournalPayload::TransmitRejected(CanTxRejected::new(
+                    tx_id(id)?,
+                    CanEndpointId::new(endpoint),
+                    reason,
+                ))
+            }
+            StoredPayload::Completed {
+                tx_id: id,
+                endpoint,
+                evidence: 1,
+            } => CanJournalPayload::TransmitCompleted(CanTxCompleted::new(
+                tx_id(id)?,
+                CanEndpointId::new(endpoint),
+                CanTxCompletionEvidence::VirtualBusDelivered,
+            )),
+            StoredPayload::Observed {
+                endpoint,
+                frame,
+                capture_point,
+                provenance,
+                caused_by_tx,
+            } => {
+                let capture_point = match capture_point {
+                    1 => CanCapturePoint::VirtualBusMonitor,
+                    2 => CanCapturePoint::AdapterBusCapture,
+                    3 => CanCapturePoint::AdapterLocalTxEcho,
+                    _ => return Err(LocalRecoveryError::InvalidHeader),
+                };
+                let caused_by_tx = caused_by_tx.map(tx_id).transpose()?;
+                CanJournalPayload::FrameObserved(cansim_core::CanFrameObserved::new(
+                    CanEndpointId::new(endpoint),
+                    frame.into_frame()?,
+                    capture_point,
+                    provenance.into_provenance()?,
+                    caused_by_tx,
+                ))
+            }
+            _ => return Err(LocalRecoveryError::InvalidHeader),
+        };
+        Ok(RecordedCanJournalFact::from_validated_storage(
+            sequence,
+            cansim_core::VirtualInstant::from_nanos(self.at_nanos),
+            payload,
+        ))
+    }
+
     #[cfg(test)]
     fn from_entry(entry: &CanJournalEntry) -> Self {
         let payload = match entry.payload() {
@@ -1131,6 +1511,12 @@ impl StoredEntry {
 }
 
 impl StoredOrigin {
+    fn into_origin(self) -> Result<CanTransmitOrigin, LocalRecoveryError> {
+        match self {
+            Self::VirtualActor(id) => Ok(CanTransmitOrigin::VirtualActor(VirtualActorId::new(id))),
+            Self::LocalApplication => Ok(CanTransmitOrigin::LocalApplication),
+        }
+    }
     #[cfg(test)]
     fn from_origin(origin: CanTransmitOrigin) -> Self {
         match origin {
@@ -1141,6 +1527,14 @@ impl StoredOrigin {
 }
 
 impl StoredProvenance {
+    fn into_provenance(self) -> Result<CanObservationProvenance, LocalRecoveryError> {
+        match self {
+            Self::VirtualActor(id) => Ok(CanObservationProvenance::VirtualActor(
+                VirtualActorId::new(id),
+            )),
+            Self::Adapter(id) => Ok(CanObservationProvenance::Adapter(AdapterId::new(id))),
+        }
+    }
     #[cfg(test)]
     fn from_provenance(provenance: CanObservationProvenance) -> Self {
         match provenance {
@@ -1151,6 +1545,31 @@ impl StoredProvenance {
 }
 
 impl StoredFrame {
+    fn into_frame(self) -> Result<CanFrame, LocalRecoveryError> {
+        let identifier = match self.identifier_format {
+            1 => CanIdentifier::standard(self.identifier),
+            2 => CanIdentifier::extended(self.identifier),
+            _ => return Err(LocalRecoveryError::InvalidHeader),
+        }
+        .map_err(|_| LocalRecoveryError::InvalidHeader)?;
+        match (self.form, self.fd_flags) {
+            (1, None) => CanFrame::classic_data(identifier, &self.payload),
+            (2, None) => Ok(CanFrame::classic_remote(
+                identifier,
+                ClassicDlc::new(self.dlc).map_err(|_| LocalRecoveryError::InvalidHeader)?,
+            )),
+            (3, Some((brs, esi))) => {
+                let esi = match esi {
+                    1 => ErrorStateIndicator::ErrorActive,
+                    2 => ErrorStateIndicator::ErrorPassive,
+                    _ => return Err(LocalRecoveryError::InvalidHeader),
+                };
+                CanFrame::fd_data(identifier, &self.payload, CanFdFlags::new(brs, esi))
+            }
+            _ => return Err(LocalRecoveryError::InvalidHeader),
+        }
+        .map_err(|_| LocalRecoveryError::InvalidHeader)
+    }
     #[cfg(test)]
     fn from_frame(frame: &CanFrame) -> Self {
         Self {
@@ -1172,6 +1591,23 @@ impl StoredFrame {
             }),
             payload: frame.payload().unwrap_or(&[]).to_vec(),
         }
+    }
+}
+
+fn tx_id(value: u64) -> Result<CanTxId, LocalRecoveryError> {
+    if value == 0 {
+        Err(LocalRecoveryError::InvalidHeader)
+    } else {
+        Ok(CanTxId::new(value))
+    }
+}
+
+fn decode_frame_form(value: u8) -> Result<CanFrameForm, LocalRecoveryError> {
+    match value {
+        1 => Ok(CanFrameForm::ClassicData),
+        2 => Ok(CanFrameForm::ClassicRemote),
+        3 => Ok(CanFrameForm::FdData),
+        _ => Err(LocalRecoveryError::InvalidHeader),
     }
 }
 
@@ -1495,6 +1931,256 @@ mod tests {
             VirtualRecordingCapacity::new(32, 4096).unwrap(),
         )
         .unwrap()
+    }
+
+    fn finalized_recording(directory: PathBuf) -> Vec<RecordedCanJournalFact> {
+        let mut session = session();
+        let mut recorder = recording(&mut session, directory);
+        recorder.drain(&mut session).unwrap();
+        recorder
+            .transmit(&mut session, ENDPOINT, SENDER, classic())
+            .unwrap();
+        recorder.drain(&mut session).unwrap();
+        recorder
+            .transmit(&mut session, ENDPOINT, SENDER, fd())
+            .unwrap();
+        recorder.drain(&mut session).unwrap();
+        recorder.finalize(&mut session).unwrap();
+        session
+            .journal()
+            .entries()
+            .iter()
+            .map(|entry| {
+                RecordedCanJournalFact::from_validated_storage(
+                    entry.sequence(),
+                    entry.at(),
+                    entry.payload().clone(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reader_pages_finalized_typed_facts_in_exact_journal_order() {
+        let directory = unique_directory("reader-pages");
+        let expected = finalized_recording(directory.clone());
+        let reader = LocalRecordingReader::open(directory.clone()).unwrap();
+        assert!(matches!(
+            reader.disposition(),
+            LocalRecordingDisposition::Finalized { .. }
+        ));
+        let first = reader.page_from(1, 2).unwrap();
+        assert_eq!(first.facts(), &expected[..2]);
+        assert_eq!(first.next_sequence(), Some(3));
+        let second = reader
+            .page_from(first.next_sequence().unwrap(), 256)
+            .unwrap();
+        assert_eq!(second.facts(), &expected[2..]);
+        assert!(!second.has_more());
+        assert_eq!(second.next_sequence(), None);
+        let payloads: Vec<_> = expected.iter().map(|fact| fact.payload()).collect();
+        assert!(payloads.iter().any(|payload| matches!(payload, CanJournalPayload::RecordingStarted(value) if value.recording_id() == RecordingId::new(42))));
+        assert!(payloads.iter().any(|payload| matches!(payload, CanJournalPayload::FrameObserved(value) if value.frame().form() == CanFrameForm::FdData && value.frame().identifier().is_extended())));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn reader_rejects_bad_limits_stale_artifacts_and_out_of_horizon_requests() {
+        let directory = unique_directory("reader-near-miss");
+        let expected = finalized_recording(directory.clone());
+        let reader = LocalRecordingReader::open(directory.clone()).unwrap();
+        assert!(matches!(
+            reader.page_from(1, 0),
+            Err(LocalRecordingReadError::InvalidLimit)
+        ));
+        assert!(matches!(
+            reader.page_from(1, 257),
+            Err(LocalRecordingReadError::InvalidLimit)
+        ));
+        assert!(matches!(
+            reader.page_from(expected.len() as u64 + 2, 1),
+            Err(LocalRecordingReadError::SequenceOutsideSnapshot)
+        ));
+        let chunk = directory
+            .join(CHUNKS_DIRECTORY)
+            .join(chunk_file_name(JournalSequence::from_recorded(1).unwrap()));
+        let mut bytes = fs::read(&chunk).unwrap();
+        bytes[0] ^= 0xff;
+        fs::write(chunk, bytes).unwrap();
+        assert!(matches!(
+            reader.page_from(1, 1),
+            Err(LocalRecordingReadError::ArtifactChanged)
+        ));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn reader_rejects_a_recording_health_fact_with_another_header_identity() {
+        let directory = unique_directory("reader-health-identity");
+        finalized_recording(directory.clone());
+        let chunk = directory
+            .join(CHUNKS_DIRECTORY)
+            .join(chunk_file_name(JournalSequence::from_recorded(1).unwrap()));
+        let mut bytes = fs::read(&chunk).unwrap();
+        // Fixed v1 chunk header (30 bytes) + entry sequence/time/tag (17 bytes).
+        bytes[47..55].copy_from_slice(&43_u64.to_le_bytes());
+        let checksum_start = bytes.len() - 4;
+        let checksum = crc32c(&bytes[..checksum_start]).to_le_bytes();
+        bytes[checksum_start..].copy_from_slice(&checksum);
+        fs::write(chunk, bytes).unwrap();
+        assert!(matches!(
+            LocalRecordingReader::open(directory.clone()),
+            Err(LocalRecordingReadError::Recovery(
+                LocalRecoveryError::RecordingIdentityMismatch
+            ))
+        ));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn reader_exposes_only_the_verified_unclean_prefix_without_synthesizing_a_gap() {
+        let directory = unique_directory("reader-unclean-prefix");
+        let mut session = session();
+        let mut recorder = recording(&mut session, directory.clone());
+        recorder.drain(&mut session).unwrap();
+        recorder
+            .transmit(&mut session, ENDPOINT, SENDER, classic())
+            .unwrap();
+        recorder.drain(&mut session).unwrap();
+        let expected: Vec<_> = session
+            .journal()
+            .entries()
+            .iter()
+            .map(|entry| {
+                RecordedCanJournalFact::from_validated_storage(
+                    entry.sequence(),
+                    entry.at(),
+                    entry.payload().clone(),
+                )
+            })
+            .collect();
+        drop(recorder);
+
+        let reader = LocalRecordingReader::open(directory.clone()).unwrap();
+        assert!(matches!(
+            reader.disposition(),
+            LocalRecordingDisposition::RecoverableUncleanPrefix { .. }
+        ));
+        let page = reader.page_from(1, 256).unwrap();
+        assert_eq!(page.facts(), expected);
+        assert!(!page.facts().iter().any(|fact| matches!(
+            fact.payload(),
+            CanJournalPayload::RecordingPersistenceGap(_)
+        )));
+        assert!(matches!(
+            reader.page_from(expected.len() as u64 + 2, 1),
+            Err(LocalRecordingReadError::SequenceOutsideSnapshot)
+        ));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn reader_preserves_every_persisted_recording_health_fact_in_order() {
+        let directory = unique_directory("reader-all-health-facts");
+        let recording_id = RecordingId::new(77);
+        fs::create_dir(&directory).unwrap();
+        fs::create_dir(directory.join(CHUNKS_DIRECTORY)).unwrap();
+        fs::write(
+            directory.join(HEADER_NAME),
+            encode_header(recording_id, VirtualCaptureProfile::ClassicAndCanFd),
+        )
+        .unwrap();
+
+        let id_bytes = recording_id.value().to_le_bytes();
+        let gap_first = 2_u64.to_le_bytes();
+        let gap_last = 3_u64.to_le_bytes();
+        let facts = [
+            health_entry(1, 10, 1, &[&id_bytes]),
+            health_entry(2, 20, 2, &[&id_bytes, &[true as u8]]),
+            health_entry(3, 30, 3, &[&id_bytes, &[1]]),
+            health_entry(4, 40, 4, &[&id_bytes, &gap_first, &gap_last]),
+        ];
+        for (sequence, entry) in facts.into_iter().enumerate() {
+            write_test_chunk(&directory, recording_id, (sequence + 1) as u64, &entry);
+        }
+        fs::write(
+            directory.join(MANIFEST_NAME),
+            encode_manifest(
+                recording_id,
+                VirtualCaptureProfile::ClassicAndCanFd,
+                JournalSequence::from_recorded(4).unwrap(),
+                4,
+            ),
+        )
+        .unwrap();
+
+        let page = LocalRecordingReader::open(directory.clone())
+            .unwrap()
+            .page_from(1, 256)
+            .unwrap();
+        assert_eq!(page.facts().len(), 4);
+        assert!(matches!(
+            page.facts()[0].payload(),
+            CanJournalPayload::RecordingStarted(value) if value.recording_id() == recording_id
+        ));
+        assert!(matches!(
+            page.facts()[1].payload(),
+            CanJournalPayload::RecordingBackpressureChanged(value)
+                if value.recording_id() == recording_id && value.is_backpressured()
+        ));
+        assert!(matches!(
+            page.facts()[2].payload(),
+            CanJournalPayload::RecordingWriteFailed(value)
+                if value.recording_id() == recording_id && value.failure() == RecordingWriteFailure::SinkRejected
+        ));
+        assert!(matches!(
+            page.facts()[3].payload(),
+            CanJournalPayload::RecordingPersistenceGap(value)
+                if value.recording_id() == recording_id
+                    && value.first_missing().value() == 2
+                    && value.last_missing().value() == 3
+        ));
+        assert!(!page.has_more());
+        assert_eq!(
+            page.facts()
+                .iter()
+                .filter(|fact| matches!(
+                    fact.payload(),
+                    CanJournalPayload::RecordingPersistenceGap(_)
+                ))
+                .count(),
+            1
+        );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    fn health_entry(sequence: u64, at_nanos: u64, tag: u8, fields: &[&[u8]]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        push_u64(&mut bytes, sequence);
+        push_u64(&mut bytes, at_nanos);
+        push_u8(&mut bytes, tag);
+        for field in fields {
+            bytes.extend_from_slice(field);
+        }
+        bytes
+    }
+
+    fn write_test_chunk(directory: &Path, recording_id: RecordingId, sequence: u64, entry: &[u8]) {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(CHUNK_MAGIC);
+        push_u16(&mut bytes, FORMAT_VERSION);
+        push_u64(&mut bytes, recording_id.value());
+        push_u64(&mut bytes, sequence);
+        push_u32(&mut bytes, u32::try_from(entry.len()).unwrap());
+        bytes.extend_from_slice(entry);
+        append_crc(&mut bytes);
+        fs::write(
+            directory.join(CHUNKS_DIRECTORY).join(chunk_file_name(
+                JournalSequence::from_recorded(sequence).unwrap(),
+            )),
+            bytes,
+        )
+        .unwrap();
     }
 
     #[test]

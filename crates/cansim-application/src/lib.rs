@@ -10,11 +10,12 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use cansim_core::{
     CanEndpointId, CanFdFlags, CanFrame, CanFrameForm, CanFrameObserved, CanIdentifier,
-    CanJournalPayload, ErrorStateIndicator, RecordingId, VirtualActorId, VirtualCanSession,
-    VirtualInstant, VirtualRecordingCapacity,
+    CanJournalPayload, ErrorStateIndicator, RecordedCanJournalFact, RecordingId, VirtualActorId,
+    VirtualCanSession, VirtualInstant, VirtualRecordingCapacity,
 };
 use cansim_motor_v1::{
     MOTOR_COMMAND_ID, MOTOR_STATUS_FD_ID, MotorCommand, MotorCommandFrameDisposition,
@@ -22,12 +23,149 @@ use cansim_motor_v1::{
     decode_motor_status,
 };
 use cansim_recording_local::{
-    LocalRecordingError, LocalRecordingFinalization, LocalRecordingFinalizeError,
+    LocalRecordingDisposition, LocalRecordingError, LocalRecordingFinalization,
+    LocalRecordingFinalizeError, LocalRecordingReadError, LocalRecordingReader,
     LocalRecordingRecovery, LocalRecordingStartError, LocalVirtualRecording, VirtualCaptureProfile,
     recover,
 };
 
 mod motor_trace;
+
+/// Largest read-only local analysis page accepted by this application service.
+pub const MAX_RECORDING_ANALYSIS_PAGE_FACTS: usize = 256;
+
+static NEXT_ANALYSIS_SCOPE: AtomicU64 = AtomicU64::new(1);
+
+/// Application-owned, read-only view of one immutable local recording snapshot.
+#[derive(Debug)]
+pub struct LocalRecordingAnalysis {
+    reader: LocalRecordingReader,
+    scope: u64,
+}
+
+/// Opaque in-process continuation token for one [`LocalRecordingAnalysis`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LocalRecordingAnalysisCursor {
+    scope: u64,
+    next_sequence: u64,
+}
+
+/// Presentation-neutral typed historical page for a local recording.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalRecordingAnalysisPage {
+    recording_id: RecordingId,
+    disposition: LocalRecordingDisposition,
+    facts: Vec<RecordedCanJournalFact>,
+    next_cursor: Option<LocalRecordingAnalysisCursor>,
+    has_more: bool,
+}
+
+impl LocalRecordingAnalysis {
+    /// Opens one private local artifact for inspection only.
+    pub fn open(
+        directory: impl Into<std::path::PathBuf>,
+    ) -> Result<Self, LocalRecordingAnalysisError> {
+        let scope = NEXT_ANALYSIS_SCOPE.fetch_add(1, Ordering::Relaxed);
+        if scope == 0 {
+            return Err(LocalRecordingAnalysisError::ScopeExhausted);
+        }
+        Ok(Self {
+            reader: LocalRecordingReader::open(directory)
+                .map_err(LocalRecordingAnalysisError::Reader)?,
+            scope,
+        })
+    }
+
+    /// Reads the first page or continues only a cursor created by this reader.
+    pub fn page(
+        &self,
+        cursor: Option<LocalRecordingAnalysisCursor>,
+        limit: usize,
+    ) -> Result<LocalRecordingAnalysisPage, LocalRecordingAnalysisError> {
+        if !(1..=MAX_RECORDING_ANALYSIS_PAGE_FACTS).contains(&limit) {
+            return Err(LocalRecordingAnalysisError::InvalidLimit);
+        }
+        let first_sequence = match cursor {
+            Some(cursor) if cursor.scope == self.scope => cursor.next_sequence,
+            Some(_) => return Err(LocalRecordingAnalysisError::ForeignCursor),
+            None => 1,
+        };
+        let page = self
+            .reader
+            .page_from(first_sequence, limit)
+            .map_err(LocalRecordingAnalysisError::Reader)?;
+        Ok(LocalRecordingAnalysisPage {
+            recording_id: self.reader.recording_id(),
+            disposition: self.reader.disposition(),
+            next_cursor: page
+                .next_sequence()
+                .map(|next_sequence| LocalRecordingAnalysisCursor {
+                    scope: self.scope,
+                    next_sequence,
+                }),
+            has_more: page.has_more(),
+            facts: page.facts().to_vec(),
+        })
+    }
+}
+
+impl LocalRecordingAnalysisPage {
+    #[must_use]
+    pub const fn recording_id(&self) -> RecordingId {
+        self.recording_id
+    }
+    #[must_use]
+    pub const fn disposition(&self) -> LocalRecordingDisposition {
+        self.disposition
+    }
+    #[must_use]
+    pub fn facts(&self) -> &[RecordedCanJournalFact] {
+        &self.facts
+    }
+    #[must_use]
+    pub const fn next_cursor(&self) -> Option<LocalRecordingAnalysisCursor> {
+        self.next_cursor
+    }
+    #[must_use]
+    pub const fn has_more(&self) -> bool {
+        self.has_more
+    }
+}
+
+/// Failure while asking for local historical evidence.
+#[derive(Debug)]
+pub enum LocalRecordingAnalysisError {
+    Reader(LocalRecordingReadError),
+    InvalidLimit,
+    ForeignCursor,
+    ScopeExhausted,
+}
+
+impl fmt::Display for LocalRecordingAnalysisError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Reader(error) => write!(formatter, "local recording inspection failed: {error}"),
+            Self::InvalidLimit => write!(
+                formatter,
+                "analysis page limit must be 1 through {MAX_RECORDING_ANALYSIS_PAGE_FACTS}"
+            ),
+            Self::ForeignCursor => write!(
+                formatter,
+                "recording cursor belongs to a different inspection"
+            ),
+            Self::ScopeExhausted => write!(formatter, "recording inspection scope exhausted"),
+        }
+    }
+}
+
+impl Error for LocalRecordingAnalysisError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Reader(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 pub use motor_trace::{
     MAX_MOTOR_TRACE_PAGE_ROWS, MotorTraceCursor, MotorTraceObservation, MotorTracePage,

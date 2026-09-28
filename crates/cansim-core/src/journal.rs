@@ -94,6 +94,15 @@ impl CanTxId {
 pub struct JournalSequence(u64);
 
 impl JournalSequence {
+    /// Reconstructs one non-zero sequence from validated historical storage.
+    ///
+    /// Live journals allocate sequence values themselves. This constructor is
+    /// intentionally for immutable historical evidence only.
+    #[must_use]
+    pub const fn from_recorded(value: u64) -> Option<Self> {
+        if value == 0 { None } else { Some(Self(value)) }
+    }
+
     /// Returns the one-based append sequence number.
     #[must_use]
     pub const fn value(self) -> u64 {
@@ -578,6 +587,55 @@ pub struct CanJournalEntry {
     sequence: JournalSequence,
     at: VirtualInstant,
     payload: CanJournalPayload,
+}
+
+/// One immutable CAN fact decoded from validated historical storage.
+///
+/// Unlike [`CanJournalEntry`], this value is not associated with a mutable
+/// session journal and cannot be appended, scheduled, transmitted, or used to
+/// change a virtual session. It is the core-owned meaning returned by a
+/// recording reader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordedCanJournalFact {
+    sequence: JournalSequence,
+    at: VirtualInstant,
+    payload: CanJournalPayload,
+}
+
+impl RecordedCanJournalFact {
+    /// Constructs historical evidence after an owning storage adapter has
+    /// validated its bytes and rebuilt the typed payload through CAN
+    /// constructors.
+    #[must_use]
+    pub fn from_validated_storage(
+        sequence: JournalSequence,
+        at: VirtualInstant,
+        payload: CanJournalPayload,
+    ) -> Self {
+        Self {
+            sequence,
+            at,
+            payload,
+        }
+    }
+
+    /// Returns the persisted append order.
+    #[must_use]
+    pub const fn sequence(&self) -> JournalSequence {
+        self.sequence
+    }
+
+    /// Returns the persisted virtual timestamp.
+    #[must_use]
+    pub const fn at(&self) -> VirtualInstant {
+        self.at
+    }
+
+    /// Returns the immutable typed historic payload.
+    #[must_use]
+    pub const fn payload(&self) -> &CanJournalPayload {
+        &self.payload
+    }
 }
 
 impl CanJournalEntry {

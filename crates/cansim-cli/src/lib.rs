@@ -6,11 +6,12 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use cansim_application::{
-    MotorDemoPreset, MotorDemoRawFrameForm, MotorDemoReport, MotorDemoStatus, MotorDemoTraceKind,
+    LocalRecordingAnalysisPage, MotorDemoPreset, MotorDemoRawFrameForm, MotorDemoReport,
+    MotorDemoStatus, MotorDemoTraceKind,
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local demo commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n";
+pub const HELP_TEXT: &str = "Cansim local commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n";
 
 mod html;
 
@@ -32,6 +33,8 @@ pub enum CliCommand {
     },
     /// Create and verify one private virtual durable recording at a new path.
     DemoRecordingV1 { output: PathBuf },
+    /// Render one bounded, read-only page from an existing local recording.
+    InspectRecordingV1 { input: PathBuf, limit: usize },
 }
 
 /// Failure to parse the intentionally small CLI command grammar.
@@ -56,6 +59,10 @@ pub enum CliParseError {
     },
     /// The recording demo requires its new output directory.
     MissingRecordingOutputPath,
+    /// The inspection command requires an existing recording path.
+    MissingRecordingInputPath,
+    /// The inspection page limit is outside its fixed safe range.
+    InvalidRecordingInspectionLimit { value: String },
     /// The `--html` option was supplied without an output path.
     MissingHtmlOutputPath,
     /// The `--preset` option was supplied without a preset token.
@@ -84,6 +91,13 @@ impl std::fmt::Display for CliParseError {
             Self::MissingRecordingOutputPath => {
                 write!(formatter, "the recording-v1 demo requires --output PATH")
             }
+            Self::MissingRecordingInputPath => {
+                write!(formatter, "recording inspection requires --input PATH")
+            }
+            Self::InvalidRecordingInspectionLimit { value } => write!(
+                formatter,
+                "recording inspection limit must be 1 through 256, got {value}"
+            ),
             Self::MissingHtmlOutputPath => {
                 write!(formatter, "the --html option requires an output path")
             }
@@ -113,6 +127,9 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     };
     if matches!(first.as_str(), "--help" | "-h" | "help") && arguments.len() == 1 {
         return Ok(CliCommand::Help);
+    }
+    if first == "inspect" {
+        return parse_recording_inspection(arguments);
     }
     if first != "demo" {
         return Err(CliParseError::UnknownCommand {
@@ -188,6 +205,57 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
         include_trace,
         html_output,
         preset,
+    })
+}
+
+fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliParseError> {
+    if arguments.get(1).map(String::as_str) != Some("recording-v1") {
+        return Err(CliParseError::UnknownDemoName {
+            value: arguments.get(1).cloned().unwrap_or_default(),
+        });
+    }
+    let mut input = None;
+    let mut limit = 32_usize;
+    let mut index = 2;
+    while let Some(option) = arguments.get(index) {
+        match option.as_str() {
+            "--input" => {
+                if input.is_some() {
+                    return Err(CliParseError::DuplicateDemoOption {
+                        value: option.clone(),
+                    });
+                }
+                let Some(path) = arguments.get(index + 1) else {
+                    return Err(CliParseError::MissingRecordingInputPath);
+                };
+                input = Some(PathBuf::from(path));
+                index += 2;
+            }
+            "--limit" => {
+                let Some(value) = arguments.get(index + 1) else {
+                    return Err(CliParseError::InvalidRecordingInspectionLimit {
+                        value: "missing".into(),
+                    });
+                };
+                limit = value
+                    .parse()
+                    .ok()
+                    .filter(|value: &usize| (1..=256).contains(value))
+                    .ok_or_else(|| CliParseError::InvalidRecordingInspectionLimit {
+                        value: value.clone(),
+                    })?;
+                index += 2;
+            }
+            _ => {
+                return Err(CliParseError::UnknownDemoOption {
+                    value: option.clone(),
+                });
+            }
+        }
+    }
+    Ok(CliCommand::InspectRecordingV1 {
+        input: input.ok_or(CliParseError::MissingRecordingInputPath)?,
+        limit,
     })
 }
 
@@ -282,6 +350,34 @@ pub fn render_motor_demo(report: &MotorDemoReport, include_trace: bool) -> Strin
         }
     }
 
+    output
+}
+
+/// Renders typed historical facts already decoded by the application service.
+#[must_use]
+pub fn render_recording_inspection(page: &LocalRecordingAnalysisPage) -> String {
+    let mut output = String::new();
+    writeln!(output, "Cansim local recording inspection").expect("String write");
+    writeln!(output, "mode: read-only; hardware: not used").expect("String write");
+    writeln!(output, "recording id: {}", page.recording_id().value()).expect("String write");
+    writeln!(output, "disposition: {:?}", page.disposition()).expect("String write");
+    writeln!(
+        output,
+        "facts returned: {}; has more: {}",
+        page.facts().len(),
+        page.has_more()
+    )
+    .expect("String write");
+    for fact in page.facts() {
+        writeln!(
+            output,
+            "#{:>6} {:>12} ns {:?}",
+            fact.sequence().value(),
+            fact.at().as_nanos(),
+            fact.payload()
+        )
+        .expect("String write");
+    }
     output
 }
 

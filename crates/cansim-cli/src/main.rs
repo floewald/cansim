@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 
-use cansim_application::{run_motor_demo_preset, run_recording_demo};
+use cansim_application::{LocalRecordingAnalysis, run_motor_demo_preset, run_recording_demo};
 use cansim_cli::{
-    CliCommand, HELP_TEXT, parse_arguments, render_motor_demo, write_motor_demo_html,
+    CliCommand, HELP_TEXT, parse_arguments, render_motor_demo, render_recording_inspection,
+    write_motor_demo_html,
 };
 
 fn main() {
@@ -41,6 +42,21 @@ fn main() {
                 std::process::exit(1);
             }
         },
+        Ok(CliCommand::InspectRecordingV1 { input, limit }) => {
+            match LocalRecordingAnalysis::open(input) {
+                Ok(analysis) => match analysis.page(None, limit) {
+                    Ok(page) => print!("{}", render_recording_inspection(&page)),
+                    Err(error) => {
+                        eprintln!("Cansim recording inspection failed: {error}");
+                        std::process::exit(1);
+                    }
+                },
+                Err(error) => {
+                    eprintln!("Cansim recording inspection failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Ok(CliCommand::Help) => print_help(),
         Err(error) => {
             eprintln!("{error}");

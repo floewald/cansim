@@ -18,9 +18,9 @@ pub use journal::{
     AdapterId, CanCapturePoint, CanEndpointId, CanFrameObserved, CanJournal, CanJournalEntry,
     CanJournalError, CanJournalPayload, CanObservationProvenance, CanTransmitIntent,
     CanTransmitOrigin, CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId,
-    CanTxRejectReason, CanTxRejected, JournalSequence, RecordingBackpressureChanged, RecordingId,
-    RecordingPersistenceGap, RecordingStarted, RecordingWriteFailed, RecordingWriteFailure,
-    VirtualActorId,
+    CanTxRejectReason, CanTxRejected, JournalSequence, RecordedCanJournalFact,
+    RecordingBackpressureChanged, RecordingId, RecordingPersistenceGap, RecordingStarted,
+    RecordingWriteFailed, RecordingWriteFailure, VirtualActorId,
 };
 pub use recording::{
     CanJournalFactSink, CanJournalFactSinkAppend, CanJournalFactTap, CanJournalFactTapError,
