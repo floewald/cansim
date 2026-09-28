@@ -101,6 +101,28 @@ impl JournalSequence {
     }
 }
 
+/// An opaque identity for one recording attempt.
+///
+/// The value is supplied by the application/session owner. T2.1b keeps it
+/// deterministic for the virtual reference and does not claim a globally
+/// unique durable artifact identifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RecordingId(u64);
+
+impl RecordingId {
+    /// Creates a recording identity in its owning application namespace.
+    #[must_use]
+    pub const fn new(value: u64) -> Self {
+        Self(value)
+    }
+
+    /// Returns the value for display, audit, and stable fixture setup.
+    #[must_use]
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+}
+
 /// The point at which a CAN frame was observed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CanCapturePoint {
@@ -331,6 +353,152 @@ pub struct CanFrameObserved {
     caused_by_tx: Option<CanTxId>,
 }
 
+/// The canonical statement that recording began for a newly selected session.
+///
+/// This identifies an in-memory virtual attempt only. It is not a durable-file
+/// header, a completed capture, or a source-fidelity claim about physical CAN.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordingStarted {
+    recording_id: RecordingId,
+}
+
+impl RecordingStarted {
+    /// Creates recording-start evidence.
+    #[must_use]
+    pub const fn new(recording_id: RecordingId) -> Self {
+        Self { recording_id }
+    }
+
+    /// Returns the recording attempt identity.
+    #[must_use]
+    pub const fn recording_id(self) -> RecordingId {
+        self.recording_id
+    }
+}
+
+/// A truthful transition into or out of controllable virtual backpressure.
+///
+/// Backpressure means the source operation did not begin. It never implies a
+/// missing CAN frame or a recorder-persistence gap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordingBackpressureChanged {
+    recording_id: RecordingId,
+    backpressured: bool,
+}
+
+impl RecordingBackpressureChanged {
+    /// Creates a backpressure state transition.
+    #[must_use]
+    pub const fn new(recording_id: RecordingId, backpressured: bool) -> Self {
+        Self {
+            recording_id,
+            backpressured,
+        }
+    }
+
+    /// Returns the recording attempt identity.
+    #[must_use]
+    pub const fn recording_id(self) -> RecordingId {
+        self.recording_id
+    }
+
+    /// Returns whether the coordinator entered rather than left backpressure.
+    #[must_use]
+    pub const fn is_backpressured(self) -> bool {
+        self.backpressured
+    }
+}
+
+/// Stable class of a writer-side outcome observed by the virtual reference.
+///
+/// A later durable adapter maps its richer bounded diagnostics to a stable
+/// public category. T2.1b deliberately does not fabricate filesystem causes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordingWriteFailure {
+    /// The writer definitely declined the current fact, so retry is safe.
+    SinkRejected,
+    /// The writer may have accepted the current fact; retry could duplicate it.
+    SinkIndeterminate,
+}
+
+/// Canonical evidence of a writer failure at its real detection sequence.
+///
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordingWriteFailed {
+    recording_id: RecordingId,
+    failure: RecordingWriteFailure,
+}
+
+/// Explicit recorder-persistence loss over an already canonical journal range.
+///
+/// This never invents source traffic: the named sequence range consists of
+/// facts Cansim already received and journaled, which a recorder can
+/// independently establish were not retained. Adapter-ingress loss has
+/// different future evidence because it has no journal range to name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordingPersistenceGap {
+    recording_id: RecordingId,
+    first_missing: JournalSequence,
+    last_missing: JournalSequence,
+}
+
+impl RecordingPersistenceGap {
+    /// Creates confirmed recorder-persistence gap evidence.
+    #[must_use]
+    pub const fn new(
+        recording_id: RecordingId,
+        first_missing: JournalSequence,
+        last_missing: JournalSequence,
+    ) -> Self {
+        Self {
+            recording_id,
+            first_missing,
+            last_missing,
+        }
+    }
+
+    /// Returns the recording attempt identity.
+    #[must_use]
+    pub const fn recording_id(self) -> RecordingId {
+        self.recording_id
+    }
+
+    /// Returns the first known omitted canonical fact.
+    #[must_use]
+    pub const fn first_missing(self) -> JournalSequence {
+        self.first_missing
+    }
+
+    /// Returns the last known omitted canonical fact.
+    #[must_use]
+    pub const fn last_missing(self) -> JournalSequence {
+        self.last_missing
+    }
+}
+
+impl RecordingWriteFailed {
+    /// Creates writer-failure evidence.
+    #[must_use]
+    pub const fn new(recording_id: RecordingId, failure: RecordingWriteFailure) -> Self {
+        Self {
+            recording_id,
+            failure,
+        }
+    }
+
+    /// Returns the recording attempt identity.
+    #[must_use]
+    pub const fn recording_id(self) -> RecordingId {
+        self.recording_id
+    }
+
+    /// Returns the stable outcome class without inventing an OS error cause.
+    #[must_use]
+    pub const fn failure(self) -> RecordingWriteFailure {
+        self.failure
+    }
+}
+
 impl CanFrameObserved {
     /// Creates a raw-frame observation with its operational envelope.
     #[must_use]
@@ -384,6 +552,14 @@ impl CanFrameObserved {
 /// A typed fact in the first CAN journal slice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CanJournalPayload {
+    /// A virtual recording attempt began before the session produced transport facts.
+    RecordingStarted(RecordingStarted),
+    /// A controllable virtual source entered or left recorder backpressure.
+    RecordingBackpressureChanged(RecordingBackpressureChanged),
+    /// A writer-side failure was detected without fabricating a persistence gap.
+    RecordingWriteFailed(RecordingWriteFailed),
+    /// Confirmed loss while persisting already-canonical journal facts.
+    RecordingPersistenceGap(RecordingPersistenceGap),
     /// A logical transmission was requested.
     TransmitIntent(CanTransmitIntent),
     /// The virtual transport admitted a request.
@@ -440,7 +616,11 @@ impl CanJournalEntry {
             }
             CanJournalPayload::TransmitAccepted(_)
             | CanJournalPayload::TransmitRejected(_)
-            | CanJournalPayload::TransmitCompleted(_) => {
+            | CanJournalPayload::TransmitCompleted(_)
+            | CanJournalPayload::RecordingStarted(_)
+            | CanJournalPayload::RecordingBackpressureChanged(_)
+            | CanJournalPayload::RecordingWriteFailed(_)
+            | CanJournalPayload::RecordingPersistenceGap(_) => {
                 Self::recording_queue_metadata_only_byte_len()
             }
         }
@@ -492,7 +672,11 @@ impl CanJournal {
             .iter()
             .filter_map(|entry| match entry.payload() {
                 CanJournalPayload::FrameObserved(observation) => Some(observation),
-                CanJournalPayload::TransmitIntent(_)
+                CanJournalPayload::RecordingStarted(_)
+                | CanJournalPayload::RecordingBackpressureChanged(_)
+                | CanJournalPayload::RecordingWriteFailed(_)
+                | CanJournalPayload::RecordingPersistenceGap(_)
+                | CanJournalPayload::TransmitIntent(_)
                 | CanJournalPayload::TransmitAccepted(_)
                 | CanJournalPayload::TransmitRejected(_)
                 | CanJournalPayload::TransmitCompleted(_) => None,

@@ -6,9 +6,10 @@
 adversarial review. This is not an implemented durable recorder, public file
 format, or physical-capture promise. T2.0 adds a passive, new-session-bound
 full-typed-fact tap and inward writer port with explicit append outcomes.
-T2.1a adds only bounded virtual pre-admission and coordinator-local health;
-recording identity/state, canonical health/gap/error facts, durability, and
-replay remain later staged work below.
+T2.1a adds bounded virtual pre-admission. T2.1b now adds virtual recording
+identity/state and protected canonical start, backpressure, write-failure, and
+confirmed recorder-persistence-gap facts. It remains an in-memory reference:
+durability, public storage, finalization, and replay remain later staged work.
 
 ## Outcome
 
@@ -203,10 +204,19 @@ cannot create, remove, or reorder canonical facts.
    source state, virtual time, and journal sequence unchanged when capacity is
    unavailable, then preserves the full typed stream after drain. No recording
    identity, canonical health/gap/error fact, or durable-completion claim exists.
-3. **T2.1b: recording identity and canonical health facts.** Add recording
-   identity/state plus protected canonical health/gap/error evidence. Establish
-   how a later durable sink can distinguish clean, degraded, failed, and
-   unclean recording state without making a false finalization claim.
+3. **T2.1b: recording identity and canonical health facts.** **Implemented for
+   the virtual reference.** It records application-supplied identity, ordered
+   start/backpressure/write-failure/confirmed-persistence-gap facts, and uses a
+   one-fact protected in-memory path. If that path is occupied or cannot append,
+   it marks the attempt unclean without making any finalization claim.
+   The virtual source does not admit its first managed operation until the
+   canonical start fact reaches the selected sink. T2.1b does not prove that
+   later drains use the same sink or artifact, and exposes no accepted-prefix,
+   durable-commit, or positive-finalization signal. T2.2 must bind artifact
+   identity and commit horizon. Unmanaged session facts still make the
+   session-aware status check fail closed.
+   The reference has no durable writer, commit horizon, final marker, recovery,
+   adapter-ingress gap, or physical-source-fidelity claim.
 4. **T2.2: private durable tracer.** Add one versioned local-file adapter with
    chunks, integrity checks, commit horizon, terminal-manifest semantics, and
    unclean contiguous-prefix recovery.
@@ -222,8 +232,8 @@ cannot create, remove, or reorder canonical facts.
 | --- | --- | --- | --- |
 | Admitted virtual facts retain canonical order through the bounded queue. | Deterministic T2.1a test compares drained full typed facts, including lifecycle entries and equal-time order. | Frame-only output fails because intent/completion are missing. | Durable persistence and physical adapter capture completeness. |
 | Virtual saturation is truthful. | Queue-full T2.1a test proves pre-admission leaves source state, virtual time, and journal sequence unchanged, then resumes after drain. | Advancing a source operation after only partially reserving its facts fails. | OS scheduling and sustained writes. |
-| Persistence loss is visible. | Injected enqueue refusal produces recorder-gap evidence and degraded health in replay. | Missing sequence with healthy/finalized state fails. | Exact source-loss counts from every adapter. |
-| Disk failure does not yield a false-complete artifact. | Fault-injected T2.2 writer records commit protection plus prefix, rejects clean finalization, and recovery is unclean. | Complete terminal marker after writer failure fails. | Power-loss semantics on every filesystem. |
+| Virtual recording health is visible without inventing loss. | T2.1b tests retain ordered start/backpressure/write-failure evidence; a confirmed already-canonical range becomes a typed persistence gap, while pre-admission and indeterminate writes do not fabricate one. | A protected diagnostic path that is occupied makes the attempt unclean rather than silently omitting the fact. | Durable enqueue/drop behavior and exact source-loss counts from every adapter. |
+| Disk failure does not yield a false-complete artifact. | Planned fault-injected T2.2 writer records commit protection plus prefix, rejects clean finalization, and recovery is unclean. | Complete terminal marker after writer failure fails. | Power-loss semantics on every filesystem. |
 | UI is not capture. | Slow/absent query-projection test leaves persisted stream identical. | A required UI callback to drain/write fails. | Native rendering rate. |
 | D3 is structurally supported. | Deterministic T2.4 run verifies four million typed facts for D3 and stable replay order. | Counting receiver deliveries or only trace rows fails. | Measured rate and storage footprint. |
 

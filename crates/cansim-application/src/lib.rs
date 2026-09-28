@@ -98,7 +98,11 @@ impl MotorDemoSession {
                 CanJournalPayload::FrameObserved(observation) => Some(
                     MotorDemoTraceRow::from_observation(entry.at().as_nanos(), observation),
                 ),
-                CanJournalPayload::TransmitIntent(_)
+                CanJournalPayload::RecordingStarted(_)
+                | CanJournalPayload::RecordingBackpressureChanged(_)
+                | CanJournalPayload::RecordingWriteFailed(_)
+                | CanJournalPayload::RecordingPersistenceGap(_)
+                | CanJournalPayload::TransmitIntent(_)
                 | CanJournalPayload::TransmitAccepted(_)
                 | CanJournalPayload::TransmitRejected(_)
                 | CanJournalPayload::TransmitCompleted(_) => None,

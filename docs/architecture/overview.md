@@ -15,9 +15,11 @@ virtual bus registration, and logical receiver delivery. A separate
 virtual scenario; an application report and thin text CLI render its first
 trace. The application also has a fixture-scoped, bounded observation-query
 probe and an early Tauri/React desktop tracer for fixed virtual reports; neither
-makes the in-memory journal a recorder or audit export. Cansim does not yet
-implement durable recording/replay, general artifact decoding, or a physical
-adapter. See
+makes the in-memory journal a recorder or audit export. An identified virtual
+recorder coordinator can retain bounded, ordered health evidence in memory,
+but that is not a durable artifact, finalization, recovery, or source-fidelity
+claim. Cansim does not yet implement durable recording/replay, general artifact
+decoding, or a physical adapter. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).

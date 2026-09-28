@@ -18,12 +18,15 @@ pub use journal::{
     AdapterId, CanCapturePoint, CanEndpointId, CanFrameObserved, CanJournal, CanJournalEntry,
     CanJournalError, CanJournalPayload, CanObservationProvenance, CanTransmitIntent,
     CanTransmitOrigin, CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId,
-    CanTxRejectReason, CanTxRejected, JournalSequence, VirtualActorId,
+    CanTxRejectReason, CanTxRejected, JournalSequence, RecordingBackpressureChanged, RecordingId,
+    RecordingPersistenceGap, RecordingStarted, RecordingWriteFailed, RecordingWriteFailure,
+    VirtualActorId,
 };
 pub use recording::{
     CanJournalFactSink, CanJournalFactSinkAppend, CanJournalFactTap, CanJournalFactTapError,
     CanJournalFactTapStartError, VirtualRecordingCapacity, VirtualRecordingCapacityError,
     VirtualRecordingCoordinator, VirtualRecordingCoordinatorError, VirtualRecordingHealth,
+    VirtualRecordingStartError, VirtualRecordingStatus,
 };
 pub use virtual_bus::{VirtualCanSession, VirtualCanSessionError, VirtualTransmitResult};
 pub use virtual_time::{

@@ -12,7 +12,9 @@ runnable deterministic ECU/periodic-traffic scenario, a bounded read-only
 application observation-query probe, a text CLI projection, and an early
 Tauri/React native tracer for bounded pages from fixed sessions. The desktop
 tracer does not own the journal or simulation and has no hardware capability.
-There is still no durable recording, replay, faults, or hardware adapter.
+An identified virtual recorder coordinator can add bounded, ordered in-memory
+recording-health facts. There is still no durable recording, replay, faults,
+or hardware adapter.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus

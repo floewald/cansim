@@ -201,6 +201,19 @@ impl VirtualCanSession {
             .recording_preflight(frame)
     }
 
+    /// Appends recorder-owned health evidence at the current virtual instant.
+    ///
+    /// This is crate-private so a recording coordinator can preserve typed
+    /// session order without exposing arbitrary journal mutation to fixtures,
+    /// UI code, or adapters.
+    pub(crate) fn append_recording_fact(
+        &mut self,
+        payload: CanJournalPayload,
+    ) -> Result<(), VirtualCanSessionError> {
+        self.journal.append(self.now(), payload)?;
+        Ok(())
+    }
+
     /// Transmits one already-validated raw CAN frame on the selected virtual bus.
     ///
     /// For a registered bus, successful virtual transport emits at the current
