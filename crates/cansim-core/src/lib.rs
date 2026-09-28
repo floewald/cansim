@@ -4,6 +4,8 @@
 
 /// Typed, append-only facts produced by the virtual CAN transport.
 pub mod journal;
+/// Recording-facing access to complete canonical journal facts.
+pub mod recording;
 /// A deliberately in-memory, deterministic virtual CAN bus.
 pub mod virtual_bus;
 /// Discrete time values and a clock controlled by the virtual session.
@@ -17,6 +19,10 @@ pub use journal::{
     CanJournalError, CanJournalPayload, CanObservationProvenance, CanTransmitIntent,
     CanTransmitOrigin, CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId,
     CanTxRejectReason, CanTxRejected, JournalSequence, VirtualActorId,
+};
+pub use recording::{
+    CanJournalFactSink, CanJournalFactSinkAppend, CanJournalFactTap, CanJournalFactTapError,
+    CanJournalFactTapStartError,
 };
 pub use virtual_bus::{VirtualCanSession, VirtualCanSessionError, VirtualTransmitResult};
 pub use virtual_time::{

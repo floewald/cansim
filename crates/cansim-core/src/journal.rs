@@ -7,6 +7,7 @@
 
 use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
 use crate::{CanFrame, CanFrameForm, VirtualInstant};
 
@@ -424,19 +425,21 @@ impl CanJournalEntry {
 }
 
 /// An append-only, in-memory journal for a virtual CAN session.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct CanJournal {
     entries: Vec<CanJournalEntry>,
     last_sequence: u64,
+    source_marker: Arc<()>,
 }
 
 impl CanJournal {
     /// Creates an empty journal.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             entries: Vec::new(),
             last_sequence: 0,
+            source_marker: Arc::new(()),
         }
     }
 
@@ -444,6 +447,12 @@ impl CanJournal {
     #[must_use]
     pub fn entries(&self) -> &[CanJournalEntry] {
         &self.entries
+    }
+
+    /// Returns the private identity used to bind one recording tap to this
+    /// in-memory journal instance.
+    pub(crate) fn source_marker(&self) -> &Arc<()> {
+        &self.source_marker
     }
 
     /// Iterates only the raw CAN observations used by the default trace view.
@@ -485,6 +494,12 @@ impl CanJournal {
         });
         self.last_sequence = next;
         Ok(sequence)
+    }
+}
+
+impl Default for CanJournal {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
