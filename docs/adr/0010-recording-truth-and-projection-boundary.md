@@ -45,9 +45,11 @@ public file encoding or a universal power-loss guarantee.
   protected in-memory start/backpressure/write-failure/persistence-gap facts.
   A protected-path failure or unmanaged live-session fact makes the attempt
   unclean. T2.1b does not establish sink/artifact continuity, durable commit,
-  finalization, or source-fidelity claims; T2.2 must bind artifact identity and
-  commit horizon. T2.2 adds durable private storage;
-  T2.3 analysis replay; T2.4 D3 measurement.
+  finalization, or source-fidelity claims. T2.2 now binds one managed virtual
+  attempt to a private local artifact and reports only its writer's
+  `file-sync-all-succeeded` horizon or an unclean verified prefix; it is not a
+  public format or universal power-loss guarantee. T2.3 owns analysis replay;
+  T2.4 owns D3 measurement.
 - Trace tables, latest values, and charts are disposable projections. They may
   batch/coalesce/downsample but must retain source provenance and visible gaps.
 - Physical capture remains blocked on F1b.2b's capability, timestamp, echo,

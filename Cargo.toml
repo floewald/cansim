@@ -5,6 +5,7 @@ members = [
     "crates/cansim-cli",
     "crates/cansim-core",
     "crates/cansim-motor-v1",
+    "crates/cansim-recording-local",
     "xtask",
 ]
 resolver = "3"
