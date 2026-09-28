@@ -245,6 +245,7 @@ version = "0.1.0"
 dependencies = [
  "cansim-core",
  "cansim-motor-v1",
+ "cansim-recording-local",
 ]
 
 [[package]]

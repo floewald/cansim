@@ -9,12 +9,22 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
+use std::path::Path;
 
-use cansim_core::{CanFrameForm, CanFrameObserved, CanJournalPayload, VirtualInstant};
+use cansim_core::{
+    CanEndpointId, CanFdFlags, CanFrame, CanFrameForm, CanFrameObserved, CanIdentifier,
+    CanJournalPayload, ErrorStateIndicator, RecordingId, VirtualActorId, VirtualCanSession,
+    VirtualInstant, VirtualRecordingCapacity,
+};
 use cansim_motor_v1::{
     MOTOR_COMMAND_ID, MOTOR_STATUS_FD_ID, MotorCommand, MotorCommandFrameDisposition,
     MotorDirection, MotorScenario, MotorScenarioError, MotorStatusFrameError, decode_motor_command,
     decode_motor_status,
+};
+use cansim_recording_local::{
+    LocalRecordingError, LocalRecordingFinalization, LocalRecordingFinalizeError,
+    LocalRecordingRecovery, LocalRecordingStartError, LocalVirtualRecording, VirtualCaptureProfile,
+    recover,
 };
 
 mod motor_trace;
@@ -26,6 +36,134 @@ pub use motor_trace::{
 
 /// Virtual duration used by Cansim's built-in initial motor demonstration.
 pub const MOTOR_DEMO_DURATION_NANOS: u64 = 1_000_000_000;
+
+/// Runs a small virtual Classic-CAN plus CAN-FD recording attempt into a new
+/// private local directory, then verifies its terminal metadata through the
+/// local recovery boundary. It does not read back facts or replay them.
+pub fn run_recording_demo(
+    directory: impl AsRef<Path>,
+) -> Result<RecordingDemoReport, RecordingDemoError> {
+    let mut session = VirtualCanSession::new();
+    let endpoint = CanEndpointId::new(0x7d0);
+    let sender = VirtualActorId::new(0x7d1);
+    session
+        .add_bus(endpoint)
+        .map_err(RecordingDemoError::Session)?;
+    let mut recording = LocalVirtualRecording::create(
+        &mut session,
+        directory.as_ref().to_path_buf(),
+        RecordingId::new(1),
+        VirtualCaptureProfile::ClassicAndCanFd,
+        VirtualRecordingCapacity::new(8, 1024).expect("fixed recording demo capacity is valid"),
+    )
+    .map_err(RecordingDemoError::Start)?;
+    recording
+        .drain(&mut session)
+        .map_err(RecordingDemoError::Write)?;
+    recording
+        .transmit(
+            &mut session,
+            endpoint,
+            sender,
+            CanFrame::classic_data(
+                CanIdentifier::standard(0x321).expect("fixed ID is valid"),
+                &[1, 2, 3],
+            )
+            .expect("fixed Classic frame is valid"),
+        )
+        .map_err(RecordingDemoError::Write)?;
+    recording
+        .drain(&mut session)
+        .map_err(RecordingDemoError::Write)?;
+    recording
+        .transmit(
+            &mut session,
+            endpoint,
+            sender,
+            CanFrame::fd_data(
+                CanIdentifier::extended(0x18ff_50aa).expect("fixed ID is valid"),
+                &[0x10; 16],
+                CanFdFlags::new(true, ErrorStateIndicator::ErrorActive),
+            )
+            .expect("fixed CAN-FD frame is valid"),
+        )
+        .map_err(RecordingDemoError::Write)?;
+    recording
+        .drain(&mut session)
+        .map_err(RecordingDemoError::Write)?;
+    let finalization = recording
+        .finalize(&mut session)
+        .map_err(RecordingDemoError::Finalize)?;
+    let recovery = recover(directory).map_err(RecordingDemoError::Recover)?;
+    let (recording_id, final_sequence, fact_count) = match (finalization, recovery) {
+        (
+            LocalRecordingFinalization::FileSyncAllSucceeded {
+                recording_id,
+                final_sequence,
+                fact_count,
+            },
+            LocalRecordingRecovery::Finalized {
+                recording_id: recovered_id,
+                final_sequence: recovered_sequence,
+                fact_count: recovered_count,
+                ..
+            },
+        ) if recording_id == recovered_id
+            && final_sequence == recovered_sequence
+            && fact_count == recovered_count =>
+        {
+            (recording_id.value(), final_sequence, fact_count)
+        }
+        _ => return Err(RecordingDemoError::RecoveryDidNotMatchFinalization),
+    };
+    Ok(RecordingDemoReport {
+        recording_id,
+        final_sequence,
+        fact_count,
+    })
+}
+
+/// Compact result of the virtual durable-recording CLI demo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordingDemoReport {
+    recording_id: u64,
+    final_sequence: u64,
+    fact_count: u64,
+}
+
+impl RecordingDemoReport {
+    #[must_use]
+    pub const fn recording_id(self) -> u64 {
+        self.recording_id
+    }
+    #[must_use]
+    pub const fn final_sequence(self) -> u64 {
+        self.final_sequence
+    }
+    #[must_use]
+    pub const fn fact_count(self) -> u64 {
+        self.fact_count
+    }
+}
+
+/// Failure while composing the fixed virtual recording demonstration.
+#[derive(Debug)]
+pub enum RecordingDemoError {
+    Session(cansim_core::VirtualCanSessionError),
+    Start(LocalRecordingStartError),
+    Write(LocalRecordingError),
+    Finalize(LocalRecordingFinalizeError),
+    Recover(cansim_recording_local::LocalRecoveryError),
+    RecoveryDidNotMatchFinalization,
+}
+
+impl fmt::Display for RecordingDemoError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "virtual recording demo failed: {self:?}")
+    }
+}
+
+impl Error for RecordingDemoError {}
 
 /// Runs the default all-virtual forward motor tracer demonstration.
 ///

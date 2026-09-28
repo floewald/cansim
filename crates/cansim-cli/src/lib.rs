@@ -10,7 +10,7 @@ use cansim_application::{
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local demo commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n";
+pub const HELP_TEXT: &str = "Cansim local demo commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n";
 
 mod html;
 
@@ -30,6 +30,8 @@ pub enum CliCommand {
         /// The fixed virtual input sequence to run.
         preset: MotorDemoPreset,
     },
+    /// Create and verify one private virtual durable recording at a new path.
+    DemoRecordingV1 { output: PathBuf },
 }
 
 /// Failure to parse the intentionally small CLI command grammar.
@@ -52,6 +54,8 @@ pub enum CliParseError {
         /// The rejected option or argument.
         value: String,
     },
+    /// The recording demo requires its new output directory.
+    MissingRecordingOutputPath,
     /// The `--html` option was supplied without an output path.
     MissingHtmlOutputPath,
     /// The `--preset` option was supplied without a preset token.
@@ -76,6 +80,9 @@ impl std::fmt::Display for CliParseError {
             Self::UnknownDemoName { value } => write!(formatter, "unknown Cansim demo: {value}"),
             Self::UnknownDemoOption { value } => {
                 write!(formatter, "unsupported option for demo motor-v1: {value}")
+            }
+            Self::MissingRecordingOutputPath => {
+                write!(formatter, "the recording-v1 demo requires --output PATH")
             }
             Self::MissingHtmlOutputPath => {
                 write!(formatter, "the --html option requires an output path")
@@ -115,6 +122,9 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     let Some(demo_name) = arguments.get(1) else {
         return Err(CliParseError::MissingDemoName);
     };
+    if demo_name == "recording-v1" {
+        return parse_recording_demo(arguments);
+    }
     if demo_name != "motor-v1" {
         return Err(CliParseError::UnknownDemoName {
             value: demo_name.clone(),
@@ -178,6 +188,15 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
         include_trace,
         html_output,
         preset,
+    })
+}
+
+fn parse_recording_demo(arguments: &[String]) -> Result<CliCommand, CliParseError> {
+    if arguments.len() != 4 || arguments.get(2).map(String::as_str) != Some("--output") {
+        return Err(CliParseError::MissingRecordingOutputPath);
+    }
+    Ok(CliCommand::DemoRecordingV1 {
+        output: PathBuf::from(&arguments[3]),
     })
 }
 

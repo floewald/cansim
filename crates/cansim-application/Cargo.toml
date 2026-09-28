@@ -8,3 +8,4 @@ publish = false
 [dependencies]
 cansim-core = { path = "../cansim-core" }
 cansim-motor-v1 = { path = "../cansim-motor-v1" }
+cansim-recording-local = { path = "../cansim-recording-local" }

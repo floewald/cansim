@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use cansim_application::run_motor_demo_preset;
+use cansim_application::{run_motor_demo_preset, run_recording_demo};
 use cansim_cli::{
     CliCommand, HELP_TEXT, parse_arguments, render_motor_demo, write_motor_demo_html,
 };
@@ -25,6 +25,19 @@ fn main() {
             }
             Err(error) => {
                 eprintln!("Cansim motor demo failed: {error}");
+                std::process::exit(1);
+            }
+        },
+        Ok(CliCommand::DemoRecordingV1 { output }) => match run_recording_demo(&output) {
+            Ok(report) => println!(
+                "Cansim virtual recording-v1 demo\nmode: virtual; hardware: not used\nrecording: {}\nstatus: finalized (file-sync-all-succeeded)\nrecording id: {}\ncommitted facts: {} through sequence {}\nreplay: not implemented",
+                output.display(),
+                report.recording_id(),
+                report.fact_count(),
+                report.final_sequence(),
+            ),
+            Err(error) => {
+                eprintln!("Cansim recording demo failed: {error}");
                 std::process::exit(1);
             }
         },
