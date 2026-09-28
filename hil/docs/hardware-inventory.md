@@ -36,7 +36,8 @@ capability needs checking before we assume the same behavior.
 - Whether either module includes a termination jumper/resistor.
 - Two 120-ohm terminators, one at each physical endpoint. With the two
   terminators installed and power disconnected, a meter across `CANH`/`CANL`
-  should read about 60 ohms.
+  should read about 60 ohms. See [CAN termination and reflections](../../docs/learning/can-fundamentals.md#termination-and-signal-reflections)
+  for the topology and why both endpoint resistors are required.
 - A short twisted pair for CANH/CANL and a shared ground.
 - Safe GPIO choices after verifying the board pinout.
 

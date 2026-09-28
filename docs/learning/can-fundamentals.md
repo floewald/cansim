@@ -91,6 +91,41 @@ traffic. The small future extension path is documented in
 [the frame-forms decision brief](../plans/can-frame-forms-decision-brief.md)
 and [ADR 0005](../adr/0005-v1-can-frame-forms-and-extension-seam.md).
 
+## Termination and signal reflections
+
+CANH and CANL form a differential transmission line, not merely two ordinary
+logic wires. When a fast signal edge reaches an unterminated end of that line,
+part of its energy reflects back along the cable. Reflections can distort the
+edge seen by a receiver, especially as cable length, bitrate, stubs, or the
+number of nodes increase. That can lead to bit errors even when every node's
+CAN controller is configured for the same nominal bitrate.
+
+The usual high-speed CAN topology places one **120-ohm termination resistor
+between CANH and CANL at each physical end of the main bus**:
+
+```text
+CANH  o-------------------------------o  CANH
+       |                               |
+      120 Ω                           120 Ω
+       |                               |
+CANL  o-------------------------------o  CANL
+```
+
+The two 120-ohm resistors are electrically in parallel, so an unpowered meter
+connected between CANH and CANL reads approximately 60 ohms. The resistor has
+no polarity: either leg may connect to CANH. It does **not** go in series with
+CANH or CANL; each resistor bridges the two lines locally.
+
+For Cansim's short isolated two-ESP32 bench, the two boards are the physical
+ends, so each needs one 120-ohm resistor. A workplace vehicle network may
+appear to have only one visible resistor because its other endpoint terminator
+is built into another ECU, a harness, or a CAN interface. Do not add an extra
+terminator to a bus without knowing its existing termination.
+
+Termination primarily controls reflections; it is not a general cure for
+electromagnetic noise. Twisted-pair routing, short stubs, sensible grounding,
+and an appropriate physical environment also matter.
+
 ## Further reading
 
 - [From CAN frames to signal analysis](trace-and-signal-analysis.md)
