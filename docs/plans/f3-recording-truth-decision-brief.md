@@ -4,10 +4,11 @@
 
 **Accepted for the virtual T2 implementation path** after an independent
 adversarial review. This is not an implemented durable recorder, public file
-format, or physical-capture promise. T2.0 currently adds only a passive,
-new-session-bound full-typed-fact tap and inward writer port with explicit
-append outcomes; recording identity/state, queue admission, health facts,
-durability, and replay remain later staged work below.
+format, or physical-capture promise. T2.0 adds a passive, new-session-bound
+full-typed-fact tap and inward writer port with explicit append outcomes.
+T2.1a adds only bounded virtual pre-admission and coordinator-local health;
+recording identity/state, canonical health/gap/error facts, durability, and
+replay remain later staged work below.
 
 ## Outcome
 
@@ -86,7 +87,7 @@ admitted after it starts.
 
 | Condition | Candidate behavior |
 | --- | --- |
-| Controllable virtual source | Apply backpressure at pre-admission before source work advances; record a throttled-health transition, not a fabricated gap. |
+| Controllable virtual source | Apply backpressure at pre-admission before source work advances; T2.1a exposes a coordinator-local throttled state, while T2.1b adds canonical health evidence. Do not fabricate a gap. |
 | Future adapter reports ingress loss before Cansim receives a fact | Append typed adapter-loss evidence at its real detection sequence, with source-sequence/time bounds and exact count when known, lower bound when only that is known, otherwise `Unknown`. |
 | Cansim has a fact but persistence cannot retain it | Append typed recorder-persistence gap evidence for the sequence/range where possible and mark capture degraded. |
 | Writer/disk failure | Preserve the committed-prefix boundary, stop claiming advancing durable capture, and prevent a clean finalization claim. |
@@ -196,17 +197,22 @@ cannot create, remove, or reorder canonical facts.
    cursor and inward-owned writer port with accepted/rejected/indeterminate
    append outcomes. Keep `CanJournal` in memory; add an append/tap seam rather
    than dumping it. No recording ID/state or health facts exist yet.
-2. **T2.1: deterministic virtual reference.** Add recording ID/state and a
-   bounded coordinator with health/gap/error facts plus a pumped test sink,
-   without threads or wall-clock waits. Prove pre-admission leaves virtual
-   sequence, time, and fixture state unchanged when capacity is unavailable,
-   then preserves the full typed stream after drain.
-3. **T2.2: private durable tracer.** Add one versioned local-file adapter with
+2. **T2.1a: bounded virtual pre-admission reference.** Add only a bounded
+   coordinator, deterministic pumped test sink, and coordinator-local health
+   snapshot, without threads or wall-clock waits. Prove pre-admission leaves
+   source state, virtual time, and journal sequence unchanged when capacity is
+   unavailable, then preserves the full typed stream after drain. No recording
+   identity, canonical health/gap/error fact, or durable-completion claim exists.
+3. **T2.1b: recording identity and canonical health facts.** Add recording
+   identity/state plus protected canonical health/gap/error evidence. Establish
+   how a later durable sink can distinguish clean, degraded, failed, and
+   unclean recording state without making a false finalization claim.
+4. **T2.2: private durable tracer.** Add one versioned local-file adapter with
    chunks, integrity checks, commit horizon, terminal-manifest semantics, and
    unclean contiguous-prefix recovery.
-4. **T2.3: analysis replay.** Add a bounded, cursor-paged, read-only analysis
+5. **T2.3: analysis replay.** Add a bounded, cursor-paged, read-only analysis
    query and prove it preserves typed order/timestamps/raw bytes/health facts.
-5. **T2.4: D3 evidence run.** Measure host elapsed time, peak memory, queue
+6. **T2.4: D3 evidence run.** Measure host elapsed time, peak memory, queue
    depth, written bytes, commit latency, and health state. This is evidence,
    not a product performance promise.
 
@@ -214,8 +220,8 @@ cannot create, remove, or reorder canonical facts.
 
 | Acceptance claim | Evidence | Near miss | Still unproven |
 | --- | --- | --- | --- |
-| Virtual recordings preserve every typed fact in canonical order. | Deterministic T2.1 test compares emitted/persisted facts, including lifecycle entries and equal-time order. | Frame-only output fails because intent/completion are missing. | Physical adapter capture completeness. |
-| Virtual saturation is truthful. | Queue-full T2.1 test proves pre-admission leaves source state, virtual time, and journal sequence unchanged, then resumes after drain. | Advancing a source operation after only partially reserving its facts fails. | OS scheduling and sustained writes. |
+| Admitted virtual facts retain canonical order through the bounded queue. | Deterministic T2.1a test compares drained full typed facts, including lifecycle entries and equal-time order. | Frame-only output fails because intent/completion are missing. | Durable persistence and physical adapter capture completeness. |
+| Virtual saturation is truthful. | Queue-full T2.1a test proves pre-admission leaves source state, virtual time, and journal sequence unchanged, then resumes after drain. | Advancing a source operation after only partially reserving its facts fails. | OS scheduling and sustained writes. |
 | Persistence loss is visible. | Injected enqueue refusal produces recorder-gap evidence and degraded health in replay. | Missing sequence with healthy/finalized state fails. | Exact source-loss counts from every adapter. |
 | Disk failure does not yield a false-complete artifact. | Fault-injected T2.2 writer records commit protection plus prefix, rejects clean finalization, and recovery is unclean. | Complete terminal marker after writer failure fails. | Power-loss semantics on every filesystem. |
 | UI is not capture. | Slow/absent query-projection test leaves persisted stream identical. | A required UI callback to drain/write fails. | Native rendering rate. |

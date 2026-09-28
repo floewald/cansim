@@ -11,11 +11,12 @@ use std::fmt;
 
 use crate::virtual_time::VirtualScheduler;
 use crate::{
-    CanCapturePoint, CanEndpointId, CanFrame, CanFrameObserved, CanJournal, CanJournalError,
-    CanJournalPayload, CanObservationProvenance, CanTransmitIntent, CanTransmitOrigin,
-    CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId, CanTxRejectReason,
-    CanTxRejected, VirtualActorId, VirtualClock, VirtualDuration, VirtualInstant, VirtualPhase,
-    VirtualScheduleId, VirtualScheduleStep, VirtualSchedulerError, VirtualTimeError,
+    CanCapturePoint, CanEndpointId, CanFrame, CanFrameObserved, CanJournal, CanJournalEntry,
+    CanJournalError, CanJournalPayload, CanObservationProvenance, CanTransmitIntent,
+    CanTransmitOrigin, CanTxAccepted, CanTxCompleted, CanTxCompletionEvidence, CanTxId,
+    CanTxRejectReason, CanTxRejected, VirtualActorId, VirtualClock, VirtualDuration,
+    VirtualInstant, VirtualPhase, VirtualScheduleId, VirtualScheduleStep, VirtualSchedulerError,
+    VirtualTimeError,
 };
 
 /// A deterministic virtual CAN session with a shared clock and journal.
@@ -191,6 +192,15 @@ impl VirtualCanSession {
         &self.journal
     }
 
+    pub(crate) fn recording_preflight_for_transmit(
+        &self,
+        endpoint: CanEndpointId,
+        frame: &CanFrame,
+    ) -> VirtualRecordingPreflight {
+        self.transmit_journal_plan(endpoint)
+            .recording_preflight(frame)
+    }
+
     /// Transmits one already-validated raw CAN frame on the selected virtual bus.
     ///
     /// For a registered bus, successful virtual transport emits at the current
@@ -205,9 +215,9 @@ impl VirtualCanSession {
         sender: VirtualActorId,
         frame: CanFrame,
     ) -> Result<VirtualTransmitResult, VirtualCanSessionError> {
-        let known_endpoint = self.buses.contains_key(&endpoint);
-        let lifecycle_entry_count = if known_endpoint { 4 } else { 2 };
-        self.journal.ensure_capacity_for(lifecycle_entry_count)?;
+        let plan = self.transmit_journal_plan(endpoint);
+        self.journal
+            .ensure_capacity_for(plan.journal_fact_count())?;
         let tx_id = self.allocate_tx_id()?;
         let at = self.now();
 
@@ -221,7 +231,7 @@ impl VirtualCanSession {
             )),
         )?;
 
-        if !known_endpoint {
+        if matches!(plan, VirtualTransmitJournalPlan::RejectedUnknownEndpoint) {
             let reason = CanTxRejectReason::UnknownEndpoint;
             self.journal.append(
                 at,
@@ -267,6 +277,14 @@ impl VirtualCanSession {
         Ok(VirtualTransmitResult::Delivered(tx_id))
     }
 
+    fn transmit_journal_plan(&self, endpoint: CanEndpointId) -> VirtualTransmitJournalPlan {
+        if self.buses.contains_key(&endpoint) {
+            VirtualTransmitJournalPlan::Delivered
+        } else {
+            VirtualTransmitJournalPlan::RejectedUnknownEndpoint
+        }
+    }
+
     fn allocate_tx_id(&mut self) -> Result<CanTxId, VirtualCanSessionError> {
         let next = self
             .last_tx_id
@@ -274,6 +292,47 @@ impl VirtualCanSession {
             .ok_or(VirtualCanSessionError::TransmissionIdExhausted)?;
         self.last_tx_id = next;
         Ok(CanTxId::new(next))
+    }
+}
+
+/// The recorder-relevant, transport-owned effect of one virtual transmission.
+///
+/// This deliberately derives queue admission from the same lifecycle plan used
+/// by [`VirtualCanSession::transmit`]. It is crate-private until a later
+/// recording contract selects an external operation budget representation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct VirtualRecordingPreflight {
+    pub(crate) event_count: usize,
+    pub(crate) byte_count: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum VirtualTransmitJournalPlan {
+    Delivered,
+    RejectedUnknownEndpoint,
+}
+
+impl VirtualTransmitJournalPlan {
+    const fn journal_fact_count(self) -> u64 {
+        match self {
+            Self::Delivered => 4,
+            Self::RejectedUnknownEndpoint => 2,
+        }
+    }
+
+    fn recording_preflight(self, frame: &CanFrame) -> VirtualRecordingPreflight {
+        let frame_fact_bytes = CanJournalEntry::recording_queue_byte_len_for_frame(frame);
+        let metadata_fact_bytes = CanJournalEntry::recording_queue_metadata_only_byte_len();
+        match self {
+            Self::Delivered => VirtualRecordingPreflight {
+                event_count: 4,
+                byte_count: frame_fact_bytes * 2 + metadata_fact_bytes * 2,
+            },
+            Self::RejectedUnknownEndpoint => VirtualRecordingPreflight {
+                event_count: 2,
+                byte_count: frame_fact_bytes + metadata_fact_bytes,
+            },
+        }
     }
 }
 

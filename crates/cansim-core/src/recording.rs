@@ -1,14 +1,22 @@
 //! Recording-facing access to canonical journal facts.
 //!
-//! This module is deliberately only the T2.0 contract seam. It does not make
-//! the in-memory journal durable, bounded, or suitable for long capture. A
-//! later engine-owned recorder coordinator owns pre-admission, queue limits,
-//! health facts, and durable writer lifecycle. The tap exists so that recorder
-//! code consumes every typed canonical fact rather than a UI-shaped frame list.
+//! The in-memory journal is not durable or suitable for long capture. T2.1
+//! adds only a deterministic virtual reference coordinator: it reserves a
+//! bounded queue before one virtual transport operation runs, then drains that
+//! queue into an inward-owned sink. It deliberately has no threads, wall time,
+//! files, replay, physical-adapter path, or canonical recording-health facts.
 
+use std::collections::VecDeque;
+use std::convert::Infallible;
+use std::error::Error;
+use std::fmt;
 use std::sync::Arc;
 
-use crate::{CanJournal, CanJournalEntry};
+use crate::virtual_bus::VirtualRecordingPreflight;
+use crate::{
+    CanEndpointId, CanFrame, CanJournal, CanJournalEntry, VirtualActorId, VirtualCanSession,
+    VirtualCanSessionError, VirtualTransmitResult,
+};
 
 /// An inward-owned port for a recording adapter to receive canonical facts.
 ///
@@ -129,5 +137,339 @@ impl CanJournalFactTap {
         }
 
         Ok(accepted)
+    }
+
+    fn is_bound_to(&self, journal: &CanJournal) -> bool {
+        Arc::ptr_eq(&self.source_marker, journal.source_marker())
+    }
+
+    fn is_caught_up_with(&self, journal: &CanJournal) -> bool {
+        self.is_bound_to(journal) && self.next_entry_index == journal.entries().len()
+    }
+}
+
+/// The fixed queue limits of the virtual recorder reference implementation.
+///
+/// Bytes use T2.1's deterministic in-memory accounting units, not a durable
+/// file-format size or an operating-system allocation measurement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VirtualRecordingCapacity {
+    max_events: usize,
+    max_bytes: usize,
+}
+
+impl VirtualRecordingCapacity {
+    /// Creates non-zero event and byte limits.
+    pub fn new(max_events: usize, max_bytes: usize) -> Result<Self, VirtualRecordingCapacityError> {
+        if max_events == 0 {
+            return Err(VirtualRecordingCapacityError::ZeroEventLimit);
+        }
+        if max_bytes == 0 {
+            return Err(VirtualRecordingCapacityError::ZeroByteLimit);
+        }
+
+        Ok(Self {
+            max_events,
+            max_bytes,
+        })
+    }
+}
+
+/// Invalid virtual-recorder capacity configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VirtualRecordingCapacityError {
+    /// A queue must have room for at least one fact.
+    ZeroEventLimit,
+    /// A queue must have a positive byte-accounting limit.
+    ZeroByteLimit,
+}
+
+impl fmt::Display for VirtualRecordingCapacityError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ZeroEventLimit => {
+                write!(formatter, "virtual recording event limit must be non-zero")
+            }
+            Self::ZeroByteLimit => {
+                write!(formatter, "virtual recording byte limit must be non-zero")
+            }
+        }
+    }
+}
+
+impl Error for VirtualRecordingCapacityError {}
+
+/// Observable state of the virtual recorder coordinator.
+///
+/// This is coordinator-local status. T2.1 intentionally does not append these
+/// transitions as canonical journal facts; recording health/gap facts require
+/// the protected durable path planned for a later slice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VirtualRecordingHealth {
+    /// The queue and last sink interaction are healthy.
+    Healthy,
+    /// A declared source operation did not fit before it could mutate the session.
+    Backpressured,
+    /// The sink definitely did not accept its current queued fact; retry is safe.
+    SinkRejected,
+    /// The sink may have accepted a queued fact, so retry could duplicate evidence.
+    Indeterminate,
+    /// The transport produced facts that differed from its pre-admitted plan.
+    ///
+    /// This is a fail-closed programming-invariant state; T2.1a never queues
+    /// beyond its limits and does not pretend those facts were recorded.
+    AdmissionFailed,
+}
+
+/// A virtual-only coordinator over a bounded queue of complete journal facts.
+///
+/// Its [`Self::transmit`] method is the sole declared journal-producing
+/// operation in T2.1. It must be used from a new, otherwise untouched virtual
+/// session. Directly mutating that session is detected before the next managed
+/// operation, but cannot retroactively make those outside facts recorded.
+#[derive(Debug)]
+pub struct VirtualRecordingCoordinator {
+    tap: CanJournalFactTap,
+    capacity: VirtualRecordingCapacity,
+    queued: VecDeque<CanJournalEntry>,
+    queued_bytes: usize,
+    health: VirtualRecordingHealth,
+}
+
+impl VirtualRecordingCoordinator {
+    /// Binds a recorder to a newly created, empty virtual session journal.
+    pub fn for_new_virtual_session(
+        journal: &CanJournal,
+        capacity: VirtualRecordingCapacity,
+    ) -> Result<Self, CanJournalFactTapStartError> {
+        Ok(Self {
+            tap: CanJournalFactTap::for_new_virtual_session(journal)?,
+            capacity,
+            queued: VecDeque::new(),
+            queued_bytes: 0,
+            health: VirtualRecordingHealth::Healthy,
+        })
+    }
+
+    /// Returns the explicit coordinator-local capture state.
+    #[must_use]
+    pub const fn health(&self) -> VirtualRecordingHealth {
+        self.health
+    }
+
+    /// Returns the number of complete canonical facts awaiting sink acceptance.
+    #[must_use]
+    pub fn queued_event_count(&self) -> usize {
+        self.queued.len()
+    }
+
+    /// Returns the deterministic T2.1 byte-accounting total awaiting acceptance.
+    #[must_use]
+    pub const fn queued_byte_count(&self) -> usize {
+        self.queued_bytes
+    }
+
+    /// Pre-admits and performs one virtual transmission.
+    ///
+    /// The complete transport lifecycle is reserved before the virtual session
+    /// receives the request. A rejection therefore leaves virtual time,
+    /// journal sequence, logical mailboxes, and transmission-ID allocation
+    /// unchanged. This reference only covers the current `transmit` operation;
+    /// scheduler/fixture work and direct session mutation remain later work.
+    pub fn transmit(
+        &mut self,
+        session: &mut VirtualCanSession,
+        endpoint: CanEndpointId,
+        sender: VirtualActorId,
+        frame: CanFrame,
+    ) -> Result<VirtualTransmitResult, VirtualRecordingCoordinatorError<Infallible>> {
+        if self.health == VirtualRecordingHealth::Indeterminate {
+            return Err(VirtualRecordingCoordinatorError::IndeterminatePreviousAppend);
+        }
+        if self.health == VirtualRecordingHealth::AdmissionFailed {
+            return Err(VirtualRecordingCoordinatorError::AdmissionInvariantFailed);
+        }
+        if !self.tap.is_bound_to(session.journal()) {
+            return Err(VirtualRecordingCoordinatorError::SourceChanged);
+        }
+        if !self.tap.is_caught_up_with(session.journal()) {
+            return Err(VirtualRecordingCoordinatorError::UnmanagedJournalFactsPresent);
+        }
+
+        let required = session.recording_preflight_for_transmit(endpoint, &frame);
+        let available_events = self.capacity.max_events - self.queued.len();
+        let available_bytes = self.capacity.max_bytes - self.queued_bytes;
+        if required.event_count > available_events || required.byte_count > available_bytes {
+            self.health = VirtualRecordingHealth::Backpressured;
+            return Err(VirtualRecordingCoordinatorError::Backpressured {
+                required_events: required.event_count,
+                available_events,
+                required_bytes: required.byte_count,
+                available_bytes,
+            });
+        }
+
+        let result = session.transmit(endpoint, sender, frame)?;
+        self.capture_new_facts(session, required)?;
+        Ok(result)
+    }
+
+    /// Offers queued facts to one inward-owned sink in canonical append order.
+    ///
+    /// A definite rejection keeps the current fact queued and remains retryable.
+    /// An indeterminate result is terminal because retry could duplicate it.
+    pub fn drain_into<S: CanJournalFactSink>(
+        &mut self,
+        sink: &mut S,
+    ) -> Result<usize, VirtualRecordingCoordinatorError<S::Error>> {
+        if self.health == VirtualRecordingHealth::Indeterminate {
+            return Err(VirtualRecordingCoordinatorError::IndeterminatePreviousAppend);
+        }
+
+        let mut accepted = 0;
+        while let Some(entry) = self.queued.front() {
+            match sink.append(entry) {
+                CanJournalFactSinkAppend::Accepted => {
+                    let entry = self
+                        .queued
+                        .pop_front()
+                        .expect("a queued front was just observed");
+                    self.queued_bytes -= entry.recording_queue_byte_len();
+                    accepted += 1;
+                }
+                CanJournalFactSinkAppend::Rejected(error) => {
+                    self.health = VirtualRecordingHealth::SinkRejected;
+                    return Err(VirtualRecordingCoordinatorError::SinkRejected(error));
+                }
+                CanJournalFactSinkAppend::Indeterminate(error) => {
+                    self.health = VirtualRecordingHealth::Indeterminate;
+                    return Err(VirtualRecordingCoordinatorError::SinkIndeterminate(error));
+                }
+            }
+        }
+
+        if self.health != VirtualRecordingHealth::AdmissionFailed {
+            self.health = VirtualRecordingHealth::Healthy;
+        }
+        Ok(accepted)
+    }
+
+    fn capture_new_facts(
+        &mut self,
+        session: &VirtualCanSession,
+        expected: VirtualRecordingPreflight,
+    ) -> Result<(), VirtualRecordingCoordinatorError<Infallible>> {
+        let pending_entries = &session.journal().entries()[self.tap.next_entry_index..];
+        let actual = VirtualRecordingPreflight {
+            event_count: pending_entries.len(),
+            byte_count: pending_entries
+                .iter()
+                .map(CanJournalEntry::recording_queue_byte_len)
+                .sum(),
+        };
+        let available_events = self.capacity.max_events - self.queued.len();
+        let available_bytes = self.capacity.max_bytes - self.queued_bytes;
+        if actual != expected
+            || actual.event_count > available_events
+            || actual.byte_count > available_bytes
+        {
+            self.health = VirtualRecordingHealth::AdmissionFailed;
+            return Err(VirtualRecordingCoordinatorError::PostAdmissionMismatch {
+                expected_events: expected.event_count,
+                actual_events: actual.event_count,
+                expected_bytes: expected.byte_count,
+                actual_bytes: actual.byte_count,
+            });
+        }
+
+        let mut sink = QueuedFactSink {
+            queued: &mut self.queued,
+            queued_bytes: &mut self.queued_bytes,
+        };
+        match self.tap.pump_into(session.journal(), &mut sink) {
+            Ok(accepted) if accepted == expected.event_count => Ok(()),
+            Ok(accepted) => {
+                self.health = VirtualRecordingHealth::AdmissionFailed;
+                Err(VirtualRecordingCoordinatorError::PostAdmissionMismatch {
+                    expected_events: expected.event_count,
+                    actual_events: accepted,
+                    expected_bytes: expected.byte_count,
+                    actual_bytes: actual.byte_count,
+                })
+            }
+            Err(CanJournalFactTapError::SourceChanged) => {
+                Err(VirtualRecordingCoordinatorError::SourceChanged)
+            }
+            Err(CanJournalFactTapError::IndeterminatePreviousAppend) => {
+                Err(VirtualRecordingCoordinatorError::IndeterminatePreviousAppend)
+            }
+            Err(CanJournalFactTapError::Rejected(never))
+            | Err(CanJournalFactTapError::Indeterminate(never)) => match never {},
+        }
+    }
+}
+
+struct QueuedFactSink<'a> {
+    queued: &'a mut VecDeque<CanJournalEntry>,
+    queued_bytes: &'a mut usize,
+}
+
+impl CanJournalFactSink for QueuedFactSink<'_> {
+    type Error = Infallible;
+
+    fn append(&mut self, entry: &CanJournalEntry) -> CanJournalFactSinkAppend<Self::Error> {
+        *self.queued_bytes += entry.recording_queue_byte_len();
+        self.queued.push_back(entry.clone());
+        CanJournalFactSinkAppend::Accepted
+    }
+}
+
+/// Failure while managing one virtual recorder queue or its sink.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VirtualRecordingCoordinatorError<E> {
+    /// The next declared operation did not fit before it could mutate the source.
+    Backpressured {
+        /// Event slots required for the operation.
+        required_events: usize,
+        /// Event slots still available before the rejected operation.
+        available_events: usize,
+        /// Deterministic queue bytes required for the operation.
+        required_bytes: usize,
+        /// Deterministic queue bytes still available before the rejected operation.
+        available_bytes: usize,
+    },
+    /// A coordinator was used with a different session journal.
+    SourceChanged,
+    /// Facts appeared outside T2.1's managed virtual operation.
+    UnmanagedJournalFactsPresent,
+    /// The sink definitely did not accept its current fact; retry is safe.
+    SinkRejected(E),
+    /// The sink may have accepted its current fact; retry would risk a duplicate.
+    SinkIndeterminate(E),
+    /// A previous sink result was indeterminate, so the coordinator is terminal.
+    IndeterminatePreviousAppend,
+    /// The post-operation facts did not match the transport's reserved plan.
+    ///
+    /// This fail-closed invariant error leaves the queue within its configured
+    /// bounds but cannot undo already-created canonical source facts.
+    PostAdmissionMismatch {
+        /// Fact count the transport declared before source mutation.
+        expected_events: usize,
+        /// Fact count actually produced by that operation.
+        actual_events: usize,
+        /// Deterministic queue bytes declared before source mutation.
+        expected_bytes: usize,
+        /// Deterministic queue bytes actually produced by that operation.
+        actual_bytes: usize,
+    },
+    /// A prior admission-plan mismatch made the coordinator fail closed.
+    AdmissionInvariantFailed,
+    /// The virtual session itself rejected the requested operation.
+    VirtualSession(VirtualCanSessionError),
+}
+
+impl<E> From<VirtualCanSessionError> for VirtualRecordingCoordinatorError<E> {
+    fn from(error: VirtualCanSessionError) -> Self {
+        Self::VirtualSession(error)
     }
 }

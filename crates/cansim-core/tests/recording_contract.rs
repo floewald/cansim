@@ -1,7 +1,9 @@
 use cansim_core::{
-    CanEndpointId, CanFrame, CanIdentifier, CanJournalEntry, CanJournalFactSink,
+    CanEndpointId, CanFdFlags, CanFrame, CanIdentifier, CanJournalEntry, CanJournalFactSink,
     CanJournalFactSinkAppend, CanJournalFactTap, CanJournalFactTapError,
-    CanJournalFactTapStartError, VirtualActorId, VirtualCanSession,
+    CanJournalFactTapStartError, CanTxRejectReason, ErrorStateIndicator, VirtualActorId,
+    VirtualCanSession, VirtualRecordingCapacity, VirtualRecordingCoordinator,
+    VirtualRecordingCoordinatorError, VirtualRecordingHealth, VirtualTransmitResult,
 };
 
 const ENDPOINT: CanEndpointId = CanEndpointId::new(91);
@@ -110,6 +112,231 @@ fn recording_tap_stops_after_a_writer_reports_an_indeterminate_append() {
     assert_eq!(sink.entries.len(), 1);
 }
 
+#[test]
+fn virtual_recorder_pre_admission_leaves_the_source_unchanged_then_resumes_after_drain() {
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        session.journal(),
+        VirtualRecordingCapacity::new(4, 260).unwrap(),
+    )
+    .unwrap();
+
+    let first = recorder
+        .transmit(&mut session, ENDPOINT, SENDER, classic_frame())
+        .expect("one four-fact Classic transmission must fit exactly");
+    assert_eq!(first.tx_id().value(), 1);
+    let journal_before_rejection = session.journal().entries().to_vec();
+    let time_before_rejection = session.now();
+    let mailbox_before_rejection = session.received_by(ENDPOINT, RECEIVER).unwrap().to_vec();
+
+    assert_eq!(
+        recorder.transmit(&mut session, ENDPOINT, SENDER, classic_frame()),
+        Err(VirtualRecordingCoordinatorError::Backpressured {
+            required_events: 4,
+            available_events: 0,
+            required_bytes: 260,
+            available_bytes: 0,
+        })
+    );
+    assert_eq!(recorder.health(), VirtualRecordingHealth::Backpressured);
+    assert_eq!(session.now(), time_before_rejection);
+    assert_eq!(
+        session.journal().entries(),
+        journal_before_rejection.as_slice()
+    );
+    assert_eq!(
+        session.received_by(ENDPOINT, RECEIVER).unwrap(),
+        mailbox_before_rejection
+    );
+
+    let mut sink = CollectingSink::default();
+    assert_eq!(recorder.drain_into(&mut sink).unwrap(), 4);
+    assert_eq!(recorder.health(), VirtualRecordingHealth::Healthy);
+
+    let second = recorder
+        .transmit(&mut session, ENDPOINT, SENDER, classic_frame())
+        .expect("draining must make capacity available again");
+    assert_eq!(second.tx_id().value(), 2);
+    assert_eq!(recorder.drain_into(&mut sink).unwrap(), 4);
+    assert_eq!(recorder.queued_event_count(), 0);
+    assert_eq!(recorder.queued_byte_count(), 0);
+
+    let unknown_endpoint = CanEndpointId::new(94);
+    let unknown_result = recorder
+        .transmit(&mut session, unknown_endpoint, SENDER, classic_frame())
+        .unwrap();
+    assert!(matches!(
+        unknown_result,
+        VirtualTransmitResult::Rejected {
+            reason: CanTxRejectReason::UnknownEndpoint,
+            ..
+        }
+    ));
+    assert_eq!(recorder.queued_event_count(), 2);
+    assert_eq!(recorder.queued_byte_count(), 130);
+    assert_eq!(recorder.drain_into(&mut sink).unwrap(), 2);
+    assert_eq!(recorder.queued_event_count(), 0);
+    assert_eq!(recorder.queued_byte_count(), 0);
+    assert_eq!(sink.entries, session.journal().entries());
+}
+
+#[test]
+fn virtual_recorder_uses_exact_fd_and_unknown_endpoint_preflight_footprints() {
+    let mut exact_session = ready_session();
+    let mut exact_recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        exact_session.journal(),
+        VirtualRecordingCapacity::new(4, 384).unwrap(),
+    )
+    .unwrap();
+    exact_recorder
+        .transmit(&mut exact_session, ENDPOINT, SENDER, fd_64_byte_frame())
+        .expect("four facts with two 64-byte payload copies must fit exactly");
+    assert_eq!(exact_recorder.queued_event_count(), 4);
+    assert_eq!(exact_recorder.queued_byte_count(), 384);
+
+    let mut one_byte_short_session = ready_session();
+    let mut one_byte_short_recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        one_byte_short_session.journal(),
+        VirtualRecordingCapacity::new(4, 383).unwrap(),
+    )
+    .unwrap();
+    let time_before = one_byte_short_session.now();
+    assert_eq!(
+        one_byte_short_recorder.transmit(
+            &mut one_byte_short_session,
+            ENDPOINT,
+            SENDER,
+            fd_64_byte_frame()
+        ),
+        Err(VirtualRecordingCoordinatorError::Backpressured {
+            required_events: 4,
+            available_events: 4,
+            required_bytes: 384,
+            available_bytes: 383,
+        })
+    );
+    assert_eq!(one_byte_short_session.now(), time_before);
+    assert!(one_byte_short_session.journal().entries().is_empty());
+
+    let mut rejected_session = ready_session();
+    let mut rejected_recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        rejected_session.journal(),
+        VirtualRecordingCapacity::new(2, 130).unwrap(),
+    )
+    .unwrap();
+    let result = rejected_recorder
+        .transmit(
+            &mut rejected_session,
+            CanEndpointId::new(94),
+            SENDER,
+            classic_frame(),
+        )
+        .unwrap();
+    assert!(matches!(
+        result,
+        VirtualTransmitResult::Rejected {
+            reason: CanTxRejectReason::UnknownEndpoint,
+            ..
+        }
+    ));
+    assert_eq!(rejected_recorder.queued_event_count(), 2);
+    assert_eq!(rejected_recorder.queued_byte_count(), 130);
+    let mut sink = CollectingSink::default();
+    assert_eq!(rejected_recorder.drain_into(&mut sink).unwrap(), 2);
+    assert_eq!(rejected_recorder.queued_event_count(), 0);
+    assert_eq!(rejected_recorder.queued_byte_count(), 0);
+}
+
+#[test]
+fn virtual_recorder_enforces_byte_capacity_before_the_source_changes() {
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        session.journal(),
+        VirtualRecordingCapacity::new(8, 259).unwrap(),
+    )
+    .unwrap();
+    let journal_before = session.journal().entries().to_vec();
+    let time_before = session.now();
+
+    assert_eq!(
+        recorder.transmit(&mut session, ENDPOINT, SENDER, classic_frame()),
+        Err(VirtualRecordingCoordinatorError::Backpressured {
+            required_events: 4,
+            available_events: 8,
+            required_bytes: 260,
+            available_bytes: 259,
+        })
+    );
+    assert_eq!(session.now(), time_before);
+    assert_eq!(session.journal().entries(), journal_before.as_slice());
+    assert_eq!(recorder.queued_event_count(), 0);
+    assert_eq!(recorder.queued_byte_count(), 0);
+}
+
+#[test]
+fn virtual_recorder_distinguishes_retryable_and_indeterminate_sink_outcomes() {
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        session.journal(),
+        VirtualRecordingCapacity::new(4, 260).unwrap(),
+    )
+    .unwrap();
+    recorder
+        .transmit(&mut session, ENDPOINT, SENDER, classic_frame())
+        .unwrap();
+
+    let mut retryable_sink = CollectingSink {
+        fail_once_on_call: Some(1),
+        ..CollectingSink::default()
+    };
+    assert_eq!(
+        recorder.drain_into(&mut retryable_sink),
+        Err(VirtualRecordingCoordinatorError::SinkRejected(
+            TestSinkError::InjectedFailure
+        ))
+    );
+    assert_eq!(recorder.health(), VirtualRecordingHealth::SinkRejected);
+    assert_eq!(recorder.drain_into(&mut retryable_sink).unwrap(), 4);
+    assert_eq!(recorder.health(), VirtualRecordingHealth::Healthy);
+
+    let indeterminate_recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        session.journal(),
+        VirtualRecordingCapacity::new(4, 260).unwrap(),
+    );
+    assert!(matches!(
+        indeterminate_recorder,
+        Err(CanJournalFactTapStartError::JournalAlreadyContainsFacts)
+    ));
+
+    let mut other_session = ready_session();
+    let mut indeterminate_recorder = VirtualRecordingCoordinator::for_new_virtual_session(
+        other_session.journal(),
+        VirtualRecordingCapacity::new(4, 260).unwrap(),
+    )
+    .unwrap();
+    indeterminate_recorder
+        .transmit(&mut other_session, ENDPOINT, SENDER, classic_frame())
+        .unwrap();
+    let mut indeterminate_sink = CollectingSink {
+        indeterminate_once_on_call: Some(1),
+        ..CollectingSink::default()
+    };
+    assert_eq!(
+        indeterminate_recorder.drain_into(&mut indeterminate_sink),
+        Err(VirtualRecordingCoordinatorError::SinkIndeterminate(
+            TestSinkError::InjectedFailure
+        ))
+    );
+    assert_eq!(
+        indeterminate_recorder.health(),
+        VirtualRecordingHealth::Indeterminate
+    );
+    assert_eq!(
+        indeterminate_recorder.drain_into(&mut indeterminate_sink),
+        Err(VirtualRecordingCoordinatorError::<TestSinkError>::IndeterminatePreviousAppend)
+    );
+}
+
 fn ready_session() -> VirtualCanSession {
     let mut session = VirtualCanSession::new();
     session.add_bus(ENDPOINT).unwrap();
@@ -119,6 +346,15 @@ fn ready_session() -> VirtualCanSession {
 
 fn classic_frame() -> CanFrame {
     CanFrame::classic_data(CanIdentifier::standard(0x512).unwrap(), &[0xCA, 0xFE]).unwrap()
+}
+
+fn fd_64_byte_frame() -> CanFrame {
+    CanFrame::fd_data(
+        CanIdentifier::extended(0x18FF_5000).unwrap(),
+        &[0x55; 64],
+        CanFdFlags::new(true, ErrorStateIndicator::ErrorActive),
+    )
+    .unwrap()
 }
 
 #[derive(Default)]

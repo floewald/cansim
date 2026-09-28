@@ -22,7 +22,8 @@ pub use journal::{
 };
 pub use recording::{
     CanJournalFactSink, CanJournalFactSinkAppend, CanJournalFactTap, CanJournalFactTapError,
-    CanJournalFactTapStartError,
+    CanJournalFactTapStartError, VirtualRecordingCapacity, VirtualRecordingCapacityError,
+    VirtualRecordingCoordinator, VirtualRecordingCoordinatorError, VirtualRecordingHealth,
 };
 pub use virtual_bus::{VirtualCanSession, VirtualCanSessionError, VirtualTransmitResult};
 pub use virtual_time::{

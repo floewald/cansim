@@ -405,6 +405,13 @@ pub struct CanJournalEntry {
 }
 
 impl CanJournalEntry {
+    /// Fixed per-fact accounting used by T2.1's bounded virtual recorder queue.
+    ///
+    /// This is intentionally neither a public recording encoding nor an exact
+    /// allocator measurement. Variable raw payload bytes are added separately
+    /// so Classic and CAN FD entries reserve deterministically.
+    pub(crate) const RECORDING_QUEUE_FACT_OVERHEAD_BYTES: usize = 64;
+
     /// Returns the journal's stable one-based append sequence.
     #[must_use]
     pub const fn sequence(&self) -> JournalSequence {
@@ -421,6 +428,30 @@ impl CanJournalEntry {
     #[must_use]
     pub const fn payload(&self) -> &CanJournalPayload {
         &self.payload
+    }
+
+    pub(crate) fn recording_queue_byte_len(&self) -> usize {
+        match &self.payload {
+            CanJournalPayload::TransmitIntent(intent) => {
+                Self::recording_queue_byte_len_for_frame(intent.frame())
+            }
+            CanJournalPayload::FrameObserved(observation) => {
+                Self::recording_queue_byte_len_for_frame(observation.frame())
+            }
+            CanJournalPayload::TransmitAccepted(_)
+            | CanJournalPayload::TransmitRejected(_)
+            | CanJournalPayload::TransmitCompleted(_) => {
+                Self::recording_queue_metadata_only_byte_len()
+            }
+        }
+    }
+
+    pub(crate) const fn recording_queue_metadata_only_byte_len() -> usize {
+        Self::RECORDING_QUEUE_FACT_OVERHEAD_BYTES
+    }
+
+    pub(crate) fn recording_queue_byte_len_for_frame(frame: &CanFrame) -> usize {
+        Self::recording_queue_metadata_only_byte_len() + frame.payload().map_or(0, <[u8]>::len)
     }
 }
 

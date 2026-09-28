@@ -40,8 +40,10 @@ public file encoding or a universal power-loss guarantee.
 - Recorder adapters implement an inward-owned writer port; T2 begins virtual
   only and does not make the current in-memory journal suitable for long live
   capture.
-- T2.0 establishes the full-typed-fact tap. T2.1 adds bounded pre-admission;
-  T2.2 durable private storage; T2.3 analysis replay; T2.4 D3 measurement.
+- T2.0 establishes the full-typed-fact tap. T2.1a adds bounded virtual
+  pre-admission and a coordinator-local health snapshot. T2.1b adds recording
+  identity/state and canonical health/gap/error facts. T2.2 adds durable
+  private storage; T2.3 analysis replay; T2.4 D3 measurement.
 - Trace tables, latest values, and charts are disposable projections. They may
   batch/coalesce/downsample but must retain source provenance and visible gaps.
 - Physical capture remains blocked on F1b.2b's capability, timestamp, echo,
