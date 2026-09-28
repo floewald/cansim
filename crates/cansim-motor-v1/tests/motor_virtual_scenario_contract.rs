@@ -5,6 +5,8 @@ use cansim_motor_v1::{
 };
 
 const ONE_TICK: u64 = 10_000_000;
+const TWO_TICKS: u64 = 20_000_000;
+const FIRST_STATUS_PUBLISH: u64 = 100_000_000;
 const ONE_SECOND: u64 = 1_000_000_000;
 const TEN_SECONDS: u64 = 10_000_000_000;
 const TWENTY_SECONDS: u64 = 20_000_000_000;
@@ -44,6 +46,39 @@ fn controller_command_drives_the_plant_and_publishes_fd_status_on_virtual_time()
 }
 
 #[test]
+fn no_canonical_status_observation_exists_before_the_first_publish_boundary() {
+    let mut scenario = MotorScenario::new();
+
+    scenario
+        .advance_to(VirtualInstant::from_nanos(FIRST_STATUS_PUBLISH - 1))
+        .unwrap();
+
+    assert!(scenario.controller_received_frames().unwrap().is_empty());
+    assert!(scenario.journal().entries().iter().all(|entry| {
+        !matches!(entry.payload(), CanJournalPayload::FrameObserved(observation)
+            if decode_motor_status(observation.frame()).is_ok())
+    }));
+
+    scenario
+        .advance_to(VirtualInstant::from_nanos(FIRST_STATUS_PUBLISH))
+        .unwrap();
+
+    let status_entry = scenario
+        .journal()
+        .entries()
+        .iter()
+        .find(|entry| {
+            matches!(entry.payload(), CanJournalPayload::FrameObserved(observation)
+                if decode_motor_status(observation.frame()).is_ok())
+        })
+        .expect("the first scheduled status publication is observed at 100 ms");
+    assert_eq!(
+        status_entry.at(),
+        VirtualInstant::from_nanos(FIRST_STATUS_PUBLISH)
+    );
+}
+
+#[test]
 fn command_is_applied_at_the_next_future_plant_tick_before_the_same_time_plant_update() {
     let mut scenario = MotorScenario::new();
     scenario.send_controller_command(forward(100)).unwrap();
@@ -61,7 +96,28 @@ fn command_is_applied_at_the_next_future_plant_tick_before_the_same_time_plant_u
 }
 
 #[test]
-fn input_at_a_status_instant_is_applied_before_that_instant_is_published() {
+fn command_just_after_a_plant_tick_waits_until_the_following_tick() {
+    let mut scenario = MotorScenario::new();
+    scenario
+        .advance_to(VirtualInstant::from_nanos(ONE_TICK + 1))
+        .unwrap();
+    scenario.send_controller_command(forward(100)).unwrap();
+
+    scenario
+        .advance_to(VirtualInstant::from_nanos(TWO_TICKS - 1))
+        .unwrap();
+    assert_eq!(scenario.motor_state().position_centi_ticks(), 0);
+    assert!(!scenario.motor_state().moving());
+
+    scenario
+        .advance_to(VirtualInstant::from_nanos(TWO_TICKS))
+        .unwrap();
+    assert_eq!(scenario.motor_state().position_centi_ticks(), 100);
+    assert!(scenario.motor_state().moving());
+}
+
+#[test]
+fn same_time_input_plant_and_publish_use_the_exact_input_then_plant_then_publish_boundary() {
     let mut scenario = MotorScenario::new();
     scenario
         .advance_to(VirtualInstant::from_nanos(90_000_000))
@@ -83,6 +139,20 @@ fn input_at_a_status_instant_is_applied_before_that_instant_is_published() {
     assert_eq!(status.position_ticks(), 1);
     assert!(status.moving());
     assert_eq!(status.direction(), MotorDirection::Forward);
+
+    let status_entry = scenario
+        .journal()
+        .entries()
+        .iter()
+        .find(|entry| {
+            matches!(entry.payload(), CanJournalPayload::FrameObserved(observation)
+                if decode_motor_status(observation.frame()).is_ok())
+        })
+        .expect("the 100 ms publication is present in the canonical journal");
+    assert_eq!(
+        status_entry.at(),
+        VirtualInstant::from_nanos(FIRST_STATUS_PUBLISH)
+    );
 }
 
 #[test]
@@ -127,17 +197,31 @@ fn end_stops_clamp_and_a_reverse_command_returns_the_motor_to_minimum() {
 }
 
 #[test]
-fn direct_and_incremental_virtual_advances_have_identical_journal_and_motor_state() {
+fn nontrivial_stepped_and_direct_virtual_runs_have_identical_journal_and_motor_state() {
     let mut direct = MotorScenario::new();
     let mut incremental = MotorScenario::new();
     for scenario in [&mut direct, &mut incremental] {
         scenario.send_controller_command(forward(100)).unwrap();
+        scenario
+            .advance_to(VirtualInstant::from_nanos(135_000_000))
+            .unwrap();
+        scenario
+            .send_controller_command(MotorCommand::new(true, MotorDirection::Stop, 0).unwrap())
+            .unwrap();
+        scenario
+            .advance_to(VirtualInstant::from_nanos(247_000_000))
+            .unwrap();
+        scenario.send_controller_command(reverse(40)).unwrap();
+        scenario
+            .advance_to(VirtualInstant::from_nanos(419_000_000))
+            .unwrap();
+        scenario.send_controller_command(forward(25)).unwrap();
     }
 
     direct
         .advance_to(VirtualInstant::from_nanos(ONE_SECOND))
         .unwrap();
-    for target in [100_000_000, 300_000_000, 550_000_000, ONE_SECOND] {
+    for target in [450_000_000, 610_000_000, 830_000_000, ONE_SECOND] {
         incremental
             .advance_to(VirtualInstant::from_nanos(target))
             .unwrap();
@@ -145,6 +229,28 @@ fn direct_and_incremental_virtual_advances_have_identical_journal_and_motor_stat
 
     assert_eq!(direct.motor_state(), incremental.motor_state());
     assert_eq!(direct.journal().entries(), incremental.journal().entries());
+}
+
+#[test]
+fn extended_command_identity_near_miss_is_raw_evidence_but_never_moves_the_plant() {
+    let mut scenario = MotorScenario::new();
+    let extended_command_identifier = CanIdentifier::extended(MOTOR_COMMAND_ID).unwrap();
+    let extended_near_miss =
+        CanFrame::classic_data(extended_command_identifier, &[1, 1, 100]).unwrap();
+    scenario.send_controller_frame(extended_near_miss).unwrap();
+
+    scenario
+        .advance_to(VirtualInstant::from_nanos(ONE_SECOND))
+        .unwrap();
+
+    assert_eq!(scenario.motor_state().position_ticks(), 0);
+    assert!(!scenario.motor_state().moving());
+    assert!(scenario.motor_state().at_min_end_stop());
+    assert!(scenario.journal().entries().iter().any(|entry| {
+        matches!(entry.payload(), CanJournalPayload::FrameObserved(observation)
+            if observation.frame().identifier() == extended_command_identifier
+                && observation.frame().identifier().is_extended())
+    }));
 }
 
 #[test]
