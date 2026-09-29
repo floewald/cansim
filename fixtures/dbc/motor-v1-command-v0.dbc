@@ -1,0 +1,11 @@
+VERSION "Cansim motor-v1 command profile v0"
+
+BU_: MotorController MotorEcu
+
+BO_ 256 MotorCommand: 3 MotorController
+ SG_ Enabled : 0|8@1+ (1,0) [0|1] "" MotorEcu
+ SG_ Direction : 8|8@1+ (1,0) [0|2] "" MotorEcu
+ SG_ SpeedPercent : 16|8@1+ (1,0) [0|100] "%" MotorEcu
+
+VAL_ 256 Enabled 0 "Disabled" 1 "Enabled";
+VAL_ 256 Direction 0 "Stop" 1 "Forward" 2 "Reverse";
