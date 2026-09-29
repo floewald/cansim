@@ -16,4 +16,5 @@ tbody tr { cursor: pointer; } tbody tr:hover, tbody tr.selected-row { background
 .load-more { margin-top: 16px; }.inspector dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 22px; margin: 0; }.inspector dl div { border-left: 2px solid #3e638f; padding-left: 10px; }.inspector dt { color: #a8bedc; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }.inspector dd { margin: 5px 0 0; color: #eaf2ff; }
 footer { margin-top: 24px; font-size: .9rem; }
 .signal-browser { display: grid; align-content: start; gap: 6px; }.signal-source { margin: 0 0 4px; font-size: .8rem; }.signal-item { display: flex; justify-content: space-between; padding: 8px; text-align: left; width: 100%; }.signal-item small { color: #b9d1ee; }.signal-item.selected { background: #155d78; border-color: #72d7ff; }
+.warning { color: #ffc56f; }.sample-list { margin: 18px 0 0; padding: 12px 0 0 18px; border-top: 1px solid #293c59; color: #dbe8f8; }.sample-list li { margin: 7px 0; }
 @media(max-width:900px){.grid{grid-template-columns:repeat(auto-fit,minmax(245px,1fr));}}

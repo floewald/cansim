@@ -244,6 +244,7 @@ name = "cansim-application"
 version = "0.1.0"
 dependencies = [
  "cansim-core",
+ "cansim-definition",
  "cansim-motor-v1",
  "cansim-recording-local",
 ]

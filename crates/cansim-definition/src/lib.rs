@@ -132,6 +132,12 @@ impl SignalDefinition {
         &self.name
     }
 
+    /// Returns the imported engineering unit, if the profile supplied one.
+    #[must_use]
+    pub fn unit(&self) -> &str {
+        &self.unit
+    }
+
     fn decode(&self, payload: &[u8]) -> DecodedSignalSample {
         let raw_value = extract_intel_unsigned(payload, self.start_bit, self.bit_length);
         let mut warnings = Vec::new();

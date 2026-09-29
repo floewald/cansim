@@ -29,6 +29,12 @@ use cansim_recording_local::{
     recover,
 };
 
+/// Decoder-domain values intentionally exposed through the application-owned
+/// projection so presentation adapters can render explicit warnings/rejections
+/// without parsing raw bytes themselves.
+pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
+
+mod motor_dbc_trace;
 mod motor_trace;
 
 /// Largest read-only local analysis page accepted by this application service.
@@ -167,6 +173,10 @@ impl Error for LocalRecordingAnalysisError {
     }
 }
 
+pub use motor_dbc_trace::{
+    MOTOR_V1_COMMAND_DBC_REVISION, MotorDbcSignalCatalogEntry, MotorDbcTraceDecode,
+    MotorDbcTraceError, MotorDbcTraceObservation, MotorDbcTracePage, query_motor_v1_dbc_trace,
+};
 pub use motor_trace::{
     MAX_MOTOR_TRACE_PAGE_ROWS, MotorTraceCursor, MotorTraceObservation, MotorTracePage,
     MotorTraceQuery, MotorTraceQueryError, MotorV1TraceDecode, query_motor_v1_trace,
@@ -399,6 +409,15 @@ impl MotorDemoSession {
     pub fn query_trace(&self, query: MotorTraceQuery) -> MotorTracePage {
         query_motor_v1_trace(&self.scenario, query)
     }
+
+    /// Reads a bounded raw-observation page with the Cansim-owned embedded DBC
+    /// projection. It remains a passive view of this completed virtual session.
+    pub fn query_dbc_trace(
+        &self,
+        query: MotorTraceQuery,
+    ) -> Result<MotorDbcTracePage, MotorDbcTraceError> {
+        query_motor_v1_dbc_trace(&self.scenario, query)
+    }
 }
 
 /// Compact completed-session data for a desktop or automation presentation.
@@ -475,6 +494,7 @@ pub struct MotorDemoWorkspace {
 struct MotorDemoWorkspaceSession {
     session: MotorDemoSession,
     next_cursor: Option<MotorTraceCursor>,
+    next_dbc_cursor: Option<MotorTraceCursor>,
 }
 
 const MAX_RETAINED_MOTOR_DEMO_SESSIONS: usize = 8;
@@ -519,6 +539,7 @@ impl MotorDemoWorkspace {
             MotorDemoWorkspaceSession {
                 session,
                 next_cursor: None,
+                next_dbc_cursor: None,
             },
         );
         while self.sessions.len() > MAX_RETAINED_MOTOR_DEMO_SESSIONS {
@@ -551,6 +572,32 @@ impl MotorDemoWorkspace {
         session.next_cursor = Some(page.next_cursor());
         Ok(page)
     }
+
+    /// Continues one identified completed session as raw evidence plus the
+    /// fixed embedded DBC projection. Its bounded cursor is distinct from the
+    /// raw-trace cursor so opening one read-only projection cannot silently
+    /// consume observations from the other.
+    pub fn next_dbc_trace_page(
+        &mut self,
+        session_id: MotorDemoSessionId,
+        limit: usize,
+    ) -> Result<MotorDbcTracePage, MotorDemoWorkspaceError> {
+        let session = self
+            .sessions
+            .get_mut(&session_id)
+            .ok_or(MotorDemoWorkspaceError::UnknownSession { session_id })?;
+        let query = match session.next_dbc_cursor {
+            Some(cursor) => MotorTraceQuery::after(cursor, limit),
+            None => MotorTraceQuery::first(limit),
+        }
+        .map_err(MotorDemoWorkspaceError::TraceQuery)?;
+        let page = session
+            .session
+            .query_dbc_trace(query)
+            .map_err(MotorDemoWorkspaceError::DbcTrace)?;
+        session.next_dbc_cursor = Some(page.next_cursor());
+        Ok(page)
+    }
 }
 
 /// Errors from the application-owned completed-demo session service.
@@ -562,6 +609,8 @@ pub enum MotorDemoWorkspaceError {
     UnknownSession { session_id: MotorDemoSessionId },
     /// The bounded trace page request was invalid.
     TraceQuery(MotorTraceQueryError),
+    /// The built-in DBC profile could not be decoded into a passive projection.
+    DbcTrace(MotorDbcTraceError),
     /// The finite opaque session-handle space was exhausted.
     SessionIdExhausted,
 }
@@ -578,6 +627,7 @@ impl fmt::Display for MotorDemoWorkspaceError {
             Self::TraceQuery(error) => {
                 write!(formatter, "virtual motor trace query error: {error}")
             }
+            Self::DbcTrace(error) => write!(formatter, "virtual motor DBC trace failed: {error}"),
             Self::SessionIdExhausted => {
                 write!(formatter, "virtual motor session ID space exhausted")
             }
@@ -590,6 +640,7 @@ impl Error for MotorDemoWorkspaceError {
         match self {
             Self::Start(error) => Some(error),
             Self::TraceQuery(error) => Some(error),
+            Self::DbcTrace(error) => Some(error),
             Self::UnknownSession { .. } | Self::SessionIdExhausted => None,
         }
     }
