@@ -1,0 +1,4 @@
+# Deliberately local shallow clones used for read-only research.
+# They are not vendored source, Cansim dependencies, or evidence of a reuse decision.
+*
+!.gitignore
