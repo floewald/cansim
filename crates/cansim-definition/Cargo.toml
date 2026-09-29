@@ -1,0 +1,8 @@
+[package]
+name = "cansim-definition"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cansim-core = { path = "../cansim-core" }

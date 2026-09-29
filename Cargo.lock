@@ -260,6 +260,13 @@ name = "cansim-core"
 version = "0.1.0"
 
 [[package]]
+name = "cansim-definition"
+version = "0.1.0"
+dependencies = [
+ "cansim-core",
+]
+
+[[package]]
 name = "cansim-desktop"
 version = "0.1.0"
 dependencies = [
