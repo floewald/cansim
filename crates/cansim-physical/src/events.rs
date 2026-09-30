@@ -84,15 +84,17 @@ impl GatewayStreamSequence {
     }
 }
 
-/// Timestamp assigned by the host when it received a gateway fact.
+/// Host-local monotonic time assigned when the adapter receives or creates a
+/// physical-adapter fact.
 ///
-/// This is intentionally not interchangeable with gateway device time: no
-/// synchronization or clock-accuracy claim is implied by the value.
+/// The value is in the host adapter's local monotonic clock domain. It is
+/// intentionally not interchangeable with gateway device time: no
+/// synchronization, wall-clock, or clock-accuracy claim is implied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HostReceiptTimeUs(u64);
 
 impl HostReceiptTimeUs {
-    /// Creates one host-supplied receipt timestamp in microseconds.
+    /// Creates one host-local monotonic timestamp in microseconds.
     #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
@@ -105,21 +107,63 @@ impl HostReceiptTimeUs {
     }
 }
 
+/// What the gateway clock timestamp on an event describes.
+///
+/// The two forms are deliberately distinct: a software receive timestamp may
+/// include controller/driver scheduling delay, while a hardware capture
+/// timestamp may be closer to the controller's observation point. Neither
+/// form is a CAN-wire timestamp guarantee.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DeviceTimestampProvenance {
+    /// The gateway software received the event or frame from its controller.
+    SoftwareReceive,
+    /// The gateway/controller captured the event or frame in hardware.
+    HardwareCapture,
+}
+
+/// A gateway monotonic timestamp paired with its acquisition provenance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DeviceTimestamp {
+    time: PhysicalTimeUs,
+    provenance: DeviceTimestampProvenance,
+}
+
+impl DeviceTimestamp {
+    /// Creates one explicitly-provenanced gateway timestamp.
+    #[must_use]
+    pub const fn new(time: PhysicalTimeUs, provenance: DeviceTimestampProvenance) -> Self {
+        Self { time, provenance }
+    }
+
+    /// Returns the gateway monotonic microsecond value.
+    #[must_use]
+    pub const fn time(self) -> PhysicalTimeUs {
+        self.time
+    }
+
+    /// Returns how the gateway obtained this timestamp.
+    #[must_use]
+    pub const fn provenance(self) -> DeviceTimestampProvenance {
+        self.provenance
+    }
+}
+
 /// Metadata retained on every fact from one physical gateway.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PhysicalEventMetadata {
     scope: PhysicalEventScope,
     stream_sequence: GatewayStreamSequence,
-    device_time: PhysicalTimeUs,
+    device_timestamp: DeviceTimestamp,
     host_received_at: HostReceiptTimeUs,
 }
 
 impl PhysicalEventMetadata {
     /// Creates source-aware event metadata.
     ///
-    /// `device_time` is a gateway monotonic clock. `host_received_at` is
-    /// supplied by the host and is intentionally separate: it must not be
-    /// treated as a synchronized replacement for device time.
+    /// `device_timestamp` retains both the gateway monotonic clock and the
+    /// acquisition point. `host_received_at` is supplied by the host's local
+    /// monotonic clock and is intentionally separate: it must not be treated
+    /// as a synchronized replacement for device time.
     #[must_use]
     pub const fn new(
         adapter: AdapterId,
@@ -127,13 +171,13 @@ impl PhysicalEventMetadata {
         boot: GatewayBootId,
         configuration: PhysicalConfigEpoch,
         stream_sequence: GatewayStreamSequence,
-        device_time: PhysicalTimeUs,
+        device_timestamp: DeviceTimestamp,
         host_received_at: HostReceiptTimeUs,
     ) -> Self {
         Self {
             scope: PhysicalEventScope::new(adapter, channel, boot, configuration),
             stream_sequence,
-            device_time,
+            device_timestamp,
             host_received_at,
         }
     }
@@ -150,16 +194,53 @@ impl PhysicalEventMetadata {
         self.stream_sequence
     }
 
-    /// Returns the gateway's monotonic microsecond timestamp.
+    /// Returns the gateway timestamp and how it was acquired.
     #[must_use]
-    pub const fn device_time(self) -> PhysicalTimeUs {
-        self.device_time
+    pub const fn device_timestamp(self) -> DeviceTimestamp {
+        self.device_timestamp
     }
 
     /// Returns the host receipt timestamp supplied by the adapter.
     #[must_use]
     pub const fn host_received_at(self) -> HostReceiptTimeUs {
         self.host_received_at
+    }
+}
+
+/// Metadata for evidence created by the host adapter itself.
+///
+/// Host-generated facts have no gateway stream sequence or gateway device
+/// timestamp. They may retain a last-known selected scope after a handshake,
+/// but an absent scope remains explicit before one is established.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HostEventMetadata {
+    last_known_scope: Option<PhysicalEventScope>,
+    host_observed_at: HostReceiptTimeUs,
+}
+
+impl HostEventMetadata {
+    /// Creates metadata for a host-originated fact.
+    #[must_use]
+    pub const fn new(
+        last_known_scope: Option<PhysicalEventScope>,
+        host_observed_at: HostReceiptTimeUs,
+    ) -> Self {
+        Self {
+            last_known_scope,
+            host_observed_at,
+        }
+    }
+
+    /// Returns the last selected gateway scope if the host had established one.
+    #[must_use]
+    pub const fn last_known_scope(self) -> Option<PhysicalEventScope> {
+        self.last_known_scope
+    }
+
+    /// Returns when the host adapter itself observed or created this fact.
+    #[must_use]
+    pub const fn host_observed_at(self) -> HostReceiptTimeUs {
+        self.host_observed_at
     }
 }
 
@@ -407,6 +488,43 @@ impl PhysicalTxTerminalResult {
     }
 }
 
+/// Host-originated terminal evidence after gateway connectivity was lost.
+///
+/// The host can honestly say that an accepted request's terminal controller
+/// outcome is unknown; it must not invent the missing gateway event's stream
+/// sequence or device timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostTxTerminalResultUnknown {
+    metadata: HostEventMetadata,
+    tx_id: CanTxId,
+}
+
+impl HostTxTerminalResultUnknown {
+    /// Creates host evidence for an unknown terminal outcome after disconnect.
+    #[must_use]
+    pub const fn new(metadata: HostEventMetadata, tx_id: CanTxId) -> Self {
+        Self { metadata, tx_id }
+    }
+
+    /// Returns the host-originated metadata for this outcome.
+    #[must_use]
+    pub const fn metadata(self) -> HostEventMetadata {
+        self.metadata
+    }
+
+    /// Returns the still-correlated application TX identity.
+    #[must_use]
+    pub const fn tx_id(self) -> CanTxId {
+        self.tx_id
+    }
+
+    /// Returns the only terminal outcome the host can establish here.
+    #[must_use]
+    pub const fn outcome(self) -> PhysicalTxTerminalOutcome {
+        PhysicalTxTerminalOutcome::Unknown
+    }
+}
+
 /// Controller state reported by the physical CAN gateway.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CanControllerState {
@@ -453,33 +571,43 @@ impl PhysicalControllerStateChanged {
 pub enum PhysicalDataLossReason {
     /// The gateway's receive/event buffer overflowed.
     ReceiveOverflow,
-    /// The host adapter could not retain received gateway facts.
-    HostBackpressure,
-    /// The gateway detected that source sequence continuity was lost.
-    GatewaySequenceGap,
 }
 
-/// Explicit loss evidence; absence of a fact is never silently treated as loss.
+/// The known quantity of unavailable facts.
+///
+/// An exact value counts event-stream facts reported by the originating layer;
+/// it never counts CAN frames unless a future fact type explicitly says so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalDataLossQuantity {
+    /// The originating layer knows exactly how many of its facts were lost.
+    Exact(u32),
+    /// The originating layer detected loss but cannot honestly quantify it.
+    Unknown,
+}
+
+/// Explicit gateway loss evidence; absence of a fact is never silently treated
+/// as loss.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PhysicalDataLoss {
     metadata: PhysicalEventMetadata,
-    dropped_event_count: u32,
+    quantity: PhysicalDataLossQuantity,
     reason: PhysicalDataLossReason,
 }
 
 impl PhysicalDataLoss {
-    /// Creates explicit evidence for a positive number of lost facts.
+    /// Creates gateway evidence for an exact positive or unknown quantity of
+    /// unavailable gateway event-stream facts.
     pub fn new(
         metadata: PhysicalEventMetadata,
-        dropped_event_count: u32,
+        quantity: PhysicalDataLossQuantity,
         reason: PhysicalDataLossReason,
     ) -> Result<Self, PhysicalDataLossError> {
-        if dropped_event_count == 0 {
+        if matches!(quantity, PhysicalDataLossQuantity::Exact(0)) {
             return Err(PhysicalDataLossError::ZeroDroppedEventCount);
         }
         Ok(Self {
             metadata,
-            dropped_event_count,
+            quantity,
             reason,
         })
     }
@@ -490,16 +618,25 @@ impl PhysicalDataLoss {
         self.metadata
     }
 
-    /// Returns the reported number of unavailable facts.
+    /// Returns the known exact count or an explicit unknown quantity.
     #[must_use]
-    pub const fn dropped_event_count(self) -> u32 {
-        self.dropped_event_count
+    pub const fn quantity(self) -> PhysicalDataLossQuantity {
+        self.quantity
     }
 
     /// Returns the reported loss reason.
     #[must_use]
     pub const fn reason(self) -> PhysicalDataLossReason {
         self.reason
+    }
+
+    /// Returns the unit counted by an exact quantity.
+    ///
+    /// A sequence gap identifies unavailable stream positions, not a count of
+    /// CAN frames: a stream can contain health, lifecycle, and TX facts too.
+    #[must_use]
+    pub const fn counted_unit(self) -> &'static str {
+        "unavailable gateway event-stream facts, not CAN frames"
     }
 }
 
@@ -520,6 +657,80 @@ impl fmt::Display for PhysicalDataLossError {
 
 impl Error for PhysicalDataLossError {}
 
+/// Why the host adapter itself discarded one or more gateway facts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostDataLossReason {
+    /// The host adapter could not retain received gateway facts.
+    HostBackpressure,
+    /// The host observed a gap in the gateway event-stream sequence.
+    ///
+    /// This identifies missing stream positions, which are not necessarily
+    /// CAN-frame observations.
+    GatewaySequenceGap,
+}
+
+/// Host-originated evidence that the adapter lost gateway facts.
+///
+/// This deliberately carries host metadata rather than fabricated gateway
+/// sequence/device time. An exact quantity counts facts dropped by the host
+/// adapter, not CAN frames and not a gateway-reported loss count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostDataLoss {
+    metadata: HostEventMetadata,
+    quantity: PhysicalDataLossQuantity,
+    reason: HostDataLossReason,
+}
+
+impl HostDataLoss {
+    /// Creates host evidence for an exact positive or unknown dropped-fact
+    /// quantity.
+    pub fn new(
+        metadata: HostEventMetadata,
+        quantity: PhysicalDataLossQuantity,
+        reason: HostDataLossReason,
+    ) -> Result<Self, PhysicalDataLossError> {
+        if matches!(quantity, PhysicalDataLossQuantity::Exact(0)) {
+            return Err(PhysicalDataLossError::ZeroDroppedEventCount);
+        }
+        Ok(Self {
+            metadata,
+            quantity,
+            reason,
+        })
+    }
+
+    /// Returns the host-originated metadata for this loss fact.
+    #[must_use]
+    pub const fn metadata(self) -> HostEventMetadata {
+        self.metadata
+    }
+
+    /// Returns the known exact count or an explicit unknown quantity.
+    #[must_use]
+    pub const fn quantity(self) -> PhysicalDataLossQuantity {
+        self.quantity
+    }
+
+    /// Returns the host-side loss reason.
+    #[must_use]
+    pub const fn reason(self) -> HostDataLossReason {
+        self.reason
+    }
+
+    /// Returns the unit counted by an exact quantity.
+    #[must_use]
+    pub const fn counted_unit(self) -> &'static str {
+        match self.reason {
+            HostDataLossReason::HostBackpressure => {
+                "gateway facts dropped by the host adapter, not CAN frames"
+            }
+            HostDataLossReason::GatewaySequenceGap => {
+                "unavailable gateway event-stream facts, not CAN frames"
+            }
+        }
+    }
+}
+
 /// A packet/protocol error reported by the gateway boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GatewayProtocolFaultKind {
@@ -538,6 +749,42 @@ pub enum GatewayProtocolFaultKind {
 pub struct GatewayProtocolFault {
     metadata: PhysicalEventMetadata,
     kind: GatewayProtocolFaultKind,
+}
+
+/// A packet fault observed by the host adapter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostProtocolFaultKind {
+    /// A corrupt packet was rejected by the host. Metadata records whether a
+    /// last-known gateway scope was available without inventing gateway time
+    /// or sequence evidence.
+    CorruptPacket,
+}
+
+/// Typed host-originated protocol fault evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostProtocolFault {
+    metadata: HostEventMetadata,
+    kind: HostProtocolFaultKind,
+}
+
+impl HostProtocolFault {
+    /// Creates a host-side protocol fault without fabricated gateway metadata.
+    #[must_use]
+    pub const fn new(metadata: HostEventMetadata, kind: HostProtocolFaultKind) -> Self {
+        Self { metadata, kind }
+    }
+
+    /// Returns the host-originated metadata for this fault.
+    #[must_use]
+    pub const fn metadata(self) -> HostEventMetadata {
+        self.metadata
+    }
+
+    /// Returns the typed host protocol-fault kind.
+    #[must_use]
+    pub const fn kind(self) -> HostProtocolFaultKind {
+        self.kind
+    }
 }
 
 impl GatewayProtocolFault {
@@ -598,7 +845,12 @@ impl PhysicalGatewayHealth {
     }
 }
 
-/// One fact emitted by a future physical gateway adapter.
+/// One fact emitted by a future physical gateway adapter boundary.
+///
+/// Most facts are gateway-originated and retain [`PhysicalEventMetadata`]. A
+/// small set is created by the host adapter itself when no corresponding
+/// gateway event exists. Those variants retain [`HostEventMetadata`] rather
+/// than inventing a gateway sequence or device timestamp.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhysicalGatewayEvent {
     /// A scoped gateway configuration reported its physical CAN capabilities.
@@ -617,21 +869,48 @@ pub enum PhysicalGatewayEvent {
     ProtocolFault(GatewayProtocolFault),
     /// The gateway reported its service health.
     Health(PhysicalGatewayHealth),
+    /// The host adapter observed or caused unavailable gateway facts.
+    HostDataLoss(HostDataLoss),
+    /// The host observed a corrupt packet before a valid handshake.
+    HostProtocolFault(HostProtocolFault),
+    /// The host lost connectivity before it learned a correlated TX outcome.
+    HostTxTerminalResultUnknown(HostTxTerminalResultUnknown),
 }
 
 impl PhysicalGatewayEvent {
-    /// Returns source and timing metadata regardless of the event kind.
+    /// Returns gateway metadata only for gateway-originated facts.
     #[must_use]
-    pub const fn metadata(&self) -> PhysicalEventMetadata {
+    pub const fn gateway_metadata(&self) -> Option<PhysicalEventMetadata> {
         match self {
-            Self::Capabilities(event) => event.metadata(),
-            Self::CanFrameObserved(event) => event.metadata(),
-            Self::TxAccepted(event) => event.metadata(),
-            Self::TxTerminalResult(event) => event.metadata(),
-            Self::ControllerStateChanged(event) => event.metadata(),
-            Self::DataLoss(event) => event.metadata(),
-            Self::ProtocolFault(event) => event.metadata(),
-            Self::Health(event) => event.metadata(),
+            Self::Capabilities(event) => Some(event.metadata()),
+            Self::CanFrameObserved(event) => Some(event.metadata()),
+            Self::TxAccepted(event) => Some(event.metadata()),
+            Self::TxTerminalResult(event) => Some(event.metadata()),
+            Self::ControllerStateChanged(event) => Some(event.metadata()),
+            Self::DataLoss(event) => Some(event.metadata()),
+            Self::ProtocolFault(event) => Some(event.metadata()),
+            Self::Health(event) => Some(event.metadata()),
+            Self::HostDataLoss(_)
+            | Self::HostProtocolFault(_)
+            | Self::HostTxTerminalResultUnknown(_) => None,
+        }
+    }
+
+    /// Returns host metadata only for host-originated facts.
+    #[must_use]
+    pub const fn host_metadata(&self) -> Option<HostEventMetadata> {
+        match self {
+            Self::HostDataLoss(event) => Some(event.metadata()),
+            Self::HostProtocolFault(event) => Some(event.metadata()),
+            Self::HostTxTerminalResultUnknown(event) => Some(event.metadata()),
+            Self::Capabilities(_)
+            | Self::CanFrameObserved(_)
+            | Self::TxAccepted(_)
+            | Self::TxTerminalResult(_)
+            | Self::ControllerStateChanged(_)
+            | Self::DataLoss(_)
+            | Self::ProtocolFault(_)
+            | Self::Health(_) => None,
         }
     }
 }

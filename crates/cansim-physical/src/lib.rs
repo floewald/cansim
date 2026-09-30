@@ -12,11 +12,13 @@ pub use bench_lease::{
     PhysicalConfigEpoch, PhysicalTimeUs, PhysicalTxRequest,
 };
 pub use events::{
-    CanControllerState, GatewayHealthState, GatewayProtocolFault, GatewayProtocolFaultKind,
-    GatewayStreamSequence, HostReceiptTimeUs, PhysicalAdapterCapabilities,
+    CanControllerState, DeviceTimestamp, DeviceTimestampProvenance, GatewayHealthState,
+    GatewayProtocolFault, GatewayProtocolFaultKind, GatewayStreamSequence, HostDataLoss,
+    HostDataLossReason, HostEventMetadata, HostProtocolFault, HostProtocolFaultKind,
+    HostReceiptTimeUs, HostTxTerminalResultUnknown, PhysicalAdapterCapabilities,
     PhysicalAdapterCapabilitiesError, PhysicalCanFrameObserved, PhysicalControllerStateChanged,
-    PhysicalDataLoss, PhysicalDataLossError, PhysicalDataLossReason, PhysicalEventMetadata,
-    PhysicalEventScope, PhysicalGatewayEvent, PhysicalGatewayHealth, PhysicalObservationError,
-    PhysicalTxAccepted, PhysicalTxControllerFailure, PhysicalTxTerminalOutcome,
-    PhysicalTxTerminalResult,
+    PhysicalDataLoss, PhysicalDataLossError, PhysicalDataLossQuantity, PhysicalDataLossReason,
+    PhysicalEventMetadata, PhysicalEventScope, PhysicalGatewayEvent, PhysicalGatewayHealth,
+    PhysicalObservationError, PhysicalTxAccepted, PhysicalTxControllerFailure,
+    PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
 };
