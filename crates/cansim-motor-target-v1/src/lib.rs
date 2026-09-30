@@ -5,6 +5,7 @@
 pub mod codec;
 pub mod ecu;
 pub mod plant;
+pub mod scenario;
 
 pub use codec::{
     MOTOR_COMMAND_ID, MOTOR_HEARTBEAT_ID, MOTOR_STATUS_CLASSIC_ID, MotorCommandFrameDisposition,
@@ -14,3 +15,7 @@ pub use codec::{
 };
 pub use ecu::{MotorEcu, MotorEcuCommandResult};
 pub use plant::{MotorPlant, MotorPlantError, MotorPlantState, TargetCommand, TargetCommandError};
+pub use scenario::{
+    MOTOR_TARGET_V1_CONTROLLER_ACTOR, MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR,
+    MotorTargetScenario, MotorTargetScenarioError,
+};

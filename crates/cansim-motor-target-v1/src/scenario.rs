@@ -1,0 +1,265 @@
+//! Deterministic virtual-bus composition for the target-position fixture.
+
+use std::error::Error;
+use std::fmt;
+
+use cansim_core::{
+    CanEndpointId, CanFrame, CanJournal, VirtualActorId, VirtualCanSession, VirtualCanSessionError,
+    VirtualInstant, VirtualPhase, VirtualScheduleId, VirtualScheduleStep, VirtualTransmitResult,
+};
+
+use crate::{MotorEcu, MotorPlantState, TargetCommand, encode_motor_command};
+
+const PLANT_TICK_NANOS: u64 = 10_000_000;
+const STATUS_PERIOD_NANOS: u64 = 100_000_000;
+const HEARTBEAT_PERIOD_NANOS: u64 = 500_000_000;
+
+/// The selected virtual CAN endpoint for this fixture.
+pub const MOTOR_TARGET_V1_ENDPOINT: CanEndpointId = CanEndpointId::new(2);
+/// Virtual controller actor that originates motor commands.
+pub const MOTOR_TARGET_V1_CONTROLLER_ACTOR: VirtualActorId = VirtualActorId::new(3);
+/// Virtual ECU actor that publishes status and heartbeat frames.
+pub const MOTOR_TARGET_V1_MOTOR_ACTOR: VirtualActorId = VirtualActorId::new(4);
+
+/// Runnable deterministic virtual scenario for `motor-target-v1`.
+///
+/// A received command applies at the next strictly future 10 ms plant tick.
+/// At a shared time, input happens before the plant, which happens before
+/// status/heartbeat publication. This makes timing reproducible without a
+/// wall-clock wait or a hidden scheduler thread.
+#[derive(Debug)]
+pub struct MotorTargetScenario {
+    session: VirtualCanSession,
+    ecu: MotorEcu,
+    plant_schedule: VirtualScheduleId,
+    status_schedule: VirtualScheduleId,
+    heartbeat_schedule: VirtualScheduleId,
+    pending_input: Option<(VirtualInstant, VirtualScheduleId)>,
+}
+
+impl MotorTargetScenario {
+    /// Creates an isolated virtual controller/motor network at time zero.
+    #[must_use]
+    pub fn new() -> Self {
+        let mut session = VirtualCanSession::new();
+        session
+            .add_bus(MOTOR_TARGET_V1_ENDPOINT)
+            .expect("fresh target scenario has no duplicate endpoint");
+        session
+            .register_receiver(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_CONTROLLER_ACTOR)
+            .expect("fresh target scenario has no duplicate controller receiver");
+        session
+            .register_receiver(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR)
+            .expect("fresh target scenario has no duplicate ECU receiver");
+
+        let plant_schedule = session
+            .schedule_periodic_at(
+                VirtualInstant::from_nanos(PLANT_TICK_NANOS),
+                cansim_core::VirtualDuration::from_nanos(PLANT_TICK_NANOS),
+                VirtualPhase::Plant,
+            )
+            .expect("fresh target scenario can schedule plant ticks");
+        let status_schedule = session
+            .schedule_periodic_at(
+                VirtualInstant::from_nanos(STATUS_PERIOD_NANOS),
+                cansim_core::VirtualDuration::from_nanos(STATUS_PERIOD_NANOS),
+                VirtualPhase::Publish,
+            )
+            .expect("fresh target scenario can schedule status");
+        let heartbeat_schedule = session
+            .schedule_periodic_at(
+                VirtualInstant::from_nanos(HEARTBEAT_PERIOD_NANOS),
+                cansim_core::VirtualDuration::from_nanos(HEARTBEAT_PERIOD_NANOS),
+                VirtualPhase::Publish,
+            )
+            .expect("fresh target scenario can schedule heartbeat");
+
+        Self {
+            session,
+            ecu: MotorEcu::new(),
+            plant_schedule,
+            status_schedule,
+            heartbeat_schedule,
+            pending_input: None,
+        }
+    }
+
+    /// Returns current virtual time.
+    #[must_use]
+    pub const fn now(&self) -> VirtualInstant {
+        self.session.now()
+    }
+
+    /// Returns current physical-model state.
+    #[must_use]
+    pub const fn motor_state(&self) -> MotorPlantState {
+        self.ecu.plant_state()
+    }
+
+    /// Returns append-only virtual trace evidence.
+    #[must_use]
+    pub const fn journal(&self) -> &CanJournal {
+        self.session.journal()
+    }
+
+    /// Reads controller mailbox frames without changing canonical journal evidence.
+    pub fn controller_received_frames(&self) -> Result<&[CanFrame], MotorTargetScenarioError> {
+        Ok(self
+            .session
+            .received_by(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_CONTROLLER_ACTOR)?)
+    }
+
+    /// Drains only the controller mailbox; it never removes journal evidence.
+    pub fn drain_controller_received_frames(
+        &mut self,
+    ) -> Result<Vec<CanFrame>, MotorTargetScenarioError> {
+        Ok(self
+            .session
+            .drain_received_by(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_CONTROLLER_ACTOR)?)
+    }
+
+    /// Transmits one validated target command from the virtual controller.
+    pub fn send_controller_command(
+        &mut self,
+        command: TargetCommand,
+    ) -> Result<VirtualTransmitResult, MotorTargetScenarioError> {
+        self.send_controller_frame(encode_motor_command(command))
+    }
+
+    /// Transmits raw controller input so malformed addressed frames can be
+    /// tested as trace evidence without causing a plant mutation.
+    pub fn send_controller_frame(
+        &mut self,
+        frame: CanFrame,
+    ) -> Result<VirtualTransmitResult, MotorTargetScenarioError> {
+        let result = self.session.transmit(
+            MOTOR_TARGET_V1_ENDPOINT,
+            MOTOR_TARGET_V1_CONTROLLER_ACTOR,
+            frame,
+        )?;
+        if matches!(result, VirtualTransmitResult::Delivered(_)) {
+            self.ensure_input_wakeup()?;
+        }
+        Ok(result)
+    }
+
+    /// Advances deterministic virtual time to `target`.
+    pub fn advance_to(&mut self, target: VirtualInstant) -> Result<(), MotorTargetScenarioError> {
+        loop {
+            match self.session.advance_to_next_due(target)? {
+                VirtualScheduleStep::Due(work) => self.dispatch_due_work(work.id())?,
+                VirtualScheduleStep::ReachedTarget => return Ok(()),
+            }
+        }
+    }
+
+    fn ensure_input_wakeup(&mut self) -> Result<(), MotorTargetScenarioError> {
+        let due = self.next_plant_tick_after_now()?;
+        if self
+            .pending_input
+            .is_some_and(|(pending_due, _)| pending_due == due)
+        {
+            return Ok(());
+        }
+        let schedule_id = self.session.schedule_at(due, VirtualPhase::Input)?;
+        self.pending_input = Some((due, schedule_id));
+        Ok(())
+    }
+
+    fn next_plant_tick_after_now(&self) -> Result<VirtualInstant, MotorTargetScenarioError> {
+        let completed_ticks = self.now().as_nanos() / PLANT_TICK_NANOS;
+        let next_tick = completed_ticks
+            .checked_add(1)
+            .ok_or(MotorTargetScenarioError::NextPlantTickOverflow { now: self.now() })?;
+        let next_nanos = next_tick
+            .checked_mul(PLANT_TICK_NANOS)
+            .ok_or(MotorTargetScenarioError::NextPlantTickOverflow { now: self.now() })?;
+        Ok(VirtualInstant::from_nanos(next_nanos))
+    }
+
+    fn dispatch_due_work(
+        &mut self,
+        schedule_id: VirtualScheduleId,
+    ) -> Result<(), MotorTargetScenarioError> {
+        if schedule_id == self.plant_schedule {
+            self.ecu.tick_10ms();
+        } else if schedule_id == self.status_schedule {
+            let status = self.ecu.next_status_frame();
+            self.session.transmit(
+                MOTOR_TARGET_V1_ENDPOINT,
+                MOTOR_TARGET_V1_MOTOR_ACTOR,
+                status,
+            )?;
+        } else if schedule_id == self.heartbeat_schedule {
+            let heartbeat = self.ecu.next_heartbeat_frame();
+            self.session.transmit(
+                MOTOR_TARGET_V1_ENDPOINT,
+                MOTOR_TARGET_V1_MOTOR_ACTOR,
+                heartbeat,
+            )?;
+        } else if self
+            .pending_input
+            .is_some_and(|(_, input_schedule)| input_schedule == schedule_id)
+        {
+            let frames = self
+                .session
+                .drain_received_by(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR)?;
+            for frame in frames {
+                self.ecu.receive_command_frame(&frame);
+            }
+            self.pending_input = None;
+        } else {
+            return Err(MotorTargetScenarioError::UnexpectedSchedule { schedule_id });
+        }
+        Ok(())
+    }
+}
+
+impl Default for MotorTargetScenario {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Failure while executing the target fixture on the virtual bus.
+#[derive(Debug)]
+pub enum MotorTargetScenarioError {
+    VirtualSession(VirtualCanSessionError),
+    NextPlantTickOverflow { now: VirtualInstant },
+    UnexpectedSchedule { schedule_id: VirtualScheduleId },
+}
+
+impl fmt::Display for MotorTargetScenarioError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::VirtualSession(error) => {
+                write!(formatter, "target motor virtual-session error: {error}")
+            }
+            Self::NextPlantTickOverflow { now } => write!(
+                formatter,
+                "cannot schedule a strictly future target-motor plant tick after {} ns",
+                now.as_nanos()
+            ),
+            Self::UnexpectedSchedule { schedule_id } => write!(
+                formatter,
+                "target motor scenario received unknown schedule {}",
+                schedule_id.value()
+            ),
+        }
+    }
+}
+
+impl Error for MotorTargetScenarioError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::VirtualSession(error) => Some(error),
+            Self::NextPlantTickOverflow { .. } | Self::UnexpectedSchedule { .. } => None,
+        }
+    }
+}
+
+impl From<VirtualCanSessionError> for MotorTargetScenarioError {
+    fn from(error: VirtualCanSessionError) -> Self {
+        Self::VirtualSession(error)
+    }
+}

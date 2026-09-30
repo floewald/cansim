@@ -8,9 +8,9 @@ that older fixture retains its direction/speed command and CAN-FD status
 meaning, so its virtual traces and recordings stay interpretable.
 
 The first implementation supplies a pure fixed-step position plant, strict
-Classic-CAN codecs, a small ECU state holder, and byte-contract tests. A
-virtual-bus scenario, desktop panel, serial gateway, physical recording, and
-ESP32 firmware remain future H1 slices.
+Classic-CAN codecs, a small ECU state holder, byte-contract tests, and a
+deterministic virtual-bus scenario. A desktop panel, serial gateway, physical
+recording, and ESP32 firmware remain future H1 slices.
 
 ## Mechanical meaning
 
