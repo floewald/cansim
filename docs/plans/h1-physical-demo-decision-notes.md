@@ -49,9 +49,21 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
   session and a shorter renewable gateway lease.
 - A grant is scoped to adapter, channel, protocol, configuration epoch,
   permitted typed command/frame class, rate/burst limit, and expiry.
+- The gateway issues an opaque `GrantId` when it arms. Every transmit request
+  carries that ID; the gateway atomically checks it against its current
+  boot/configuration/scope immediately before enqueueing a CAN transmission.
+  It clears or rejects queued transmissions on disarm, expiry, reboot,
+  reconfiguration, disconnect, or a hard controller fault. A request ID alone
+  is only correlation data and is never transmit authority.
 - Reboot, disconnect, configuration change, controller fault, explicit
   disarm, or expiry invalidates the grant. Receive-only observation needs no
   grant.
+- For this non-actuating simulated-motor demo, disarm/expiry prevents future
+  Cansim-originated transmission but does **not** cancel a target already
+  accepted by the motor ECU. The panel says this plainly; its typed `Stop`
+  command is the intentional way to hold the simulated plant. A future real
+  actuator profile needs its own watchdog/deadman decision and must not infer
+  that safety behavior from this bench lease.
 - The policy/grant/audit model reserves technical extension points for
   receive-only, one-shot confirmation, restricted test profiles, multiple
   approvals, and approved automation runs. It does not implement identity,
@@ -113,6 +125,40 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
 - The codec receives shared golden vectors and host/firmware tests for valid
   packets, fragmented input, corruption, oversize input, and resynchronization.
 
+### First motor fixture, panel, and recording
+
+- Add a separate synthetic `motor-target-v1` fixture for the H1 bench. The
+  implemented `motor-v1` direction/speed fixture, its CAN-FD status layout,
+  and its historical recordings retain their meaning unchanged. The two
+  fixtures share only deliberate plant/test-vector concepts, not a silently
+  reinterpreted wire format.
+- `motor-target-v1` `MotorCommand` is Standard Classic CAN `0x100`, DLC 3:
+  bytes 0--1 are a little-endian target in the inclusive `0..=1000` range;
+  byte 2 bit 0 enables motion and bits 1--7 must be zero. When disabled,
+  bytes 0--1 must be zero, the ECU stores its current position as target, and
+  it holds. Malformed form, DLC, target, disabled payload, or reserved control
+  bits are rejected without changing the plant.
+- `motor-target-v1` `MotorStatusClassic` is Standard Classic CAN `0x101`,
+  DLC 8: bytes 0--1 actual position (`u16` little-endian); bytes 2--3 stored
+  target (`u16` little-endian); byte 4 flags (`enabled`, `moving`, `at-min`,
+  `at-max` in bits 0--3, bits 4--7 zero); byte 5 is a counter beginning at
+  zero after ECU boot and incrementing modulo 256 per status; byte 6 is the
+  fixed plant rate of 100 ticks/second; byte 7 is zero. `MotorHeartbeat` is
+  `0x102`, DLC 2, at 500 ms: byte 0 is state (`0x01` ready), byte 1 is a
+  counter beginning at zero after boot and incrementing modulo 256.
+- The ECU moves toward its stored target at a fixed deterministic rate on a
+  10-ms tick and publishes status every 100 ms. It deliberately has no PID,
+  electrical motor model, torque/current/temperature, ripple, or fault model.
+- The fixture-specific Motor Bench panel stages a target with a slider/number,
+  sends exactly one typed command on Apply, and offers Stop. It displays actual
+  and target positions, state/end stops, source/provenance, arm state, and the
+  fact that Disarm ends Cansim TX rather than cancelling an already accepted
+  simulated target; it has no arbitrary raw-frame editor.
+- Physical recording keeps raw frames, time/provenance, typed lifecycle/loss,
+  and arm/TX audit facts. Read-only analysis derives target and actual-position
+  series from recorded bytes and links chart cursor, signal value, and raw row.
+  It never replays or transmits a physical recording.
+
 ### Vector after the demo
 
 - Keep a Vector XL adapter as a later, optional native adapter.
@@ -125,15 +171,16 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
 
 | Order | Decision | Why it cannot be guessed later |
 | ---: | --- | --- |
-| 1 | First motor-wire/panel/recording contract | Fixes the small Classic-CAN command/status fixture, UI control meaning, recording source metadata, and H2 acceptance evidence. |
+| — | All four H1 decisions are recorded. | Next: adversarial review of the implementation plan, then small TDD slices. |
 
 These decisions are intentionally enough for the demo. They do not gate CAN FD,
 CAN XL, LIN, Vector, Ethernet, general panels, ARXML, or production use.
 
 ## Implementation readiness
 
-After the four decisions, write one reviewable H1 plan with an evidence matrix
-and obtain its targeted safety/semantics review. Then implement in small slices:
+The reviewable H1 plan and its targeted safety/semantics review are complete.
+The review verified the explicit non-actuating disarm boundary, atomic
+`GrantId` checks, and fixture-version migration. Implement in small slices:
 
 1. Rust physical adapter contracts and host tests.
 2. Gateway protocol codec plus device safety state machine host tests.

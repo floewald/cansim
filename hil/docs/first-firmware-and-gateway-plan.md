@@ -1,5 +1,12 @@
 # First HIL firmware and gateway plan
 
+> **Superseded for the physical motor-demo contract.** H0 remains valid
+> electrical bring-up evidence. The decision-complete H1 target-position
+> fixture, gateway grant, and implementation sequence are now in
+> [the H1 physical-demo plan](../../docs/plans/h1-first-physical-motor-demo.md).
+> This historical candidate used the older `motor-v1` direction/speed meaning;
+> do not implement it as the H1 wire contract.
+
 > **Candidate plan, not runnable firmware.** The serial encoding and exact
 > gateway contract remain intentionally open until F1, F2, and F5 are decided.
 > This document records a design direction for H1; it is not permission to
