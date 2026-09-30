@@ -1,21 +1,27 @@
 #![forbid(unsafe_code)]
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use cansim_application::{
+    CanJournalPayload, DevelopmentRecordingInspectionId, DevelopmentRecordingInspectionStarted,
+    DevelopmentRecordingInspectionWorkspace, LocalRecordingAnalysisPage, LocalRecordingDisposition,
     MotorDbcSignalCatalogEntry, MotorDbcTraceDecode, MotorDbcTraceObservation, MotorDbcTracePage,
     MotorDemoPreset, MotorDemoSessionId, MotorDemoSessionStarted, MotorDemoSessionSummary,
-    MotorDemoWorkspace, MotorV1TraceDecode, SignalValidationWarning, StructuralRejection,
+    MotorDemoWorkspace, MotorV1TraceDecode, RecordedCanJournalFact, SignalValidationWarning,
+    StructuralRejection,
 };
 use serde::Serialize;
 use tauri::State;
 
 const TRACE_PAGE_SIZE: usize = 4;
+const RECORDING_FACT_PAGE_SIZE: usize = 16;
 
 /// Tauri owns synchronization only; the application workspace owns sessions,
 /// their bounded continuation state, and virtual simulation truth.
 struct DesktopState {
-    workspace: Mutex<MotorDemoWorkspace>,
+    motor_workspace: Mutex<MotorDemoWorkspace>,
+    recording_workspace: Mutex<DevelopmentRecordingInspectionWorkspace>,
 }
 
 #[derive(Debug, Serialize)]
@@ -100,6 +106,56 @@ struct DesktopSignalSample {
     warnings: Vec<String>,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopRecordingReport {
+    inspection_id: String,
+    page: DesktopRecordingPage,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopRecordingPage {
+    recording_id: String,
+    disposition: DesktopRecordingDisposition,
+    facts: Vec<DesktopRecordingFact>,
+    has_more: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum DesktopRecordingDisposition {
+    Finalized {
+        final_sequence: String,
+        fact_count: String,
+    },
+    UncleanVerifiedPrefix {
+        verified_through: Option<String>,
+        fact_count: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopRecordingFact {
+    sequence: String,
+    at_nanos: String,
+    fact_type: &'static str,
+    detail: String,
+    health: bool,
+    frame: Option<DesktopRecordedFrame>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopRecordedFrame {
+    identifier: String,
+    identifier_format: &'static str,
+    form: String,
+    payload: Vec<u8>,
+    has_payload: bool,
+}
+
 #[tauri::command]
 fn run_motor_preset(
     state: State<'_, DesktopState>,
@@ -107,7 +163,7 @@ fn run_motor_preset(
 ) -> Result<DesktopMotorReport, String> {
     let preset = motor_preset_for_token(&preset)?;
     let mut workspace = state
-        .workspace
+        .motor_workspace
         .lock()
         .map_err(|_| "virtual motor workspace lock was poisoned".to_owned())?;
     let started = workspace.start(preset).map_err(|error| error.to_string())?;
@@ -129,13 +185,47 @@ fn load_next_trace_page(
 ) -> Result<DesktopTracePage, String> {
     let session_id = session_id_for_token(&session_id)?;
     let mut workspace = state
-        .workspace
+        .motor_workspace
         .lock()
         .map_err(|_| "virtual motor workspace lock was poisoned".to_owned())?;
     let page = workspace
         .next_dbc_trace_page(session_id, TRACE_PAGE_SIZE)
         .map_err(|error| error.to_string())?;
     Ok(desktop_trace_page(page))
+}
+
+/// Opens exactly the host-injected development fixture. This command has no
+/// path, cursor, frame, bus, adapter, or transmission parameter.
+#[tauri::command]
+fn open_development_recording_fixture(
+    state: State<'_, DesktopState>,
+) -> Result<DesktopRecordingReport, String> {
+    let mut workspace = state
+        .recording_workspace
+        .lock()
+        .map_err(|_| "development recording workspace lock was poisoned".to_owned())?;
+    let started = workspace
+        .open_fixture(RECORDING_FACT_PAGE_SIZE)
+        .map_err(|error| error.to_string())?;
+    Ok(desktop_recording_report(started))
+}
+
+/// Continues a bounded historical page through an application-owned opaque
+/// inspection ID. The UI never supplies a local-reader cursor or a path.
+#[tauri::command]
+fn load_next_recording_fact_page(
+    state: State<'_, DesktopState>,
+    inspection_id: String,
+) -> Result<DesktopRecordingPage, String> {
+    let inspection_id = recording_inspection_id_for_token(&inspection_id)?;
+    let mut workspace = state
+        .recording_workspace
+        .lock()
+        .map_err(|_| "development recording workspace lock was poisoned".to_owned())?;
+    let page = workspace
+        .next_page(inspection_id, RECORDING_FACT_PAGE_SIZE)
+        .map_err(|error| error.to_string())?;
+    Ok(desktop_recording_page(&page))
 }
 
 fn motor_preset_for_token(token: &str) -> Result<MotorDemoPreset, String> {
@@ -153,6 +243,16 @@ fn session_id_for_token(token: &str) -> Result<MotorDemoSessionId, String> {
     // a caller any capability beyond read-only continuation.
     MotorDemoWorkspace::session_id_from_token(value)
         .ok_or_else(|| "invalid virtual motor session ID".to_owned())
+}
+
+fn recording_inspection_id_for_token(
+    token: &str,
+) -> Result<DevelopmentRecordingInspectionId, String> {
+    let value = token
+        .parse::<u64>()
+        .map_err(|_| "invalid development recording inspection ID".to_owned())?;
+    DevelopmentRecordingInspectionWorkspace::inspection_id_from_token(value)
+        .ok_or_else(|| "invalid development recording inspection ID".to_owned())
 }
 
 fn desktop_report_for(
@@ -300,17 +400,181 @@ fn warning_text(warning: &SignalValidationWarning) -> String {
     }
 }
 
+fn desktop_recording_report(
+    started: DevelopmentRecordingInspectionStarted,
+) -> DesktopRecordingReport {
+    DesktopRecordingReport {
+        inspection_id: started.inspection_id().value().to_string(),
+        page: desktop_recording_page(started.page()),
+    }
+}
+
+fn desktop_recording_page(page: &LocalRecordingAnalysisPage) -> DesktopRecordingPage {
+    DesktopRecordingPage {
+        recording_id: page.recording_id().value().to_string(),
+        disposition: desktop_recording_disposition(page.disposition()),
+        facts: page.facts().iter().map(desktop_recording_fact).collect(),
+        has_more: page.has_more(),
+    }
+}
+
+fn desktop_recording_disposition(
+    disposition: LocalRecordingDisposition,
+) -> DesktopRecordingDisposition {
+    match disposition {
+        LocalRecordingDisposition::Finalized {
+            final_sequence,
+            fact_count,
+        } => DesktopRecordingDisposition::Finalized {
+            final_sequence: final_sequence.to_string(),
+            fact_count: fact_count.to_string(),
+        },
+        LocalRecordingDisposition::RecoverableUncleanPrefix {
+            verified_through,
+            fact_count,
+        } => DesktopRecordingDisposition::UncleanVerifiedPrefix {
+            verified_through: verified_through.map(|sequence| sequence.to_string()),
+            fact_count: fact_count.to_string(),
+        },
+    }
+}
+
+fn desktop_recording_fact(fact: &RecordedCanJournalFact) -> DesktopRecordingFact {
+    let (fact_type, detail, health, frame) = match fact.payload() {
+        CanJournalPayload::RecordingStarted(value) => (
+            "Recording started",
+            format!("recording ID {}", value.recording_id().value()),
+            true,
+            None,
+        ),
+        CanJournalPayload::RecordingBackpressureChanged(value) => (
+            "Recorder backpressure",
+            if value.is_backpressured() {
+                "entered virtual recorder backpressure".to_owned()
+            } else {
+                "left virtual recorder backpressure".to_owned()
+            },
+            true,
+            None,
+        ),
+        CanJournalPayload::RecordingWriteFailed(value) => (
+            "Recorder write failure",
+            format!("writer reported {:?}", value.failure()),
+            true,
+            None,
+        ),
+        CanJournalPayload::RecordingPersistenceGap(value) => (
+            "Recorder persistence gap",
+            format!(
+                "confirmed omitted canonical facts #{} through #{}",
+                value.first_missing().value(),
+                value.last_missing().value()
+            ),
+            true,
+            None,
+        ),
+        CanJournalPayload::TransmitIntent(value) => (
+            "Transmit intent",
+            format!(
+                "tx #{} requested at endpoint {:?} by {:?}",
+                value.tx_id().value(),
+                value.endpoint(),
+                value.origin()
+            ),
+            false,
+            Some(desktop_recorded_frame(value.frame())),
+        ),
+        CanJournalPayload::TransmitAccepted(value) => (
+            "Transmit accepted",
+            format!(
+                "tx #{} admitted at endpoint {:?}",
+                value.tx_id().value(),
+                value.endpoint()
+            ),
+            false,
+            None,
+        ),
+        CanJournalPayload::TransmitRejected(value) => (
+            "Transmit rejected",
+            format!(
+                "tx #{} rejected at endpoint {:?}: {:?}",
+                value.tx_id().value(),
+                value.endpoint(),
+                value.reason()
+            ),
+            false,
+            None,
+        ),
+        CanJournalPayload::TransmitCompleted(value) => (
+            "Transmit completed",
+            format!(
+                "tx #{} completed at endpoint {:?}: {:?}",
+                value.tx_id().value(),
+                value.endpoint(),
+                value.evidence()
+            ),
+            false,
+            None,
+        ),
+        CanJournalPayload::FrameObserved(value) => (
+            "CAN frame observed",
+            format!(
+                "capture={:?}; provenance={:?}; caused by tx {}",
+                value.capture_point(),
+                value.provenance(),
+                value.caused_by_tx().map_or_else(
+                    || "none reported".to_owned(),
+                    |tx| format!("#{}", tx.value())
+                )
+            ),
+            false,
+            Some(desktop_recorded_frame(value.frame())),
+        ),
+    };
+    DesktopRecordingFact {
+        sequence: fact.sequence().value().to_string(),
+        at_nanos: fact.at().as_nanos().to_string(),
+        fact_type,
+        detail,
+        health,
+        frame,
+    }
+}
+
+fn desktop_recorded_frame(frame: &cansim_application::CanFrame) -> DesktopRecordedFrame {
+    DesktopRecordedFrame {
+        identifier: format!("0x{:x}", frame.identifier().raw()),
+        identifier_format: if frame.identifier().is_standard() {
+            "standard (11-bit)"
+        } else {
+            "extended (29-bit)"
+        },
+        form: format!("{:?}", frame.form()),
+        payload: frame.payload().map_or_else(Vec::new, ToOwned::to_owned),
+        has_payload: frame.payload().is_some(),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(DesktopState {
-            workspace: Mutex::new(MotorDemoWorkspace::default()),
+            motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
+            recording_workspace: Mutex::new(DevelopmentRecordingInspectionWorkspace::new(
+                development_recording_fixture_path(),
+            )),
         })
         .invoke_handler(tauri::generate_handler![
             run_motor_preset,
-            load_next_trace_page
+            load_next_trace_page,
+            open_development_recording_fixture,
+            load_next_recording_fact_page
         ])
         .run(tauri::generate_context!())
         .expect("Cansim Tauri desktop tracer failed");
+}
+
+fn development_recording_fixture_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../target/cansim/recording-v1-demo")
 }
 
 #[cfg(test)]
@@ -370,6 +634,7 @@ mod tests {
     fn token_parser_rejects_non_virtual_inputs() {
         assert!(motor_preset_for_token("physical-can").is_err());
         assert!(session_id_for_token("not-a-session").is_err());
+        assert!(recording_inspection_id_for_token("not-an-inspection").is_err());
     }
 
     #[test]
@@ -393,5 +658,54 @@ mod tests {
         assert_eq!(samples[2].raw_value, "100");
         assert_eq!(samples[2].definition_revision, dto.definition_revision);
         assert!(samples[2].warnings.is_empty());
+    }
+
+    #[test]
+    fn desktop_recording_dto_labels_private_virtual_facts_without_replay_controls() {
+        let directory = unique_recording_directory();
+        cansim_application::run_recording_demo(&directory).unwrap();
+        let analysis = cansim_application::LocalRecordingAnalysis::open(directory.clone()).unwrap();
+        let dto = desktop_recording_page(&analysis.page(None, RECORDING_FACT_PAGE_SIZE).unwrap());
+
+        assert!(matches!(
+            dto.disposition,
+            DesktopRecordingDisposition::Finalized { .. }
+        ));
+        assert!(
+            dto.facts
+                .iter()
+                .any(|fact| fact.health && fact.fact_type == "Recording started")
+        );
+        assert!(
+            dto.facts
+                .iter()
+                .any(|fact| fact.fact_type == "CAN frame observed" && fact.frame.is_some())
+        );
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn desktop_recording_dto_preserves_unclean_prefix_horizon_without_inventing_a_tail() {
+        let disposition =
+            desktop_recording_disposition(LocalRecordingDisposition::RecoverableUncleanPrefix {
+                verified_through: Some(7),
+                fact_count: 7,
+            });
+
+        assert!(matches!(
+            disposition,
+            DesktopRecordingDisposition::UncleanVerifiedPrefix {
+                verified_through: Some(ref sequence),
+                ref fact_count,
+            } if sequence == "7" && fact_count == "7"
+        ));
+    }
+
+    fn unique_recording_directory() -> PathBuf {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("cansim-desktop-recording-{nonce}"))
     }
 }

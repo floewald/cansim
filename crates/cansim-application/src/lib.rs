@@ -9,13 +9,12 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cansim_core::{
-    CanEndpointId, CanFdFlags, CanFrame, CanFrameForm, CanFrameObserved, CanIdentifier,
-    CanJournalPayload, ErrorStateIndicator, RecordedCanJournalFact, RecordingId, VirtualActorId,
-    VirtualCanSession, VirtualInstant, VirtualRecordingCapacity,
+    CanEndpointId, CanFdFlags, CanFrameForm, CanFrameObserved, CanIdentifier, ErrorStateIndicator,
+    RecordingId, VirtualActorId, VirtualCanSession, VirtualInstant, VirtualRecordingCapacity,
 };
 use cansim_motor_v1::{
     MOTOR_COMMAND_ID, MOTOR_STATUS_FD_ID, MotorCommand, MotorCommandFrameDisposition,
@@ -23,16 +22,19 @@ use cansim_motor_v1::{
     decode_motor_status,
 };
 use cansim_recording_local::{
-    LocalRecordingDisposition, LocalRecordingError, LocalRecordingFinalization,
-    LocalRecordingFinalizeError, LocalRecordingReadError, LocalRecordingReader,
-    LocalRecordingRecovery, LocalRecordingStartError, LocalVirtualRecording, VirtualCaptureProfile,
-    recover,
+    LocalRecordingError, LocalRecordingFinalization, LocalRecordingFinalizeError,
+    LocalRecordingReadError, LocalRecordingReader, LocalRecordingRecovery,
+    LocalRecordingStartError, LocalVirtualRecording, VirtualCaptureProfile, recover,
 };
 
+/// Typed historical evidence exposed only through application-owned read-only
+/// inspection projections; presentation adapters must not parse storage bytes.
+pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 /// Decoder-domain values intentionally exposed through the application-owned
 /// projection so presentation adapters can render explicit warnings/rejections
 /// without parsing raw bytes themselves.
 pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
+pub use cansim_recording_local::LocalRecordingDisposition;
 
 mod motor_dbc_trace;
 mod motor_trace;
@@ -135,6 +137,188 @@ impl LocalRecordingAnalysisPage {
     #[must_use]
     pub const fn has_more(&self) -> bool {
         self.has_more
+    }
+}
+
+/// Opaque application-owned identity for one desktop development inspection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DevelopmentRecordingInspectionId(u64);
+
+impl DevelopmentRecordingInspectionId {
+    /// Returns the token only for a typed presentation continuation request.
+    #[must_use]
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+}
+
+/// One opened inspection and its application-private continuation state.
+#[derive(Debug)]
+struct DevelopmentRecordingInspection {
+    analysis: LocalRecordingAnalysis,
+    next_cursor: Option<LocalRecordingAnalysisCursor>,
+}
+
+/// Application-owned desktop development hook for one pre-created artifact.
+///
+/// The path is injected by the host at construction time. Neither this type
+/// nor its callers expose a path-taking UI action; a future workspace/file
+/// trust decision owns that separate capability.
+#[derive(Debug)]
+pub struct DevelopmentRecordingInspectionWorkspace {
+    fixture_directory: PathBuf,
+    next_inspection_id: u64,
+    inspections: BTreeMap<DevelopmentRecordingInspectionId, DevelopmentRecordingInspection>,
+}
+
+const MAX_DEVELOPMENT_RECORDING_INSPECTIONS: usize = 4;
+
+/// A bounded historical page paired with its opaque desktop inspection ID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DevelopmentRecordingInspectionStarted {
+    inspection_id: DevelopmentRecordingInspectionId,
+    page: LocalRecordingAnalysisPage,
+}
+
+impl DevelopmentRecordingInspectionStarted {
+    /// Returns the opaque token required to continue this inspection only.
+    #[must_use]
+    pub const fn inspection_id(&self) -> DevelopmentRecordingInspectionId {
+        self.inspection_id
+    }
+
+    /// Returns the first bounded immutable historical page.
+    #[must_use]
+    pub fn page(&self) -> &LocalRecordingAnalysisPage {
+        &self.page
+    }
+}
+
+impl DevelopmentRecordingInspectionWorkspace {
+    /// Creates a workspace that can inspect exactly one host-injected fixture
+    /// directory. Construction does not open, create, or mutate that path.
+    #[must_use]
+    pub fn new(fixture_directory: PathBuf) -> Self {
+        Self {
+            fixture_directory,
+            next_inspection_id: 1,
+            inspections: BTreeMap::new(),
+        }
+    }
+
+    /// Opens the pre-created development fixture and returns its first page.
+    /// No caller can supply another path through this API.
+    pub fn open_fixture(
+        &mut self,
+        limit: usize,
+    ) -> Result<DevelopmentRecordingInspectionStarted, DevelopmentRecordingInspectionError> {
+        if !self.fixture_directory.is_dir() {
+            return Err(DevelopmentRecordingInspectionError::FixtureUnavailable);
+        }
+        let analysis = LocalRecordingAnalysis::open(self.fixture_directory.clone())
+            .map_err(DevelopmentRecordingInspectionError::Analysis)?;
+        let page = analysis
+            .page(None, limit)
+            .map_err(DevelopmentRecordingInspectionError::Analysis)?;
+        let inspection_id = DevelopmentRecordingInspectionId(self.next_inspection_id);
+        self.next_inspection_id = self
+            .next_inspection_id
+            .checked_add(1)
+            .ok_or(DevelopmentRecordingInspectionError::IdExhausted)?;
+        self.inspections.insert(
+            inspection_id,
+            DevelopmentRecordingInspection {
+                analysis,
+                next_cursor: page.next_cursor(),
+            },
+        );
+        while self.inspections.len() > MAX_DEVELOPMENT_RECORDING_INSPECTIONS {
+            let oldest = *self
+                .inspections
+                .first_key_value()
+                .expect("a non-empty inspection map has an oldest key")
+                .0;
+            self.inspections.remove(&oldest);
+        }
+        Ok(DevelopmentRecordingInspectionStarted {
+            inspection_id,
+            page,
+        })
+    }
+
+    /// Continues one application-owned inspection through its private cursor.
+    pub fn next_page(
+        &mut self,
+        inspection_id: DevelopmentRecordingInspectionId,
+        limit: usize,
+    ) -> Result<LocalRecordingAnalysisPage, DevelopmentRecordingInspectionError> {
+        let inspection = self
+            .inspections
+            .get_mut(&inspection_id)
+            .ok_or(DevelopmentRecordingInspectionError::UnknownInspection { inspection_id })?;
+        let page = inspection
+            .analysis
+            .page(inspection.next_cursor, limit)
+            .map_err(DevelopmentRecordingInspectionError::Analysis)?;
+        inspection.next_cursor = page.next_cursor();
+        Ok(page)
+    }
+
+    /// Parses a nonzero opaque presentation token; existence is checked by
+    /// [`Self::next_page`]. It deliberately exposes no file/cursor token.
+    #[must_use]
+    pub const fn inspection_id_from_token(value: u64) -> Option<DevelopmentRecordingInspectionId> {
+        if value == 0 {
+            None
+        } else {
+            Some(DevelopmentRecordingInspectionId(value))
+        }
+    }
+}
+
+/// Failure while using the fixed development recording fixture.
+#[derive(Debug)]
+pub enum DevelopmentRecordingInspectionError {
+    /// The configured development fixture directory has not been prepared.
+    FixtureUnavailable,
+    /// Existing private-reader/application validation failed.
+    Analysis(LocalRecordingAnalysisError),
+    /// An unknown or evicted opaque inspection ID was requested.
+    UnknownInspection {
+        /// The rejected opaque ID.
+        inspection_id: DevelopmentRecordingInspectionId,
+    },
+    /// The finite opaque ID space was exhausted.
+    IdExhausted,
+}
+
+impl fmt::Display for DevelopmentRecordingInspectionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::FixtureUnavailable => write!(
+                formatter,
+                "development recording fixture is absent; create the fixed private-v1 demo with the documented CLI command"
+            ),
+            Self::Analysis(error) => write!(formatter, "recording inspection failed: {error}"),
+            Self::UnknownInspection { inspection_id } => write!(
+                formatter,
+                "unknown or expired development recording inspection {}",
+                inspection_id.value()
+            ),
+            Self::IdExhausted => write!(
+                formatter,
+                "development recording inspection ID space exhausted"
+            ),
+        }
+    }
+}
+
+impl Error for DevelopmentRecordingInspectionError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Analysis(error) => Some(error),
+            Self::FixtureUnavailable | Self::UnknownInspection { .. } | Self::IdExhausted => None,
+        }
     }
 }
 

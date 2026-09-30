@@ -23,8 +23,13 @@ or an unclean verified prefix. It can decode that private format into bounded,
 immutable historical-fact pages through an application-owned read-only
 inspection service. This is not fixture re-execution, virtual or physical
 transmission, a public format, a universal power-loss guarantee, or a
-source-fidelity claim. Cansim does not yet implement replay-as-simulation,
-desktop recording views, or a physical adapter. See
+source-fidelity claim. The desktop has one deliberately restricted development
+recording inspector: it opens only a host-injected private virtual fixture,
+pages immutable typed facts through an application-owned cursor, and reports
+artifact finalization versus an unclean verified prefix. It has no file picker,
+repair, replay, decode, or physical capability. Cansim does not yet implement
+replay-as-simulation, a general recording workspace, arbitrary artifact access,
+or a physical adapter. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).

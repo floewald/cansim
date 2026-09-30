@@ -1,4 +1,5 @@
 use cansim_application::{
+    DevelopmentRecordingInspectionError, DevelopmentRecordingInspectionWorkspace,
     LocalRecordingAnalysis, LocalRecordingAnalysisError, MAX_RECORDING_ANALYSIS_PAGE_FACTS,
     run_recording_demo,
 };
@@ -43,4 +44,43 @@ fn application_rejects_a_cursor_from_another_inspection_even_for_same_artifact()
         Err(LocalRecordingAnalysisError::ForeignCursor)
     ));
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn fixed_development_workspace_owns_opaque_inspection_cursors_not_paths() {
+    let directory = unique_directory("development-workspace");
+    let created = run_recording_demo(&directory).unwrap();
+    let mut workspace = DevelopmentRecordingInspectionWorkspace::new(directory.clone());
+
+    let started = workspace.open_fixture(2).unwrap();
+    assert_eq!(
+        started.page().recording_id().value(),
+        created.recording_id()
+    );
+    assert_eq!(started.page().facts().len(), 2);
+    let next = workspace.next_page(started.inspection_id(), 256).unwrap();
+    assert_eq!(
+        started.page().facts().len() + next.facts().len(),
+        created.fact_count() as usize
+    );
+    assert!(matches!(
+        workspace.next_page(
+            DevelopmentRecordingInspectionWorkspace::inspection_id_from_token(999).unwrap(),
+            1
+        ),
+        Err(DevelopmentRecordingInspectionError::UnknownInspection { .. })
+    ));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn fixed_development_workspace_explains_an_absent_fixture_without_creating_it() {
+    let directory = unique_directory("missing-development-fixture");
+    let mut workspace = DevelopmentRecordingInspectionWorkspace::new(directory.clone());
+
+    assert!(matches!(
+        workspace.open_fixture(1),
+        Err(DevelopmentRecordingInspectionError::FixtureUnavailable)
+    ));
+    assert!(!directory.exists());
 }
