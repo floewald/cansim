@@ -113,6 +113,10 @@ at CAN enqueue, not merely when the host requests it. Test expiry, stale queued
 sends, re-arm, reboot, disconnect, configuration epoch mismatch, rate limit,
 wrong frame form, and unknown TX outcome. No serial or ESP hardware here.
 
+The first completed foundation is the host-only
+[`BenchLeaseV1` policy](h1-bench-lease-policy.md): it tests narrow scoped
+admission but deliberately has no controller queue or adapter events yet.
+
 ### 3. Gateway packet codec and fake-adapter integration
 
 Implement the bounded COBS/CRC codec and shared golden hexadecimal vectors.

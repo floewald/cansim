@@ -292,6 +292,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cansim-physical"
+version = "0.1.0"
+dependencies = [
+ "cansim-core",
+ "cansim-motor-target-v1",
+]
+
+[[package]]
 name = "cansim-recording-local"
 version = "0.1.0"
 dependencies = [
