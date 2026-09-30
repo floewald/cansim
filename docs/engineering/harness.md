@@ -37,6 +37,11 @@ implementation into unbounded rediscovery.
 - Give every review a named risk and a stop condition. Default to one reviewer
   for a deep lane; add another only when it covers a genuinely independent
   risk or the first review finds a material safety/semantic gap.
+- When a review finds a reusable P1/P2 defect, add the smallest regression at
+  the layer where it can be proved, verify the repair once in a focused
+  follow-up, and record the general rule in the
+  [harness lessons learned](harness-lessons-learned.md). That follow-up closes
+  the same review finding; it is not an automatic extra review round.
 - Do not run parallel agents merely to restate the same architecture. Share
   the current decision and ask each reviewer a narrow, independent question.
 - Summarize successful commands by purpose and result. Keep full build logs in
@@ -74,6 +79,12 @@ For example, standard `0x100` and extended `0x100` are different CAN
 identities even though their displayed numeric values match. This applies to
 future fixture codecs, DBC/ARXML matching, adapter filters, and trace
 projections as well as the built-in motor fixture.
+
+A physical-transmit rule that admits a command must also validate its payload
+semantics when the bytes encode ranges, flags, or reserved bits. Matching CAN
+identity, form, and DLC alone is not sufficient. Test that the closest
+malformed semantic payload is rejected *before* it can consume rate capacity
+or enter a transmit queue.
 
 ## Local-first quality gate
 
