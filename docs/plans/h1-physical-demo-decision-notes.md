@@ -57,6 +57,23 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
   approvals, and approved automation runs. It does not implement identity,
   authentication, cryptography, certification, or compliance features now.
 
+### Physical timestamp and provenance
+
+- Retain both device time and host-receipt time for every physical adapter
+  event, and label their provenance explicitly.
+- The first ESP32 reports monotonic device microseconds with provenance
+  `device-software-receive-time`; it also reports a boot identity and increasing
+  stream sequence. This establishes local ordering and deltas, not CAN
+  start-of-frame timing or cross-device synchronization.
+- The desktop records its receipt time separately for USB/UI diagnostics. It
+  must never present that time as CAN wire time.
+- A physical chart uses device time only within one continuous device boot.
+  Reboot, disconnect, or explicit loss creates a visible boundary/gap rather
+  than a fabricated continuous timeline.
+- A future professional adapter can report hardware/synchronized timestamps
+  through the same shape with different provenance. Cansim does not equate its
+  precision with the ESP32's timestamp.
+
 ### Vector after the demo
 
 - Keep a Vector XL adapter as a later, optional native adapter.
@@ -69,10 +86,9 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
 
 | Order | Decision | Why it cannot be guessed later |
 | ---: | --- | --- |
-| 1 | Physical timestamp and provenance model | Determines what trace/chart time means and prevents device, host, and simulated time being confused. |
-| 2 | Physical event, TX-result, controller-health, and loss vocabulary | Determines what the adapter can report honestly and what recording preserves. |
-| 3 | Gateway packet/version/framing contract | Determines bounded serial recovery, request correlation, and host/firmware codec tests. |
-| 4 | First motor-wire/panel/recording contract | Fixes the small Classic-CAN command/status fixture, UI control meaning, recording source metadata, and H2 acceptance evidence. |
+| 1 | Physical event, TX-result, controller-health, and loss vocabulary | Determines what the adapter can report honestly and what recording preserves. |
+| 2 | Gateway packet/version/framing contract | Determines bounded serial recovery, request correlation, and host/firmware codec tests. |
+| 3 | First motor-wire/panel/recording contract | Fixes the small Classic-CAN command/status fixture, UI control meaning, recording source metadata, and H2 acceptance evidence. |
 
 These decisions are intentionally enough for the demo. They do not gate CAN FD,
 CAN XL, LIN, Vector, Ethernet, general panels, ARXML, or production use.
