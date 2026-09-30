@@ -278,6 +278,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cansim-motor-target-v1"
+version = "0.1.0"
+dependencies = [
+ "cansim-core",
+]
+
+[[package]]
 name = "cansim-motor-v1"
 version = "0.1.0"
 dependencies = [

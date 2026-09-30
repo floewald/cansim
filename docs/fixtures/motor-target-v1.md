@@ -1,0 +1,52 @@
+# `motor-target-v1` fixture boundary
+
+## Purpose and status
+
+`motor-target-v1` is the separate target-position fixture for Cansim's first
+physical ESP32 demo. It does not change the implemented `motor-v1` fixture:
+that older fixture retains its direction/speed command and CAN-FD status
+meaning, so its virtual traces and recordings stay interpretable.
+
+The first implementation supplies a pure fixed-step position plant, strict
+Classic-CAN codecs, a small ECU state holder, and byte-contract tests. A
+virtual-bus scenario, desktop panel, serial gateway, physical recording, and
+ESP32 firmware remain future H1 slices.
+
+## Mechanical meaning
+
+- Position has the inclusive range `0..=1000` visible ticks.
+- The plant starts disabled at position `0` (minimum end stop).
+- On every deterministic 10 ms tick an enabled plant moves at most one visible
+  tick toward its stored target: 100 ticks/second.
+- It clamps at `0` and `1000`; it has no real motor, PID, inertia, current,
+  torque, temperature, ripple, or fault model.
+- A valid Stop command makes the ECU disabled and replaces the stored target
+  with its current position. It therefore holds rather than returning to zero.
+
+## Exact Classic-CAN identities and payloads
+
+All identifiers below are **standard 11-bit Classic CAN data frames**. An
+extended identifier with the same displayed number is unrelated fixture
+traffic. Wrong forms or payloads at an addressed identifier are rejected and
+must not mutate ECU/plant state.
+
+| Message | Identifier / DLC | Byte contract |
+| --- | --- | --- |
+| `MotorCommand` | `0x100`, DLC 3 | Bytes 0--1: target `u16` little-endian, `0..=1000`. Byte 2: bit 0 enables movement; bits 1--7 are zero. If disabled, the target bytes must both be zero. |
+| `MotorStatusClassic` | `0x101`, DLC 8 | Bytes 0--1 actual position `u16` LE; bytes 2--3 stored target `u16` LE; byte 4 flags: enabled/moving/at-min/at-max in bits 0--3, remaining bits zero; byte 5 rolling counter; byte 6 fixed rate `100`; byte 7 zero. |
+| `MotorHeartbeat` | `0x102`, DLC 2 | Byte 0 ready state `0x01`; byte 1 rolling counter. |
+
+Both counters begin at zero after ECU boot and increase modulo 256 for each
+published frame of their respective type.
+
+## Examples
+
+An enabled target of 725 is `0x100` with bytes `d5 02 01`. A Stop is `0x100`
+with bytes `00 00 00`. After 100 ms of movement from zero toward 725, the
+first status is `0x101` with bytes `0a 00 d5 02 03 00 64 00`: actual position
+10, stored target 725, enabled and moving flags, counter zero, rate 100.
+
+The fixed fixture is a learning and integration asset, not an automotive
+database or a generic actuator model. Its explicit version name must travel
+with later recording metadata so bytes are decoded with their own fixture's
+meaning.
