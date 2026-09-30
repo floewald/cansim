@@ -94,6 +94,25 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
 - UI warnings and summaries are projections. The recording retains typed
   lifecycle, controller, loss, protocol, and audit facts alongside raw frames.
 
+### Gateway serial framing
+
+- Use an adapter-private, versioned binary packet protocol over USB serial:
+  binary fields plus CRC-32C are COBS encoded and terminated by byte `0x00`.
+- The v1 header carries protocol major/minor, message type, flags, request ID,
+  and payload length. Decoded packets are capped at 128 bytes for the first
+  Classic-CAN gateway.
+- The delimiter permits resynchronization after corruption. Invalid version,
+  CRC, length, or oversize input is rejected as a typed `ProtocolError` with
+  no CAN side effect.
+- Request IDs correlate application requests with gateway acceptance and final
+  TX outcomes. Device events additionally use the chosen boot identity, stream
+  sequence, and timestamp provenance.
+- Human-readable UART logging is not mixed into the binary gateway stream.
+  The first gateway reports bounded typed diagnostics/health; the separate H0
+  electrical tracer remains available for terminal-oriented wiring diagnosis.
+- The codec receives shared golden vectors and host/firmware tests for valid
+  packets, fragmented input, corruption, oversize input, and resynchronization.
+
 ### Vector after the demo
 
 - Keep a Vector XL adapter as a later, optional native adapter.
@@ -106,8 +125,7 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
 
 | Order | Decision | Why it cannot be guessed later |
 | ---: | --- | --- |
-| 1 | Gateway packet/version/framing contract | Determines bounded serial recovery, request correlation, and host/firmware codec tests. |
-| 2 | First motor-wire/panel/recording contract | Fixes the small Classic-CAN command/status fixture, UI control meaning, recording source metadata, and H2 acceptance evidence. |
+| 1 | First motor-wire/panel/recording contract | Fixes the small Classic-CAN command/status fixture, UI control meaning, recording source metadata, and H2 acceptance evidence. |
 
 These decisions are intentionally enough for the demo. They do not gate CAN FD,
 CAN XL, LIN, Vector, Ethernet, general panels, ARXML, or production use.
