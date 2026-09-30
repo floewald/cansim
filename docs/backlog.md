@@ -20,6 +20,7 @@ corresponding decision.
 | D4 | Inventory the ESP32 bench. | Exact boards, CAN controllers, transceivers, pinout, power, termination parts, and possible CAN FD support are recorded. |
 | D5 | Discover LIN use and hardware. | We know whether LIN is needed for tracing, rest-bus simulation, diagnostics, or testing; identify LDF use, master/schedule-table requirements, and the colleague's actual Vector interface/piggies. |
 | D6 | Classify CAPL and AI/privacy needs. | We know which CAPL responsibilities are panels, simple simulation, complex behavior, diagnostics, tests, or analysis; establish whether Python is allowed and which model/data-sharing constraints apply. |
+| D7 | Define the trace corpus and retention policy. | Small Cansim-owned virtual golden traces, anonymised physical-bench evidence, generated/local artifacts, metadata/provenance, expected outcomes, and repository/privacy rules are documented. |
 
 ## Foundation contracts
 
@@ -47,6 +48,7 @@ corresponding decision.
 | T2.3 | Read-only analysis replay. | T2.2 | **Implemented private local inspection:** the adapter validates and returns bounded immutable typed historical-fact pages from a finalized artifact or verified unclean prefix; the application owns opaque in-process cursors and the CLI renders one page. It neither re-runs a fixture nor transmits, writes, repairs, indexes, decodes signals, or wires a desktop UI. See the [T2.3 plan](plans/t2-read-only-analysis-replay.md). |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
 | T4 | Desktop trace-rendering probe. | T1, D3 | The initial low-rate fixed-preset Tauri tracer renders raw trace rows, latest motor state, and a raw-linked chart. It still needs D3's representative workload to prove bounded/paged delivery and rendering without changing the virtual journal or simulation; that evidence validates or revisits Tauri before durable-recording claims. |
+| T4b | Desktop recording-analysis tracer. | T2.3, T3 | A user opens one finalized/private virtual recording through an application-owned read-only inspection, sees finalization/health/provenance, and can inspect raw typed facts plus definition-based signal views. It does not replay a fixture, transmit, repair an artifact, or claim physical source completeness. |
 | T5 | Local automation API probe. | T1, F5 | A structured external client can safely inspect and control a virtual session with audited capabilities. |
 
 ## MVP — virtual workbench
@@ -72,6 +74,7 @@ corresponding decision.
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
 | L3a | Declarative panels and declarative ECU/scenario rules. | M4, M5 |
 | L3b | Python SDK and deterministic scripting tracer bullet. | F5, M5 |
+| L3i | CAPL-replacement authoring experience. | D6, L3a, L3b | Define the smallest approachable model for event, periodic, panel, simulation and test behavior: declarative rules/panels first, then a documented Python SDK with deterministic virtual tests. Consider a constrained Cansim DSL only if repeated Python patterns prove a stable syntax and safety benefit; do not create an own language merely to imitate CAPL. |
 | L3c | MCP adapter and AI-generated artifact review/preview workflow. | F5, M5 |
 | L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |
