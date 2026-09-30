@@ -33,11 +33,14 @@ capability needs checking before we assume the same behavior.
 - Module and USB bridge markings on both boards.
 - Transceiver-module pin labels: `VCC`, `GND`, TX input, RX output, `CANH`,
   `CANL`, and any standby/slope-control pin.
-- Whether either module includes a termination jumper/resistor.
-- Two 120-ohm terminators, one at each physical endpoint. With the two
-  terminators installed and power disconnected, a meter across `CANH`/`CANL`
-  should read about 60 ohms. See [CAN termination and reflections](../../docs/learning/can-fundamentals.md#termination-and-signal-reflections)
-  for the topology and why both endpoint resistors are required.
+- Termination measurement, with power disconnected: one attached module reads
+  about 120 ohms across `CANH`/`CANL`; both connected modules read about
+  60 ohms. This proves that these two observed module revisions already provide
+  one endpoint termination path each. Keep loose external 120-ohm resistors
+  removed for this two-node bench. This is a measurement of these boards, not a
+  blanket claim about every SN65HVD230 module. See [CAN termination and
+  reflections](../../docs/learning/can-fundamentals.md#termination-and-signal-reflections)
+  for the topology and diagnostic readings.
 - A short twisted pair for CANH/CANL and a shared ground.
 - Safe GPIO choices after verifying the board pinout.
 
@@ -47,7 +50,7 @@ The board labels have now been inspected. Both ESP32 boards expose `D21` and
 `D22`, and the WCMCU-230 modules expose `CTX` and `CRX`; no `RS` pin is exposed.
 The planned H0 mapping is therefore `D21` (GPIO 21) → `CTX` and `CRX` → `D22`
 (GPIO 22), plus 3.3 V and ground for each local module. The complete setup,
-including still-pending bus termination, is recorded in the
+including physical-bus verification, is recorded in the
 [H0 first-bench setup](../fixtures/h0-first-bench-setup.md).
 
 ## Physical CAN FD status

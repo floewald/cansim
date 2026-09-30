@@ -53,11 +53,14 @@ module A CANL ───────── module B CANL
 module A GND  ───────── module B GND
 ```
 
-Install one 120-ohm resistor directly across `CANH` and `CANL` at each endpoint.
-Before applying power, measure across `CANH`/`CANL`: approximately 60 ohms is
-the expected result for the two parallel terminators. A breadboard is a
-convenient way to mount the resistors, but no CAN transmission attempt is made
-until both terminators and this power-off check are present.
+The currently observed module revisions each contain their own approximately
+120-ohm `CANH`/`CANL` termination path. With both modules connected and no
+loose external resistors, the power-off reading is approximately 60 ohms. Keep
+the two loose 120-ohm resistors removed: adding one would create three parallel
+termination paths (about 40 ohms), not a better bus. A breadboard is still a
+convenient way to join the two CAN lines, but no CAN transmission attempt is
+made until the approximately-60-ohm power-off check and direct shared ground
+are present.
 
 ## Firmware allocation, after electrical preflight
 

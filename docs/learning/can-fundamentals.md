@@ -116,8 +116,31 @@ connected between CANH and CANL reads approximately 60 ohms. The resistor has
 no polarity: either leg may connect to CANH. It does **not** go in series with
 CANH or CANL; each resistor bridges the two lines locally.
 
+### Reading the power-off resistance check
+
+Measure only with every node unpowered. The reading includes every termination
+path currently connected to the bus, so it is a quick topology check rather
+than a complete electrical certification.
+
+| Power-off CANH ↔ CANL reading | Typical meaning | Likely behaviour if left unchanged |
+| --- | --- | --- |
+| About 60 ohms | Two 120-ohm endpoint terminators in parallel. | Normal intended high-speed CAN topology. |
+| About 120 ohms, or higher/open circuit | Only one terminator, or none. | An end is under-terminated; signal edges reflect/ring. A short low-rate bench may appear to work, then become unreliable as cable length, bitrate, stubs, or noise increase. |
+| About 40 ohms | Three 120-ohm paths in parallel. | The bus is over-terminated: transmitters see extra load, differential voltage margin falls, and errors become more likely. |
+| About 30 ohms | Four 120-ohm paths in parallel. | Even more excessive loading; do not treat a briefly working bus as correctly terminated. |
+| Near zero ohms | CANH and CANL are directly shorted, perhaps by a jumper or breadboard mistake. | Do not power the bus. Find and remove the short. |
+
+Small deviations around 60 ohms are normal because resistor tolerances and the
+meter itself are not exact. The test does not prove bitrate compatibility,
+ground reference, CANH/CANL routing, waveform quality, acknowledgement, or
+that a controller can communicate; it only gives strong evidence about the DC
+termination network.
+
 For Cansim's short isolated two-ESP32 bench, the two boards are the physical
-ends, so each needs one 120-ohm resistor. A workplace vehicle network may
+ends, so the completed bus needs one 120-ohm path at each end. That path can be
+an external resistor or a resistor already present on a transceiver module; do
+not install another one merely because the component data sheet mentions a
+typical topology. A workplace vehicle network may
 appear to have only one visible resistor because its other endpoint terminator
 is built into another ECU, a harness, or a CAN interface. Do not add an extra
 terminator to a bus without knowing its existing termination.

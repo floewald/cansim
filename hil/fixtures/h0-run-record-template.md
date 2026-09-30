@@ -27,7 +27,7 @@ works.
 - BenchPong TWAI TX/RX GPIOs:
 - `RS`/standby mode verified for both transceivers:
 - `CANH` ↔ `CANH`, `CANL` ↔ `CANL`, and common ground verified:
-- Two endpoint 120-ohm terminators installed:
+- Two endpoint termination paths present (module-internal or external):
 - Power-off resistance across `CANH`/`CANL`: approximately 60 ohm:
 - Selected bitrate: 500 kbit/s:
 
