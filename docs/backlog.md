@@ -66,7 +66,7 @@ corresponding decision.
 
 | ID | Outcome | Depends on |
 | --- | --- | --- |
-| H0 | Bench-only two-ESP Classic-CAN ping/pong electrical tracer; fixed low-rate messages prove wiring/ACK without claiming Cansim gateway behavior. The separated ESP-IDF project and portable host tests exist, but D4 and the physical three-ping evidence remain open. See [H0 plan](../hil/docs/bringup-pingpong.md). | D4 |
+| H0 | **Completed:** bench-only two-ESP Classic-CAN ping/pong electrical tracer. The fixed low-rate three-ping run proved the isolated wiring/ACK path without claiming Cansim gateway behavior. The separated ESP-IDF project and portable host tests remain the bench artifact; do not grow it into gateway firmware. See [H0 plan](../hil/docs/bringup-pingpong.md). | D4 |
 | H1 | ESP32 bench specification and gateway protocol; proposed two-board roles are in the [HIL firmware/gateway plan](../hil/docs/first-firmware-and-gateway-plan.md). | F1b.2b, physical-time part of F2b.2, F5, D4; wire/event and safety contracts remain prerequisites. |
 | H2 | Opt-in ESP32 HIL: raw heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1 |
 | H3 | Opt-in ESP32 fault-observation procedures: controlled board reset/power-cycle or USB/session disconnect, malformed serial traffic, pre-bus capability rejection, bounded backpressure with `DataLoss`/overflow/sequence-gap evidence, and documented manual/supervised recovery experiments. | H2, F5 |
@@ -94,6 +94,6 @@ low-rate desktop tracer slice only; representative-load evidence is still open.
 F0, F1b.1, F1b.2a, F2a, F2b.1, and F6a are decided. F3–F5 and F7 stay
 explicit gates for
 recording, workspace/configuration, physical/automation safety, and
-interchange features respectively. **H0** is the separate electrical bring-up
-exception after D4: it proves only the isolated bench wiring and must not grow
-into production gateway code.
+interchange features respectively. **H0 is completed** as a separate electrical
+bring-up exception after D4: it proves only the isolated bench wiring and must
+not grow into production gateway code.
