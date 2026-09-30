@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# H0 bench helper. It is intentionally not a Cansim adapter or CAN sender.
+set -euo pipefail
+
+readonly SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly PROJECT_DIRECTORY="$(cd "${SCRIPT_DIRECTORY}/.." && pwd)"
+readonly REPOSITORY_DIRECTORY="$(cd "${PROJECT_DIRECTORY}/../../.." && pwd)"
+readonly DEFAULT_IDF_PATH="${REPOSITORY_DIRECTORY}/hil/.toolchains/esp-idf-v5.5.5"
+readonly DEFAULT_IDF_TOOLS_PATH="${REPOSITORY_DIRECTORY}/hil/.toolchains/espressif"
+readonly DEFAULT_BOOTSTRAP_BIN="${REPOSITORY_DIRECTORY}/hil/.toolchains/bootstrap-bin"
+readonly LOCAL_BOARD_CONFIG="${PROJECT_DIRECTORY}/main/h0_board_config.local.h"
+readonly HOST_BUILD_DIRECTORY="${PROJECT_DIRECTORY}/build-host"
+
+die() {
+  printf 'h0ctl: %s\n' "$*" >&2
+  exit 2
+}
+
+usage() {
+  cat <<'EOF'
+Usage: h0ctl <command> [options]
+
+Read-only / host-only:
+  ports
+  host-test
+
+Safe ESP32 image (TWAI disabled):
+  safe-build
+  safe-flash --port /dev/cu.<identified-usb-uart-device>
+  safe-monitor --port /dev/cu.<identified-usb-uart-device>
+
+Physical H0 profile (isolated two-board bench only):
+  physical-build --role ping|pong
+  physical-flash --role ping|pong --port /dev/cu.<identified-usb-uart-device> --isolated-bench
+  physical-monitor --role ping|pong --port /dev/cu.<identified-usb-uart-device> --isolated-bench
+
+This tool never starts a CAN run. The flashed physical image sends its first
+BenchPing only after an operator types exactly `start 3` on the BenchPing UART.
+EOF
+}
+
+require_port() {
+  local port="$1"
+  case "${port}" in
+    /dev/cu.usbserial-*|/dev/cu.SLAB_USBtoUART*|/dev/cu.wchusbserial*) ;;
+    *) die "refusing port ${port}; use an explicit supported USB-UART device" ;;
+  esac
+  [[ -c "${port}" ]] || die "serial port ${port} does not exist or is not a character device"
+}
+
+require_isolated_bench_acknowledgement() {
+  [[ "$1" == "--isolated-bench" ]] || die \
+    "physical operation requires --isolated-bench after completing the H0 preflight"
+}
+
+role_macro() {
+  case "$1" in
+    ping) printf '%s\n' 'H0_BOARD_ROLE_BENCH_PING' ;;
+    pong) printf '%s\n' 'H0_BOARD_ROLE_BENCH_PONG' ;;
+    *) die "unknown role ${1}; expected ping or pong" ;;
+  esac
+}
+
+require_safe_configuration() {
+  [[ ! -e "${LOCAL_BOARD_CONFIG}" ]] || die \
+    "safe profile refuses ${LOCAL_BOARD_CONFIG}; remove it or use the physical profile"
+}
+
+require_physical_configuration() {
+  local role="$1"
+  local expected_role
+  expected_role="$(role_macro "${role}")"
+
+  [[ -f "${LOCAL_BOARD_CONFIG}" ]] || die \
+    "physical profile requires the ignored D4 board configuration ${LOCAL_BOARD_CONFIG}"
+  grep -Eq '^[[:space:]]*#[[:space:]]*define[[:space:]]+H0_BOARD_WIRING_VERIFIED[[:space:]]+1([[:space:]]|$)' \
+    "${LOCAL_BOARD_CONFIG}" || die "local board configuration is not marked H0_BOARD_WIRING_VERIFIED 1"
+  grep -Eq "^[[:space:]]*#[[:space:]]*define[[:space:]]+H0_BOARD_ROLE[[:space:]]+${expected_role}([[:space:]]|$)" \
+    "${LOCAL_BOARD_CONFIG}" || die \
+    "local board configuration does not select ${expected_role}; update it before building ${role}"
+}
+
+prepare_idf() {
+  local idf_path="${CANSIM_H0_IDF_PATH:-${DEFAULT_IDF_PATH}}"
+  local idf_tools_path="${CANSIM_H0_IDF_TOOLS_PATH:-${DEFAULT_IDF_TOOLS_PATH}}"
+  [[ -f "${idf_path}/export.sh" ]] || die \
+    "ESP-IDF export script not found at ${idf_path}; follow the firmware README setup"
+  export IDF_TOOLS_PATH="${idf_tools_path}"
+  if [[ -d "${DEFAULT_BOOTSTRAP_BIN}" ]]; then
+    export PATH="${DEFAULT_BOOTSTRAP_BIN}:${PATH}"
+  fi
+  # ESP-IDF provides idf.py and its required environment only after this source.
+  # shellcheck disable=SC1090
+  source "${idf_path}/export.sh"
+}
+
+run_idf() {
+  prepare_idf
+  (
+    cd "${PROJECT_DIRECTORY}"
+    idf.py "$@"
+  )
+}
+
+build_safe() {
+  require_safe_configuration
+  run_idf -B build-safe -D H0_BUILD_PROFILE=safe build
+}
+
+build_physical() {
+  local role="$1"
+  require_physical_configuration "${role}"
+  run_idf -B "build-physical-${role}" -D H0_BUILD_PROFILE=physical build
+}
+
+parse_port() {
+  [[ "${1:-}" == "--port" ]] || die "expected --port /dev/cu.usbserial-<device>"
+  [[ -n "${2:-}" ]] || die "--port needs a value"
+  require_port "$2"
+  printf '%s\n' "$2"
+}
+
+parse_role() {
+  [[ "${1:-}" == "--role" ]] || die "expected --role ping|pong"
+  [[ -n "${2:-}" ]] || die "--role needs a value"
+  role_macro "$2" >/dev/null
+  printf '%s\n' "$2"
+}
+
+list_ports() {
+  local ports=()
+  shopt -s nullglob
+  ports=(/dev/cu.usbserial-* /dev/cu.SLAB_USBtoUART* /dev/cu.wchusbserial*)
+  shopt -u nullglob
+  if [[ "${#ports[@]}" -eq 0 ]]; then
+    printf 'No supported USB-UART serial devices are connected.\n'
+    return 0
+  fi
+  printf '%s\n' "${ports[@]}"
+}
+
+command_name="${1:-help}"
+case "${command_name}" in
+  help|-h|--help)
+    usage
+    ;;
+  ports)
+    [[ "$#" -eq 1 ]] || die "ports takes no options"
+    list_ports
+    ;;
+  host-test)
+    [[ "$#" -eq 1 ]] || die "host-test takes no options"
+    cmake -S "${PROJECT_DIRECTORY}/tests/host" -B "${HOST_BUILD_DIRECTORY}"
+    cmake --build "${HOST_BUILD_DIRECTORY}"
+    ctest --test-dir "${HOST_BUILD_DIRECTORY}" --output-on-failure
+    "${PROJECT_DIRECTORY}/tests/h0ctl-contract.sh"
+    ;;
+  safe-build)
+    [[ "$#" -eq 1 ]] || die "safe-build takes no options"
+    build_safe
+    ;;
+  safe-flash)
+    [[ "$#" -eq 3 ]] || die "safe-flash requires exactly --port <device>"
+    port="$(parse_port "${2:-}" "${3:-}")"
+    require_safe_configuration
+    run_idf -B build-safe -D H0_BUILD_PROFILE=safe -p "${port}" build flash
+    ;;
+  safe-monitor)
+    [[ "$#" -eq 3 ]] || die "safe-monitor requires exactly --port <device>"
+    port="$(parse_port "${2:-}" "${3:-}")"
+    require_safe_configuration
+    run_idf -B build-safe -D H0_BUILD_PROFILE=safe -p "${port}" monitor
+    ;;
+  physical-build)
+    [[ "$#" -eq 3 ]] || die "physical-build requires exactly --role ping|pong"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    build_physical "${role}"
+    ;;
+  physical-flash)
+    [[ "$#" -eq 6 ]] || die \
+      "physical-flash requires --role ping|pong --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    run_idf -B "build-physical-${role}" -D H0_BUILD_PROFILE=physical -p "${port}" build flash
+    ;;
+  physical-monitor)
+    [[ "$#" -eq 6 ]] || die \
+      "physical-monitor requires --role ping|pong --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    run_idf -B "build-physical-${role}" -D H0_BUILD_PROFILE=physical -p "${port}" monitor
+    ;;
+  *)
+    die "unknown command ${command_name}; run h0ctl help"
+    ;;
+esac

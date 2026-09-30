@@ -64,9 +64,9 @@ before expanding components.
 
 ## Host-only contract tests
 
-These are fast, deterministic tests for the portable codec and state machine;
-they need neither ESP-IDF nor an ESP32. They remain separate from the Rust
-quality gate because HIL is opt-in.
+These are fast, deterministic tests for the portable codec/state machine and
+the H0 helper's no-hardware safety guard; they need neither ESP-IDF nor an
+ESP32. They remain separate from the Rust quality gate because HIL is opt-in.
 
 ```text
 cmake -S hil/firmware/bringup-pingpong/tests/host \
@@ -74,6 +74,38 @@ cmake -S hil/firmware/bringup-pingpong/tests/host \
 cmake --build hil/firmware/bringup-pingpong/build-host
 ctest --test-dir hil/firmware/bringup-pingpong/build-host --output-on-failure
 ```
+
+## H0 command helper
+
+`tools/h0ctl` is a Bash convenience wrapper for this **one bench-only
+firmware project**. It does not select a board automatically, does not accept
+CAN frames, and never enters `start 3` for the operator.
+
+From the repository root:
+
+```text
+hil/firmware/bringup-pingpong/tools/h0ctl ports
+hil/firmware/bringup-pingpong/tools/h0ctl host-test
+hil/firmware/bringup-pingpong/tools/h0ctl safe-build
+hil/firmware/bringup-pingpong/tools/h0ctl safe-flash \
+  --port /dev/cu.usbserial-<identified-esp32-port>
+hil/firmware/bringup-pingpong/tools/h0ctl safe-monitor \
+  --port /dev/cu.usbserial-<identified-esp32-port>
+```
+
+The physical-profile commands remain deliberately more explicit. They require
+the D4 local board configuration to name the requested role and require the
+literal acknowledgement `--isolated-bench` for flash or monitor:
+
+```text
+hil/firmware/bringup-pingpong/tools/h0ctl physical-build --role ping
+hil/firmware/bringup-pingpong/tools/h0ctl physical-flash \
+  --role ping --port /dev/cu.usbserial-<bench-ping-port> --isolated-bench
+```
+
+Run `h0ctl help` for the complete command list. The helper expects the pinned
+project-local SDK by default; an intentional alternate local SDK location can
+be supplied through `CANSIM_H0_IDF_PATH` and `CANSIM_H0_IDF_TOOLS_PATH`.
 
 ## Safe default ESP32 build
 

@@ -100,6 +100,12 @@ It captures the selected toolchain, board/pin identity, termination evidence,
 manual three-ping outcome, and explicit non-claims without making hardware a
 normal development-gate dependency.
 
+The project-local [`h0ctl`](../firmware/bringup-pingpong/tools/h0ctl) helper
+lists detected serial ports and wraps the documented safe/physical build,
+flash, and monitor commands. It always needs an exact serial port; physical
+flash/monitor additionally require the literal `--isolated-bench` and retain
+the manual `start 3` step.
+
 ## Implementation guardrails
 
 The checked-in H0 firmware uses the legacy queued ESP-IDF TWAI API only for
