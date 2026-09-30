@@ -8,9 +8,9 @@ deterministic in-memory virtual CAN session/journal/scheduler exist. The first
 user-runnable virtual motor CLI demo and its bounded observation-query probe
 also exist. An experimental Tauri/React desktop tracer renders fixed virtual
 motor reports but has no hardware or general-workbench capability. The isolated
-H0 ESP32 tracer now has a safe buildable firmware project and host-level
-contract tests, but no physical bench evidence. There is still no production
-gateway or durable recording/replay.
+H0 ESP32 tracer now has safe/physical firmware, host-level contract tests, and
+one documented isolated two-node Classic-CAN ping/pong proof. There is still no
+production gateway or durable recording/replay.
 
 To keep planning useful without presenting plans as software, documents use
 these meanings:
@@ -29,6 +29,7 @@ these meanings:
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run the current virtual application | [Virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md), then the [user guide](user-guide/README.md). |
 | Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
+| Choose the right engineering or HIL workflow | [Workflows and rules](engineering/workflows-and-rules.md), then the detailed [engineering harness](engineering/harness.md). |
 | Understand an accepted architectural boundary | [Architecture overview](architecture/overview.md), [simulation contract](architecture/simulation-contract.md), and the [ADR index](adr/README.md). |
 | Understand the first end-to-end slice | [Contract stack and tracer bullets](plans/contract-stack-and-tracer-bullets.md), then the [motor fixture](fixtures/motor-v1.md). |
 | Learn the domain concepts | [CAN fundamentals](learning/can-fundamentals.md), [frames to signal analysis](learning/trace-and-signal-analysis.md), [simulation and HIL](learning/simulation-and-hil.md), and [LIN fundamentals](learning/lin-fundamentals.md). |

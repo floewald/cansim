@@ -15,8 +15,10 @@ The isolated [H0 firmware project](../firmware/bringup-pingpong/README.md)
 now pins ESP-IDF C and contains a host-tested portable codec/runner plus one
 small TWAI adapter. Its tracked `safe` profile is electrically disabled. The
 `physical` profile requires D4's ignored local board role/GPIO configuration
-and an explicit build selection. It has not yet been flashed or used on a
-physical bus, so H0 itself remains open.
+and an explicit build selection. It has been flashed to the two available
+ESP32 boards and completed one isolated three-ping Classic-CAN run at 500
+kbit/s. That is electrical bench evidence only; H0 remains separate from the
+future Cansim gateway work.
 
 ## Topology
 
@@ -86,6 +88,11 @@ test.
   CANL, ground, termination, or power wiring.
 - Check the wiring and termination procedure in
   [hardware-inventory.md](hardware-inventory.md) before power.
+- Give each serial port one explicit owner. If a monitor says the port is
+  locked, identify the owner and let that operator close it; never kill an
+  unknown monitor automatically. Opening a monitor may reset an ESP32 once via
+  RTS/DTR, and partial early boot text can result from attaching mid-boot.
+  Repeating reset banners after the ready message are a fault to investigate.
 
 ## Deliberate isolation from Cansim
 

@@ -18,6 +18,7 @@ works.
 - BenchPing board/module and USB bridge markings:
 - BenchPong board/module and USB bridge markings:
 - Selected serial ports:
+- Serial-monitor owner(s), if opened:
 
 ## Wiring and electrical preflight
 
@@ -39,6 +40,7 @@ works.
 - Observed `PASS sequence=1`:
 - Observed `PASS sequence=2`:
 - Relevant serial-log excerpt or local log location:
+- Port-lock/repeated-boot observation and owner-resolution, if applicable:
 
 ## Outcome and limits
 
