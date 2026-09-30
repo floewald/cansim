@@ -64,13 +64,19 @@ corresponding decision.
 
 ## Hardware and later expansion
 
+The H1/H2 path is the next physical focus: it produces the first
+Cansim-connected, isolated ESP32 demo. The later lanes below are architecture
+reminders, **not** parallel work; select one only after the demo and its first
+use are stable enough to reveal a concrete need.
+
 | ID | Outcome | Depends on |
 | --- | --- | --- |
 | H0 | **Completed:** bench-only two-ESP Classic-CAN ping/pong electrical tracer. The fixed low-rate three-ping run proved the isolated wiring/ACK path without claiming Cansim gateway behavior. The separated ESP-IDF project and portable host tests remain the bench artifact; do not grow it into gateway firmware. See [H0 plan](../hil/docs/bringup-pingpong.md). | D4 |
-| H1 | ESP32 bench specification and gateway protocol; proposed two-board roles are in the [HIL firmware/gateway plan](../hil/docs/first-firmware-and-gateway-plan.md). | F1b.2b, physical-time part of F2b.2, F5, D4; wire/event and safety contracts remain prerequisites. |
-| H2 | Opt-in ESP32 HIL: raw heartbeat/status plus command/response, reconnect, and malformed serial framing. | H1, M1 |
+| H1 | Decide the physical adapter contract: one-or-more named channels with protocol-specific capabilities; device/boot identity; received/TX/controller/loss facts; device-time versus host-receipt provenance; and a scoped, expiring TX arm/audit policy. The shared coordination must not invent a universal frame. | F1b.2b, physical-time part of F2b.2, F5, D4 |
+| H1.1 | Implement and host-test the ESP32 gateway protocol and Motor-ECU fixture against H1: discovery/capabilities, bounded serial framing, Classic-CAN-only rejection behavior, receive/loss facts, and TX-disarmed boot. | H1 |
+| H2 | **First Cansim-connected physical demo:** an operator selects the isolated ESP32 gateway/channel in the UI, sees raw physical frames plus source/provenance, explicitly arms a tightly scoped `MotorCommand`, and observes real ESP32 `MotorStatusClassic`/heartbeat frames. The same session records and reopens in analysis with raw-row/signal/chart correlation. It remains one 500-kbit/s Classic-CAN bench; it is not Vector support, CAN FD, CAN XL, generic hardware control, or vehicle use. | H1.1, M1, physical-recording/source-provenance slice |
 | H3 | Opt-in ESP32 fault-observation procedures: controlled board reset/power-cycle or USB/session disconnect, malformed serial traffic, pre-bus capability rejection, bounded backpressure with `DataLoss`/overflow/sequence-gap evidence, and documented manual/supervised recovery experiments. | H2, F5 |
-| L1 | Physical CAN FD adapter and HIL validation. | M1, a suitable FD-capable interface/bench |
+| L1 | Physical CAN FD, then CAN XL, adapter and HIL validation—one explicit capability profile at a time, only with suitable controller/transceiver hardware. | M1, a suitable FD/XL-capable interface/bench |
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
 | L3a | Declarative panels and declarative ECU/scenario rules. | M4, M5 |
 | L3b | Python SDK and deterministic scripting tracer bullet. | F5, M5 |
@@ -81,11 +87,15 @@ corresponding decision.
 | L3f | Optional CAN arbitration/load/timing model with documented assumptions and a concrete latency/load use case. | M6, D3 |
 | L3g | Optional actuator-plant fidelity profile (for example, brushed-DC commutation/ripple when motor type and a concrete control/learning use case justify it). | Stable `motor-v1`, parameter/reference data, and a selected sampling/filtering model |
 | L3h | Optional offline ML analysis/plant-identification lane: anomaly detection, trace clustering, or parameter fitting over immutable recordings, with outputs linked to recording ranges, model/version/configuration, and evaluation evidence; no direct physical control. PyTorch is a possible implementation, not a dependency. | M2, D6, explicit data/privacy/evaluation criteria |
-| L4 | SocketCAN, professional adapters, and stronger hardware controls. | F5, H2 |
+| L4 | SocketCAN and professional adapters, including a Vector XL adapter spike: capability/channel discovery and receive-only capture/recording first; separately approved armed TX later. Keep vendor drivers at the adapter edge. | F5, H2, exact device/driver/licence/OS discovery |
 | L5 | LIN virtual bus, LDF support, and physical LIN interface/HIL validation. | D5, F0, a selected LIN support profile |
+| L6 | Automotive Ethernet as its own typed transport, followed only by justified higher-layer profiles such as DoIP or SOME/IP. | A concrete workflow and Ethernet-capable interface |
+| L7 | FlexRay, MOST, and K-Line discovery/acceptance profiles. Implement only after a concrete supported workflow and hardware decision; none is a CAN-frame variant. | D1, a concrete workflow and suitable interface |
+| L8 | Optional device-local instrument capabilities such as GPIO, analog I/O, SPI, I²C, or UART. Keep them separate from network protocol modules and do not model their transactions as CAN frames. | A bench/test-instrument use case and safety contract |
 
 The immediate sequence is ongoing **D1–D5** discovery alongside the next
-virtual probes **T2–T5**. **T1** is implemented: the compiled motor fixture
+virtual probes **T2–T5** and the decision-gated **H1 → H1.1 → H2** physical
+demo path. **T1** is implemented: the compiled motor fixture
 has deterministic Classic-CAN command handling, CAN-FD status publication,
 virtual-time tests, and a small local CLI demonstration. **T1.4** is also
 implemented as a bounded, read-only observation-query probe; it deliberately
@@ -96,4 +106,6 @@ explicit gates for
 recording, workspace/configuration, physical/automation safety, and
 interchange features respectively. **H0 is completed** as a separate electrical
 bring-up exception after D4: it proves only the isolated bench wiring and must
-not grow into production gateway code.
+not grow into production gateway code. **L1 and later lanes are intentionally
+deferred** until the H2 demo and first usage reveal which additional protocol or
+hardware capability has the highest value.
