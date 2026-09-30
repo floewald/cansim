@@ -74,6 +74,26 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
   through the same shape with different provenance. Cansim does not equate its
   precision with the ESP32's timestamp.
 
+### Physical adapter evidence model
+
+- Use a small typed event vocabulary, not only raw received frames or a generic
+  text/error event.
+- The first contract includes adapter/channel lifecycle and configuration,
+  `ObservedCanFrame`, `TxAccepted`, terminal `TxResult`, controller-state
+  changes, `DataLoss`, serial `ProtocolError`, and bounded `GatewayHealth`
+  facts.
+- A Cansim send intent/audit fact, gateway acceptance, and terminal controller
+  outcome remain distinct. A result may be `success`, `failed`, or `unknown`;
+  unknown physical outcomes are never automatically retried.
+- An observed frame is separate physical evidence. A transmit echo is retained
+  only when the adapter explicitly reports it and is linked to its send
+  request; Cansim never invents an observation from a TX result.
+- Loss is never silent. A loss fact names its source, reason, and known count
+  or time range when available. Unknown quantities stay unknown rather than
+  being fabricated for a chart or summary.
+- UI warnings and summaries are projections. The recording retains typed
+  lifecycle, controller, loss, protocol, and audit facts alongside raw frames.
+
 ### Vector after the demo
 
 - Keep a Vector XL adapter as a later, optional native adapter.
@@ -86,9 +106,8 @@ not gateway, motor, CAN FD, recording, or Cansim desktop evidence.
 
 | Order | Decision | Why it cannot be guessed later |
 | ---: | --- | --- |
-| 1 | Physical event, TX-result, controller-health, and loss vocabulary | Determines what the adapter can report honestly and what recording preserves. |
-| 2 | Gateway packet/version/framing contract | Determines bounded serial recovery, request correlation, and host/firmware codec tests. |
-| 3 | First motor-wire/panel/recording contract | Fixes the small Classic-CAN command/status fixture, UI control meaning, recording source metadata, and H2 acceptance evidence. |
+| 1 | Gateway packet/version/framing contract | Determines bounded serial recovery, request correlation, and host/firmware codec tests. |
+| 2 | First motor-wire/panel/recording contract | Fixes the small Classic-CAN command/status fixture, UI control meaning, recording source metadata, and H2 acceptance evidence. |
 
 These decisions are intentionally enough for the demo. They do not gate CAN FD,
 CAN XL, LIN, Vector, Ethernet, general panels, ARXML, or production use.
