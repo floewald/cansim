@@ -28,13 +28,13 @@ recording inspector: it opens only a host-injected private virtual fixture,
 pages immutable typed facts through an application-owned cursor, and reports
 artifact finalization versus an unclean verified prefix. A second fixed Motor
 Bench view creates and reopens an explicitly `FakeGatewayTest` private snapshot
-to render source-aware facts and a loss-segmented motor chart. Neither view can
-select a port, adapter, or physical source. They have no file picker, repair,
-replay, decode, or physical capability. Cansim does not yet implement
+to render source-aware facts and a loss-segmented motor chart. A separate H1
+panel accepts only an operator-entered serial port plus adapter/channel labels,
+performs the receive-only capability handshake, and renders bounded typed facts
+and a loss-segmented live motor chart. It does not discover devices, transmit,
+arm, record, or claim HIL verification. Cansim does not yet implement
 replay-as-simulation, a general recording workspace, arbitrary artifact access,
-or a desktop-wired physical adapter. The H1 foundation includes an explicit
-port, receive-only ESP32 serial transport that produces typed physical facts,
-but it is not yet selected by the application/UI or HIL-verified. See
+or physical transmission. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).

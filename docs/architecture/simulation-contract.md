@@ -18,8 +18,9 @@ virtual attempt and recover its finalization state or verified contiguous
 prefix; its application-owned inspection path returns bounded immutable typed
 historical facts. It does not re-run a fixture, mutate a session, or transmit.
 There is still no replay-as-simulation or faults. A receive-only ESP32 serial
-adapter can produce typed physical facts after an explicit host selects a port,
-but it is not yet connected to the desktop UI or verified as a live HIL trace.
+adapter can produce typed physical facts after an explicit host selects a port;
+the desktop can render its bounded raw trace and loss-segmented motor chart.
+Neither path is verified as a live HIL trace or persists a live capture yet.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
