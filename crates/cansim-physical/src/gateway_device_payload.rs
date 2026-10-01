@@ -1,7 +1,7 @@
 //! Strict receive-side H1.4a payload mapping above the COBS/CRC envelope.
 //!
-//! This checkpoint supports only correlated capability discovery. It has no
-//! serial I/O, event ingress, arm/grant, or CAN transmit operation.
+//! This checkpoint maps one correlated receive-only gateway session. It has no
+//! serial I/O, arm/grant, or CAN transmit operation.
 
 use std::fmt;
 
@@ -10,11 +10,12 @@ use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier};
 use crate::{
     CanControllerState, DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId,
     GatewayHealthState, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
-    GatewayStreamSequence, HostReceiptTimeUs, PhysicalAdapterCapabilities,
+    GatewayStreamSequence, HostDataLoss, HostDataLossReason, HostEventMetadata, HostProtocolFault,
+    HostProtocolFaultKind, HostReceiptTimeUs, PhysicalAdapterCapabilities,
     PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch,
     PhysicalControllerStateChanged, PhysicalDataLoss, PhysicalDataLossQuantity,
-    PhysicalDataLossReason, PhysicalEventMetadata, PhysicalGatewayEvent, PhysicalGatewayHealth,
-    PhysicalTimeUs,
+    PhysicalDataLossReason, PhysicalEventMetadata, PhysicalEventScope, PhysicalGatewayEvent,
+    PhysicalGatewayHealth, PhysicalTimeUs,
 };
 
 const METADATA_BYTES: usize = 33;
@@ -24,6 +25,166 @@ const EVENT_OBSERVED_CLASSIC: u8 = 1;
 const EVENT_HEALTH: u8 = 3;
 const EVENT_CONTROLLER_STATE: u8 = 5;
 const EVENT_GATEWAY_LOSS: u8 = 6;
+
+/// Host-side state for one receive-only H1.4a gateway session.
+///
+/// It owns neither a serial device nor a CAN controller. Callers provide one
+/// already envelope-validated packet at a time and retain ownership of retry,
+/// timeout, reconnect, and byte-stream resynchronization. This state ensures
+/// that an unsolicited event cannot establish source scope and that a gap in
+/// gateway ordering becomes explicit host evidence before later facts are used.
+#[derive(Debug)]
+pub struct GatewayReceiveSession {
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    outstanding_capability_request: Option<GatewayRequestId>,
+    last_scope: Option<PhysicalEventScope>,
+    last_sequence: Option<u64>,
+}
+
+impl GatewayReceiveSession {
+    /// Creates an unestablished receive-only session for one host-selected
+    /// adapter/channel. Gateway payloads can never override that selection.
+    #[must_use]
+    pub const fn new(adapter: AdapterId, channel: PhysicalChannelId) -> Self {
+        Self {
+            adapter,
+            channel,
+            outstanding_capability_request: None,
+            last_scope: None,
+            last_sequence: None,
+        }
+    }
+
+    /// Builds and records the sole outstanding capability request.
+    ///
+    /// The returned packet is only protocol data. Sending it over a port is a
+    /// separate adapter responsibility and cannot transmit a CAN frame.
+    pub fn begin_capabilities(
+        &mut self,
+        request_id: GatewayRequestId,
+    ) -> Result<GatewayPacket, GatewayDevicePayloadError> {
+        if self.outstanding_capability_request.is_some() {
+            return Err(GatewayDevicePayloadError::CapabilityRequestAlreadyOutstanding);
+        }
+        let request = capability_request(request_id)?;
+        self.outstanding_capability_request = Some(request_id);
+        Ok(request)
+    }
+
+    /// Accepts one decoded envelope packet into this session's typed evidence.
+    ///
+    /// Invalid, uncorrelated, out-of-scope, or non-monotonic packets become a
+    /// host protocol-fault fact. They cannot establish scope, conceal a gap,
+    /// or create a CAN observation. A forward sequence gap emits host loss
+    /// evidence immediately before the validated gateway fact.
+    #[must_use]
+    pub fn ingest(
+        &mut self,
+        packet: &GatewayPacket,
+        received_at: HostReceiptTimeUs,
+    ) -> Vec<PhysicalGatewayEvent> {
+        match packet.packet_type() {
+            GatewayPacketType::Capabilities => self.accept_capabilities(packet, received_at),
+            GatewayPacketType::GatewayEvent => self.accept_gateway_event(packet, received_at),
+            GatewayPacketType::CapabilityRequest
+            | GatewayPacketType::TxRequest
+            | GatewayPacketType::TxResult => vec![self.host_protocol_fault(received_at)],
+        }
+    }
+
+    fn accept_capabilities(
+        &mut self,
+        packet: &GatewayPacket,
+        received_at: HostReceiptTimeUs,
+    ) -> Vec<PhysicalGatewayEvent> {
+        let Some(expected_request_id) = self.outstanding_capability_request else {
+            return vec![self.host_protocol_fault(received_at)];
+        };
+        let Ok(capabilities) = decode_capability_report(
+            packet,
+            expected_request_id,
+            self.adapter,
+            self.channel,
+            received_at,
+        ) else {
+            return vec![self.host_protocol_fault(received_at)];
+        };
+        let metadata = capabilities.metadata();
+        if self
+            .last_scope
+            .is_some_and(|scope| scope != metadata.scope())
+            || !self.sequence_advances(metadata)
+        {
+            return vec![self.host_protocol_fault(received_at)];
+        }
+
+        let mut output = self.sequence_loss_before(metadata, received_at);
+        self.outstanding_capability_request = None;
+        self.last_scope = Some(metadata.scope());
+        output.push(PhysicalGatewayEvent::Capabilities(capabilities));
+        output
+    }
+
+    fn accept_gateway_event(
+        &mut self,
+        packet: &GatewayPacket,
+        received_at: HostReceiptTimeUs,
+    ) -> Vec<PhysicalGatewayEvent> {
+        let Ok(event) = decode_gateway_event(packet, self.adapter, self.channel, received_at)
+        else {
+            return vec![self.host_protocol_fault(received_at)];
+        };
+        let Some(metadata) = event.gateway_metadata() else {
+            return vec![self.host_protocol_fault(received_at)];
+        };
+        if self.last_scope != Some(metadata.scope()) || !self.sequence_advances(metadata) {
+            return vec![self.host_protocol_fault(received_at)];
+        }
+
+        let mut output = self.sequence_loss_before(metadata, received_at);
+        output.push(event);
+        output
+    }
+
+    fn sequence_advances(&self, metadata: PhysicalEventMetadata) -> bool {
+        self.last_sequence
+            .is_none_or(|previous| metadata.stream_sequence().value() > previous)
+    }
+
+    fn sequence_loss_before(
+        &mut self,
+        metadata: PhysicalEventMetadata,
+        received_at: HostReceiptTimeUs,
+    ) -> Vec<PhysicalGatewayEvent> {
+        let sequence = metadata.stream_sequence().value();
+        let mut output = Vec::new();
+        if let Some(previous) = self.last_sequence {
+            if sequence > previous.saturating_add(1) {
+                let quantity = sequence - previous - 1;
+                let quantity = u32::try_from(quantity)
+                    .map(PhysicalDataLossQuantity::Exact)
+                    .unwrap_or(PhysicalDataLossQuantity::Unknown);
+                let loss = HostDataLoss::new(
+                    HostEventMetadata::new(self.last_scope, received_at),
+                    quantity,
+                    HostDataLossReason::GatewaySequenceGap,
+                )
+                .expect("a strictly positive gateway sequence gap is valid host loss evidence");
+                output.push(PhysicalGatewayEvent::HostDataLoss(loss));
+            }
+        }
+        self.last_sequence = Some(sequence);
+        output
+    }
+
+    fn host_protocol_fault(&self, observed_at: HostReceiptTimeUs) -> PhysicalGatewayEvent {
+        PhysicalGatewayEvent::HostProtocolFault(HostProtocolFault::new(
+            HostEventMetadata::new(self.last_scope, observed_at),
+            HostProtocolFaultKind::CorruptPacket,
+        ))
+    }
+}
 
 /// Constructs the only H1.4a host-to-gateway packet: a correlated empty
 /// capability request. It cannot describe a CAN frame or transmit command.
@@ -139,6 +300,10 @@ pub fn decode_gateway_event(
     let metadata = decode_metadata(&payload[..METADATA_BYTES], adapter, channel, received_at)?;
     let body = &payload[METADATA_BYTES..];
     match body[0] {
+        EVENT_OBSERVED_CLASSIC => {
+            decode_observed_classic_event(packet, adapter, channel, received_at)
+                .map(PhysicalGatewayEvent::CanFrameObserved)
+        }
         EVENT_HEALTH if body.len() == 2 => {
             let state = match body[1] {
                 0 => GatewayHealthState::Ready,
@@ -227,6 +392,7 @@ fn decode_metadata(
 #[derive(Debug)]
 pub enum GatewayDevicePayloadError {
     ZeroCapabilityRequestId,
+    CapabilityRequestAlreadyOutstanding,
     UnexpectedPacketType,
     RequestIdMismatch,
     UnexpectedEventRequestId,
@@ -239,7 +405,7 @@ pub enum GatewayDevicePayloadError {
 }
 impl fmt::Display for GatewayDevicePayloadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "invalid H1.4a gateway capability payload: {self:?}")
+        write!(f, "invalid H1.4a gateway device payload: {self:?}")
     }
 }
 impl std::error::Error for GatewayDevicePayloadError {}
@@ -295,6 +461,29 @@ mod tests {
             decode_capability_report(
                 &tx,
                 GatewayRequestId::new(1),
+                AdapterId::new(1),
+                PhysicalChannelId::new(0),
+                HostReceiptTimeUs::new(1)
+            )
+            .is_err()
+        );
+        let request = GatewayRequestId::new(2);
+        let mut payload = metadata_payload(1);
+        payload[32] = 1;
+        payload.extend_from_slice(&500_000_u32.to_le_bytes());
+        payload.push(CAPABILITY_CLASSIC);
+        let hardware_timestamp = GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::Capabilities,
+            0,
+            request,
+            payload,
+        )
+        .unwrap();
+        assert!(
+            decode_capability_report(
+                &hardware_timestamp,
+                request,
                 AdapterId::new(1),
                 PhysicalChannelId::new(0),
                 HostReceiptTimeUs::new(1)
@@ -365,5 +554,130 @@ mod tests {
                 PhysicalGatewayEvent::CanFrameObserved(_)
             ));
         }
+    }
+
+    #[test]
+    fn receive_session_requires_correlated_capabilities_before_events() {
+        let mut session = GatewayReceiveSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let request = GatewayRequestId::new(9);
+        assert_eq!(
+            session.begin_capabilities(request).unwrap().packet_type(),
+            GatewayPacketType::CapabilityRequest
+        );
+
+        let report = capability_report_packet(request, 10);
+        let established = session.ingest(&report, HostReceiptTimeUs::new(100));
+        assert!(matches!(
+            established.as_slice(),
+            [PhysicalGatewayEvent::Capabilities(_)]
+        ));
+
+        let event = observed_packet(11, 0x101, &[0xd5, 0x02, 1]);
+        let received = session.ingest(&event, HostReceiptTimeUs::new(101));
+        assert!(matches!(
+            received.as_slice(),
+            [PhysicalGatewayEvent::CanFrameObserved(observed)]
+                if observed.frame().identifier().raw() == 0x101
+        ));
+    }
+
+    #[test]
+    fn receive_session_turns_forward_sequence_gap_into_host_loss() {
+        let mut session = GatewayReceiveSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let request = GatewayRequestId::new(9);
+        session.begin_capabilities(request).unwrap();
+        let _ = session.ingest(
+            &capability_report_packet(request, 10),
+            HostReceiptTimeUs::new(100),
+        );
+
+        let received = session.ingest(
+            &observed_packet(13, 0x101, &[1]),
+            HostReceiptTimeUs::new(101),
+        );
+        assert!(matches!(
+            received.as_slice(),
+            [
+                PhysicalGatewayEvent::HostDataLoss(loss),
+                PhysicalGatewayEvent::CanFrameObserved(_)
+            ] if loss.reason() == HostDataLossReason::GatewaySequenceGap
+                && loss.quantity() == PhysicalDataLossQuantity::Exact(2)
+                && loss.metadata().last_known_scope().is_some()
+        ));
+    }
+
+    #[test]
+    fn receive_session_rejects_unsolicited_or_duplicate_sequence_as_host_fault() {
+        let mut session = GatewayReceiveSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let before_handshake = session.ingest(
+            &observed_packet(10, 0x101, &[1]),
+            HostReceiptTimeUs::new(100),
+        );
+        assert!(matches!(
+            before_handshake.as_slice(),
+            [PhysicalGatewayEvent::HostProtocolFault(fault)]
+                if fault.metadata().last_known_scope().is_none()
+        ));
+
+        let request = GatewayRequestId::new(9);
+        session.begin_capabilities(request).unwrap();
+        let _ = session.ingest(
+            &capability_report_packet(request, 10),
+            HostReceiptTimeUs::new(101),
+        );
+        let _ = session.ingest(
+            &observed_packet(11, 0x101, &[1]),
+            HostReceiptTimeUs::new(102),
+        );
+        let duplicate = session.ingest(
+            &observed_packet(11, 0x101, &[1]),
+            HostReceiptTimeUs::new(103),
+        );
+        assert!(matches!(
+            duplicate.as_slice(),
+            [PhysicalGatewayEvent::HostProtocolFault(fault)]
+                if fault.metadata().last_known_scope().is_some()
+        ));
+    }
+
+    fn capability_report_packet(request: GatewayRequestId, sequence: u64) -> GatewayPacket {
+        let mut payload = metadata_payload(sequence);
+        payload.extend_from_slice(&500_000_u32.to_le_bytes());
+        payload.push(CAPABILITY_CLASSIC);
+        GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::Capabilities,
+            0,
+            request,
+            payload,
+        )
+        .unwrap()
+    }
+
+    fn observed_packet(sequence: u64, identifier: u16, data: &[u8]) -> GatewayPacket {
+        let mut payload = metadata_payload(sequence);
+        payload.push(EVENT_OBSERVED_CLASSIC);
+        payload.push(0);
+        payload.extend_from_slice(&identifier.to_le_bytes());
+        payload.push(u8::try_from(data.len()).unwrap());
+        payload.extend_from_slice(data);
+        GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::GatewayEvent,
+            0,
+            GatewayRequestId::new(0),
+            payload,
+        )
+        .unwrap()
+    }
+
+    fn metadata_payload(sequence: u64) -> Vec<u8> {
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&1_u64.to_le_bytes());
+        payload.extend_from_slice(&2_u64.to_le_bytes());
+        payload.extend_from_slice(&sequence.to_le_bytes());
+        payload.extend_from_slice(&4_u64.to_le_bytes());
+        payload.push(0);
+        payload
     }
 }
