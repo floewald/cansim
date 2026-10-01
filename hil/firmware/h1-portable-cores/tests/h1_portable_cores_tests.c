@@ -8,6 +8,7 @@
 #include "h1/gateway_core.h"
 #include "h1/gateway_evidence_queue.h"
 #include "h1/gateway_payload.h"
+#include "h1/gateway_runtime.h"
 #include "h1/gateway_session.h"
 #include "h1/motor_ecu.h"
 
@@ -76,6 +77,27 @@ static size_t make_framed_envelope_for_test(
     decoded[decoded_length++] = (uint8_t)((crc >> 16U) & UINT32_C(0xFF));
     decoded[decoded_length++] = (uint8_t)((crc >> 24U) & UINT32_C(0xFF));
     return cobs_encode_for_test(decoded, decoded_length, out_framed);
+}
+
+static h1_gateway_runtime_uart_result_t feed_runtime_packet(
+    h1_gateway_runtime_t *runtime,
+    const h1_gateway_packet_t *packet,
+    uint64_t software_receive_time_us
+) {
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t framed_length = 0U;
+    size_t index;
+    h1_gateway_runtime_uart_result_t result = H1_GATEWAY_RUNTIME_UART_NO_PACKET;
+
+    assert(h1_gateway_packet_encode(packet, framed, sizeof(framed), &framed_length) ==
+           H1_GATEWAY_PACKET_OK);
+    for (index = 0U; index < framed_length; ++index) {
+        result = h1_gateway_runtime_receive_uart_byte(runtime, framed[index], software_receive_time_us);
+        if (index + 1U != framed_length) {
+            assert(result == H1_GATEWAY_RUNTIME_UART_NO_PACKET);
+        }
+    }
+    return result;
 }
 
 static void test_gateway_packet_matches_shared_rust_golden_vector(void) {
@@ -435,6 +457,109 @@ static void test_evidence_queue_owns_reconnect_loss_sequence(void) {
     assert(packet.payload[16] == 1U);
 }
 
+static void test_gateway_runtime_gates_evidence_on_report_write_and_discloses_recovery(void) {
+    const h1_gateway_packet_t capability_request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 7U,
+        .payload_length = 0U,
+    };
+    const h1_gateway_packet_t tx_request = {
+        .type = H1_GATEWAY_PACKET_TX_REQUEST,
+        .request_id = 8U,
+        .payload_length = 0U,
+    };
+    const h1_can_frame_t frame = {
+        .identifier = 0x123U,
+        .is_extended = false,
+        .is_remote = false,
+        .dlc = 1U,
+        .data = {0x5AU},
+    };
+    h1_gateway_runtime_t runtime;
+    h1_gateway_packet_t packet;
+
+    h1_gateway_runtime_init(&runtime, 7U, 11U);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 10U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_IGNORED_SESSION_NOT_ACTIVE);
+
+    assert(feed_runtime_packet(&runtime, &capability_request, 20U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_peek_capability_response(&runtime, &packet));
+    assert(packet.type == H1_GATEWAY_PACKET_CAPABILITIES && packet.payload[16] == 0U);
+    h1_gateway_runtime_capability_write_complete(&runtime, false);
+
+    assert(feed_runtime_packet(&runtime, &capability_request, 30U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_peek_capability_response(&runtime, &packet));
+    assert(packet.payload[16] == 1U);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(feed_runtime_packet(&runtime, &tx_request, 35U) ==
+           H1_GATEWAY_RUNTIME_UART_PACKET_REJECTED);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 40U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &packet));
+    assert(packet.type == H1_GATEWAY_PACKET_EVENT);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(packet.payload[16] == 2U);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(packet.payload[16] == 3U);
+    assert(!h1_gateway_runtime_pop_evidence(&runtime, &packet));
+}
+
+static void test_gateway_runtime_drops_partial_and_queued_data_after_write_failure(void) {
+    const h1_gateway_packet_t capability_request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 7U,
+        .payload_length = 0U,
+    };
+    const h1_can_frame_t frame = {
+        .identifier = 0x123U,
+        .is_extended = false,
+        .is_remote = false,
+        .dlc = 0U,
+    };
+    h1_gateway_runtime_t runtime;
+    h1_gateway_packet_t packet;
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t framed_length = 0U;
+    size_t index;
+
+    h1_gateway_runtime_init(&runtime, 7U, 11U);
+    assert(feed_runtime_packet(&runtime, &capability_request, 10U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 11U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+
+    assert(h1_gateway_packet_encode(
+               &capability_request, framed, sizeof(framed), &framed_length
+           ) == H1_GATEWAY_PACKET_OK);
+    assert(h1_gateway_runtime_receive_uart_byte(&runtime, framed[0], 12U) ==
+           H1_GATEWAY_RUNTIME_UART_NO_PACKET);
+    h1_gateway_runtime_write_failed(&runtime);
+    for (index = 1U; index < framed_length; ++index) {
+        assert(h1_gateway_runtime_receive_uart_byte(&runtime, framed[index], 13U) !=
+               H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    }
+    assert(!h1_gateway_runtime_pop_evidence(&runtime, &packet));
+
+    assert(feed_runtime_packet(&runtime, &capability_request, 14U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_peek_capability_response(&runtime, &packet));
+    assert(packet.payload[16] == 2U);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 15U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(packet.payload[16] == 3U);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(packet.payload[16] == 4U);
+}
+
 static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_action(void) {
     h1_gateway_core_t gateway;
     h1_gateway_packet_t packet;
@@ -693,6 +818,8 @@ int main(void) {
     test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss();
     test_evidence_queue_surfaces_loss_before_a_later_observation();
     test_evidence_queue_owns_reconnect_loss_sequence();
+    test_gateway_runtime_gates_evidence_on_report_write_and_discloses_recovery();
+    test_gateway_runtime_drops_partial_and_queued_data_after_write_failure();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
     test_motor_rejects_near_misses_and_stop_holds_immediately();

@@ -11,6 +11,7 @@ add_library(h1_gateway_core STATIC
     src/gateway_metadata.c
     src/gateway_evidence_queue.c
     src/gateway_session.c
+    src/gateway_runtime.c
     src/gateway_core.c
 )
 target_include_directories(h1_gateway_core PUBLIC include)

@@ -1,9 +1,10 @@
 # H1.4a ESP32 receive-only firmware wrapper
 
-**Status:** Planned deep-lane checkpoint. It follows the reviewed
-[H1.4a payload contract](h1-4a-receive-payload-contract.md) and the completed
-host/C codec checkpoints. No wrapper, flash, or hardware verification has been
-performed under this plan.
+**Status:** The host-tested portable composition root is complete: it joins the
+bounded stream parser, capability-report lifecycle, shared metadata source, and
+evidence queue without platform I/O. It follows the reviewed
+[H1.4a payload contract](h1-4a-receive-payload-contract.md). The ESP-IDF
+wrapper, flash, and hardware verification remain unperformed.
 
 ## Immediate outcome
 
