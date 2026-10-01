@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "h1/gateway_core.h"
+#include "h1/gateway_payload.h"
 #include "h1/motor_ecu.h"
 
 /* Test-only COBS construction permits valid-CRC invalid-header cases. */
@@ -44,6 +45,7 @@ static size_t make_framed_envelope_for_test(
     uint8_t minor,
     uint8_t type,
     uint8_t flags,
+    uint32_t request_id,
     uint16_t declared_payload_length,
     const uint8_t *actual_payload,
     size_t actual_payload_length,
@@ -57,10 +59,10 @@ static size_t make_framed_envelope_for_test(
     decoded[1] = minor;
     decoded[2] = type;
     decoded[3] = flags;
-    decoded[4] = 0U;
-    decoded[5] = 0U;
-    decoded[6] = 0U;
-    decoded[7] = 0U;
+    decoded[4] = (uint8_t)(request_id & UINT32_C(0xFF));
+    decoded[5] = (uint8_t)((request_id >> 8U) & UINT32_C(0xFF));
+    decoded[6] = (uint8_t)((request_id >> 16U) & UINT32_C(0xFF));
+    decoded[7] = (uint8_t)((request_id >> 24U) & UINT32_C(0xFF));
     decoded[8] = (uint8_t)(declared_payload_length & UINT16_C(0xFF));
     decoded[9] = (uint8_t)(declared_payload_length >> 8U);
     if (actual_payload_length != 0U) {
@@ -147,6 +149,79 @@ static void test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activi
     assert(gateway.rejected_packet_count == 1U);
 }
 
+static void test_gateway_payloads_match_the_h1_4a_capability_and_observation_bodies(void) {
+    const h1_gateway_event_metadata_t metadata = {
+        .boot_id = 1U,
+        .configuration_epoch = 2U,
+        .stream_sequence = 3U,
+        .device_time_us = 4U,
+        .timestamp_provenance = H1_GATEWAY_TIMESTAMP_SOFTWARE_RECEIVE,
+    };
+    static const uint8_t expected_capabilities[] = {
+        0x01U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x02U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x03U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x04U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x00U, 0x20U, 0xA1U, 0x07U, 0x00U, 0x01U,
+    };
+    static const uint8_t expected_observation[] = {
+        0x01U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x02U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x03U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x04U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U,
+        0x00U, 0x01U, 0x00U, 0x01U, 0x01U, 0x03U, 0xD5U, 0x02U, 0x01U,
+    };
+    const h1_can_frame_t frame = {
+        .identifier = 0x101U,
+        .is_extended = false,
+        .is_remote = false,
+        .dlc = 3U,
+        .data = {0xD5U, 0x02U, 0x01U},
+    };
+    h1_gateway_packet_t packet;
+
+    assert(h1_gateway_payload_build_capabilities(9U, &metadata, &packet) ==
+           H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.type == H1_GATEWAY_PACKET_CAPABILITIES && packet.request_id == 9U);
+    assert(packet.payload_length == sizeof(expected_capabilities));
+    assert(memcmp(packet.payload, expected_capabilities, sizeof(expected_capabilities)) == 0);
+
+    assert(h1_gateway_payload_build_observed_classic(
+               &metadata, H1_GATEWAY_CAPTURE_BUS, &frame, &packet
+           ) == H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.type == H1_GATEWAY_PACKET_EVENT && packet.request_id == 0U);
+    assert(packet.payload_length == sizeof(expected_observation));
+    assert(memcmp(packet.payload, expected_observation, sizeof(expected_observation)) == 0);
+}
+
+static void test_gateway_rejects_nonempty_or_zero_id_capability_requests(void) {
+    h1_gateway_core_t gateway;
+    h1_gateway_packet_t request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 0U,
+        .payload_length = 0U,
+    };
+    h1_gateway_packet_result_t packet_result;
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t framed_length = 0U;
+
+    h1_gateway_core_init(&gateway);
+    assert(h1_gateway_packet_encode(&request, framed, sizeof(framed), &framed_length) ==
+           H1_GATEWAY_PACKET_OK);
+    assert(h1_gateway_core_receive_framed(
+               &gateway, framed, framed_length, NULL, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    request.request_id = 1U;
+    request.payload_length = 1U;
+    request.payload[0] = 0x42U;
+    assert(h1_gateway_packet_encode(&request, framed, sizeof(framed), &framed_length) ==
+           H1_GATEWAY_PACKET_OK);
+    assert(h1_gateway_core_receive_framed(
+               &gateway, framed, framed_length, NULL, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(gateway.rejected_packet_count == 2U);
+}
+
 static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_action(void) {
     h1_gateway_core_t gateway;
     h1_gateway_packet_t packet;
@@ -166,6 +241,7 @@ static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_ac
         H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
         0U,
         0U,
+        0U,
         NULL,
         0U,
         framed
@@ -180,6 +256,7 @@ static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_ac
         H1_GATEWAY_PROTOCOL_MINOR,
         H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
         1U,
+        0U,
         0U,
         NULL,
         0U,
@@ -196,6 +273,7 @@ static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_ac
         0x7FU,
         0U,
         0U,
+        0U,
         NULL,
         0U,
         framed
@@ -209,6 +287,7 @@ static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_ac
         H1_GATEWAY_PROTOCOL_MAJOR,
         H1_GATEWAY_PROTOCOL_MINOR,
         H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        0U,
         0U,
         1U,
         NULL,
@@ -260,6 +339,7 @@ static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_ac
         H1_GATEWAY_PROTOCOL_MINOR,
         H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
         0U,
+        1U,
         0U,
         NULL,
         0U,
@@ -393,6 +473,8 @@ static void test_motor_cadence_counters_and_end_stops_match_the_fixture(void) {
 int main(void) {
     test_gateway_packet_matches_shared_rust_golden_vector();
     test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activity();
+    test_gateway_payloads_match_the_h1_4a_capability_and_observation_bodies();
+    test_gateway_rejects_nonempty_or_zero_id_capability_requests();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
     test_motor_rejects_near_misses_and_stop_holds_immediately();

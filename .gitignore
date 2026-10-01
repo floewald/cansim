@@ -33,6 +33,7 @@
 /hil/.toolchains/
 /hil/firmware/.pio/
 /hil/firmware/build/
+/hil/firmware/h1-portable-cores/build*/
 /hil/firmware/bringup-pingpong/build*/
 /hil/firmware/bringup-pingpong/main/h0_board_config.local.h
 /hil/firmware/bringup-pingpong/sdkconfig*

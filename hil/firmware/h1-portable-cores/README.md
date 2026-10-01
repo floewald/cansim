@@ -8,10 +8,13 @@ controller, GPIO, flash, or CAN-transmit code.
 ## Contents
 
 - `h1_gateway_core`: bounded COBS/CRC-32C v1 envelope validation plus the
-  fixed Classic-CAN-only capability profile. It boots application-TX-disarmed;
-  a valid `TxRequest` is classified as rejected and cannot become a queue or
-  CAN action. There is deliberately no arbitrary `arm()` API. H1.1d must add
-  the verified scoped-grant and atomic controller-enqueue boundary.
+  fixed Classic-CAN-only capability profile. It accepts only an empty,
+  nonzero-ID capability request and can construct the matching fixed H1.4a
+  capability report or a standard Classic-CAN observation payload. It boots
+  application-TX-disarmed; a valid `TxRequest` is classified as rejected and
+  cannot become a queue or CAN action. There is deliberately no arbitrary
+  `arm()` API. H1.4b must add the verified scoped-grant and atomic
+  controller-enqueue boundary.
 - `h1_motor_ecu_core`: exact `motor-target-v1` command decoder, 10 ms
   target-following plant, 100 ms status intent, and 500 ms heartbeat intent.
   Its output values are **frame intents**, not physical transmission. The ECU
@@ -23,7 +26,9 @@ The gateway's first host vector is byte-identical to [gateway packet v1]
 little-endian fields, an embedded zero, and the delimiter. The C test also
 uses the `motor-target-v1` documented example: target `725` followed by 100 ms
 produces status `0a 00 d5 02 03 00 64 00`; the first heartbeat at 500 ms is
-`01 00`. There is no known C↔Rust discrepancy for these vectors.
+`01 00`. The H1.4a Rust and C tests also fix the same 33-byte metadata prefix
+and Classic capability/observation bodies. There is no known C↔Rust
+discrepancy for these vectors.
 
 ## Host tests
 

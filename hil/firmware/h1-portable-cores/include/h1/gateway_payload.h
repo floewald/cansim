@@ -1,0 +1,59 @@
+#ifndef CANSIM_H1_GATEWAY_PAYLOAD_H
+#define CANSIM_H1_GATEWAY_PAYLOAD_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "h1/can_frame.h"
+#include "h1/gateway_packet.h"
+
+enum {
+    H1_GATEWAY_METADATA_BYTES = 33,
+    H1_GATEWAY_CAPABILITY_BODY_BYTES = 5,
+    H1_GATEWAY_CAPABILITY_CLASSIC_CAN = 1,
+    H1_GATEWAY_EVENT_OBSERVED_CLASSIC = 1,
+};
+
+typedef enum {
+    H1_GATEWAY_TIMESTAMP_SOFTWARE_RECEIVE = 0,
+} h1_gateway_timestamp_provenance_t;
+
+typedef struct {
+    uint64_t boot_id;
+    uint64_t configuration_epoch;
+    uint64_t stream_sequence;
+    uint64_t device_time_us;
+    h1_gateway_timestamp_provenance_t timestamp_provenance;
+} h1_gateway_event_metadata_t;
+
+typedef enum {
+    H1_GATEWAY_CAPTURE_BUS = 0,
+    H1_GATEWAY_CAPTURE_LOCAL_TX_ECHO = 1,
+} h1_gateway_capture_point_t;
+
+typedef enum {
+    H1_GATEWAY_PAYLOAD_OK = 0,
+    H1_GATEWAY_PAYLOAD_INVALID_REQUEST,
+    H1_GATEWAY_PAYLOAD_INVALID_METADATA,
+    H1_GATEWAY_PAYLOAD_INVALID_FRAME,
+} h1_gateway_payload_result_t;
+
+/* Returns true only for the exact empty, nonzero-ID H1.4a discovery request. */
+bool h1_gateway_payload_is_capability_request(const h1_gateway_packet_t *packet);
+
+/* Builds the fixed H1.4a Classic-only capability report body and envelope. */
+h1_gateway_payload_result_t h1_gateway_payload_build_capabilities(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_packet_t *out_packet
+);
+
+/* Builds one unsolicited H1.4a standard Classic-CAN observation event. */
+h1_gateway_payload_result_t h1_gateway_payload_build_observed_classic(
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_capture_point_t capture_point,
+    const h1_can_frame_t *frame,
+    h1_gateway_packet_t *out_packet
+);
+
+#endif
