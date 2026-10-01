@@ -137,6 +137,10 @@ own feature/version rule and fixed maximum body size.
 5. Only then design H1.4b's distinct arm/grant/audit/TX payloads and controller
    queue semantics.
 
+The device-side wrapper sequence, binary-console isolation, and bounded
+receive-evidence queue acceptance checks are expanded in the planned
+[H1.4a firmware receive wrapper](h1-4a-firmware-receive-wrapper.md).
+
 ## Non-claims / handoff
 
 No packet in this checkpoint authorizes physical transmission. The next focused

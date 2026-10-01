@@ -79,3 +79,25 @@ audits existing work rather than reconstructing it.
 **Reusable rule.** Small slices are only efficient when they also have cheap,
 specific evidence. Do not multiply full-suite gates, broad reviews, or source
 rediscovery for every internal checkpoint.
+
+## 2026-10: Binary protocol isolation is a build configuration property
+
+**Context.** The H1.4a gateway plan initially required that USB/UART0 carry
+binary COBS/CRC protocol data and proposed removing application `ESP_LOG`
+calls as the check.
+
+**Failure mode.** Source-level log removal cannot prove that ESP-IDF framework
+or bootloader console output is not still assigned to the same UART. A valid
+packet stream can then be contaminated outside the application source that was
+reviewed.
+
+**Correction.** The firmware plan now names the required console/log settings
+and requires an inspection of the generated build configuration in addition to
+the source-level check. It also treats controller overflow, timing ownership,
+and reconnect state as explicit evidence rules rather than informal wrapper
+details.
+
+**Reusable rule.** For any byte-exact protocol sharing a platform console,
+prove the generated runtime/build configuration owns that console exclusively;
+absence of application print calls is necessary but not sufficient. Test
+recovery and loss semantics at each transport lifecycle boundary.
