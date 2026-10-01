@@ -37,3 +37,28 @@ receipt, or motor behavior. Those require later boundary and opt-in HIL
 evidence.
 
 Related decision record: [H1 `BenchLeaseV1` policy](../plans/h1-bench-lease-policy.md).
+
+## 2026-10: A physical-flash manifest must cover the complete image set
+
+**Context.** The guarded H1 flash helper initially bound its physical-build
+manifest to the application binary and the generated `flash_args` file.
+
+**Failure mode.** `esptool write_flash @flash_args` also writes the bootloader
+and partition table. Replacing either referenced image after the build left
+the application and argument-file hashes unchanged, so the helper could claim
+to flash a verified build while writing unverified bytes.
+
+**Correction.** The helper now parses only its supported, ordinary image-entry
+layout, hashes each referenced image together with its offset and relative
+path, and verifies the whole set before it can invoke the flashing boundary.
+The host-only contract mutates the bootloader and partition-table images in
+turn and proves that both cases stop before the stubbed `esptool` call.
+
+**Reusable rule.** A manifest that authorizes a physical action must bind every
+input consumed by that action, not merely the most visible application artifact.
+Reject an unknown input layout rather than silently treating unverified inputs
+as covered.
+
+**Limits of this evidence.** This proves a local pre-flash integrity guard. It
+does not prove board identity, electrical isolation, successful programming,
+or CAN behavior; those remain explicit operator and HIL checks.
