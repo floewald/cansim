@@ -39,6 +39,7 @@ pub use cansim_recording_local::LocalRecordingDisposition;
 mod motor_dbc_trace;
 mod motor_trace;
 mod physical_motor_bench;
+mod physical_motor_command;
 mod physical_recording;
 mod physical_session;
 
@@ -49,6 +50,7 @@ pub use physical_motor_bench::{
     PhysicalMotorBenchFrame, PhysicalMotorBenchReport, PhysicalMotorBenchSample,
     create_physical_motor_bench_fixture,
 };
+pub use physical_motor_command::StagedMotorTarget;
 pub use physical_recording::{
     MAX_PHYSICAL_RECORDING_ANALYSIS_PAGE_FACTS, PhysicalRecordingAnalysis,
     PhysicalRecordingAnalysisCursor, PhysicalRecordingAnalysisError, PhysicalRecordingAnalysisPage,

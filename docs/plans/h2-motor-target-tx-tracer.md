@@ -1,0 +1,61 @@
+# H2 guarded motor-target TX tracer bullet
+
+## Outcome
+
+Prove one isolated, physical causal loop without creating a generic CAN sender:
+
+```text
+operator selects gateway/channel and arms
+  → Cansim sends one valid `motor-target-v1` target command (initial demo: 725)
+  → gateway reports typed acceptance and terminal controller result
+  → motor ECU publishes status/heartbeat
+  → Cansim retains source-aware command/result/observation evidence
+  → operator disarms
+```
+
+## Fixed scope
+
+- Exactly standard Classic CAN data `0x100`, DLC 3, as defined by
+  `motor-target-v1`; target is `0..=1000`, enable bit is valid, and reserved
+  bits are zero.
+- One selected ESP32 gateway, one selected channel, fixed 500 kbit/s profile,
+  and one isolated two-board bench.
+- Arm, disarm, and `Apply target` are distinct application actions. A lease is
+  short-lived, bound to gateway boot/configuration/adapter/channel, rate-limited,
+  and checked by the gateway immediately before controller enqueue.
+- Every accepted/rejected/unknown controller outcome stays a typed fact beside
+  observed status frames. No action is retried automatically.
+
+## Non-goals
+
+- Raw-frame editor, arbitrary IDs, cyclic sends, CAN FD/XL, LIN, vehicle use,
+  or generic scripting TX. Those are deferred to H2a.
+- Authentication, multi-party approval, actuator deadman behavior, exact wire
+  timing, or a claim that disarm cancels a command already accepted by the ECU.
+
+## Checkpoints and acceptance evidence
+
+| Checkpoint | Claim and focused evidence | Near miss |
+| --- | --- | --- |
+| P1: typed host request | Application can create only the exact fixture command from a staged target and rejects invalid target/state before adapter I/O. | `1001`, disabled nonzero target, missing arm, or stale gateway scope creates no request. |
+| P2: versioned packets | Host/C packet codecs represent arm, grant, target request, disarm, and typed terminal result with correlation. | Corrupt, wrong version, wrong grant, or malformed payload reaches no controller seam. |
+| P3: gateway atomic admission | Portable C and ESP-IDF wrapper validate active grant/scope/rate/payload at controller enqueue, clear/refuse queued work on invalidation, and emit typed result. | Expiry/reboot/disconnect/config change/queue-full produces explicit rejection or unknown result, never a hidden send. |
+| P4: app/UI trace | Explicit physical panel displays selected scope, arm state/expiry, staged target, result/audit evidence, and linked raw status trace. | Apply while disarmed has no serial request; UI cannot submit raw bytes or another ID. |
+| P5: HIL evidence | Guarded isolated run records one arm → target 725 → status progression → disarm in the run record. | Missing observation/result fails visibly; no success inferred from a host request alone. |
+
+## Implementation order
+
+1. Extend the existing typed physical and packet contracts with the smallest
+   correlated arm/grant/request/result vocabulary; test Rust/C golden vectors.
+2. Build the portable C gateway state machine and controller queue seam; keep
+   ESP-IDF as a thin TWAI/USB adapter and preserve receive-only safe builds.
+3. Add application policy/session orchestration and test it against the fake
+   gateway. This creates audit/trace facts before UI work.
+4. Add the desktop controls, deliberately restricted to the target slider/input
+   and arm/apply/disarm lifecycle.
+5. Build, flash, and execute the opt-in HIL run only after the focused tests,
+   source checks, and final review pass.
+
+The current H1 receive path remains usable until P3 replaces it with an
+explicitly guarded transmit-capable profile. No code in this plan authorizes a
+physical flash or transmit operation by itself.
