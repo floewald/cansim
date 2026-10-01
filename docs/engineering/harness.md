@@ -34,6 +34,16 @@ implementation into unbounded rediscovery.
 - Use the smallest useful loop: implement, run focused tests, inspect the
   result, then run one relevant final gate. Escalate to a broader gate only
   when the targeted result or changed boundary warrants it.
+- Split a deep lane into independently compilable checkpoint slices when its
+  implementation changes more than one boundary. A checkpoint has one narrow
+  outcome, a focused test, `git diff --check`, and a local commit; it does not
+  automatically run the full workspace gate. Run `cargo xtask check` once at
+  the completed deep-lane feature/merge boundary, or earlier only when a
+  change affects the whole workspace or a safety boundary.
+- Keep an interruption handoff in the plan or commit message: current branch,
+  accepted checkpoint, exact next focused command, and intentional non-claims.
+  On resumption inspect that worktree first; do not regenerate an unfinished
+  implementation from its broad plan.
 - Give every review a named risk and a stop condition. Default to one reviewer
   for a deep lane; add another only when it covers a genuinely independent
   risk or the first review finds a material safety/semantic gap.
@@ -154,15 +164,17 @@ the branch rule applies to the next slice onward.
    gate. A second reviewer needs an independent named risk—for example,
    architecture direction plus state/concurrency correctness—not merely a
    second opinion. Resolve findings or record why they do not apply.
-3. Run the narrowest relevant test while implementing, then the final relevant
-   gate: normally `cargo xtask check`, plus the explicit desktop or HIL command
-   if that surface changed.
-4. Inspect `git diff --check` and `git status --short`; stage only the files
-   belonging to the slice and inspect `git diff --cached --check`.
-5. Commit only after the stated evidence passes. The commit message names the
-   user-visible outcome, not an implementation accident.
-6. Before merging a branch to `main`, rerun the same final evidence against the
-   branch tip and retain the plan's honest non-claims.
+3. For each checkpoint, run its narrowest relevant test plus `git diff --check`.
+   Run the final relevant gate—normally `cargo xtask check`, plus an explicit
+   desktop or HIL command when that surface changed—once the feature boundary
+   is complete.
+4. Inspect `git status --short`; stage only the files belonging to the
+   checkpoint and inspect `git diff --cached --check`.
+5. Commit after that checkpoint's stated evidence passes. The commit message
+   names the user-visible outcome, not an implementation accident.
+6. Before merging a completed deep-lane branch to `main`, rerun the final
+   feature evidence against the branch tip and retain the plan's honest
+   non-claims. Do not repeat that full gate for each internal checkpoint.
 
 This is intentionally a documented local workflow, not a mandatory hook or CI
 job. It keeps verification close to the commit without consuming hosted CI

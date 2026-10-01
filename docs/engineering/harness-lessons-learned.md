@@ -62,3 +62,20 @@ as covered.
 **Limits of this evidence.** This proves a local pre-flash integrity guard. It
 does not prove board identity, electrical isolation, successful programming,
 or CAN behavior; those remain explicit operator and HIL checks.
+
+## 2026-10: Make deep-lane work resumable before it becomes broad
+
+**Context.** H1.2b combined shared-contract movement, event serialization,
+filesystem durability, recovery, and application analysis in one agent task.
+The task reached partial implementation but exhausted its working budget before
+producing a compilable, reviewed checkpoint.
+
+**Correction.** Split such work into independently compilable checkpoints.
+Each checkpoint uses its focused test and diff check; the full workspace gate
+and completed-diff review occur once at the actual feature boundary. Preserve
+the branch/worktree and record the exact next focused command so a resumed run
+audits existing work rather than reconstructing it.
+
+**Reusable rule.** Small slices are only efficient when they also have cheap,
+specific evidence. Do not multiply full-suite gates, broad reviews, or source
+rediscovery for every internal checkpoint.
