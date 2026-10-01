@@ -47,14 +47,9 @@ void h1_gateway_session_write_failed(h1_gateway_session_t *session) {
     session->prior_session_evidence_unavailable = true;
 }
 
-bool h1_gateway_session_take_reconnect_loss(
-    h1_gateway_session_t *session,
-    const h1_gateway_event_metadata_t *metadata,
-    h1_gateway_packet_t *out_packet
-) {
+bool h1_gateway_session_take_reconnect_loss(h1_gateway_session_t *session) {
     if (session == NULL || session->state != H1_GATEWAY_SESSION_ACTIVE ||
-        !session->prior_session_evidence_unavailable ||
-        h1_gateway_payload_build_loss(metadata, false, 0U, out_packet) != H1_GATEWAY_PAYLOAD_OK) {
+        !session->prior_session_evidence_unavailable) {
         return false;
     }
     session->prior_session_evidence_unavailable = false;

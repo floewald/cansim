@@ -346,11 +346,8 @@ static void test_gateway_session_requires_report_write_before_evidence_and_marks
            H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY);
     h1_gateway_session_capability_write_complete(&session, true);
     assert(h1_gateway_session_is_active(&session));
-    assert(h1_gateway_session_take_reconnect_loss(&session, &metadata, &packet));
-    assert(packet.type == H1_GATEWAY_PACKET_EVENT && packet.request_id == 0U);
-    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
-    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 1U);
-    assert(!h1_gateway_session_take_reconnect_loss(&session, &metadata, &packet));
+    assert(h1_gateway_session_take_reconnect_loss(&session));
+    assert(!h1_gateway_session_take_reconnect_loss(&session));
 }
 
 static void test_evidence_queue_surfaces_loss_before_a_later_observation(void) {
@@ -393,6 +390,28 @@ static void test_evidence_queue_surfaces_loss_before_a_later_observation(void) {
     assert(h1_gateway_evidence_queue_pop(&queue, &packet));
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
     assert(packet.payload[16] == 5U);
+}
+
+static void test_evidence_queue_owns_reconnect_loss_sequence(void) {
+    const h1_can_frame_t frame = {
+        .identifier = 0x101U,
+        .is_extended = false,
+        .is_remote = false,
+        .dlc = 0U,
+    };
+    h1_gateway_evidence_queue_t queue;
+    h1_gateway_packet_t packet;
+
+    h1_gateway_evidence_queue_init(&queue, 1U, 2U);
+    h1_gateway_evidence_queue_note_unknown_loss(&queue);
+    assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, 10U) ==
+           H1_GATEWAY_EVIDENCE_RETAINED);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(packet.payload[16] == 0U);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(packet.payload[16] == 1U);
 }
 
 static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_action(void) {
@@ -652,6 +671,7 @@ int main(void) {
     test_gateway_stream_recovers_after_fragmentation_and_bad_packet();
     test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss();
     test_evidence_queue_surfaces_loss_before_a_later_observation();
+    test_evidence_queue_owns_reconnect_loss_sequence();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
     test_motor_rejects_near_misses_and_stop_holds_immediately();

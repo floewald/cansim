@@ -43,12 +43,8 @@ void h1_gateway_session_capability_write_complete(
 /* Records a later transport write failure without authorizing any CAN action. */
 void h1_gateway_session_write_failed(h1_gateway_session_t *session);
 
-/* Builds the one required unknown-loss event after recovery, if any. */
-bool h1_gateway_session_take_reconnect_loss(
-    h1_gateway_session_t *session,
-    const h1_gateway_event_metadata_t *metadata,
-    h1_gateway_packet_t *out_packet
-);
+/* Returns the one required unknown-loss condition after recovery, if any. */
+bool h1_gateway_session_take_reconnect_loss(h1_gateway_session_t *session);
 
 bool h1_gateway_session_is_active(const h1_gateway_session_t *session);
 

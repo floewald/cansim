@@ -94,6 +94,14 @@ h1_gateway_evidence_result_t h1_gateway_evidence_queue_push_observation(
     return H1_GATEWAY_EVIDENCE_RETAINED;
 }
 
+void h1_gateway_evidence_queue_note_unknown_loss(h1_gateway_evidence_queue_t *queue) {
+    if (queue == NULL) {
+        return;
+    }
+    queue->pending_dropped_observations = 0U;
+    queue->pending_loss_unknown = true;
+}
+
 bool h1_gateway_evidence_queue_pop(
     h1_gateway_evidence_queue_t *queue,
     h1_gateway_packet_t *out_packet

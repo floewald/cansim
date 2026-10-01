@@ -42,6 +42,9 @@ h1_gateway_evidence_result_t h1_gateway_evidence_queue_push_observation(
     uint64_t software_receive_time_us
 );
 
+/* Marks an unknown prior-session gap; its packet receives queue-owned sequence. */
+void h1_gateway_evidence_queue_note_unknown_loss(h1_gateway_evidence_queue_t *queue);
+
 bool h1_gateway_evidence_queue_pop(
     h1_gateway_evidence_queue_t *queue,
     h1_gateway_packet_t *out_packet
