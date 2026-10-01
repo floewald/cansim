@@ -11,15 +11,19 @@ void h1_gateway_session_init(h1_gateway_session_t *session) {
 h1_gateway_session_receive_result_t h1_gateway_session_receive_packet(
     h1_gateway_session_t *session,
     const h1_gateway_packet_t *packet,
-    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_metadata_source_t *metadata_source,
+    uint64_t software_receive_time_us,
     h1_gateway_packet_t *out_response
 ) {
-    if (session == NULL || session->state == H1_GATEWAY_SESSION_NEGOTIATING ||
+    h1_gateway_event_metadata_t metadata;
+    if (session == NULL || session->state != H1_GATEWAY_SESSION_DISCONNECTED ||
         !h1_gateway_payload_is_capability_request(packet) ||
-        h1_gateway_payload_build_capabilities(packet->request_id, metadata, out_response) !=
+        !h1_gateway_metadata_source_prepare(metadata_source, software_receive_time_us, &metadata) ||
+        h1_gateway_payload_build_capabilities(packet->request_id, &metadata, out_response) !=
             H1_GATEWAY_PAYLOAD_OK) {
         return H1_GATEWAY_SESSION_PACKET_REJECTED;
     }
+    h1_gateway_metadata_source_commit(metadata_source);
     session->state = H1_GATEWAY_SESSION_NEGOTIATING;
     return H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY;
 }

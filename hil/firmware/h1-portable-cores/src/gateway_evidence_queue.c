@@ -2,25 +2,11 @@
 
 #include <limits.h>
 
-static h1_gateway_event_metadata_t h1_metadata(
-    const h1_gateway_evidence_queue_t *queue,
-    uint64_t time_us
-) {
-    const h1_gateway_event_metadata_t metadata = {
-        .boot_id = queue->boot_id,
-        .configuration_epoch = queue->configuration_epoch,
-        .stream_sequence = queue->next_stream_sequence,
-        .device_time_us = time_us,
-        .timestamp_provenance = H1_GATEWAY_TIMESTAMP_SOFTWARE_RECEIVE,
-    };
-    return metadata;
-}
-
 static void h1_push_packet(h1_gateway_evidence_queue_t *queue, const h1_gateway_packet_t *packet) {
     const size_t tail = (queue->head + queue->count) % H1_GATEWAY_EVIDENCE_QUEUE_CAPACITY;
     queue->packets[tail] = *packet;
     ++queue->count;
-    ++queue->next_stream_sequence;
+    h1_gateway_metadata_source_commit(queue->metadata_source);
 }
 
 static void h1_note_drop(h1_gateway_evidence_queue_t *queue) {
@@ -33,17 +19,14 @@ static void h1_note_drop(h1_gateway_evidence_queue_t *queue) {
 
 void h1_gateway_evidence_queue_init(
     h1_gateway_evidence_queue_t *queue,
-    uint64_t boot_id,
-    uint64_t configuration_epoch
+    h1_gateway_metadata_source_t *metadata_source
 ) {
     if (queue == NULL) {
         return;
     }
     queue->head = 0U;
     queue->count = 0U;
-    queue->boot_id = boot_id;
-    queue->configuration_epoch = configuration_epoch;
-    queue->next_stream_sequence = 0U;
+    queue->metadata_source = metadata_source;
     queue->pending_dropped_observations = 0U;
     queue->pending_loss_unknown = false;
 }
@@ -55,7 +38,7 @@ h1_gateway_evidence_result_t h1_gateway_evidence_queue_push_observation(
 ) {
     h1_gateway_packet_t packet;
     h1_gateway_event_metadata_t metadata;
-    if (queue == NULL) {
+    if (queue == NULL || queue->metadata_source == NULL) {
         return H1_GATEWAY_EVIDENCE_REJECTED_FRAME;
     }
     if (queue->count == H1_GATEWAY_EVIDENCE_QUEUE_CAPACITY) {
@@ -68,7 +51,11 @@ h1_gateway_evidence_result_t h1_gateway_evidence_queue_push_observation(
         return H1_GATEWAY_EVIDENCE_DROPPED_QUEUE_FULL;
     }
     if (queue->pending_loss_unknown || queue->pending_dropped_observations != 0U) {
-        metadata = h1_metadata(queue, software_receive_time_us);
+        if (!h1_gateway_metadata_source_prepare(
+                queue->metadata_source, software_receive_time_us, &metadata
+            )) {
+            return H1_GATEWAY_EVIDENCE_REJECTED_FRAME;
+        }
         if (h1_gateway_payload_build_loss(
                 &metadata,
                 !queue->pending_loss_unknown,
@@ -81,7 +68,11 @@ h1_gateway_evidence_result_t h1_gateway_evidence_queue_push_observation(
         queue->pending_dropped_observations = 0U;
         queue->pending_loss_unknown = false;
     }
-    metadata = h1_metadata(queue, software_receive_time_us);
+    if (!h1_gateway_metadata_source_prepare(
+            queue->metadata_source, software_receive_time_us, &metadata
+        )) {
+        return H1_GATEWAY_EVIDENCE_REJECTED_FRAME;
+    }
     if (h1_gateway_payload_build_observed_classic(
             &metadata,
             H1_GATEWAY_CAPTURE_BUS,

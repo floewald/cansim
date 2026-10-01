@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "h1/gateway_payload.h"
+#include "h1/gateway_metadata.h"
 
 enum { H1_GATEWAY_EVIDENCE_QUEUE_CAPACITY = 4 };
 
@@ -13,9 +13,7 @@ typedef struct {
     h1_gateway_packet_t packets[H1_GATEWAY_EVIDENCE_QUEUE_CAPACITY];
     size_t head;
     size_t count;
-    uint64_t boot_id;
-    uint64_t configuration_epoch;
-    uint64_t next_stream_sequence;
+    h1_gateway_metadata_source_t *metadata_source;
     uint32_t pending_dropped_observations;
     bool pending_loss_unknown;
 } h1_gateway_evidence_queue_t;
@@ -28,8 +26,7 @@ typedef enum {
 
 void h1_gateway_evidence_queue_init(
     h1_gateway_evidence_queue_t *queue,
-    uint64_t boot_id,
-    uint64_t configuration_epoch
+    h1_gateway_metadata_source_t *metadata_source
 );
 
 /*

@@ -318,36 +318,53 @@ static void test_gateway_stream_recovers_after_fragmentation_and_bad_packet(void
 }
 
 static void test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss(void) {
-    const h1_gateway_event_metadata_t metadata = {
-        .boot_id = 1U,
-        .configuration_epoch = 2U,
-        .stream_sequence = 3U,
-        .device_time_us = 4U,
-        .timestamp_provenance = H1_GATEWAY_TIMESTAMP_SOFTWARE_RECEIVE,
-    };
     const h1_gateway_packet_t request = {
         .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
         .request_id = 9U,
         .payload_length = 0U,
     };
     h1_gateway_session_t session;
+    h1_gateway_metadata_source_t metadata_source;
+    h1_gateway_evidence_queue_t queue;
     h1_gateway_packet_t packet;
+    const h1_can_frame_t frame = {
+        .identifier = 0x101U,
+        .is_extended = false,
+        .is_remote = false,
+        .dlc = 0U,
+    };
 
     h1_gateway_session_init(&session);
+    h1_gateway_metadata_source_init(&metadata_source, 1U, 2U);
     assert(!h1_gateway_session_is_active(&session));
-    assert(h1_gateway_session_receive_packet(&session, &request, &metadata, &packet) ==
+    assert(h1_gateway_session_receive_packet(&session, &request, &metadata_source, 4U, &packet) ==
            H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY);
     assert(packet.type == H1_GATEWAY_PACKET_CAPABILITIES && packet.request_id == request.request_id);
+    assert(packet.payload[16] == 0U);
     assert(!h1_gateway_session_is_active(&session));
     h1_gateway_session_capability_write_complete(&session, false);
     assert(!h1_gateway_session_is_active(&session));
 
-    assert(h1_gateway_session_receive_packet(&session, &request, &metadata, &packet) ==
+    assert(h1_gateway_session_receive_packet(&session, &request, &metadata_source, 5U, &packet) ==
            H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY);
+    assert(packet.payload[16] == 1U);
     h1_gateway_session_capability_write_complete(&session, true);
     assert(h1_gateway_session_is_active(&session));
+    assert(h1_gateway_session_receive_packet(&session, &request, &metadata_source, 6U, &packet) ==
+           H1_GATEWAY_SESSION_PACKET_REJECTED);
     assert(h1_gateway_session_take_reconnect_loss(&session));
     assert(!h1_gateway_session_take_reconnect_loss(&session));
+
+    h1_gateway_evidence_queue_init(&queue, &metadata_source);
+    h1_gateway_evidence_queue_note_unknown_loss(&queue);
+    assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, 7U) ==
+           H1_GATEWAY_EVIDENCE_RETAINED);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(packet.payload[16] == 2U);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(packet.payload[16] == 3U);
 }
 
 static void test_evidence_queue_surfaces_loss_before_a_later_observation(void) {
@@ -359,10 +376,12 @@ static void test_evidence_queue_surfaces_loss_before_a_later_observation(void) {
         .data = {0x42U},
     };
     h1_gateway_evidence_queue_t queue;
+    h1_gateway_metadata_source_t metadata_source;
     h1_gateway_packet_t packet;
     unsigned int index;
 
-    h1_gateway_evidence_queue_init(&queue, 1U, 2U);
+    h1_gateway_metadata_source_init(&metadata_source, 1U, 2U);
+    h1_gateway_evidence_queue_init(&queue, &metadata_source);
     for (index = 0U; index < H1_GATEWAY_EVIDENCE_QUEUE_CAPACITY; ++index) {
         assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, index) ==
                H1_GATEWAY_EVIDENCE_RETAINED);
@@ -400,9 +419,11 @@ static void test_evidence_queue_owns_reconnect_loss_sequence(void) {
         .dlc = 0U,
     };
     h1_gateway_evidence_queue_t queue;
+    h1_gateway_metadata_source_t metadata_source;
     h1_gateway_packet_t packet;
 
-    h1_gateway_evidence_queue_init(&queue, 1U, 2U);
+    h1_gateway_metadata_source_init(&metadata_source, 1U, 2U);
+    h1_gateway_evidence_queue_init(&queue, &metadata_source);
     h1_gateway_evidence_queue_note_unknown_loss(&queue);
     assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, 10U) ==
            H1_GATEWAY_EVIDENCE_RETAINED);
