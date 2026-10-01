@@ -5,18 +5,19 @@
 
 use std::fmt;
 
-use cansim_core::AdapterId;
+use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier};
 
 use crate::{
     DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayPacket, GatewayPacketType,
     GatewayProtocolVersion, GatewayRequestId, GatewayStreamSequence, HostReceiptTimeUs,
-    PhysicalAdapterCapabilities, PhysicalChannelId, PhysicalConfigEpoch, PhysicalEventMetadata,
-    PhysicalTimeUs,
+    PhysicalAdapterCapabilities, PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch,
+    PhysicalEventMetadata, PhysicalTimeUs,
 };
 
 const METADATA_BYTES: usize = 33;
 const CAPABILITY_BODY_BYTES: usize = 5;
 const CAPABILITY_CLASSIC: u8 = 1;
+const EVENT_OBSERVED_CLASSIC: u8 = 1;
 
 /// Constructs the only H1.4a host-to-gateway packet: a correlated empty
 /// capability request. It cannot describe a CAN frame or transmit command.
@@ -71,6 +72,47 @@ pub fn decode_capability_report(
         .map_err(GatewayDevicePayloadError::InvalidCapabilities)
 }
 
+/// Decodes one unsolicited Classic-CAN adapter observation without inferring
+/// any send, local echo, or transmit lifecycle fact.
+pub fn decode_observed_classic_event(
+    packet: &GatewayPacket,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    received_at: HostReceiptTimeUs,
+) -> Result<PhysicalCanFrameObserved, GatewayDevicePayloadError> {
+    if packet.packet_type() != GatewayPacketType::GatewayEvent {
+        return Err(GatewayDevicePayloadError::UnexpectedPacketType);
+    }
+    if packet.request_id().value() != 0 {
+        return Err(GatewayDevicePayloadError::UnexpectedEventRequestId);
+    }
+    let payload = packet.payload();
+    if payload.len() < METADATA_BYTES + 5 || payload[METADATA_BYTES] != EVENT_OBSERVED_CLASSIC {
+        return Err(GatewayDevicePayloadError::UnsupportedEvent);
+    }
+    let metadata = decode_metadata(&payload[..METADATA_BYTES], adapter, channel, received_at)?;
+    let body = &payload[METADATA_BYTES + 1..];
+    let capture_point = match body[0] {
+        0 => CanCapturePoint::AdapterBusCapture,
+        1 => CanCapturePoint::AdapterLocalTxEcho,
+        _ => return Err(GatewayDevicePayloadError::UnsupportedEvent),
+    };
+    let identifier = CanIdentifier::standard(u32::from(u16::from_le_bytes(
+        body[1..3]
+            .try_into()
+            .map_err(|_| GatewayDevicePayloadError::InvalidPayloadLength)?,
+    )))
+    .map_err(|_| GatewayDevicePayloadError::UnsupportedEvent)?;
+    let dlc = usize::from(body[3]);
+    if dlc > 8 || body.len() != 4 + dlc {
+        return Err(GatewayDevicePayloadError::InvalidPayloadLength);
+    }
+    let frame = CanFrame::classic_data(identifier, &body[4..])
+        .map_err(|_| GatewayDevicePayloadError::UnsupportedEvent)?;
+    PhysicalCanFrameObserved::new(metadata, capture_point, frame)
+        .map_err(|_| GatewayDevicePayloadError::UnsupportedEvent)
+}
+
 fn decode_metadata(
     bytes: &[u8],
     adapter: AdapterId,
@@ -120,7 +162,9 @@ pub enum GatewayDevicePayloadError {
     ZeroCapabilityRequestId,
     UnexpectedPacketType,
     RequestIdMismatch,
+    UnexpectedEventRequestId,
     InvalidPayloadLength,
+    UnsupportedEvent,
     UnsupportedCapabilityFlags,
     UnsupportedTimestampProvenance,
     Envelope(crate::GatewayPacketValidationError),
@@ -190,5 +234,34 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn exact_unsolicited_classic_event_preserves_raw_bytes_and_host_scope() {
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&1_u64.to_le_bytes());
+        payload.extend_from_slice(&2_u64.to_le_bytes());
+        payload.extend_from_slice(&3_u64.to_le_bytes());
+        payload.extend_from_slice(&4_u64.to_le_bytes());
+        payload.push(0);
+        payload.extend_from_slice(&[EVENT_OBSERVED_CLASSIC, 0, 0x01, 0x01, 3, 0xd5, 0x02, 1]);
+        let packet = GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::GatewayEvent,
+            0,
+            GatewayRequestId::new(0),
+            payload,
+        )
+        .unwrap();
+        let observed = decode_observed_classic_event(
+            &packet,
+            AdapterId::new(7),
+            PhysicalChannelId::new(0),
+            HostReceiptTimeUs::new(99),
+        )
+        .unwrap();
+        assert_eq!(observed.frame().identifier().raw(), 0x101);
+        assert_eq!(observed.frame().payload().unwrap(), [0xd5, 0x02, 1]);
+        assert_eq!(observed.metadata().scope().adapter(), AdapterId::new(7));
     }
 }
