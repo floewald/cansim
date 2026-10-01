@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Source-level guard checks for the H1 ESP-IDF wrappers; no SDK or board needed.
+set -euo pipefail
+
+readonly TEST_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly FIRMWARE_DIRECTORY="$(cd "${TEST_DIRECTORY}/.." && pwd)"
+
+fail() {
+  printf 'h1 firmware static contract: %s\n' "$*" >&2
+  exit 1
+}
+
+expect_match() {
+  local pattern="$1"
+  local path="$2"
+  rg -q -- "${pattern}" "${path}" || fail "missing '${pattern}' in ${path}"
+}
+
+expect_no_match() {
+  local pattern="$1"
+  local path="$2"
+  if rg -q -- "${pattern}" "${path}"; then
+    fail "unexpected '${pattern}' in ${path}"
+  fi
+}
+
+readonly GATEWAY_TWAI="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_twai_espidf.c"
+readonly GATEWAY_MAIN="${FIRMWARE_DIRECTORY}/h1-gateway/main/app_main.c"
+readonly MOTOR_TWAI="${FIRMWARE_DIRECTORY}/h1-motor-ecu/main/h1_motor_twai_espidf.c"
+readonly MOTOR_MAIN="${FIRMWARE_DIRECTORY}/h1-motor-ecu/main/app_main.c"
+
+# Gateway normal mode exists only to ACK observed ECU traffic; it has zero TX
+# queue slots and no controller transmit call or serial command parser.
+expect_match 'general\.tx_queue_len = 0' "${GATEWAY_TWAI}"
+expect_no_match 'twai_transmit' "${FIRMWARE_DIRECTORY}/h1-gateway/main"
+expect_no_match 'uart_' "${FIRMWARE_DIRECTORY}/h1-gateway/main"
+expect_match 'application TX disarmed' "${GATEWAY_MAIN}"
+expect_match 'H1_BOARD_ROLE_GATEWAY' "${GATEWAY_MAIN}"
+
+# The motor wrapper may publish only the two fixture-owned fixed output IDs.
+expect_match 'H1_MOTOR_STATUS_ID' "${MOTOR_TWAI}"
+expect_match 'H1_MOTOR_HEARTBEAT_ID' "${MOTOR_TWAI}"
+expect_match 'h1_is_fixed_output' "${MOTOR_TWAI}"
+expect_match 'H1_BOARD_ROLE_MOTOR_ECU' "${MOTOR_MAIN}"
+expect_match 'esp_timer_get_time' "${MOTOR_MAIN}"
+expect_match 'H1_MOTOR_MAX_CATCH_UP_TICKS' "${MOTOR_MAIN}"
+expect_match 'advance_due_ticks' "${MOTOR_MAIN}"
+[[ "$(rg -o 'h1_motor_ecu_tick_10ms' "${MOTOR_MAIN}" | wc -l | tr -d ' ')" -eq 1 ]] || \
+  fail "motor fixture tick must be scheduled from one timing function only"
+
+# Flashing must consume a manifest and invoke esptool directly, never combine a
+# build with a physical flash action.
+expect_match 'verify_build_manifest' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_match 'flash_verified_build' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_match 'write_flash @flash_args' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_no_match 'build flash' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_match 'require_role_port_binding' "${FIRMWARE_DIRECTORY}/tools/h1ctl"

@@ -3,9 +3,10 @@
 **Status:** H1 foundation, packet envelope, deterministic fake-gateway
 contract seam, and portable C gateway/motor-ECU cores are implemented. The reviewed deep-lane plan's explicit
 non-actuating disarm boundary, atomic `GrantId` checks, and separate fixture
-version remain fixed. See the [fake-gateway plan](h1-fake-gateway.md) for the
-latest H1.1b evidence and non-claims. The next implementation item is H1.1d
-ESP-IDF integration, not a HIL change.
+version remain fixed. H1.1d now provides guarded ESP-IDF wrapper foundations:
+separate named projects, safe no-TWAI images, and role/port/isolated-bench
+command gates. It is still not a HIL change: USB packet mapping, scoped grants,
+physical event/recording integration, and the final controlled run remain open.
 
 ## Outcome
 
@@ -145,6 +146,22 @@ cores host-tested; isolate ESP-IDF TWAI/USB serial code in adapters. Implement
 TX-disarmed boot, capability response, bounded lease/rate enforcement, fixed
 motor codec/plant/status publisher, and controller/loss reporting. Flash only
 after host tests and explicit isolated-bench checks pass.
+
+The implemented first wrapper deliberately stops short of a serial payload
+specification: `h1-gateway/` starts normal-mode TWAI solely to acknowledge
+observed ECU traffic, but has zero controller TX queue slots, no transmit
+function, no raw-send command, and no USB parser. `h1-motor-ecu/` accepts only
+the fixture command and publishes only fixed status/heartbeat outputs in the
+explicit physical profile. Both safe images compile adapter code but never
+start TWAI. `h1ctl` requires an exact role and observed local role match for a
+physical build; flash/monitor additionally need an exact USB-UART port and
+`--isolated-bench`. See the [H1 run record](../../hil/fixtures/h1-run-record-template.md).
+The motor wrapper advances its plant from a monotonic 10-ms deadline rather
+than each controller-alert loop; bounded catch-up and explicit skip behavior
+avoid alert-driven speed-up or unbounded publication bursts. Bus-off latches
+fixed-output publication off until board reset. A physical flash never builds:
+it consumes a manifest from a prior clean, verified physical build and verifies
+role/profile/source/ESP-IDF/local-board/flash-argument/binary hashes first.
 
 ### 5. Physical recording and read-only analysis
 

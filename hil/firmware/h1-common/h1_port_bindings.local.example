@@ -1,0 +1,6 @@
+# Optional observed role-to-port binding for the isolated H1 bench.
+# Copy to h1_port_bindings.local (ignored) and replace the placeholders after
+# checking the boards. The helper refuses a different port when this file is
+# present; it cannot prove a USB device's physical-board identity.
+gateway=/dev/cu.usbserial-0001
+motor-ecu=/dev/cu.usbserial-0006

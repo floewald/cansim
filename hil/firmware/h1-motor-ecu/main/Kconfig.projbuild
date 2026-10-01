@@ -1,0 +1,12 @@
+menu "Cansim H1 motor ECU"
+
+config CANSIM_H1_PHYSICAL_PROFILE
+    bool "Enable the H1 physical motor ECU profile"
+    default n
+    help
+        Enables the fixed simulated motor ECU on the isolated Classic-CAN
+        bench. The ECU accepts only motor-target-v1 commands and publishes only
+        its fixed status/heartbeat outputs. It must never be used on a vehicle
+        or company bus.
+
+endmenu

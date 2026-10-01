@@ -19,6 +19,27 @@ Implemented H1 foundation:
   flash a board, and cannot send a physical CAN frame. It is the portable
   input to the later named gateway and motor-ECU firmware projects.
 
+Implemented guarded H1.1d ESP-IDF wrappers:
+
+- `h1-gateway/`: a separate, fixed 500-kbit/s Classic-CAN gateway image. Its
+  safe profile does not start TWAI. Its physical profile starts application-TX
+  disarmed, owns no serial command parser and has no TWAI transmit function;
+  normal controller mode exists only to acknowledge observed motor traffic.
+- `h1-motor-ecu/`: a separate, fixed `motor-target-v1` simulated ECU image.
+  Its safe profile does not start TWAI. Its physical profile can receive only
+  the fixture command and can publish only fixed status/heartbeat frame intents.
+- `tools/h1ctl`: guarded build/flash/monitor commands. Physical operations
+  require an exact role, an exact supported USB-UART port, an ignored observed
+  board configuration, and the literal `--isolated-bench` acknowledgement. A
+  physical flash consumes—not builds—a matching physical-build manifest that
+  binds the role, profile, source revision, ESP-IDF revision, local board
+  configuration, flash arguments, and binary hashes. An optional ignored
+  role-to-port binding adds a local tripwire; it is not a board-identity claim.
+
+These are firmware integration scaffolds, not HIL evidence. They have no USB
+gateway packet stream, scoped device `GrantId`, controller-queue invalidation,
+physical recording, or Cansim UI/session path yet.
+
 H0's ESP-IDF C choice is deliberately local to electrical bring-up. The
 language/build choice for the real gateway and simulated ECU remains a later
 H1 decision, governed by their protocol, safety, and timing contracts.
