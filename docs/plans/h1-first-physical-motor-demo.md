@@ -1,10 +1,11 @@
 # H1 first physical motor demo — implementation plan
 
-**Status:** reviewed deep-lane plan; ready to begin the first small TDD slice.
-Its targeted safety/semantics review verified the explicit non-actuating
-disarm boundary, atomic `GrantId` checks, and the separate fixture version. It
-builds on the accepted discussion record in [H1 physical-demo decision
-notes](h1-physical-demo-decision-notes.md).
+**Status:** H1 foundation, packet envelope, and deterministic fake-gateway
+contract seam are implemented. The reviewed deep-lane plan's explicit
+non-actuating disarm boundary, atomic `GrantId` checks, and separate fixture
+version remain fixed. See the [fake-gateway plan](h1-fake-gateway.md) for the
+latest H1.1b evidence and non-claims. The next implementation item is H1.1c
+portable firmware cores, not an ESP-IDF or HIL change.
 
 ## Outcome
 
@@ -117,15 +118,16 @@ The first completed foundation is the host-only
 [`BenchLeaseV1` policy](h1-bench-lease-policy.md): it tests narrow scoped
 admission but deliberately has no controller queue or adapter events yet.
 
-### 3. Gateway packet codec and fake-adapter integration
+### 3. Gateway packet codec and fake-adapter integration — implemented host seam
 
 Implement the bounded COBS/CRC codec and shared
 [golden hexadecimal vectors](../architecture/gateway-packet-v1.md).
 Test them in Rust and portable firmware C host tests: valid decode/encode,
 fragmentation, concatenation, CRC/version/length/oversize rejection, recovery
 at the next delimiter, request correlation, and no CAN effect from bad input.
-Use a deterministic fake gateway to exercise the Rust serial adapter's
-lifecycle, timestamp, loss, and reconnect behavior.
+The deterministic fake now exercises host lifecycle, timestamp, loss, and
+reconnect behavior through the real envelope. Its small payload grammar is a
+contract-test fixture rather than a serial adapter or firmware specification.
 
 ### 4. Separate ESP32 gateway and motor-ECU firmwares
 

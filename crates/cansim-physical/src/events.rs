@@ -525,6 +525,28 @@ impl HostTxTerminalResultUnknown {
     }
 }
 
+/// Host-originated lifecycle evidence that an established gateway connection
+/// was lost. It is emitted even when no transmission was pending, so analysis
+/// does not need to infer a disconnect from an absent gateway fact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostGatewayDisconnected {
+    metadata: HostEventMetadata,
+}
+
+impl HostGatewayDisconnected {
+    /// Creates host evidence for one observed disconnect boundary.
+    #[must_use]
+    pub const fn new(metadata: HostEventMetadata) -> Self {
+        Self { metadata }
+    }
+
+    /// Returns host-originated metadata without fabricated gateway time/sequence.
+    #[must_use]
+    pub const fn metadata(self) -> HostEventMetadata {
+        self.metadata
+    }
+}
+
 /// Controller state reported by the physical CAN gateway.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CanControllerState {
@@ -875,6 +897,8 @@ pub enum PhysicalGatewayEvent {
     HostProtocolFault(HostProtocolFault),
     /// The host lost connectivity before it learned a correlated TX outcome.
     HostTxTerminalResultUnknown(HostTxTerminalResultUnknown),
+    /// The host observed one established gateway connection close.
+    HostGatewayDisconnected(HostGatewayDisconnected),
 }
 
 impl PhysicalGatewayEvent {
@@ -892,7 +916,8 @@ impl PhysicalGatewayEvent {
             Self::Health(event) => Some(event.metadata()),
             Self::HostDataLoss(_)
             | Self::HostProtocolFault(_)
-            | Self::HostTxTerminalResultUnknown(_) => None,
+            | Self::HostTxTerminalResultUnknown(_)
+            | Self::HostGatewayDisconnected(_) => None,
         }
     }
 
@@ -903,6 +928,7 @@ impl PhysicalGatewayEvent {
             Self::HostDataLoss(event) => Some(event.metadata()),
             Self::HostProtocolFault(event) => Some(event.metadata()),
             Self::HostTxTerminalResultUnknown(event) => Some(event.metadata()),
+            Self::HostGatewayDisconnected(event) => Some(event.metadata()),
             Self::Capabilities(_)
             | Self::CanFrameObserved(_)
             | Self::TxAccepted(_)

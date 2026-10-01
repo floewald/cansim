@@ -5,6 +5,8 @@
 pub mod bench_lease;
 /// Typed physical-gateway lifecycle, observation, TX, loss, and health facts.
 pub mod events;
+/// Deterministic in-memory gateway stream for physical-adapter contract tests.
+pub mod fake_gateway;
 /// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
 pub mod gateway_packet;
 
@@ -16,14 +18,15 @@ pub use bench_lease::{
 pub use events::{
     CanControllerState, DeviceTimestamp, DeviceTimestampProvenance, GatewayHealthState,
     GatewayProtocolFault, GatewayProtocolFaultKind, GatewayStreamSequence, HostDataLoss,
-    HostDataLossReason, HostEventMetadata, HostProtocolFault, HostProtocolFaultKind,
-    HostReceiptTimeUs, HostTxTerminalResultUnknown, PhysicalAdapterCapabilities,
-    PhysicalAdapterCapabilitiesError, PhysicalCanFrameObserved, PhysicalControllerStateChanged,
-    PhysicalDataLoss, PhysicalDataLossError, PhysicalDataLossQuantity, PhysicalDataLossReason,
-    PhysicalEventMetadata, PhysicalEventScope, PhysicalGatewayEvent, PhysicalGatewayHealth,
-    PhysicalObservationError, PhysicalTxAccepted, PhysicalTxControllerFailure,
-    PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
+    HostDataLossReason, HostEventMetadata, HostGatewayDisconnected, HostProtocolFault,
+    HostProtocolFaultKind, HostReceiptTimeUs, HostTxTerminalResultUnknown,
+    PhysicalAdapterCapabilities, PhysicalAdapterCapabilitiesError, PhysicalCanFrameObserved,
+    PhysicalControllerStateChanged, PhysicalDataLoss, PhysicalDataLossError,
+    PhysicalDataLossQuantity, PhysicalDataLossReason, PhysicalEventMetadata, PhysicalEventScope,
+    PhysicalGatewayEvent, PhysicalGatewayHealth, PhysicalObservationError, PhysicalTxAccepted,
+    PhysicalTxControllerFailure, PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
 };
+pub use fake_gateway::{FakeGateway, FakeGatewayBuildError, FakeGatewayHost};
 pub use gateway_packet::{
     GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,
     GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,

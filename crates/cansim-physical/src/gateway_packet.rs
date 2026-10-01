@@ -389,6 +389,14 @@ impl GatewayPacketStreamDecoder {
         }
     }
 
+    /// Drops any partial packet and oversize-recovery state at a confirmed
+    /// transport lifecycle boundary. A later reconnect must begin parsing at
+    /// its first byte rather than inheriting bytes from an old connection.
+    pub fn reset(&mut self) {
+        self.encoded.clear();
+        self.discarding_until_delimiter = false;
+    }
+
     /// Consumes one arbitrary serial chunk and yields completed packets/errors.
     /// Empty delimiters are ignored so reconnect noise cannot create a packet.
     #[must_use]
