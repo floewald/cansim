@@ -8,20 +8,22 @@ use cansim_application::{
     DevelopmentRecordingInspectionWorkspace, LocalRecordingAnalysisPage, LocalRecordingDisposition,
     MotorDbcSignalCatalogEntry, MotorDbcTraceDecode, MotorDbcTraceObservation, MotorDbcTracePage,
     MotorDemoPreset, MotorDemoSessionId, MotorDemoSessionStarted, MotorDemoSessionSummary,
-    MotorDemoWorkspace, MotorV1TraceDecode, RecordedCanJournalFact, SignalValidationWarning,
-    StructuralRejection,
+    MotorDemoWorkspace, MotorV1TraceDecode, PhysicalMotorBenchReport, RecordedCanJournalFact,
+    SignalValidationWarning, StructuralRejection, create_physical_motor_bench_fixture,
 };
 use serde::Serialize;
 use tauri::State;
 
 const TRACE_PAGE_SIZE: usize = 4;
 const RECORDING_FACT_PAGE_SIZE: usize = 16;
+const PHYSICAL_BENCH_FIXTURE_PREFIX: &str = "cansim-desktop-physical-motor-bench";
 
 /// Tauri owns synchronization only; the application workspace owns sessions,
 /// their bounded continuation state, and virtual simulation truth.
 struct DesktopState {
     motor_workspace: Mutex<MotorDemoWorkspace>,
     recording_workspace: Mutex<DevelopmentRecordingInspectionWorkspace>,
+    physical_fixture_sequence: Mutex<u64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -156,6 +158,39 @@ struct DesktopRecordedFrame {
     has_payload: bool,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopPhysicalMotorBenchReport {
+    source_label: &'static str,
+    adapter: String,
+    channel: String,
+    nominal_bitrate: u32,
+    finalized: bool,
+    source_history_exhausted: bool,
+    facts: Vec<DesktopPhysicalMotorBenchFact>,
+    samples: Vec<DesktopPhysicalMotorBenchSample>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopPhysicalMotorBenchFact {
+    append_sequence: String,
+    device_time_us: Option<String>,
+    kind: &'static str,
+    detail: String,
+    frame: Option<DesktopRecordedFrame>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopPhysicalMotorBenchSample {
+    raw_sequence: String,
+    segment: String,
+    device_time_us: String,
+    actual_position_ticks: u16,
+    target_position_ticks: u16,
+}
+
 #[tauri::command]
 fn run_motor_preset(
     state: State<'_, DesktopState>,
@@ -226,6 +261,29 @@ fn load_next_recording_fact_page(
         .next_page(inspection_id, RECORDING_FACT_PAGE_SIZE)
         .map_err(|error| error.to_string())?;
     Ok(desktop_recording_page(&page))
+}
+
+/// Creates and reopens exactly one host-generated fake snapshot. It accepts no
+/// port, adapter, frame, arm, or transmission input; H1.4 owns that boundary.
+#[tauri::command]
+fn open_development_physical_motor_bench(
+    state: State<'_, DesktopState>,
+) -> Result<DesktopPhysicalMotorBenchReport, String> {
+    let mut sequence = state
+        .physical_fixture_sequence
+        .lock()
+        .map_err(|_| "physical motor bench fixture sequence lock was poisoned".to_owned())?;
+    *sequence = sequence
+        .checked_add(1)
+        .ok_or_else(|| "physical motor bench fixture sequence exhausted".to_owned())?;
+    let directory = std::env::temp_dir().join(format!(
+        "{PHYSICAL_BENCH_FIXTURE_PREFIX}-{}-{}",
+        std::process::id(),
+        *sequence
+    ));
+    let fixture =
+        create_physical_motor_bench_fixture(directory).map_err(|error| error.to_string())?;
+    Ok(desktop_physical_motor_bench_report(fixture.report()))
 }
 
 fn motor_preset_for_token(token: &str) -> Result<MotorDemoPreset, String> {
@@ -555,6 +613,51 @@ fn desktop_recorded_frame(frame: &cansim_application::CanFrame) -> DesktopRecord
     }
 }
 
+fn desktop_physical_motor_bench_report(
+    report: PhysicalMotorBenchReport,
+) -> DesktopPhysicalMotorBenchReport {
+    DesktopPhysicalMotorBenchReport {
+        source_label: report.source_label(),
+        adapter: report.adapter().to_string(),
+        channel: report.channel().to_string(),
+        nominal_bitrate: report.nominal_bitrate(),
+        finalized: report.finalized(),
+        source_history_exhausted: report.source_history_exhausted(),
+        facts: report
+            .facts()
+            .iter()
+            .map(|fact| DesktopPhysicalMotorBenchFact {
+                append_sequence: fact.append_sequence().to_string(),
+                device_time_us: fact.device_time_us().map(|value| value.to_string()),
+                kind: fact.kind(),
+                detail: fact.detail().to_owned(),
+                frame: fact.frame().map(|frame| DesktopRecordedFrame {
+                    identifier: format!("0x{:03x}", frame.identifier()),
+                    identifier_format: if frame.standard_identifier() {
+                        "standard (11-bit)"
+                    } else {
+                        "extended (29-bit)"
+                    },
+                    form: "ClassicData".to_owned(),
+                    payload: frame.payload().to_vec(),
+                    has_payload: true,
+                }),
+            })
+            .collect(),
+        samples: report
+            .samples()
+            .iter()
+            .map(|sample| DesktopPhysicalMotorBenchSample {
+                raw_sequence: sample.raw_sequence().to_string(),
+                segment: sample.segment().to_string(),
+                device_time_us: sample.device_time_us().to_string(),
+                actual_position_ticks: sample.actual_position_ticks(),
+                target_position_ticks: sample.target_position_ticks(),
+            })
+            .collect(),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(DesktopState {
@@ -562,12 +665,14 @@ fn main() {
             recording_workspace: Mutex::new(DevelopmentRecordingInspectionWorkspace::new(
                 development_recording_fixture_path(),
             )),
+            physical_fixture_sequence: Mutex::new(0),
         })
         .invoke_handler(tauri::generate_handler![
             run_motor_preset,
             load_next_trace_page,
             open_development_recording_fixture,
-            load_next_recording_fact_page
+            load_next_recording_fact_page,
+            open_development_physical_motor_bench
         ])
         .run(tauri::generate_context!())
         .expect("Cansim Tauri desktop tracer failed");
@@ -701,11 +806,33 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn desktop_physical_bench_dto_keeps_fake_source_loss_and_raw_chart_link() {
+        let directory = unique_physical_fixture_directory();
+        let fixture = create_physical_motor_bench_fixture(&directory).unwrap();
+        let dto = desktop_physical_motor_bench_report(fixture.report());
+
+        assert_eq!(dto.source_label, "Fake gateway test — not live hardware");
+        assert_eq!(dto.nominal_bitrate, 500_000);
+        assert!(dto.finalized);
+        assert_eq!(dto.facts[2].kind, "Gateway data loss");
+        assert_eq!(dto.samples[1].raw_sequence, "4");
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
     fn unique_recording_directory() -> PathBuf {
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         std::env::temp_dir().join(format!("cansim-desktop-recording-{nonce}"))
+    }
+
+    fn unique_physical_fixture_directory() -> PathBuf {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("cansim-desktop-physical-fixture-{nonce}"))
     }
 }

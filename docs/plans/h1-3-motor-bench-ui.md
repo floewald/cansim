@@ -1,6 +1,6 @@
 # H1.3 fixed Motor Bench UI tracer
 
-**Status:** Planned fast-lane UI tracer on branch `codex/h1-3-motor-bench-ui`.
+**Status:** Implemented fast-lane UI tracer on branch `codex/h1-3-motor-bench-ui`.
 
 ## Outcome
 
@@ -37,7 +37,20 @@ motor samples.
    `npm run build`. Complete the fast lane with `cargo xtask check` only if
    Rust contracts or documentation changed.
 
-## Handoff
+## Evidence completed
 
-No implementation checkpoint exists yet. The first focused command after the
-fixture test is `cargo test -p cansim-application --test physical_motor_bench_contract`.
+- `cargo test -p cansim-application --test physical_motor_bench_contract`
+  proves the fake fixture is saved/reopened, preserves the explicit loss fact,
+  and breaks the target/actual series into distinct segments.
+- `cargo test -p cansim-desktop` proves the desktop DTO retains the fake label,
+  loss row, bitrate, and raw-event chart link.
+- `npm run build` in `apps/cansim-desktop` compiles the React/Tauri client.
+- `cargo xtask check` passes for the Rust and Markdown workspace.
+
+## Intentional non-claims and handoff
+
+The desktop creates a new temporary **fake** snapshot on entering this view so
+it can exercise the H1.2b save/reopen path. It has no physical adapter, serial
+port, live update, external artifact access, arm state, lease, Apply, Stop, or
+transmit capability. H1.4 is the next implementation boundary: the versioned
+serial/device bridge and its guarded physical-session command path.

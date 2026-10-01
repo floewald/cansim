@@ -55,7 +55,7 @@ recording-local physical snapshot adapter
        ↓ private physical header/chunks/manifest
 application PhysicalRecordingAnalysis (read-only pages + projection)
        ↓
-future H1.3 UI
+implemented H1.3 fake-source UI tracer
 ```
 
 Shared physical-history DTOs/source identity move inward to `cansim-physical`;

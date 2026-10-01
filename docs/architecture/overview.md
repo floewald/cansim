@@ -26,8 +26,11 @@ transmission, a public format, a universal power-loss guarantee, or a
 source-fidelity claim. The desktop has one deliberately restricted development
 recording inspector: it opens only a host-injected private virtual fixture,
 pages immutable typed facts through an application-owned cursor, and reports
-artifact finalization versus an unclean verified prefix. It has no file picker,
-repair, replay, decode, or physical capability. Cansim does not yet implement
+artifact finalization versus an unclean verified prefix. A second fixed Motor
+Bench view creates and reopens an explicitly `FakeGatewayTest` private snapshot
+to render source-aware facts and a loss-segmented motor chart. Neither view can
+select a port, adapter, or physical source. They have no file picker, repair,
+replay, decode, or physical capability. Cansim does not yet implement
 replay-as-simulation, a general recording workspace, arbitrary artifact access,
 or a physical adapter. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
