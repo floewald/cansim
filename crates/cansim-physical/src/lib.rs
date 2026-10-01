@@ -7,6 +7,8 @@ pub mod bench_lease;
 pub mod events;
 /// Deterministic in-memory gateway stream for physical-adapter contract tests.
 pub mod fake_gateway;
+/// Strict H1.4a receive-side device payloads; no serial or transmit capability.
+pub mod gateway_device_payload;
 /// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
 pub mod gateway_packet;
 /// Source-aware immutable physical-history values, with no live adapter capability.
@@ -29,6 +31,9 @@ pub use events::{
     PhysicalTxControllerFailure, PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
 };
 pub use fake_gateway::{FakeGateway, FakeGatewayBuildError, FakeGatewayHost};
+pub use gateway_device_payload::{
+    GatewayDevicePayloadError, capability_request, decode_capability_report,
+};
 pub use gateway_packet::{
     GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,
     GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,
