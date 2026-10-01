@@ -27,8 +27,8 @@ use cansim_core::{
 
 mod physical_snapshot;
 pub use physical_snapshot::{
-    PhysicalRecordingDisposition, PhysicalRecordingFinalization, PhysicalRecordingReader,
-    PhysicalRecordingReadError, PhysicalRecordingRecovery, PhysicalSnapshotWriterError,
+    PhysicalRecordingDisposition, PhysicalRecordingFinalization, PhysicalRecordingReadError,
+    PhysicalRecordingReader, PhysicalRecordingRecovery, PhysicalSnapshotWriterError,
     save_physical_snapshot,
 };
 

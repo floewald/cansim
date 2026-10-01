@@ -73,7 +73,6 @@ impl PhysicalHistoryPage {
     pub const fn history_exhausted(&self) -> bool {
         self.history_exhausted
     }
-
 }
 
 /// Current motor values derived only from one exact observed fixture status.
@@ -200,7 +199,10 @@ impl fmt::Display for PhysicalSessionError {
                 write!(formatter, "physical history capacity is exhausted")
             }
             Self::InvalidHistorySequence => {
-                write!(formatter, "physical history append sequence is not contiguous")
+                write!(
+                    formatter,
+                    "physical history append sequence is not contiguous"
+                )
             }
         }
     }
@@ -299,7 +301,8 @@ impl PhysicalSessionInspection {
         )
         .expect("new physical history sequence is nonzero");
         let projection = project_motor_status(&event, append_sequence, self.current_segment);
-        self.facts.push(PhysicalHistoryFact::new(append_sequence, event));
+        self.facts
+            .push(PhysicalHistoryFact::new(append_sequence, event));
         if let Some(scope) = gateway_scope {
             self.last_gateway_scope = Some(scope);
         }

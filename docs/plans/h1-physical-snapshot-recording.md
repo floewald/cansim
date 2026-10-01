@@ -1,7 +1,7 @@
 # H1.2b physical snapshot recording tracer
 
-**Status:** Proposed deep-lane follow-up to
-[H1.2a physical-session tracer](h1-physical-session-tracer.md).
+**Status:** Implemented private, fake-source snapshot tracer. The feature is
+host-tested only; it has no live adapter, serial, hardware, or transmit claim.
 
 ## Outcome
 

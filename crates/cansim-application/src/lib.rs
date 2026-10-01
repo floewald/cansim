@@ -38,19 +38,19 @@ pub use cansim_recording_local::LocalRecordingDisposition;
 
 mod motor_dbc_trace;
 mod motor_trace;
-mod physical_session;
 mod physical_recording;
+mod physical_session;
 
+pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
+pub use physical_recording::{
+    MAX_PHYSICAL_RECORDING_ANALYSIS_PAGE_FACTS, PhysicalRecordingAnalysis,
+    PhysicalRecordingAnalysisCursor, PhysicalRecordingAnalysisError, PhysicalRecordingAnalysisPage,
+    save_physical_history_snapshot,
+};
 pub use physical_session::{
     MAX_PHYSICAL_HISTORY_PAGE_FACTS, MotorTargetActualSample, MotorTargetActualValues,
     PhysicalHistoryPage, PhysicalSessionCursor, PhysicalSessionError, PhysicalSessionInspection,
     PhysicalSessionSource,
-};
-pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
-pub use physical_recording::{
-    MAX_PHYSICAL_RECORDING_ANALYSIS_PAGE_FACTS, PhysicalRecordingAnalysis,
-    PhysicalRecordingAnalysisCursor, PhysicalRecordingAnalysisError,
-    PhysicalRecordingAnalysisPage, save_physical_history_snapshot,
 };
 
 /// Largest read-only local analysis page accepted by this application service.

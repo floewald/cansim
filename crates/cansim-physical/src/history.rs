@@ -86,27 +86,43 @@ impl PhysicalHistorySnapshot {
         facts: Vec<PhysicalHistoryFact>,
         history_exhausted: bool,
     ) -> Self {
-        Self { source, facts, history_exhausted }
+        Self {
+            source,
+            facts,
+            history_exhausted,
+        }
     }
 
     /// Returns the explicit origin label.
     #[must_use]
-    pub const fn source(&self) -> PhysicalHistorySource { self.source }
+    pub const fn source(&self) -> PhysicalHistorySource {
+        self.source
+    }
 
     /// Returns facts in local append order.
     #[must_use]
-    pub fn facts(&self) -> &[PhysicalHistoryFact] { &self.facts }
+    pub fn facts(&self) -> &[PhysicalHistoryFact] {
+        &self.facts
+    }
 
     /// Reports that the source refused later facts after this retained prefix.
     #[must_use]
-    pub const fn history_exhausted(&self) -> bool { self.history_exhausted }
+    pub const fn history_exhausted(&self) -> bool {
+        self.history_exhausted
+    }
 }
 
 impl PhysicalHistoryFact {
     /// Creates one fact only from a validated nonzero append sequence.
     #[must_use]
-    pub const fn new(append_sequence: PhysicalHistorySequence, event: PhysicalGatewayEvent) -> Self {
-        Self { append_sequence, event }
+    pub const fn new(
+        append_sequence: PhysicalHistorySequence,
+        event: PhysicalGatewayEvent,
+    ) -> Self {
+        Self {
+            append_sequence,
+            event,
+        }
     }
 
     /// Returns application append order, not a gateway stream sequence.
