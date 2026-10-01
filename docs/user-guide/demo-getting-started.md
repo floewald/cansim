@@ -131,8 +131,9 @@ Still required before a full live demo:
 
 1. restore the ignored local H1 board configuration and build/flash the
    physical gateway image;
-2. connect the same bounded live session to the desktop trace/recording UI;
-3. show incoming live observations in the Cansim trace/recording UI; and
+2. verify incoming observations on the isolated physical bus through the CLI
+   and the desktop's explicit-port live trace panel;
+3. add durable live recording and the linked live chart; and
 4. later add separately armed motor-command transmission.
 
 The gateway remains receive-only: it contains no physical CAN transmit call.

@@ -10,8 +10,9 @@ needs the intentionally ignored local board-role configuration, and flash/HIL
 verification remain unperformed. The host now has an explicit-port,
 cross-platform, receive-only serial transport and bounded CLI tracer: it sends
 only the capability request, turns received bytes into typed facts, and appends
-them to a source-aware application inspection. It is not yet wired into the
-desktop UI.
+them to a source-aware application inspection. The desktop has a matching
+explicit-port read-only live trace panel, but neither path is HIL-verified or
+has durable live recording.
 
 ## Immediate outcome
 

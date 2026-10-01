@@ -10,5 +10,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 cansim-application = { path = "../../../crates/cansim-application" }
+cansim-core = { path = "../../../crates/cansim-core" }
+cansim-esp32-serial = { path = "../../../crates/cansim-esp32-serial" }
+cansim-physical = { path = "../../../crates/cansim-physical" }
 serde = { version = "1", features = ["derive"] }
+serialport = { version = "4.10.1", default-features = false }
 tauri = { version = "2", features = [] }

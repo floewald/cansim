@@ -2,14 +2,21 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use cansim_application::{
     CanJournalPayload, DevelopmentRecordingInspectionId, DevelopmentRecordingInspectionStarted,
     DevelopmentRecordingInspectionWorkspace, LocalRecordingAnalysisPage, LocalRecordingDisposition,
     MotorDbcSignalCatalogEntry, MotorDbcTraceDecode, MotorDbcTraceObservation, MotorDbcTracePage,
     MotorDemoPreset, MotorDemoSessionId, MotorDemoSessionStarted, MotorDemoSessionSummary,
-    MotorDemoWorkspace, MotorV1TraceDecode, PhysicalMotorBenchReport, RecordedCanJournalFact,
-    SignalValidationWarning, StructuralRejection, create_physical_motor_bench_fixture,
+    MotorDemoWorkspace, MotorV1TraceDecode, PhysicalMotorBenchReport, PhysicalSessionInspection,
+    RecordedCanJournalFact, SignalValidationWarning, StructuralRejection,
+    create_physical_motor_bench_fixture,
+};
+use cansim_core::AdapterId;
+use cansim_esp32_serial::{Esp32GatewaySerial, open_explicit};
+use cansim_physical::{
+    GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
 };
 use serde::Serialize;
 use tauri::State;
@@ -17,6 +24,7 @@ use tauri::State;
 const TRACE_PAGE_SIZE: usize = 4;
 const RECORDING_FACT_PAGE_SIZE: usize = 16;
 const PHYSICAL_BENCH_FIXTURE_PREFIX: &str = "cansim-desktop-physical-motor-bench";
+const LIVE_PHYSICAL_HISTORY_CAPACITY: usize = 8_192;
 
 /// Tauri owns synchronization only; the application workspace owns sessions,
 /// their bounded continuation state, and virtual simulation truth.
@@ -24,6 +32,16 @@ struct DesktopState {
     motor_workspace: Mutex<MotorDemoWorkspace>,
     recording_workspace: Mutex<DevelopmentRecordingInspectionWorkspace>,
     physical_fixture_sequence: Mutex<u64>,
+    live_gateway: Mutex<Option<LiveGatewayReceiver>>,
+}
+
+/// Outer desktop adapter state for one operator-selected, receive-only port.
+/// Cansim's application layer owns the typed evidence history; this type owns
+/// only byte I/O and a monotonic host receipt clock.
+struct LiveGatewayReceiver {
+    serial: Esp32GatewaySerial<Box<dyn serialport::SerialPort>>,
+    inspection: PhysicalSessionInspection,
+    started: Instant,
 }
 
 #[derive(Debug, Serialize)]
@@ -191,6 +209,18 @@ struct DesktopPhysicalMotorBenchSample {
     target_position_ticks: u16,
 }
 
+/// Presentation DTO for a bounded receive-only ESP32 gateway trace.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopLiveGatewayReport {
+    source_label: &'static str,
+    adapter: String,
+    channel: String,
+    history_exhausted: bool,
+    facts: Vec<DesktopPhysicalMotorBenchFact>,
+    samples: Vec<DesktopPhysicalMotorBenchSample>,
+}
+
 #[tauri::command]
 fn run_motor_preset(
     state: State<'_, DesktopState>,
@@ -284,6 +314,92 @@ fn open_development_physical_motor_bench(
     let fixture =
         create_physical_motor_bench_fixture(directory).map_err(|error| error.to_string())?;
     Ok(desktop_physical_motor_bench_report(fixture.report()))
+}
+
+/// Opens exactly one operator-named serial port and sends only the H1
+/// capability request. It never enumerates ports or transmits onto CAN.
+#[tauri::command]
+fn start_live_h1_gateway_receive(
+    state: State<'_, DesktopState>,
+    port: String,
+    adapter: String,
+    channel: String,
+) -> Result<DesktopLiveGatewayReport, String> {
+    let adapter = adapter
+        .parse::<u64>()
+        .map(AdapterId::new)
+        .map_err(|_| "adapter must be an unsigned integer".to_owned())?;
+    let channel = channel
+        .parse::<u16>()
+        .map(PhysicalChannelId::new)
+        .map_err(|_| "channel must be an unsigned 16-bit integer".to_owned())?;
+    if port.is_empty() {
+        return Err("select one explicit serial port path".to_owned());
+    }
+    let mut receiver = state
+        .live_gateway
+        .lock()
+        .map_err(|_| "live gateway state lock was poisoned".to_owned())?;
+    if receiver.is_some() {
+        return Err("a live gateway receive session is already open; stop it first".to_owned());
+    }
+    let mut serial = open_explicit(&port, adapter, channel, Duration::from_millis(50))
+        .map_err(|error| error.to_string())?;
+    serial
+        .begin_capabilities(GatewayRequestId::new(1))
+        .map_err(|error| error.to_string())?;
+    let inspection = PhysicalSessionInspection::live_esp32_gateway(
+        adapter,
+        channel,
+        LIVE_PHYSICAL_HISTORY_CAPACITY,
+    )
+    .map_err(|error| error.to_string())?;
+    let report = desktop_live_gateway_report(&inspection)?;
+    *receiver = Some(LiveGatewayReceiver {
+        serial,
+        inspection,
+        started: Instant::now(),
+    });
+    Ok(report)
+}
+
+/// Reads one bounded serial chunk from the established receive-only session.
+#[tauri::command]
+fn poll_live_h1_gateway_receive(
+    state: State<'_, DesktopState>,
+) -> Result<DesktopLiveGatewayReport, String> {
+    let mut receiver = state
+        .live_gateway
+        .lock()
+        .map_err(|_| "live gateway state lock was poisoned".to_owned())?;
+    let receiver = receiver
+        .as_mut()
+        .ok_or_else(|| "no live gateway receive session is open".to_owned())?;
+    let received_at = HostReceiptTimeUs::new(
+        u64::try_from(receiver.started.elapsed().as_micros()).unwrap_or(u64::MAX),
+    );
+    for event in receiver
+        .serial
+        .read_once(received_at)
+        .map_err(|error| error.to_string())?
+    {
+        receiver
+            .inspection
+            .ingest(event)
+            .map_err(|error| error.to_string())?;
+    }
+    desktop_live_gateway_report(&receiver.inspection)
+}
+
+/// Drops the local serial handle. This has no gateway/CAN command side effect.
+#[tauri::command]
+fn stop_live_h1_gateway_receive(state: State<'_, DesktopState>) -> Result<(), String> {
+    let mut receiver = state
+        .live_gateway
+        .lock()
+        .map_err(|_| "live gateway state lock was poisoned".to_owned())?;
+    *receiver = None;
+    Ok(())
 }
 
 fn motor_preset_for_token(token: &str) -> Result<MotorDemoPreset, String> {
@@ -658,6 +774,92 @@ fn desktop_physical_motor_bench_report(
     }
 }
 
+fn desktop_live_gateway_report(
+    inspection: &PhysicalSessionInspection,
+) -> Result<DesktopLiveGatewayReport, String> {
+    let page = inspection
+        .page(None, 256)
+        .map_err(|error| error.to_string())?;
+    Ok(DesktopLiveGatewayReport {
+        source_label: "Live ESP32 gateway — receive-only; HIL not yet verified",
+        adapter: page.source().adapter().value().to_string(),
+        channel: page.source().channel().value().to_string(),
+        history_exhausted: page.history_exhausted(),
+        facts: page
+            .facts()
+            .iter()
+            .map(|fact| desktop_live_gateway_fact(fact.append_sequence().value(), fact.event()))
+            .collect(),
+        samples: inspection
+            .samples()
+            .iter()
+            .map(|sample| DesktopPhysicalMotorBenchSample {
+                raw_sequence: sample.raw_event().value().to_string(),
+                segment: sample.segment().to_string(),
+                device_time_us: sample.device_timestamp().time().value().to_string(),
+                actual_position_ticks: sample.actual_position_ticks(),
+                target_position_ticks: sample.target_position_ticks(),
+            })
+            .collect(),
+    })
+}
+
+fn desktop_live_gateway_fact(
+    append_sequence: u64,
+    event: &PhysicalGatewayEvent,
+) -> DesktopPhysicalMotorBenchFact {
+    let device_time_us = event
+        .gateway_metadata()
+        .map(|metadata| metadata.device_timestamp().time().value().to_string());
+    let (kind, detail, frame) = match event {
+        PhysicalGatewayEvent::CanFrameObserved(observed) => (
+            "CAN frame observed",
+            format!("capture={:?}", observed.capture_point()),
+            Some(desktop_recorded_frame(observed.frame())),
+        ),
+        PhysicalGatewayEvent::Capabilities(capabilities) => (
+            "Gateway capabilities",
+            format!(
+                "nominal bitrate={} bit/s; classic={}; fd={}",
+                capabilities.nominal_bitrate(),
+                capabilities.supports_classic_can(),
+                capabilities.supports_can_fd()
+            ),
+            None,
+        ),
+        PhysicalGatewayEvent::DataLoss(loss) => ("Gateway data loss", format!("{loss:?}"), None),
+        PhysicalGatewayEvent::HostDataLoss(loss) => ("Host data loss", format!("{loss:?}"), None),
+        PhysicalGatewayEvent::HostGatewayDisconnected(disconnected) => (
+            "Host gateway disconnected",
+            format!("{disconnected:?}"),
+            None,
+        ),
+        PhysicalGatewayEvent::HostProtocolFault(fault) => {
+            ("Host protocol fault", format!("{fault:?}"), None)
+        }
+        PhysicalGatewayEvent::ProtocolFault(fault) => {
+            ("Gateway protocol fault", format!("{fault:?}"), None)
+        }
+        PhysicalGatewayEvent::ControllerStateChanged(state) => {
+            ("Controller state", format!("{state:?}"), None)
+        }
+        PhysicalGatewayEvent::Health(health) => ("Gateway health", format!("{health:?}"), None),
+        PhysicalGatewayEvent::TxAccepted(_) | PhysicalGatewayEvent::TxTerminalResult(_) => {
+            ("Unexpected TX evidence", format!("{event:?}"), None)
+        }
+        PhysicalGatewayEvent::HostTxTerminalResultUnknown(unknown) => {
+            ("Host TX result unknown", format!("{unknown:?}"), None)
+        }
+    };
+    DesktopPhysicalMotorBenchFact {
+        append_sequence: append_sequence.to_string(),
+        device_time_us,
+        kind,
+        detail,
+        frame,
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(DesktopState {
@@ -666,13 +868,17 @@ fn main() {
                 development_recording_fixture_path(),
             )),
             physical_fixture_sequence: Mutex::new(0),
+            live_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
             run_motor_preset,
             load_next_trace_page,
             open_development_recording_fixture,
             load_next_recording_fact_page,
-            open_development_physical_motor_bench
+            open_development_physical_motor_bench,
+            start_live_h1_gateway_receive,
+            poll_live_h1_gateway_receive,
+            stop_live_h1_gateway_receive
         ])
         .run(tauri::generate_context!())
         .expect("Cansim Tauri desktop tracer failed");
@@ -685,6 +891,27 @@ fn development_recording_fixture_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_gateway_dto_is_explicitly_receive_only_and_not_a_fake_fixture() {
+        let inspection = PhysicalSessionInspection::live_esp32_gateway(
+            AdapterId::new(9),
+            PhysicalChannelId::new(2),
+            8,
+        )
+        .unwrap();
+
+        let dto = desktop_live_gateway_report(&inspection).unwrap();
+
+        assert_eq!(
+            dto.source_label,
+            "Live ESP32 gateway — receive-only; HIL not yet verified"
+        );
+        assert_eq!(dto.adapter, "9");
+        assert_eq!(dto.channel, "2");
+        assert!(dto.facts.is_empty());
+        assert!(dto.samples.is_empty());
+    }
 
     #[test]
     fn interleaved_pages_remain_bound_to_the_session_that_started_them() {
