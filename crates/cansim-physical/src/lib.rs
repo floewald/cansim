@@ -32,8 +32,8 @@ pub use events::{
 };
 pub use fake_gateway::{FakeGateway, FakeGatewayBuildError, FakeGatewayHost};
 pub use gateway_device_payload::{
-    GatewayDevicePayloadError, GatewayReceiveSession, capability_request, decode_capability_report,
-    decode_gateway_event, decode_observed_classic_event,
+    GatewayDevicePayloadError, GatewayReceiveByteStream, GatewayReceiveSession, capability_request,
+    decode_capability_report, decode_gateway_event, decode_observed_classic_event,
 };
 pub use gateway_packet::{
     GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,

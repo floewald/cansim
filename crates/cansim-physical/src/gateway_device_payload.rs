@@ -9,13 +9,13 @@ use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier};
 
 use crate::{
     CanControllerState, DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId,
-    GatewayHealthState, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
-    GatewayStreamSequence, HostDataLoss, HostDataLossReason, HostEventMetadata, HostProtocolFault,
-    HostProtocolFaultKind, HostReceiptTimeUs, PhysicalAdapterCapabilities,
-    PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch,
-    PhysicalControllerStateChanged, PhysicalDataLoss, PhysicalDataLossQuantity,
-    PhysicalDataLossReason, PhysicalEventMetadata, PhysicalEventScope, PhysicalGatewayEvent,
-    PhysicalGatewayHealth, PhysicalTimeUs,
+    GatewayHealthState, GatewayPacket, GatewayPacketCodec, GatewayPacketStreamDecoder,
+    GatewayPacketType, GatewayProtocolVersion, GatewayRequestId, GatewayStreamSequence,
+    HostDataLoss, HostDataLossReason, HostEventMetadata, HostProtocolFault, HostProtocolFaultKind,
+    HostReceiptTimeUs, PhysicalAdapterCapabilities, PhysicalCanFrameObserved, PhysicalChannelId,
+    PhysicalConfigEpoch, PhysicalControllerStateChanged, PhysicalDataLoss,
+    PhysicalDataLossQuantity, PhysicalDataLossReason, PhysicalEventMetadata, PhysicalEventScope,
+    PhysicalGatewayEvent, PhysicalGatewayHealth, PhysicalTimeUs,
 };
 
 const METADATA_BYTES: usize = 33;
@@ -192,6 +192,61 @@ impl GatewayReceiveSession {
             HostEventMetadata::new(self.last_scope, observed_at),
             HostProtocolFaultKind::CorruptPacket,
         ))
+    }
+}
+
+/// Byte-stream boundary for the receive-only H1.4a host protocol.
+///
+/// It accepts arbitrary serial-like byte chunks and emits only validated typed
+/// evidence. It owns no operating-system port, retry policy, or CAN transmit
+/// capability; a future platform adapter provides those outer concerns.
+#[derive(Debug)]
+pub struct GatewayReceiveByteStream {
+    decoder: GatewayPacketStreamDecoder,
+    session: GatewayReceiveSession,
+}
+
+impl GatewayReceiveByteStream {
+    /// Creates a disconnected, host-selected receive-only gateway stream.
+    #[must_use]
+    pub const fn new(adapter: AdapterId, channel: PhysicalChannelId) -> Self {
+        Self {
+            decoder: GatewayPacketStreamDecoder::new(),
+            session: GatewayReceiveSession::new(adapter, channel),
+        }
+    }
+
+    /// Creates the one COBS/CRC-framed host request allowed in H1.4a.
+    pub fn begin_capabilities(
+        &mut self,
+        request_id: GatewayRequestId,
+    ) -> Result<Vec<u8>, GatewayDevicePayloadError> {
+        self.session
+            .begin_capabilities(request_id)
+            .map(|packet| GatewayPacketCodec::encode(&packet))
+    }
+
+    /// Decodes one arbitrary byte chunk into typed facts or explicit faults.
+    #[must_use]
+    pub fn receive_bytes(
+        &mut self,
+        received_at: HostReceiptTimeUs,
+        bytes: &[u8],
+    ) -> Vec<PhysicalGatewayEvent> {
+        let mut output = Vec::new();
+        for item in self.decoder.push(bytes) {
+            match item {
+                Ok(packet) => output.extend(self.session.ingest(&packet, received_at)),
+                Err(_) => output.push(self.session.host_protocol_fault(received_at)),
+            }
+        }
+        output
+    }
+
+    /// Discards partial bytes and source scope at a confirmed transport boundary.
+    pub fn reset(&mut self) {
+        self.decoder.reset();
+        self.session.reset();
     }
 }
 
@@ -667,6 +722,43 @@ mod tests {
             after_reset.as_slice(),
             [PhysicalGatewayEvent::HostProtocolFault(fault)]
                 if fault.metadata().last_known_scope().is_none()
+        ));
+    }
+
+    #[test]
+    fn byte_stream_requires_handshake_and_recovers_after_corrupt_bytes() {
+        let mut stream =
+            GatewayReceiveByteStream::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let request = GatewayRequestId::new(9);
+        let request_bytes = stream.begin_capabilities(request).unwrap();
+        assert!(GatewayPacketCodec::decode_framed(&request_bytes).is_ok());
+
+        let corrupt = stream.receive_bytes(HostReceiptTimeUs::new(100), &[0x02, 0xFF, 0]);
+        assert!(matches!(
+            corrupt.as_slice(),
+            [PhysicalGatewayEvent::HostProtocolFault(_)]
+        ));
+
+        let capabilities = GatewayPacketCodec::encode(&capability_report_packet(request, 10));
+        let split = capabilities.len() / 2;
+        assert!(
+            stream
+                .receive_bytes(HostReceiptTimeUs::new(101), &capabilities[..split])
+                .is_empty()
+        );
+        assert!(matches!(
+            stream
+                .receive_bytes(HostReceiptTimeUs::new(102), &capabilities[split..])
+                .as_slice(),
+            [PhysicalGatewayEvent::Capabilities(_)]
+        ));
+
+        let observed = GatewayPacketCodec::encode(&observed_packet(11, 0x101, &[1]));
+        assert!(matches!(
+            stream
+                .receive_bytes(HostReceiptTimeUs::new(103), &observed)
+                .as_slice(),
+            [PhysicalGatewayEvent::CanFrameObserved(_)]
         ));
     }
 
