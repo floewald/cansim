@@ -8,16 +8,22 @@ use std::fmt;
 use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier};
 
 use crate::{
-    DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayPacket, GatewayPacketType,
-    GatewayProtocolVersion, GatewayRequestId, GatewayStreamSequence, HostReceiptTimeUs,
-    PhysicalAdapterCapabilities, PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch,
-    PhysicalEventMetadata, PhysicalTimeUs,
+    CanControllerState, DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId,
+    GatewayHealthState, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
+    GatewayStreamSequence, HostReceiptTimeUs, PhysicalAdapterCapabilities,
+    PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch,
+    PhysicalControllerStateChanged, PhysicalDataLoss, PhysicalDataLossQuantity,
+    PhysicalDataLossReason, PhysicalEventMetadata, PhysicalGatewayEvent, PhysicalGatewayHealth,
+    PhysicalTimeUs,
 };
 
 const METADATA_BYTES: usize = 33;
 const CAPABILITY_BODY_BYTES: usize = 5;
 const CAPABILITY_CLASSIC: u8 = 1;
 const EVENT_OBSERVED_CLASSIC: u8 = 1;
+const EVENT_HEALTH: u8 = 3;
+const EVENT_CONTROLLER_STATE: u8 = 5;
+const EVENT_GATEWAY_LOSS: u8 = 6;
 
 /// Constructs the only H1.4a host-to-gateway packet: a correlated empty
 /// capability request. It cannot describe a CAN frame or transmit command.
@@ -111,6 +117,67 @@ pub fn decode_observed_classic_event(
         .map_err(|_| GatewayDevicePayloadError::UnsupportedEvent)?;
     PhysicalCanFrameObserved::new(metadata, capture_point, frame)
         .map_err(|_| GatewayDevicePayloadError::UnsupportedEvent)
+}
+
+/// Decodes the complete receive-only H1.4a event subset into one typed fact.
+pub fn decode_gateway_event(
+    packet: &GatewayPacket,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    received_at: HostReceiptTimeUs,
+) -> Result<PhysicalGatewayEvent, GatewayDevicePayloadError> {
+    if packet.packet_type() != GatewayPacketType::GatewayEvent {
+        return Err(GatewayDevicePayloadError::UnexpectedPacketType);
+    }
+    if packet.request_id().value() != 0 {
+        return Err(GatewayDevicePayloadError::UnexpectedEventRequestId);
+    }
+    let payload = packet.payload();
+    if payload.len() <= METADATA_BYTES {
+        return Err(GatewayDevicePayloadError::InvalidPayloadLength);
+    }
+    let metadata = decode_metadata(&payload[..METADATA_BYTES], adapter, channel, received_at)?;
+    let body = &payload[METADATA_BYTES..];
+    match body[0] {
+        EVENT_HEALTH if body.len() == 2 => {
+            let state = match body[1] {
+                0 => GatewayHealthState::Ready,
+                1 => GatewayHealthState::Degraded,
+                2 => GatewayHealthState::Faulted,
+                _ => return Err(GatewayDevicePayloadError::UnsupportedEvent),
+            };
+            Ok(PhysicalGatewayEvent::Health(PhysicalGatewayHealth::new(
+                metadata, state,
+            )))
+        }
+        EVENT_CONTROLLER_STATE if body.len() == 2 => {
+            let state = match body[1] {
+                0 => CanControllerState::Stopped,
+                1 => CanControllerState::Running,
+                2 => CanControllerState::ErrorPassive,
+                3 => CanControllerState::BusOff,
+                _ => return Err(GatewayDevicePayloadError::UnsupportedEvent),
+            };
+            Ok(PhysicalGatewayEvent::ControllerStateChanged(
+                PhysicalControllerStateChanged::new(metadata, state),
+            ))
+        }
+        EVENT_GATEWAY_LOSS if body.len() == 6 => {
+            let quantity = match body[1] {
+                0 => PhysicalDataLossQuantity::Exact(u32::from_le_bytes(
+                    body[2..6]
+                        .try_into()
+                        .map_err(|_| GatewayDevicePayloadError::InvalidPayloadLength)?,
+                )),
+                1 if body[2..].iter().all(|&byte| byte == 0) => PhysicalDataLossQuantity::Unknown,
+                _ => return Err(GatewayDevicePayloadError::UnsupportedEvent),
+            };
+            PhysicalDataLoss::new(metadata, quantity, PhysicalDataLossReason::ReceiveOverflow)
+                .map(PhysicalGatewayEvent::DataLoss)
+                .map_err(|_| GatewayDevicePayloadError::UnsupportedEvent)
+        }
+        _ => Err(GatewayDevicePayloadError::UnsupportedEvent),
+    }
 }
 
 fn decode_metadata(
@@ -263,5 +330,40 @@ mod tests {
         assert_eq!(observed.frame().identifier().raw(), 0x101);
         assert_eq!(observed.frame().payload().unwrap(), [0xd5, 0x02, 1]);
         assert_eq!(observed.metadata().scope().adapter(), AdapterId::new(7));
+    }
+
+    #[test]
+    fn health_controller_and_loss_are_typed_not_fabricated_frames() {
+        for body in [
+            [EVENT_HEALTH, 0].as_slice(),
+            [EVENT_CONTROLLER_STATE, 3].as_slice(),
+            [EVENT_GATEWAY_LOSS, 0, 2, 0, 0, 0].as_slice(),
+        ] {
+            let mut payload = Vec::new();
+            payload.extend_from_slice(&1_u64.to_le_bytes());
+            payload.extend_from_slice(&2_u64.to_le_bytes());
+            payload.extend_from_slice(&3_u64.to_le_bytes());
+            payload.extend_from_slice(&4_u64.to_le_bytes());
+            payload.push(0);
+            payload.extend_from_slice(body);
+            let packet = GatewayPacket::new(
+                GatewayProtocolVersion::V1,
+                GatewayPacketType::GatewayEvent,
+                0,
+                GatewayRequestId::new(0),
+                payload,
+            )
+            .unwrap();
+            assert!(!matches!(
+                decode_gateway_event(
+                    &packet,
+                    AdapterId::new(1),
+                    PhysicalChannelId::new(0),
+                    HostReceiptTimeUs::new(1)
+                )
+                .unwrap(),
+                PhysicalGatewayEvent::CanFrameObserved(_)
+            ));
+        }
     }
 }
