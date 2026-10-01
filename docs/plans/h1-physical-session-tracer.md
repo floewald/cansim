@@ -1,8 +1,8 @@
 # H1.2a physical session tracer
 
-**Status:** Proposed deep-lane implementation plan. This follows the guarded
-H1.1d firmware foundation but deliberately uses only the deterministic
-`FakeGateway` in automated tests.
+**Status:** Implemented H1.2a deep-lane slice. This follows the guarded H1.1d
+firmware foundation but deliberately uses only the deterministic `FakeGateway`
+in automated tests.
 
 ## Outcome
 

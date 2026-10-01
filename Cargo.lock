@@ -245,7 +245,9 @@ version = "0.1.0"
 dependencies = [
  "cansim-core",
  "cansim-definition",
+ "cansim-motor-target-v1",
  "cansim-motor-v1",
+ "cansim-physical",
  "cansim-recording-local",
 ]
 

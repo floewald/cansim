@@ -38,6 +38,13 @@ pub use cansim_recording_local::LocalRecordingDisposition;
 
 mod motor_dbc_trace;
 mod motor_trace;
+mod physical_session;
+
+pub use physical_session::{
+    MAX_PHYSICAL_HISTORY_PAGE_FACTS, MotorTargetActualSample, MotorTargetActualValues,
+    PhysicalHistoryFact, PhysicalHistoryPage, PhysicalHistorySequence, PhysicalSessionCursor,
+    PhysicalSessionError, PhysicalSessionInspection, PhysicalSessionSource,
+};
 
 /// Largest read-only local analysis page accepted by this application service.
 pub const MAX_RECORDING_ANALYSIS_PAGE_FACTS: usize = 256;
