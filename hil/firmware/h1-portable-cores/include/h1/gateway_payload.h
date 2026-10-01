@@ -12,6 +12,9 @@ enum {
     H1_GATEWAY_CAPABILITY_BODY_BYTES = 5,
     H1_GATEWAY_CAPABILITY_CLASSIC_CAN = 1,
     H1_GATEWAY_EVENT_OBSERVED_CLASSIC = 1,
+    H1_GATEWAY_EVENT_HEALTH = 3,
+    H1_GATEWAY_EVENT_CONTROLLER_STATE = 5,
+    H1_GATEWAY_EVENT_LOSS = 6,
 };
 
 typedef enum {
@@ -30,6 +33,19 @@ typedef enum {
     H1_GATEWAY_CAPTURE_BUS = 0,
     H1_GATEWAY_CAPTURE_LOCAL_TX_ECHO = 1,
 } h1_gateway_capture_point_t;
+
+typedef enum {
+    H1_GATEWAY_HEALTH_READY = 0,
+    H1_GATEWAY_HEALTH_DEGRADED = 1,
+    H1_GATEWAY_HEALTH_FAULTED = 2,
+} h1_gateway_health_state_t;
+
+typedef enum {
+    H1_GATEWAY_CONTROLLER_STOPPED = 0,
+    H1_GATEWAY_CONTROLLER_RUNNING = 1,
+    H1_GATEWAY_CONTROLLER_ERROR_PASSIVE = 2,
+    H1_GATEWAY_CONTROLLER_BUS_OFF = 3,
+} h1_gateway_controller_state_t;
 
 typedef enum {
     H1_GATEWAY_PAYLOAD_OK = 0,
@@ -53,6 +69,31 @@ h1_gateway_payload_result_t h1_gateway_payload_build_observed_classic(
     const h1_gateway_event_metadata_t *metadata,
     h1_gateway_capture_point_t capture_point,
     const h1_can_frame_t *frame,
+    h1_gateway_packet_t *out_packet
+);
+
+/* Builds one fixed H1.4a gateway health event. */
+h1_gateway_payload_result_t h1_gateway_payload_build_health(
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_health_state_t health,
+    h1_gateway_packet_t *out_packet
+);
+
+/* Builds one fixed H1.4a controller-state event. */
+h1_gateway_payload_result_t h1_gateway_payload_build_controller_state(
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_controller_state_t state,
+    h1_gateway_packet_t *out_packet
+);
+
+/*
+ * Builds one fixed H1.4a receive-overflow/loss event. `exact_count` must be
+ * positive when `count_is_exact` is true; an unknown count is encoded as zero.
+ */
+h1_gateway_payload_result_t h1_gateway_payload_build_loss(
+    const h1_gateway_event_metadata_t *metadata,
+    bool count_is_exact,
+    uint32_t exact_count,
     h1_gateway_packet_t *out_packet
 );
 

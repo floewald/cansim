@@ -194,6 +194,46 @@ static void test_gateway_payloads_match_the_h1_4a_capability_and_observation_bod
     assert(memcmp(packet.payload, expected_observation, sizeof(expected_observation)) == 0);
 }
 
+static void test_gateway_payloads_encode_typed_health_controller_and_loss(void) {
+    const h1_gateway_event_metadata_t metadata = {
+        .boot_id = 1U,
+        .configuration_epoch = 2U,
+        .stream_sequence = 3U,
+        .device_time_us = 4U,
+        .timestamp_provenance = H1_GATEWAY_TIMESTAMP_SOFTWARE_RECEIVE,
+    };
+    h1_gateway_packet_t packet;
+
+    assert(h1_gateway_payload_build_health(
+               &metadata, H1_GATEWAY_HEALTH_DEGRADED, &packet
+           ) == H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.type == H1_GATEWAY_PACKET_EVENT && packet.request_id == 0U);
+    assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 2U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_HEALTH);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == H1_GATEWAY_HEALTH_DEGRADED);
+
+    assert(h1_gateway_payload_build_controller_state(
+               &metadata, H1_GATEWAY_CONTROLLER_BUS_OFF, &packet
+           ) == H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_CONTROLLER_STATE);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == H1_GATEWAY_CONTROLLER_BUS_OFF);
+
+    assert(h1_gateway_payload_build_loss(&metadata, true, 2U, &packet) ==
+           H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 6U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 0U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 2U] == 2U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 3U] == 0U);
+
+    assert(h1_gateway_payload_build_loss(&metadata, false, 0U, &packet) ==
+           H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 1U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 2U] == 0U);
+    assert(h1_gateway_payload_build_loss(&metadata, true, 0U, &packet) ==
+           H1_GATEWAY_PAYLOAD_INVALID_FRAME);
+}
+
 static void test_gateway_rejects_nonempty_or_zero_id_capability_requests(void) {
     h1_gateway_core_t gateway;
     h1_gateway_packet_t request = {
@@ -527,6 +567,7 @@ int main(void) {
     test_gateway_packet_matches_shared_rust_golden_vector();
     test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activity();
     test_gateway_payloads_match_the_h1_4a_capability_and_observation_bodies();
+    test_gateway_payloads_encode_typed_health_controller_and_loss();
     test_gateway_rejects_nonempty_or_zero_id_capability_requests();
     test_gateway_stream_recovers_after_fragmentation_and_bad_packet();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();

@@ -10,11 +10,11 @@ controller, GPIO, flash, or CAN-transmit code.
 - `h1_gateway_core`: bounded COBS/CRC-32C v1 envelope validation plus the
   fixed Classic-CAN-only capability profile. It accepts only an empty,
   nonzero-ID capability request and can construct the matching fixed H1.4a
-  capability report or a standard Classic-CAN observation payload. It boots
-  application-TX-disarmed; a valid `TxRequest` is classified as rejected and
-  cannot become a queue or CAN action. There is deliberately no arbitrary
-  `arm()` API. H1.4b must add the verified scoped-grant and atomic
-  controller-enqueue boundary.
+  capability report, standard Classic-CAN observation, controller state,
+  gateway health, or exact/unknown loss payload. It boots application-TX-
+  disarmed; a valid `TxRequest` is classified as rejected and cannot become a
+  queue or CAN action. There is deliberately no arbitrary `arm()` API. H1.4b
+  must add the verified scoped-grant and atomic controller-enqueue boundary.
 - `h1_gateway_packet_stream_t`: a bounded byte-at-a-time delimiter scanner for
   the primary protocol lane. It accepts fragmented or concatenated packets and
   discards a malformed/oversize fragment only until its next delimiter. It is
