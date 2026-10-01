@@ -1,0 +1,24 @@
+cmake_minimum_required(VERSION 3.20)
+project(cansim_h1_portable_cores C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+add_library(h1_gateway_core STATIC
+    src/gateway_packet.c
+    src/gateway_core.c
+)
+target_include_directories(h1_gateway_core PUBLIC include)
+target_compile_options(h1_gateway_core PRIVATE -Wall -Wextra -Werror -pedantic)
+
+add_library(h1_motor_ecu_core STATIC src/motor_ecu.c)
+target_include_directories(h1_motor_ecu_core PUBLIC include)
+target_compile_options(h1_motor_ecu_core PRIVATE -Wall -Wextra -Werror -pedantic)
+
+add_executable(h1_portable_cores_tests tests/h1_portable_cores_tests.c)
+target_link_libraries(h1_portable_cores_tests PRIVATE h1_gateway_core h1_motor_ecu_core)
+target_compile_options(h1_portable_cores_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+
+enable_testing()
+add_test(NAME h1_portable_cores_tests COMMAND h1_portable_cores_tests)

@@ -1,0 +1,402 @@
+#include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "h1/gateway_core.h"
+#include "h1/motor_ecu.h"
+
+/* Test-only COBS construction permits valid-CRC invalid-header cases. */
+static size_t cobs_encode_for_test(
+    const uint8_t *input,
+    size_t input_length,
+    uint8_t *output
+) {
+    size_t read_index = 0U;
+    size_t write_index = 1U;
+    size_t code_index = 0U;
+    uint8_t code = 1U;
+    while (read_index < input_length) {
+        if (input[read_index] == 0U) {
+            output[code_index] = code;
+            code_index = write_index++;
+            code = 1U;
+        } else {
+            output[write_index++] = input[read_index];
+            ++code;
+            if (code == UINT8_MAX) {
+                output[code_index] = code;
+                code_index = write_index++;
+                code = 1U;
+            }
+        }
+        ++read_index;
+    }
+    output[code_index] = code;
+    output[write_index++] = 0U;
+    return write_index;
+}
+
+static size_t make_framed_envelope_for_test(
+    uint8_t major,
+    uint8_t minor,
+    uint8_t type,
+    uint8_t flags,
+    uint16_t declared_payload_length,
+    const uint8_t *actual_payload,
+    size_t actual_payload_length,
+    uint8_t *out_framed
+) {
+    uint8_t decoded[H1_GATEWAY_MAX_DECODED_BYTES];
+    size_t decoded_length = H1_GATEWAY_HEADER_BYTES + actual_payload_length;
+    uint32_t crc;
+    assert(actual_payload_length <= H1_GATEWAY_MAX_PAYLOAD_BYTES);
+    decoded[0] = major;
+    decoded[1] = minor;
+    decoded[2] = type;
+    decoded[3] = flags;
+    decoded[4] = 0U;
+    decoded[5] = 0U;
+    decoded[6] = 0U;
+    decoded[7] = 0U;
+    decoded[8] = (uint8_t)(declared_payload_length & UINT16_C(0xFF));
+    decoded[9] = (uint8_t)(declared_payload_length >> 8U);
+    if (actual_payload_length != 0U) {
+        memcpy(&decoded[H1_GATEWAY_HEADER_BYTES], actual_payload, actual_payload_length);
+    }
+    crc = h1_gateway_crc32c(decoded, decoded_length);
+    decoded[decoded_length++] = (uint8_t)(crc & UINT32_C(0xFF));
+    decoded[decoded_length++] = (uint8_t)((crc >> 8U) & UINT32_C(0xFF));
+    decoded[decoded_length++] = (uint8_t)((crc >> 16U) & UINT32_C(0xFF));
+    decoded[decoded_length++] = (uint8_t)((crc >> 24U) & UINT32_C(0xFF));
+    return cobs_encode_for_test(decoded, decoded_length, out_framed);
+}
+
+static void test_gateway_packet_matches_shared_rust_golden_vector(void) {
+    static const uint8_t expected[] = {
+        0x02U, 0x01U, 0x02U, 0x01U, 0x06U, 0x04U, 0x03U, 0x02U, 0x01U, 0x03U,
+        0x02U, 0xAAU, 0x06U, 0x55U, 0x37U, 0x83U, 0xFFU, 0x10U, 0x00U,
+    };
+    const h1_gateway_packet_t packet = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = UINT32_C(0x01020304),
+        .payload_length = 3U,
+        .payload = {0xAAU, 0x00U, 0x55U},
+    };
+    h1_gateway_packet_t decoded;
+    uint8_t actual[sizeof(expected)];
+    size_t actual_length = 0U;
+
+    assert(h1_gateway_crc32c((const uint8_t *)"123456789", 9U) == UINT32_C(0xE3069283));
+    assert(h1_gateway_packet_encode(&packet, actual, sizeof(actual), &actual_length) ==
+           H1_GATEWAY_PACKET_OK);
+    assert(actual_length == sizeof(expected));
+    assert(memcmp(actual, expected, sizeof(expected)) == 0);
+    assert(h1_gateway_packet_decode(expected, sizeof(expected), &decoded) == H1_GATEWAY_PACKET_OK);
+    assert(decoded.type == H1_GATEWAY_PACKET_CAPABILITY_REQUEST);
+    assert(decoded.request_id == UINT32_C(0x01020304));
+    assert(decoded.payload_length == 3U);
+    assert(memcmp(decoded.payload, packet.payload, packet.payload_length) == 0);
+}
+
+static void test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activity(void) {
+    const h1_gateway_packet_t tx_request = {
+        .type = H1_GATEWAY_PACKET_TX_REQUEST,
+        .request_id = 7U,
+        .payload_length = 1U,
+        .payload = {0x42U},
+    };
+    h1_gateway_core_t gateway;
+    h1_gateway_capabilities_t capabilities;
+    h1_gateway_packet_t decoded;
+    h1_gateway_packet_result_t packet_result;
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t framed_length = 0U;
+
+    h1_gateway_core_init(&gateway);
+    assert(!gateway.application_tx_armed);
+    capabilities = h1_gateway_core_capabilities();
+    assert(capabilities.supports_classic_can);
+    assert(!capabilities.supports_can_fd);
+    assert(capabilities.nominal_bitrate == 500000U);
+
+    assert(h1_gateway_packet_encode(&tx_request, framed, sizeof(framed), &framed_length) ==
+           H1_GATEWAY_PACKET_OK);
+    assert(h1_gateway_core_receive_framed(
+               &gateway,
+               framed,
+               framed_length,
+               &decoded,
+               &packet_result
+           ) == H1_GATEWAY_RX_TX_REJECTED_DISARMED);
+    assert(packet_result == H1_GATEWAY_PACKET_OK);
+    assert(decoded.type == H1_GATEWAY_PACKET_TX_REQUEST);
+    assert(!gateway.application_tx_armed);
+
+    framed[framed_length - 2U] ^= 1U;
+    assert(h1_gateway_core_receive_framed(
+               &gateway,
+               framed,
+               framed_length,
+               NULL,
+               &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(packet_result == H1_GATEWAY_PACKET_CRC_MISMATCH);
+    assert(gateway.rejected_packet_count == 1U);
+}
+
+static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_action(void) {
+    h1_gateway_core_t gateway;
+    h1_gateway_packet_t packet;
+    h1_gateway_packet_result_t packet_result;
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t framed_length;
+    uint8_t oversized[H1_GATEWAY_MAX_ENCODED_BYTES + 2U];
+    h1_gateway_packet_t largest_valid;
+    uint8_t largest_framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t largest_length = 0U;
+    size_t index;
+
+    h1_gateway_core_init(&gateway);
+    framed_length = make_framed_envelope_for_test(
+        2U,
+        H1_GATEWAY_PROTOCOL_MINOR,
+        H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        0U,
+        0U,
+        NULL,
+        0U,
+        framed
+    );
+    assert(h1_gateway_core_receive_framed(
+               &gateway, framed, framed_length, &packet, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(packet_result == H1_GATEWAY_PACKET_UNSUPPORTED_VERSION);
+
+    framed_length = make_framed_envelope_for_test(
+        H1_GATEWAY_PROTOCOL_MAJOR,
+        H1_GATEWAY_PROTOCOL_MINOR,
+        H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        1U,
+        0U,
+        NULL,
+        0U,
+        framed
+    );
+    assert(h1_gateway_core_receive_framed(
+               &gateway, framed, framed_length, &packet, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(packet_result == H1_GATEWAY_PACKET_UNSUPPORTED_FLAGS);
+
+    framed_length = make_framed_envelope_for_test(
+        H1_GATEWAY_PROTOCOL_MAJOR,
+        H1_GATEWAY_PROTOCOL_MINOR,
+        0x7FU,
+        0U,
+        0U,
+        NULL,
+        0U,
+        framed
+    );
+    assert(h1_gateway_core_receive_framed(
+               &gateway, framed, framed_length, &packet, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(packet_result == H1_GATEWAY_PACKET_UNKNOWN_TYPE);
+
+    framed_length = make_framed_envelope_for_test(
+        H1_GATEWAY_PROTOCOL_MAJOR,
+        H1_GATEWAY_PROTOCOL_MINOR,
+        H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        0U,
+        1U,
+        NULL,
+        0U,
+        framed
+    );
+    assert(h1_gateway_core_receive_framed(
+               &gateway, framed, framed_length, &packet, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(packet_result == H1_GATEWAY_PACKET_LENGTH_MISMATCH);
+
+    assert(h1_gateway_core_receive_framed(
+               &gateway, (const uint8_t[]){0x02U, 0x00U}, 2U, &packet, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(packet_result == H1_GATEWAY_PACKET_COBS_MALFORMED);
+
+    memset(oversized, 0x01, sizeof(oversized));
+    oversized[sizeof(oversized) - 1U] = 0U;
+    assert(h1_gateway_core_receive_framed(
+               &gateway, oversized, sizeof(oversized), &packet, &packet_result
+           ) == H1_GATEWAY_RX_PACKET_REJECTED);
+    assert(packet_result == H1_GATEWAY_PACKET_ENCODED_TOO_LARGE);
+
+    memset(&largest_valid, 0, sizeof(largest_valid));
+    largest_valid.type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST;
+    largest_valid.payload_length = H1_GATEWAY_MAX_PAYLOAD_BYTES;
+    for (index = 0U; index < H1_GATEWAY_MAX_PAYLOAD_BYTES; ++index) {
+        largest_valid.payload[index] = 0x42U;
+    }
+    assert(h1_gateway_packet_encode(
+               &largest_valid, largest_framed, sizeof(largest_framed), &largest_length
+           ) == H1_GATEWAY_PACKET_OK);
+    assert(largest_length <= H1_GATEWAY_MAX_FRAMED_BYTES);
+    assert(h1_gateway_packet_decode(largest_framed, largest_length, &packet) ==
+           H1_GATEWAY_PACKET_OK);
+    assert(packet.payload_length == H1_GATEWAY_MAX_PAYLOAD_BYTES);
+    assert(
+        H1_GATEWAY_HEADER_BYTES + packet.payload_length + H1_GATEWAY_CRC_BYTES ==
+        H1_GATEWAY_MAX_DECODED_BYTES
+    );
+    largest_valid.payload_length = H1_GATEWAY_MAX_PAYLOAD_BYTES + 1U;
+    assert(h1_gateway_packet_encode(
+               &largest_valid, largest_framed, sizeof(largest_framed), &largest_length
+           ) == H1_GATEWAY_PACKET_INVALID_PACKET);
+
+    /* Recovery is explicit: one later valid packet can still be classified. */
+    framed_length = make_framed_envelope_for_test(
+        H1_GATEWAY_PROTOCOL_MAJOR,
+        H1_GATEWAY_PROTOCOL_MINOR,
+        H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        0U,
+        0U,
+        NULL,
+        0U,
+        framed
+    );
+    assert(h1_gateway_core_receive_framed(
+               &gateway, framed, framed_length, &packet, &packet_result
+           ) == H1_GATEWAY_RX_CAPABILITY_REQUEST);
+    assert(packet_result == H1_GATEWAY_PACKET_OK);
+    assert(!gateway.application_tx_armed);
+    assert(gateway.rejected_packet_count == 6U);
+}
+
+static h1_can_frame_t make_command(uint16_t target, uint8_t control) {
+    h1_can_frame_t frame;
+    memset(&frame, 0, sizeof(frame));
+    frame.identifier = H1_MOTOR_COMMAND_ID;
+    frame.dlc = 3U;
+    frame.data[0] = (uint8_t)(target & UINT16_C(0xFF));
+    frame.data[1] = (uint8_t)(target >> 8U);
+    frame.data[2] = control;
+    return frame;
+}
+
+static void tick_exactly(h1_motor_ecu_t *ecu, unsigned int count, h1_motor_ecu_outputs_t *out) {
+    unsigned int index;
+    for (index = 0U; index < count; ++index) {
+        h1_motor_ecu_tick_10ms(ecu, out);
+    }
+}
+
+static void test_motor_matches_the_target_fixture_status_and_heartbeat_vectors(void) {
+    h1_motor_ecu_t ecu;
+    h1_motor_ecu_outputs_t out;
+    const h1_can_frame_t command = make_command(725U, 1U);
+    static const uint8_t expected_status[] = {10U, 0U, 0xD5U, 0x02U, 0x03U, 0U, 100U, 0U};
+
+    h1_motor_ecu_init(&ecu);
+    assert(!ecu.enabled);
+    assert(h1_motor_ecu_receive(&ecu, &command) == H1_MOTOR_COMMAND_ACCEPTED);
+    tick_exactly(&ecu, 9U, &out);
+    assert(!out.publish_status);
+    h1_motor_ecu_tick_10ms(&ecu, &out);
+    assert(out.publish_status);
+    assert(!out.publish_heartbeat);
+    assert(out.status.identifier == H1_MOTOR_STATUS_ID);
+    assert(!out.status.is_extended && !out.status.is_remote && out.status.dlc == 8U);
+    assert(memcmp(out.status.data, expected_status, sizeof(expected_status)) == 0);
+
+    tick_exactly(&ecu, 40U, &out);
+    assert(out.publish_status);
+    assert(out.publish_heartbeat);
+    assert(out.heartbeat.identifier == H1_MOTOR_HEARTBEAT_ID);
+    assert(!out.heartbeat.is_extended && !out.heartbeat.is_remote && out.heartbeat.dlc == 2U);
+    assert(out.heartbeat.data[0] == 0x01U && out.heartbeat.data[1] == 0U);
+}
+
+static void test_motor_rejects_near_misses_and_stop_holds_immediately(void) {
+    h1_motor_ecu_t ecu;
+    h1_motor_ecu_outputs_t out;
+    h1_can_frame_t malformed;
+    h1_can_frame_t valid;
+
+    h1_motor_ecu_init(&ecu);
+    valid = make_command(25U, 1U);
+    assert(h1_motor_ecu_receive(&ecu, &valid) == H1_MOTOR_COMMAND_ACCEPTED);
+    tick_exactly(&ecu, 5U, &out);
+    assert(ecu.actual_position_ticks == 5U && ecu.moving);
+
+    malformed = make_command(1001U, 1U);
+    assert(h1_motor_ecu_receive(&ecu, &malformed) == H1_MOTOR_COMMAND_REJECTED);
+    malformed = make_command(25U, 0x81U);
+    assert(h1_motor_ecu_receive(&ecu, &malformed) == H1_MOTOR_COMMAND_REJECTED);
+    malformed = make_command(0U, 1U);
+    malformed.is_extended = true;
+    assert(h1_motor_ecu_receive(&ecu, &malformed) == H1_MOTOR_COMMAND_IGNORED);
+    malformed = make_command(25U, 1U);
+    malformed.is_remote = true;
+    assert(h1_motor_ecu_receive(&ecu, &malformed) == H1_MOTOR_COMMAND_REJECTED);
+    malformed = make_command(25U, 1U);
+    malformed.dlc = 2U;
+    assert(h1_motor_ecu_receive(&ecu, &malformed) == H1_MOTOR_COMMAND_REJECTED);
+    malformed = make_command(1U, 0U);
+    assert(h1_motor_ecu_receive(&ecu, &malformed) == H1_MOTOR_COMMAND_REJECTED);
+    assert(ecu.stored_target_ticks == 25U && ecu.actual_position_ticks == 5U && ecu.moving);
+
+    valid = make_command(0U, 0U);
+    assert(h1_motor_ecu_receive(&ecu, &valid) == H1_MOTOR_COMMAND_ACCEPTED);
+    assert(!ecu.enabled && !ecu.moving && ecu.stored_target_ticks == 5U);
+    h1_motor_ecu_tick_10ms(&ecu, &out);
+    assert(ecu.actual_position_ticks == 5U && !ecu.moving);
+}
+
+static void test_motor_cadence_counters_and_end_stops_match_the_fixture(void) {
+    h1_motor_ecu_t ecu;
+    h1_motor_ecu_outputs_t out;
+    h1_can_frame_t command;
+    unsigned int index;
+
+    h1_motor_ecu_init(&ecu);
+    command = make_command(H1_MOTOR_MAX_POSITION_TICKS, 1U);
+    assert(h1_motor_ecu_receive(&ecu, &command) == H1_MOTOR_COMMAND_ACCEPTED);
+    tick_exactly(&ecu, H1_MOTOR_MAX_POSITION_TICKS, &out);
+    assert(out.publish_status);
+    assert(out.publish_heartbeat);
+    assert(ecu.actual_position_ticks == H1_MOTOR_MAX_POSITION_TICKS);
+    assert(!ecu.moving);
+    assert(out.status.data[0] == 0xE8U && out.status.data[1] == 0x03U);
+    assert(out.status.data[2] == 0xE8U && out.status.data[3] == 0x03U);
+    assert(out.status.data[4] == 0x09U);
+
+    h1_motor_ecu_init(&ecu);
+    for (index = 0U; index < UINT8_MAX; ++index) {
+        tick_exactly(&ecu, H1_MOTOR_STATUS_INTERVAL_TICKS, &out);
+        assert(out.publish_status && out.status.data[5] == (uint8_t)index);
+    }
+    tick_exactly(&ecu, H1_MOTOR_STATUS_INTERVAL_TICKS, &out);
+    assert(out.publish_status && out.status.data[5] == UINT8_MAX);
+    tick_exactly(&ecu, H1_MOTOR_STATUS_INTERVAL_TICKS, &out);
+    assert(out.publish_status && out.status.data[5] == 0U);
+
+    h1_motor_ecu_init(&ecu);
+    for (index = 0U; index <= UINT8_MAX; ++index) {
+        tick_exactly(&ecu, H1_MOTOR_HEARTBEAT_INTERVAL_TICKS, &out);
+        assert(out.publish_heartbeat && out.heartbeat.data[1] == (uint8_t)index);
+    }
+    tick_exactly(&ecu, H1_MOTOR_HEARTBEAT_INTERVAL_TICKS, &out);
+    assert(out.publish_heartbeat && out.heartbeat.data[1] == 0U);
+}
+
+int main(void) {
+    test_gateway_packet_matches_shared_rust_golden_vector();
+    test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activity();
+    test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
+    test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
+    test_motor_rejects_near_misses_and_stop_holds_immediately();
+    test_motor_cadence_counters_and_end_stops_match_the_fixture();
+    (void)puts("h1 portable core tests passed");
+    return 0;
+}

@@ -1,0 +1,41 @@
+# H1 portable firmware cores
+
+These are the host-testable C cores for the first Cansim-connected, isolated
+ESP32 motor bench. They are intentionally separate from the completed H0
+ping/pong electrical tracer and contain **no** ESP-IDF, USB, serial port, TWAI
+controller, GPIO, flash, or CAN-transmit code.
+
+## Contents
+
+- `h1_gateway_core`: bounded COBS/CRC-32C v1 envelope validation plus the
+  fixed Classic-CAN-only capability profile. It boots application-TX-disarmed;
+  a valid `TxRequest` is classified as rejected and cannot become a queue or
+  CAN action. There is deliberately no arbitrary `arm()` API. H1.1d must add
+  the verified scoped-grant and atomic controller-enqueue boundary.
+- `h1_motor_ecu_core`: exact `motor-target-v1` command decoder, 10 ms
+  target-following plant, 100 ms status intent, and 500 ms heartbeat intent.
+  Its output values are **frame intents**, not physical transmission. The ECU
+  is therefore testable without a CAN driver; a later adapter owns controller
+  sends and any error/loss behavior.
+
+The gateway's first host vector is byte-identical to [gateway packet v1]
+(../../../docs/architecture/gateway-packet-v1.md): it includes COBS, CRC-32C,
+little-endian fields, an embedded zero, and the delimiter. The C test also
+uses the `motor-target-v1` documented example: target `725` followed by 100 ms
+produces status `0a 00 d5 02 03 00 64 00`; the first heartbeat at 500 ms is
+`01 00`. There is no known C↔Rust discrepancy for these vectors.
+
+## Host tests
+
+From the repository root:
+
+```text
+cmake -S hil/firmware/h1-portable-cores -B hil/firmware/h1-portable-cores/build-host
+cmake --build hil/firmware/h1-portable-cores/build-host
+ctest --test-dir hil/firmware/h1-portable-cores/build-host --output-on-failure
+```
+
+The generated `build-host/` directory is ignored. These tests are a required
+precondition for later H1 firmware work, but they do not prove C firmware,
+serial delivery, controller queue clearing, CAN acknowledgement, timestamps,
+or physical behavior.

@@ -1,11 +1,11 @@
 # H1 first physical motor demo — implementation plan
 
-**Status:** H1 foundation, packet envelope, and deterministic fake-gateway
-contract seam are implemented. The reviewed deep-lane plan's explicit
+**Status:** H1 foundation, packet envelope, deterministic fake-gateway
+contract seam, and portable C gateway/motor-ECU cores are implemented. The reviewed deep-lane plan's explicit
 non-actuating disarm boundary, atomic `GrantId` checks, and separate fixture
 version remain fixed. See the [fake-gateway plan](h1-fake-gateway.md) for the
-latest H1.1b evidence and non-claims. The next implementation item is H1.1c
-portable firmware cores, not an ESP-IDF or HIL change.
+latest H1.1b evidence and non-claims. The next implementation item is H1.1d
+ESP-IDF integration, not a HIL change.
 
 ## Outcome
 
@@ -130,6 +130,15 @@ reconnect behavior through the real envelope. Its small payload grammar is a
 contract-test fixture rather than a serial adapter or firmware specification.
 
 ### 4. Separate ESP32 gateway and motor-ECU firmwares
+
+H1.1c now supplies the portable C input to these firmwares: a bounded v1
+gateway envelope/classification core and a separate exact `motor-target-v1`
+ECU core. Their C host test repeats the shared COBS/CRC golden vector and the
+fixture's target-725 status/heartbeat bytes, malformed-header/COBS/boundary
+rejection, and motor cadence/counter/end-stop cases; no C↔Rust discrepancy is
+known for those vectors. The gateway core boots application-TX-disarmed and has no
+arbitrary arm API; a valid envelope cannot create a CAN action. Motor outputs
+are only portable frame intents. This does not implement an ESP32 adapter.
 
 Create new named firmware projects rather than extending H0. Keep portable C
 cores host-tested; isolate ESP-IDF TWAI/USB serial code in adapters. Implement
