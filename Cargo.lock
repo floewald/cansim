@@ -306,6 +306,7 @@ name = "cansim-recording-local"
 version = "0.1.0"
 dependencies = [
  "cansim-core",
+ "cansim-physical",
 ]
 
 [[package]]

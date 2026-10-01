@@ -14,7 +14,7 @@ use cansim_core::{AdapterId, CanFrameForm};
 use cansim_motor_target_v1::decode_motor_status;
 use cansim_physical::{
     DeviceTimestamp, PhysicalChannelId, PhysicalEventMetadata, PhysicalEventScope,
-    PhysicalGatewayEvent,
+    PhysicalGatewayEvent, PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot,
 };
 
 /// Largest bounded physical-history page returned by this application service.
@@ -23,71 +23,8 @@ pub const MAX_PHYSICAL_HISTORY_PAGE_FACTS: usize = 256;
 static NEXT_PHYSICAL_SESSION_SCOPE: AtomicU64 = AtomicU64::new(1);
 
 /// The only source kind available to the H1.2a in-memory inspection.
-///
-/// There is deliberately no hardware-labelled constructor or variant in this
-/// slice. A result from this type therefore cannot be relabelled as HIL
-/// evidence by a presentation or persistence caller.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PhysicalSessionSource {
-    /// Typed facts came from the deterministic test-only `FakeGateway`.
-    FakeGatewayTest {
-        /// The selected adapter namespace for this inspection.
-        adapter: AdapterId,
-        /// The selected channel inside the adapter namespace.
-        channel: PhysicalChannelId,
-    },
-}
-
-impl PhysicalSessionSource {
-    /// Returns the selected adapter even before the first fact arrives.
-    #[must_use]
-    pub const fn adapter(self) -> AdapterId {
-        match self {
-            Self::FakeGatewayTest { adapter, .. } => adapter,
-        }
-    }
-
-    /// Returns the selected physical channel even before the first fact arrives.
-    #[must_use]
-    pub const fn channel(self) -> PhysicalChannelId {
-        match self {
-            Self::FakeGatewayTest { channel, .. } => channel,
-        }
-    }
-}
-
-/// Application-local append identity for one preserved raw physical fact.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct PhysicalHistorySequence(u64);
-
-impl PhysicalHistorySequence {
-    /// Returns the one-based append order inside this inspection only.
-    #[must_use]
-    pub const fn value(self) -> u64 {
-        self.0
-    }
-}
-
-/// One immutable physical fact retained by the bounded inspection.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PhysicalHistoryFact {
-    append_sequence: PhysicalHistorySequence,
-    event: PhysicalGatewayEvent,
-}
-
-impl PhysicalHistoryFact {
-    /// Returns this session's append order; it is not a gateway stream sequence.
-    #[must_use]
-    pub const fn append_sequence(&self) -> PhysicalHistorySequence {
-        self.append_sequence
-    }
-
-    /// Returns the raw typed gateway/host fact without rewriting its metadata.
-    #[must_use]
-    pub const fn event(&self) -> &PhysicalGatewayEvent {
-        &self.event
-    }
-}
+/// There is deliberately no hardware-labelled constructor in this slice.
+pub use cansim_physical::PhysicalHistorySource as PhysicalSessionSource;
 
 /// Opaque, session-scoped cursor for a bounded immutable history page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,6 +73,7 @@ impl PhysicalHistoryPage {
     pub const fn history_exhausted(&self) -> bool {
         self.history_exhausted
     }
+
 }
 
 /// Current motor values derived only from one exact observed fixture status.
@@ -236,6 +174,8 @@ pub enum PhysicalSessionError {
     InvalidPageLimit,
     /// The fixed prefix is full; the source is not paused or overwritten.
     HistoryCapacityExhausted,
+    /// A historical snapshot did not have contiguous one-based append order.
+    InvalidHistorySequence,
 }
 
 impl fmt::Display for PhysicalSessionError {
@@ -258,6 +198,9 @@ impl fmt::Display for PhysicalSessionError {
             }
             Self::HistoryCapacityExhausted => {
                 write!(formatter, "physical history capacity is exhausted")
+            }
+            Self::InvalidHistorySequence => {
+                write!(formatter, "physical history append sequence is not contiguous")
             }
         }
     }
@@ -351,14 +294,12 @@ impl PhysicalSessionInspection {
             self.clear_continuity();
         }
 
-        let append_sequence = PhysicalHistorySequence(
+        let append_sequence = PhysicalHistorySequence::from_recorded(
             u64::try_from(self.facts.len()).expect("a Vec length fits in u64") + 1,
-        );
+        )
+        .expect("new physical history sequence is nonzero");
         let projection = project_motor_status(&event, append_sequence, self.current_segment);
-        self.facts.push(PhysicalHistoryFact {
-            append_sequence,
-            event,
-        });
+        self.facts.push(PhysicalHistoryFact::new(append_sequence, event));
         if let Some(scope) = gateway_scope {
             self.last_gateway_scope = Some(scope);
         }
@@ -417,6 +358,36 @@ impl PhysicalSessionInspection {
     #[must_use]
     pub const fn history_exhausted(&self) -> bool {
         self.history_exhausted
+    }
+
+    /// Exports the currently accepted bounded prefix without opening a device
+    /// or changing capture state. The result remains explicitly fake-only.
+    #[must_use]
+    pub fn snapshot(&self) -> PhysicalHistorySnapshot {
+        PhysicalHistorySnapshot::new(self.source, self.facts.clone(), self.history_exhausted)
+    }
+
+    /// Rebuilds the read-only fixture projection from one validated immutable
+    /// physical-history snapshot. It never starts live capture.
+    pub fn from_snapshot(snapshot: PhysicalHistorySnapshot) -> Result<Self, PhysicalSessionError> {
+        let source = snapshot.source();
+        let mut inspection = Self::fake_gateway(
+            source.adapter(),
+            source.channel(),
+            snapshot.facts().len().max(1),
+        )?;
+        for (offset, fact) in snapshot.facts().iter().enumerate() {
+            let expected = u64::try_from(offset).expect("offset fits in u64") + 1;
+            if fact.append_sequence().value() != expected {
+                return Err(PhysicalSessionError::InvalidHistorySequence);
+            }
+            inspection.ingest(fact.event().clone())?;
+        }
+        if snapshot.history_exhausted() {
+            inspection.history_exhausted = true;
+            inspection.clear_continuity();
+        }
+        Ok(inspection)
     }
 
     fn validate_scope(&self, event: &PhysicalGatewayEvent) -> Result<(), PhysicalSessionError> {

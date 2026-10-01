@@ -9,6 +9,8 @@ pub mod events;
 pub mod fake_gateway;
 /// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
 pub mod gateway_packet;
+/// Source-aware immutable physical-history values, with no live adapter capability.
+pub mod history;
 
 pub use bench_lease::{
     BenchGrant, BenchGrantId, BenchGrantScope, BenchLease, BenchLeaseAdmission, BenchLeaseError,
@@ -30,4 +32,7 @@ pub use fake_gateway::{FakeGateway, FakeGatewayBuildError, FakeGatewayHost};
 pub use gateway_packet::{
     GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,
     GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,
+};
+pub use history::{
+    PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot, PhysicalHistorySource,
 };
