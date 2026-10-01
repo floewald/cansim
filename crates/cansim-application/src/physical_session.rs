@@ -296,7 +296,7 @@ impl PhysicalSessionInspection {
         })
     }
 
-    /// Returns the explicit non-HIL source label.
+    /// Returns the explicit evidence source label.
     #[must_use]
     pub const fn source(&self) -> PhysicalSessionSource {
         self.source
@@ -397,7 +397,7 @@ impl PhysicalSessionInspection {
     }
 
     /// Exports the currently accepted bounded prefix without opening a device
-    /// or changing capture state. The result remains explicitly fake-only.
+    /// or changing capture state. Its source label is preserved unchanged.
     #[must_use]
     pub fn snapshot(&self) -> PhysicalHistorySnapshot {
         PhysicalHistorySnapshot::new(self.source, self.facts.clone(), self.history_exhausted)
@@ -407,7 +407,8 @@ impl PhysicalSessionInspection {
     /// physical-history snapshot. It never starts live capture.
     pub fn from_snapshot(snapshot: PhysicalHistorySnapshot) -> Result<Self, PhysicalSessionError> {
         let source = snapshot.source();
-        let mut inspection = Self::fake_gateway(
+        let mut inspection = Self::with_source(
+            source,
             source.adapter(),
             source.channel(),
             snapshot.facts().len().max(1),

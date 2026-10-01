@@ -17,7 +17,9 @@ recording-health facts. A private local adapter can persist a small managed
 virtual attempt and recover its finalization state or verified contiguous
 prefix; its application-owned inspection path returns bounded immutable typed
 historical facts. It does not re-run a fixture, mutate a session, or transmit.
-There is still no replay-as-simulation, faults, or hardware adapter.
+There is still no replay-as-simulation or faults. A receive-only ESP32 serial
+adapter can produce typed physical facts after an explicit host selects a port,
+but it is not yet connected to the desktop UI or verified as a live HIL trace.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus

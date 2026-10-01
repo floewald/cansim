@@ -174,6 +174,29 @@ fn live_esp32_history_is_distinct_from_fake_input_and_stays_receive_only() {
 }
 
 #[test]
+fn reopening_live_esp32_evidence_preserves_its_source_label() {
+    let mut session = PhysicalSessionInspection::live_esp32_gateway(ADAPTER, CHANNEL, 8).unwrap();
+    session
+        .ingest(observed_event(status_frame(210, 725), 0))
+        .unwrap();
+
+    let reopened = PhysicalSessionInspection::from_snapshot(session.snapshot()).unwrap();
+
+    assert_eq!(
+        reopened.source(),
+        PhysicalSessionSource::LiveEsp32Gateway {
+            adapter: ADAPTER,
+            channel: CHANNEL,
+        }
+    );
+    assert_eq!(reopened.page(None, 8).unwrap().facts().len(), 1);
+    assert_eq!(
+        reopened.current_values().unwrap().actual_position_ticks(),
+        210
+    );
+}
+
+#[test]
 fn host_only_provenance_never_invents_gateway_metadata() {
     let mut session = PhysicalSessionInspection::fake_gateway(ADAPTER, CHANNEL, 8).unwrap();
     let mut gateway = FakeGateway::new(BOOT_ONE, CONFIG_ONE);
