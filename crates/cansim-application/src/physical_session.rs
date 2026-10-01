@@ -238,6 +238,42 @@ impl PhysicalSessionInspection {
         selected_channel: PhysicalChannelId,
         capacity: usize,
     ) -> Result<Self, PhysicalSessionError> {
+        Self::with_source(
+            PhysicalSessionSource::FakeGatewayTest {
+                adapter: selected_adapter,
+                channel: selected_channel,
+            },
+            selected_adapter,
+            selected_channel,
+            capacity,
+        )
+    }
+
+    /// Creates a receive-only history for evidence already validated from the
+    /// selected ESP32 gateway. This constructor opens no serial port and grants
+    /// no physical transmission authority.
+    pub fn live_esp32_gateway(
+        selected_adapter: AdapterId,
+        selected_channel: PhysicalChannelId,
+        capacity: usize,
+    ) -> Result<Self, PhysicalSessionError> {
+        Self::with_source(
+            PhysicalSessionSource::LiveEsp32Gateway {
+                adapter: selected_adapter,
+                channel: selected_channel,
+            },
+            selected_adapter,
+            selected_channel,
+            capacity,
+        )
+    }
+
+    fn with_source(
+        source: PhysicalSessionSource,
+        selected_adapter: AdapterId,
+        selected_channel: PhysicalChannelId,
+        capacity: usize,
+    ) -> Result<Self, PhysicalSessionError> {
         if capacity == 0 {
             return Err(PhysicalSessionError::ZeroCapacity);
         }
@@ -246,10 +282,7 @@ impl PhysicalSessionInspection {
             return Err(PhysicalSessionError::ScopeExhausted);
         }
         Ok(Self {
-            source: PhysicalSessionSource::FakeGatewayTest {
-                adapter: selected_adapter,
-                channel: selected_channel,
-            },
+            source,
             selected_adapter,
             selected_channel,
             cursor_scope,

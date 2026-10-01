@@ -582,12 +582,21 @@ fn encode_source(out: &mut Vec<u8>, source: PhysicalHistorySource) {
             put_u64(out, adapter.value());
             put_u16(out, channel.value());
         }
+        PhysicalHistorySource::LiveEsp32Gateway { adapter, channel } => {
+            out.push(2);
+            put_u64(out, adapter.value());
+            put_u16(out, channel.value());
+        }
     }
 }
 fn decode_header_fields(read: &mut Reader<'_>) -> Result<Header, PhysicalRecordingReadError> {
     let recording_id = RecordingId::new(read.u64()?);
     let source = match read.u8()? {
         1 => PhysicalHistorySource::FakeGatewayTest {
+            adapter: AdapterId::new(read.u64()?),
+            channel: PhysicalChannelId::new(read.u16()?),
+        },
+        2 => PhysicalHistorySource::LiveEsp32Gateway {
             adapter: AdapterId::new(read.u64()?),
             channel: PhysicalChannelId::new(read.u16()?),
         },
@@ -1295,6 +1304,22 @@ mod tests {
                 .is_none()
         );
         fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn live_esp32_source_round_trips_without_becoming_fake_evidence() {
+        let snapshot = PhysicalHistorySnapshot::new(
+            PhysicalHistorySource::LiveEsp32Gateway {
+                adapter: ADAPTER,
+                channel: CHANNEL,
+            },
+            Vec::new(),
+            false,
+        );
+        let directory = temp("live-source");
+        save_physical_snapshot(&directory, RecordingId::new(42), &snapshot).unwrap();
+        let reader = PhysicalRecordingReader::open(&directory).unwrap();
+        assert_eq!(reader.snapshot(), &snapshot);
     }
 
     #[test]

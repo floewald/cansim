@@ -157,6 +157,23 @@ fn fragmented_and_concatenated_fake_packets_become_immutable_source_aware_histor
 }
 
 #[test]
+fn live_esp32_history_is_distinct_from_fake_input_and_stays_receive_only() {
+    let mut session = PhysicalSessionInspection::live_esp32_gateway(ADAPTER, CHANNEL, 8).unwrap();
+    let event = observed_event(status_frame(210, 725), 0);
+    session.ingest(event).unwrap();
+
+    assert_eq!(
+        session.source(),
+        PhysicalSessionSource::LiveEsp32Gateway {
+            adapter: ADAPTER,
+            channel: CHANNEL,
+        }
+    );
+    assert_eq!(session.page(None, 8).unwrap().facts().len(), 1);
+    assert_eq!(session.samples().len(), 1);
+}
+
+#[test]
 fn host_only_provenance_never_invents_gateway_metadata() {
     let mut session = PhysicalSessionInspection::fake_gateway(ADAPTER, CHANNEL, 8).unwrap();
     let mut gateway = FakeGateway::new(BOOT_ONE, CONFIG_ONE);

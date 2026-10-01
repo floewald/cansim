@@ -20,6 +20,13 @@ pub enum PhysicalHistorySource {
         /// Selected channel within that adapter.
         channel: PhysicalChannelId,
     },
+    /// Typed facts came from the receive-only Cansim ESP32 gateway protocol.
+    LiveEsp32Gateway {
+        /// Selected adapter namespace.
+        adapter: AdapterId,
+        /// Selected channel within that adapter.
+        channel: PhysicalChannelId,
+    },
 }
 
 impl PhysicalHistorySource {
@@ -27,7 +34,9 @@ impl PhysicalHistorySource {
     #[must_use]
     pub const fn adapter(self) -> AdapterId {
         match self {
-            Self::FakeGatewayTest { adapter, .. } => adapter,
+            Self::FakeGatewayTest { adapter, .. } | Self::LiveEsp32Gateway { adapter, .. } => {
+                adapter
+            }
         }
     }
 
@@ -35,7 +44,9 @@ impl PhysicalHistorySource {
     #[must_use]
     pub const fn channel(self) -> PhysicalChannelId {
         match self {
-            Self::FakeGatewayTest { channel, .. } => channel,
+            Self::FakeGatewayTest { channel, .. } | Self::LiveEsp32Gateway { channel, .. } => {
+                channel
+            }
         }
     }
 }
