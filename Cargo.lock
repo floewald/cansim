@@ -256,6 +256,9 @@ name = "cansim-cli"
 version = "0.1.0"
 dependencies = [
  "cansim-application",
+ "cansim-core",
+ "cansim-esp32-serial",
+ "cansim-physical",
 ]
 
 [[package]]

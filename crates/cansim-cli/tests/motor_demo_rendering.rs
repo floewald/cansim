@@ -71,6 +71,40 @@ fn parser_accepts_only_the_small_explicit_demo_grammar() {
 }
 
 #[test]
+fn parser_requires_an_explicit_bounded_h1_gateway_receive_session() {
+    assert_eq!(
+        parse_arguments(&[
+            "receive".into(),
+            "gateway-h1".into(),
+            "--port".into(),
+            "/dev/cu.usbserial-0001".into(),
+            "--adapter".into(),
+            "7".into(),
+            "--channel".into(),
+            "0".into(),
+            "--duration-ms".into(),
+            "2500".into(),
+        ])
+        .unwrap(),
+        CliCommand::ReceiveGatewayH1 {
+            port: "/dev/cu.usbserial-0001".into(),
+            adapter: 7,
+            channel: 0,
+            duration_ms: 2500,
+        }
+    );
+    assert!(
+        parse_arguments(&[
+            "receive".into(),
+            "gateway-h1".into(),
+            "--port".into(),
+            "/dev/cu.usbserial-0001".into(),
+        ])
+        .is_err()
+    );
+}
+
+#[test]
 fn rendered_default_demo_is_concise_and_trace_mode_includes_raw_bytes() {
     let report = run_motor_demo().unwrap();
     let default_rendered = render_motor_demo(&report, false);

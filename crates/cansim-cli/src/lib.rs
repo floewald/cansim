@@ -11,7 +11,7 @@ use cansim_application::{
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n";
+pub const HELP_TEXT: &str = "Cansim local commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000\n    Receive-only H1 ESP32 gateway trace; opens only the named serial port\n";
 
 mod html;
 
@@ -35,6 +35,18 @@ pub enum CliCommand {
     DemoRecordingV1 { output: PathBuf },
     /// Render one bounded, read-only page from an existing local recording.
     InspectRecordingV1 { input: PathBuf, limit: usize },
+    /// Receive already-observed physical facts from one explicitly selected
+    /// H1 ESP32 gateway port. This command has no CAN-transmit capability.
+    ReceiveGatewayH1 {
+        /// Exact OS serial-port path selected by the operator.
+        port: String,
+        /// Caller-selected adapter namespace label.
+        adapter: u64,
+        /// Caller-selected channel label within that adapter.
+        channel: u16,
+        /// Bounded host receive period.
+        duration_ms: u64,
+    },
 }
 
 /// Failure to parse the intentionally small CLI command grammar.
@@ -77,6 +89,10 @@ pub enum CliParseError {
         /// The duplicated option name.
         value: String,
     },
+    /// The H1 receiver command requires one exact gateway name.
+    UnknownReceiveName { value: String },
+    /// An H1 receiver option was missing or did not satisfy its bounded form.
+    InvalidGatewayReceiveOption { value: String },
 }
 
 impl std::fmt::Display for CliParseError {
@@ -114,6 +130,13 @@ impl std::fmt::Display for CliParseError {
                     "demo motor-v1 option may only be supplied once: {value}"
                 )
             }
+            Self::UnknownReceiveName { value } => {
+                write!(formatter, "unknown Cansim receive source: {value}")
+            }
+            Self::InvalidGatewayReceiveOption { value } => write!(
+                formatter,
+                "invalid gateway-h1 receive option: {value}; expected --port PATH --adapter ID --channel ID --duration-ms 1..60000"
+            ),
         }
     }
 }
@@ -130,6 +153,9 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     }
     if first == "inspect" {
         return parse_recording_inspection(arguments);
+    }
+    if first == "receive" {
+        return parse_gateway_receive(arguments);
     }
     if first != "demo" {
         return Err(CliParseError::UnknownCommand {
@@ -205,6 +231,60 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
         include_trace,
         html_output,
         preset,
+    })
+}
+
+fn parse_gateway_receive(arguments: &[String]) -> Result<CliCommand, CliParseError> {
+    if arguments.get(1).map(String::as_str) != Some("gateway-h1") {
+        return Err(CliParseError::UnknownReceiveName {
+            value: arguments.get(1).cloned().unwrap_or_default(),
+        });
+    }
+    let mut port = None;
+    let mut adapter = None;
+    let mut channel = None;
+    let mut duration_ms = None;
+    let mut index = 2;
+    while let Some(option) = arguments.get(index) {
+        let Some(value) = arguments.get(index + 1) else {
+            return Err(CliParseError::InvalidGatewayReceiveOption {
+                value: option.clone(),
+            });
+        };
+        match option.as_str() {
+            "--port" if port.is_none() => port = Some(value.clone()),
+            "--adapter" if adapter.is_none() => {
+                adapter = value.parse::<u64>().ok();
+            }
+            "--channel" if channel.is_none() => {
+                channel = value.parse::<u16>().ok();
+            }
+            "--duration-ms" if duration_ms.is_none() => {
+                duration_ms = value
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|duration| (1..=60_000).contains(duration));
+            }
+            _ => {
+                return Err(CliParseError::InvalidGatewayReceiveOption {
+                    value: option.clone(),
+                });
+            }
+        }
+        index += 2;
+    }
+    let (Some(port), Some(adapter), Some(channel), Some(duration_ms)) =
+        (port, adapter, channel, duration_ms)
+    else {
+        return Err(CliParseError::InvalidGatewayReceiveOption {
+            value: "missing required option".into(),
+        });
+    };
+    Ok(CliCommand::ReceiveGatewayH1 {
+        port,
+        adapter,
+        channel,
+        duration_ms,
     })
 }
 

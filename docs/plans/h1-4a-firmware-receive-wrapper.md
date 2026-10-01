@@ -8,9 +8,10 @@ ESP-IDF image compiles. It follows the reviewed
 [H1.4a payload contract](h1-4a-receive-payload-contract.md). A physical build
 needs the intentionally ignored local board-role configuration, and flash/HIL
 verification remain unperformed. The host now has an explicit-port,
-cross-platform, receive-only serial transport that sends only the capability
-request and turns received bytes into typed facts; it is not yet wired into an
-application live session or desktop UI.
+cross-platform, receive-only serial transport and bounded CLI tracer: it sends
+only the capability request, turns received bytes into typed facts, and appends
+them to a source-aware application inspection. It is not yet wired into the
+desktop UI.
 
 ## Immediate outcome
 

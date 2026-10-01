@@ -108,14 +108,30 @@ Already implemented and tested:
 - ESP32 gateway: USB/UART0 capability handshake and receive-only Classic-CAN
   observations from the physical bus;
 - explicit stream metadata and loss records; and
-- host-side byte decoding into typed physical Cansim events.
+- host-side byte decoding into typed physical Cansim events; and
+- an explicit-port, bounded, receive-only CLI trace that appends those events
+  to Cansim's source-aware physical history.
+
+After the H1 gateway image has been built and flashed through its guarded HIL
+workflow, the host-side receive proof is:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- receive gateway-h1 \
+  --port /dev/cu.usbserial-<gateway-port> \
+  --adapter 1 --channel 0 --duration-ms 5000
+```
+
+The port, adapter, channel, and finite duration are all required explicitly;
+the command performs no serial discovery. It sends only the binary capability
+request, then prints retained typed facts such as observed CAN frames and the
+latest exact motor status when present. Do **not** run a serial monitor on the
+same gateway port while this command is running.
 
 Still required before a full live demo:
 
 1. restore the ignored local H1 board configuration and build/flash the
    physical gateway image;
-2. connect the existing explicit-port host adapter to an application live
-   session and trace/recording UI;
+2. connect the same bounded live session to the desktop trace/recording UI;
 3. show incoming live observations in the Cansim trace/recording UI; and
 4. later add separately armed motor-command transmission.
 
