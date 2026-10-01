@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "h1/gateway_core.h"
+#include "h1/gateway_evidence_queue.h"
 #include "h1/gateway_payload.h"
 #include "h1/gateway_session.h"
 #include "h1/motor_ecu.h"
@@ -352,6 +353,48 @@ static void test_gateway_session_requires_report_write_before_evidence_and_marks
     assert(!h1_gateway_session_take_reconnect_loss(&session, &metadata, &packet));
 }
 
+static void test_evidence_queue_surfaces_loss_before_a_later_observation(void) {
+    const h1_can_frame_t frame = {
+        .identifier = 0x101U,
+        .is_extended = false,
+        .is_remote = false,
+        .dlc = 1U,
+        .data = {0x42U},
+    };
+    h1_gateway_evidence_queue_t queue;
+    h1_gateway_packet_t packet;
+    unsigned int index;
+
+    h1_gateway_evidence_queue_init(&queue, 1U, 2U);
+    for (index = 0U; index < H1_GATEWAY_EVIDENCE_QUEUE_CAPACITY; ++index) {
+        assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, index) ==
+               H1_GATEWAY_EVIDENCE_RETAINED);
+    }
+    assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, 10U) ==
+           H1_GATEWAY_EVIDENCE_DROPPED_QUEUE_FULL);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, 11U) ==
+           H1_GATEWAY_EVIDENCE_DROPPED_QUEUE_FULL);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(h1_gateway_evidence_queue_push_observation(&queue, &frame, 12U) ==
+           H1_GATEWAY_EVIDENCE_RETAINED);
+
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(packet.payload[16] == 2U);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(packet.payload[16] == 3U);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(packet.payload[16] == 4U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 0U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 2U] == 2U);
+    assert(h1_gateway_evidence_queue_pop(&queue, &packet));
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(packet.payload[16] == 5U);
+}
+
 static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_action(void) {
     h1_gateway_core_t gateway;
     h1_gateway_packet_t packet;
@@ -608,6 +651,7 @@ int main(void) {
     test_gateway_rejects_nonempty_or_zero_id_capability_requests();
     test_gateway_stream_recovers_after_fragmentation_and_bad_packet();
     test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss();
+    test_evidence_queue_surfaces_loss_before_a_later_observation();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
     test_motor_rejects_near_misses_and_stop_holds_immediately();
