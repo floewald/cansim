@@ -89,6 +89,13 @@ void h1_gateway_runtime_write_failed(h1_gateway_runtime_t *runtime) {
     h1_gateway_runtime_clear_egress(runtime);
 }
 
+void h1_gateway_runtime_note_unknown_loss(h1_gateway_runtime_t *runtime) {
+    if (runtime == NULL || !h1_gateway_session_is_active(&runtime->session)) {
+        return;
+    }
+    h1_gateway_evidence_queue_note_unknown_loss(&runtime->evidence_queue);
+}
+
 h1_gateway_runtime_evidence_result_t h1_gateway_runtime_observe_classic(
     h1_gateway_runtime_t *runtime,
     const h1_can_frame_t *frame,

@@ -2,9 +2,12 @@
 
 **Status:** The host-tested portable composition root is complete: it joins the
 bounded stream parser, capability-report lifecycle, shared metadata source, and
-evidence queue without platform I/O. It follows the reviewed
-[H1.4a payload contract](h1-4a-receive-payload-contract.md). The ESP-IDF
-wrapper, flash, and hardware verification remain unperformed.
+evidence queue without platform I/O. The ESP-IDF gateway wrapper now feeds its
+UART0 protocol bytes and timestamped TWAI receives through that root; the safe
+ESP-IDF image compiles. It follows the reviewed
+[H1.4a payload contract](h1-4a-receive-payload-contract.md). A physical build
+needs the intentionally ignored local board-role configuration, and flash/HIL
+verification remain unperformed.
 
 ## Immediate outcome
 
@@ -82,6 +85,11 @@ when evidence capacity returns. The gateway must not invent an exact count for
 those controller-side conditions. Portable C adds builders/tests for health,
 controller state, and loss before the wrapper uses them; priority tests prove
 loss evidence precedes a later retained observation.
+
+**Current wrapper limit:** it turns the relevant TWAI alerts into
+`GatewayLoss(Unknown)` only. The typed degraded/controller-health facts are
+not yet queued by the runtime, so this plan's health-detail acceptance claim
+remains open rather than being implied by a successful safe build.
 
 ## Protocol-session state
 

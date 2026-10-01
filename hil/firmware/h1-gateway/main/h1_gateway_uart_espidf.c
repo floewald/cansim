@@ -1,0 +1,53 @@
+#include "h1_gateway_uart_espidf.h"
+
+#include "driver/uart.h"
+
+enum {
+    H1_GATEWAY_UART_BAUD_RATE = 115200,
+    H1_GATEWAY_UART_RX_BUFFER_BYTES = 1024,
+};
+
+esp_err_t h1_gateway_uart_start_protocol(void) {
+    const uart_config_t config = {
+        .baud_rate = H1_GATEWAY_UART_BAUD_RATE,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .source_clk = UART_SCLK_DEFAULT,
+    };
+    esp_err_t result = uart_driver_install(
+        UART_NUM_0, H1_GATEWAY_UART_RX_BUFFER_BYTES, 0, 0, NULL, 0
+    );
+    if (result != ESP_OK) {
+        return result;
+    }
+    result = uart_param_config(UART_NUM_0, &config);
+    if (result != ESP_OK) {
+        (void)uart_driver_delete(UART_NUM_0);
+        return result;
+    }
+    result = uart_set_pin(
+        UART_NUM_0, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE
+    );
+    if (result != ESP_OK) {
+        (void)uart_driver_delete(UART_NUM_0);
+        return result;
+    }
+    return uart_flush_input(UART_NUM_0);
+}
+
+bool h1_gateway_uart_try_read_byte(uint8_t *out_byte, TickType_t wait) {
+    return out_byte != NULL && uart_read_bytes(UART_NUM_0, out_byte, 1U, wait) == 1;
+}
+
+bool h1_gateway_uart_write_packet(const h1_gateway_packet_t *packet) {
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t framed_length = 0U;
+    if (h1_gateway_packet_encode(packet, framed, sizeof(framed), &framed_length) !=
+        H1_GATEWAY_PACKET_OK) {
+        return false;
+    }
+    return uart_write_bytes(UART_NUM_0, (const char *)framed, framed_length) ==
+           (int)framed_length;
+}

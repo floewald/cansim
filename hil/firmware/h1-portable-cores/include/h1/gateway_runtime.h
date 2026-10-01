@@ -61,6 +61,9 @@ void h1_gateway_runtime_capability_write_complete(
 /* Clears egress state at a confirmed transport failure; never performs CAN TX. */
 void h1_gateway_runtime_write_failed(h1_gateway_runtime_t *runtime);
 
+/* Marks a controller-side gap whose count cannot be known by the protocol lane. */
+void h1_gateway_runtime_note_unknown_loss(h1_gateway_runtime_t *runtime);
+
 /* Accepts only frames observed after a successful capability-report write. */
 h1_gateway_runtime_evidence_result_t h1_gateway_runtime_observe_classic(
     h1_gateway_runtime_t *runtime,

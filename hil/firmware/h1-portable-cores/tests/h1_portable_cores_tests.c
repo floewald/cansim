@@ -495,6 +495,7 @@ static void test_gateway_runtime_gates_evidence_on_report_write_and_discloses_re
     h1_gateway_runtime_capability_write_complete(&runtime, true);
     assert(feed_runtime_packet(&runtime, &tx_request, 35U) ==
            H1_GATEWAY_RUNTIME_UART_PACKET_REJECTED);
+    h1_gateway_runtime_note_unknown_loss(&runtime);
     assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 40U) ==
            H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
 

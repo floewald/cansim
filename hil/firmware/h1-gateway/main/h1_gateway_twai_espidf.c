@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "driver/twai.h"
+#include "esp_timer.h"
 
 esp_err_t h1_gateway_twai_start_observation(int tx_gpio, int rx_gpio) {
     twai_general_config_t general =
@@ -33,16 +34,19 @@ esp_err_t h1_gateway_twai_wait_alerts(uint32_t *out_alerts, TickType_t wait) {
     return twai_read_alerts(out_alerts, wait);
 }
 
-bool h1_gateway_twai_try_receive(h1_can_frame_t *out_frame) {
+bool h1_gateway_twai_try_receive(h1_gateway_twai_observation_t *out_observation) {
     twai_message_t message = {0};
-    if (out_frame == NULL || twai_receive(&message, 0) != ESP_OK) {
+    if (out_observation == NULL || twai_receive(&message, 0) != ESP_OK) {
         return false;
     }
-    memset(out_frame, 0, sizeof(*out_frame));
-    out_frame->identifier = message.identifier;
-    out_frame->is_extended = message.extd != 0;
-    out_frame->is_remote = message.rtr != 0;
-    out_frame->dlc = message.data_length_code;
-    memcpy(out_frame->data, message.data, sizeof(out_frame->data));
+    out_observation->software_receive_time_us = (uint64_t)esp_timer_get_time();
+    memset(&out_observation->frame, 0, sizeof(out_observation->frame));
+    out_observation->frame.identifier = message.identifier;
+    out_observation->frame.is_extended = message.extd != 0;
+    out_observation->frame.is_remote = message.rtr != 0;
+    out_observation->frame.dlc = message.data_length_code;
+    memcpy(
+        out_observation->frame.data, message.data, sizeof(out_observation->frame.data)
+    );
     return true;
 }
