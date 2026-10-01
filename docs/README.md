@@ -27,7 +27,7 @@ these meanings:
 | If you want to… | Start here |
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
-| Run the current virtual application | [Virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md), then the [user guide](user-guide/README.md). |
+| Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
 | Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
 | Choose the right engineering or HIL workflow | [Workflows and rules](engineering/workflows-and-rules.md), then the detailed [engineering harness](engineering/harness.md). |
 | Understand an accepted architectural boundary | [Architecture overview](architecture/overview.md), [simulation contract](architecture/simulation-contract.md), and the [ADR index](adr/README.md). |

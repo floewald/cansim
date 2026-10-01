@@ -10,6 +10,10 @@ clear, task-oriented instructions.
 The first tutorial is a fully virtual motor network. It does not require ESP32
 hardware, a vehicle, a DBC, or external CAN tooling.
 
+For a short colleague-ready walkthrough combining the virtual workbench and
+the isolated two-ESP physical CAN proof, see
+[Demo getting started](demo-getting-started.md).
+
 ## First tutorial: virtual motor tracer
 
 Follow [Run the virtual motor tracer](virtual-motor-tracer.md) to:
