@@ -15,6 +15,10 @@ controller, GPIO, flash, or CAN-transmit code.
   cannot become a queue or CAN action. There is deliberately no arbitrary
   `arm()` API. H1.4b must add the verified scoped-grant and atomic
   controller-enqueue boundary.
+- `h1_gateway_packet_stream_t`: a bounded byte-at-a-time delimiter scanner for
+  the primary protocol lane. It accepts fragmented or concatenated packets and
+  discards a malformed/oversize fragment only until its next delimiter. It is
+  still a portable byte parser, not a UART driver or a command/CAN path.
 - `h1_motor_ecu_core`: exact `motor-target-v1` command decoder, 10 ms
   target-following plant, 100 ms status intent, and 500 ms heartbeat intent.
   Its output values are **frame intents**, not physical transmission. The ECU

@@ -49,6 +49,19 @@ typedef enum {
     H1_GATEWAY_PACKET_OUTPUT_TOO_SMALL,
 } h1_gateway_packet_result_t;
 
+typedef struct {
+    uint8_t encoded[H1_GATEWAY_MAX_ENCODED_BYTES];
+    size_t encoded_length;
+    bool discarding_until_delimiter;
+} h1_gateway_packet_stream_t;
+
+typedef enum {
+    H1_GATEWAY_STREAM_NO_PACKET = 0,
+    H1_GATEWAY_STREAM_PACKET,
+    H1_GATEWAY_STREAM_PACKET_REJECTED,
+    H1_GATEWAY_STREAM_ENCODED_TOO_LARGE,
+} h1_gateway_packet_stream_result_t;
+
 /* Standard Castagnoli CRC-32C, including initial/final XOR. */
 uint32_t h1_gateway_crc32c(const uint8_t *bytes, size_t length);
 
@@ -72,6 +85,25 @@ h1_gateway_packet_result_t h1_gateway_packet_decode(
     const uint8_t *framed,
     size_t framed_length,
     h1_gateway_packet_t *out_packet
+);
+
+/* Initializes a bounded delimiter scanner for arbitrary UART/USB byte chunks. */
+void h1_gateway_packet_stream_init(h1_gateway_packet_stream_t *stream);
+
+/* Drops partial state at a confirmed serial disconnect/reconnect boundary. */
+void h1_gateway_packet_stream_reset(h1_gateway_packet_stream_t *stream);
+
+/*
+ * Accepts one byte. Empty delimiters are ignored. A malformed packet or
+ * oversize fragment is discarded only through its next delimiter, then normal
+ * parsing resumes. `out_packet_result` is set only for a completed/rejected
+ * packet; it is never a physical CAN action.
+ */
+h1_gateway_packet_stream_result_t h1_gateway_packet_stream_push(
+    h1_gateway_packet_stream_t *stream,
+    uint8_t byte,
+    h1_gateway_packet_t *out_packet,
+    h1_gateway_packet_result_t *out_packet_result
 );
 
 bool h1_gateway_packet_type_is_known(uint8_t value);

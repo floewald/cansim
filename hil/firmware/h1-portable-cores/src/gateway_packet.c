@@ -234,3 +234,62 @@ h1_gateway_packet_result_t h1_gateway_packet_decode(
     memcpy(out_packet->payload, &decoded[H1_GATEWAY_HEADER_BYTES], payload_length);
     return H1_GATEWAY_PACKET_OK;
 }
+
+void h1_gateway_packet_stream_init(h1_gateway_packet_stream_t *stream) {
+    h1_gateway_packet_stream_reset(stream);
+}
+
+void h1_gateway_packet_stream_reset(h1_gateway_packet_stream_t *stream) {
+    if (stream == NULL) {
+        return;
+    }
+    stream->encoded_length = 0U;
+    stream->discarding_until_delimiter = false;
+}
+
+h1_gateway_packet_stream_result_t h1_gateway_packet_stream_push(
+    h1_gateway_packet_stream_t *stream,
+    uint8_t byte,
+    h1_gateway_packet_t *out_packet,
+    h1_gateway_packet_result_t *out_packet_result
+) {
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    h1_gateway_packet_result_t result;
+    if (stream == NULL) {
+        return H1_GATEWAY_STREAM_PACKET_REJECTED;
+    }
+    if (stream->discarding_until_delimiter) {
+        if (byte == 0U) {
+            stream->discarding_until_delimiter = false;
+        }
+        return H1_GATEWAY_STREAM_NO_PACKET;
+    }
+    if (byte == 0U) {
+        if (stream->encoded_length == 0U) {
+            return H1_GATEWAY_STREAM_NO_PACKET;
+        }
+        if (out_packet == NULL || out_packet_result == NULL) {
+            stream->encoded_length = 0U;
+            return H1_GATEWAY_STREAM_PACKET_REJECTED;
+        }
+        memcpy(framed, stream->encoded, stream->encoded_length);
+        framed[stream->encoded_length] = 0U;
+        result = h1_gateway_packet_decode(
+            framed, stream->encoded_length + 1U, out_packet
+        );
+        stream->encoded_length = 0U;
+        *out_packet_result = result;
+        return result == H1_GATEWAY_PACKET_OK ? H1_GATEWAY_STREAM_PACKET
+                                               : H1_GATEWAY_STREAM_PACKET_REJECTED;
+    }
+    if (stream->encoded_length == H1_GATEWAY_MAX_ENCODED_BYTES) {
+        stream->encoded_length = 0U;
+        stream->discarding_until_delimiter = true;
+        if (out_packet_result != NULL) {
+            *out_packet_result = H1_GATEWAY_PACKET_ENCODED_TOO_LARGE;
+        }
+        return H1_GATEWAY_STREAM_ENCODED_TOO_LARGE;
+    }
+    stream->encoded[stream->encoded_length++] = byte;
+    return H1_GATEWAY_STREAM_NO_PACKET;
+}

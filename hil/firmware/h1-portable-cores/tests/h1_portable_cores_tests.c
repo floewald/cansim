@@ -222,6 +222,59 @@ static void test_gateway_rejects_nonempty_or_zero_id_capability_requests(void) {
     assert(gateway.rejected_packet_count == 2U);
 }
 
+static void test_gateway_stream_recovers_after_fragmentation_and_bad_packet(void) {
+    const h1_gateway_packet_t request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 9U,
+        .payload_length = 0U,
+    };
+    h1_gateway_packet_stream_t stream;
+    h1_gateway_packet_t decoded;
+    h1_gateway_packet_result_t packet_result;
+    uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t framed_length = 0U;
+    size_t index;
+
+    assert(h1_gateway_packet_encode(&request, framed, sizeof(framed), &framed_length) ==
+           H1_GATEWAY_PACKET_OK);
+    h1_gateway_packet_stream_init(&stream);
+    for (index = 0U; index < framed_length - 1U; ++index) {
+        assert(h1_gateway_packet_stream_push(
+                   &stream, framed[index], &decoded, &packet_result
+               ) == H1_GATEWAY_STREAM_NO_PACKET);
+    }
+    assert(h1_gateway_packet_stream_push(
+               &stream, framed[framed_length - 1U], &decoded, &packet_result
+           ) == H1_GATEWAY_STREAM_PACKET);
+    assert(packet_result == H1_GATEWAY_PACKET_OK && decoded.request_id == request.request_id);
+
+    /* Keep the delimiter intact: this is one corrupt packet, not two packets. */
+    framed[1] = framed[1] == UINT8_MAX ? UINT8_C(0xFE) : UINT8_MAX;
+    for (index = 0U; index < framed_length - 1U; ++index) {
+        assert(h1_gateway_packet_stream_push(
+                   &stream, framed[index], &decoded, &packet_result
+               ) == H1_GATEWAY_STREAM_NO_PACKET);
+    }
+    assert(h1_gateway_packet_stream_push(
+               &stream, framed[framed_length - 1U], &decoded, &packet_result
+           ) == H1_GATEWAY_STREAM_PACKET_REJECTED);
+    assert(packet_result != H1_GATEWAY_PACKET_OK);
+
+    assert(h1_gateway_packet_encode(&request, framed, sizeof(framed), &framed_length) ==
+           H1_GATEWAY_PACKET_OK);
+    for (index = 0U; index < framed_length; ++index) {
+        const h1_gateway_packet_stream_result_t result = h1_gateway_packet_stream_push(
+            &stream, framed[index], &decoded, &packet_result
+        );
+        if (index + 1U == framed_length) {
+            assert(result == H1_GATEWAY_STREAM_PACKET);
+        } else {
+            assert(result == H1_GATEWAY_STREAM_NO_PACKET);
+        }
+    }
+    assert(packet_result == H1_GATEWAY_PACKET_OK && decoded.request_id == request.request_id);
+}
+
 static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_action(void) {
     h1_gateway_core_t gateway;
     h1_gateway_packet_t packet;
@@ -475,6 +528,7 @@ int main(void) {
     test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activity();
     test_gateway_payloads_match_the_h1_4a_capability_and_observation_bodies();
     test_gateway_rejects_nonempty_or_zero_id_capability_requests();
+    test_gateway_stream_recovers_after_fragmentation_and_bad_packet();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
     test_motor_rejects_near_misses_and_stop_holds_immediately();
