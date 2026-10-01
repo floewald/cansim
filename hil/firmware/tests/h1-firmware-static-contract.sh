@@ -26,15 +26,20 @@ expect_no_match() {
 
 readonly GATEWAY_TWAI="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_twai_espidf.c"
 readonly GATEWAY_MAIN="${FIRMWARE_DIRECTORY}/h1-gateway/main/app_main.c"
+readonly GATEWAY_PHYSICAL_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/h1-physical.defaults"
 readonly MOTOR_TWAI="${FIRMWARE_DIRECTORY}/h1-motor-ecu/main/h1_motor_twai_espidf.c"
 readonly MOTOR_MAIN="${FIRMWARE_DIRECTORY}/h1-motor-ecu/main/app_main.c"
 
 # Gateway normal mode exists only to ACK observed ECU traffic; it has zero TX
-# queue slots and no controller transmit call or serial command parser.
+# queue slots and no controller transmit call. Its primary UART is reserved for
+# later COBS/CRC protocol bytes, never framework or application console text.
 expect_match 'general\.tx_queue_len = 0' "${GATEWAY_TWAI}"
 expect_no_match 'twai_transmit' "${FIRMWARE_DIRECTORY}/h1-gateway/main"
 expect_no_match 'uart_' "${FIRMWARE_DIRECTORY}/h1-gateway/main"
-expect_match 'application TX disarmed' "${GATEWAY_MAIN}"
+expect_no_match 'ESP_LOG|printf\(|puts\(' "${GATEWAY_MAIN}"
+expect_match '^CONFIG_ESP_CONSOLE_NONE=y$' "${GATEWAY_PHYSICAL_DEFAULTS}"
+expect_match '^CONFIG_LOG_DEFAULT_LEVEL_NONE=y$' "${GATEWAY_PHYSICAL_DEFAULTS}"
+expect_match '^CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y$' "${GATEWAY_PHYSICAL_DEFAULTS}"
 expect_match 'H1_BOARD_ROLE_GATEWAY' "${GATEWAY_MAIN}"
 
 # The motor wrapper may publish only the two fixture-owned fixed output IDs.
