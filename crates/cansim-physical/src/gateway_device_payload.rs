@@ -72,6 +72,15 @@ impl GatewayReceiveSession {
         Ok(request)
     }
 
+    /// Drops correlated scope and sequence state at a confirmed serial
+    /// disconnect/reconnect boundary. A later gateway event must not be joined
+    /// to the prior stream; a fresh correlated capability report is required.
+    pub fn reset(&mut self) {
+        self.outstanding_capability_request = None;
+        self.last_scope = None;
+        self.last_sequence = None;
+    }
+
     /// Accepts one decoded envelope packet into this session's typed evidence.
     ///
     /// Invalid, uncorrelated, out-of-scope, or non-monotonic packets become a
@@ -637,6 +646,27 @@ mod tests {
             duplicate.as_slice(),
             [PhysicalGatewayEvent::HostProtocolFault(fault)]
                 if fault.metadata().last_known_scope().is_some()
+        ));
+    }
+
+    #[test]
+    fn receive_session_reset_requires_a_fresh_capability_report() {
+        let mut session = GatewayReceiveSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let request = GatewayRequestId::new(9);
+        session.begin_capabilities(request).unwrap();
+        let _ = session.ingest(
+            &capability_report_packet(request, 10),
+            HostReceiptTimeUs::new(100),
+        );
+        session.reset();
+        let after_reset = session.ingest(
+            &observed_packet(11, 0x101, &[1]),
+            HostReceiptTimeUs::new(101),
+        );
+        assert!(matches!(
+            after_reset.as_slice(),
+            [PhysicalGatewayEvent::HostProtocolFault(fault)]
+                if fault.metadata().last_known_scope().is_none()
         ));
     }
 
