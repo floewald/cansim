@@ -5,6 +5,8 @@
 pub mod bench_lease;
 /// Typed physical-gateway lifecycle, observation, TX, loss, and health facts.
 pub mod events;
+/// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
+pub mod gateway_packet;
 
 pub use bench_lease::{
     BenchGrant, BenchGrantId, BenchGrantScope, BenchLease, BenchLeaseAdmission, BenchLeaseError,
@@ -21,4 +23,8 @@ pub use events::{
     PhysicalEventMetadata, PhysicalEventScope, PhysicalGatewayEvent, PhysicalGatewayHealth,
     PhysicalObservationError, PhysicalTxAccepted, PhysicalTxControllerFailure,
     PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
+};
+pub use gateway_packet::{
+    GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,
+    GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,
 };

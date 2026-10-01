@@ -119,7 +119,8 @@ admission but deliberately has no controller queue or adapter events yet.
 
 ### 3. Gateway packet codec and fake-adapter integration
 
-Implement the bounded COBS/CRC codec and shared golden hexadecimal vectors.
+Implement the bounded COBS/CRC codec and shared
+[golden hexadecimal vectors](../architecture/gateway-packet-v1.md).
 Test them in Rust and portable firmware C host tests: valid decode/encode,
 fragmentation, concatenation, CRC/version/length/oversize rejection, recovery
 at the next delimiter, request correlation, and no CAN effect from bad input.
