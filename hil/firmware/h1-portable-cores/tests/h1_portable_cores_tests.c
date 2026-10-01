@@ -7,6 +7,7 @@
 
 #include "h1/gateway_core.h"
 #include "h1/gateway_payload.h"
+#include "h1/gateway_session.h"
 #include "h1/motor_ecu.h"
 
 /* Test-only COBS construction permits valid-CRC invalid-header cases. */
@@ -315,6 +316,42 @@ static void test_gateway_stream_recovers_after_fragmentation_and_bad_packet(void
     assert(packet_result == H1_GATEWAY_PACKET_OK && decoded.request_id == request.request_id);
 }
 
+static void test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss(void) {
+    const h1_gateway_event_metadata_t metadata = {
+        .boot_id = 1U,
+        .configuration_epoch = 2U,
+        .stream_sequence = 3U,
+        .device_time_us = 4U,
+        .timestamp_provenance = H1_GATEWAY_TIMESTAMP_SOFTWARE_RECEIVE,
+    };
+    const h1_gateway_packet_t request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 9U,
+        .payload_length = 0U,
+    };
+    h1_gateway_session_t session;
+    h1_gateway_packet_t packet;
+
+    h1_gateway_session_init(&session);
+    assert(!h1_gateway_session_is_active(&session));
+    assert(h1_gateway_session_receive_packet(&session, &request, &metadata, &packet) ==
+           H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY);
+    assert(packet.type == H1_GATEWAY_PACKET_CAPABILITIES && packet.request_id == request.request_id);
+    assert(!h1_gateway_session_is_active(&session));
+    h1_gateway_session_capability_write_complete(&session, false);
+    assert(!h1_gateway_session_is_active(&session));
+
+    assert(h1_gateway_session_receive_packet(&session, &request, &metadata, &packet) ==
+           H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY);
+    h1_gateway_session_capability_write_complete(&session, true);
+    assert(h1_gateway_session_is_active(&session));
+    assert(h1_gateway_session_take_reconnect_loss(&session, &metadata, &packet));
+    assert(packet.type == H1_GATEWAY_PACKET_EVENT && packet.request_id == 0U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 1U);
+    assert(!h1_gateway_session_take_reconnect_loss(&session, &metadata, &packet));
+}
+
 static void test_gateway_rejects_every_invalid_envelope_before_classifying_an_action(void) {
     h1_gateway_core_t gateway;
     h1_gateway_packet_t packet;
@@ -570,6 +607,7 @@ int main(void) {
     test_gateway_payloads_encode_typed_health_controller_and_loss();
     test_gateway_rejects_nonempty_or_zero_id_capability_requests();
     test_gateway_stream_recovers_after_fragmentation_and_bad_packet();
+    test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
     test_motor_rejects_near_misses_and_stop_holds_immediately();
