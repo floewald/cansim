@@ -114,7 +114,8 @@ Still required before a full live demo:
 
 1. restore the ignored local H1 board configuration and build/flash the
    physical gateway image;
-2. connect the host byte stream to a cross-platform serial-port adapter;
+2. connect the existing explicit-port host adapter to an application live
+   session and trace/recording UI;
 3. show incoming live observations in the Cansim trace/recording UI; and
 4. later add separately armed motor-command transmission.
 

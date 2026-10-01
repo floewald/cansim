@@ -3,9 +3,10 @@
 ## Current starting point
 
 Cansim has a small runnable, all-virtual command-line tracer. It is not a
-desktop application yet, and it does not record/replay files or connect to
-hardware. This guide grows alongside the product so every delivered feature has
-clear, task-oriented instructions.
+general desktop application yet. An in-progress, receive-only ESP32 transport
+exists but is not yet connected to the user-facing trace; normal use therefore
+does not require hardware. This guide grows alongside the product so every
+delivered feature has clear, task-oriented instructions.
 
 The first tutorial is a fully virtual motor network. It does not require ESP32
 hardware, a vehicle, a DBC, or external CAN tooling.

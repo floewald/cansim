@@ -7,7 +7,10 @@ UART0 protocol bytes and timestamped TWAI receives through that root; the safe
 ESP-IDF image compiles. It follows the reviewed
 [H1.4a payload contract](h1-4a-receive-payload-contract.md). A physical build
 needs the intentionally ignored local board-role configuration, and flash/HIL
-verification remain unperformed.
+verification remain unperformed. The host now has an explicit-port,
+cross-platform, receive-only serial transport that sends only the capability
+request and turns received bytes into typed facts; it is not yet wired into an
+application live session or desktop UI.
 
 ## Immediate outcome
 
@@ -21,8 +24,8 @@ endpoint that can:
 
 Every emitted report/event retains a boot ID, configuration epoch, monotonically
 assigned stream sequence, software-receive device time, and the fixed
-500-kbit/s Classic profile. This is receive-only. It creates no Cansim host
-serial adapter yet and has no physical CAN transmit function.
+500-kbit/s Classic profile. This is receive-only and has no physical CAN
+transmit function.
 
 ## Fixed boundaries
 
