@@ -33,7 +33,9 @@ Implemented guarded H1.1d ESP-IDF wrappers:
   board configuration, and the literal `--isolated-bench` acknowledgement. A
   physical flash consumes—not builds—a matching physical-build manifest that
   binds the role, profile, source revision, ESP-IDF revision, local board
-  configuration, flash arguments, and binary hashes. An optional ignored
+  configuration, flash arguments, and the hash of every image target that
+  `flash_args` would write (including bootloader, partition table, and app).
+  An optional ignored
   role-to-port binding adds a local tripwire; it is not a board-identity claim.
 
 These are firmware integration scaffolds, not HIL evidence. They have no USB

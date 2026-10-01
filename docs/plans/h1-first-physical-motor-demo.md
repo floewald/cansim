@@ -161,7 +161,8 @@ than each controller-alert loop; bounded catch-up and explicit skip behavior
 avoid alert-driven speed-up or unbounded publication bursts. Bus-off latches
 fixed-output publication off until board reset. A physical flash never builds:
 it consumes a manifest from a prior clean, verified physical build and verifies
-role/profile/source/ESP-IDF/local-board/flash-argument/binary hashes first.
+role/profile/source/ESP-IDF/local-board/flash-argument plus every `flash_args`
+image-target hash (bootloader, partition table, and app) first.
 
 ### 5. Physical recording and read-only analysis
 

@@ -32,7 +32,8 @@ bus.
 - Exactly two endpoint terminators (built-in or external):
 - Bitrate: exactly 500 kbit/s Classic CAN:
 - Local `h1_board_config.local.h` verified against requested role before each build:
-- Physical-build manifest verified before each flash (role/profile/source/config/binary hashes):
+- Physical-build manifest verified before each flash (role/profile/source/config,
+  `flash_args`, bootloader, partition-table, and app image hashes):
 
 ## Safe-image check
 
