@@ -9,12 +9,16 @@ use cansim_application::{
     DevelopmentRecordingInspectionWorkspace, LocalRecordingAnalysisPage, LocalRecordingDisposition,
     MotorDbcSignalCatalogEntry, MotorDbcTraceDecode, MotorDbcTraceObservation, MotorDbcTracePage,
     MotorDemoPreset, MotorDemoSessionId, MotorDemoSessionStarted, MotorDemoSessionSummary,
-    MotorDemoWorkspace, MotorV1TraceDecode, PhysicalMotorBenchReport, PhysicalSessionInspection,
-    RecordedCanJournalFact, SignalValidationWarning, StructuralRejection,
+    MotorDemoWorkspace, MotorV1TraceDecode, PhysicalMotorBenchReport, PhysicalMotorH2AuditKind,
+    PhysicalMotorH2ControlState, PhysicalMotorH2Session, PhysicalSessionInspection,
+    RecordedCanJournalFact, SignalValidationWarning, StagedMotorTarget, StructuralRejection,
     create_physical_motor_bench_fixture,
 };
 use cansim_core::AdapterId;
-use cansim_esp32_serial::{Esp32GatewaySerial, open_explicit};
+use cansim_esp32_serial::{
+    Esp32GatewaySerial, Esp32H2GatewayInbound, Esp32H2GatewaySerial, open_explicit,
+    open_h2_explicit,
+};
 use cansim_physical::{
     GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
 };
@@ -33,6 +37,7 @@ struct DesktopState {
     recording_workspace: Mutex<DevelopmentRecordingInspectionWorkspace>,
     physical_fixture_sequence: Mutex<u64>,
     live_gateway: Mutex<Option<LiveGatewayReceiver>>,
+    live_h2_gateway: Mutex<Option<LiveH2Gateway>>,
 }
 
 /// Outer desktop adapter state for one operator-selected, receive-only port.
@@ -41,6 +46,14 @@ struct DesktopState {
 struct LiveGatewayReceiver {
     serial: Esp32GatewaySerial<Box<dyn serialport::SerialPort>>,
     inspection: PhysicalSessionInspection,
+    started: Instant,
+}
+
+/// Desktop-owned byte I/O for one H2 session. The application-owned H2 session
+/// remains the sole owner of command policy, request ordering, and evidence.
+struct LiveH2Gateway {
+    serial: Esp32H2GatewaySerial<Box<dyn serialport::SerialPort>>,
+    session: PhysicalMotorH2Session,
     started: Instant,
 }
 
@@ -221,6 +234,53 @@ struct DesktopLiveGatewayReport {
     samples: Vec<DesktopPhysicalMotorBenchSample>,
 }
 
+/// Presentation DTO for one explicitly selected guarded H2 gateway session.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopLiveH2GatewayReport {
+    source_label: &'static str,
+    adapter: String,
+    channel: String,
+    history_exhausted: bool,
+    control_state: DesktopH2ControlState,
+    audit: Vec<DesktopH2AuditFact>,
+    facts: Vec<DesktopPhysicalMotorBenchFact>,
+    samples: Vec<DesktopPhysicalMotorBenchSample>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum DesktopH2ControlState {
+    Disarmed,
+    ArmPending {
+        request_id: String,
+    },
+    Armed {
+        expires_at_us: String,
+    },
+    MovePending {
+        request_id: String,
+        target_ticks: u16,
+    },
+    AwaitingControllerResult {
+        tx_id: String,
+    },
+    CommandSettled,
+    DisarmPending {
+        request_id: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopH2AuditFact {
+    append_sequence: String,
+    device_time_us: String,
+    kind: &'static str,
+    detail: String,
+    physical_history_sequence: Option<String>,
+}
+
 #[tauri::command]
 fn run_motor_preset(
     state: State<'_, DesktopState>,
@@ -343,6 +403,13 @@ fn start_live_h1_gateway_receive(
     if receiver.is_some() {
         return Err("a live gateway receive session is already open; stop it first".to_owned());
     }
+    let h2 = state
+        .live_h2_gateway
+        .lock()
+        .map_err(|_| "live H2 gateway state lock was poisoned".to_owned())?;
+    if h2.is_some() {
+        return Err("stop the guarded H2 session before opening receive-only H1".to_owned());
+    }
     let mut serial = open_explicit(&port, adapter, channel, Duration::from_millis(50))
         .map_err(|error| error.to_string())?;
     serial
@@ -400,6 +467,220 @@ fn stop_live_h1_gateway_receive(state: State<'_, DesktopState>) -> Result<(), St
         .map_err(|_| "live gateway state lock was poisoned".to_owned())?;
     *receiver = None;
     Ok(())
+}
+
+/// Opens one explicit serial port for the separately flashed guarded H2 profile
+/// and sends only its receive-side capability request. It neither arms nor
+/// queues CAN transmission.
+#[tauri::command]
+fn start_live_h2_gateway(
+    state: State<'_, DesktopState>,
+    port: String,
+    adapter: String,
+    channel: String,
+) -> Result<DesktopLiveH2GatewayReport, String> {
+    let (adapter, channel) = selected_gateway_scope(&port, &adapter, &channel)?;
+    let h1 = state
+        .live_gateway
+        .lock()
+        .map_err(|_| "live gateway state lock was poisoned".to_owned())?;
+    if h1.is_some() {
+        return Err("stop the receive-only H1 session before opening H2".to_owned());
+    }
+    let mut h2 = state
+        .live_h2_gateway
+        .lock()
+        .map_err(|_| "live H2 gateway state lock was poisoned".to_owned())?;
+    if h2.is_some() {
+        return Err("a live H2 gateway session is already open; stop it first".to_owned());
+    }
+    let mut serial = open_h2_explicit(&port, adapter, channel, Duration::from_millis(50))
+        .map_err(|error| error.to_string())?;
+    serial
+        .begin_capabilities(GatewayRequestId::new(1))
+        .map_err(|error| error.to_string())?;
+    let session = PhysicalMotorH2Session::live_esp32_gateway(
+        adapter,
+        channel,
+        LIVE_PHYSICAL_HISTORY_CAPACITY,
+        LIVE_PHYSICAL_HISTORY_CAPACITY,
+    )
+    .map_err(|error| error.to_string())?;
+    let report = desktop_live_h2_gateway_report(&session)?;
+    *h2 = Some(LiveH2Gateway {
+        serial,
+        session,
+        started: Instant::now(),
+    });
+    Ok(report)
+}
+
+/// Polls one established H2 stream. Raw observations and typed control results
+/// are mapped through the application session before any presentation report.
+#[tauri::command]
+fn poll_live_h2_gateway(
+    state: State<'_, DesktopState>,
+) -> Result<DesktopLiveH2GatewayReport, String> {
+    let mut h2 = state
+        .live_h2_gateway
+        .lock()
+        .map_err(|_| "live H2 gateway state lock was poisoned".to_owned())?;
+    let h2 = h2
+        .as_mut()
+        .ok_or_else(|| "no live H2 gateway session is open".to_owned())?;
+    let received_at = host_received_at(h2.started);
+    for inbound in h2
+        .serial
+        .read_once(received_at)
+        .map_err(|error| error.to_string())?
+    {
+        match inbound {
+            Esp32H2GatewayInbound::Physical(event) => {
+                h2.session
+                    .ingest_gateway_event(event)
+                    .map_err(|error| error.to_string())?;
+            }
+            Esp32H2GatewayInbound::Control(response) => {
+                h2.session
+                    .ingest_control_response(response)
+                    .map_err(|error| error.to_string())?;
+            }
+        };
+    }
+    desktop_live_h2_gateway_report(&h2.session)
+}
+
+/// Dispatches the only supported physical authority request: explicit arm.
+#[tauri::command]
+fn arm_live_h2_gateway(
+    state: State<'_, DesktopState>,
+) -> Result<DesktopLiveH2GatewayReport, String> {
+    let mut h2_guard = live_h2_gateway_mut(&state)?;
+    let h2 = h2_guard
+        .as_mut()
+        .expect("live H2 gateway helper verified the option is present");
+    require_h2_capability_evidence(&h2.session)?;
+    h2.session
+        .request_arm(&mut h2.serial)
+        .map_err(|error| format!("could not dispatch H2 arm: {error:?}"))?;
+    desktop_live_h2_gateway_report(&h2.session)
+}
+
+/// Dispatches one validated `motor-target-v1` target, never a caller-composed
+/// CAN identifier, DLC, or payload.
+#[tauri::command]
+fn apply_live_h2_target(
+    state: State<'_, DesktopState>,
+    target_ticks: u16,
+) -> Result<DesktopLiveH2GatewayReport, String> {
+    let target = StagedMotorTarget::move_to(target_ticks).map_err(|error| error.to_string())?;
+    let mut h2_guard = live_h2_gateway_mut(&state)?;
+    let h2 = h2_guard
+        .as_mut()
+        .expect("live H2 gateway helper verified the option is present");
+    h2.session
+        .request_move_to(&mut h2.serial, target)
+        .map_err(|error| format!("could not dispatch H2 target: {error:?}"))?;
+    desktop_live_h2_gateway_report(&h2.session)
+}
+
+/// Dispatches explicit disarm only after a grant is armed or its one target has
+/// a terminal result. It never silently cleans up another failed operation.
+#[tauri::command]
+fn disarm_live_h2_gateway(
+    state: State<'_, DesktopState>,
+) -> Result<DesktopLiveH2GatewayReport, String> {
+    let mut h2_guard = live_h2_gateway_mut(&state)?;
+    let h2 = h2_guard
+        .as_mut()
+        .expect("live H2 gateway helper verified the option is present");
+    h2.session
+        .request_disarm(&mut h2.serial)
+        .map_err(|error| format!("could not dispatch H2 disarm: {error:?}"))?;
+    desktop_live_h2_gateway_report(&h2.session)
+}
+
+/// Drops the local port only after gateway-confirmed disarm. A user who needs
+/// to abandon a failed physical session must do so outside this normal demo
+/// workflow and record the resulting unknown outcome later in H3.
+#[tauri::command]
+fn stop_live_h2_gateway(state: State<'_, DesktopState>) -> Result<(), String> {
+    let mut h2 = state
+        .live_h2_gateway
+        .lock()
+        .map_err(|_| "live H2 gateway state lock was poisoned".to_owned())?;
+    let Some(session) = h2.as_ref() else {
+        return Ok(());
+    };
+    if !matches!(
+        session.session.control_state(),
+        PhysicalMotorH2ControlState::Disarmed
+    ) {
+        return Err(
+            "explicit gateway-confirmed disarm is required before disconnecting H2".to_owned(),
+        );
+    }
+    *h2 = None;
+    Ok(())
+}
+
+fn selected_gateway_scope(
+    port: &str,
+    adapter: &str,
+    channel: &str,
+) -> Result<(AdapterId, PhysicalChannelId), String> {
+    let adapter = adapter
+        .parse::<u64>()
+        .map(AdapterId::new)
+        .map_err(|_| "adapter must be an unsigned integer".to_owned())?;
+    let channel = channel
+        .parse::<u16>()
+        .map(PhysicalChannelId::new)
+        .map_err(|_| "channel must be an unsigned 16-bit integer".to_owned())?;
+    if port.is_empty() {
+        return Err("select one explicit serial port path".to_owned());
+    }
+    Ok((adapter, channel))
+}
+
+fn host_received_at(started: Instant) -> HostReceiptTimeUs {
+    HostReceiptTimeUs::new(u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX))
+}
+
+/// The desktop does not infer that a successful USB open means that a CAN
+/// controller is ready. H2 must retain an in-scope, exact fixture capability
+/// report before it sends even the Arm request.
+fn require_h2_capability_evidence(session: &PhysicalMotorH2Session) -> Result<(), String> {
+    let page = session
+        .inspection()
+        .page(None, 256)
+        .map_err(|error| error.to_string())?;
+    let Some(capabilities) = page.facts().iter().find_map(|fact| match fact.event() {
+        PhysicalGatewayEvent::Capabilities(capabilities) => Some(capabilities),
+        _ => None,
+    }) else {
+        return Err("wait for the H2 gateway capability report before arming".to_owned());
+    };
+    if capabilities.nominal_bitrate() != 500_000 || !capabilities.supports_classic_can() {
+        return Err(
+            "H2 requires a Classic-CAN 500,000 bit/s gateway capability report before arming"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
+fn live_h2_gateway_mut<'a>(
+    state: &'a State<'_, DesktopState>,
+) -> Result<std::sync::MutexGuard<'a, Option<LiveH2Gateway>>, String> {
+    let h2 = state
+        .live_h2_gateway
+        .lock()
+        .map_err(|_| "live H2 gateway state lock was poisoned".to_owned())?;
+    if h2.is_none() {
+        return Err("no live H2 gateway session is open".to_owned());
+    }
+    Ok(h2)
 }
 
 fn motor_preset_for_token(token: &str) -> Result<MotorDemoPreset, String> {
@@ -788,6 +1069,39 @@ fn desktop_live_gateway_report(
         facts: page
             .facts()
             .iter()
+            .map(|fact| desktop_live_h2_gateway_fact(fact.append_sequence().value(), fact.event()))
+            .collect(),
+        samples: inspection
+            .samples()
+            .iter()
+            .map(|sample| DesktopPhysicalMotorBenchSample {
+                raw_sequence: sample.raw_event().value().to_string(),
+                segment: sample.segment().to_string(),
+                device_time_us: sample.device_timestamp().time().value().to_string(),
+                actual_position_ticks: sample.actual_position_ticks(),
+                target_position_ticks: sample.target_position_ticks(),
+            })
+            .collect(),
+    })
+}
+
+fn desktop_live_h2_gateway_report(
+    session: &PhysicalMotorH2Session,
+) -> Result<DesktopLiveH2GatewayReport, String> {
+    let inspection = session.inspection();
+    let page = inspection
+        .page(None, 256)
+        .map_err(|error| error.to_string())?;
+    Ok(DesktopLiveH2GatewayReport {
+        source_label: "Live ESP32 H2 gateway — guarded motor target; HIL not yet verified",
+        adapter: page.source().adapter().value().to_string(),
+        channel: page.source().channel().value().to_string(),
+        history_exhausted: page.history_exhausted(),
+        control_state: desktop_h2_control_state(session.control_state()),
+        audit: session.audit().iter().map(desktop_h2_audit_fact).collect(),
+        facts: page
+            .facts()
+            .iter()
             .map(|fact| desktop_live_gateway_fact(fact.append_sequence().value(), fact.event()))
             .collect(),
         samples: inspection
@@ -802,6 +1116,75 @@ fn desktop_live_gateway_report(
             })
             .collect(),
     })
+}
+
+fn desktop_h2_control_state(state: PhysicalMotorH2ControlState) -> DesktopH2ControlState {
+    match state {
+        PhysicalMotorH2ControlState::Disarmed => DesktopH2ControlState::Disarmed,
+        PhysicalMotorH2ControlState::ArmPending { request_id } => {
+            DesktopH2ControlState::ArmPending {
+                request_id: request_id.value().to_string(),
+            }
+        }
+        PhysicalMotorH2ControlState::Armed { expires_at } => DesktopH2ControlState::Armed {
+            expires_at_us: expires_at.value().to_string(),
+        },
+        PhysicalMotorH2ControlState::MovePending {
+            request_id,
+            target_ticks,
+        } => DesktopH2ControlState::MovePending {
+            request_id: request_id.value().to_string(),
+            target_ticks,
+        },
+        PhysicalMotorH2ControlState::AwaitingControllerResult { tx_id } => {
+            DesktopH2ControlState::AwaitingControllerResult {
+                tx_id: tx_id.value().to_string(),
+            }
+        }
+        PhysicalMotorH2ControlState::CommandSettled => DesktopH2ControlState::CommandSettled,
+        PhysicalMotorH2ControlState::DisarmPending { request_id } => {
+            DesktopH2ControlState::DisarmPending {
+                request_id: request_id.value().to_string(),
+            }
+        }
+    }
+}
+
+fn desktop_h2_audit_fact(
+    fact: &cansim_application::PhysicalMotorH2AuditFact,
+) -> DesktopH2AuditFact {
+    let (kind, detail) = match fact.kind() {
+        PhysicalMotorH2AuditKind::ArmGranted { expires_at } => (
+            "Gateway arm granted",
+            format!("expires at gateway time {} µs", expires_at.value()),
+        ),
+        PhysicalMotorH2AuditKind::ControllerAccepted { tx_id } => (
+            "Controller accepted target",
+            format!("controller TX #{} accepted", tx_id.value()),
+        ),
+        PhysicalMotorH2AuditKind::ControllerTerminal { tx_id, outcome } => (
+            "Controller terminal result",
+            format!("controller TX #{}: {outcome:?}", tx_id.value()),
+        ),
+        PhysicalMotorH2AuditKind::TargetRejected { reason } => {
+            ("Gateway rejected target", format!("reason={reason:?}"))
+        }
+        PhysicalMotorH2AuditKind::Disarmed => ("Gateway disarmed", "grant invalidated".to_owned()),
+    };
+    DesktopH2AuditFact {
+        append_sequence: fact.append_sequence().to_string(),
+        device_time_us: fact
+            .metadata()
+            .device_timestamp()
+            .time()
+            .value()
+            .to_string(),
+        kind,
+        detail,
+        physical_history_sequence: fact
+            .physical_history_sequence()
+            .map(|sequence| sequence.value().to_string()),
+    }
 }
 
 fn desktop_live_gateway_fact(
@@ -860,6 +1243,32 @@ fn desktop_live_gateway_fact(
     }
 }
 
+/// H2 shares the raw physical-event projection with the receive-only panel,
+/// except that accepted/terminal TX evidence is the expected result of its
+/// deliberately restricted lifecycle rather than a protocol anomaly.
+fn desktop_live_h2_gateway_fact(
+    append_sequence: u64,
+    event: &PhysicalGatewayEvent,
+) -> DesktopPhysicalMotorBenchFact {
+    let mut fact = desktop_live_gateway_fact(append_sequence, event);
+    match event {
+        PhysicalGatewayEvent::TxAccepted(accepted) => {
+            fact.kind = "Controller target accepted";
+            fact.detail = format!("controller TX #{} accepted", accepted.tx_id().value());
+        }
+        PhysicalGatewayEvent::TxTerminalResult(result) => {
+            fact.kind = "Controller terminal result";
+            fact.detail = format!(
+                "controller TX #{}: {:?}",
+                result.tx_id().value(),
+                result.outcome()
+            );
+        }
+        _ => {}
+    }
+    fact
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(DesktopState {
@@ -869,6 +1278,7 @@ fn main() {
             )),
             physical_fixture_sequence: Mutex::new(0),
             live_gateway: Mutex::new(None),
+            live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
             run_motor_preset,
@@ -878,7 +1288,13 @@ fn main() {
             open_development_physical_motor_bench,
             start_live_h1_gateway_receive,
             poll_live_h1_gateway_receive,
-            stop_live_h1_gateway_receive
+            stop_live_h1_gateway_receive,
+            start_live_h2_gateway,
+            poll_live_h2_gateway,
+            arm_live_h2_gateway,
+            apply_live_h2_target,
+            disarm_live_h2_gateway,
+            stop_live_h2_gateway
         ])
         .run(tauri::generate_context!())
         .expect("Cansim Tauri desktop tracer failed");
@@ -911,6 +1327,46 @@ mod tests {
         assert_eq!(dto.channel, "2");
         assert!(dto.facts.is_empty());
         assert!(dto.samples.is_empty());
+    }
+
+    #[test]
+    fn live_h2_gateway_dto_starts_disarmed_with_no_synthetic_evidence() {
+        let session = PhysicalMotorH2Session::live_esp32_gateway(
+            AdapterId::new(9),
+            PhysicalChannelId::new(2),
+            8,
+            8,
+        )
+        .unwrap();
+
+        let dto = desktop_live_h2_gateway_report(&session).unwrap();
+
+        assert_eq!(
+            dto.source_label,
+            "Live ESP32 H2 gateway — guarded motor target; HIL not yet verified"
+        );
+        assert_eq!(dto.adapter, "9");
+        assert_eq!(dto.channel, "2");
+        assert!(matches!(dto.control_state, DesktopH2ControlState::Disarmed));
+        assert!(dto.audit.is_empty());
+        assert!(dto.facts.is_empty());
+        assert!(dto.samples.is_empty());
+    }
+
+    #[test]
+    fn h2_arm_requires_retained_capability_evidence_before_serial_dispatch() {
+        let session = PhysicalMotorH2Session::live_esp32_gateway(
+            AdapterId::new(9),
+            PhysicalChannelId::new(2),
+            8,
+            8,
+        )
+        .unwrap();
+
+        assert_eq!(
+            require_h2_capability_evidence(&session),
+            Err("wait for the H2 gateway capability report before arming".to_owned())
+        );
     }
 
     #[test]

@@ -127,18 +127,20 @@ request, then prints retained typed facts such as observed CAN frames and the
 latest exact motor status when present. Do **not** run a serial monitor on the
 same gateway port while this command is running.
 
-Still required before a full live demo:
+Still required before a full receive-only live demo:
 
 1. restore the ignored local H1 board configuration and build/flash the
    physical gateway image;
 2. verify incoming observations on the isolated physical bus through the CLI
    and the desktop's explicit-port live trace panel;
-3. add durable live recording and the linked live chart; and
-4. later add separately armed motor-command transmission.
+3. add durable live recording and the linked live chart.
 
-The gateway remains receive-only: it contains no physical CAN transmit call.
-That is intentional; physical transmission will be introduced only with
-explicit arming, target validation, rate limits, and audit evidence.
+For the separate H2 tracer-bullet profile, the desktop panel now has an
+explicitly guarded control path: select a port, wait for capability evidence,
+Arm, apply one `0..=1000` motor target, wait for typed controller and status
+evidence, Disarm, then disconnect. It offers no raw-frame editor, cyclic send,
+or automatic retry. The H2 firmware is not yet flashed or HIL verified, so this
+is not a live demonstration claim yet.
 
 ## A good five-minute colleague walkthrough
 
@@ -147,9 +149,10 @@ explicit arming, target validation, rate limits, and audit evidence.
 2. Run the H0 `start 3` proof and show the three PASS results.
 3. Point out the separation: Cansim owns simulation/recording/analysis; the
    ESP32 is a replaceable physical adapter, not the CAN interpretation layer.
-4. State the next milestone plainly: the already compiled receive-only gateway
-   will feed real Classic-CAN observations into the same typed trace model;
-   live UI and TX controls are not being claimed yet.
+4. State the next milestone plainly: flash the separately guarded H2 gateway
+profile and capture an isolated Arm → target → status → Disarm run with the
+desktop audit and raw trace. The UI control path exists, but no physical result
+is claimed until that run is recorded.
 
 For CAN wiring concepts such as termination and reflection, see
 [CAN fundamentals](../learning/can-fundamentals.md) and

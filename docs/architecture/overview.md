@@ -31,10 +31,13 @@ Bench view creates and reopens an explicitly `FakeGatewayTest` private snapshot
 to render source-aware facts and a loss-segmented motor chart. A separate H1
 panel accepts only an operator-entered serial port plus adapter/channel labels,
 performs the receive-only capability handshake, and renders bounded typed facts
-and a loss-segmented live motor chart. It does not discover devices, transmit,
-arm, record, or claim HIL verification. Cansim does not yet implement
-replay-as-simulation, a general recording workspace, arbitrary artifact access,
-or physical transmission. See
+and a loss-segmented live motor chart. A separate H2 desktop panel can open only
+an operator-entered port for the separately flashed H2 profile, request its
+capabilities, and issue only an explicit Arm → one validated motor target →
+Disarm lifecycle through the application-owned session. It has no raw-frame
+editor, cyclic sender, automatic retry, live-recording writer, or HIL claim.
+Cansim does not yet implement replay-as-simulation, a general recording
+workspace, arbitrary artifact access, or generic physical transmission. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).

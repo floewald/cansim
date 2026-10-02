@@ -77,9 +77,12 @@ acceptance/terminal also link to the bounded raw physical-history lane. It owns
 the only arm → staged-target → disarm request state and correlation IDs, and
 uses an inward port that the already-guarded serial adapter implements. A port
 write failure leaves application state and correlation unchanged; no retry is
-implicit. The application itself still opens no serial port. The next checkpoint
-is the desktop command boundary that constructs this session, calls its three
-actions, and renders its bounded audit and raw evidence.
+implicit. The application itself still opens no serial port. The desktop command
+boundary now constructs this session after an explicit port selection, renders
+its bounded audit and raw evidence, and exposes only Arm, one validated target,
+and Disarm. It never accepts a caller-composed CAN frame. The H2 gateway image
+is still unflashed and no HIL run has exercised this UI; desktop compilation and
+the host session tests establish only the guarded software boundary.
 
 ## Non-goals
 
