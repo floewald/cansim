@@ -1,16 +1,19 @@
 use cansim_application::{
     PhysicalMotorH2AuditKind, PhysicalMotorH2CommandError, PhysicalMotorH2ControlPort,
-    PhysicalMotorH2ControlState, PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session,
-    PhysicalMotorH2SessionError, StagedMotorTarget,
+    PhysicalMotorH2ControlState, PhysicalMotorH2DiagnosticConcern,
+    PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session, PhysicalMotorH2SessionError,
+    StagedMotorTarget,
 };
 use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier};
 use cansim_motor_target_v1::TargetCommand;
 use cansim_physical::{
     BenchGrantId, DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayPacket,
     GatewayPacketType, GatewayProtocolVersion, GatewayRequestId, GatewayStreamSequence,
-    GatewayTxRejectionReason, GatewayTxResponse, GatewayTxSession, HostReceiptTimeUs,
-    PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch, PhysicalEventMetadata,
-    PhysicalGatewayEvent, PhysicalTimeUs,
+    GatewayTxRejectionReason, GatewayTxResponse, GatewayTxSession, HostDataLoss,
+    HostDataLossReason, HostEventMetadata, HostGatewayDisconnected, HostProtocolFault,
+    HostProtocolFaultKind, HostReceiptTimeUs, PhysicalCanFrameObserved, PhysicalChannelId,
+    PhysicalConfigEpoch, PhysicalDataLossQuantity, PhysicalEventMetadata, PhysicalGatewayEvent,
+    PhysicalTimeUs,
 };
 
 const ADAPTER: AdapterId = AdapterId::new(7);
@@ -183,6 +186,53 @@ fn h2_diagnostic_summary_does_not_claim_ecu_effect_until_later_status_arrives() 
             .raw_history_sequence()
             .value(),
         3
+    );
+}
+
+#[test]
+fn h2_diagnostic_summary_keeps_loss_protocol_and_disconnect_concerns_visible() {
+    let mut application =
+        PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
+    let scope = metadata(1).scope();
+    let host_metadata = HostEventMetadata::new(Some(scope), HostReceiptTimeUs::new(55));
+
+    application
+        .ingest_gateway_event(PhysicalGatewayEvent::HostDataLoss(
+            HostDataLoss::new(
+                host_metadata,
+                PhysicalDataLossQuantity::Exact(2),
+                HostDataLossReason::GatewaySequenceGap,
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+    application
+        .ingest_gateway_event(PhysicalGatewayEvent::HostProtocolFault(
+            HostProtocolFault::new(host_metadata, HostProtocolFaultKind::CorruptPacket),
+        ))
+        .unwrap();
+    application
+        .ingest_gateway_event(PhysicalGatewayEvent::HostGatewayDisconnected(
+            HostGatewayDisconnected::new(host_metadata),
+        ))
+        .unwrap();
+
+    assert_eq!(
+        application.diagnostic_summary().concerns(),
+        [
+            PhysicalMotorH2DiagnosticConcern::HostDataLoss {
+                raw_history_sequence: cansim_physical::PhysicalHistorySequence::from_recorded(1)
+                    .unwrap(),
+            },
+            PhysicalMotorH2DiagnosticConcern::HostProtocolFault {
+                raw_history_sequence: cansim_physical::PhysicalHistorySequence::from_recorded(2)
+                    .unwrap(),
+            },
+            PhysicalMotorH2DiagnosticConcern::GatewayDisconnected {
+                raw_history_sequence: cansim_physical::PhysicalHistorySequence::from_recorded(3)
+                    .unwrap(),
+            },
+        ]
     );
 }
 

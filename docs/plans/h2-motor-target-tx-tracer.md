@@ -121,9 +121,11 @@ unless it explicitly says **HIL verified**; hardware remains opt-in.
   panel still needs a deliberate information-design pass before it becomes the
   broader workbench HIL view. This starts in memory and has no live-recording
   durability claim.
-- [ ] H2.2 deterministic diagnostic regressions: fake/serial tests cover a
-  clean lifecycle plus status, controller success with missing status, genuine
-  sequence gap, malformed/out-of-order result, and disconnect. A physical
+- [x] H2.2 deterministic diagnostic regressions: the H2 application contract
+  covers clean lifecycle plus later status, controller success with missing
+  status, retained loss/protocol/disconnect concerns, and foreign or
+  out-of-order results. Physical gateway contracts independently prove a real
+  forward sequence gap and corrupt/malformed packet boundary. A physical
   surprise becomes such a test where the boundary is reproducible.
 - [ ] H2.3 HIL acceptance run: capture capability → Arm → target → controller
   result → received status/heartbeat → Disarm on the isolated two-ESP bench.
