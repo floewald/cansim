@@ -138,6 +138,11 @@ unless it explicitly says **HIL verified**; hardware remains opt-in.
 - [ ] H2.3 HIL acceptance run: capture capability → Arm → target → controller
   result → received status/heartbeat → Disarm on the isolated two-ESP bench.
   Record the actual outcome and do not infer ECU action from controller success.
+- [x] HIL passive reception/reopen checkpoint: corrected gateway flashed at
+  revision `6abd4bd`; two six-second sessions each received capabilities and
+  72 CAN frames without fault events. Both retained the same gateway boot.
+  See the [run evidence](../../hil/fixtures/h2-passive-reconnect-2026-10-02.md).
+  This does not complete H2.3's guarded command/status/Disarm proof.
 - [ ] H2.4 HIL fault/recovery run: one controlled disconnect/reset or known
   missing-status case proves that the diagnostic summary makes the uncertainty
   visible and that a fresh capability/arm sequence is required.
