@@ -1,0 +1,56 @@
+#ifndef CANSIM_H1_GATEWAY_TX_SESSION_H
+#define CANSIM_H1_GATEWAY_TX_SESSION_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "h1/gateway_payload.h"
+
+/*
+ * H2 keeps the authority deliberately smaller than a generic CAN sender: one
+ * nonzero grant can admit one enabled motor target before its exact expiry.
+ * This core has no controller dependency; a platform adapter must perform the
+ * final check immediately before enqueueing the admitted target frame.
+ */
+typedef struct {
+    bool armed;
+    bool target_already_admitted;
+    uint8_t grant_id[16];
+    uint64_t expires_at_us;
+} h1_gateway_tx_session_t;
+
+typedef enum {
+    H1_GATEWAY_TX_SESSION_ARMED = 0,
+    H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED,
+    H1_GATEWAY_TX_SESSION_DISARMED,
+    H1_GATEWAY_TX_SESSION_REJECTED_INACTIVE,
+    H1_GATEWAY_TX_SESSION_REJECTED_GRANT_MISMATCH,
+    H1_GATEWAY_TX_SESSION_REJECTED_EXPIRED,
+    H1_GATEWAY_TX_SESSION_REJECTED_ALREADY_ADMITTED,
+    H1_GATEWAY_TX_SESSION_REJECTED_INVALID_CONTROL,
+} h1_gateway_tx_session_result_t;
+
+void h1_gateway_tx_session_init(h1_gateway_tx_session_t *session);
+
+/* Arms only from a disarmed state; expiry must be strictly in the future. */
+h1_gateway_tx_session_result_t h1_gateway_tx_session_arm(
+    h1_gateway_tx_session_t *session,
+    const uint8_t grant_id[16],
+    uint64_t now_us,
+    uint64_t expires_at_us
+);
+
+/*
+ * Validates one parsed MoveTo or Disarm control. An admitted target is only a
+ * typed queue intent, not evidence of a controller enqueue or CAN result.
+ */
+h1_gateway_tx_session_result_t h1_gateway_tx_session_apply(
+    h1_gateway_tx_session_t *session,
+    const h1_gateway_tx_control_t *control,
+    uint64_t now_us
+);
+
+/* Invalidates the active grant; future controls cannot inherit it. */
+void h1_gateway_tx_session_invalidate(h1_gateway_tx_session_t *session);
+
+#endif

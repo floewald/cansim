@@ -10,6 +10,7 @@
 #include "h1/gateway_payload.h"
 #include "h1/gateway_runtime.h"
 #include "h1/gateway_session.h"
+#include "h1/gateway_tx_session.h"
 #include "h1/motor_ecu.h"
 
 /* Test-only COBS construction permits valid-CRC invalid-header cases. */
@@ -297,6 +298,42 @@ static void test_gateway_parses_only_h2_fixture_tx_controls(void) {
     packet.payload[1] = 0U;
     assert(h1_gateway_payload_parse_tx_control(&packet, &control) ==
            H1_GATEWAY_PAYLOAD_INVALID_REQUEST);
+}
+
+static void test_gateway_h2_grant_admits_one_target_only_before_expiry(void) {
+    const uint8_t grant_id[16] = {1U};
+    h1_gateway_tx_session_t session;
+    h1_gateway_tx_control_t control = {
+        .kind = H1_GATEWAY_TX_CONTROL_MOVE_TO,
+        .grant_id = {1U},
+        .target_ticks = 725U,
+    };
+
+    h1_gateway_tx_session_init(&session);
+    assert(h1_gateway_tx_session_apply(&session, &control, 10U) ==
+           H1_GATEWAY_TX_SESSION_REJECTED_INACTIVE);
+    assert(h1_gateway_tx_session_arm(&session, grant_id, 10U, 20U) ==
+           H1_GATEWAY_TX_SESSION_ARMED);
+    control.grant_id[0] = 2U;
+    assert(h1_gateway_tx_session_apply(&session, &control, 11U) ==
+           H1_GATEWAY_TX_SESSION_REJECTED_GRANT_MISMATCH);
+    control.grant_id[0] = 1U;
+    assert(h1_gateway_tx_session_apply(&session, &control, 11U) ==
+           H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED);
+    assert(h1_gateway_tx_session_apply(&session, &control, 12U) ==
+           H1_GATEWAY_TX_SESSION_REJECTED_ALREADY_ADMITTED);
+    control.kind = H1_GATEWAY_TX_CONTROL_DISARM;
+    assert(h1_gateway_tx_session_apply(&session, &control, 13U) ==
+           H1_GATEWAY_TX_SESSION_DISARMED);
+    assert(h1_gateway_tx_session_apply(&session, &control, 14U) ==
+           H1_GATEWAY_TX_SESSION_REJECTED_INACTIVE);
+
+    assert(h1_gateway_tx_session_arm(&session, grant_id, 30U, 40U) ==
+           H1_GATEWAY_TX_SESSION_ARMED);
+    control.kind = H1_GATEWAY_TX_CONTROL_MOVE_TO;
+    assert(h1_gateway_tx_session_apply(&session, &control, 40U) ==
+           H1_GATEWAY_TX_SESSION_REJECTED_EXPIRED);
+    assert(!session.armed);
 }
 
 static void test_gateway_rejects_nonempty_or_zero_id_capability_requests(void) {
@@ -856,6 +893,7 @@ int main(void) {
     test_gateway_payloads_match_the_h1_4a_capability_and_observation_bodies();
     test_gateway_payloads_encode_typed_health_controller_and_loss();
     test_gateway_parses_only_h2_fixture_tx_controls();
+    test_gateway_h2_grant_admits_one_target_only_before_expiry();
     test_gateway_rejects_nonempty_or_zero_id_capability_requests();
     test_gateway_stream_recovers_after_fragmentation_and_bad_packet();
     test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss();

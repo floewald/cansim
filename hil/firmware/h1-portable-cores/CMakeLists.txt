@@ -13,6 +13,7 @@ add_library(h1_gateway_core STATIC
     src/gateway_session.c
     src/gateway_runtime.c
     src/gateway_core.c
+    src/gateway_tx_session.c
 )
 target_include_directories(h1_gateway_core PUBLIC include)
 target_compile_options(h1_gateway_core PRIVATE -Wall -Wextra -Werror -pedantic)
