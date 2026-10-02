@@ -168,20 +168,20 @@ impl GatewayReceiveSession {
     ) -> Vec<PhysicalGatewayEvent> {
         let sequence = metadata.stream_sequence().value();
         let mut output = Vec::new();
-        if let Some(previous) = self.last_sequence {
-            if sequence > previous.saturating_add(1) {
-                let quantity = sequence - previous - 1;
-                let quantity = u32::try_from(quantity)
-                    .map(PhysicalDataLossQuantity::Exact)
-                    .unwrap_or(PhysicalDataLossQuantity::Unknown);
-                let loss = HostDataLoss::new(
-                    HostEventMetadata::new(self.last_scope, received_at),
-                    quantity,
-                    HostDataLossReason::GatewaySequenceGap,
-                )
-                .expect("a strictly positive gateway sequence gap is valid host loss evidence");
-                output.push(PhysicalGatewayEvent::HostDataLoss(loss));
-            }
+        if let Some(previous) = self.last_sequence
+            && sequence > previous.saturating_add(1)
+        {
+            let quantity = sequence - previous - 1;
+            let quantity = u32::try_from(quantity)
+                .map(PhysicalDataLossQuantity::Exact)
+                .unwrap_or(PhysicalDataLossQuantity::Unknown);
+            let loss = HostDataLoss::new(
+                HostEventMetadata::new(self.last_scope, received_at),
+                quantity,
+                HostDataLossReason::GatewaySequenceGap,
+            )
+            .expect("a strictly positive gateway sequence gap is valid host loss evidence");
+            output.push(PhysicalGatewayEvent::HostDataLoss(loss));
         }
         self.last_sequence = Some(sequence);
         output
