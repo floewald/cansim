@@ -26,6 +26,26 @@ operator selects gateway/channel and arms
 - Every accepted/rejected/unknown controller outcome stays a typed fact beside
   observed status frames. No action is retried automatically.
 
+## P2 wire grammar
+
+`TxRequest` remains a version-1 envelope with a nonzero correlation ID. Its
+payload begins with one operation byte and deliberately has no generic CAN-ID,
+frame-form, DLC, or arbitrary payload field:
+
+| Operation | Body |
+| --- | --- |
+| `Arm` (`1`) | no additional bytes; lease duration is fixed by gateway policy |
+| `MoveTo` (`2`) | 16-byte grant ID, target `u16` little-endian, enabled byte `1` |
+| `Disarm` (`3`) | 16-byte active grant ID |
+
+`TxResult` uses the same nonzero request correlation and begins with the normal
+33-byte gateway metadata prefix. Thus controller acceptance and terminal
+result remain ordered, scoped physical evidence, rather than an un-timestamped
+host acknowledgement. The response body is one of grant issued, accepted with
+gateway-assigned TX ID, rejected with a typed reason, or terminal result with
+that TX ID and a typed controller outcome. A terminal success does not prove
+that the motor ECU acted; later observed status is the separate causal evidence.
+
 ## Non-goals
 
 - Raw-frame editor, arbitrary IDs, cyclic sends, CAN FD/XL, LIN, vehicle use,
