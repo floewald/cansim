@@ -11,6 +11,7 @@ pub mod fake_gateway;
 pub mod gateway_device_payload;
 /// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
 pub mod gateway_packet;
+pub mod gateway_tx_control;
 /// Source-aware immutable physical-history values, with no live adapter capability.
 pub mod history;
 
@@ -39,6 +40,7 @@ pub use gateway_packet::{
     GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,
     GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,
 };
+pub use gateway_tx_control::{GatewayTxControlError, arm_request, disarm_request, move_to_request};
 pub use history::{
     PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot, PhysicalHistorySource,
 };
