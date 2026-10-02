@@ -33,10 +33,17 @@ Physical isolated-bench images:
   physical-flash --role gateway|motor-ecu --port /dev/cu.<identified-device> --isolated-bench
   physical-monitor --role gateway|motor-ecu --port /dev/cu.<identified-device> --isolated-bench
 
+H2 fixed-target gateway image (separate from receive-only physical):
+  h2-build --role gateway
+  h2-flash --role gateway --port /dev/cu.<identified-device> --isolated-bench
+  h2-monitor --role gateway --port /dev/cu.<identified-device> --isolated-bench
+
 `physical-flash` never builds: it requires a prior matching physical build and
-its verified manifest. This helper never chooses a serial port or role automatically. Gateway firmware
-has no application transmit command in this slice. Motor-ECU firmware publishes
-only its fixed simulated status/heartbeat in the explicit physical profile.
+its verified manifest. `h2-flash` likewise consumes only a matching H2 build.
+This helper never chooses a serial port or role automatically. The H2 image
+exposes one grant-gated fixed motor-target command, not raw CAN TX. Motor-ECU
+firmware publishes only its fixed simulated status/heartbeat in the explicit
+physical profile.
 EOF
 }
 
@@ -90,6 +97,11 @@ require_physical_configuration() {
 
 build_directory_for_role() {
   printf '%s/build-physical\n' "$(project_for_role "$1")"
+}
+
+h2_build_directory() {
+  [[ "$1" == "gateway" ]] || die "H2 supports only --role gateway"
+  printf '%s/build-h2-tx\n' "$(project_for_role "$1")"
 }
 
 app_binary_for_role() {
@@ -301,6 +313,71 @@ flash_verified_build() {
   )
 }
 
+write_h2_build_manifest() {
+  local role="$1"
+  local project build_directory binary manifest
+  [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+  project="$(project_for_role "${role}")"
+  build_directory="$(h2_build_directory "${role}")"
+  binary="${build_directory}/$(app_binary_for_role "${role}")"
+  manifest="${build_directory}/cansim-h2-build-manifest.txt"
+  [[ -f "${binary}" && -f "${build_directory}/flash_args" ]] || die \
+    "H2 build did not produce its expected binary and flash arguments"
+  {
+    printf 'format=1\n'
+    printf 'role=%s\n' "${role}"
+    printf 'profile=h2-tx\n'
+    printf 'project=%s\n' "${project}"
+    printf 'source_revision=%s\n' "$(git -C "${REPOSITORY_DIRECTORY}" rev-parse HEAD)"
+    printf 'idf_revision=%s\n' "$(git -C "${IDF_PATH}" rev-parse HEAD)"
+    printf 'board_config_sha256=%s\n' "$(sha256_file "${LOCAL_BOARD_CONFIG}")"
+    printf 'flash_args_sha256=%s\n' "$(sha256_file "${build_directory}/flash_args")"
+    printf 'app_binary_sha256=%s\n' "$(sha256_file "${binary}")"
+    write_flash_image_manifest_values "${build_directory}"
+  } >"${manifest}"
+  printf 'h1ctl: wrote verified H2-build manifest %s\n' "${manifest}"
+}
+
+verify_h2_build_manifest() {
+  local role="$1"
+  local project build_directory binary manifest current_idf
+  [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+  project="$(project_for_role "${role}")"
+  build_directory="$(h2_build_directory "${role}")"
+  binary="${build_directory}/$(app_binary_for_role "${role}")"
+  manifest="${build_directory}/cansim-h2-build-manifest.txt"
+  [[ -f "${manifest}" && -f "${binary}" && -f "${build_directory}/flash_args" ]] || die \
+    "h2-flash requires a prior verified H2 build for role ${role}"
+  require_clean_tracked_source
+  prepare_idf
+  current_idf="$(git -C "${IDF_PATH}" rev-parse HEAD)"
+  require_manifest_value "${manifest}" format 1
+  require_manifest_value "${manifest}" role "${role}"
+  require_manifest_value "${manifest}" profile h2-tx
+  require_manifest_value "${manifest}" project "${project}"
+  require_manifest_value "${manifest}" source_revision \
+    "$(git -C "${REPOSITORY_DIRECTORY}" rev-parse HEAD)"
+  require_manifest_value "${manifest}" idf_revision "${current_idf}"
+  require_manifest_value "${manifest}" board_config_sha256 "$(sha256_file "${LOCAL_BOARD_CONFIG}")"
+  require_manifest_value "${manifest}" flash_args_sha256 "$(sha256_file "${build_directory}/flash_args")"
+  require_manifest_value "${manifest}" app_binary_sha256 "$(sha256_file "${binary}")"
+  verify_flash_image_manifest_values "${manifest}" "${build_directory}"
+}
+
+flash_h2_verified_build() {
+  local role="$1"
+  local port="$2"
+  local build_directory
+  build_directory="$(h2_build_directory "${role}")"
+  prepare_idf
+  (
+    cd "${build_directory}"
+    python "$IDF_PATH/components/esptool_py/esptool/esptool.py" \
+      --chip esp32 -p "${port}" -b 460800 --before default_reset \
+      --after hard_reset write_flash @flash_args
+  )
+}
+
 parse_role() {
   [[ "${1:-}" == "--role" ]] || die "expected --role gateway|motor-ecu"
   [[ -n "${2:-}" ]] || die "--role needs a value"
@@ -379,6 +456,38 @@ main() {
     require_physical_configuration "${role}"
     require_role_port_binding "${role}" "${port}"
     run_idf "${role}" -B build-physical -D H1_BUILD_PROFILE=physical -p "${port}" monitor
+    ;;
+  h2-build)
+    [[ "$#" -eq 3 ]] || die "h2-build requires exactly --role gateway"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+    require_physical_configuration "${role}"
+    require_clean_tracked_source
+    run_idf "${role}" -B build-h2-tx -D H1_BUILD_PROFILE=h2-tx build
+    write_h2_build_manifest "${role}"
+    ;;
+  h2-flash)
+    [[ "$#" -eq 6 ]] || die \
+      "h2-flash requires --role gateway --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    verify_h2_build_manifest "${role}"
+    flash_h2_verified_build "${role}" "${port}"
+    ;;
+  h2-monitor)
+    [[ "$#" -eq 6 ]] || die \
+      "h2-monitor requires --role gateway --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    run_idf "${role}" -B build-h2-tx -D H1_BUILD_PROFILE=h2-tx -p "${port}" monitor
     ;;
     *)
       die "unknown command ${command_name}; run h1ctl help"

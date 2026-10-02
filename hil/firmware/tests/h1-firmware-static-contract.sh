@@ -25,17 +25,25 @@ expect_no_match() {
 }
 
 readonly GATEWAY_TWAI="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_twai_espidf.c"
+readonly GATEWAY_H2_TWAI="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_twai_h2_espidf.c"
 readonly GATEWAY_MAIN="${FIRMWARE_DIRECTORY}/h1-gateway/main/app_main.c"
 readonly GATEWAY_UART="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_uart_espidf.c"
 readonly GATEWAY_PHYSICAL_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/h1-physical.defaults"
+readonly GATEWAY_H2_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/h1-h2-tx.defaults"
 readonly MOTOR_TWAI="${FIRMWARE_DIRECTORY}/h1-motor-ecu/main/h1_motor_twai_espidf.c"
 readonly MOTOR_MAIN="${FIRMWARE_DIRECTORY}/h1-motor-ecu/main/app_main.c"
 
-# Gateway normal mode exists only to ACK observed ECU traffic; it has zero TX
-# queue slots and no controller transmit call. Its primary UART is reserved for
-# later COBS/CRC protocol bytes, never framework or application console text.
+# The receive-only gateway normal mode exists only to ACK observed ECU traffic;
+# it has zero TX queue slots and no controller transmit call. H2 TX is isolated
+# in another source file and can be reached only through its Kconfig gate.
 expect_match 'general\.tx_queue_len = 0' "${GATEWAY_TWAI}"
-expect_no_match 'twai_transmit' "${FIRMWARE_DIRECTORY}/h1-gateway/main"
+expect_no_match 'twai_transmit' "${GATEWAY_TWAI}"
+expect_no_match 'twai_transmit' "${GATEWAY_MAIN}"
+expect_match 'general\.tx_queue_len = 1' "${GATEWAY_H2_TWAI}"
+expect_match 'h1_is_exact_motor_target' "${GATEWAY_H2_TWAI}"
+expect_match 'twai_transmit' "${GATEWAY_H2_TWAI}"
+expect_match 'CONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE' "${GATEWAY_MAIN}"
+expect_match '^CONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE=y$' "${GATEWAY_H2_DEFAULTS}"
 expect_no_match 'ESP_LOG|printf\(|puts\(' "${FIRMWARE_DIRECTORY}/h1-gateway/main"
 expect_match 'UART_NUM_0' "${GATEWAY_UART}"
 expect_match 'h1_gateway_packet_encode' "${GATEWAY_UART}"
@@ -67,3 +75,7 @@ expect_no_match 'build flash' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
 expect_match 'require_role_port_binding' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
 expect_match 'verify_flash_image_manifest_values' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
 expect_match 'flash_image_.*sha256' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_match 'h2-build' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_match 'h2-flash' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_match 'verify_h2_build_manifest' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+expect_match 'H1_BUILD_PROFILE=h2-tx' "${FIRMWARE_DIRECTORY}/tools/h1ctl"

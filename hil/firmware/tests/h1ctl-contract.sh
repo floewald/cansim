@@ -58,6 +58,10 @@ expect_failure_containing "requires --role gateway|motor-ecu --port <device> --i
   "${H1CTL}" physical-flash --role gateway --port /dev/cu.usbserial-not-used
 expect_failure_containing "does not exist or is not a character device" \
   "${H1CTL}" physical-flash --role gateway --port /dev/cu.usbserial-not-used --isolated-bench
+expect_failure_containing "H2 supports only --role gateway" \
+  "${H1CTL}" h2-build --role motor-ecu
+expect_failure_containing "h2-flash requires --role gateway --port <device> --isolated-bench" \
+  "${H1CTL}" h2-flash --role gateway --port /dev/cu.usbserial-not-used
 
 # Source the command only for a no-hardware contract fixture.  The production
 # dispatch remains unchanged; stubs prove that failed manifest validation never

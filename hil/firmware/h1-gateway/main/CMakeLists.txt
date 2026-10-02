@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "app_main.c"
         "h1_gateway_twai_espidf.c"
+        "h1_gateway_twai_h2_espidf.c"
         "h1_gateway_uart_espidf.c"
         "../../h1-portable-cores/src/gateway_packet.c"
         "../../h1-portable-cores/src/gateway_payload.c"

@@ -9,4 +9,13 @@ config CANSIM_H1_PHYSICAL_PROFILE
         but the application remains transmit-disarmed and exposes no raw CAN
         send path. It must never be used on a vehicle or company bus.
 
+config CANSIM_H2_PHYSICAL_TX_PROFILE
+    bool "Enable the H2 isolated motor-target transmit profile"
+    depends on CANSIM_H1_PHYSICAL_PROFILE
+    default n
+    help
+        Enables only the fixed, grant-gated motor-target H2 transmitter on an
+        isolated bench. This is not a general CAN transmit capability and must
+        never be used on a vehicle or company bus.
+
 endmenu
