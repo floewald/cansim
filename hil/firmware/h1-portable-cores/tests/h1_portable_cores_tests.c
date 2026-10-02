@@ -711,6 +711,77 @@ static void test_gateway_runtime_exposes_h2_requests_only_after_explicit_enablem
     assert(!h1_gateway_runtime_take_h2_tx_request(&runtime, &taken));
 }
 
+static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evidence(void) {
+    const h1_gateway_packet_t capability_request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 1U,
+        .payload_length = 0U,
+    };
+    const h1_gateway_packet_t arm_request = {
+        .type = H1_GATEWAY_PACKET_TX_REQUEST,
+        .request_id = 2U,
+        .payload_length = 1U,
+        .payload = {H1_GATEWAY_TX_CONTROL_ARM},
+    };
+    const h1_gateway_packet_t move_request = {
+        .type = H1_GATEWAY_PACKET_TX_REQUEST,
+        .request_id = 3U,
+        .payload_length = 20U,
+        .payload = {H1_GATEWAY_TX_CONTROL_MOVE_TO, 7U, 0U, 0U, 0U, 0U, 0U, 0U,
+                    0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0xD5U, 0x02U, 1U},
+    };
+    const h1_gateway_packet_t disarm_request = {
+        .type = H1_GATEWAY_PACKET_TX_REQUEST,
+        .request_id = 4U,
+        .payload_length = 17U,
+        .payload = {H1_GATEWAY_TX_CONTROL_DISARM, 7U},
+    };
+    const uint8_t grant_id[16] = {7U};
+    h1_gateway_runtime_t runtime;
+    h1_gateway_packet_t response;
+    test_enqueue_capture_t capture = {.accept = true};
+
+    h1_gateway_runtime_init(&runtime, 7U, 11U);
+    assert(feed_runtime_packet(&runtime, &capability_request, 10U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    h1_gateway_runtime_enable_h2_control(&runtime);
+
+    assert(feed_runtime_packet(&runtime, &arm_request, 20U) ==
+           H1_GATEWAY_RUNTIME_H2_TX_REQUEST_READY);
+    assert(h1_gateway_runtime_process_h2_tx_request(
+               &runtime, 20U, grant_id, 100U, &response
+           ) == H1_GATEWAY_RUNTIME_H2_RESPONSE_READY);
+    assert(response.type == H1_GATEWAY_PACKET_TX_RESULT && response.request_id == 2U);
+    assert(response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_ARM_GRANT);
+
+    assert(feed_runtime_packet(&runtime, &move_request, 30U) ==
+           H1_GATEWAY_RUNTIME_H2_TX_REQUEST_READY);
+    assert(h1_gateway_runtime_process_h2_tx_request(
+               &runtime, 30U, grant_id, 100U, &response
+           ) == H1_GATEWAY_RUNTIME_H2_MOTOR_ENQUEUE_READY);
+    assert(h1_gateway_runtime_enqueue_pending_motor_target(
+               &runtime, 31U, capture_enqueue, &capture, &response
+           ) == H1_GATEWAY_RUNTIME_H2_RESPONSE_READY);
+    assert(capture.called && capture.frame.identifier == H1_MOTOR_COMMAND_ID);
+    assert(response.request_id == 3U &&
+           response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_ACCEPTED);
+    assert(response.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 1U);
+    assert(h1_gateway_runtime_h2_report_terminal(
+        &runtime, 32U, 1U, H1_GATEWAY_TX_TERMINAL_SUCCESS, &response
+    ));
+    assert(response.request_id == 3U &&
+           response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_TERMINAL);
+
+    assert(feed_runtime_packet(&runtime, &disarm_request, 40U) ==
+           H1_GATEWAY_RUNTIME_H2_TX_REQUEST_READY);
+    assert(h1_gateway_runtime_process_h2_tx_request(
+               &runtime, 40U, grant_id, 100U, &response
+           ) == H1_GATEWAY_RUNTIME_H2_RESPONSE_READY);
+    assert(response.request_id == 4U &&
+           response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_DISARMED);
+}
+
 static void test_gateway_runtime_drops_partial_and_queued_data_after_write_failure(void) {
     const h1_gateway_packet_t capability_request = {
         .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
@@ -1026,6 +1097,7 @@ int main(void) {
     test_evidence_queue_owns_reconnect_loss_sequence();
     test_gateway_runtime_gates_evidence_on_report_write_and_discloses_recovery();
     test_gateway_runtime_exposes_h2_requests_only_after_explicit_enablement();
+    test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evidence();
     test_gateway_runtime_drops_partial_and_queued_data_after_write_failure();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();

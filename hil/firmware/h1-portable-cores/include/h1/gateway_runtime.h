@@ -6,6 +6,7 @@
 
 #include "h1/gateway_evidence_queue.h"
 #include "h1/gateway_session.h"
+#include "h1/gateway_tx_session.h"
 
 /*
  * Portable receive-only composition root. Platform code supplies UART bytes,
@@ -21,6 +22,13 @@ typedef struct {
     bool h2_control_enabled;
     bool h2_tx_request_pending;
     h1_gateway_packet_t pending_h2_tx_request;
+    h1_gateway_tx_session_t h2_tx_session;
+    bool h2_motor_enqueue_pending;
+    uint32_t h2_pending_request_id;
+    uint16_t h2_pending_target_ticks;
+    bool h2_terminal_pending;
+    uint64_t h2_pending_tx_id;
+    uint64_t h2_next_tx_id;
 } h1_gateway_runtime_t;
 
 typedef enum {
@@ -36,6 +44,12 @@ typedef enum {
     H1_GATEWAY_RUNTIME_EVIDENCE_DROPPED_QUEUE_FULL,
     H1_GATEWAY_RUNTIME_EVIDENCE_REJECTED_FRAME,
 } h1_gateway_runtime_evidence_result_t;
+
+typedef enum {
+    H1_GATEWAY_RUNTIME_H2_NO_ACTION = 0,
+    H1_GATEWAY_RUNTIME_H2_RESPONSE_READY,
+    H1_GATEWAY_RUNTIME_H2_MOTOR_ENQUEUE_READY,
+} h1_gateway_runtime_h2_result_t;
 
 void h1_gateway_runtime_init(
     h1_gateway_runtime_t *runtime,
@@ -67,6 +81,37 @@ bool h1_gateway_runtime_peek_capability_response(
 bool h1_gateway_runtime_take_h2_tx_request(
     h1_gateway_runtime_t *runtime,
     h1_gateway_packet_t *out_packet
+);
+
+/*
+ * Applies one pending parsed H2 request. The platform supplies a fresh opaque
+ * grant only for Arm and its explicit expiry policy. MoveTo yields one pending
+ * fixed motor enqueue; all other completed paths yield a typed response.
+ */
+h1_gateway_runtime_h2_result_t h1_gateway_runtime_process_h2_tx_request(
+    h1_gateway_runtime_t *runtime,
+    uint64_t software_receive_time_us,
+    const uint8_t arm_grant_id[16],
+    uint64_t arm_expires_at_us,
+    h1_gateway_packet_t *out_response
+);
+
+/* Performs the final expiry check and one platform-owned enqueue attempt. */
+h1_gateway_runtime_h2_result_t h1_gateway_runtime_enqueue_pending_motor_target(
+    h1_gateway_runtime_t *runtime,
+    uint64_t software_receive_time_us,
+    h1_gateway_tx_enqueue_fn enqueue,
+    void *enqueue_context,
+    h1_gateway_packet_t *out_response
+);
+
+/* Emits a terminal result only for the current accepted TX identity. */
+bool h1_gateway_runtime_h2_report_terminal(
+    h1_gateway_runtime_t *runtime,
+    uint64_t software_receive_time_us,
+    uint64_t tx_id,
+    h1_gateway_tx_terminal_outcome_t outcome,
+    h1_gateway_packet_t *out_response
 );
 
 /* Releases the report slot and transitions to active only on a successful write. */

@@ -10,6 +10,7 @@ idf_component_register(
         "../../h1-portable-cores/src/gateway_session.c"
         "../../h1-portable-cores/src/gateway_runtime.c"
         "../../h1-portable-cores/src/gateway_core.c"
+        "../../h1-portable-cores/src/gateway_tx_session.c"
     INCLUDE_DIRS
         "."
         "../../h1-portable-cores/include"

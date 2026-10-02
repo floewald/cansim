@@ -5,6 +5,58 @@ static void h1_gateway_runtime_clear_egress(h1_gateway_runtime_t *runtime) {
     runtime->capability_response_pending = false;
     runtime->h2_control_enabled = false;
     runtime->h2_tx_request_pending = false;
+    runtime->h2_motor_enqueue_pending = false;
+    runtime->h2_terminal_pending = false;
+    h1_gateway_tx_session_invalidate(&runtime->h2_tx_session);
+}
+
+static bool h1_runtime_prepare_metadata(
+    h1_gateway_runtime_t *runtime,
+    uint64_t software_receive_time_us,
+    h1_gateway_event_metadata_t *out_metadata
+) {
+    return h1_gateway_metadata_source_prepare(
+        &runtime->metadata_source, software_receive_time_us, out_metadata
+    );
+}
+
+static h1_gateway_tx_rejection_reason_t h1_runtime_rejection_reason(
+    h1_gateway_tx_session_result_t result
+) {
+    switch (result) {
+        case H1_GATEWAY_TX_SESSION_REJECTED_GRANT_MISMATCH:
+            return H1_GATEWAY_TX_REJECTION_GRANT_MISMATCH;
+        case H1_GATEWAY_TX_SESSION_REJECTED_EXPIRED:
+            return H1_GATEWAY_TX_REJECTION_EXPIRED;
+        case H1_GATEWAY_TX_SESSION_REJECTED_ALREADY_ADMITTED:
+            return H1_GATEWAY_TX_REJECTION_COMMAND_ALREADY_CONSUMED;
+        case H1_GATEWAY_TX_SESSION_REJECTED_CONTROLLER_QUEUE:
+            return H1_GATEWAY_TX_REJECTION_CONTROLLER_QUEUE_UNAVAILABLE;
+        case H1_GATEWAY_TX_SESSION_REJECTED_INACTIVE:
+            return H1_GATEWAY_TX_REJECTION_NOT_ARMED;
+        case H1_GATEWAY_TX_SESSION_REJECTED_INVALID_CONTROL:
+        default:
+            return H1_GATEWAY_TX_REJECTION_INVALID_REQUEST;
+    }
+}
+
+static h1_gateway_runtime_h2_result_t h1_runtime_build_rejection(
+    h1_gateway_runtime_t *runtime,
+    uint32_t request_id,
+    uint64_t software_receive_time_us,
+    h1_gateway_tx_rejection_reason_t reason,
+    h1_gateway_packet_t *out_response
+) {
+    h1_gateway_event_metadata_t metadata;
+    if (out_response == NULL || !h1_runtime_prepare_metadata(
+            runtime, software_receive_time_us, &metadata
+        ) || h1_gateway_payload_build_tx_rejected(
+            request_id, &metadata, reason, out_response
+        ) != H1_GATEWAY_PAYLOAD_OK) {
+        return H1_GATEWAY_RUNTIME_H2_NO_ACTION;
+    }
+    h1_gateway_metadata_source_commit(&runtime->metadata_source);
+    return H1_GATEWAY_RUNTIME_H2_RESPONSE_READY;
 }
 
 void h1_gateway_runtime_enable_h2_control(h1_gateway_runtime_t *runtime) {
@@ -26,6 +78,12 @@ void h1_gateway_runtime_init(
     h1_gateway_metadata_source_init(&runtime->metadata_source, boot_id, configuration_epoch);
     h1_gateway_evidence_queue_init(&runtime->evidence_queue, &runtime->metadata_source);
     runtime->capability_response_pending = false;
+    runtime->h2_control_enabled = false;
+    runtime->h2_tx_request_pending = false;
+    h1_gateway_tx_session_init(&runtime->h2_tx_session);
+    runtime->h2_motor_enqueue_pending = false;
+    runtime->h2_terminal_pending = false;
+    runtime->h2_next_tx_id = 1U;
 }
 
 h1_gateway_runtime_uart_result_t h1_gateway_runtime_receive_uart_byte(
@@ -87,6 +145,154 @@ bool h1_gateway_runtime_take_h2_tx_request(
     }
     *out_packet = runtime->pending_h2_tx_request;
     runtime->h2_tx_request_pending = false;
+    return true;
+}
+
+h1_gateway_runtime_h2_result_t h1_gateway_runtime_process_h2_tx_request(
+    h1_gateway_runtime_t *runtime,
+    uint64_t software_receive_time_us,
+    const uint8_t arm_grant_id[16],
+    uint64_t arm_expires_at_us,
+    h1_gateway_packet_t *out_response
+) {
+    h1_gateway_tx_control_t control;
+    h1_gateway_tx_session_result_t session_result;
+    h1_gateway_event_metadata_t metadata;
+    h1_gateway_packet_t request;
+    if (runtime == NULL || !runtime->h2_control_enabled ||
+        !h1_gateway_runtime_take_h2_tx_request(runtime, &request)) {
+        return H1_GATEWAY_RUNTIME_H2_NO_ACTION;
+    }
+    if (h1_gateway_payload_parse_tx_control(&request, &control) != H1_GATEWAY_PAYLOAD_OK) {
+        return h1_runtime_build_rejection(
+            runtime,
+            request.request_id,
+            software_receive_time_us,
+            H1_GATEWAY_TX_REJECTION_INVALID_REQUEST,
+            out_response
+        );
+    }
+    if (control.kind == H1_GATEWAY_TX_CONTROL_ARM) {
+        session_result = h1_gateway_tx_session_arm(
+            &runtime->h2_tx_session,
+            arm_grant_id,
+            software_receive_time_us,
+            arm_expires_at_us
+        );
+        if (session_result != H1_GATEWAY_TX_SESSION_ARMED) {
+            return h1_runtime_build_rejection(
+                runtime,
+                request.request_id,
+                software_receive_time_us,
+                h1_runtime_rejection_reason(session_result),
+                out_response
+            );
+        }
+        if (out_response == NULL || !h1_runtime_prepare_metadata(
+                runtime, software_receive_time_us, &metadata
+            ) || h1_gateway_payload_build_arm_grant(
+                request.request_id, &metadata, arm_grant_id, arm_expires_at_us, out_response
+            ) != H1_GATEWAY_PAYLOAD_OK) {
+            h1_gateway_tx_session_invalidate(&runtime->h2_tx_session);
+            return H1_GATEWAY_RUNTIME_H2_NO_ACTION;
+        }
+        h1_gateway_metadata_source_commit(&runtime->metadata_source);
+        return H1_GATEWAY_RUNTIME_H2_RESPONSE_READY;
+    }
+    session_result = h1_gateway_tx_session_apply(
+        &runtime->h2_tx_session, &control, software_receive_time_us
+    );
+    if (session_result == H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED) {
+        runtime->h2_motor_enqueue_pending = true;
+        runtime->h2_pending_request_id = request.request_id;
+        runtime->h2_pending_target_ticks = control.target_ticks;
+        return H1_GATEWAY_RUNTIME_H2_MOTOR_ENQUEUE_READY;
+    }
+    if (session_result == H1_GATEWAY_TX_SESSION_DISARMED) {
+        if (out_response == NULL || !h1_runtime_prepare_metadata(
+                runtime, software_receive_time_us, &metadata
+            ) || h1_gateway_payload_build_disarmed(
+                request.request_id, &metadata, out_response
+            ) != H1_GATEWAY_PAYLOAD_OK) {
+            return H1_GATEWAY_RUNTIME_H2_NO_ACTION;
+        }
+        h1_gateway_metadata_source_commit(&runtime->metadata_source);
+        return H1_GATEWAY_RUNTIME_H2_RESPONSE_READY;
+    }
+    return h1_runtime_build_rejection(
+        runtime,
+        request.request_id,
+        software_receive_time_us,
+        h1_runtime_rejection_reason(session_result),
+        out_response
+    );
+}
+
+h1_gateway_runtime_h2_result_t h1_gateway_runtime_enqueue_pending_motor_target(
+    h1_gateway_runtime_t *runtime,
+    uint64_t software_receive_time_us,
+    h1_gateway_tx_enqueue_fn enqueue,
+    void *enqueue_context,
+    h1_gateway_packet_t *out_response
+) {
+    h1_gateway_tx_session_result_t session_result;
+    h1_gateway_event_metadata_t metadata;
+    uint64_t tx_id;
+    if (runtime == NULL || !runtime->h2_motor_enqueue_pending) {
+        return H1_GATEWAY_RUNTIME_H2_NO_ACTION;
+    }
+    runtime->h2_motor_enqueue_pending = false;
+    session_result = h1_gateway_tx_session_enqueue_motor_target(
+        &runtime->h2_tx_session,
+        runtime->h2_pending_target_ticks,
+        software_receive_time_us,
+        enqueue,
+        enqueue_context
+    );
+    if (session_result != H1_GATEWAY_TX_SESSION_MOVE_TO_ENQUEUE_AUTHORIZED) {
+        return h1_runtime_build_rejection(
+            runtime,
+            runtime->h2_pending_request_id,
+            software_receive_time_us,
+            h1_runtime_rejection_reason(session_result),
+            out_response
+        );
+    }
+    tx_id = runtime->h2_next_tx_id++;
+    if (runtime->h2_next_tx_id == 0U) {
+        runtime->h2_next_tx_id = 1U;
+    }
+    if (out_response == NULL || !h1_runtime_prepare_metadata(
+            runtime, software_receive_time_us, &metadata
+        ) || h1_gateway_payload_build_tx_accepted(
+            runtime->h2_pending_request_id, &metadata, tx_id, out_response
+        ) != H1_GATEWAY_PAYLOAD_OK) {
+        return H1_GATEWAY_RUNTIME_H2_NO_ACTION;
+    }
+    runtime->h2_pending_tx_id = tx_id;
+    runtime->h2_terminal_pending = true;
+    h1_gateway_metadata_source_commit(&runtime->metadata_source);
+    return H1_GATEWAY_RUNTIME_H2_RESPONSE_READY;
+}
+
+bool h1_gateway_runtime_h2_report_terminal(
+    h1_gateway_runtime_t *runtime,
+    uint64_t software_receive_time_us,
+    uint64_t tx_id,
+    h1_gateway_tx_terminal_outcome_t outcome,
+    h1_gateway_packet_t *out_response
+) {
+    h1_gateway_event_metadata_t metadata;
+    if (runtime == NULL || !runtime->h2_terminal_pending || tx_id != runtime->h2_pending_tx_id ||
+        out_response == NULL || !h1_runtime_prepare_metadata(
+            runtime, software_receive_time_us, &metadata
+        ) || h1_gateway_payload_build_tx_terminal(
+            runtime->h2_pending_request_id, &metadata, tx_id, outcome, out_response
+        ) != H1_GATEWAY_PAYLOAD_OK) {
+        return false;
+    }
+    runtime->h2_terminal_pending = false;
+    h1_gateway_metadata_source_commit(&runtime->metadata_source);
     return true;
 }
 
