@@ -3,18 +3,22 @@
 //! These values describe only arm, one validated motor-target command, and
 //! disarm. They have no serial I/O or CAN-controller side effect.
 
-use cansim_core::AdapterId;
+use cansim_core::{AdapterId, CanTxId};
 use cansim_motor_target_v1::TargetCommand;
 
 use crate::{
     BenchGrantId, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
     HostReceiptTimeUs, PhysicalChannelId, PhysicalEventMetadata, PhysicalTimeUs,
+    PhysicalTxAccepted, PhysicalTxControllerFailure, PhysicalTxTerminalOutcome,
+    PhysicalTxTerminalResult,
     gateway_device_payload::{METADATA_BYTES, decode_metadata},
 };
 
 const ARM: u8 = 1;
 const MOVE_TO: u8 = 2;
 const DISARM: u8 = 3;
+const ACCEPTED: u8 = 2;
+const TERMINAL: u8 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GatewayTxControlError {
@@ -24,6 +28,7 @@ pub enum GatewayTxControlError {
     RequestIdMismatch,
     InvalidPayloadLength,
     Metadata,
+    InvalidTerminalOutcome,
 }
 
 /// Gateway-issued authority returned only after the explicit arm request.
@@ -114,6 +119,92 @@ pub fn decode_arm_grant(
         grant_id,
         expires_at,
     })
+}
+
+pub fn decode_tx_accepted(
+    packet: &GatewayPacket,
+    expected_request_id: GatewayRequestId,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    received_at: HostReceiptTimeUs,
+) -> Result<PhysicalTxAccepted, GatewayTxControlError> {
+    let (metadata, body) =
+        decode_result_prefix(packet, expected_request_id, adapter, channel, received_at)?;
+    if body.len() != 9 || body[0] != ACCEPTED {
+        return Err(GatewayTxControlError::InvalidPayloadLength);
+    }
+    let tx_id = CanTxId::new(u64::from_le_bytes(
+        body[1..]
+            .try_into()
+            .map_err(|_| GatewayTxControlError::InvalidPayloadLength)?,
+    ));
+    Ok(PhysicalTxAccepted::new(metadata, tx_id))
+}
+
+pub fn decode_tx_terminal(
+    packet: &GatewayPacket,
+    expected_request_id: GatewayRequestId,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    received_at: HostReceiptTimeUs,
+) -> Result<PhysicalTxTerminalResult, GatewayTxControlError> {
+    let (metadata, body) =
+        decode_result_prefix(packet, expected_request_id, adapter, channel, received_at)?;
+    if body.len() != 10 || body[0] != TERMINAL {
+        return Err(GatewayTxControlError::InvalidPayloadLength);
+    }
+    let tx_id = CanTxId::new(u64::from_le_bytes(
+        body[1..9]
+            .try_into()
+            .map_err(|_| GatewayTxControlError::InvalidPayloadLength)?,
+    ));
+    let outcome = match body[9] {
+        0 => PhysicalTxTerminalOutcome::ControllerReportedSuccess,
+        1 => PhysicalTxTerminalOutcome::ControllerReportedFailure(
+            PhysicalTxControllerFailure::ArbitrationLost,
+        ),
+        2 => PhysicalTxTerminalOutcome::ControllerReportedFailure(
+            PhysicalTxControllerFailure::NoAcknowledgement,
+        ),
+        3 => PhysicalTxTerminalOutcome::ControllerReportedFailure(
+            PhysicalTxControllerFailure::BusOff,
+        ),
+        4 => PhysicalTxTerminalOutcome::ControllerReportedFailure(
+            PhysicalTxControllerFailure::ControllerError,
+        ),
+        5 => PhysicalTxTerminalOutcome::Unknown,
+        _ => return Err(GatewayTxControlError::InvalidTerminalOutcome),
+    };
+    Ok(PhysicalTxTerminalResult::new(metadata, tx_id, outcome))
+}
+
+fn decode_result_prefix(
+    packet: &GatewayPacket,
+    expected_request_id: GatewayRequestId,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    received_at: HostReceiptTimeUs,
+) -> Result<(PhysicalEventMetadata, &[u8]), GatewayTxControlError> {
+    if expected_request_id.value() == 0 {
+        return Err(GatewayTxControlError::ZeroRequestId);
+    }
+    if packet.packet_type() != GatewayPacketType::TxResult {
+        return Err(GatewayTxControlError::UnexpectedResponse);
+    }
+    if packet.request_id() != expected_request_id {
+        return Err(GatewayTxControlError::RequestIdMismatch);
+    }
+    if packet.payload().len() <= METADATA_BYTES {
+        return Err(GatewayTxControlError::InvalidPayloadLength);
+    }
+    let metadata = decode_metadata(
+        &packet.payload()[..METADATA_BYTES],
+        adapter,
+        channel,
+        received_at,
+    )
+    .map_err(|_| GatewayTxControlError::Metadata)?;
+    Ok((metadata, &packet.payload()[METADATA_BYTES..]))
 }
 
 fn request(

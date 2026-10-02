@@ -3,7 +3,7 @@ use cansim_motor_target_v1::TargetCommand;
 use cansim_physical::{
     BenchGrantId, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
     GatewayTxControlError, HostReceiptTimeUs, PhysicalChannelId, arm_request, decode_arm_grant,
-    disarm_request, move_to_request,
+    decode_tx_accepted, decode_tx_terminal, disarm_request, move_to_request,
 };
 
 const GRANT: BenchGrantId = BenchGrantId::from_bytes([7; 16]);
@@ -79,5 +79,51 @@ fn arm_grant_requires_matching_request_and_preserves_gateway_metadata() {
             HostReceiptTimeUs::new(50)
         ),
         Err(GatewayTxControlError::RequestIdMismatch)
+    );
+}
+
+#[test]
+fn controller_acceptance_and_terminal_result_are_distinct_correlated_facts() {
+    let mut metadata = Vec::new();
+    metadata.extend_from_slice(&11_u64.to_le_bytes());
+    metadata.extend_from_slice(&12_u64.to_le_bytes());
+    metadata.extend_from_slice(&13_u64.to_le_bytes());
+    metadata.extend_from_slice(&14_u64.to_le_bytes());
+    metadata.push(0);
+    let accepted = GatewayPacket::new(
+        GatewayProtocolVersion::V1,
+        GatewayPacketType::TxResult,
+        0,
+        GatewayRequestId::new(8),
+        [metadata.clone(), vec![2], 99_u64.to_le_bytes().to_vec()].concat(),
+    )
+    .unwrap();
+    let terminal = GatewayPacket::new(
+        GatewayProtocolVersion::V1,
+        GatewayPacketType::TxResult,
+        0,
+        GatewayRequestId::new(8),
+        [metadata, vec![3], 99_u64.to_le_bytes().to_vec(), vec![0]].concat(),
+    )
+    .unwrap();
+    assert!(
+        decode_tx_accepted(
+            &accepted,
+            GatewayRequestId::new(8),
+            AdapterId::new(7),
+            PhysicalChannelId::new(0),
+            HostReceiptTimeUs::new(50)
+        )
+        .is_ok()
+    );
+    assert!(
+        decode_tx_terminal(
+            &terminal,
+            GatewayRequestId::new(8),
+            AdapterId::new(7),
+            PhysicalChannelId::new(0),
+            HostReceiptTimeUs::new(50)
+        )
+        .is_ok()
     );
 }
