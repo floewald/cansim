@@ -23,8 +23,10 @@ Implemented guarded H1.1d ESP-IDF wrappers:
 
 - `h1-gateway/`: a separate, fixed 500-kbit/s Classic-CAN gateway image. Its
   safe profile does not start TWAI. Its physical profile starts application-TX
-  disarmed, owns no serial command parser and has no TWAI transmit function;
-  normal controller mode exists only to acknowledge observed motor traffic.
+  disarmed and normal controller mode exists only to acknowledge observed motor
+  traffic. A separate `h2-tx` profile exists for the one grant-gated fixed
+  motor-target command; it is built/flashed through its own manifest workflow,
+  not the receive-only physical profile, and has no HIL claim until tested.
 - `h1-motor-ecu/`: a separate, fixed `motor-target-v1` simulated ECU image.
   Its safe profile does not start TWAI. Its physical profile can receive only
   the fixture command and can publish only fixed status/heartbeat frame intents.
