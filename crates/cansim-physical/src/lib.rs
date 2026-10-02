@@ -41,8 +41,10 @@ pub use gateway_packet::{
     GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,
 };
 pub use gateway_tx_control::{
-    GatewayArmGrant, GatewayTxControlError, GatewayTxSession, arm_request, decode_arm_grant,
-    decode_tx_accepted, decode_tx_terminal, disarm_request, move_to_request,
+    GatewayArmGrant, GatewayDisarmed, GatewayTxControlError, GatewayTxRejected,
+    GatewayTxRejectionReason, GatewayTxResponse, GatewayTxSession, arm_request, decode_arm_grant,
+    decode_disarmed, decode_tx_accepted, decode_tx_rejected, decode_tx_terminal, disarm_request,
+    move_to_request,
 };
 pub use history::{
     PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot, PhysicalHistorySource,

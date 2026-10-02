@@ -61,6 +61,24 @@ typedef enum {
 } h1_gateway_tx_control_kind_t;
 
 typedef enum {
+    H1_GATEWAY_TX_RESULT_ARM_GRANT = 1,
+    H1_GATEWAY_TX_RESULT_ACCEPTED = 2,
+    H1_GATEWAY_TX_RESULT_TERMINAL = 3,
+    H1_GATEWAY_TX_RESULT_DISARMED = 4,
+    H1_GATEWAY_TX_RESULT_REJECTED = 5,
+} h1_gateway_tx_result_kind_t;
+
+typedef enum {
+    H1_GATEWAY_TX_REJECTION_NOT_ARMED = 1,
+    H1_GATEWAY_TX_REJECTION_GRANT_MISMATCH = 2,
+    H1_GATEWAY_TX_REJECTION_EXPIRED = 3,
+    H1_GATEWAY_TX_REJECTION_COMMAND_ALREADY_CONSUMED = 4,
+    H1_GATEWAY_TX_REJECTION_INVALID_REQUEST = 5,
+    H1_GATEWAY_TX_REJECTION_CONTROLLER_QUEUE_UNAVAILABLE = 6,
+    H1_GATEWAY_TX_REJECTION_CONTROLLER_FAULT = 7,
+} h1_gateway_tx_rejection_reason_t;
+
+typedef enum {
     H1_GATEWAY_TX_TERMINAL_SUCCESS = 0,
     H1_GATEWAY_TX_TERMINAL_ARBITRATION_LOST = 1,
     H1_GATEWAY_TX_TERMINAL_NO_ACKNOWLEDGEMENT = 2,
@@ -103,6 +121,19 @@ h1_gateway_payload_result_t h1_gateway_payload_build_tx_terminal(
     const h1_gateway_event_metadata_t *metadata,
     uint64_t tx_id,
     h1_gateway_tx_terminal_outcome_t outcome,
+    h1_gateway_packet_t *out_packet
+);
+
+h1_gateway_payload_result_t h1_gateway_payload_build_disarmed(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_packet_t *out_packet
+);
+
+h1_gateway_payload_result_t h1_gateway_payload_build_tx_rejected(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_tx_rejection_reason_t reason,
     h1_gateway_packet_t *out_packet
 );
 

@@ -19,6 +19,8 @@ const MOVE_TO: u8 = 2;
 const DISARM: u8 = 3;
 const ACCEPTED: u8 = 2;
 const TERMINAL: u8 = 3;
+const DISARMED: u8 = 4;
+const REJECTED: u8 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GatewayTxControlError {
@@ -32,6 +34,10 @@ pub enum GatewayTxControlError {
     ArmAlreadyPending,
     ArmNotPending,
     NotArmed,
+    MoveAlreadyPending,
+    UnexpectedResultForState,
+    InvalidRejectionReason,
+    TxIdMismatch,
 }
 
 /// Host-side, non-I/O lifecycle for one explicit H2 arm/grant session.
@@ -47,7 +53,27 @@ enum GatewayTxSessionState {
     Disarmed,
     ArmPending(GatewayRequestId),
     Armed(GatewayArmGrant),
-    DisarmPending,
+    MovePending {
+        grant: GatewayArmGrant,
+        request_id: GatewayRequestId,
+    },
+    MoveAccepted {
+        grant: GatewayArmGrant,
+        request_id: GatewayRequestId,
+        tx_id: CanTxId,
+    },
+    CommandConsumed(GatewayArmGrant),
+    DisarmPending(GatewayRequestId),
+}
+
+/// A correlated H2 response accepted by the host lifecycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GatewayTxResponse {
+    Armed(GatewayArmGrant),
+    Accepted(PhysicalTxAccepted),
+    Terminal(PhysicalTxTerminalResult),
+    Disarmed(GatewayDisarmed),
+    Rejected(GatewayTxRejected),
 }
 
 impl GatewayTxSession {
@@ -86,26 +112,105 @@ impl GatewayTxSession {
     }
 
     pub fn move_to(
-        &self,
+        &mut self,
         request_id: GatewayRequestId,
         command: TargetCommand,
     ) -> Result<GatewayPacket, GatewayTxControlError> {
         let GatewayTxSessionState::Armed(grant) = self.state else {
+            if matches!(self.state, GatewayTxSessionState::MovePending { .. }) {
+                return Err(GatewayTxControlError::MoveAlreadyPending);
+            }
             return Err(GatewayTxControlError::NotArmed);
         };
-        move_to_request(request_id, grant.grant_id(), command)
+        let packet = move_to_request(request_id, grant.grant_id(), command)?;
+        self.state = GatewayTxSessionState::MovePending { grant, request_id };
+        Ok(packet)
     }
 
     pub fn begin_disarm(
         &mut self,
         request_id: GatewayRequestId,
     ) -> Result<GatewayPacket, GatewayTxControlError> {
-        let GatewayTxSessionState::Armed(grant) = self.state else {
-            return Err(GatewayTxControlError::NotArmed);
+        let grant = match self.state {
+            GatewayTxSessionState::Armed(grant) | GatewayTxSessionState::CommandConsumed(grant) => {
+                grant
+            }
+            _ => return Err(GatewayTxControlError::NotArmed),
         };
         let packet = disarm_request(request_id, grant.grant_id())?;
-        self.state = GatewayTxSessionState::DisarmPending;
+        self.state = GatewayTxSessionState::DisarmPending(request_id);
         Ok(packet)
+    }
+
+    /// Routes exactly one correlated gateway result according to this session's state.
+    pub fn accept_result(
+        &mut self,
+        packet: &GatewayPacket,
+        received_at: HostReceiptTimeUs,
+    ) -> Result<GatewayTxResponse, GatewayTxControlError> {
+        match self.state {
+            GatewayTxSessionState::ArmPending(request_id) => {
+                let grant =
+                    decode_arm_grant(packet, request_id, self.adapter, self.channel, received_at)?;
+                self.state = GatewayTxSessionState::Armed(grant);
+                Ok(GatewayTxResponse::Armed(grant))
+            }
+            GatewayTxSessionState::MovePending { grant, request_id } => {
+                if result_tag(packet)? == REJECTED {
+                    let rejection = decode_tx_rejected(
+                        packet,
+                        request_id,
+                        self.adapter,
+                        self.channel,
+                        received_at,
+                    )?;
+                    self.state = GatewayTxSessionState::CommandConsumed(grant);
+                    return Ok(GatewayTxResponse::Rejected(rejection));
+                }
+                let accepted = decode_tx_accepted(
+                    packet,
+                    request_id,
+                    self.adapter,
+                    self.channel,
+                    received_at,
+                )?;
+                self.state = GatewayTxSessionState::MoveAccepted {
+                    grant,
+                    request_id,
+                    tx_id: accepted.tx_id(),
+                };
+                Ok(GatewayTxResponse::Accepted(accepted))
+            }
+            GatewayTxSessionState::MoveAccepted {
+                grant,
+                request_id,
+                tx_id,
+            } => {
+                let terminal = decode_tx_terminal(
+                    packet,
+                    request_id,
+                    self.adapter,
+                    self.channel,
+                    received_at,
+                )?;
+                if terminal.tx_id() != tx_id {
+                    return Err(GatewayTxControlError::TxIdMismatch);
+                }
+                self.state = GatewayTxSessionState::CommandConsumed(grant);
+                Ok(GatewayTxResponse::Terminal(terminal))
+            }
+            GatewayTxSessionState::DisarmPending(request_id) => {
+                let disarmed =
+                    decode_disarmed(packet, request_id, self.adapter, self.channel, received_at)?;
+                self.state = GatewayTxSessionState::Disarmed;
+                Ok(GatewayTxResponse::Disarmed(disarmed))
+            }
+            GatewayTxSessionState::Disarmed
+            | GatewayTxSessionState::Armed(_)
+            | GatewayTxSessionState::CommandConsumed(_) => {
+                Err(GatewayTxControlError::UnexpectedResultForState)
+            }
+        }
     }
 }
 
@@ -129,6 +234,50 @@ impl GatewayArmGrant {
     #[must_use]
     pub const fn expires_at(self) -> PhysicalTimeUs {
         self.expires_at
+    }
+}
+
+/// Acknowledgement that the gateway invalidated the active transmit grant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GatewayDisarmed {
+    metadata: PhysicalEventMetadata,
+}
+
+impl GatewayDisarmed {
+    #[must_use]
+    pub const fn metadata(self) -> PhysicalEventMetadata {
+        self.metadata
+    }
+}
+
+/// Why the gateway validly refused one correlated H2 operation before CAN enqueue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GatewayTxRejectionReason {
+    NotArmed,
+    GrantMismatch,
+    Expired,
+    CommandAlreadyConsumed,
+    InvalidRequest,
+    ControllerQueueUnavailable,
+    ControllerFault,
+}
+
+/// Gateway-originated evidence that a command was refused before controller acceptance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GatewayTxRejected {
+    metadata: PhysicalEventMetadata,
+    reason: GatewayTxRejectionReason,
+}
+
+impl GatewayTxRejected {
+    #[must_use]
+    pub const fn metadata(self) -> PhysicalEventMetadata {
+        self.metadata
+    }
+
+    #[must_use]
+    pub const fn reason(self) -> GatewayTxRejectionReason {
+        self.reason
     }
 }
 
@@ -254,6 +403,57 @@ pub fn decode_tx_terminal(
         _ => return Err(GatewayTxControlError::InvalidTerminalOutcome),
     };
     Ok(PhysicalTxTerminalResult::new(metadata, tx_id, outcome))
+}
+
+/// Decodes the acknowledgement that an explicit disarm invalidated the grant.
+pub fn decode_disarmed(
+    packet: &GatewayPacket,
+    expected_request_id: GatewayRequestId,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    received_at: HostReceiptTimeUs,
+) -> Result<GatewayDisarmed, GatewayTxControlError> {
+    let (metadata, body) =
+        decode_result_prefix(packet, expected_request_id, adapter, channel, received_at)?;
+    if body != [DISARMED] {
+        return Err(GatewayTxControlError::InvalidPayloadLength);
+    }
+    Ok(GatewayDisarmed { metadata })
+}
+
+/// Decodes one explicit refusal before controller acceptance.
+pub fn decode_tx_rejected(
+    packet: &GatewayPacket,
+    expected_request_id: GatewayRequestId,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    received_at: HostReceiptTimeUs,
+) -> Result<GatewayTxRejected, GatewayTxControlError> {
+    let (metadata, body) =
+        decode_result_prefix(packet, expected_request_id, adapter, channel, received_at)?;
+    if body.len() != 2 || body[0] != REJECTED {
+        return Err(GatewayTxControlError::InvalidPayloadLength);
+    }
+    let reason = match body[1] {
+        1 => GatewayTxRejectionReason::NotArmed,
+        2 => GatewayTxRejectionReason::GrantMismatch,
+        3 => GatewayTxRejectionReason::Expired,
+        4 => GatewayTxRejectionReason::CommandAlreadyConsumed,
+        5 => GatewayTxRejectionReason::InvalidRequest,
+        6 => GatewayTxRejectionReason::ControllerQueueUnavailable,
+        7 => GatewayTxRejectionReason::ControllerFault,
+        _ => return Err(GatewayTxControlError::InvalidRejectionReason),
+    };
+    Ok(GatewayTxRejected { metadata, reason })
+}
+
+fn result_tag(packet: &GatewayPacket) -> Result<u8, GatewayTxControlError> {
+    if packet.packet_type() != GatewayPacketType::TxResult
+        || packet.payload().len() <= METADATA_BYTES
+    {
+        return Err(GatewayTxControlError::UnexpectedResponse);
+    }
+    Ok(packet.payload()[METADATA_BYTES])
 }
 
 fn decode_result_prefix(

@@ -157,7 +157,7 @@ h1_gateway_payload_result_t h1_gateway_payload_build_arm_grant(
     if (!h1_grant_is_nonzero(grant_id) || expires_at_us <= metadata->device_time_us) {
         return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
     }
-    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_CONTROL_ARM;
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_RESULT_ARM_GRANT;
     memcpy(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 1U], grant_id, 16U);
     h1_write_u64_le(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 17U], expires_at_us);
     return H1_GATEWAY_PAYLOAD_OK;
@@ -175,7 +175,7 @@ h1_gateway_payload_result_t h1_gateway_payload_build_tx_accepted(
     if (result != H1_GATEWAY_PAYLOAD_OK) {
         return result;
     }
-    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_CONTROL_MOVE_TO;
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_RESULT_ACCEPTED;
     h1_write_u64_le(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 1U], tx_id);
     return H1_GATEWAY_PAYLOAD_OK;
 }
@@ -196,9 +196,45 @@ h1_gateway_payload_result_t h1_gateway_payload_build_tx_terminal(
     if (outcome > H1_GATEWAY_TX_TERMINAL_UNKNOWN) {
         return H1_GATEWAY_PAYLOAD_INVALID_FRAME;
     }
-    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_CONTROL_DISARM;
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_RESULT_TERMINAL;
     h1_write_u64_le(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 1U], tx_id);
     out_packet->payload[H1_GATEWAY_METADATA_BYTES + 9U] = (uint8_t)outcome;
+    return H1_GATEWAY_PAYLOAD_OK;
+}
+
+h1_gateway_payload_result_t h1_gateway_payload_build_disarmed(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_packet_t *out_packet
+) {
+    h1_gateway_payload_result_t result = h1_begin_tx_result(
+        request_id, metadata, out_packet, 1U
+    );
+    if (result != H1_GATEWAY_PAYLOAD_OK) {
+        return result;
+    }
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_RESULT_DISARMED;
+    return H1_GATEWAY_PAYLOAD_OK;
+}
+
+h1_gateway_payload_result_t h1_gateway_payload_build_tx_rejected(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_tx_rejection_reason_t reason,
+    h1_gateway_packet_t *out_packet
+) {
+    h1_gateway_payload_result_t result = h1_begin_tx_result(
+        request_id, metadata, out_packet, 2U
+    );
+    if (result != H1_GATEWAY_PAYLOAD_OK) {
+        return result;
+    }
+    if (reason < H1_GATEWAY_TX_REJECTION_NOT_ARMED ||
+        reason > H1_GATEWAY_TX_REJECTION_CONTROLLER_FAULT) {
+        return H1_GATEWAY_PAYLOAD_INVALID_FRAME;
+    }
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_RESULT_REJECTED;
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES + 1U] = (uint8_t)reason;
     return H1_GATEWAY_PAYLOAD_OK;
 }
 

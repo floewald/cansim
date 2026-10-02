@@ -46,6 +46,14 @@ gateway-assigned TX ID, rejected with a typed reason, or terminal result with
 that TX ID and a typed controller outcome. A terminal success does not prove
 that the motor ECU acted; later observed status is the separate causal evidence.
 
+The response tag is `1` grant (`grant[16]`, expiry `u64`), `2` controller
+accepted (`tx_id u64`), `3` terminal (`tx_id u64`, outcome byte), `4` disarmed
+(no body), or `5` rejected (one typed reason byte). Rejection reasons are
+not-armed, grant mismatch, expiry, command already consumed, invalid request,
+controller queue unavailable, or controller fault. A rejection is a valid,
+timestamped gateway fact—not an absent response or a fabricated controller
+outcome.
+
 **Current checkpoint:** the Rust host codec and portable C core both validate
 the restricted request grammar. The portable C core can also build the
 correlated arm-grant, controller-accepted, and terminal-result payloads and

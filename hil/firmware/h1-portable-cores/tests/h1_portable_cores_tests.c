@@ -329,27 +329,45 @@ static void test_gateway_h2_result_packets_keep_grant_and_controller_facts_disti
            H1_GATEWAY_PAYLOAD_OK);
     assert(packet.type == H1_GATEWAY_PACKET_TX_RESULT && packet.request_id == 4U);
     assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 25U);
-    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_CONTROL_ARM);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_ARM_GRANT);
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 7U);
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 17U] == 99U);
 
     assert(h1_gateway_payload_build_tx_accepted(8U, &metadata, 99U, &packet) ==
            H1_GATEWAY_PAYLOAD_OK);
     assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 9U);
-    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_CONTROL_MOVE_TO);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_ACCEPTED);
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 99U);
     assert(h1_gateway_payload_build_tx_terminal(
                8U, &metadata, 99U, H1_GATEWAY_TX_TERMINAL_SUCCESS, &packet
            ) == H1_GATEWAY_PAYLOAD_OK);
     assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 10U);
-    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_CONTROL_DISARM);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_TERMINAL);
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 99U);
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 9U] == H1_GATEWAY_TX_TERMINAL_SUCCESS);
+
+    assert(h1_gateway_payload_build_disarmed(9U, &metadata, &packet) ==
+           H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 1U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_DISARMED);
+    assert(h1_gateway_payload_build_tx_rejected(
+               10U,
+               &metadata,
+               H1_GATEWAY_TX_REJECTION_CONTROLLER_QUEUE_UNAVAILABLE,
+               &packet
+           ) == H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 2U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_REJECTED);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] ==
+           H1_GATEWAY_TX_REJECTION_CONTROLLER_QUEUE_UNAVAILABLE);
 
     assert(h1_gateway_payload_build_arm_grant(4U, &metadata, grant_id, 14U, &packet) ==
            H1_GATEWAY_PAYLOAD_INVALID_REQUEST);
     assert(h1_gateway_payload_build_tx_terminal(
                8U, &metadata, 99U, (h1_gateway_tx_terminal_outcome_t)6, &packet
+           ) == H1_GATEWAY_PAYLOAD_INVALID_FRAME);
+    assert(h1_gateway_payload_build_tx_rejected(
+               8U, &metadata, (h1_gateway_tx_rejection_reason_t)8, &packet
            ) == H1_GATEWAY_PAYLOAD_INVALID_FRAME);
 }
 

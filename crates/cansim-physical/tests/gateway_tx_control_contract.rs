@@ -2,8 +2,9 @@ use cansim_core::AdapterId;
 use cansim_motor_target_v1::TargetCommand;
 use cansim_physical::{
     BenchGrantId, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
-    GatewayTxControlError, GatewayTxSession, HostReceiptTimeUs, PhysicalChannelId, arm_request,
-    decode_arm_grant, decode_tx_accepted, decode_tx_terminal, disarm_request, move_to_request,
+    GatewayTxControlError, GatewayTxRejectionReason, GatewayTxResponse, GatewayTxSession,
+    HostReceiptTimeUs, PhysicalChannelId, arm_request, decode_arm_grant, decode_tx_accepted,
+    decode_tx_terminal, disarm_request, move_to_request,
 };
 
 const GRANT: BenchGrantId = BenchGrantId::from_bytes([7; 16]);
@@ -143,4 +144,119 @@ fn host_lifecycle_cannot_build_move_to_before_a_correlated_arm_grant() {
         session.begin_arm(GatewayRequestId::new(2)),
         Err(GatewayTxControlError::ArmAlreadyPending)
     );
+}
+
+#[test]
+fn host_lifecycle_retains_every_h2_result_in_order_until_disarm_acknowledges() {
+    let mut session = GatewayTxSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+    let arm_request_id = GatewayRequestId::new(1);
+    session.begin_arm(arm_request_id).unwrap();
+    let grant = result_packet(
+        arm_request_id,
+        [
+            vec![1],
+            GRANT.bytes().to_vec(),
+            99_u64.to_le_bytes().to_vec(),
+        ]
+        .concat(),
+    );
+    assert!(matches!(
+        session
+            .accept_result(&grant, HostReceiptTimeUs::new(50))
+            .unwrap(),
+        GatewayTxResponse::Armed(_)
+    ));
+
+    let move_request_id = GatewayRequestId::new(2);
+    session
+        .move_to(move_request_id, TargetCommand::move_to(725).unwrap())
+        .unwrap();
+    let accepted = result_packet(
+        move_request_id,
+        [vec![2], 99_u64.to_le_bytes().to_vec()].concat(),
+    );
+    assert!(matches!(
+        session
+            .accept_result(&accepted, HostReceiptTimeUs::new(51))
+            .unwrap(),
+        GatewayTxResponse::Accepted(_)
+    ));
+    let terminal = result_packet(
+        move_request_id,
+        [vec![3], 99_u64.to_le_bytes().to_vec(), vec![0]].concat(),
+    );
+    assert!(matches!(
+        session
+            .accept_result(&terminal, HostReceiptTimeUs::new(52))
+            .unwrap(),
+        GatewayTxResponse::Terminal(_)
+    ));
+
+    let disarm_request_id = GatewayRequestId::new(3);
+    session.begin_disarm(disarm_request_id).unwrap();
+    let disarmed = result_packet(disarm_request_id, vec![4]);
+    assert!(matches!(
+        session
+            .accept_result(&disarmed, HostReceiptTimeUs::new(53))
+            .unwrap(),
+        GatewayTxResponse::Disarmed(_)
+    ));
+}
+
+#[test]
+fn explicit_gateway_rejection_consumes_the_one_command_but_keeps_disarm_available() {
+    let mut session = GatewayTxSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+    session.begin_arm(GatewayRequestId::new(1)).unwrap();
+    let grant = result_packet(
+        GatewayRequestId::new(1),
+        [
+            vec![1],
+            GRANT.bytes().to_vec(),
+            99_u64.to_le_bytes().to_vec(),
+        ]
+        .concat(),
+    );
+    session
+        .accept_result(&grant, HostReceiptTimeUs::new(50))
+        .unwrap();
+    session
+        .move_to(
+            GatewayRequestId::new(2),
+            TargetCommand::move_to(725).unwrap(),
+        )
+        .unwrap();
+    let rejected = result_packet(GatewayRequestId::new(2), vec![5, 6]);
+    assert!(matches!(
+        session
+            .accept_result(&rejected, HostReceiptTimeUs::new(51))
+            .unwrap(),
+        GatewayTxResponse::Rejected(rejection)
+            if rejection.reason() == GatewayTxRejectionReason::ControllerQueueUnavailable
+    ));
+    assert_eq!(
+        session.move_to(
+            GatewayRequestId::new(3),
+            TargetCommand::move_to(725).unwrap()
+        ),
+        Err(GatewayTxControlError::NotArmed)
+    );
+    assert!(session.begin_disarm(GatewayRequestId::new(4)).is_ok());
+}
+
+fn result_packet(request_id: GatewayRequestId, body: Vec<u8>) -> GatewayPacket {
+    let mut payload = Vec::new();
+    payload.extend_from_slice(&11_u64.to_le_bytes());
+    payload.extend_from_slice(&12_u64.to_le_bytes());
+    payload.extend_from_slice(&13_u64.to_le_bytes());
+    payload.extend_from_slice(&14_u64.to_le_bytes());
+    payload.push(0);
+    payload.extend_from_slice(&body);
+    GatewayPacket::new(
+        GatewayProtocolVersion::V1,
+        GatewayPacketType::TxResult,
+        0,
+        request_id,
+        payload,
+    )
+    .unwrap()
 }
