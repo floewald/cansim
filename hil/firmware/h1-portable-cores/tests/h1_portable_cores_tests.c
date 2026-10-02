@@ -300,6 +300,45 @@ static void test_gateway_parses_only_h2_fixture_tx_controls(void) {
            H1_GATEWAY_PAYLOAD_INVALID_REQUEST);
 }
 
+static void test_gateway_h2_result_packets_keep_grant_and_controller_facts_distinct(void) {
+    const h1_gateway_event_metadata_t metadata = {
+        .boot_id = 11U,
+        .configuration_epoch = 12U,
+        .stream_sequence = 13U,
+        .device_time_us = 14U,
+        .timestamp_provenance = H1_GATEWAY_TIMESTAMP_SOFTWARE_RECEIVE,
+    };
+    const uint8_t grant_id[16] = {7U};
+    h1_gateway_packet_t packet;
+
+    assert(h1_gateway_payload_build_arm_grant(4U, &metadata, grant_id, 99U, &packet) ==
+           H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.type == H1_GATEWAY_PACKET_TX_RESULT && packet.request_id == 4U);
+    assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 25U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_CONTROL_ARM);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 7U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 17U] == 99U);
+
+    assert(h1_gateway_payload_build_tx_accepted(8U, &metadata, 99U, &packet) ==
+           H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 9U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_CONTROL_MOVE_TO);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 99U);
+    assert(h1_gateway_payload_build_tx_terminal(
+               8U, &metadata, 99U, H1_GATEWAY_TX_TERMINAL_SUCCESS, &packet
+           ) == H1_GATEWAY_PAYLOAD_OK);
+    assert(packet.payload_length == H1_GATEWAY_METADATA_BYTES + 10U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_CONTROL_DISARM);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 99U);
+    assert(packet.payload[H1_GATEWAY_METADATA_BYTES + 9U] == H1_GATEWAY_TX_TERMINAL_SUCCESS);
+
+    assert(h1_gateway_payload_build_arm_grant(4U, &metadata, grant_id, 14U, &packet) ==
+           H1_GATEWAY_PAYLOAD_INVALID_REQUEST);
+    assert(h1_gateway_payload_build_tx_terminal(
+               8U, &metadata, 99U, (h1_gateway_tx_terminal_outcome_t)6, &packet
+           ) == H1_GATEWAY_PAYLOAD_INVALID_FRAME);
+}
+
 static void test_gateway_h2_grant_admits_one_target_only_before_expiry(void) {
     const uint8_t grant_id[16] = {1U};
     h1_gateway_tx_session_t session;
@@ -893,6 +932,7 @@ int main(void) {
     test_gateway_payloads_match_the_h1_4a_capability_and_observation_bodies();
     test_gateway_payloads_encode_typed_health_controller_and_loss();
     test_gateway_parses_only_h2_fixture_tx_controls();
+    test_gateway_h2_result_packets_keep_grant_and_controller_facts_distinct();
     test_gateway_h2_grant_admits_one_target_only_before_expiry();
     test_gateway_rejects_nonempty_or_zero_id_capability_requests();
     test_gateway_stream_recovers_after_fragmentation_and_bad_packet();

@@ -60,6 +60,15 @@ typedef enum {
     H1_GATEWAY_TX_CONTROL_DISARM = 3,
 } h1_gateway_tx_control_kind_t;
 
+typedef enum {
+    H1_GATEWAY_TX_TERMINAL_SUCCESS = 0,
+    H1_GATEWAY_TX_TERMINAL_ARBITRATION_LOST = 1,
+    H1_GATEWAY_TX_TERMINAL_NO_ACKNOWLEDGEMENT = 2,
+    H1_GATEWAY_TX_TERMINAL_BUS_OFF = 3,
+    H1_GATEWAY_TX_TERMINAL_CONTROLLER_ERROR = 4,
+    H1_GATEWAY_TX_TERMINAL_UNKNOWN = 5,
+} h1_gateway_tx_terminal_outcome_t;
+
 /* Parsed H2 tracer command. It deliberately has no CAN identifier/DLC/raw bytes. */
 typedef struct {
     h1_gateway_tx_control_kind_t kind;
@@ -71,6 +80,30 @@ typedef struct {
 h1_gateway_payload_result_t h1_gateway_payload_parse_tx_control(
     const h1_gateway_packet_t *packet,
     h1_gateway_tx_control_t *out_control
+);
+
+/* H2 correlated result builders; neither reports ECU action. */
+h1_gateway_payload_result_t h1_gateway_payload_build_arm_grant(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    const uint8_t grant_id[16],
+    uint64_t expires_at_us,
+    h1_gateway_packet_t *out_packet
+);
+
+h1_gateway_payload_result_t h1_gateway_payload_build_tx_accepted(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    uint64_t tx_id,
+    h1_gateway_packet_t *out_packet
+);
+
+h1_gateway_payload_result_t h1_gateway_payload_build_tx_terminal(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    uint64_t tx_id,
+    h1_gateway_tx_terminal_outcome_t outcome,
+    h1_gateway_packet_t *out_packet
 );
 
 /* Returns true only for the exact empty, nonzero-ID H1.4a discovery request. */

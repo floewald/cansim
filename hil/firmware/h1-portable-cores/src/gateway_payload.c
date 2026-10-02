@@ -35,6 +35,39 @@ static void h1_write_metadata(uint8_t *out, const h1_gateway_event_metadata_t *m
     out[32] = (uint8_t)metadata->timestamp_provenance;
 }
 
+static bool h1_grant_is_nonzero(const uint8_t grant_id[16]) {
+    uint8_t index;
+    if (grant_id == NULL) {
+        return false;
+    }
+    for (index = 0U; index < 16U; ++index) {
+        if (grant_id[index] != 0U) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static h1_gateway_payload_result_t h1_begin_tx_result(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    h1_gateway_packet_t *out_packet,
+    uint16_t body_length
+) {
+    if (request_id == 0U || out_packet == NULL) {
+        return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+    }
+    if (!h1_metadata_is_valid(metadata)) {
+        return H1_GATEWAY_PAYLOAD_INVALID_METADATA;
+    }
+    memset(out_packet, 0, sizeof(*out_packet));
+    out_packet->type = H1_GATEWAY_PACKET_TX_RESULT;
+    out_packet->request_id = request_id;
+    out_packet->payload_length = H1_GATEWAY_METADATA_BYTES + body_length;
+    h1_write_metadata(out_packet->payload, metadata);
+    return H1_GATEWAY_PAYLOAD_OK;
+}
+
 static h1_gateway_payload_result_t h1_begin_event(
     const h1_gateway_event_metadata_t *metadata,
     h1_gateway_packet_t *out_packet,
@@ -105,6 +138,67 @@ h1_gateway_payload_result_t h1_gateway_payload_parse_tx_control(
         return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
     }
     out_control->target_ticks = target;
+    return H1_GATEWAY_PAYLOAD_OK;
+}
+
+h1_gateway_payload_result_t h1_gateway_payload_build_arm_grant(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    const uint8_t grant_id[16],
+    uint64_t expires_at_us,
+    h1_gateway_packet_t *out_packet
+) {
+    h1_gateway_payload_result_t result = h1_begin_tx_result(
+        request_id, metadata, out_packet, 25U
+    );
+    if (result != H1_GATEWAY_PAYLOAD_OK) {
+        return result;
+    }
+    if (!h1_grant_is_nonzero(grant_id) || expires_at_us <= metadata->device_time_us) {
+        return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+    }
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_CONTROL_ARM;
+    memcpy(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 1U], grant_id, 16U);
+    h1_write_u64_le(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 17U], expires_at_us);
+    return H1_GATEWAY_PAYLOAD_OK;
+}
+
+h1_gateway_payload_result_t h1_gateway_payload_build_tx_accepted(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    uint64_t tx_id,
+    h1_gateway_packet_t *out_packet
+) {
+    h1_gateway_payload_result_t result = h1_begin_tx_result(
+        request_id, metadata, out_packet, 9U
+    );
+    if (result != H1_GATEWAY_PAYLOAD_OK) {
+        return result;
+    }
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_CONTROL_MOVE_TO;
+    h1_write_u64_le(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 1U], tx_id);
+    return H1_GATEWAY_PAYLOAD_OK;
+}
+
+h1_gateway_payload_result_t h1_gateway_payload_build_tx_terminal(
+    uint32_t request_id,
+    const h1_gateway_event_metadata_t *metadata,
+    uint64_t tx_id,
+    h1_gateway_tx_terminal_outcome_t outcome,
+    h1_gateway_packet_t *out_packet
+) {
+    h1_gateway_payload_result_t result = h1_begin_tx_result(
+        request_id, metadata, out_packet, 10U
+    );
+    if (result != H1_GATEWAY_PAYLOAD_OK) {
+        return result;
+    }
+    if (outcome > H1_GATEWAY_TX_TERMINAL_UNKNOWN) {
+        return H1_GATEWAY_PAYLOAD_INVALID_FRAME;
+    }
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES] = H1_GATEWAY_TX_CONTROL_DISARM;
+    h1_write_u64_le(&out_packet->payload[H1_GATEWAY_METADATA_BYTES + 1U], tx_id);
+    out_packet->payload[H1_GATEWAY_METADATA_BYTES + 9U] = (uint8_t)outcome;
     return H1_GATEWAY_PAYLOAD_OK;
 }
 

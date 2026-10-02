@@ -15,6 +15,12 @@ controller, GPIO, flash, or CAN-transmit code.
   disarmed; a valid `TxRequest` is classified as rejected and cannot become a
   queue or CAN action. There is deliberately no arbitrary `arm()` API. H1.4b
   must add the verified scoped-grant and atomic controller-enqueue boundary.
+- `h1_gateway_payload` also has a host-tested **H2 vocabulary** for the fixed
+  arm / one `MoveTo` / disarm tracer and its correlated grant, controller
+  acceptance, and terminal-result packets. `h1_gateway_tx_session` grants one
+  parsed target until its exact expiry or disarm. These are portable policy and
+  evidence builders only: the receive-only runtime does not invoke them, and
+  they do not open a queue or transmit CAN.
 - `h1_gateway_packet_stream_t`: a bounded byte-at-a-time delimiter scanner for
   the primary protocol lane. It accepts fragmented or concatenated packets and
   discards a malformed/oversize fragment only until its next delimiter. It is

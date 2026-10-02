@@ -46,6 +46,13 @@ gateway-assigned TX ID, rejected with a typed reason, or terminal result with
 that TX ID and a typed controller outcome. A terminal success does not prove
 that the motor ECU acted; later observed status is the separate causal evidence.
 
+**Current checkpoint:** the Rust host codec and portable C core both validate
+the restricted request grammar. The portable C core can also build the
+correlated arm-grant, controller-accepted, and terminal-result payloads and
+can admit only one parsed target for an active short-lived grant. The existing
+receive-only firmware runtime deliberately does not call this code yet; no
+serial command, queue, ESP-IDF transmit operation, or physical TX is implied.
+
 ## Non-goals
 
 - Raw-frame editor, arbitrary IDs, cyclic sends, CAN FD/XL, LIN, vehicle use,
