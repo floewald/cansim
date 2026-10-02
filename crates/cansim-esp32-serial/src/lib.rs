@@ -328,6 +328,12 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
                         .tx_session
                         .accept_result(&packet, received_at)
                         .map_err(Esp32H2SerialError::Control)?;
+                    output.extend(
+                        self.receive_session
+                            .advance_through_correlated_result(response.metadata(), received_at)
+                            .into_iter()
+                            .map(Esp32H2GatewayInbound::Physical),
+                    );
                     output.push(Esp32H2GatewayInbound::Control(response));
                 }
                 GatewayPacketType::CapabilityRequest | GatewayPacketType::TxRequest => {
@@ -539,46 +545,64 @@ mod tests {
 
     #[test]
     fn h2_bridge_preserves_ordered_arm_move_terminal_and_disarm_evidence() {
+        let capability_request = GatewayRequestId::new(9);
+        let capabilities = capability_packet(capability_request, 13);
         let arm = result_packet(
+            14,
             GatewayRequestId::new(10),
             [vec![1], vec![7; 16], 99_u64.to_le_bytes().to_vec()].concat(),
         );
         let accepted = result_packet(
+            15,
             GatewayRequestId::new(11),
             [vec![2], 42_u64.to_le_bytes().to_vec()].concat(),
         );
         let terminal = result_packet(
+            16,
             GatewayRequestId::new(11),
             [vec![3], 42_u64.to_le_bytes().to_vec(), vec![0]].concat(),
         );
-        let disarmed = result_packet(GatewayRequestId::new(12), vec![4]);
+        let disarmed = result_packet(17, GatewayRequestId::new(12), vec![4]);
+        let observed = observed_packet(18, 0x101, &[1, 2, 3]);
+        let capability_bytes = GatewayPacketCodec::encode(&capabilities);
         let arm_bytes = GatewayPacketCodec::encode(&arm);
         let input = [
+            capability_bytes.clone(),
             arm_bytes.clone(),
             GatewayPacketCodec::encode(&accepted),
             GatewayPacketCodec::encode(&terminal),
             GatewayPacketCodec::encode(&disarmed),
+            GatewayPacketCodec::encode(&observed),
         ]
         .concat();
         let port = MemoryPort {
             read: Cursor::new(input),
             written: Vec::new(),
-            max_read: arm_bytes.len(),
+            max_read: 1,
         };
         let mut serial = Esp32H2GatewaySerial::new(port, ADAPTER, CHANNEL);
 
+        serial.begin_capabilities(capability_request).unwrap();
+        let capabilities = next_h2_inbound(&mut serial, 9);
+        assert!(matches!(
+            capabilities.as_slice(),
+            [Esp32H2GatewayInbound::Physical(
+                PhysicalGatewayEvent::Capabilities(_)
+            )]
+        ));
         serial.begin_arm(GatewayRequestId::new(10)).unwrap();
-        let armed = serial.read_once(HostReceiptTimeUs::new(10)).unwrap();
+        let armed = next_h2_inbound(&mut serial, 10);
         serial
             .move_to(
                 GatewayRequestId::new(11),
                 TargetCommand::move_to(725).unwrap(),
             )
             .unwrap();
-        let accepted = serial.read_once(HostReceiptTimeUs::new(11)).unwrap();
-        let terminal = serial.read_once(HostReceiptTimeUs::new(12)).unwrap();
+        let accepted = next_h2_inbound(&mut serial, 11);
+        let terminal = next_h2_inbound(&mut serial, 12);
         serial.begin_disarm(GatewayRequestId::new(12)).unwrap();
-        let disarmed = serial.read_once(HostReceiptTimeUs::new(13)).unwrap();
+        let disarmed = next_h2_inbound(&mut serial, 13);
+        let observed = next_h2_inbound(&mut serial, 14);
 
         assert!(matches!(
             armed.as_slice(),
@@ -602,6 +626,12 @@ mod tests {
                 _
             ))]
         ));
+        assert!(matches!(
+            observed.as_slice(),
+            [Esp32H2GatewayInbound::Physical(
+                PhysicalGatewayEvent::CanFrameObserved(_)
+            )]
+        ));
 
         let port = serial.into_inner();
         let mut written = GatewayPacketStreamDecoder::new();
@@ -616,13 +646,14 @@ mod tests {
                 .map(GatewayPacket::packet_type)
                 .collect::<Vec<_>>(),
             vec![
+                GatewayPacketType::CapabilityRequest,
                 GatewayPacketType::TxRequest,
                 GatewayPacketType::TxRequest,
                 GatewayPacketType::TxRequest
             ]
         );
         assert_eq!(
-            requests[1].payload(),
+            requests[2].payload(),
             &[
                 2, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0xd5, 0x02, 1
             ]
@@ -715,13 +746,26 @@ mod tests {
         assert_eq!(request.payload(), &[1]);
     }
 
-    fn result_packet(request_id: GatewayRequestId, body: Vec<u8>) -> GatewayPacket {
-        let mut payload = Vec::new();
-        payload.extend_from_slice(&11_u64.to_le_bytes());
-        payload.extend_from_slice(&12_u64.to_le_bytes());
-        payload.extend_from_slice(&13_u64.to_le_bytes());
-        payload.extend_from_slice(&14_u64.to_le_bytes());
-        payload.push(0);
+    fn capability_packet(request_id: GatewayRequestId, stream_sequence: u64) -> GatewayPacket {
+        let mut payload = metadata_payload(stream_sequence);
+        payload.extend_from_slice(&500_000_u32.to_le_bytes());
+        payload.push(1);
+        GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::Capabilities,
+            0,
+            request_id,
+            payload,
+        )
+        .unwrap()
+    }
+
+    fn result_packet(
+        stream_sequence: u64,
+        request_id: GatewayRequestId,
+        body: Vec<u8>,
+    ) -> GatewayPacket {
+        let mut payload = metadata_payload(stream_sequence);
         payload.extend_from_slice(&body);
         GatewayPacket::new(
             GatewayProtocolVersion::V1,
@@ -731,5 +775,46 @@ mod tests {
             payload,
         )
         .unwrap()
+    }
+
+    fn metadata_payload(stream_sequence: u64) -> Vec<u8> {
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&11_u64.to_le_bytes());
+        payload.extend_from_slice(&12_u64.to_le_bytes());
+        payload.extend_from_slice(&stream_sequence.to_le_bytes());
+        payload.extend_from_slice(&14_u64.to_le_bytes());
+        payload.push(0);
+        payload
+    }
+
+    fn observed_packet(stream_sequence: u64, identifier: u16, data: &[u8]) -> GatewayPacket {
+        let mut payload = metadata_payload(stream_sequence);
+        payload.extend_from_slice(&[1, 0]);
+        payload.extend_from_slice(&identifier.to_le_bytes());
+        payload.push(u8::try_from(data.len()).unwrap());
+        payload.extend_from_slice(data);
+        GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::GatewayEvent,
+            0,
+            GatewayRequestId::new(0),
+            payload,
+        )
+        .unwrap()
+    }
+
+    fn next_h2_inbound(
+        serial: &mut Esp32H2GatewaySerial<MemoryPort>,
+        received_at: u64,
+    ) -> Vec<Esp32H2GatewayInbound> {
+        for _ in 0..512 {
+            let inbound = serial
+                .read_once(HostReceiptTimeUs::new(received_at))
+                .unwrap();
+            if !inbound.is_empty() {
+                return inbound;
+            }
+        }
+        panic!("test input did not produce a complete H2 packet");
     }
 }

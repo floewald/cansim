@@ -101,3 +101,36 @@ details.
 prove the generated runtime/build configuration owns that console exclusively;
 absence of application print calls is necessary but not sufficient. Test
 recovery and loss semantics at each transport lifecycle boundary.
+
+## 2026-10: A split host protocol must preserve one gateway sequence horizon
+
+**Context.** The H2 gateway emits capabilities, passive CAN observations, and
+correlated Arm/target/terminal/Disarm replies from one monotonic event stream.
+The desktop bridge routed passive facts through a receive session and H2
+replies through a separate control session.
+
+**Failure mode.** After a valid target was accepted and completed, the next
+passive fact appeared to skip the two lifecycle replies. The UI honestly
+rendered `HostDataLoss(GatewaySequenceGap, Exact(2))`, but the gap was created
+by host bookkeeping, not by a lost CAN frame. A second UI projection mix-up
+also labelled expected H2 acceptance/terminal facts as “Unexpected TX
+evidence”.
+
+**Correction.** Validated H2 result metadata now advances the same
+receive-side sequence horizon before the control response is delivered. The
+H2 and receive-only report projections use their respective fact mapping. The
+regressions prove both that result positions do not fabricate a later gap and
+that H2 labels acceptance as controller evidence, while receive-only retains
+its anomaly label.
+
+**Reusable rule.** When one device sequence spans several host handlers, make
+exactly one component own the sequence horizon and advance it through every
+validated packet category. Preserve a visible loss/fault for a real gap; never
+silence it merely because a UI path was involved. Convert an observed physical
+surprise into the smallest deterministic regression before repeating the bench
+run when the boundary can be simulated.
+
+**Limits of this evidence.** The tests prove packet/order bookkeeping and UI
+projection, not that the ESP32 or CAN bus dropped nothing during a specific
+physical run. H3 retains opt-in overload/reset experiments and durable run
+diagnostics for that evidence.

@@ -102,6 +102,27 @@ impl GatewayReceiveSession {
         }
     }
 
+    /// Advances the shared gateway sequence through a validated H2 result.
+    ///
+    /// Capability reports, passive gateway events, and correlated H2 results
+    /// use one monotonically increasing gateway stream. H2 result decoding is
+    /// deliberately owned by [`GatewayTxSession`](crate::GatewayTxSession),
+    /// but the receive session still owns the stream horizon. Call this only
+    /// after that control session has validated the result's request, scope,
+    /// and payload. It emits only any preceding host-loss or protocol-fault
+    /// evidence; the lifecycle result itself remains a control fact.
+    #[must_use]
+    pub fn advance_through_correlated_result(
+        &mut self,
+        metadata: PhysicalEventMetadata,
+        received_at: HostReceiptTimeUs,
+    ) -> Vec<PhysicalGatewayEvent> {
+        if self.last_scope != Some(metadata.scope()) || !self.sequence_advances(metadata) {
+            return vec![self.host_protocol_fault(received_at)];
+        }
+        self.sequence_loss_before(metadata, received_at)
+    }
+
     fn accept_capabilities(
         &mut self,
         packet: &GatewayPacket,
@@ -667,6 +688,41 @@ mod tests {
             ] if loss.reason() == HostDataLossReason::GatewaySequenceGap
                 && loss.quantity() == PhysicalDataLossQuantity::Exact(2)
                 && loss.metadata().last_known_scope().is_some()
+        ));
+    }
+
+    #[test]
+    fn correlated_h2_result_advances_the_shared_sequence_before_later_observation() {
+        let mut session = GatewayReceiveSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let request = GatewayRequestId::new(9);
+        session.begin_capabilities(request).unwrap();
+        let _ = session.ingest(
+            &capability_report_packet(request, 10),
+            HostReceiptTimeUs::new(100),
+        );
+
+        let metadata = decode_capability_report(
+            &capability_report_packet(request, 11),
+            request,
+            AdapterId::new(7),
+            PhysicalChannelId::new(0),
+            HostReceiptTimeUs::new(101),
+        )
+        .unwrap()
+        .metadata();
+        assert!(
+            session
+                .advance_through_correlated_result(metadata, HostReceiptTimeUs::new(101))
+                .is_empty()
+        );
+
+        let received = session.ingest(
+            &observed_packet(12, 0x101, &[1]),
+            HostReceiptTimeUs::new(102),
+        );
+        assert!(matches!(
+            received.as_slice(),
+            [PhysicalGatewayEvent::CanFrameObserved(_)]
         ));
     }
 

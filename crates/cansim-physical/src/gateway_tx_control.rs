@@ -76,6 +76,25 @@ pub enum GatewayTxResponse {
     Rejected(GatewayTxRejected),
 }
 
+impl GatewayTxResponse {
+    /// Returns the gateway stream metadata carried by this correlated result.
+    ///
+    /// H2 result packets share the same gateway event-stream sequence as
+    /// capability reports and passive CAN observations. A serial adapter must
+    /// advance its receive-side sequence tracker through this metadata even
+    /// though the result is delivered to a separate control lifecycle.
+    #[must_use]
+    pub const fn metadata(self) -> PhysicalEventMetadata {
+        match self {
+            Self::Armed(grant) => grant.metadata(),
+            Self::Accepted(accepted) => accepted.metadata(),
+            Self::Terminal(terminal) => terminal.metadata(),
+            Self::Disarmed(disarmed) => disarmed.metadata(),
+            Self::Rejected(rejected) => rejected.metadata(),
+        }
+    }
+}
+
 impl GatewayTxSession {
     #[must_use]
     pub const fn new(adapter: AdapterId, channel: PhysicalChannelId) -> Self {

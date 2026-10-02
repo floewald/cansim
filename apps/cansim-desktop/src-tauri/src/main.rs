@@ -1100,7 +1100,7 @@ fn desktop_live_gateway_report(
         facts: page
             .facts()
             .iter()
-            .map(|fact| desktop_live_h2_gateway_fact(fact.append_sequence().value(), fact.event()))
+            .map(|fact| desktop_live_gateway_fact(fact.append_sequence().value(), fact.event()))
             .collect(),
         samples: inspection
             .samples()
@@ -1133,7 +1133,7 @@ fn desktop_live_h2_gateway_report(
         facts: page
             .facts()
             .iter()
-            .map(|fact| desktop_live_gateway_fact(fact.append_sequence().value(), fact.event()))
+            .map(|fact| desktop_live_h2_gateway_fact(fact.append_sequence().value(), fact.event()))
             .collect(),
         samples: inspection
             .samples()
@@ -1338,6 +1338,11 @@ fn development_recording_fixture_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cansim_core::CanTxId;
+    use cansim_physical::{
+        DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayStreamSequence,
+        PhysicalConfigEpoch, PhysicalEventMetadata, PhysicalTimeUs, PhysicalTxAccepted,
+    };
 
     #[test]
     fn live_gateway_dto_is_explicitly_receive_only_and_not_a_fake_fixture() {
@@ -1418,6 +1423,22 @@ mod tests {
             &session,
             H2_CAPABILITY_RETRY_INTERVAL
         ));
+    }
+
+    #[test]
+    fn receive_only_and_h2_reports_do_not_swap_tx_evidence_meaning() {
+        let accepted = PhysicalGatewayEvent::TxAccepted(PhysicalTxAccepted::new(
+            physical_metadata(7),
+            CanTxId::new(3),
+        ));
+
+        assert_eq!(
+            desktop_live_gateway_fact(1, &accepted).kind,
+            "Unexpected TX evidence"
+        );
+        let h2 = desktop_live_h2_gateway_fact(1, &accepted);
+        assert_eq!(h2.kind, "Controller target accepted");
+        assert_eq!(h2.detail, "controller TX #3 accepted");
     }
 
     #[test]
@@ -1552,6 +1573,21 @@ mod tests {
         assert_eq!(dto.facts[2].kind, "Gateway data loss");
         assert_eq!(dto.samples[1].raw_sequence, "4");
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    fn physical_metadata(sequence: u64) -> PhysicalEventMetadata {
+        PhysicalEventMetadata::new(
+            AdapterId::new(9),
+            PhysicalChannelId::new(2),
+            GatewayBootId::new(4),
+            PhysicalConfigEpoch::new(1),
+            GatewayStreamSequence::new(sequence),
+            DeviceTimestamp::new(
+                PhysicalTimeUs::new(sequence * 10),
+                DeviceTimestampProvenance::SoftwareReceive,
+            ),
+            HostReceiptTimeUs::new(sequence * 100),
+        )
     }
 
     fn unique_recording_directory() -> PathBuf {
