@@ -63,8 +63,9 @@ controller accepted → terminal → Disarm flow with a host callback; the defau
 runtime still rejects every `TxRequest`. A separate, explicit-port Rust serial
 bridge now drives the same host state machine and retains ordered arm, accepted,
 terminal, rejection, and disarm responses without offering arbitrary frames.
-It is not opened by the CLI or desktop yet. A separately built `h2-tx` ESP-IDF
-gateway profile now enables only that same H2 state machine, exact `0x100` /
+It is not opened by the CLI; the desktop can open it only through the explicit
+guarded lifecycle described below. A separately built `h2-tx` ESP-IDF gateway
+profile now enables only that same H2 state machine, exact `0x100` /
 DLC-3 target enqueue, and controller terminal alerts. It has a distinct
 manifest-bound build/flash path from the receive-only image, was compile-checked
 against the verified GPIO profile, and remains unflashed and unverified on
