@@ -67,9 +67,11 @@ It is not opened by the CLI; the desktop can open it only through the explicit
 guarded lifecycle described below. A separately built `h2-tx` ESP-IDF gateway
 profile now enables only that same H2 state machine, exact `0x100` /
 DLC-3 target enqueue, and controller terminal alerts. It has a distinct
-manifest-bound build/flash path from the receive-only image, was compile-checked
-against the verified GPIO profile, and remains unflashed and unverified on
-hardware. Therefore neither physical transmission nor HIL evidence is implied.
+manifest-bound build/flash path from the receive-only image and was
+compile-checked against the verified GPIO profile. The isolated gateway and
+motor-ECU images have since been flashed, and the motor-ECU boot was observed;
+the complete H2 capability/command/status HIL run remains unverified. Therefore
+neither physical transmission nor HIL evidence is implied.
 
 **Application checkpoint:** an application-owned H2 session now retains the
 complete gateway lifecycle in a bounded audit lane. It keeps grant, controller
@@ -77,13 +79,17 @@ acceptance, terminal outcome, rejection, and disarm typed and source-aware;
 acceptance/terminal also link to the bounded raw physical-history lane. It owns
 the only arm → staged-target → disarm request state and correlation IDs, and
 uses an inward port that the already-guarded serial adapter implements. A port
-write failure leaves application state and correlation unchanged; no retry is
-implicit. The application itself still opens no serial port. The desktop command
+write failure leaves application state and correlation unchanged; control
+requests have no automatic retry. The application itself still opens no serial port. The desktop command
 boundary now constructs this session after an explicit port selection, renders
 its bounded audit and raw evidence, and exposes only Arm, one validated target,
 and Disarm. It never accepts a caller-composed CAN frame. The H2 gateway image
-is still unflashed and no HIL run has exercised this UI; desktop compilation and
-the host session tests establish only the guarded software boundary.
+is flashed only to the isolated bench; the UI's complete HIL run remains open.
+A bounded repeat of the correlated capability request is allowed before
+capability evidence arrives, because some USB-UART boards reset when their port
+is opened. That retry is not an arm, target, or CAN transmission. Desktop
+compilation and host session tests still establish only the guarded software
+boundary.
 
 ## Non-goals
 
