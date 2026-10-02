@@ -29,6 +29,84 @@ pub enum GatewayTxControlError {
     InvalidPayloadLength,
     Metadata,
     InvalidTerminalOutcome,
+    ArmAlreadyPending,
+    ArmNotPending,
+    NotArmed,
+}
+
+/// Host-side, non-I/O lifecycle for one explicit H2 arm/grant session.
+#[derive(Debug)]
+pub struct GatewayTxSession {
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    state: GatewayTxSessionState,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum GatewayTxSessionState {
+    Disarmed,
+    ArmPending(GatewayRequestId),
+    Armed(GatewayArmGrant),
+    DisarmPending,
+}
+
+impl GatewayTxSession {
+    #[must_use]
+    pub const fn new(adapter: AdapterId, channel: PhysicalChannelId) -> Self {
+        Self {
+            adapter,
+            channel,
+            state: GatewayTxSessionState::Disarmed,
+        }
+    }
+
+    pub fn begin_arm(
+        &mut self,
+        request_id: GatewayRequestId,
+    ) -> Result<GatewayPacket, GatewayTxControlError> {
+        if !matches!(self.state, GatewayTxSessionState::Disarmed) {
+            return Err(GatewayTxControlError::ArmAlreadyPending);
+        }
+        let packet = arm_request(request_id)?;
+        self.state = GatewayTxSessionState::ArmPending(request_id);
+        Ok(packet)
+    }
+
+    pub fn accept_arm_grant(
+        &mut self,
+        packet: &GatewayPacket,
+        received_at: HostReceiptTimeUs,
+    ) -> Result<GatewayArmGrant, GatewayTxControlError> {
+        let GatewayTxSessionState::ArmPending(request_id) = self.state else {
+            return Err(GatewayTxControlError::ArmNotPending);
+        };
+        let grant = decode_arm_grant(packet, request_id, self.adapter, self.channel, received_at)?;
+        self.state = GatewayTxSessionState::Armed(grant);
+        Ok(grant)
+    }
+
+    pub fn move_to(
+        &self,
+        request_id: GatewayRequestId,
+        command: TargetCommand,
+    ) -> Result<GatewayPacket, GatewayTxControlError> {
+        let GatewayTxSessionState::Armed(grant) = self.state else {
+            return Err(GatewayTxControlError::NotArmed);
+        };
+        move_to_request(request_id, grant.grant_id(), command)
+    }
+
+    pub fn begin_disarm(
+        &mut self,
+        request_id: GatewayRequestId,
+    ) -> Result<GatewayPacket, GatewayTxControlError> {
+        let GatewayTxSessionState::Armed(grant) = self.state else {
+            return Err(GatewayTxControlError::NotArmed);
+        };
+        let packet = disarm_request(request_id, grant.grant_id())?;
+        self.state = GatewayTxSessionState::DisarmPending;
+        Ok(packet)
+    }
 }
 
 /// Gateway-issued authority returned only after the explicit arm request.

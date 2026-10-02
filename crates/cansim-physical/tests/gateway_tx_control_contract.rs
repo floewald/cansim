@@ -2,8 +2,8 @@ use cansim_core::AdapterId;
 use cansim_motor_target_v1::TargetCommand;
 use cansim_physical::{
     BenchGrantId, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
-    GatewayTxControlError, HostReceiptTimeUs, PhysicalChannelId, arm_request, decode_arm_grant,
-    decode_tx_accepted, decode_tx_terminal, disarm_request, move_to_request,
+    GatewayTxControlError, GatewayTxSession, HostReceiptTimeUs, PhysicalChannelId, arm_request,
+    decode_arm_grant, decode_tx_accepted, decode_tx_terminal, disarm_request, move_to_request,
 };
 
 const GRANT: BenchGrantId = BenchGrantId::from_bytes([7; 16]);
@@ -125,5 +125,22 @@ fn controller_acceptance_and_terminal_result_are_distinct_correlated_facts() {
             HostReceiptTimeUs::new(50)
         )
         .is_ok()
+    );
+}
+
+#[test]
+fn host_lifecycle_cannot_build_move_to_before_a_correlated_arm_grant() {
+    let mut session = GatewayTxSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+    assert_eq!(
+        session.move_to(
+            GatewayRequestId::new(2),
+            TargetCommand::move_to(725).unwrap()
+        ),
+        Err(GatewayTxControlError::NotArmed)
+    );
+    assert!(session.begin_arm(GatewayRequestId::new(1)).is_ok());
+    assert_eq!(
+        session.begin_arm(GatewayRequestId::new(2)),
+        Err(GatewayTxControlError::ArmAlreadyPending)
     );
 }
