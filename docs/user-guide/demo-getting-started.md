@@ -25,6 +25,20 @@ motor's trace, decoded position/target values, and the deterministic command
 sequence. This is the best current UI demonstration: no hardware, wall-clock
 waiting, or hidden setup is involved.
 
+### Start the native desktop workbench
+
+The native desktop window contains the early **Motor Bench** and guarded H2
+panel. From a VS Code terminal, run:
+
+```text
+cd /Users/florianewald/Documents/01_git_projects/cansim/apps/cansim-desktop
+npm run tauri -- dev
+```
+
+Choose **Motor Bench** in the window's navigation. If port `1420` is already
+in use, an existing development window may already be running; use that window
+instead of starting a second copy.
+
 For a terminal-friendly explanation of the raw traffic, run:
 
 ```text
@@ -139,8 +153,10 @@ For the separate H2 tracer-bullet profile, the desktop panel now has an
 explicitly guarded control path: select a port, wait for capability evidence,
 Arm, apply one `0..=1000` motor target, wait for typed controller and status
 evidence, Disarm, then disconnect. It offers no raw-frame editor, cyclic send,
-or automatic retry. The H2 firmware is not yet flashed or HIL verified, so this
-is not a live demonstration claim yet.
+or automatic control-command retry. It may repeat only the capability handshake
+after a USB-open reset race. The H2 image is flashed only to the isolated bench;
+the complete HIL run is still unverified, so this is not a live demonstration
+claim yet.
 
 ## A good five-minute colleague walkthrough
 

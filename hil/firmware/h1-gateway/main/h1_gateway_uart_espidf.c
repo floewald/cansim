@@ -1,10 +1,16 @@
 #include "h1_gateway_uart_espidf.h"
 
+#include "driver/gpio.h"
 #include "driver/uart.h"
 
 enum {
     H1_GATEWAY_UART_BAUD_RATE = 115200,
     H1_GATEWAY_UART_RX_BUFFER_BYTES = 1024,
+    /* ESP32 DevKit USB-UART bridges are wired to UART0 TX0/RX0. Explicitly
+     * route the binary lane instead of relying on an ESP-IDF console default,
+     * because the H2 profile intentionally disables that console. */
+    H1_GATEWAY_UART0_TX_GPIO = GPIO_NUM_1,
+    H1_GATEWAY_UART0_RX_GPIO = GPIO_NUM_3,
 };
 
 esp_err_t h1_gateway_uart_start_protocol(void) {
@@ -28,7 +34,11 @@ esp_err_t h1_gateway_uart_start_protocol(void) {
         return result;
     }
     result = uart_set_pin(
-        UART_NUM_0, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE
+        UART_NUM_0,
+        H1_GATEWAY_UART0_TX_GPIO,
+        H1_GATEWAY_UART0_RX_GPIO,
+        UART_PIN_NO_CHANGE,
+        UART_PIN_NO_CHANGE
     );
     if (result != ESP_OK) {
         (void)uart_driver_delete(UART_NUM_0);
