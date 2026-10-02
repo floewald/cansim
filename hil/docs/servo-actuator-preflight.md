@@ -43,6 +43,14 @@ needed before claiming measured shaft position.
 
 ## Required physical preflight — do not skip
 
+Three ordinary 1.5-V AA cells provide **4.5 V nominal**, below this servo's
+specified 4.8-V minimum; three 1.2-V rechargeable NiMH cells provide 3.6 V.
+Fresh-cell voltage alone does not prove sufficient voltage under motor load.
+A regulated external **5 V supply with about 2 A available** gives useful
+margin over the documented stall current for this one-servo bench. An Arduino
+board is not a voltage-boosting bridge and its GPIO pins must not supply the
+servo. The ESP32 already provides the planned control signal.
+
 1. Use a regulated external 5 V supply rated for at least the expected servo
    load with margin; do **not** power the servo from an ESP32 3.3-V pin, its USB
    regulator, or the CAN-transceiver supply.

@@ -135,9 +135,12 @@ unless it explicitly says **HIL verified**; hardware remains opt-in.
   out-of-order results. Physical gateway contracts independently prove a real
   forward sequence gap and corrupt/malformed packet boundary. A physical
   surprise becomes such a test where the boundary is reproducible.
-- [ ] H2.3 HIL acceptance run: capture capability → Arm → target → controller
-  result → received status/heartbeat → Disarm on the isolated two-ESP bench.
-  Record the actual outcome and do not infer ECU action from controller success.
+- [x] H2.3 guarded application/HIL loop: the isolated bench accepted target
+  500, reported controller success, published position progression to 500,
+  and confirmed Disarm without diagnostic concerns. See the
+  [run evidence](../../hil/fixtures/h2-guarded-target-2026-10-02.md).
+  A bounded runner used the desktop's application methods; native UI operation
+  still needs the same walkthrough. This is not durable live-recording proof.
 - [x] HIL passive reception/reopen checkpoint: corrected gateway flashed at
   revision `6abd4bd`; two six-second sessions each received capabilities and
   72 CAN frames without fault events. Both retained the same gateway boot.
