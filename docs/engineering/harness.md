@@ -11,6 +11,29 @@
 - Visible module boundaries, comments explaining *why*, and measurements before
   optimization.
 
+## Explanatory comments
+
+Code should leave the next maintainer enough context to change it safely.
+For new or meaningfully changed code, add concise comments where the reason
+cannot be inferred from names and structure alone:
+
+- Explain intent, invariants, non-obvious ordering, units/time provenance,
+  safety constraints, and deliberate trade-offs or limitations.
+- For guards and workarounds, explain what failure they prevent and, where
+  useful, link to the relevant contract, ADR, or regression test.
+- In tests, explain a non-obvious scenario's purpose and what defect it detects;
+  do not just paraphrase the assertions.
+- Keep local reasoning beside the relevant code. Put broader design rationale
+  in architecture documentation and link to it instead of duplicating it.
+- Update or remove comments when behavior changes. Comments must describe the
+  actual implementation, not imply guarantees the tests or hardware have not
+  established.
+
+Do not annotate every line or restate obvious operations. Prefer clear names
+and small functions first; use comments for the remaining **why**. During an
+already-required review, check these explanations alongside correctness. This
+does not require a separate review round or a repository-wide comment rewrite.
+
 ## Delivery lanes
 
 Use a fast lane for a narrow, low-risk UI or documentation slice: write 3–5
