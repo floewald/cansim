@@ -54,6 +54,25 @@ typedef enum {
     H1_GATEWAY_PAYLOAD_INVALID_FRAME,
 } h1_gateway_payload_result_t;
 
+typedef enum {
+    H1_GATEWAY_TX_CONTROL_ARM = 1,
+    H1_GATEWAY_TX_CONTROL_MOVE_TO = 2,
+    H1_GATEWAY_TX_CONTROL_DISARM = 3,
+} h1_gateway_tx_control_kind_t;
+
+/* Parsed H2 tracer command. It deliberately has no CAN identifier/DLC/raw bytes. */
+typedef struct {
+    h1_gateway_tx_control_kind_t kind;
+    uint8_t grant_id[16];
+    uint16_t target_ticks;
+} h1_gateway_tx_control_t;
+
+/* Validates only the fixed H2 arm/move/disarm grammar; it cannot send CAN. */
+h1_gateway_payload_result_t h1_gateway_payload_parse_tx_control(
+    const h1_gateway_packet_t *packet,
+    h1_gateway_tx_control_t *out_control
+);
+
 /* Returns true only for the exact empty, nonzero-ID H1.4a discovery request. */
 bool h1_gateway_payload_is_capability_request(const h1_gateway_packet_t *packet);
 

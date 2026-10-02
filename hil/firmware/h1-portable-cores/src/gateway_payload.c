@@ -1,4 +1,5 @@
 #include "h1/gateway_payload.h"
+#include "h1/motor_ecu.h"
 
 #include <string.h>
 
@@ -58,6 +59,53 @@ static h1_gateway_payload_result_t h1_begin_event(
 bool h1_gateway_payload_is_capability_request(const h1_gateway_packet_t *packet) {
     return packet != NULL && packet->type == H1_GATEWAY_PACKET_CAPABILITY_REQUEST &&
            packet->request_id != 0U && packet->payload_length == 0U;
+}
+
+h1_gateway_payload_result_t h1_gateway_payload_parse_tx_control(
+    const h1_gateway_packet_t *packet,
+    h1_gateway_tx_control_t *out_control
+) {
+    bool nonzero_grant = false;
+    uint8_t index;
+    uint16_t target;
+    if (packet == NULL || out_control == NULL ||
+        packet->type != H1_GATEWAY_PACKET_TX_REQUEST || packet->request_id == 0U ||
+        packet->payload_length == 0U) {
+        return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+    }
+    memset(out_control, 0, sizeof(*out_control));
+    if (packet->payload[0] == H1_GATEWAY_TX_CONTROL_ARM) {
+        if (packet->payload_length != 1U) {
+            return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+        }
+        out_control->kind = H1_GATEWAY_TX_CONTROL_ARM;
+        return H1_GATEWAY_PAYLOAD_OK;
+    }
+    if (packet->payload[0] != H1_GATEWAY_TX_CONTROL_MOVE_TO &&
+        packet->payload[0] != H1_GATEWAY_TX_CONTROL_DISARM) {
+        return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+    }
+    if ((packet->payload[0] == H1_GATEWAY_TX_CONTROL_MOVE_TO && packet->payload_length != 20U) ||
+        (packet->payload[0] == H1_GATEWAY_TX_CONTROL_DISARM && packet->payload_length != 17U)) {
+        return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+    }
+    for (index = 0U; index < 16U; ++index) {
+        out_control->grant_id[index] = packet->payload[1U + index];
+        nonzero_grant = nonzero_grant || out_control->grant_id[index] != 0U;
+    }
+    if (!nonzero_grant) {
+        return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+    }
+    out_control->kind = (h1_gateway_tx_control_kind_t)packet->payload[0];
+    if (out_control->kind == H1_GATEWAY_TX_CONTROL_DISARM) {
+        return H1_GATEWAY_PAYLOAD_OK;
+    }
+    target = (uint16_t)packet->payload[17] | ((uint16_t)packet->payload[18] << 8U);
+    if (target > H1_MOTOR_MAX_POSITION_TICKS || packet->payload[19] != 1U) {
+        return H1_GATEWAY_PAYLOAD_INVALID_REQUEST;
+    }
+    out_control->target_ticks = target;
+    return H1_GATEWAY_PAYLOAD_OK;
 }
 
 h1_gateway_payload_result_t h1_gateway_payload_build_capabilities(

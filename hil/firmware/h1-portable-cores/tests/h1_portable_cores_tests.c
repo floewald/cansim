@@ -258,6 +258,47 @@ static void test_gateway_payloads_encode_typed_health_controller_and_loss(void) 
            H1_GATEWAY_PAYLOAD_INVALID_FRAME);
 }
 
+static void test_gateway_parses_only_h2_fixture_tx_controls(void) {
+    h1_gateway_packet_t packet = {
+        .type = H1_GATEWAY_PACKET_TX_REQUEST,
+        .request_id = 7U,
+    };
+    h1_gateway_tx_control_t control;
+
+    packet.payload_length = 1U;
+    packet.payload[0] = H1_GATEWAY_TX_CONTROL_ARM;
+    assert(h1_gateway_payload_parse_tx_control(&packet, &control) == H1_GATEWAY_PAYLOAD_OK);
+    assert(control.kind == H1_GATEWAY_TX_CONTROL_ARM);
+
+    packet.payload_length = 20U;
+    packet.payload[0] = H1_GATEWAY_TX_CONTROL_MOVE_TO;
+    packet.payload[1] = 1U;
+    packet.payload[17] = 0xD5U;
+    packet.payload[18] = 0x02U;
+    packet.payload[19] = 1U;
+    assert(h1_gateway_payload_parse_tx_control(&packet, &control) == H1_GATEWAY_PAYLOAD_OK);
+    assert(control.kind == H1_GATEWAY_TX_CONTROL_MOVE_TO);
+    assert(control.grant_id[0] == 1U);
+    assert(control.target_ticks == 725U);
+
+    packet.payload[19] = 0U;
+    assert(h1_gateway_payload_parse_tx_control(&packet, &control) ==
+           H1_GATEWAY_PAYLOAD_INVALID_REQUEST);
+    packet.payload[19] = 1U;
+    packet.payload[17] = 0xE9U;
+    packet.payload[18] = 0x03U;
+    assert(h1_gateway_payload_parse_tx_control(&packet, &control) ==
+           H1_GATEWAY_PAYLOAD_INVALID_REQUEST);
+
+    packet.payload_length = 17U;
+    packet.payload[0] = H1_GATEWAY_TX_CONTROL_DISARM;
+    assert(h1_gateway_payload_parse_tx_control(&packet, &control) == H1_GATEWAY_PAYLOAD_OK);
+    assert(control.kind == H1_GATEWAY_TX_CONTROL_DISARM);
+    packet.payload[1] = 0U;
+    assert(h1_gateway_payload_parse_tx_control(&packet, &control) ==
+           H1_GATEWAY_PAYLOAD_INVALID_REQUEST);
+}
+
 static void test_gateway_rejects_nonempty_or_zero_id_capability_requests(void) {
     h1_gateway_core_t gateway;
     h1_gateway_packet_t request = {
@@ -814,6 +855,7 @@ int main(void) {
     test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activity();
     test_gateway_payloads_match_the_h1_4a_capability_and_observation_bodies();
     test_gateway_payloads_encode_typed_health_controller_and_loss();
+    test_gateway_parses_only_h2_fixture_tx_controls();
     test_gateway_rejects_nonempty_or_zero_id_capability_requests();
     test_gateway_stream_recovers_after_fragmentation_and_bad_packet();
     test_gateway_session_requires_report_write_before_evidence_and_marks_recovery_loss();
