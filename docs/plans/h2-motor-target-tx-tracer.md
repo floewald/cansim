@@ -98,6 +98,46 @@ boundary.
 - Authentication, multi-party approval, actuator deadman behavior, exact wire
   timing, or a claim that disarm cancels a command already accepted by the ECU.
 
+## Execution checklist — H2 to first MVP evidence
+
+This is the current working checklist. A checked item has local evidence only
+unless it explicitly says **HIL verified**; hardware remains opt-in.
+
+- [x] H2 protocol and policy: fixed 500-kbit/s Classic-CAN capability profile,
+  explicit selection, correlated Arm → one target → Disarm lifecycle, and no
+  raw-frame composition.
+- [x] H2 desktop tracer: selected source, authority state, staged target,
+  bounded audit lane, and raw physical facts are rendered.
+- [x] USB-open resilience: repeat only the read-side capability handshake; do
+  not retry Arm, target, or Disarm.
+- [x] Regression: lifecycle results advance the one shared gateway sequence
+  horizon, so accepted/terminal evidence cannot fabricate a later sequence-gap
+  warning. H2 reports label those facts as controller evidence; receive-only
+  reports retain their anomaly wording.
+- [x] H2.1 diagnostic run summary: application-owned, bounded summary of
+  selected scope/profile, capabilities, command correlations/audit, retained
+  loss/fault evidence, latest motor status, and explicit proved/unproved
+  outcomes. The desktop backend maps the typed summary; the current narrow H2
+  panel still needs a deliberate information-design pass before it becomes the
+  broader workbench HIL view. This starts in memory and has no live-recording
+  durability claim.
+- [ ] H2.2 deterministic diagnostic regressions: fake/serial tests cover a
+  clean lifecycle plus status, controller success with missing status, genuine
+  sequence gap, malformed/out-of-order result, and disconnect. A physical
+  surprise becomes such a test where the boundary is reproducible.
+- [ ] H2.3 HIL acceptance run: capture capability → Arm → target → controller
+  result → received status/heartbeat → Disarm on the isolated two-ESP bench.
+  Record the actual outcome and do not infer ECU action from controller success.
+- [ ] H2.4 HIL fault/recovery run: one controlled disconnect/reset or known
+  missing-status case proves that the diagnostic summary makes the uncertainty
+  visible and that a fresh capability/arm sequence is required.
+- [ ] W1–W3 virtual workbench foundation: after H2 evidence is stable, build
+  the virtual project read model, basic workbench shell, and linked raw
+  trace/signal/chart/inspector views. The H2 panel becomes one guarded view,
+  not the overall product navigation.
+- [ ] H2a generic physical TX: separately planned only after H2.3 and a
+  product/safety decision. It is not implied by the motor tracer.
+
 ## Checkpoints and acceptance evidence
 
 | Checkpoint | Claim and focused evidence | Near miss |
@@ -107,6 +147,14 @@ boundary.
 | P3: gateway atomic admission | Portable C and ESP-IDF wrapper validate active grant/scope/rate/payload at controller enqueue, clear/refuse queued work on invalidation, and emit typed result. | Expiry/reboot/disconnect/config change/queue-full produces explicit rejection or unknown result, never a hidden send. |
 | P4: app/UI trace | Explicit physical panel displays selected scope, arm state/expiry, staged target, result/audit evidence, and linked raw status trace. | Apply while disarmed has no serial request; UI cannot submit raw bytes or another ID. |
 | P5: HIL evidence | Guarded isolated run records one arm → target 725 → status progression → disarm in the run record. | Missing observation/result fails visibly; no success inferred from a host request alone. |
+
+## H2.1 evidence matrix
+
+| Acceptance claim | Smallest evidence | Near miss | Still unproven |
+| --- | --- | --- | --- |
+| A diagnostic report keeps controller acceptance distinct from ECU status. | Application test: accepted/terminal with no status is `controller complete; ECU effect unproven`. | A report must never promote controller success to motor-position proof. | A real ECU response on the bench. |
+| Real loss/fault stays visible. | Fake/serial test: a genuine skipped stream position or malformed packet is retained as a warning/fault. | Command-lifecycle sequence positions must not fabricate a gap. | Hardware overload characteristics. |
+| The report is usable by desktop and later local automation without UI scraping. | One typed application DTO and a thin desktop mapping test. | Unknown source/profile or absent capability remains explicit, never substituted. | MCP/API transport, durable live recording, and access-control policy. |
 
 ## Implementation order
 

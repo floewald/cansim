@@ -53,9 +53,11 @@ pub use physical_motor_bench::{
 };
 pub use physical_motor_command::StagedMotorTarget;
 pub use physical_motor_h2::{
-    PhysicalMotorH2AuditFact, PhysicalMotorH2AuditKind, PhysicalMotorH2CommandError,
-    PhysicalMotorH2ControlPort, PhysicalMotorH2ControlState, PhysicalMotorH2Session,
-    PhysicalMotorH2SessionError,
+    PhysicalMotorH2AuditFact, PhysicalMotorH2AuditKind, PhysicalMotorH2CapabilitySummary,
+    PhysicalMotorH2CommandError, PhysicalMotorH2ControlPort, PhysicalMotorH2ControlState,
+    PhysicalMotorH2DiagnosticConcern, PhysicalMotorH2DiagnosticSummary,
+    PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session, PhysicalMotorH2SessionError,
+    PhysicalMotorH2StatusEvidence,
 };
 pub use physical_recording::{
     MAX_PHYSICAL_RECORDING_ANALYSIS_PAGE_FACTS, PhysicalRecordingAnalysis,

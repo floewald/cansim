@@ -10,9 +10,10 @@ use cansim_application::{
     MotorDbcSignalCatalogEntry, MotorDbcTraceDecode, MotorDbcTraceObservation, MotorDbcTracePage,
     MotorDemoPreset, MotorDemoSessionId, MotorDemoSessionStarted, MotorDemoSessionSummary,
     MotorDemoWorkspace, MotorV1TraceDecode, PhysicalMotorBenchReport, PhysicalMotorH2AuditKind,
-    PhysicalMotorH2ControlState, PhysicalMotorH2Session, PhysicalSessionInspection,
-    RecordedCanJournalFact, SignalValidationWarning, StagedMotorTarget, StructuralRejection,
-    create_physical_motor_bench_fixture,
+    PhysicalMotorH2ControlState, PhysicalMotorH2DiagnosticConcern,
+    PhysicalMotorH2DiagnosticSummary, PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session,
+    PhysicalSessionInspection, RecordedCanJournalFact, SignalValidationWarning, StagedMotorTarget,
+    StructuralRejection, create_physical_motor_bench_fixture,
 };
 use cansim_core::AdapterId;
 use cansim_esp32_serial::{
@@ -246,9 +247,27 @@ struct DesktopLiveH2GatewayReport {
     channel: String,
     history_exhausted: bool,
     control_state: DesktopH2ControlState,
+    diagnostic: DesktopH2DiagnosticSummary,
     audit: Vec<DesktopH2AuditFact>,
     facts: Vec<DesktopPhysicalMotorBenchFact>,
     samples: Vec<DesktopPhysicalMotorBenchSample>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopH2DiagnosticSummary {
+    capability: Option<DesktopH2CapabilitySummary>,
+    ecu_effect: &'static str,
+    detail: String,
+    concerns: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopH2CapabilitySummary {
+    nominal_bitrate: u32,
+    supports_classic_can: bool,
+    supports_can_fd: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -1129,6 +1148,7 @@ fn desktop_live_h2_gateway_report(
         channel: page.source().channel().value().to_string(),
         history_exhausted: page.history_exhausted(),
         control_state: desktop_h2_control_state(session.control_state()),
+        diagnostic: desktop_h2_diagnostic_summary(&session.diagnostic_summary()),
         audit: session.audit().iter().map(desktop_h2_audit_fact).collect(),
         facts: page
             .facts()
@@ -1147,6 +1167,97 @@ fn desktop_live_h2_gateway_report(
             })
             .collect(),
     })
+}
+
+fn desktop_h2_diagnostic_summary(
+    summary: &PhysicalMotorH2DiagnosticSummary,
+) -> DesktopH2DiagnosticSummary {
+    let (ecu_effect, detail) = match summary.ecu_effect() {
+        PhysicalMotorH2EcuEffectEvidence::NoControllerTerminal => (
+            "No controller terminal evidence",
+            "No controller terminal result has been retained yet.".to_owned(),
+        ),
+        PhysicalMotorH2EcuEffectEvidence::ControllerSuccessButNoLaterStatus { tx_id } => (
+            "Controller complete; ECU effect unproven",
+            format!(
+                "Controller TX #{} succeeded, but no later exact motor status is retained.",
+                tx_id.value()
+            ),
+        ),
+        PhysicalMotorH2EcuEffectEvidence::ControllerSuccessWithLaterStatus { tx_id, status } => (
+            "Later ECU status retained",
+            format!(
+                "Controller TX #{} succeeded; later status reports actual={} target={}.",
+                tx_id.value(),
+                status.actual_position_ticks(),
+                status.target_position_ticks()
+            ),
+        ),
+        PhysicalMotorH2EcuEffectEvidence::ControllerDidNotSucceed { tx_id, outcome } => (
+            "Controller did not succeed",
+            format!(
+                "Controller TX #{} terminal outcome: {outcome:?}.",
+                tx_id.value()
+            ),
+        ),
+    };
+    DesktopH2DiagnosticSummary {
+        capability: summary
+            .capability()
+            .map(|capability| DesktopH2CapabilitySummary {
+                nominal_bitrate: capability.nominal_bitrate(),
+                supports_classic_can: capability.supports_classic_can(),
+                supports_can_fd: capability.supports_can_fd(),
+            }),
+        ecu_effect,
+        detail,
+        concerns: summary
+            .concerns()
+            .iter()
+            .map(desktop_h2_diagnostic_concern)
+            .collect(),
+    }
+}
+
+fn desktop_h2_diagnostic_concern(concern: &PhysicalMotorH2DiagnosticConcern) -> String {
+    match concern {
+        PhysicalMotorH2DiagnosticConcern::GatewayDataLoss {
+            raw_history_sequence,
+        } => format!(
+            "gateway data loss at physical #{}",
+            raw_history_sequence.value()
+        ),
+        PhysicalMotorH2DiagnosticConcern::HostDataLoss {
+            raw_history_sequence,
+        } => format!(
+            "host data loss at physical #{}",
+            raw_history_sequence.value()
+        ),
+        PhysicalMotorH2DiagnosticConcern::GatewayProtocolFault {
+            raw_history_sequence,
+        } => format!(
+            "gateway protocol fault at physical #{}",
+            raw_history_sequence.value()
+        ),
+        PhysicalMotorH2DiagnosticConcern::HostProtocolFault {
+            raw_history_sequence,
+        } => format!(
+            "host protocol fault at physical #{}",
+            raw_history_sequence.value()
+        ),
+        PhysicalMotorH2DiagnosticConcern::GatewayDisconnected {
+            raw_history_sequence,
+        } => format!(
+            "gateway disconnected at physical #{}",
+            raw_history_sequence.value()
+        ),
+        PhysicalMotorH2DiagnosticConcern::TerminalOutcomeUnknown {
+            raw_history_sequence,
+        } => format!(
+            "controller terminal outcome unknown at physical #{}",
+            raw_history_sequence.value()
+        ),
+    }
 }
 
 fn desktop_h2_control_state(state: PhysicalMotorH2ControlState) -> DesktopH2ControlState {
@@ -1384,6 +1495,8 @@ mod tests {
         assert_eq!(dto.adapter, "9");
         assert_eq!(dto.channel, "2");
         assert!(matches!(dto.control_state, DesktopH2ControlState::Disarmed));
+        assert_eq!(dto.diagnostic.ecu_effect, "No controller terminal evidence");
+        assert!(dto.diagnostic.capability.is_none());
         assert!(dto.audit.is_empty());
         assert!(dto.facts.is_empty());
         assert!(dto.samples.is_empty());

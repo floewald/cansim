@@ -1,14 +1,16 @@
 use cansim_application::{
     PhysicalMotorH2AuditKind, PhysicalMotorH2CommandError, PhysicalMotorH2ControlPort,
-    PhysicalMotorH2ControlState, PhysicalMotorH2Session, PhysicalMotorH2SessionError,
-    StagedMotorTarget,
+    PhysicalMotorH2ControlState, PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session,
+    PhysicalMotorH2SessionError, StagedMotorTarget,
 };
-use cansim_core::AdapterId;
+use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier};
 use cansim_motor_target_v1::TargetCommand;
 use cansim_physical::{
-    BenchGrantId, GatewayPacket, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
+    BenchGrantId, DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayPacket,
+    GatewayPacketType, GatewayProtocolVersion, GatewayRequestId, GatewayStreamSequence,
     GatewayTxRejectionReason, GatewayTxResponse, GatewayTxSession, HostReceiptTimeUs,
-    PhysicalChannelId, PhysicalGatewayEvent,
+    PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch, PhysicalEventMetadata,
+    PhysicalGatewayEvent, PhysicalTimeUs,
 };
 
 const ADAPTER: AdapterId = AdapterId::new(7);
@@ -127,6 +129,61 @@ fn h2_rejection_is_audited_without_fabricating_controller_acceptance() {
             reason: GatewayTxRejectionReason::ControllerQueueUnavailable
         }
     ));
+}
+
+#[test]
+fn h2_diagnostic_summary_does_not_claim_ecu_effect_until_later_status_arrives() {
+    let mut application =
+        PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
+    let responses = full_h2_responses(ADAPTER, CHANNEL);
+    let mut port = RecordingPort::default();
+    application.request_arm(&mut port).unwrap();
+    application.ingest_control_response(responses[0]).unwrap();
+    application
+        .request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap())
+        .unwrap();
+    application.ingest_control_response(responses[1]).unwrap();
+    application.ingest_control_response(responses[2]).unwrap();
+
+    let before_status = application.diagnostic_summary();
+    assert!(matches!(
+        before_status.ecu_effect(),
+        PhysicalMotorH2EcuEffectEvidence::ControllerSuccessButNoLaterStatus { tx_id }
+            if tx_id.value() == 99
+    ));
+    assert!(before_status.latest_status().is_none());
+
+    application
+        .ingest_gateway_event(PhysicalGatewayEvent::CanFrameObserved(
+            PhysicalCanFrameObserved::new(
+                metadata(4),
+                CanCapturePoint::AdapterBusCapture,
+                CanFrame::classic_data(
+                    CanIdentifier::standard(0x101).unwrap(),
+                    &[10, 0, 0xd5, 0x02, 0x03, 0, 100, 0],
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+
+    let after_status = application.diagnostic_summary();
+    assert!(matches!(
+        after_status.ecu_effect(),
+        PhysicalMotorH2EcuEffectEvidence::ControllerSuccessWithLaterStatus { tx_id, status }
+            if tx_id.value() == 99
+                && status.actual_position_ticks() == 10
+                && status.target_position_ticks() == 725
+    ));
+    assert_eq!(
+        after_status
+            .latest_status()
+            .unwrap()
+            .raw_history_sequence()
+            .value(),
+        3
+    );
 }
 
 #[test]
@@ -339,4 +396,19 @@ fn result_packet(
         payload,
     )
     .unwrap()
+}
+
+fn metadata(stream_sequence: u64) -> PhysicalEventMetadata {
+    PhysicalEventMetadata::new(
+        ADAPTER,
+        CHANNEL,
+        GatewayBootId::new(11),
+        PhysicalConfigEpoch::new(12),
+        GatewayStreamSequence::new(stream_sequence),
+        DeviceTimestamp::new(
+            PhysicalTimeUs::new(20 + stream_sequence),
+            DeviceTimestampProvenance::SoftwareReceive,
+        ),
+        HostReceiptTimeUs::new(50 + stream_sequence),
+    )
 }

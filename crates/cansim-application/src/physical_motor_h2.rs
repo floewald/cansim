@@ -12,10 +12,12 @@ use cansim_core::AdapterId;
 use cansim_physical::{
     GatewayRequestId, GatewayTxResponse, PhysicalChannelId, PhysicalEventMetadata,
     PhysicalEventScope, PhysicalGatewayEvent, PhysicalHistorySequence, PhysicalTimeUs,
-    PhysicalTxTerminalResult,
+    PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
 };
 
-use crate::{PhysicalSessionError, PhysicalSessionInspection, StagedMotorTarget};
+use crate::{
+    PhysicalSessionError, PhysicalSessionInspection, PhysicalSessionSource, StagedMotorTarget,
+};
 
 /// One application-owned control state derived from validated H2 gateway results.
 ///
@@ -144,6 +146,163 @@ pub enum PhysicalMotorH2AuditKind {
     Disarmed,
 }
 
+/// Application-owned bounded diagnostic summary for one H2 session.
+///
+/// This is deliberately assembled from retained typed facts and audit evidence,
+/// not from desktop strings or serial logs. It is in-memory only in H2.1: it
+/// makes the current session explainable to the desktop and future local
+/// automation without claiming durable live recording.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PhysicalMotorH2DiagnosticSummary {
+    source: PhysicalSessionSource,
+    control_state: PhysicalMotorH2ControlState,
+    capability: Option<PhysicalMotorH2CapabilitySummary>,
+    latest_status: Option<PhysicalMotorH2StatusEvidence>,
+    ecu_effect: PhysicalMotorH2EcuEffectEvidence,
+    concerns: Vec<PhysicalMotorH2DiagnosticConcern>,
+    history_exhausted: bool,
+}
+
+impl PhysicalMotorH2DiagnosticSummary {
+    /// Returns the explicitly retained physical evidence source.
+    #[must_use]
+    pub const fn source(&self) -> PhysicalSessionSource {
+        self.source
+    }
+
+    /// Returns the current command lifecycle state without inventing success.
+    #[must_use]
+    pub const fn control_state(&self) -> PhysicalMotorH2ControlState {
+        self.control_state
+    }
+
+    /// Returns the last correlated capability report, if one was retained.
+    #[must_use]
+    pub const fn capability(&self) -> Option<PhysicalMotorH2CapabilitySummary> {
+        self.capability
+    }
+
+    /// Returns the last exact `motor-target-v1` status projection, if any.
+    #[must_use]
+    pub const fn latest_status(&self) -> Option<PhysicalMotorH2StatusEvidence> {
+        self.latest_status
+    }
+
+    /// Separates controller evidence from a later ECU status observation.
+    #[must_use]
+    pub const fn ecu_effect(&self) -> PhysicalMotorH2EcuEffectEvidence {
+        self.ecu_effect
+    }
+
+    /// Returns retained loss/fault/disconnect concerns in raw-history order.
+    #[must_use]
+    pub fn concerns(&self) -> &[PhysicalMotorH2DiagnosticConcern] {
+        &self.concerns
+    }
+
+    /// Reports that later physical facts were refused after bounded retention.
+    #[must_use]
+    pub const fn history_exhausted(&self) -> bool {
+        self.history_exhausted
+    }
+}
+
+/// The known fixed-profile adapter capability report retained for a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhysicalMotorH2CapabilitySummary {
+    nominal_bitrate: u32,
+    supports_classic_can: bool,
+    supports_can_fd: bool,
+}
+
+impl PhysicalMotorH2CapabilitySummary {
+    #[must_use]
+    pub const fn nominal_bitrate(self) -> u32 {
+        self.nominal_bitrate
+    }
+
+    #[must_use]
+    pub const fn supports_classic_can(self) -> bool {
+        self.supports_classic_can
+    }
+
+    #[must_use]
+    pub const fn supports_can_fd(self) -> bool {
+        self.supports_can_fd
+    }
+}
+
+/// One exact fixture status retained with its immutable raw-history link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhysicalMotorH2StatusEvidence {
+    raw_history_sequence: PhysicalHistorySequence,
+    actual_position_ticks: u16,
+    target_position_ticks: u16,
+}
+
+impl PhysicalMotorH2StatusEvidence {
+    #[must_use]
+    pub const fn raw_history_sequence(self) -> PhysicalHistorySequence {
+        self.raw_history_sequence
+    }
+
+    #[must_use]
+    pub const fn actual_position_ticks(self) -> u16 {
+        self.actual_position_ticks
+    }
+
+    #[must_use]
+    pub const fn target_position_ticks(self) -> u16 {
+        self.target_position_ticks
+    }
+}
+
+/// What this session can honestly say about the ECU after the last terminal result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalMotorH2EcuEffectEvidence {
+    /// No terminal controller result has been retained yet.
+    NoControllerTerminal,
+    /// The controller accepted/transmitted successfully, but no later exact
+    /// motor status was retained. ECU action remains unproven.
+    ControllerSuccessButNoLaterStatus { tx_id: cansim_core::CanTxId },
+    /// A later exact fixture status exists after controller-reported success.
+    /// This proves received ECU status, not mechanical actuation beyond what
+    /// that status reports.
+    ControllerSuccessWithLaterStatus {
+        tx_id: cansim_core::CanTxId,
+        status: PhysicalMotorH2StatusEvidence,
+    },
+    /// The controller did not report successful completion; a later status is
+    /// not attributed to this command.
+    ControllerDidNotSucceed {
+        tx_id: cansim_core::CanTxId,
+        outcome: PhysicalTxTerminalOutcome,
+    },
+}
+
+/// A retained raw-horizon issue that a diagnostic caller must not overlook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalMotorH2DiagnosticConcern {
+    GatewayDataLoss {
+        raw_history_sequence: PhysicalHistorySequence,
+    },
+    HostDataLoss {
+        raw_history_sequence: PhysicalHistorySequence,
+    },
+    GatewayProtocolFault {
+        raw_history_sequence: PhysicalHistorySequence,
+    },
+    HostProtocolFault {
+        raw_history_sequence: PhysicalHistorySequence,
+    },
+    GatewayDisconnected {
+        raw_history_sequence: PhysicalHistorySequence,
+    },
+    TerminalOutcomeUnknown {
+        raw_history_sequence: PhysicalHistorySequence,
+    },
+}
+
 /// Failure while preserving a fixed H2 result without losing its source scope.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PhysicalMotorH2SessionError {
@@ -248,6 +407,77 @@ impl PhysicalMotorH2Session {
     #[must_use]
     pub fn audit(&self) -> &[PhysicalMotorH2AuditFact] {
         &self.audit
+    }
+
+    /// Derives a bounded, presentation-neutral explanation of the currently
+    /// retained H2 evidence. It performs no I/O, changes no lifecycle state,
+    /// and does not promote controller success into an ECU-effect claim.
+    #[must_use]
+    pub fn diagnostic_summary(&self) -> PhysicalMotorH2DiagnosticSummary {
+        let snapshot = self.inspection.snapshot();
+        let capability = snapshot.facts().iter().rev().find_map(|fact| {
+            let PhysicalGatewayEvent::Capabilities(capabilities) = fact.event() else {
+                return None;
+            };
+            Some(PhysicalMotorH2CapabilitySummary {
+                nominal_bitrate: capabilities.nominal_bitrate(),
+                supports_classic_can: capabilities.supports_classic_can(),
+                supports_can_fd: capabilities.supports_can_fd(),
+            })
+        });
+        let latest_status =
+            self.inspection
+                .samples()
+                .last()
+                .map(|sample| PhysicalMotorH2StatusEvidence {
+                    raw_history_sequence: sample.raw_event(),
+                    actual_position_ticks: sample.actual_position_ticks(),
+                    target_position_ticks: sample.target_position_ticks(),
+                });
+        let latest_terminal = self.audit.iter().rev().find_map(|fact| {
+            let PhysicalMotorH2AuditKind::ControllerTerminal { tx_id, outcome } = fact.kind()
+            else {
+                return None;
+            };
+            Some((tx_id, outcome, fact.physical_history_sequence()))
+        });
+        let ecu_effect = match latest_terminal {
+            None => PhysicalMotorH2EcuEffectEvidence::NoControllerTerminal,
+            Some((tx_id, PhysicalTxTerminalOutcome::ControllerReportedSuccess, terminal_raw)) => {
+                let later_status = terminal_raw.and_then(|terminal_raw| {
+                    latest_status.filter(|status| status.raw_history_sequence() > terminal_raw)
+                });
+                match later_status {
+                    Some(status) => {
+                        PhysicalMotorH2EcuEffectEvidence::ControllerSuccessWithLaterStatus {
+                            tx_id,
+                            status,
+                        }
+                    }
+                    None => PhysicalMotorH2EcuEffectEvidence::ControllerSuccessButNoLaterStatus {
+                        tx_id,
+                    },
+                }
+            }
+            Some((tx_id, outcome, _)) => {
+                PhysicalMotorH2EcuEffectEvidence::ControllerDidNotSucceed { tx_id, outcome }
+            }
+        };
+        let concerns = snapshot
+            .facts()
+            .iter()
+            .filter_map(|fact| diagnostic_concern(fact.append_sequence(), fact.event()))
+            .collect();
+
+        PhysicalMotorH2DiagnosticSummary {
+            source: snapshot.source(),
+            control_state: self.control_state,
+            capability,
+            latest_status,
+            ecu_effect,
+            concerns,
+            history_exhausted: snapshot.history_exhausted(),
+        }
     }
 
     /// Dispatches a correlated arm request only while the application is
@@ -527,5 +757,49 @@ fn response_metadata(response: GatewayTxResponse) -> PhysicalEventMetadata {
         GatewayTxResponse::Terminal(terminal) => terminal.metadata(),
         GatewayTxResponse::Disarmed(disarmed) => disarmed.metadata(),
         GatewayTxResponse::Rejected(rejected) => rejected.metadata(),
+    }
+}
+
+fn diagnostic_concern(
+    raw_history_sequence: PhysicalHistorySequence,
+    event: &PhysicalGatewayEvent,
+) -> Option<PhysicalMotorH2DiagnosticConcern> {
+    match event {
+        PhysicalGatewayEvent::DataLoss(_) => {
+            Some(PhysicalMotorH2DiagnosticConcern::GatewayDataLoss {
+                raw_history_sequence,
+            })
+        }
+        PhysicalGatewayEvent::HostDataLoss(_) => {
+            Some(PhysicalMotorH2DiagnosticConcern::HostDataLoss {
+                raw_history_sequence,
+            })
+        }
+        PhysicalGatewayEvent::ProtocolFault(_) => {
+            Some(PhysicalMotorH2DiagnosticConcern::GatewayProtocolFault {
+                raw_history_sequence,
+            })
+        }
+        PhysicalGatewayEvent::HostProtocolFault(_) => {
+            Some(PhysicalMotorH2DiagnosticConcern::HostProtocolFault {
+                raw_history_sequence,
+            })
+        }
+        PhysicalGatewayEvent::HostGatewayDisconnected(_) => {
+            Some(PhysicalMotorH2DiagnosticConcern::GatewayDisconnected {
+                raw_history_sequence,
+            })
+        }
+        PhysicalGatewayEvent::HostTxTerminalResultUnknown(_) => {
+            Some(PhysicalMotorH2DiagnosticConcern::TerminalOutcomeUnknown {
+                raw_history_sequence,
+            })
+        }
+        PhysicalGatewayEvent::Capabilities(_)
+        | PhysicalGatewayEvent::CanFrameObserved(_)
+        | PhysicalGatewayEvent::TxAccepted(_)
+        | PhysicalGatewayEvent::TxTerminalResult(_)
+        | PhysicalGatewayEvent::ControllerStateChanged(_)
+        | PhysicalGatewayEvent::Health(_) => None,
     }
 }
