@@ -679,6 +679,38 @@ static void test_gateway_runtime_gates_evidence_on_report_write_and_discloses_re
     assert(!h1_gateway_runtime_pop_evidence(&runtime, &packet));
 }
 
+static void test_gateway_runtime_exposes_h2_requests_only_after_explicit_enablement(void) {
+    const h1_gateway_packet_t capability_request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 7U,
+        .payload_length = 0U,
+    };
+    const h1_gateway_packet_t arm_request = {
+        .type = H1_GATEWAY_PACKET_TX_REQUEST,
+        .request_id = 8U,
+        .payload_length = 1U,
+        .payload = {H1_GATEWAY_TX_CONTROL_ARM},
+    };
+    h1_gateway_runtime_t runtime;
+    h1_gateway_packet_t taken;
+
+    h1_gateway_runtime_init(&runtime, 7U, 11U);
+    assert(feed_runtime_packet(&runtime, &capability_request, 20U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(feed_runtime_packet(&runtime, &arm_request, 21U) ==
+           H1_GATEWAY_RUNTIME_UART_PACKET_REJECTED);
+    assert(!h1_gateway_runtime_take_h2_tx_request(&runtime, &taken));
+
+    h1_gateway_runtime_enable_h2_control(&runtime);
+    assert(feed_runtime_packet(&runtime, &arm_request, 22U) ==
+           H1_GATEWAY_RUNTIME_H2_TX_REQUEST_READY);
+    assert(h1_gateway_runtime_take_h2_tx_request(&runtime, &taken));
+    assert(taken.type == H1_GATEWAY_PACKET_TX_REQUEST && taken.request_id == 8U);
+    assert(taken.payload_length == 1U && taken.payload[0] == H1_GATEWAY_TX_CONTROL_ARM);
+    assert(!h1_gateway_runtime_take_h2_tx_request(&runtime, &taken));
+}
+
 static void test_gateway_runtime_drops_partial_and_queued_data_after_write_failure(void) {
     const h1_gateway_packet_t capability_request = {
         .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
@@ -993,6 +1025,7 @@ int main(void) {
     test_evidence_queue_surfaces_loss_before_a_later_observation();
     test_evidence_queue_owns_reconnect_loss_sequence();
     test_gateway_runtime_gates_evidence_on_report_write_and_discloses_recovery();
+    test_gateway_runtime_exposes_h2_requests_only_after_explicit_enablement();
     test_gateway_runtime_drops_partial_and_queued_data_after_write_failure();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();

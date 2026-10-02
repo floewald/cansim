@@ -18,11 +18,15 @@ typedef struct {
     h1_gateway_evidence_queue_t evidence_queue;
     h1_gateway_packet_t pending_capability_response;
     bool capability_response_pending;
+    bool h2_control_enabled;
+    bool h2_tx_request_pending;
+    h1_gateway_packet_t pending_h2_tx_request;
 } h1_gateway_runtime_t;
 
 typedef enum {
     H1_GATEWAY_RUNTIME_UART_NO_PACKET = 0,
     H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY,
+    H1_GATEWAY_RUNTIME_H2_TX_REQUEST_READY,
     H1_GATEWAY_RUNTIME_UART_PACKET_REJECTED,
 } h1_gateway_runtime_uart_result_t;
 
@@ -39,6 +43,13 @@ void h1_gateway_runtime_init(
     uint64_t configuration_epoch
 );
 
+/*
+ * Opens only the parsed H2 control-request handoff after an explicit platform
+ * decision. The default receive-only runtime continues rejecting `TxRequest`.
+ * This function cannot arm, queue, or send CAN.
+ */
+void h1_gateway_runtime_enable_h2_control(h1_gateway_runtime_t *runtime);
+
 /* Feeds one arbitrary UART byte; only an exact capability request can respond. */
 h1_gateway_runtime_uart_result_t h1_gateway_runtime_receive_uart_byte(
     h1_gateway_runtime_t *runtime,
@@ -49,6 +60,12 @@ h1_gateway_runtime_uart_result_t h1_gateway_runtime_receive_uart_byte(
 /* Returns the one report awaiting a UART write outcome, without consuming it. */
 bool h1_gateway_runtime_peek_capability_response(
     const h1_gateway_runtime_t *runtime,
+    h1_gateway_packet_t *out_packet
+);
+
+/* Takes one exact decoded H2 request for a separately guarded control layer. */
+bool h1_gateway_runtime_take_h2_tx_request(
+    h1_gateway_runtime_t *runtime,
     h1_gateway_packet_t *out_packet
 );
 
