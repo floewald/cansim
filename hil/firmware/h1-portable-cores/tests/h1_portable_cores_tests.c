@@ -359,6 +359,8 @@ static void test_gateway_h2_grant_admits_one_target_only_before_expiry(void) {
     control.grant_id[0] = 1U;
     assert(h1_gateway_tx_session_apply(&session, &control, 11U) ==
            H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED);
+    assert(h1_gateway_tx_session_authorize_enqueue(&session, 11U) ==
+           H1_GATEWAY_TX_SESSION_MOVE_TO_ENQUEUE_AUTHORIZED);
     assert(h1_gateway_tx_session_apply(&session, &control, 12U) ==
            H1_GATEWAY_TX_SESSION_REJECTED_ALREADY_ADMITTED);
     control.kind = H1_GATEWAY_TX_CONTROL_DISARM;
@@ -371,6 +373,14 @@ static void test_gateway_h2_grant_admits_one_target_only_before_expiry(void) {
            H1_GATEWAY_TX_SESSION_ARMED);
     control.kind = H1_GATEWAY_TX_CONTROL_MOVE_TO;
     assert(h1_gateway_tx_session_apply(&session, &control, 40U) ==
+           H1_GATEWAY_TX_SESSION_REJECTED_EXPIRED);
+    assert(!session.armed);
+
+    assert(h1_gateway_tx_session_arm(&session, grant_id, 50U, 60U) ==
+           H1_GATEWAY_TX_SESSION_ARMED);
+    assert(h1_gateway_tx_session_apply(&session, &control, 51U) ==
+           H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED);
+    assert(h1_gateway_tx_session_authorize_enqueue(&session, 60U) ==
            H1_GATEWAY_TX_SESSION_REJECTED_EXPIRED);
     assert(!session.armed);
 }

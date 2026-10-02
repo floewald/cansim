@@ -14,7 +14,8 @@
  */
 typedef struct {
     bool armed;
-    bool target_already_admitted;
+    bool target_pending_enqueue;
+    bool target_already_enqueued;
     uint8_t grant_id[16];
     uint64_t expires_at_us;
 } h1_gateway_tx_session_t;
@@ -22,6 +23,7 @@ typedef struct {
 typedef enum {
     H1_GATEWAY_TX_SESSION_ARMED = 0,
     H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED,
+    H1_GATEWAY_TX_SESSION_MOVE_TO_ENQUEUE_AUTHORIZED,
     H1_GATEWAY_TX_SESSION_DISARMED,
     H1_GATEWAY_TX_SESSION_REJECTED_INACTIVE,
     H1_GATEWAY_TX_SESSION_REJECTED_GRANT_MISMATCH,
@@ -47,6 +49,16 @@ h1_gateway_tx_session_result_t h1_gateway_tx_session_arm(
 h1_gateway_tx_session_result_t h1_gateway_tx_session_apply(
     h1_gateway_tx_session_t *session,
     const h1_gateway_tx_control_t *control,
+    uint64_t now_us
+);
+
+/*
+ * The platform calls this immediately before it asks the CAN controller to
+ * queue the one admitted target. It repeats expiry validation so a queued
+ * intent cannot survive a later disarm or lease timeout.
+ */
+h1_gateway_tx_session_result_t h1_gateway_tx_session_authorize_enqueue(
+    h1_gateway_tx_session_t *session,
     uint64_t now_us
 );
 
