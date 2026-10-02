@@ -68,6 +68,8 @@ impl std::error::Error for Esp32SerialError {}
 /// already selected serial stream.
 #[derive(Debug)]
 pub enum Esp32H2SerialError {
+    /// The operating system refused the explicitly named serial device.
+    Open(serialport::Error),
     /// The request could not be written completely.
     Write(io::Error),
     /// A receive attempt failed for a reason other than a normal timeout.
@@ -83,6 +85,10 @@ pub enum Esp32H2SerialError {
 impl fmt::Display for Esp32H2SerialError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Open(error) => write!(
+                formatter,
+                "could not open selected ESP32 serial port for H2: {error}"
+            ),
             Self::Write(error) => write!(formatter, "could not write H2 gateway request: {error}"),
             Self::Read(error) => write!(
                 formatter,
@@ -345,6 +351,24 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             .map_err(Esp32H2SerialError::Write)?;
         self.port.flush().map_err(Esp32H2SerialError::Write)
     }
+}
+
+/// Opens exactly the caller-selected port for the H2 protocol bridge.
+///
+/// Opening this explicit USB-UART path has no CAN effect. The returned bridge
+/// still requires a successful capability exchange and a separate arm request
+/// before it will encode the one fixture-specific target command.
+pub fn open_h2_explicit(
+    path: &str,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    timeout: Duration,
+) -> Result<Esp32H2GatewaySerial<Box<dyn serialport::SerialPort>>, Esp32H2SerialError> {
+    let port = serialport::new(path, H1_GATEWAY_BAUD_RATE)
+        .timeout(timeout)
+        .open()
+        .map_err(Esp32H2SerialError::Open)?;
+    Ok(Esp32H2GatewaySerial::new(port, adapter, channel))
 }
 
 #[cfg(test)]

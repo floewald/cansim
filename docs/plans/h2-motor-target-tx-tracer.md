@@ -60,9 +60,12 @@ correlated arm-grant, controller-accepted, and terminal-result payloads and
 can admit only one parsed target for an active short-lived grant. Its explicit
 H2 runtime mode now proves an ordered Arm → exact fixed-frame enqueue intent →
 controller accepted → terminal → Disarm flow with a host callback; the default
-runtime still rejects every `TxRequest`. The existing ESP-IDF wrapper does not
-enable that mode or expose a transmit function yet, so no serial command,
-queue, ESP-IDF transmit operation, or physical TX is implied.
+runtime still rejects every `TxRequest`. A separate, explicit-port Rust serial
+bridge now drives the same host state machine and retains ordered arm, accepted,
+terminal, rejection, and disarm responses without offering arbitrary frames.
+It is not opened by the CLI or desktop yet. The existing ESP-IDF wrapper does
+not enable H2 mode or expose a transmit function, so no serial command, queue,
+ESP-IDF transmit operation, or physical TX is implied.
 
 ## Non-goals
 
