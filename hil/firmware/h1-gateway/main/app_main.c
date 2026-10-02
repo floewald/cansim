@@ -17,6 +17,11 @@
 #error "H1 H2 transmit profile requires the isolated physical profile"
 #endif
 
+static bool write_uart_packet(void *context, const h1_gateway_packet_t *packet) {
+    (void)context;
+    return h1_gateway_uart_write_packet(packet);
+}
+
 #if CONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE
 enum { H1_H2_GRANT_DURATION_US = 30U * 1000U * 1000U };
 
@@ -31,11 +36,7 @@ static bool write_h2_response(
     h1_gateway_runtime_t *runtime,
     const h1_gateway_packet_t *packet
 ) {
-    if (h1_gateway_uart_write_packet(packet)) {
-        return true;
-    }
-    h1_gateway_runtime_write_failed(runtime);
-    return false;
+    return h1_gateway_runtime_write_response(runtime, packet, write_uart_packet, NULL);
 }
 
 static void process_h2_request(h1_gateway_runtime_t *runtime, uint64_t now_us) {
@@ -140,7 +141,8 @@ static void run_verified_gateway(void) {
             if (uart_result == H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY &&
                 h1_gateway_runtime_peek_capability_response(&runtime, &packet)) {
                 h1_gateway_runtime_capability_write_complete(
-                    &runtime, h1_gateway_uart_write_packet(&packet)
+                    &runtime,
+                    h1_gateway_runtime_write_response(&runtime, &packet, write_uart_packet, NULL)
                 );
             }
 #if CONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE

@@ -25,7 +25,7 @@ and white/orange/yellow for signal, but that is not a safety proof.
 
 ## Intended bounded mapping
 
-The firmware will eventually map the existing fixture target without changing
+The portable core now maps the existing fixture target without changing
 CAN bytes or the virtual plant:
 
 ```text
@@ -34,8 +34,9 @@ motor-target-v1 target 500     -> 1500 µs -> neutral
 motor-target-v1 target 1000    -> 2100 µs -> nominal high endpoint
 ```
 
-The first implementation will clamp to that stated range and use a 50 Hz
-period. It will remain disabled by default. `MotorStatusClassic.actual_position`
+The pure mapping clamps to that stated range and specifies a 50 Hz
+period. There is no PWM/GPIO output integration yet; it will remain disabled
+by default. `MotorStatusClassic.actual_position`
 will still mean the deterministic fixture's reported/inferred value; it is not
 servo-potentiometer feedback. A separate sensor and evidence contract are
 needed before claiming measured shaft position.

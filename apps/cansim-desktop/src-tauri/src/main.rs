@@ -257,9 +257,18 @@ struct DesktopLiveH2GatewayReport {
 #[serde(rename_all = "camelCase")]
 struct DesktopH2DiagnosticSummary {
     capability: Option<DesktopH2CapabilitySummary>,
+    current_status: Option<DesktopH2StatusEvidence>,
     ecu_effect: &'static str,
     detail: String,
     concerns: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopH2StatusEvidence {
+    raw_history_sequence: String,
+    actual_position_ticks: u16,
+    target_position_ticks: u16,
 }
 
 #[derive(Debug, Serialize)]
@@ -1202,6 +1211,13 @@ fn desktop_h2_diagnostic_summary(
         ),
     };
     DesktopH2DiagnosticSummary {
+        current_status: summary
+            .current_status()
+            .map(|status| DesktopH2StatusEvidence {
+                raw_history_sequence: status.raw_history_sequence().value().to_string(),
+                actual_position_ticks: status.actual_position_ticks(),
+                target_position_ticks: status.target_position_ticks(),
+            }),
         capability: summary
             .capability()
             .map(|capability| DesktopH2CapabilitySummary {
@@ -1500,6 +1516,51 @@ mod tests {
         assert!(dto.audit.is_empty());
         assert!(dto.facts.is_empty());
         assert!(dto.samples.is_empty());
+    }
+
+    #[test]
+    fn h2_dto_keeps_chart_but_clears_current_status_after_disconnect() {
+        let mut session = PhysicalMotorH2Session::live_esp32_gateway(
+            AdapterId::new(9),
+            PhysicalChannelId::new(2),
+            8,
+            8,
+        )
+        .unwrap();
+        session
+            .ingest_gateway_event(PhysicalGatewayEvent::CanFrameObserved(
+                cansim_physical::PhysicalCanFrameObserved::new(
+                    physical_metadata(1),
+                    cansim_core::CanCapturePoint::AdapterBusCapture,
+                    cansim_core::CanFrame::classic_data(
+                        cansim_core::CanIdentifier::standard(0x101).unwrap(),
+                        &[10, 0, 0xd5, 0x02, 0x03, 0, 100, 0],
+                    )
+                    .unwrap(),
+                )
+                .unwrap(),
+            ))
+            .unwrap();
+        let dto = desktop_live_h2_gateway_report(&session).unwrap();
+        let current = dto.diagnostic.current_status.unwrap();
+        assert_eq!(current.actual_position_ticks, 10);
+        assert_eq!(current.target_position_ticks, 725);
+        assert_eq!(current.raw_history_sequence, "1");
+        session
+            .ingest_gateway_event(PhysicalGatewayEvent::HostGatewayDisconnected(
+                cansim_physical::HostGatewayDisconnected::new(
+                    cansim_physical::HostEventMetadata::new(
+                        Some(physical_metadata(1).scope()),
+                        cansim_physical::HostReceiptTimeUs::new(55),
+                    ),
+                ),
+            ))
+            .unwrap();
+        let dto = desktop_live_h2_gateway_report(&session).unwrap();
+        assert!(dto.diagnostic.current_status.is_none());
+        assert_eq!(dto.samples.len(), 1);
+        assert_eq!(dto.diagnostic.concerns.len(), 1);
+        assert!(dto.diagnostic.concerns[0].contains("disconnected"));
     }
 
     #[test]

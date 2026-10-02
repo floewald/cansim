@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
+    "test:h2": "node tests/h2-observation.cjs",
     "dev": "vite --host 127.0.0.1 --port 1420",
     "tauri": "tauri"
   },

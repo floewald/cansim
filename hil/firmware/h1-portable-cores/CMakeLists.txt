@@ -18,7 +18,7 @@ add_library(h1_gateway_core STATIC
 target_include_directories(h1_gateway_core PUBLIC include)
 target_compile_options(h1_gateway_core PRIVATE -Wall -Wextra -Werror -pedantic)
 
-add_library(h1_motor_ecu_core STATIC src/motor_ecu.c)
+add_library(h1_motor_ecu_core STATIC src/motor_ecu.c src/servo_actuator.c)
 target_include_directories(h1_motor_ecu_core PUBLIC include)
 target_compile_options(h1_motor_ecu_core PRIVATE -Wall -Wextra -Werror -pedantic)
 

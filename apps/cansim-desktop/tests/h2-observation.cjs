@@ -1,0 +1,133 @@
+// Focused presentation regression using the existing TypeScript/React tooling.
+// Run the actual H2 component with controlled hooks and a fake desktop invoke;
+// no serial port, timers, hardware commands, or native window are opened.
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+const ts = require("typescript");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+
+const source = fs.readFileSync(path.join(__dirname, "../src/main.tsx"), "utf8");
+const start = source.indexOf("function h2StateLabel(");
+const end = source.indexOf("function App()");
+assert.ok(start >= 0 && end > start, "the fixed H2 presentation slice exists");
+const compiled = ts.transpileModule(source.slice(start, end), {
+  compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+
+const report = {
+  adapter: "1", channel: "0", audit: [], historyExhausted: false,
+  controlState: { kind: "armed", expiresAtUs: "99" },
+  facts: [{ appendSequence: "1", kind: "Gateway capabilities", detail: "capability", frame: null }],
+  samples: [{ rawSequence: "2", segment: "0", deviceTimeUs: "20", actualPositionTicks: 10, targetPositionTicks: 725 }],
+  diagnostic: {
+    currentStatus: { rawHistorySequence: "2", actualPositionTicks: 10, targetPositionTicks: 725 },
+    capability: { nominalBitrate: 500000, supportsClassicCan: true, supportsCanFd: false },
+    ecuEffect: "No controller terminal evidence", detail: "No controller terminal result", concerns: [],
+  },
+};
+
+// Hook order mirrors this one fixed component. Setters update the next render;
+// effect callbacks and interval wake-ups are advanced explicitly by the test.
+const values = ["/dev/test", "1", "0", "725", report, null, true, false];
+let cursor = 0;
+let effects = [];
+let poll;
+let failNext = false;
+const calls = [];
+const context = {
+  React,
+  useState: () => {
+    const index = cursor++;
+    return [values[index], value => { values[index] = value; }];
+  },
+  useEffect: callback => effects.push(callback),
+  window: {
+    setInterval: callback => { poll = callback; return 1; },
+    clearInterval: () => {},
+  },
+  payload: () => "",
+  invoke: command => {
+    calls.push(command);
+    return failNext ? Promise.reject(new Error("USB interrupted")) : Promise.resolve(report);
+  },
+};
+const LiveH2Gateway = vm.runInNewContext(compiled + "\nLiveH2Gateway", context);
+const render = () => {
+  cursor = 0;
+  effects = [];
+  const tree = LiveH2Gateway();
+  assert.equal(cursor, values.length, "update this focused harness if H2 hooks change");
+  return tree;
+};
+const all = tree => {
+  if (!tree || typeof tree !== "object") return [];
+  return [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
+};
+const button = (tree, label) => {
+  const found = all(tree).find(node => node.type === "button" && node.props.children === label);
+  assert.ok(found, `button ${label} exists`);
+  return found;
+};
+const target = tree => all(tree).find(node => node.type === "input" && node.props.value === "725");
+const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve(); };
+
+(async () => {
+  let tree = render();
+  effects.forEach(effect => effect());
+  assert.equal(button(tree, "Apply target").props.disabled, false);
+  assert.equal(target(tree).props.disabled, false);
+
+  failNext = true;
+  poll();
+  await flush();
+  tree = render();
+  assert.equal(button(tree, "Apply target").props.disabled, true, "fault blocks applying retained authority");
+  assert.equal(target(tree).props.disabled, true, "fault blocks editing target");
+  assert.equal(button(tree, "Disarm").props.disabled, false, "fault preserves Disarm");
+  const historical = renderToStaticMarkup(tree);
+  assert.match(historical, /Historical only/);
+  assert.match(historical, /fresh session/);
+  assert.match(historical, /Retained target versus actual position/, "history remains visible");
+
+  // An empty successful poll returns exactly the unchanged retained report.
+  // It conveys no recovered observation continuity or new capability evidence.
+  failNext = false;
+  poll();
+  await flush();
+  tree = render();
+  assert.equal(button(tree, "Apply target").props.disabled, true, "empty successful poll cannot clear interruption");
+  assert.equal(target(tree).props.disabled, true);
+  assert.match(renderToStaticMarkup(tree), /Historical only/);
+
+  button(tree, "Disarm").props.onClick();
+  await flush();
+  assert.equal(calls.at(-1), "disarm_live_h2_gateway", "Disarm remains dispatchable");
+  tree = render();
+  assert.equal(button(tree, "Apply target").props.disabled, true, "successful control response cannot clear interruption");
+
+  values[4] = { ...report, controlState: { kind: "disarmed" } };
+  tree = render();
+  assert.equal(button(tree, "Arm").props.disabled, true, "fault blocks Arm");
+  assert.equal(button(tree, "Disconnect").props.disabled, false);
+  button(tree, "Disconnect").props.onClick();
+  await flush();
+  tree = render();
+
+  failNext = true;
+  button(tree, "Connect guarded H2").props.onClick();
+  await flush();
+  assert.equal(values[7], true, "failed fresh connection cannot clear interruption");
+  tree = render();
+  failNext = false;
+  button(tree, "Connect guarded H2").props.onClick();
+  await flush();
+  tree = render();
+  assert.equal(values[7], false, "successful deliberate fresh connection clears interruption");
+  assert.equal(button(tree, "Apply target").props.disabled, false);
+  assert.equal(target(tree).props.disabled, false);
+  assert.match(renderToStaticMarkup(tree), /Latest retained observation in an uninterrupted segment/);
+  console.log("H2 observation regression passed: fault guards, empty-poll latch, Disarm, historical evidence, deliberate fresh-session recovery.");
+})().catch(error => { console.error(error); process.exitCode = 1; });

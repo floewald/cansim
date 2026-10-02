@@ -335,6 +335,45 @@ void h1_gateway_runtime_write_failed(h1_gateway_runtime_t *runtime) {
     runtime->h2_tx_request_pending = false;
 }
 
+static uint64_t h1_packet_stream_sequence(const h1_gateway_packet_t *packet) {
+    uint64_t sequence = 0U;
+    for (unsigned int index = 0U; index < 8U; ++index) {
+        sequence |= (uint64_t)packet->payload[16U + index] << (8U * index);
+    }
+    return sequence;
+}
+
+bool h1_gateway_runtime_write_response(
+    h1_gateway_runtime_t *runtime,
+    const h1_gateway_packet_t *response,
+    h1_gateway_packet_write_fn write_packet,
+    void *write_context
+) {
+    h1_gateway_packet_t evidence;
+    if (runtime == NULL || response == NULL || write_packet == NULL ||
+        response->payload_length < H1_GATEWAY_METADATA_BYTES) {
+        return false;
+    }
+    /* Drain only the older prefix: observations admitted after response
+     * creation must remain queued until after that response reaches UART. */
+    for (size_t index = 0U; index < H1_GATEWAY_EVIDENCE_QUEUE_CAPACITY; ++index) {
+        if (!h1_gateway_evidence_queue_peek(&runtime->evidence_queue, &evidence) ||
+            h1_packet_stream_sequence(&evidence) >= h1_packet_stream_sequence(response)) {
+            break;
+        }
+        if (!write_packet(write_context, &evidence)) {
+            h1_gateway_runtime_write_failed(runtime);
+            return false;
+        }
+        (void)h1_gateway_runtime_pop_evidence(runtime, &evidence);
+    }
+    if (!write_packet(write_context, response)) {
+        h1_gateway_runtime_write_failed(runtime);
+        return false;
+    }
+    return true;
+}
+
 void h1_gateway_runtime_note_unknown_loss(h1_gateway_runtime_t *runtime) {
     if (runtime == NULL || !h1_gateway_session_is_active(&runtime->session)) {
         return;

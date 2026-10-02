@@ -39,7 +39,8 @@ expect_failure_containing() {
 expect_sourced_failure_containing() {
   local expected="$1"
   shift
-  if "$@" >"${OUTPUT_FILE}" 2>&1; then
+  # A production guard may use exit; isolate it so the remaining assertions run.
+  if ( "$@" ) >"${OUTPUT_FILE}" 2>&1; then
     fail "expected failure: $*"
   fi
   grep -Fq "${expected}" "${OUTPUT_FILE}" || {

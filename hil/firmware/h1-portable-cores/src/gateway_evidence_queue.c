@@ -105,3 +105,14 @@ bool h1_gateway_evidence_queue_pop(
     --queue->count;
     return true;
 }
+
+bool h1_gateway_evidence_queue_peek(
+    const h1_gateway_evidence_queue_t *queue,
+    h1_gateway_packet_t *out_packet
+) {
+    if (queue == NULL || out_packet == NULL || queue->count == 0U) {
+        return false;
+    }
+    *out_packet = queue->packets[queue->head];
+    return true;
+}

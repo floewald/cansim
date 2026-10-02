@@ -134,3 +134,34 @@ run when the boundary can be simulated.
 projection, not that the ESP32 or CAN bus dropped nothing during a specific
 physical run. H3 retains opt-in overload/reset experiments and durable run
 diagnostics for that evidence.
+
+## 2026-10: Host reconnect is not necessarily a device reboot
+
+**Context.** Reopening the ESP32 USB-UART port left the gateway running with
+the same boot ID. Passive diagnostic inspection found valid motor status and
+heartbeat packets, but capability requests received no reply.
+
+**Failure mode.** The portable session accepted a capability request only
+while disconnected. Its tests exercised a gateway-side disconnect, not a new
+host attaching to an already-active gateway. The new host could not interpret
+the ongoing stream, so the UI correctly kept Arm unavailable.
+
+**Correction.** An active, read-side capability refresh preserves capture,
+grant state, and pending controller outcome. Focused review additionally
+identified that immediate replies must not overtake older queued observations;
+tests now cover the emitted packet order, not just each packet independently.
+Capability readback never authorizes a CAN command or silently resets control.
+
+**Reusable rule.** Test host lifetime and device lifetime independently:
+fresh host / same boot, fresh boot / same host, and failed writes. Validate
+wire order across immediate replies and queued evidence. Convert the actual
+observed boundary into a deterministic regression before repeating HIL.
+
+**Related test-harness correction.** Expected-failure tests that source a
+shell helper must isolate an `exit`-using production guard in a subshell;
+otherwise the first negative case exits the suite before later assertions.
+The physical-flash contract now reaches both bootloader and partition-table
+mutation checks rather than aborting at the first one.
+
+**Limits.** Host tests do not prove the newly flashed image, serial reconnect
+on every board, physical command/status response, or safe servo behavior.

@@ -121,6 +121,12 @@ measures the stack. Hardware remains explicit and opt-in. Native
 desktop-window smoke tests will be a separate supported-platform milestone when
 they are too slow or environment-sensitive for the deterministic gate.
 
+For H2 presentation/control changes, run
+`npm --prefix apps/cansim-desktop run test:h2` alongside the frontend build
+and focused Rust boundary tests. It exercises the real component with fake
+desktop calls, including fault-latched controls and deliberate reconnection;
+it is not native-window or physical-CAN evidence.
+
 The documentation validator scans source Markdown only. It excludes generated
 documentation and declared local HIL SDK/build roots before inspecting their
 contents, so an optional project-local toolchain cannot break ordinary Rust

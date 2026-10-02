@@ -34,7 +34,12 @@ performs the receive-only capability handshake, and renders bounded typed facts
 and a loss-segmented live motor chart. A separate H2 desktop panel can open only
 an operator-entered port for the separately flashed H2 profile, request its
 capabilities, and issue only an explicit Arm → one validated motor target →
-Disarm lifecycle through the application-owned session. It has no raw-frame
+Disarm lifecycle through the application-owned session. Its diagnostic view
+separates controller outcomes, continuity-valid current status, retained
+historical status, and a loss-segmented sample-order chart. Observation errors
+latch the UI's new-command controls until a deliberate fresh connection;
+Disarm is not treated as confirmed merely because the link failed.
+It has no raw-frame
 editor, cyclic sender, automatic retry, live-recording writer, or HIL claim.
 Cansim does not yet implement replay-as-simulation, a general recording
 workspace, arbitrary artifact access, or generic physical transmission. See

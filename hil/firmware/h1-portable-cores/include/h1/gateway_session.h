@@ -13,6 +13,7 @@ typedef enum {
 
 typedef struct {
     h1_gateway_session_state_t state;
+    bool capability_write_pending;
     bool prior_session_evidence_unavailable;
 } h1_gateway_session_t;
 
@@ -25,7 +26,10 @@ void h1_gateway_session_init(h1_gateway_session_t *session);
 
 /*
  * Accepts only the exact H1.4a capability request and constructs its matching
- * report. The caller owns byte transport and must call write completion next.
+ * report. A disconnected session negotiates until a successful report write;
+ * an active session stays active during a read-side capability refresh. Only
+ * one report write may be pending. Refresh does not reset capture or grant
+ * state. The caller owns byte transport and must call write completion next.
  */
 h1_gateway_session_receive_result_t h1_gateway_session_receive_packet(
     h1_gateway_session_t *session,
@@ -35,7 +39,10 @@ h1_gateway_session_receive_result_t h1_gateway_session_receive_packet(
     h1_gateway_packet_t *out_response
 );
 
-/* Records the terminal outcome of the correlated capability-report write. */
+/*
+ * Records the terminal outcome of the pending capability-report write.
+ * Success keeps/activates capture; failure disconnects and marks evidence loss.
+ */
 void h1_gateway_session_capability_write_complete(
     h1_gateway_session_t *session,
     bool write_succeeded

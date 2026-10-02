@@ -12,6 +12,7 @@
 #include "h1/gateway_session.h"
 #include "h1/gateway_tx_session.h"
 #include "h1/motor_ecu.h"
+#include "h1/servo_actuator.h"
 
 /* Test-only COBS construction permits valid-CRC invalid-header cases. */
 static size_t cobs_encode_for_test(
@@ -113,6 +114,23 @@ static bool capture_enqueue(void *context, const h1_can_frame_t *frame) {
     capture->called = true;
     capture->frame = *frame;
     return capture->accept;
+}
+
+typedef struct {
+    h1_gateway_packet_t packets[16];
+    size_t count;
+    size_t fail_at;
+} test_wire_capture_t;
+
+static bool capture_wire_write(void *context, const h1_gateway_packet_t *packet) {
+    test_wire_capture_t *capture = context;
+    assert(capture != NULL && packet != NULL);
+    if (capture->count == capture->fail_at) {
+        return false;
+    }
+    assert(capture->count < sizeof(capture->packets) / sizeof(capture->packets[0]));
+    capture->packets[capture->count++] = *packet;
+    return true;
 }
 
 static void test_gateway_packet_matches_shared_rust_golden_vector(void) {
@@ -534,6 +552,9 @@ static void test_gateway_session_requires_report_write_before_evidence_and_marks
     assert(packet.type == H1_GATEWAY_PACKET_CAPABILITIES && packet.request_id == request.request_id);
     assert(packet.payload[16] == 0U);
     assert(!h1_gateway_session_is_active(&session));
+    assert(h1_gateway_session_receive_packet(&session, &request, &metadata_source, 4U, &packet) ==
+           H1_GATEWAY_SESSION_PACKET_REJECTED);
+    assert(metadata_source.next_stream_sequence == 1U);
     h1_gateway_session_capability_write_complete(&session, false);
     assert(!h1_gateway_session_is_active(&session));
 
@@ -543,7 +564,14 @@ static void test_gateway_session_requires_report_write_before_evidence_and_marks
     h1_gateway_session_capability_write_complete(&session, true);
     assert(h1_gateway_session_is_active(&session));
     assert(h1_gateway_session_receive_packet(&session, &request, &metadata_source, 6U, &packet) ==
+           H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY);
+    assert(packet.payload[16] == 2U);
+    assert(h1_gateway_session_is_active(&session));
+    assert(h1_gateway_session_receive_packet(&session, &request, &metadata_source, 6U, &packet) ==
            H1_GATEWAY_SESSION_PACKET_REJECTED);
+    assert(metadata_source.next_stream_sequence == 3U);
+    h1_gateway_session_capability_write_complete(&session, true);
+    assert(h1_gateway_session_is_active(&session));
     assert(h1_gateway_session_take_reconnect_loss(&session));
     assert(!h1_gateway_session_take_reconnect_loss(&session));
 
@@ -553,10 +581,10 @@ static void test_gateway_session_requires_report_write_before_evidence_and_marks
            H1_GATEWAY_EVIDENCE_RETAINED);
     assert(h1_gateway_evidence_queue_pop(&queue, &packet));
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
-    assert(packet.payload[16] == 2U);
+    assert(packet.payload[16] == 3U);
     assert(h1_gateway_evidence_queue_pop(&queue, &packet));
     assert(packet.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
-    assert(packet.payload[16] == 3U);
+    assert(packet.payload[16] == 4U);
 }
 
 static void test_evidence_queue_surfaces_loss_before_a_later_observation(void) {
@@ -711,6 +739,78 @@ static void test_gateway_runtime_exposes_h2_requests_only_after_explicit_enablem
     assert(!h1_gateway_runtime_take_h2_tx_request(&runtime, &taken));
 }
 
+static void test_gateway_runtime_refresh_preserves_capture_and_fails_closed_on_write_failure(void) {
+    h1_gateway_packet_t request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 1U,
+        .payload_length = 0U,
+    };
+    const h1_can_frame_t frame = {.identifier = 0x101U, .dlc = 0U};
+    const uint8_t grant_id[16] = {7U};
+    h1_gateway_runtime_t runtime;
+    h1_gateway_packet_t response;
+
+    h1_gateway_runtime_init(&runtime, 7U, 11U);
+    assert(feed_runtime_packet(&runtime, &request, 10U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 11U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_IGNORED_SESSION_NOT_ACTIVE);
+    assert(h1_gateway_runtime_receive_uart_byte(&runtime, 0U, 11U) ==
+           H1_GATEWAY_RUNTIME_UART_PACKET_REJECTED);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 12U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+
+    /* A new host reopens serial while this boot's capture remains active. */
+    request.request_id = 99U;
+    assert(feed_runtime_packet(&runtime, &request, 13U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_peek_capability_response(&runtime, &response));
+    assert(response.type == H1_GATEWAY_PACKET_CAPABILITIES && response.request_id == 99U);
+    assert(response.payload[16] == 2U);
+    assert(h1_gateway_session_is_active(&runtime.session));
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 14U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+    assert(h1_gateway_runtime_receive_uart_byte(&runtime, 0U, 14U) ==
+           H1_GATEWAY_RUNTIME_UART_PACKET_REJECTED);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(h1_gateway_session_is_active(&runtime.session));
+    assert(!runtime.h2_control_enabled && !runtime.h2_motor_enqueue_pending);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &response));
+    assert(response.payload[16] == 1U);
+    assert(response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &response));
+    assert(response.payload[16] == 3U);
+    assert(response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(!h1_gateway_runtime_pop_evidence(&runtime, &response));
+
+    h1_gateway_runtime_enable_h2_control(&runtime);
+    assert(h1_gateway_tx_session_arm(&runtime.h2_tx_session, grant_id, 15U, 100U) ==
+           H1_GATEWAY_TX_SESSION_ARMED);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 16U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+    request.request_id = 100U;
+    assert(feed_runtime_packet(&runtime, &request, 17U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    h1_gateway_runtime_capability_write_complete(&runtime, false);
+    assert(!h1_gateway_session_is_active(&runtime.session));
+    assert(!runtime.h2_control_enabled && !runtime.h2_tx_session.armed);
+    assert(!h1_gateway_runtime_pop_evidence(&runtime, &response));
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 18U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_IGNORED_SESSION_NOT_ACTIVE);
+    assert(feed_runtime_packet(&runtime, &request, 19U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 20U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &response));
+    assert(response.payload[16] == 7U);
+    assert(response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &response));
+    assert(response.payload[16] == 8U);
+    assert(response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+}
+
 static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evidence(void) {
     const h1_gateway_packet_t capability_request = {
         .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
@@ -736,11 +836,18 @@ static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evid
         .payload_length = 17U,
         .payload = {H1_GATEWAY_TX_CONTROL_DISARM, 7U},
     };
+    const h1_gateway_packet_t fresh_host_request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 99U,
+        .payload_length = 0U,
+    };
     const uint8_t grant_id[16] = {7U};
     h1_gateway_runtime_t runtime;
     h1_gateway_packet_t response;
     test_enqueue_capture_t capture = {.accept = true};
     uint64_t pending_tx_id = 0U;
+    test_wire_capture_t wire = {.fail_at = SIZE_MAX};
+    const h1_can_frame_t observed = {.identifier = 0x101U, .dlc = 0U};
 
     h1_gateway_runtime_init(&runtime, 7U, 11U);
     assert(feed_runtime_packet(&runtime, &capability_request, 10U) ==
@@ -750,11 +857,25 @@ static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evid
 
     assert(feed_runtime_packet(&runtime, &arm_request, 20U) ==
            H1_GATEWAY_RUNTIME_H2_TX_REQUEST_READY);
+    assert(h1_gateway_runtime_receive_uart_byte(&runtime, 0U, 20U) ==
+           H1_GATEWAY_RUNTIME_UART_PACKET_REJECTED);
     assert(h1_gateway_runtime_process_h2_tx_request(
                &runtime, 20U, grant_id, 100U, &response
            ) == H1_GATEWAY_RUNTIME_H2_RESPONSE_READY);
     assert(response.type == H1_GATEWAY_PACKET_TX_RESULT && response.request_id == 2U);
     assert(response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_ARM_GRANT);
+
+    assert(feed_runtime_packet(&runtime, &fresh_host_request, 21U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_peek_capability_response(&runtime, &response));
+    assert(response.request_id == 99U && response.payload[16] == 2U);
+    assert(h1_gateway_runtime_write_response(&runtime, &response, capture_wire_write, &wire));
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(h1_gateway_session_is_active(&runtime.session));
+    assert(runtime.h2_control_enabled && runtime.h2_tx_session.armed);
+    assert(memcmp(runtime.h2_tx_session.grant_id, grant_id, sizeof(grant_id)) == 0);
+    assert(runtime.h2_tx_session.expires_at_us == 100U);
+    assert(!runtime.h2_motor_enqueue_pending && !capture.called);
 
     assert(feed_runtime_packet(&runtime, &move_request, 30U) ==
            H1_GATEWAY_RUNTIME_H2_TX_REQUEST_READY);
@@ -770,9 +891,34 @@ static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evid
     assert(response.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 1U);
     assert(h1_gateway_runtime_h2_pending_tx_id(&runtime, &pending_tx_id));
     assert(pending_tx_id == 1U);
+    capture.called = false;
+    assert(feed_runtime_packet(&runtime, &fresh_host_request, 32U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_peek_capability_response(&runtime, &response));
+    assert(response.request_id == 99U && response.payload[16] == 4U);
+    assert(h1_gateway_runtime_write_response(&runtime, &response, capture_wire_write, &wire));
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(h1_gateway_session_is_active(&runtime.session));
+    assert(runtime.h2_control_enabled && runtime.h2_tx_session.armed);
+    assert(runtime.h2_tx_session.target_already_enqueued);
+    assert(h1_gateway_runtime_h2_pending_tx_id(&runtime, &pending_tx_id));
+    assert(pending_tx_id == 1U && !capture.called);
+    h1_gateway_runtime_note_unknown_loss(&runtime);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &observed, 33U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
     assert(h1_gateway_runtime_h2_report_terminal(
-        &runtime, 32U, 1U, H1_GATEWAY_TX_TERMINAL_SUCCESS, &response
+        &runtime, 34U, 1U, H1_GATEWAY_TX_TERMINAL_SUCCESS, &response
     ));
+    assert(response.payload[16] == 7U);
+    wire.count = 0U;
+    assert(h1_gateway_runtime_write_response(&runtime, &response, capture_wire_write, &wire));
+    assert(wire.count == 3U);
+    assert(wire.packets[0].payload[16] == 5U &&
+           wire.packets[0].payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(wire.packets[1].payload[16] == 6U &&
+           wire.packets[1].payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(wire.packets[2].payload[16] == 7U && wire.packets[2].request_id == 3U &&
+           wire.packets[2].payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_TERMINAL);
     assert(!h1_gateway_runtime_h2_pending_tx_id(&runtime, &pending_tx_id));
     assert(response.request_id == 3U &&
            response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_TERMINAL);
@@ -784,6 +930,75 @@ static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evid
            ) == H1_GATEWAY_RUNTIME_H2_RESPONSE_READY);
     assert(response.request_id == 4U &&
            response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_DISARMED);
+}
+
+static void test_gateway_runtime_writes_queued_evidence_before_refresh_and_fails_closed(void) {
+    const h1_gateway_packet_t request = {
+        .type = H1_GATEWAY_PACKET_CAPABILITY_REQUEST,
+        .request_id = 99U,
+        .payload_length = 0U,
+    };
+    const h1_can_frame_t frame = {.identifier = 0x101U, .dlc = 0U};
+    const uint8_t grant_id[16] = {7U};
+    h1_gateway_runtime_t runtime;
+    h1_gateway_packet_t response;
+    test_wire_capture_t wire = {.fail_at = SIZE_MAX};
+
+    h1_gateway_runtime_init(&runtime, 7U, 11U);
+    assert(feed_runtime_packet(&runtime, &request, 10U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    h1_gateway_runtime_note_unknown_loss(&runtime);
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 11U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+    assert(feed_runtime_packet(&runtime, &request, 12U) ==
+           H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+    assert(h1_gateway_runtime_peek_capability_response(&runtime, &response));
+    assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 13U) ==
+           H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+    assert(h1_gateway_runtime_write_response(&runtime, &response, capture_wire_write, &wire));
+    h1_gateway_runtime_capability_write_complete(&runtime, true);
+    assert(wire.count == 3U);
+    assert(wire.packets[0].payload[16] == 1U &&
+           wire.packets[0].payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_LOSS);
+    assert(wire.packets[1].payload[16] == 2U &&
+           wire.packets[1].payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_EVENT_OBSERVED_CLASSIC);
+    assert(wire.packets[2].payload[16] == 3U &&
+           wire.packets[2].type == H1_GATEWAY_PACKET_CAPABILITIES &&
+           wire.packets[2].request_id == 99U);
+    assert(h1_gateway_runtime_pop_evidence(&runtime, &response));
+    assert(response.payload[16] == 4U);
+    assert(capture_wire_write(&wire, &response));
+    assert(wire.count == 4U && wire.packets[3].payload[16] == 4U);
+    assert(!h1_gateway_runtime_pop_evidence(&runtime, &response));
+
+    /* Both a draining write failure and an immediate response failure close
+     * the session, discard remaining egress, and invalidate transmit authority. */
+    for (size_t fail_at = 0U; fail_at <= 1U; ++fail_at) {
+        h1_gateway_runtime_init(&runtime, 7U, 11U);
+        assert(feed_runtime_packet(&runtime, &request, 10U) ==
+               H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+        h1_gateway_runtime_capability_write_complete(&runtime, true);
+        h1_gateway_runtime_enable_h2_control(&runtime);
+        assert(h1_gateway_tx_session_arm(&runtime.h2_tx_session, grant_id, 13U, 100U) ==
+               H1_GATEWAY_TX_SESSION_ARMED);
+        assert(h1_gateway_runtime_observe_classic(&runtime, &frame, 14U) ==
+               H1_GATEWAY_RUNTIME_EVIDENCE_RETAINED);
+        assert(feed_runtime_packet(&runtime, &request, 15U) ==
+               H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+        assert(h1_gateway_runtime_peek_capability_response(&runtime, &response));
+        wire.count = 0U;
+        wire.fail_at = fail_at;
+        assert(!h1_gateway_runtime_write_response(&runtime, &response, capture_wire_write, &wire));
+        assert(wire.count == fail_at);
+        assert(!h1_gateway_session_is_active(&runtime.session));
+        assert(!runtime.capability_response_pending && !runtime.h2_control_enabled);
+        assert(!runtime.h2_tx_session.armed && !runtime.h2_terminal_pending);
+        assert(!h1_gateway_runtime_pop_evidence(&runtime, &response));
+        assert(feed_runtime_packet(&runtime, &request, 16U) ==
+               H1_GATEWAY_RUNTIME_CAPABILITY_RESPONSE_READY);
+        h1_gateway_runtime_capability_write_complete(&runtime, true);
+    }
 }
 
 static void test_gateway_runtime_drops_partial_and_queued_data_after_write_failure(void) {
@@ -1086,6 +1301,35 @@ static void test_motor_cadence_counters_and_end_stops_match_the_fixture(void) {
     assert(out.publish_heartbeat && out.heartbeat.data[1] == 0U);
 }
 
+static void test_servo_target_maps_endpoints_neutral_rounding_and_clamps(void) {
+    assert(H1_SERVO_REFRESH_HZ == 50U);
+    assert(H1_SERVO_PERIOD_US == 20000U);
+    assert(h1_servo_target_to_pulse_us(0U) == 900U);
+    assert(h1_servo_target_to_pulse_us(500U) == 1500U);
+    assert(h1_servo_target_to_pulse_us(1000U) == 2100U);
+    /* The 1.2 us/tick slope rounds to the nearest whole microsecond. */
+    assert(h1_servo_target_to_pulse_us(1U) == 901U);
+    assert(h1_servo_target_to_pulse_us(2U) == 902U);
+    assert(h1_servo_target_to_pulse_us(3U) == 904U);
+    assert(h1_servo_target_to_pulse_us(4U) == 905U);
+    assert(h1_servo_target_to_pulse_us(499U) == 1499U);
+    assert(h1_servo_target_to_pulse_us(501U) == 1501U);
+    assert(h1_servo_target_to_pulse_us(1001U) == 2100U);
+    assert(h1_servo_target_to_pulse_us(UINT16_MAX) == 2100U);
+}
+
+static void test_servo_mapping_is_monotonic_and_bounded_for_every_valid_target(void) {
+    uint16_t previous_pulse = h1_servo_target_to_pulse_us(0U);
+    uint16_t target;
+
+    for (target = 0U; target <= H1_MOTOR_MAX_POSITION_TICKS; ++target) {
+        const uint16_t pulse = h1_servo_target_to_pulse_us(target);
+        assert(pulse >= 900U && pulse <= 2100U);
+        assert(pulse >= previous_pulse);
+        previous_pulse = pulse;
+    }
+}
+
 int main(void) {
     test_gateway_packet_matches_shared_rust_golden_vector();
     test_gateway_stays_disarmed_and_never_turns_valid_tx_into_can_activity();
@@ -1101,12 +1345,16 @@ int main(void) {
     test_evidence_queue_owns_reconnect_loss_sequence();
     test_gateway_runtime_gates_evidence_on_report_write_and_discloses_recovery();
     test_gateway_runtime_exposes_h2_requests_only_after_explicit_enablement();
+    test_gateway_runtime_refresh_preserves_capture_and_fails_closed_on_write_failure();
     test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evidence();
+    test_gateway_runtime_writes_queued_evidence_before_refresh_and_fails_closed();
     test_gateway_runtime_drops_partial_and_queued_data_after_write_failure();
     test_gateway_rejects_every_invalid_envelope_before_classifying_an_action();
     test_motor_matches_the_target_fixture_status_and_heartbeat_vectors();
     test_motor_rejects_near_misses_and_stop_holds_immediately();
     test_motor_cadence_counters_and_end_stops_match_the_fixture();
+    test_servo_target_maps_endpoints_neutral_rounding_and_clamps();
+    test_servo_mapping_is_monotonic_and_bounded_for_every_valid_target();
     (void)puts("h1 portable core tests passed");
     return 0;
 }

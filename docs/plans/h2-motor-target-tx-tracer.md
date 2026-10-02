@@ -110,6 +110,10 @@ unless it explicitly says **HIL verified**; hardware remains opt-in.
   bounded audit lane, and raw physical facts are rendered.
 - [x] USB-open resilience: repeat only the read-side capability handshake; do
   not retry Arm, target, or Disarm.
+- [x] Host-reopen regression: an already-active gateway answers a fresh
+  capability query without arming, resetting the grant, or losing pending
+  controller evidence. Older queued evidence must precede the reply on UART;
+  a capability refresh does not recover an unknown control grant.
 - [x] Regression: lifecycle results advance the one shared gateway sequence
   horizon, so accepted/terminal evidence cannot fabricate a later sequence-gap
   warning. H2 reports label those facts as controller evidence; receive-only
@@ -121,6 +125,10 @@ unless it explicitly says **HIL verified**; hardware remains opt-in.
   panel still needs a deliberate information-design pass before it becomes the
   broader workbench HIL view. This starts in memory and has no live-recording
   durability claim.
+- [x] H2 diagnostic presentation: show capability state, controller-versus-ECU
+  evidence, continuity-valid current versus retained historical status, and a
+  segmented sample-order chart. A poll error latches Arm/Apply/editing off;
+  empty successful polls cannot silently restore observation continuity.
 - [x] H2.2 deterministic diagnostic regressions: the H2 application contract
   covers clean lifecycle plus later status, controller success with missing
   status, retained loss/protocol/disconnect concerns, and foreign or
@@ -139,6 +147,15 @@ unless it explicitly says **HIL verified**; hardware remains opt-in.
   not the overall product navigation.
 - [ ] H2a generic physical TX: separately planned only after H2.3 and a
   product/safety decision. It is not implied by the motor tracer.
+- [ ] H2b optional servo output: portable pulse mapping is tested; default-off
+  PWM integration and physical preflight remain. See the
+  [servo checklist](h2b-servo-demo.md).
+
+Use the [H2 run record](../../hil/fixtures/h2-run-record-template.md) for
+H2.3/H2.4 evidence. On the current bench, a passive check received valid
+`0x101`/`0x102` envelopes but no capability reply after USB reopen while the
+gateway retained boot ID `1583886118`. This reproduced the active-session
+handshake defect; it was not a complete guarded TX acceptance run.
 
 ## Checkpoints and acceptance evidence
 

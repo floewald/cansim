@@ -64,7 +64,11 @@ void h1_gateway_runtime_init(
  */
 void h1_gateway_runtime_enable_h2_control(h1_gateway_runtime_t *runtime);
 
-/* Feeds one arbitrary UART byte; only an exact capability request can respond. */
+/*
+ * Feeds one arbitrary UART byte. Exact capability requests may negotiate or
+ * refresh an active capture; H2 control handoff still requires explicit enablement.
+ * Bytes are rejected while a capability response or H2 request is pending.
+ */
 h1_gateway_runtime_uart_result_t h1_gateway_runtime_receive_uart_byte(
     h1_gateway_runtime_t *runtime,
     uint8_t byte,
@@ -120,10 +124,31 @@ bool h1_gateway_runtime_h2_report_terminal(
     h1_gateway_packet_t *out_response
 );
 
-/* Releases the report slot and transitions to active only on a successful write. */
+/*
+ * Releases the report slot. Initial negotiation activates only after success;
+ * successful refresh preserves active capture, H2 authority, and pending results.
+ * A failed write clears egress and invalidates H2 authority as a transport failure.
+ */
 void h1_gateway_runtime_capability_write_complete(
     h1_gateway_runtime_t *runtime,
     bool write_succeeded
+);
+
+typedef bool (*h1_gateway_packet_write_fn)(void *context, const h1_gateway_packet_t *packet);
+
+/*
+ * Single-task response writer: drains only the older assigned-sequence prefix
+ * of the bounded evidence queue before the response. Newer evidence stays queued.
+ * The caller must write direct responses in their preparation order, and the
+ * callback must not reenter the runtime. Any write failure
+ * stops immediately and clears egress/authority through the transport-failure path.
+ * Capability callers still report successful completion after this returns true.
+ */
+bool h1_gateway_runtime_write_response(
+    h1_gateway_runtime_t *runtime,
+    const h1_gateway_packet_t *response,
+    h1_gateway_packet_write_fn write_packet,
+    void *write_context
 );
 
 /* Clears egress state at a confirmed transport failure; never performs CAN TX. */

@@ -190,6 +190,63 @@ fn h2_diagnostic_summary_does_not_claim_ecu_effect_until_later_status_arrives() 
 }
 
 #[test]
+fn h2_current_status_clears_without_discarding_historical_chart_evidence() {
+    let mut application =
+        PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
+    let status = |sequence| {
+        PhysicalGatewayEvent::CanFrameObserved(
+            PhysicalCanFrameObserved::new(
+                metadata(sequence),
+                CanCapturePoint::AdapterBusCapture,
+                CanFrame::classic_data(
+                    CanIdentifier::standard(0x101).unwrap(),
+                    &[10, 0, 0xd5, 0x02, 0x03, 0, 100, 0],
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+        )
+    };
+    let host = HostEventMetadata::new(Some(metadata(1).scope()), HostReceiptTimeUs::new(55));
+    application.ingest_gateway_event(status(1)).unwrap();
+    assert!(application.diagnostic_summary().current_status().is_some());
+    application
+        .ingest_gateway_event(PhysicalGatewayEvent::HostDataLoss(
+            HostDataLoss::new(
+                host,
+                PhysicalDataLossQuantity::Exact(2),
+                HostDataLossReason::GatewaySequenceGap,
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+    assert!(application.diagnostic_summary().current_status().is_none());
+    assert!(application.diagnostic_summary().latest_status().is_some());
+    application.ingest_gateway_event(status(2)).unwrap();
+    assert!(application.diagnostic_summary().current_status().is_some());
+    assert_eq!(application.inspection().samples().len(), 2);
+    assert_ne!(
+        application.inspection().samples()[0].segment(),
+        application.inspection().samples()[1].segment()
+    );
+    application
+        .ingest_gateway_event(PhysicalGatewayEvent::HostGatewayDisconnected(
+            HostGatewayDisconnected::new(host),
+        ))
+        .unwrap();
+    assert!(application.diagnostic_summary().current_status().is_none());
+    assert_eq!(application.inspection().samples().len(), 2);
+
+    let mut bounded = PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 1, 8).unwrap();
+    bounded.ingest_gateway_event(status(1)).unwrap();
+    assert!(bounded.ingest_gateway_event(status(2)).is_err());
+    let summary = bounded.diagnostic_summary();
+    assert!(summary.history_exhausted());
+    assert!(summary.current_status().is_none());
+    assert!(summary.latest_status().is_some());
+}
+
+#[test]
 fn h2_diagnostic_summary_keeps_loss_protocol_and_disconnect_concerns_visible() {
     let mut application =
         PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();

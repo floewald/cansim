@@ -47,4 +47,10 @@ bool h1_gateway_evidence_queue_pop(
     h1_gateway_packet_t *out_packet
 );
 
+/* Reads the oldest assigned-sequence packet without consuming it. */
+bool h1_gateway_evidence_queue_peek(
+    const h1_gateway_evidence_queue_t *queue,
+    h1_gateway_packet_t *out_packet
+);
+
 #endif

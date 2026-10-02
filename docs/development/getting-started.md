@@ -41,9 +41,12 @@ npm run build
 npm run tauri dev
 ```
 
-It offers two fixed virtual presets, a paged observation view, and a raw-row
-inspector. It can neither connect to the ESP32 bench nor send, record, replay,
-read files, or access a network. Before changing its backend mapping, run
+It offers fixed virtual presets, a paged observation view, and a raw-row
+inspector, plus separate development-recording, fake-bench, receive-only H1,
+and guarded H2 views. The physical views require explicit port selection;
+H2 can send only one fixed motor target per grant. See the
+[demo guide](../user-guide/demo-getting-started.md) for hardware steps and
+non-claims. Before changing its backend mapping, run
 `cargo test -p cansim-desktop`; the initial macOS compile check is
 `cargo check -p cansim-desktop`. See the
 [desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md) for its limits.
@@ -89,7 +92,8 @@ normal local gate.
 | `cargo xtask check` | Format, lint, test, and docs in that order. |
 | `cargo run --quiet --locked -p cansim-cli -- demo motor-v1` | One-second all-virtual motor tracer summary. Add `--trace` for raw frame rows. |
 | `npm run build` in `apps/cansim-desktop` | Type-check and build the experimental React view. |
-| `npm run tauri dev` in `apps/cansim-desktop` | Open the virtual-only desktop tracer on the current host. |
+| `npm run test:h2` in `apps/cansim-desktop` | Fake desktop calls exercise H2 observation-fault/control presentation without hardware. |
+| `npm run tauri dev` in `apps/cansim-desktop` | Open the desktop workbench; physical connections remain explicit and opt-in. |
 
 Coverage tooling, representative-load UI tests, hardware commands, and CI are
 intentionally deferred. The isolated desktop probe's Node/native checks are

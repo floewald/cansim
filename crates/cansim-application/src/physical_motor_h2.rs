@@ -158,6 +158,7 @@ pub struct PhysicalMotorH2DiagnosticSummary {
     control_state: PhysicalMotorH2ControlState,
     capability: Option<PhysicalMotorH2CapabilitySummary>,
     latest_status: Option<PhysicalMotorH2StatusEvidence>,
+    current_status: Option<PhysicalMotorH2StatusEvidence>,
     ecu_effect: PhysicalMotorH2EcuEffectEvidence,
     concerns: Vec<PhysicalMotorH2DiagnosticConcern>,
     history_exhausted: bool,
@@ -182,10 +183,18 @@ impl PhysicalMotorH2DiagnosticSummary {
         self.capability
     }
 
-    /// Returns the last exact `motor-target-v1` status projection, if any.
+    /// Returns the last retained exact status, including historical evidence
+    /// after a discontinuity. Use `current_status` for continuity-valid values.
     #[must_use]
     pub const fn latest_status(&self) -> Option<PhysicalMotorH2StatusEvidence> {
         self.latest_status
+    }
+
+    /// Returns the latest exact status only while observation continuity holds.
+    /// This is not a wall-clock freshness or current motor-motion guarantee.
+    #[must_use]
+    pub const fn current_status(&self) -> Option<PhysicalMotorH2StatusEvidence> {
+        self.current_status
     }
 
     /// Separates controller evidence from a later ECU status observation.
@@ -474,6 +483,7 @@ impl PhysicalMotorH2Session {
             control_state: self.control_state,
             capability,
             latest_status,
+            current_status: self.inspection.current_values().and(latest_status),
             ecu_effect,
             concerns,
             history_exhausted: snapshot.history_exhausted(),

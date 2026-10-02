@@ -5,6 +5,7 @@ void h1_gateway_session_init(h1_gateway_session_t *session) {
         return;
     }
     session->state = H1_GATEWAY_SESSION_DISCONNECTED;
+    session->capability_write_pending = false;
     session->prior_session_evidence_unavailable = false;
 }
 
@@ -16,7 +17,9 @@ h1_gateway_session_receive_result_t h1_gateway_session_receive_packet(
     h1_gateway_packet_t *out_response
 ) {
     h1_gateway_event_metadata_t metadata;
-    if (session == NULL || session->state != H1_GATEWAY_SESSION_DISCONNECTED ||
+    if (session == NULL || session->capability_write_pending ||
+        (session->state != H1_GATEWAY_SESSION_DISCONNECTED &&
+         session->state != H1_GATEWAY_SESSION_ACTIVE) ||
         !h1_gateway_payload_is_capability_request(packet) ||
         !h1_gateway_metadata_source_prepare(metadata_source, software_receive_time_us, &metadata) ||
         h1_gateway_payload_build_capabilities(packet->request_id, &metadata, out_response) !=
@@ -24,7 +27,10 @@ h1_gateway_session_receive_result_t h1_gateway_session_receive_packet(
         return H1_GATEWAY_SESSION_PACKET_REJECTED;
     }
     h1_gateway_metadata_source_commit(metadata_source);
-    session->state = H1_GATEWAY_SESSION_NEGOTIATING;
+    session->capability_write_pending = true;
+    if (session->state == H1_GATEWAY_SESSION_DISCONNECTED) {
+        session->state = H1_GATEWAY_SESSION_NEGOTIATING;
+    }
     return H1_GATEWAY_SESSION_CAPABILITY_RESPONSE_READY;
 }
 
@@ -32,9 +38,10 @@ void h1_gateway_session_capability_write_complete(
     h1_gateway_session_t *session,
     bool write_succeeded
 ) {
-    if (session == NULL || session->state != H1_GATEWAY_SESSION_NEGOTIATING) {
+    if (session == NULL || !session->capability_write_pending) {
         return;
     }
+    session->capability_write_pending = false;
     if (write_succeeded) {
         session->state = H1_GATEWAY_SESSION_ACTIVE;
     } else {
@@ -48,6 +55,7 @@ void h1_gateway_session_write_failed(h1_gateway_session_t *session) {
         return;
     }
     session->state = H1_GATEWAY_SESSION_DISCONNECTED;
+    session->capability_write_pending = false;
     session->prior_session_evidence_unavailable = true;
 }
 

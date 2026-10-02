@@ -3,8 +3,8 @@
 This guide gives you a short, honest demonstration route for Cansim today:
 
 1. run the deterministic virtual motor workbench;
-2. show the isolated ESP32-to-ESP32 Classic-CAN proof; and
-3. explain the in-progress live gateway path without claiming that it is already
+2. connect the H2 gateway and inspect real motor status; and
+3. run the guarded target loop without claiming that it is already
    a full CANoe replacement.
 
 Use only the isolated ESP32/SN65HVD230 bench. Never connect this setup to a
@@ -56,6 +56,11 @@ The already proven H0 ping/pong image is the clearest physical demonstration.
 It is deliberately separate from the future Cansim gateway: it proves the
 electrical CAN path, acknowledgement, and two-node communication on this
 isolated bench.
+
+**Choose one firmware route.** The H0 monitor commands below work only on H0
+Ping/Pong images. If the boards already have the H2 gateway and motor-ECU
+images, skip the H0 commands and use section 4. Reflashing H0 would replace
+those images, not add a second demonstration mode.
 
 Before powering the boards, check:
 
@@ -149,26 +154,73 @@ Still required before a full receive-only live demo:
    and the desktop's explicit-port live trace panel;
 3. add durable live recording and the linked live chart.
 
-For the separate H2 tracer-bullet profile, the desktop panel now has an
-explicitly guarded control path: select a port, wait for capability evidence,
-Arm, apply one `0..=1000` motor target, wait for typed controller and status
-evidence, Disarm, then disconnect. It offers no raw-frame editor, cyclic send,
-or automatic control-command retry. It may repeat only the capability handshake
-after a USB-open reset race. The H2 image is flashed only to the isolated bench;
-the complete HIL run is still unverified, so this is not a live demonstration
-claim yet.
+## 4. Run the guarded H2 motor bench
+
+The gateway is the laptop's CAN adapter; the second ESP32 is the motor ECU.
+Our observed ports were `/dev/cu.usbserial-0001` and `/dev/cu.usbserial-6`
+respectively. Check them again; port names alone do not establish board roles.
+
+```text
+hil/firmware/tools/h1ctl ports
+```
+
+If a gateway firmware update is needed, select the verified **gateway** role
+in the ignored local board configuration first, then run from the repository
+root on a clean, committed revision:
+
+```text
+hil/firmware/tools/h1ctl h2-build --role gateway
+hil/firmware/tools/h1ctl h2-flash --role gateway \
+  --port /dev/cu.usbserial-0001 --isolated-bench
+```
+
+Do not flash the gateway image to the motor ECU. The existing motor-ECU image
+publishes `0x101` status and `0x102` heartbeat. It needs no servo for this demo.
+Build/flash guards and role configuration are explained in
+[the firmware guide](../../hil/firmware/README.md).
+
+Start the desktop using the command in section 1. Open **Guarded H2 motor**,
+enter the observed gateway port, adapter `1`, channel `0`, and Connect.
+
+1. Wait for the **exact H2 capability report**. “Connected” means the serial
+   port opened, not that the handshake or CAN bus has been proved. If Arm stays
+   disabled, inspect the capability diagnostic instead of bypassing the guard.
+2. Confirm raw `0x101`/`0x102` traffic and the status/chart. These are real
+   CAN observations; position is the ECU's simulated fixture position.
+3. On the isolated bench, **Arm**, then **Apply target** within the displayed
+   grant period (currently 30 s). Use one target per grant; no automatic retry.
+4. Inspect controller acceptance/terminal result and the later target echo /
+   actual-position progression separately. Controller success alone is not ECU
+   action proof, and later status is not a command-specific acknowledgement.
+5. **Disarm**, wait for gateway confirmation, then Disconnect. A serial/read
+   error blocks further Arm/Apply and stays latched until a deliberate fresh
+   connection; Disarm stays available where a retained grant permits it. Do not
+   interpret a failed Disarm or lost connection as a safe actuator stop.
+
+Copy the [H2 run record](../../hil/fixtures/h2-run-record-template.md) and fill
+it with the actual audit/raw evidence. The H2 panel currently retains bounded
+in-memory history and a sample-order chart, not a durable live recording or a
+wall-clock freshness guarantee. A complete HIL acceptance claim requires the
+recorded capability → command → controller → ECU observation → Disarm run.
+
+### Optional servo — a later, separate step
+
+The portable target-to-pulse mapping is tested; PWM output is not enabled yet.
+Follow the [servo preflight](../../hil/docs/servo-actuator-preflight.md) before
+adding a supply, lead connection, or GPIO. Do not power a servo from 3.3 V or
+interpret the simulated position as measured servo angle.
 
 ## A good five-minute colleague walkthrough
 
 1. Open the generated virtual HTML workbench and explain that the same motor
    scenario is deterministic and repeatable.
-2. Run the H0 `start 3` proof and show the three PASS results.
+2. On the H2 images, show the exact capabilities and real `0x101`/`0x102`
+   traffic. Use H0 `start 3` only if the boards have H0 images instead.
 3. Point out the separation: Cansim owns simulation/recording/analysis; the
    ESP32 is a replaceable physical adapter, not the CAN interpretation layer.
-4. State the next milestone plainly: flash the separately guarded H2 gateway
-profile and capture an isolated Arm → target → status → Disarm run with the
-desktop audit and raw trace. The UI control path exists, but no physical result
-is claimed until that run is recorded.
+4. Show an isolated Arm → target → controller result → later status → Disarm
+   run, or state which step is still unverified. Keep the evidence limits
+   visible rather than presenting a UI click as physical proof.
 
 For CAN wiring concepts such as termination and reflection, see
 [CAN fundamentals](../learning/can-fundamentals.md) and
