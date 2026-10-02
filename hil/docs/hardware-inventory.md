@@ -11,6 +11,7 @@ to add them deliberately.
 | 1 | `ESP-32`, “WiFi+BT SoC Inside”, ISM 2.4 GHz 802.11 b/g/n, FCC/CE marks; no manufacturer visible | Gateway or simulated ECU | Likely an original-ESP32-family board; exact module revision unverified. |
 | 1 | `ESP-WROOM-32`, FCC ID `2AC7Z-ESPWROOM32`, `R 211-161007`; Joy-IT board | Gateway or simulated ECU | ESP-WROOM-32/original-ESP32 family. |
 | 2 | [SN65HVD230 CAN transceiver modules](https://www.roboter-bausatz.de/p/can-bus-modul-sn65hvd230-tranceiver) | One physical CAN layer per ESP32 | 3.3-V Classic-CAN transceiver modules. |
+| 1 | SpringRC `SM-S2309S`, three-wire socket | Optional H2b visible actuator | Positional analog micro servo; no power source or signal GPIO selected yet. |
 
 The differing small chips on otherwise similar boards are likely USB-to-serial
 bridges, regulators, or flash variants. Those normally do not affect CAN
@@ -58,3 +59,15 @@ including physical-bus verification, is recorded in the
 The Cansim simulator will exercise CAN FD. This bench must explicitly report
 that it cannot carry or validate FD traffic; a future FD-capable controller,
 transceiver, and host interface are required for that lane.
+
+## Optional servo-actuator status
+
+The identified `SM-S2309S` is a conventional **positional** analog hobby servo,
+not a continuous-rotation motor. Its vendor sheet specifies 4.8–6.0 V supply,
+900–2100 µs position pulses, a 1500 µs neutral point, nominal ±60° travel, and
+up to 0.8 A (4.8 V) / 1.0 A (6 V) stall current. The local unmodified reference
+is [springrc-sm-s2309s-datasheet.pdf](vendor/springrc-sm-s2309s-datasheet.pdf).
+
+It is therefore intentionally **not yet wired or firmware-enabled**. ESP32
+3.3-V power and a breadboard rail must not supply it. The proposed H2b mapping
+and preflight are in [servo-actuator-preflight.md](servo-actuator-preflight.md).
