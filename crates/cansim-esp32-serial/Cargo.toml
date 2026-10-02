@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 cansim-core = { path = "../cansim-core" }
+cansim-motor-target-v1 = { path = "../cansim-motor-target-v1" }
 cansim-physical = { path = "../cansim-physical" }
 serialport = { version = "4.10.1", default-features = false }
 

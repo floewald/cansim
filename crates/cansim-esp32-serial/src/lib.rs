@@ -1,19 +1,25 @@
 #![forbid(unsafe_code)]
 
-//! Explicit-port, receive-only transport for the H1 ESP32 gateway protocol.
+//! Explicit-port serial transports for the ESP32 gateway protocol.
 //!
 //! This adapter opens only a caller-named serial port. It sends the correlated
 //! capability request and maps incoming COBS/CRC bytes into typed facts. It
-//! does not enumerate/select ports, arm a bus, or expose CAN transmission.
+//! does not enumerate/select ports or arm a bus. [`Esp32GatewaySerial`] stays
+//! receive-only. [`Esp32H2GatewaySerial`] is a narrowly scoped protocol bridge
+//! for the fixture-specific H2 lifecycle; a later application boundary must
+//! still make the selected physical target and deliberate arm action explicit.
 
 use std::fmt;
 use std::io::{self, Read, Write};
 use std::time::Duration;
 
 use cansim_core::AdapterId;
+use cansim_motor_target_v1::TargetCommand;
 use cansim_physical::{
-    GatewayDevicePayloadError, GatewayReceiveByteStream, GatewayRequestId, HostReceiptTimeUs,
-    PhysicalChannelId, PhysicalGatewayEvent,
+    GatewayDevicePayloadError, GatewayPacketCodec, GatewayPacketDecodeError,
+    GatewayPacketStreamDecoder, GatewayPacketType, GatewayReceiveByteStream, GatewayReceiveSession,
+    GatewayRequestId, GatewayTxControlError, GatewayTxResponse, GatewayTxSession,
+    HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
 };
 
 /// Fixed H1 USB-UART protocol baud rate.
@@ -57,6 +63,59 @@ impl fmt::Display for Esp32SerialError {
 }
 
 impl std::error::Error for Esp32SerialError {}
+
+/// Failure while using the fixture-specific H2 control protocol over one
+/// already selected serial stream.
+#[derive(Debug)]
+pub enum Esp32H2SerialError {
+    /// The request could not be written completely.
+    Write(io::Error),
+    /// A receive attempt failed for a reason other than a normal timeout.
+    Read(io::Error),
+    /// A COBS/CRC packet was malformed at the serial boundary.
+    Packet(GatewayPacketDecodeError),
+    /// The receive-only H1 capability request could not be constructed.
+    Capability(GatewayDevicePayloadError),
+    /// The H2 arm/move/disarm lifecycle rejected the request or response.
+    Control(GatewayTxControlError),
+}
+
+impl fmt::Display for Esp32H2SerialError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Write(error) => write!(formatter, "could not write H2 gateway request: {error}"),
+            Self::Read(error) => write!(
+                formatter,
+                "could not read selected ESP32 serial port: {error}"
+            ),
+            Self::Packet(error) => {
+                write!(formatter, "received malformed H2 gateway packet: {error}")
+            }
+            Self::Capability(error) => write!(
+                formatter,
+                "could not build gateway capability request: {error}"
+            ),
+            Self::Control(error) => write!(
+                formatter,
+                "H2 gateway lifecycle rejected protocol data: {error:?}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Esp32H2SerialError {}
+
+/// One validated fact received by the H2 serial bridge.
+///
+/// `Control` preserves the arm, controller-acceptance, terminal, rejection,
+/// and disarm evidence separately from ordinary H1 physical observations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Esp32H2GatewayInbound {
+    /// An H1 capability or gateway observation fact.
+    Physical(PhysicalGatewayEvent),
+    /// A correlated H2 lifecycle result.
+    Control(GatewayTxResponse),
+}
 
 /// Host-side H1 byte transport over a supplied stream.
 #[derive(Debug)]
@@ -136,6 +195,158 @@ pub fn open_explicit(
     Ok(Esp32GatewaySerial::new(port, adapter, channel))
 }
 
+/// Host-side serial bridge for the narrow H2 motor-target control protocol.
+///
+/// Constructing this value has no operating-system or CAN side effect. The
+/// wrapped stream is deliberately supplied by the caller, and control packets
+/// can only be created through [`GatewayTxSession`]'s arm → move → disarm
+/// state machine. This type does not expose arbitrary CAN-frame transmission.
+#[derive(Debug)]
+pub struct Esp32H2GatewaySerial<P> {
+    port: P,
+    adapter: AdapterId,
+    channel: PhysicalChannelId,
+    decoder: GatewayPacketStreamDecoder,
+    receive_session: GatewayReceiveSession,
+    tx_session: GatewayTxSession,
+}
+
+impl<P: Read + Write> Esp32H2GatewaySerial<P> {
+    /// Binds one caller-supplied stream to one selected adapter/channel.
+    #[must_use]
+    pub const fn new(port: P, adapter: AdapterId, channel: PhysicalChannelId) -> Self {
+        Self {
+            port,
+            adapter,
+            channel,
+            decoder: GatewayPacketStreamDecoder::new(),
+            receive_session: GatewayReceiveSession::new(adapter, channel),
+            tx_session: GatewayTxSession::new(adapter, channel),
+        }
+    }
+
+    /// Sends the receive-side capability request needed to establish source scope.
+    pub fn begin_capabilities(
+        &mut self,
+        request_id: GatewayRequestId,
+    ) -> Result<(), Esp32H2SerialError> {
+        let packet = self
+            .receive_session
+            .begin_capabilities(request_id)
+            .map_err(Esp32H2SerialError::Capability)?;
+        self.write_packet(&packet)
+    }
+
+    /// Sends the explicit fixture-specific arm request; it cannot enqueue CAN.
+    pub fn begin_arm(&mut self, request_id: GatewayRequestId) -> Result<(), Esp32H2SerialError> {
+        let packet = self
+            .tx_session
+            .begin_arm(request_id)
+            .map_err(Esp32H2SerialError::Control)?;
+        self.write_packet(&packet)
+    }
+
+    /// Sends the one guarded motor target command after an accepted arm grant.
+    pub fn move_to(
+        &mut self,
+        request_id: GatewayRequestId,
+        command: TargetCommand,
+    ) -> Result<(), Esp32H2SerialError> {
+        let packet = self
+            .tx_session
+            .move_to(request_id, command)
+            .map_err(Esp32H2SerialError::Control)?;
+        self.write_packet(&packet)
+    }
+
+    /// Sends disarm for the active H2 grant.
+    pub fn begin_disarm(&mut self, request_id: GatewayRequestId) -> Result<(), Esp32H2SerialError> {
+        let packet = self
+            .tx_session
+            .begin_disarm(request_id)
+            .map_err(Esp32H2SerialError::Control)?;
+        self.write_packet(&packet)
+    }
+
+    /// Reads at most one OS chunk and returns each ordered, typed fact.
+    ///
+    /// A malformed packet is returned as an error rather than being silently
+    /// dropped. Higher layers must turn that failure into visible/auditable
+    /// transport evidence before continuing a physical session.
+    pub fn read_once(
+        &mut self,
+        received_at: HostReceiptTimeUs,
+    ) -> Result<Vec<Esp32H2GatewayInbound>, Esp32H2SerialError> {
+        let mut bytes = [0; READ_BUFFER_BYTES];
+        let count = match self.port.read(&mut bytes) {
+            Ok(count) => count,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) =>
+            {
+                return Ok(Vec::new());
+            }
+            Err(error) => return Err(Esp32H2SerialError::Read(error)),
+        };
+
+        let mut output = Vec::new();
+        for item in self.decoder.push(&bytes[..count]) {
+            let packet = item.map_err(Esp32H2SerialError::Packet)?;
+            match packet.packet_type() {
+                GatewayPacketType::Capabilities | GatewayPacketType::GatewayEvent => {
+                    output.extend(
+                        self.receive_session
+                            .ingest(&packet, received_at)
+                            .into_iter()
+                            .map(Esp32H2GatewayInbound::Physical),
+                    );
+                }
+                GatewayPacketType::TxResult => {
+                    let response = self
+                        .tx_session
+                        .accept_result(&packet, received_at)
+                        .map_err(Esp32H2SerialError::Control)?;
+                    output.push(Esp32H2GatewayInbound::Control(response));
+                }
+                GatewayPacketType::CapabilityRequest | GatewayPacketType::TxRequest => {
+                    return Err(Esp32H2SerialError::Control(
+                        GatewayTxControlError::UnexpectedResponse,
+                    ));
+                }
+            }
+        }
+        Ok(output)
+    }
+
+    /// Drops partial bytes, source scope, and H2 grant state at a confirmed
+    /// serial disconnect/reconnect boundary. A fresh capability exchange and
+    /// fresh arm are both required afterwards.
+    pub fn reset_transport(&mut self) {
+        self.decoder.reset();
+        self.receive_session.reset();
+        self.tx_session = GatewayTxSession::new(self.adapter, self.channel);
+    }
+
+    /// Returns the wrapped stream for controlled shutdown or test inspection.
+    #[must_use]
+    pub fn into_inner(self) -> P {
+        self.port
+    }
+
+    fn write_packet(
+        &mut self,
+        packet: &cansim_physical::GatewayPacket,
+    ) -> Result<(), Esp32H2SerialError> {
+        let bytes = GatewayPacketCodec::encode(packet);
+        self.port
+            .write_all(&bytes)
+            .map_err(Esp32H2SerialError::Write)?;
+        self.port.flush().map_err(Esp32H2SerialError::Write)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
@@ -212,5 +423,133 @@ mod tests {
             second.as_slice(),
             [PhysicalGatewayEvent::Capabilities(_)]
         ));
+    }
+
+    #[test]
+    fn h2_bridge_preserves_ordered_arm_move_terminal_and_disarm_evidence() {
+        let arm = result_packet(
+            GatewayRequestId::new(10),
+            [vec![1], vec![7; 16], 99_u64.to_le_bytes().to_vec()].concat(),
+        );
+        let accepted = result_packet(
+            GatewayRequestId::new(11),
+            [vec![2], 42_u64.to_le_bytes().to_vec()].concat(),
+        );
+        let terminal = result_packet(
+            GatewayRequestId::new(11),
+            [vec![3], 42_u64.to_le_bytes().to_vec(), vec![0]].concat(),
+        );
+        let disarmed = result_packet(GatewayRequestId::new(12), vec![4]);
+        let arm_bytes = GatewayPacketCodec::encode(&arm);
+        let input = [
+            arm_bytes.clone(),
+            GatewayPacketCodec::encode(&accepted),
+            GatewayPacketCodec::encode(&terminal),
+            GatewayPacketCodec::encode(&disarmed),
+        ]
+        .concat();
+        let port = MemoryPort {
+            read: Cursor::new(input),
+            written: Vec::new(),
+            max_read: arm_bytes.len(),
+        };
+        let mut serial = Esp32H2GatewaySerial::new(port, ADAPTER, CHANNEL);
+
+        serial.begin_arm(GatewayRequestId::new(10)).unwrap();
+        let armed = serial.read_once(HostReceiptTimeUs::new(10)).unwrap();
+        serial
+            .move_to(
+                GatewayRequestId::new(11),
+                TargetCommand::move_to(725).unwrap(),
+            )
+            .unwrap();
+        let accepted = serial.read_once(HostReceiptTimeUs::new(11)).unwrap();
+        let terminal = serial.read_once(HostReceiptTimeUs::new(12)).unwrap();
+        serial.begin_disarm(GatewayRequestId::new(12)).unwrap();
+        let disarmed = serial.read_once(HostReceiptTimeUs::new(13)).unwrap();
+
+        assert!(matches!(
+            armed.as_slice(),
+            [Esp32H2GatewayInbound::Control(GatewayTxResponse::Armed(_))]
+        ));
+        assert!(matches!(
+            accepted.as_slice(),
+            [Esp32H2GatewayInbound::Control(GatewayTxResponse::Accepted(
+                _
+            ))]
+        ));
+        assert!(matches!(
+            terminal.as_slice(),
+            [Esp32H2GatewayInbound::Control(GatewayTxResponse::Terminal(
+                _
+            ))]
+        ));
+        assert!(matches!(
+            disarmed.as_slice(),
+            [Esp32H2GatewayInbound::Control(GatewayTxResponse::Disarmed(
+                _
+            ))]
+        ));
+
+        let port = serial.into_inner();
+        let mut written = GatewayPacketStreamDecoder::new();
+        let requests = written
+            .push(&port.written)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            requests
+                .iter()
+                .map(GatewayPacket::packet_type)
+                .collect::<Vec<_>>(),
+            vec![
+                GatewayPacketType::TxRequest,
+                GatewayPacketType::TxRequest,
+                GatewayPacketType::TxRequest
+            ]
+        );
+        assert_eq!(
+            requests[1].payload(),
+            &[
+                2, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0xd5, 0x02, 1
+            ]
+        );
+    }
+
+    #[test]
+    fn h2_bridge_rejects_a_move_before_a_correlated_arm_grant() {
+        let port = MemoryPort {
+            read: Cursor::new(Vec::new()),
+            written: Vec::new(),
+            max_read: READ_BUFFER_BYTES,
+        };
+        let mut serial = Esp32H2GatewaySerial::new(port, ADAPTER, CHANNEL);
+
+        assert!(matches!(
+            serial.move_to(
+                GatewayRequestId::new(1),
+                TargetCommand::move_to(725).unwrap(),
+            ),
+            Err(Esp32H2SerialError::Control(GatewayTxControlError::NotArmed))
+        ));
+    }
+
+    fn result_packet(request_id: GatewayRequestId, body: Vec<u8>) -> GatewayPacket {
+        let mut payload = Vec::new();
+        payload.extend_from_slice(&11_u64.to_le_bytes());
+        payload.extend_from_slice(&12_u64.to_le_bytes());
+        payload.extend_from_slice(&13_u64.to_le_bytes());
+        payload.extend_from_slice(&14_u64.to_le_bytes());
+        payload.push(0);
+        payload.extend_from_slice(&body);
+        GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::TxResult,
+            0,
+            request_id,
+            payload,
+        )
+        .unwrap()
     }
 }
