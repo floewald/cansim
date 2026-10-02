@@ -40,7 +40,10 @@ pub use gateway_packet::{
     GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,
     GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,
 };
-pub use gateway_tx_control::{GatewayTxControlError, arm_request, disarm_request, move_to_request};
+pub use gateway_tx_control::{
+    GatewayArmGrant, GatewayTxControlError, arm_request, decode_arm_grant, disarm_request,
+    move_to_request,
+};
 pub use history::{
     PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot, PhysicalHistorySource,
 };

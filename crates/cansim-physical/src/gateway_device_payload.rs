@@ -18,7 +18,7 @@ use crate::{
     PhysicalGatewayEvent, PhysicalGatewayHealth, PhysicalTimeUs,
 };
 
-const METADATA_BYTES: usize = 33;
+pub(crate) const METADATA_BYTES: usize = 33;
 const CAPABILITY_BODY_BYTES: usize = 5;
 const CAPABILITY_CLASSIC: u8 = 1;
 const EVENT_OBSERVED_CLASSIC: u8 = 1;
@@ -409,7 +409,7 @@ pub fn decode_gateway_event(
     }
 }
 
-fn decode_metadata(
+pub(crate) fn decode_metadata(
     bytes: &[u8],
     adapter: AdapterId,
     channel: PhysicalChannelId,
