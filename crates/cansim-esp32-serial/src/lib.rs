@@ -240,7 +240,7 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             .receive_session
             .begin_capabilities(request_id)
             .map_err(Esp32H2SerialError::Capability)?;
-        self.write_packet(&packet)
+        self.write_packet_or_reset(&packet)
     }
 
     /// Sends the explicit fixture-specific arm request; it cannot enqueue CAN.
@@ -249,7 +249,7 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             .tx_session
             .begin_arm(request_id)
             .map_err(Esp32H2SerialError::Control)?;
-        self.write_packet(&packet)
+        self.write_packet_or_reset(&packet)
     }
 
     /// Sends the one guarded motor target command after an accepted arm grant.
@@ -262,7 +262,7 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             .tx_session
             .move_to(request_id, command)
             .map_err(Esp32H2SerialError::Control)?;
-        self.write_packet(&packet)
+        self.write_packet_or_reset(&packet)
     }
 
     /// Sends disarm for the active H2 grant.
@@ -271,7 +271,7 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             .tx_session
             .begin_disarm(request_id)
             .map_err(Esp32H2SerialError::Control)?;
-        self.write_packet(&packet)
+        self.write_packet_or_reset(&packet)
     }
 
     /// Reads at most one OS chunk and returns each ordered, typed fact.
@@ -351,6 +351,20 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             .map_err(Esp32H2SerialError::Write)?;
         self.port.flush().map_err(Esp32H2SerialError::Write)
     }
+
+    fn write_packet_or_reset(
+        &mut self,
+        packet: &cansim_physical::GatewayPacket,
+    ) -> Result<(), Esp32H2SerialError> {
+        let result = self.write_packet(packet);
+        if result.is_err() {
+            // A partial host-to-gateway write has an unknown device-side
+            // outcome. Drop the source scope and local grant rather than
+            // allowing the caller to continue with ambiguous authority.
+            self.reset_transport();
+        }
+        result
+    }
 }
 
 /// Opens exactly the caller-selected port for the H2 protocol bridge.
@@ -389,6 +403,37 @@ mod tests {
         read: Cursor<Vec<u8>>,
         written: Vec<u8>,
         max_read: usize,
+    }
+
+    #[derive(Debug)]
+    struct FailFirstWritePort {
+        read: Cursor<Vec<u8>>,
+        written: Vec<u8>,
+        failed_once: bool,
+    }
+
+    impl Read for FailFirstWritePort {
+        fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+            self.read.read(output)
+        }
+    }
+
+    impl Write for FailFirstWritePort {
+        fn write(&mut self, input: &[u8]) -> io::Result<usize> {
+            if !self.failed_once {
+                self.failed_once = true;
+                return Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "test write failure",
+                ));
+            }
+            self.written.extend_from_slice(input);
+            Ok(input.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
     impl Read for MemoryPort {
@@ -557,6 +602,27 @@ mod tests {
             ),
             Err(Esp32H2SerialError::Control(GatewayTxControlError::NotArmed))
         ));
+    }
+
+    #[test]
+    fn h2_bridge_fails_closed_after_a_write_with_unknown_device_outcome() {
+        let port = FailFirstWritePort {
+            read: Cursor::new(Vec::new()),
+            written: Vec::new(),
+            failed_once: false,
+        };
+        let mut serial = Esp32H2GatewaySerial::new(port, ADAPTER, CHANNEL);
+
+        assert!(matches!(
+            serial.begin_arm(GatewayRequestId::new(1)),
+            Err(Esp32H2SerialError::Write(_))
+        ));
+        serial.begin_arm(GatewayRequestId::new(2)).unwrap();
+
+        let port = serial.into_inner();
+        let request = GatewayPacketCodec::decode_framed(&port.written).unwrap();
+        assert_eq!(request.request_id(), GatewayRequestId::new(2));
+        assert_eq!(request.payload(), &[1]);
     }
 
     fn result_packet(request_id: GatewayRequestId, body: Vec<u8>) -> GatewayPacket {
