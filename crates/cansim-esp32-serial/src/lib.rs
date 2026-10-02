@@ -20,7 +20,7 @@ use cansim_physical::{
     GatewayDevicePayloadError, GatewayPacketCodec, GatewayPacketDecodeError,
     GatewayPacketStreamDecoder, GatewayPacketType, GatewayReceiveByteStream, GatewayReceiveSession,
     GatewayRequestId, GatewayTxControlError, GatewayTxResponse, GatewayTxSession,
-    HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
+    HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent, capability_request,
 };
 
 /// Fixed H1 USB-UART protocol baud rate.
@@ -241,6 +241,19 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             .receive_session
             .begin_capabilities(request_id)
             .map_err(Esp32H2SerialError::Capability)?;
+        self.write_packet_or_reset(&packet)
+    }
+
+    /// Repeats the same receive-side capability request after a host-side
+    /// serial-open reset race. This cannot arm, queue, or transmit CAN: the
+    /// envelope is always the empty capability request with its original
+    /// correlation ID. Callers must stop retrying once a matching report is
+    /// retained.
+    pub fn retry_capabilities(
+        &mut self,
+        request_id: GatewayRequestId,
+    ) -> Result<(), Esp32H2SerialError> {
+        let packet = capability_request(request_id).map_err(Esp32H2SerialError::Capability)?;
         self.write_packet_or_reset(&packet)
     }
 
@@ -632,6 +645,34 @@ mod tests {
             ),
             Err(Esp32H2SerialError::Control(GatewayTxControlError::NotArmed))
         ));
+    }
+
+    #[test]
+    fn h2_capability_retry_repeats_only_the_original_empty_capability_request() {
+        let request = GatewayRequestId::new(9);
+        let port = MemoryPort {
+            read: Cursor::new(Vec::new()),
+            written: Vec::new(),
+            max_read: READ_BUFFER_BYTES,
+        };
+        let mut serial = Esp32H2GatewaySerial::new(port, ADAPTER, CHANNEL);
+
+        serial.begin_capabilities(request).unwrap();
+        serial.retry_capabilities(request).unwrap();
+
+        let port = serial.into_inner();
+        let mut decoder = GatewayPacketStreamDecoder::new();
+        let requests = decoder
+            .push(&port.written)
+            .into_iter()
+            .map(Result::unwrap)
+            .collect::<Vec<_>>();
+        assert_eq!(requests.len(), 2);
+        for packet in requests {
+            assert_eq!(packet.packet_type(), GatewayPacketType::CapabilityRequest);
+            assert_eq!(packet.request_id(), request);
+            assert!(packet.payload().is_empty());
+        }
     }
 
     #[test]

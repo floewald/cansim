@@ -29,6 +29,7 @@ const TRACE_PAGE_SIZE: usize = 4;
 const RECORDING_FACT_PAGE_SIZE: usize = 16;
 const PHYSICAL_BENCH_FIXTURE_PREFIX: &str = "cansim-desktop-physical-motor-bench";
 const LIVE_PHYSICAL_HISTORY_CAPACITY: usize = 8_192;
+const H2_CAPABILITY_RETRY_INTERVAL: Duration = Duration::from_millis(750);
 
 /// Tauri owns synchronization only; the application workspace owns sessions,
 /// their bounded continuation state, and virtual simulation truth.
@@ -55,6 +56,8 @@ struct LiveH2Gateway {
     serial: Esp32H2GatewaySerial<Box<dyn serialport::SerialPort>>,
     session: PhysicalMotorH2Session,
     started: Instant,
+    capability_request_id: GatewayRequestId,
+    last_capability_request: Instant,
 }
 
 #[derive(Debug, Serialize)]
@@ -496,8 +499,9 @@ fn start_live_h2_gateway(
     }
     let mut serial = open_h2_explicit(&port, adapter, channel, Duration::from_millis(50))
         .map_err(|error| error.to_string())?;
+    let capability_request_id = GatewayRequestId::new(1);
     serial
-        .begin_capabilities(GatewayRequestId::new(1))
+        .begin_capabilities(capability_request_id)
         .map_err(|error| error.to_string())?;
     let session = PhysicalMotorH2Session::live_esp32_gateway(
         adapter,
@@ -511,6 +515,8 @@ fn start_live_h2_gateway(
         serial,
         session,
         started: Instant::now(),
+        capability_request_id,
+        last_capability_request: Instant::now(),
     });
     Ok(report)
 }
@@ -547,7 +553,32 @@ fn poll_live_h2_gateway(
             }
         };
     }
+    if h2_capability_retry_due(&h2.session, h2.last_capability_request.elapsed()) {
+        h2.serial
+            .retry_capabilities(h2.capability_request_id)
+            .map_err(|error| error.to_string())?;
+        h2.last_capability_request = Instant::now();
+    }
     desktop_live_h2_gateway_report(&h2.session)
+}
+
+/// Some USB-UART boards reset when the host opens the serial device. Retrying
+/// the correlated, read-side handshake after boot is safe; it cannot cross the
+/// Arm/target boundary and stops as soon as any capability evidence is held.
+fn h2_capability_retry_due(session: &PhysicalMotorH2Session, elapsed: Duration) -> bool {
+    elapsed >= H2_CAPABILITY_RETRY_INTERVAL && !h2_has_capability_evidence(session)
+}
+
+fn h2_has_capability_evidence(session: &PhysicalMotorH2Session) -> bool {
+    session
+        .inspection()
+        .page(None, LIVE_PHYSICAL_HISTORY_CAPACITY)
+        .ok()
+        .is_some_and(|page| {
+            page.facts()
+                .iter()
+                .any(|fact| matches!(fact.event(), PhysicalGatewayEvent::Capabilities(_)))
+        })
 }
 
 /// Dispatches the only supported physical authority request: explicit arm.
@@ -1367,6 +1398,26 @@ mod tests {
             require_h2_capability_evidence(&session),
             Err("wait for the H2 gateway capability report before arming".to_owned())
         );
+    }
+
+    #[test]
+    fn h2_retries_only_after_the_bounded_boot_handshake_interval_without_capabilities() {
+        let session = PhysicalMotorH2Session::live_esp32_gateway(
+            AdapterId::new(9),
+            PhysicalChannelId::new(2),
+            8,
+            8,
+        )
+        .unwrap();
+
+        assert!(!h2_capability_retry_due(
+            &session,
+            H2_CAPABILITY_RETRY_INTERVAL - Duration::from_millis(1)
+        ));
+        assert!(h2_capability_retry_due(
+            &session,
+            H2_CAPABILITY_RETRY_INTERVAL
+        ));
     }
 
     #[test]
