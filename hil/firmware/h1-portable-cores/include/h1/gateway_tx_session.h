@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "h1/can_frame.h"
 #include "h1/gateway_payload.h"
 
 /*
@@ -30,7 +31,11 @@ typedef enum {
     H1_GATEWAY_TX_SESSION_REJECTED_EXPIRED,
     H1_GATEWAY_TX_SESSION_REJECTED_ALREADY_ADMITTED,
     H1_GATEWAY_TX_SESSION_REJECTED_INVALID_CONTROL,
+    H1_GATEWAY_TX_SESSION_REJECTED_CONTROLLER_QUEUE,
 } h1_gateway_tx_session_result_t;
+
+/* A platform-owned single synchronous controller-enqueue attempt. */
+typedef bool (*h1_gateway_tx_enqueue_fn)(void *context, const h1_can_frame_t *frame);
 
 void h1_gateway_tx_session_init(h1_gateway_tx_session_t *session);
 
@@ -60,6 +65,19 @@ h1_gateway_tx_session_result_t h1_gateway_tx_session_apply(
 h1_gateway_tx_session_result_t h1_gateway_tx_session_authorize_enqueue(
     h1_gateway_tx_session_t *session,
     uint64_t now_us
+);
+
+/*
+ * Creates only the fixed, enabled `motor-target-v1` Classic frame and offers
+ * it once to the controller callback after `authorize_enqueue` succeeds.
+ * A queue failure consumes this tracer command: no automatic retry occurs.
+ */
+h1_gateway_tx_session_result_t h1_gateway_tx_session_enqueue_motor_target(
+    h1_gateway_tx_session_t *session,
+    uint16_t target_ticks,
+    uint64_t now_us,
+    h1_gateway_tx_enqueue_fn enqueue,
+    void *enqueue_context
 );
 
 /* Invalidates the active grant; future controls cannot inherit it. */

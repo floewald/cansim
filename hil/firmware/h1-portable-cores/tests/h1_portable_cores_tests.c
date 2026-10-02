@@ -101,6 +101,20 @@ static h1_gateway_runtime_uart_result_t feed_runtime_packet(
     return result;
 }
 
+typedef struct {
+    bool called;
+    h1_can_frame_t frame;
+    bool accept;
+} test_enqueue_capture_t;
+
+static bool capture_enqueue(void *context, const h1_can_frame_t *frame) {
+    test_enqueue_capture_t *capture = context;
+    assert(capture != NULL && frame != NULL);
+    capture->called = true;
+    capture->frame = *frame;
+    return capture->accept;
+}
+
 static void test_gateway_packet_matches_shared_rust_golden_vector(void) {
     static const uint8_t expected[] = {
         0x02U, 0x01U, 0x02U, 0x01U, 0x06U, 0x04U, 0x03U, 0x02U, 0x01U, 0x03U,
@@ -342,6 +356,7 @@ static void test_gateway_h2_result_packets_keep_grant_and_controller_facts_disti
 static void test_gateway_h2_grant_admits_one_target_only_before_expiry(void) {
     const uint8_t grant_id[16] = {1U};
     h1_gateway_tx_session_t session;
+    test_enqueue_capture_t capture = {.accept = true};
     h1_gateway_tx_control_t control = {
         .kind = H1_GATEWAY_TX_CONTROL_MOVE_TO,
         .grant_id = {1U},
@@ -359,8 +374,14 @@ static void test_gateway_h2_grant_admits_one_target_only_before_expiry(void) {
     control.grant_id[0] = 1U;
     assert(h1_gateway_tx_session_apply(&session, &control, 11U) ==
            H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED);
-    assert(h1_gateway_tx_session_authorize_enqueue(&session, 11U) ==
+    assert(h1_gateway_tx_session_enqueue_motor_target(
+               &session, control.target_ticks, 11U, capture_enqueue, &capture
+           ) ==
            H1_GATEWAY_TX_SESSION_MOVE_TO_ENQUEUE_AUTHORIZED);
+    assert(capture.called);
+    assert(capture.frame.identifier == H1_MOTOR_COMMAND_ID && capture.frame.dlc == 3U);
+    assert(capture.frame.data[0] == 0xD5U && capture.frame.data[1] == 0x02U &&
+           capture.frame.data[2] == 1U);
     assert(h1_gateway_tx_session_apply(&session, &control, 12U) ==
            H1_GATEWAY_TX_SESSION_REJECTED_ALREADY_ADMITTED);
     control.kind = H1_GATEWAY_TX_CONTROL_DISARM;
@@ -380,8 +401,12 @@ static void test_gateway_h2_grant_admits_one_target_only_before_expiry(void) {
            H1_GATEWAY_TX_SESSION_ARMED);
     assert(h1_gateway_tx_session_apply(&session, &control, 51U) ==
            H1_GATEWAY_TX_SESSION_MOVE_TO_ADMITTED);
-    assert(h1_gateway_tx_session_authorize_enqueue(&session, 60U) ==
+    capture.called = false;
+    assert(h1_gateway_tx_session_enqueue_motor_target(
+               &session, control.target_ticks, 60U, capture_enqueue, &capture
+           ) ==
            H1_GATEWAY_TX_SESSION_REJECTED_EXPIRED);
+    assert(!capture.called);
     assert(!session.armed);
 }
 

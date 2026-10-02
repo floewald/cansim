@@ -1,5 +1,7 @@
 #include "h1/gateway_tx_session.h"
 
+#include "h1/motor_ecu.h"
+
 #include <string.h>
 
 static bool h1_grant_is_nonzero(const uint8_t grant_id[16]) {
@@ -81,6 +83,34 @@ h1_gateway_tx_session_result_t h1_gateway_tx_session_authorize_enqueue(
     }
     session->target_pending_enqueue = false;
     session->target_already_enqueued = true;
+    return H1_GATEWAY_TX_SESSION_MOVE_TO_ENQUEUE_AUTHORIZED;
+}
+
+h1_gateway_tx_session_result_t h1_gateway_tx_session_enqueue_motor_target(
+    h1_gateway_tx_session_t *session,
+    uint16_t target_ticks,
+    uint64_t now_us,
+    h1_gateway_tx_enqueue_fn enqueue,
+    void *enqueue_context
+) {
+    h1_can_frame_t frame;
+    h1_gateway_tx_session_result_t result;
+    if (target_ticks > H1_MOTOR_MAX_POSITION_TICKS || enqueue == NULL) {
+        return H1_GATEWAY_TX_SESSION_REJECTED_INVALID_CONTROL;
+    }
+    result = h1_gateway_tx_session_authorize_enqueue(session, now_us);
+    if (result != H1_GATEWAY_TX_SESSION_MOVE_TO_ENQUEUE_AUTHORIZED) {
+        return result;
+    }
+    memset(&frame, 0, sizeof(frame));
+    frame.identifier = H1_MOTOR_COMMAND_ID;
+    frame.dlc = 3U;
+    frame.data[0] = (uint8_t)(target_ticks & UINT16_C(0xFF));
+    frame.data[1] = (uint8_t)(target_ticks >> 8U);
+    frame.data[2] = 1U;
+    if (!enqueue(enqueue_context, &frame)) {
+        return H1_GATEWAY_TX_SESSION_REJECTED_CONTROLLER_QUEUE;
+    }
     return H1_GATEWAY_TX_SESSION_MOVE_TO_ENQUEUE_AUTHORIZED;
 }
 
