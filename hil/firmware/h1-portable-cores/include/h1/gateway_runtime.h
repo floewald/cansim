@@ -105,6 +105,12 @@ h1_gateway_runtime_h2_result_t h1_gateway_runtime_enqueue_pending_motor_target(
     h1_gateway_packet_t *out_response
 );
 
+/* Returns the one controller identity awaiting a terminal result, if any. */
+bool h1_gateway_runtime_h2_pending_tx_id(
+    const h1_gateway_runtime_t *runtime,
+    uint64_t *out_tx_id
+);
+
 /* Emits a terminal result only for the current accepted TX identity. */
 bool h1_gateway_runtime_h2_report_terminal(
     h1_gateway_runtime_t *runtime,

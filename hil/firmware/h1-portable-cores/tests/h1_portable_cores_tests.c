@@ -740,6 +740,7 @@ static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evid
     h1_gateway_runtime_t runtime;
     h1_gateway_packet_t response;
     test_enqueue_capture_t capture = {.accept = true};
+    uint64_t pending_tx_id = 0U;
 
     h1_gateway_runtime_init(&runtime, 7U, 11U);
     assert(feed_runtime_packet(&runtime, &capability_request, 10U) ==
@@ -767,9 +768,12 @@ static void test_gateway_runtime_h2_retains_arm_enqueue_terminal_and_disarm_evid
     assert(response.request_id == 3U &&
            response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_ACCEPTED);
     assert(response.payload[H1_GATEWAY_METADATA_BYTES + 1U] == 1U);
+    assert(h1_gateway_runtime_h2_pending_tx_id(&runtime, &pending_tx_id));
+    assert(pending_tx_id == 1U);
     assert(h1_gateway_runtime_h2_report_terminal(
         &runtime, 32U, 1U, H1_GATEWAY_TX_TERMINAL_SUCCESS, &response
     ));
+    assert(!h1_gateway_runtime_h2_pending_tx_id(&runtime, &pending_tx_id));
     assert(response.request_id == 3U &&
            response.payload[H1_GATEWAY_METADATA_BYTES] == H1_GATEWAY_TX_RESULT_TERMINAL);
 

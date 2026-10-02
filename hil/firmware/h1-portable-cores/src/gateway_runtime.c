@@ -275,6 +275,17 @@ h1_gateway_runtime_h2_result_t h1_gateway_runtime_enqueue_pending_motor_target(
     return H1_GATEWAY_RUNTIME_H2_RESPONSE_READY;
 }
 
+bool h1_gateway_runtime_h2_pending_tx_id(
+    const h1_gateway_runtime_t *runtime,
+    uint64_t *out_tx_id
+) {
+    if (runtime == NULL || out_tx_id == NULL || !runtime->h2_terminal_pending) {
+        return false;
+    }
+    *out_tx_id = runtime->h2_pending_tx_id;
+    return true;
+}
+
 bool h1_gateway_runtime_h2_report_terminal(
     h1_gateway_runtime_t *runtime,
     uint64_t software_receive_time_us,
