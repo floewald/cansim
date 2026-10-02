@@ -290,6 +290,7 @@ dependencies = [
 name = "cansim-esp32-serial"
 version = "0.1.0"
 dependencies = [
+ "cansim-application",
  "cansim-core",
  "cansim-motor-target-v1",
  "cansim-physical",

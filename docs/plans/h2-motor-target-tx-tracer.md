@@ -70,14 +70,16 @@ manifest-bound build/flash path from the receive-only image, was compile-checked
 against the verified GPIO profile, and remains unflashed and unverified on
 hardware. Therefore neither physical transmission nor HIL evidence is implied.
 
-**Application checkpoint:** an application-owned, non-actuating H2 session now
-retains the complete gateway lifecycle in a bounded audit lane. It keeps grant,
-controller acceptance, terminal outcome, rejection, and disarm typed and
-source-aware; acceptance/terminal also link to the bounded raw physical-history
-lane. It rejects foreign scopes and out-of-order results before mutating its
-state. It still opens no serial port and cannot issue a request. The next
-checkpoint is the desktop command boundary that asks this state before it calls
-the already-guarded serial adapter.
+**Application checkpoint:** an application-owned H2 session now retains the
+complete gateway lifecycle in a bounded audit lane. It keeps grant, controller
+acceptance, terminal outcome, rejection, and disarm typed and source-aware;
+acceptance/terminal also link to the bounded raw physical-history lane. It owns
+the only arm → staged-target → disarm request state and correlation IDs, and
+uses an inward port that the already-guarded serial adapter implements. A port
+write failure leaves application state and correlation unchanged; no retry is
+implicit. The application itself still opens no serial port. The next checkpoint
+is the desktop command boundary that constructs this session, calls its three
+actions, and renders its bounded audit and raw evidence.
 
 ## Non-goals
 

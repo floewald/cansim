@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+cansim-application = { path = "../cansim-application" }
 cansim-core = { path = "../cansim-core" }
 cansim-motor-target-v1 = { path = "../cansim-motor-target-v1" }
 cansim-physical = { path = "../cansim-physical" }

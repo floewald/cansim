@@ -1,6 +1,7 @@
 use cansim_application::{
-    PhysicalMotorH2AuditKind, PhysicalMotorH2ControlState, PhysicalMotorH2Session,
-    PhysicalMotorH2SessionError,
+    PhysicalMotorH2AuditKind, PhysicalMotorH2CommandError, PhysicalMotorH2ControlPort,
+    PhysicalMotorH2ControlState, PhysicalMotorH2Session, PhysicalMotorH2SessionError,
+    StagedMotorTarget,
 };
 use cansim_core::AdapterId;
 use cansim_motor_target_v1::TargetCommand;
@@ -19,7 +20,13 @@ fn h2_application_session_retains_complete_audit_and_links_controller_evidence()
     let mut application =
         PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
     let responses = full_h2_responses(ADAPTER, CHANNEL);
+    let mut port = RecordingPort::default();
 
+    assert_eq!(application.request_arm(&mut port).unwrap().value(), 1);
+    assert!(matches!(
+        application.control_state(),
+        PhysicalMotorH2ControlState::ArmPending { request_id } if request_id.value() == 1
+    ));
     let armed = application.ingest_control_response(responses[0]).unwrap();
     assert_eq!(armed.append_sequence(), 1);
     assert_eq!(armed.physical_history_sequence(), None);
@@ -28,6 +35,13 @@ fn h2_application_session_retains_complete_audit_and_links_controller_evidence()
         PhysicalMotorH2ControlState::Armed { expires_at } if expires_at.value() == 99
     ));
 
+    assert_eq!(
+        application
+            .request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap())
+            .unwrap()
+            .value(),
+        2
+    );
     let accepted = application.ingest_control_response(responses[1]).unwrap();
     assert_eq!(accepted.physical_history_sequence().unwrap().value(), 1);
     assert!(matches!(
@@ -42,6 +56,7 @@ fn h2_application_session_retains_complete_audit_and_links_controller_evidence()
         PhysicalMotorH2ControlState::CommandSettled
     );
 
+    assert_eq!(application.request_disarm(&mut port).unwrap().value(), 3);
     let disarmed = application.ingest_control_response(responses[3]).unwrap();
     assert_eq!(disarmed.physical_history_sequence(), None);
     assert_eq!(
@@ -65,6 +80,7 @@ fn h2_application_session_retains_complete_audit_and_links_controller_evidence()
         application.audit()[3].kind(),
         PhysicalMotorH2AuditKind::Disarmed
     );
+    assert_eq!(port.calls, ["arm:1", "move:2:725", "disarm:3"]);
 
     let trace = application.inspection().page(None, 8).unwrap();
     assert_eq!(trace.facts().len(), 2);
@@ -83,7 +99,12 @@ fn h2_rejection_is_audited_without_fabricating_controller_acceptance() {
     let mut application =
         PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
     let (armed, rejected) = rejected_h2_responses(ADAPTER, CHANNEL);
+    let mut port = RecordingPort::default();
+    application.request_arm(&mut port).unwrap();
     application.ingest_control_response(armed).unwrap();
+    application
+        .request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap())
+        .unwrap();
 
     let rejection = application.ingest_control_response(rejected).unwrap();
     assert_eq!(
@@ -112,22 +133,24 @@ fn h2_rejection_is_audited_without_fabricating_controller_acceptance() {
 fn foreign_or_out_of_order_h2_results_do_not_mutate_the_audit_or_state() {
     let mut application =
         PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
+    let mut port = RecordingPort::default();
+    application.request_arm(&mut port).unwrap();
     let foreign = full_h2_responses(AdapterId::new(8), CHANNEL)[0];
     assert!(matches!(
         application.ingest_control_response(foreign),
         Err(PhysicalMotorH2SessionError::ForeignGatewayScope { .. })
     ));
     assert_eq!(application.audit().len(), 0);
-    assert_eq!(
+    assert!(matches!(
         application.control_state(),
-        PhysicalMotorH2ControlState::Disarmed
-    );
+        PhysicalMotorH2ControlState::ArmPending { .. }
+    ));
 
     let accepted = full_h2_responses(ADAPTER, CHANNEL)[1];
     assert!(matches!(
         application.ingest_control_response(accepted),
         Err(PhysicalMotorH2SessionError::UnexpectedResponse {
-            state: PhysicalMotorH2ControlState::Disarmed
+            state: PhysicalMotorH2ControlState::ArmPending { .. }
         })
     ));
     assert_eq!(application.audit().len(), 0);
@@ -140,6 +163,70 @@ fn foreign_or_out_of_order_h2_results_do_not_mutate_the_audit_or_state() {
             .len(),
         0
     );
+}
+
+#[test]
+fn h2_port_failure_neither_changes_state_nor_consumes_a_request_id() {
+    let mut application =
+        PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
+    let mut port = RecordingPort::failing("USB write failed");
+
+    assert_eq!(
+        application.request_arm(&mut port),
+        Err(PhysicalMotorH2CommandError::Port("USB write failed"))
+    );
+    assert_eq!(
+        application.control_state(),
+        PhysicalMotorH2ControlState::Disarmed
+    );
+
+    port.failure = None;
+    assert_eq!(application.request_arm(&mut port).unwrap().value(), 1);
+    assert_eq!(port.calls, ["arm:1", "arm:1"]);
+}
+
+#[derive(Debug, Default)]
+struct RecordingPort {
+    calls: Vec<String>,
+    failure: Option<&'static str>,
+}
+
+impl RecordingPort {
+    fn failing(failure: &'static str) -> Self {
+        Self {
+            calls: Vec::new(),
+            failure: Some(failure),
+        }
+    }
+
+    fn dispatch(&mut self, call: String) -> Result<(), &'static str> {
+        self.calls.push(call);
+        self.failure.map_or(Ok(()), Err)
+    }
+}
+
+impl PhysicalMotorH2ControlPort for RecordingPort {
+    type Error = &'static str;
+
+    fn begin_arm(&mut self, request_id: GatewayRequestId) -> Result<(), Self::Error> {
+        self.dispatch(format!("arm:{}", request_id.value()))
+    }
+
+    fn move_to(
+        &mut self,
+        request_id: GatewayRequestId,
+        target: StagedMotorTarget,
+    ) -> Result<(), Self::Error> {
+        self.dispatch(format!(
+            "move:{}:{}",
+            request_id.value(),
+            target.target_ticks()
+        ))
+    }
+
+    fn begin_disarm(&mut self, request_id: GatewayRequestId) -> Result<(), Self::Error> {
+        self.dispatch(format!("disarm:{}", request_id.value()))
+    }
 }
 
 fn full_h2_responses(adapter: AdapterId, channel: PhysicalChannelId) -> [GatewayTxResponse; 4] {

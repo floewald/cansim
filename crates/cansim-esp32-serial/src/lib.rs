@@ -13,6 +13,7 @@ use std::fmt;
 use std::io::{self, Read, Write};
 use std::time::Duration;
 
+use cansim_application::{PhysicalMotorH2ControlPort, StagedMotorTarget};
 use cansim_core::AdapterId;
 use cansim_motor_target_v1::TargetCommand;
 use cansim_physical::{
@@ -367,6 +368,34 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
     }
 }
 
+// The inward application port deliberately exposes only the staged fixture
+// target. This adapter remains unable to compose a raw CAN frame; it merely
+// delegates to its independently guarded serial lifecycle.
+impl<P: Read + Write> PhysicalMotorH2ControlPort for Esp32H2GatewaySerial<P> {
+    type Error = Esp32H2SerialError;
+
+    fn begin_arm(&mut self, request_id: GatewayRequestId) -> Result<(), Self::Error> {
+        Self::begin_arm(self, request_id)
+    }
+
+    fn move_to(
+        &mut self,
+        request_id: GatewayRequestId,
+        target: StagedMotorTarget,
+    ) -> Result<(), Self::Error> {
+        // `StagedMotorTarget` already admitted only 0..=1000. Reconstructing
+        // the fixture's domain command cannot fail unless the two crate
+        // contracts are changed inconsistently.
+        let command = TargetCommand::move_to(target.target_ticks())
+            .expect("a staged motor target remains valid for motor-target-v1");
+        Self::move_to(self, request_id, command)
+    }
+
+    fn begin_disarm(&mut self, request_id: GatewayRequestId) -> Result<(), Self::Error> {
+        Self::begin_disarm(self, request_id)
+    }
+}
+
 /// Opens exactly the caller-selected port for the H2 protocol bridge.
 ///
 /// Opening this explicit USB-UART path has no CAN effect. The returned bridge
@@ -389,6 +418,7 @@ pub fn open_h2_explicit(
 mod tests {
     use std::io::Cursor;
 
+    use cansim_application::PhysicalMotorH2Session;
     use cansim_physical::{
         GatewayPacket, GatewayPacketCodec, GatewayPacketType, GatewayProtocolVersion,
     };
@@ -602,6 +632,25 @@ mod tests {
             ),
             Err(Esp32H2SerialError::Control(GatewayTxControlError::NotArmed))
         ));
+    }
+
+    #[test]
+    fn application_owned_h2_port_can_dispatch_only_its_explicit_arm_request() {
+        let port = MemoryPort {
+            read: Cursor::new(Vec::new()),
+            written: Vec::new(),
+            max_read: READ_BUFFER_BYTES,
+        };
+        let mut serial = Esp32H2GatewaySerial::new(port, ADAPTER, CHANNEL);
+        let mut application =
+            PhysicalMotorH2Session::live_esp32_gateway(ADAPTER, CHANNEL, 8, 8).unwrap();
+
+        assert_eq!(application.request_arm(&mut serial).unwrap().value(), 1);
+        let port = serial.into_inner();
+        let request = GatewayPacketCodec::decode_framed(&port.written).unwrap();
+        assert_eq!(request.packet_type(), GatewayPacketType::TxRequest);
+        assert_eq!(request.request_id(), GatewayRequestId::new(1));
+        assert_eq!(request.payload(), &[1]);
     }
 
     #[test]
