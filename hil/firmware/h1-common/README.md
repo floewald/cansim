@@ -16,3 +16,11 @@ Optionally copy `h1_port_bindings.local.example` to the ignored
 `h1ctl` then refuses a different port. This is a useful local tripwire, not a
 hardware identity proof: USB port names can change. The operator must still
 check the physical board/role and record that mapping for every HIL attempt.
+
+Optional servo output adds `H1_SERVO_ENABLED`, `H1_SERVO_GPIO`,
+`H1_SERVO_EXTERNAL_POWER_VERIFIED`, and `H1_SERVO_PINOUT_VERIFIED` to this same
+ignored configuration. Default enablement is zero. Enabling requires the
+physical motor-ECU role, verified power/connector wiring, and an allowed GPIO
+that does not overlap the actual CAN mapping. See the
+[servo preflight](../../docs/servo-actuator-preflight.md) before setting these
+flags; a software build does not verify physical wiring.

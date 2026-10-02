@@ -56,4 +56,39 @@
 #endif
 #endif
 
+/* Servo output is a separate optional physical motor-ECU decision. */
+#ifndef H1_SERVO_ENABLED
+#define H1_SERVO_ENABLED 0
+#endif
+
+#if H1_SERVO_ENABLED != 0 && H1_SERVO_ENABLED != 1
+#error "H1_SERVO_ENABLED must be 0 or 1"
+#endif
+
+#if H1_SERVO_ENABLED
+#if !CONFIG_CANSIM_H1_PHYSICAL_PROFILE || !H1_BOARD_WIRING_VERIFIED || \
+    H1_BOARD_ROLE != H1_BOARD_ROLE_MOTOR_ECU
+#error "Servo output requires the verified physical motor-ECU role"
+#endif
+#if !defined(H1_SERVO_EXTERNAL_POWER_VERIFIED) || H1_SERVO_EXTERNAL_POWER_VERIFIED != 1
+#error "Servo output requires H1_SERVO_EXTERNAL_POWER_VERIFIED 1"
+#endif
+#if !defined(H1_SERVO_PINOUT_VERIFIED) || H1_SERVO_PINOUT_VERIFIED != 1
+#error "Servo output requires H1_SERVO_PINOUT_VERIFIED 1"
+#endif
+#ifndef H1_SERVO_GPIO
+#error "Servo output requires an explicit H1_SERVO_GPIO"
+#elif H1_SERVO_GPIO != 18 && H1_SERVO_GPIO != 19 && H1_SERVO_GPIO != 23 && \
+      H1_SERVO_GPIO != 25 && H1_SERVO_GPIO != 26 && H1_SERVO_GPIO != 27 && \
+      H1_SERVO_GPIO != 32 && H1_SERVO_GPIO != 33
+#error "H1_SERVO_GPIO must be an allowed free output pin: 18,19,23,25,26,27,32,33"
+#elif H1_SERVO_GPIO == H1_TWAI_TX_GPIO || H1_SERVO_GPIO == H1_TWAI_RX_GPIO
+#error "H1_SERVO_GPIO must not overlap the configured CAN GPIOs"
+#endif
+#else
+#ifndef H1_SERVO_GPIO
+#define H1_SERVO_GPIO (-1)
+#endif
+#endif
+
 #endif

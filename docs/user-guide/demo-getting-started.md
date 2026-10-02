@@ -205,10 +205,16 @@ recorded capability → command → controller → ECU observation → Disarm ru
 
 ### Optional servo — a later, separate step
 
-The portable target-to-pulse mapping is tested; PWM output is not enabled yet.
+The portable mapping and optional ECU PWM adapter are implemented and tested
+without hardware; ordinary builds still leave servo output disabled. Enabling
+it is a separate physical configuration, not a UI checkbox. The first enabled
+target must be 500 (neutral); initial movement is limited to targets 400–600.
 Follow the [servo preflight](../../hil/docs/servo-actuator-preflight.md) before
 adding a supply, lead connection, or GPIO. Do not power a servo from 3.3 V or
-interpret the simulated position as measured servo angle.
+interpret the simulated position as measured servo angle. Gateway **Disarm**
+does not stop ECU PWM or disconnect servo power. See the
+[servo implementation checklist](../plans/h2b-servo-demo.md) for software
+evidence and the remaining hardware checks.
 
 ## A good five-minute colleague walkthrough
 

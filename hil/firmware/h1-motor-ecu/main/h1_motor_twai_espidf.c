@@ -42,10 +42,14 @@ esp_err_t h1_motor_twai_wait_alerts(uint32_t *out_alerts, TickType_t wait) {
     return twai_read_alerts(out_alerts, wait);
 }
 
-bool h1_motor_twai_try_receive(h1_can_frame_t *out_frame) {
+esp_err_t h1_motor_twai_receive(h1_can_frame_t *out_frame) {
     twai_message_t message = {0};
-    if (out_frame == NULL || twai_receive(&message, 0) != ESP_OK) {
-        return false;
+    if (out_frame == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    const esp_err_t result = twai_receive(&message, 0);
+    if (result != ESP_OK) {
+        return result;
     }
     memset(out_frame, 0, sizeof(*out_frame));
     out_frame->identifier = message.identifier;
@@ -53,7 +57,7 @@ bool h1_motor_twai_try_receive(h1_can_frame_t *out_frame) {
     out_frame->is_remote = message.rtr != 0;
     out_frame->dlc = message.data_length_code;
     memcpy(out_frame->data, message.data, sizeof(out_frame->data));
-    return true;
+    return ESP_OK;
 }
 
 esp_err_t h1_motor_twai_publish_fixed_output(const h1_can_frame_t *frame) {

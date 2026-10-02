@@ -18,7 +18,7 @@ add_library(h1_gateway_core STATIC
 target_include_directories(h1_gateway_core PUBLIC include)
 target_compile_options(h1_gateway_core PRIVATE -Wall -Wextra -Werror -pedantic)
 
-add_library(h1_motor_ecu_core STATIC src/motor_ecu.c src/servo_actuator.c)
+add_library(h1_motor_ecu_core STATIC src/motor_ecu.c src/servo_actuator.c src/servo_policy.c)
 target_include_directories(h1_motor_ecu_core PUBLIC include)
 target_compile_options(h1_motor_ecu_core PRIVATE -Wall -Wextra -Werror -pedantic)
 
@@ -28,3 +28,22 @@ target_compile_options(h1_portable_cores_tests PRIVATE -Wall -Wextra -Werror -pe
 
 enable_testing()
 add_test(NAME h1_portable_cores_tests COMMAND h1_portable_cores_tests)
+
+add_executable(h1_servo_actuator_tests
+    tests/h1_servo_actuator_tests.c
+    ../h1-motor-ecu/main/h1_motor_servo_espidf.c
+)
+target_include_directories(h1_servo_actuator_tests PRIVATE
+    tests/fakes
+    ../h1-motor-ecu/main
+)
+target_link_libraries(h1_servo_actuator_tests PRIVATE h1_motor_ecu_core)
+target_compile_options(h1_servo_actuator_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_servo_actuator_tests COMMAND h1_servo_actuator_tests)
+add_test(NAME h1_servo_config_contract
+    COMMAND ${CMAKE_COMMAND}
+        -DC_COMPILER=${CMAKE_C_COMPILER}
+        -DBOARD_HEADER=${CMAKE_CURRENT_SOURCE_DIR}/../h1-common/h1_board_config.h
+        -DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/servo-config-checks
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/servo_config_contract.cmake
+)

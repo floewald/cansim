@@ -40,9 +40,12 @@ Implemented guarded H1.1d ESP-IDF wrappers:
   An optional ignored
   role-to-port binding adds a local tripwire; it is not a board-identity claim.
 
-These are firmware integration scaffolds, not HIL evidence. They have no USB
-gateway packet stream, scoped device `GrantId`, controller-queue invalidation,
-physical recording, or Cansim UI/session path yet.
+The implemented H1 gateway has a versioned USB packet stream; H2 adds scoped
+grants and typed controller outcomes through the Cansim application session.
+The isolated target/status/Disarm loop has
+[HIL evidence](../fixtures/h2-guarded-target-2026-10-02.md). Native-window
+operation, durable live recording, fault recovery, and optional servo output
+remain separate verification steps.
 
 H0's ESP-IDF C choice is deliberately local to electrical bring-up. The
 language/build choice for the real gateway and simulated ECU remains a later

@@ -7,15 +7,24 @@ portable core's fixed `0x101` status and `0x102` heartbeat intents—there is no
 serial protocol or arbitrary raw-frame sender.
 
 The fixed status/heartbeat publisher is intentionally automatic only in the
-explicit physical, isolated-bench profile. It is a simulated ECU, not a real
-actuator and not a general CAN node. Controller alerts are logged locally; this
-slice neither turns them into gateway events nor proves delivery, ACK, timing,
-or HIL behaviour.
+explicit physical, isolated-bench profile. Reported position always describes
+the simulated plant. An optional, default-disabled LEDC adapter can drive the
+SM-S2309S servo after explicit local power/pinout/GPIO verification. It produces
+no boot pulses, requires accepted neutral target 500 first, and initially
+allows only targets 400–600. Actuator refusals/failures are logged locally;
+they do not change the fixture CAN status into measured shaft position.
 
 The plant follows an ESP monotonic 10-ms schedule. Controller RX/TX alerts may
 wake the task but cannot advance the plant: short scheduler delays catch up at
 most four ticks, and a larger delay is explicitly skipped rather than creating
 an unbounded output burst. A bus-off latches fixed-output publication off until
 reset; it does not claim automatic controller recovery.
+
+Bus-off also latches optional servo output off with a best-effort idle-low stop.
+PWM-driver failures latch it off until reset. Gateway Disarm does not reach
+the ECU as a stop command and does not remove servo supply or PWM holding.
+Use the [servo preflight](../../docs/servo-actuator-preflight.md) and
+[implementation checklist](../../../docs/plans/h2b-servo-demo.md) for setup and
+software-versus-hardware evidence.
 
 Use `../tools/h1ctl` from the repository root for all supported commands.

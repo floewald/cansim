@@ -40,7 +40,16 @@ historical status, and a loss-segmented sample-order chart. Observation errors
 latch the UI's new-command controls until a deliberate fresh connection;
 Disarm is not treated as confirmed merely because the link failed.
 It has no raw-frame
-editor, cyclic sender, automatic retry, live-recording writer, or HIL claim.
+editor, cyclic sender, automatic retry, or live-recording writer. The shared
+application/USB/CAN/ECU target/status/Disarm loop has
+[isolated HIL evidence](../../hil/fixtures/h2-guarded-target-2026-10-02.md);
+native-window operation still needs its own walkthrough.
+The motor-ECU firmware also has an optional, default-disabled servo output.
+A portable command policy owns neutral-first activation and the initial reduced
+target range; a separate ESP-IDF adapter owns PWM calls. CAN command acceptance
+and the simulated motor-status bytes stay unchanged. PWM commands are not
+measured shaft position, and gateway Disarm is not an ECU actuator-stop command.
+See the [servo plan](../plans/h2b-servo-demo.md) for evidence and physical limits.
 Cansim does not yet implement replay-as-simulation, a general recording
 workspace, arbitrary artifact access, or generic physical transmission. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and

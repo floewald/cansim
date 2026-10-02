@@ -35,8 +35,9 @@ motor-target-v1 target 1000    -> 2100 µs -> nominal high endpoint
 ```
 
 The pure mapping clamps to that stated range and specifies a 50 Hz
-period. There is no PWM/GPIO output integration yet; it will remain disabled
-by default. `MotorStatusClassic.actual_position`
+period. The optional PWM adapter is prepared in the
+[servo implementation checklist](../../docs/plans/h2b-servo-demo.md) and remains
+disabled in ordinary builds. `MotorStatusClassic.actual_position`
 will still mean the deterministic fixture's reported/inferred value; it is not
 servo-potentiometer feedback. A separate sensor and evidence contract are
 needed before claiming measured shaft position.
@@ -84,3 +85,43 @@ servo. The ESP32 already provides the planned control signal.
 Still unproven: the servo's actual angle, mechanical load response, electrical
 noise coupling, and any relation between the virtual motor's position curve and
 the physical shaft. Those require an explicit later sensor/measurement slice.
+
+## Optional ECU output configuration
+
+Only after the physical preflight succeeds, add these settings to the ignored
+`hil/firmware/h1-common/h1_board_config.local.h`, together with the existing
+verified **motor-ECU** role and CAN pin settings:
+
+```c
+#define H1_SERVO_ENABLED 1
+#define H1_SERVO_GPIO 25 /* Example only: verify the actual free signal pin. */
+#define H1_SERVO_EXTERNAL_POWER_VERIFIED 1
+#define H1_SERVO_PINOUT_VERIFIED 1
+```
+
+These verification flags record completed checks; they cannot substitute for a
+working measured supply and known connector pinout. The current bench supply
+is still unresolved, so its local configuration must remain servo-disabled.
+Supported candidate GPIOs are 18, 19, 23, 25, 26, 27, 32 and 33; a pin shared
+with the configured CAN TX/RX mapping is refused. Safe or gateway builds cannot
+enable this output.
+
+Boot configures no servo pulses. Send target **500 first**, through the normal
+H2 Arm → Apply → evidence → Disarm workflow. For this initial actuator image,
+subsequent servo targets are **400–600** (1380–1620 µs). Use a fresh grant for
+each target. The fixture's full 0–1000 CAN range still exists; a valid CAN
+target outside the actuator range can move the simulated plant while the
+servo keeps its previous pulse. Watch the ECU's local actuator log as well as
+the gateway trace.
+
+An accepted disabled fixture command stops pulses and requires neutral again.
+The current H2 transmitter does not expose that stop command. Gateway Disarm
+does not stop PWM or disconnect servo power. Bus-off or a PWM-driver failure
+attempts an idle-low stop and latches actuator output off until ECU reset;
+Faults are logged, but a best-effort stop must not be read as physical-motion
+proof or a guarantee that pulses ceased after a driver failure.
+
+After verified configuration, build the motor image using
+`hil/firmware/tools/h1ctl physical-build --role motor-ecu`. Flash only the
+motor-ECU port through the existing manifest-bound physical-flash workflow.
+Never substitute a synthetic compile-test configuration for this preflight.
