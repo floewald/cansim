@@ -122,6 +122,16 @@ pub struct PhysicalStreamRecordingAnalysis {
     inspection: PhysicalSessionInspection,
 }
 impl PhysicalStreamRecordingAnalysis {
+    #[must_use]
+    pub fn diagnostics(&self) -> crate::PhysicalRecordingDiagnostics {
+        crate::PhysicalRecordingDiagnostics::from_history(
+            self.context().recording_id,
+            self.context().source,
+            self.disposition(),
+            self.source_history_exhausted(),
+            self.facts(),
+        )
+    }
     pub fn open(path: impl Into<PathBuf>) -> Result<Self, PhysicalRecordingAnalysisError> {
         let reader = PhysicalStreamRecordingReader::open(path.into())
             .map_err(PhysicalRecordingAnalysisError::Reader)?;

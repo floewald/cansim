@@ -75,6 +75,16 @@ pub struct PhysicalRecordingAnalysis {
 }
 
 impl PhysicalRecordingAnalysis {
+    #[must_use]
+    pub fn diagnostics(&self) -> crate::PhysicalRecordingDiagnostics {
+        crate::PhysicalRecordingDiagnostics::from_history(
+            self.recovery().recording_id(),
+            self.snapshot().source(),
+            self.recovery().disposition(),
+            Some(self.recovery().source_history_exhausted()),
+            self.snapshot().facts(),
+        )
+    }
     pub fn open(
         path: impl Into<std::path::PathBuf>,
     ) -> Result<Self, PhysicalRecordingAnalysisError> {

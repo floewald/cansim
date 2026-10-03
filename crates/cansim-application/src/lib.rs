@@ -38,6 +38,7 @@ pub use cansim_recording_local::LocalRecordingDisposition;
 
 mod motor_dbc_trace;
 mod motor_trace;
+mod physical_diagnostics;
 mod physical_motor_bench;
 mod physical_motor_command;
 mod physical_motor_h2;
@@ -55,6 +56,10 @@ pub use workbench_project::{
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
 pub use cansim_recording_local::MAX_PHYSICAL_SNAPSHOT_FACTS;
 pub use cansim_recording_local::MAX_PHYSICAL_STREAM_FACTS;
+pub use physical_diagnostics::{
+    MAX_PHYSICAL_DIAGNOSTIC_CONCERNS, PhysicalCapabilityEvidence, PhysicalDiagnosticConcern,
+    PhysicalDiagnosticConcernKind, PhysicalDiagnosticCounts, PhysicalRecordingDiagnostics,
+};
 pub use physical_motor_bench::{
     DEVELOPMENT_BENCH_ADAPTER, DEVELOPMENT_BENCH_BITRATE, DEVELOPMENT_BENCH_CHANNEL,
     PhysicalMotorBenchFact, PhysicalMotorBenchFixture, PhysicalMotorBenchFixtureError,
