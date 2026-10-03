@@ -14,6 +14,8 @@ pub mod gateway_packet;
 pub mod gateway_tx_control;
 /// Source-aware immutable physical-history values, with no live adapter capability.
 pub mod history;
+/// Bounded recording lifecycle and writer port; no filesystem or live I/O.
+pub mod recording;
 
 pub use bench_lease::{
     BenchGrant, BenchGrantId, BenchGrantScope, BenchLease, BenchLeaseAdmission, BenchLeaseError,

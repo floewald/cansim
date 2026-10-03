@@ -69,6 +69,16 @@ retained startup faults. The receive CLI permits at most two capability-only
 retries before a valid report; it does not reset the decoder or retry control.
 See the [passive capture plan](../plans/passive-esp-trace-foundation.md).
 
+A separate inward-owned physical recording coordinator now defines bounded
+fact intake, stop/drain/finish and a writer port. Admission is not persistence:
+the coordinator reports queued versus sink-acknowledged facts separately.
+Overflow latches failure and preserves the first refused append sequence;
+uncertain writes cannot be replayed or reported as completed. Source loss
+remains typed evidence independent of recording structural completion. This
+checkpoint has deterministic test sinks only, not an incremental disk writer
+or a live UI recorder. Existing snapshot-v1 storage stays unchanged. See the
+[recording lifecycle plan](../plans/physical-recording-lifecycle.md).
+
 ## Ownership and dependency direction
 
 ```text
