@@ -106,8 +106,9 @@ The desktop design now requires selected independently detachable views across
 monitors, with live/recording source identity and shared inward session
 ownership. That requirement supersedes the earlier single-window-first
 assumption below; detachment itself is still a later implementation slice.
-Green is the initial selection accent over distinct neutral surfaces, with
-System / Dark / Light appearance. User-adjustable signal colours, scaling and
+Green is restricted to brand/top workspace navigation over neutral grey
+surfaces. A collapsible left Settings pane contains System / Dark / Light
+appearance; it does not replace Hardware configuration. User-adjustable signal colours, scaling and
 display precision follow the chart tracer bullet.
 
 ### UI design entry point — application foundations now available

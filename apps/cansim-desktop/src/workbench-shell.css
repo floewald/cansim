@@ -1,20 +1,19 @@
-/* Shared palette: neutral structure, green selection, and separately named
+/* Shared palette: neutral structure, green top navigation, and separately named
    signal/error colours. Appearance changes presentation, never signal data. */
 :root {
   color-scheme: light dark;
-  --wb-chrome: light-dark(#dfe5e3, #232c29);
-  --wb-toolbar: light-dark(#edf1ef, #303a36);
-  --wb-background: light-dark(#e5eae7, #161c19);
-  --wb-surface: light-dark(#fafcfb, #1d2521);
-  --wb-heading: light-dark(#e9eeeb, #29332e);
-  --wb-control: light-dark(#ffffff, #414d46);
-  --wb-text: light-dark(#202d25, #e5ece7);
-  --wb-muted: light-dark(#506158, #afbeb5);
-  --wb-border: light-dark(#b7c3bc, #526057);
+  --wb-chrome: light-dark(#e2e2e2, #252525);
+  --wb-toolbar: light-dark(#eeeeee, #333333);
+  --wb-background: light-dark(#e8e8e8, #191919);
+  --wb-surface: light-dark(#fafafa, #212121);
+  --wb-heading: light-dark(#ededed, #2d2d2d);
+  --wb-control: light-dark(#ffffff, #444444);
+  --wb-text: light-dark(#252525, #e8e8e8);
+  --wb-muted: light-dark(#595959, #b8b8b8);
+  --wb-border: light-dark(#bdbdbd, #595959);
   --wb-accent: light-dark(#236849, #85c9a0);
-  --wb-selection: light-dark(#d9ecdf, #304d3d);
-  --wb-action: light-dark(#286546, #8bcca5);
-  --wb-action-text: light-dark(#ffffff, #12291b);
+  --wb-selection: light-dark(#dddddd, #454545);
+  --wb-focus: light-dark(#444444, #cccccc);
   --wb-error: light-dark(#a42c37, #ffa2aa);
   --wb-warning: light-dark(#765215, #e5c27d);
   --wb-signal-actual: light-dark(#126882, #72d7ff);
@@ -30,8 +29,8 @@
 .wb-titlebar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 7px 16px; background: var(--wb-chrome); border-bottom: 1px solid var(--wb-border); }
 .wb-brand { font-weight: 650; color: var(--wb-accent); }
 .wb-project { color: var(--wb-muted); font-size: 13px; }
-.wb-appearance { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 12px; }
-.wb-appearance select { padding: 3px 8px; }
+.wb-appearance { display: grid; gap: 8px; font-size: 13px; }
+.wb-appearance select { padding: 5px 8px; width: 100%; }
 .wb-workspaces { display: flex; flex-wrap: wrap; background: var(--wb-chrome); padding: 0 12px; border-bottom: 1px solid var(--wb-border); }
 .wb-workspaces button { border: 0; border-radius: 0; border-bottom: 3px solid transparent; padding: 10px 18px 8px; background: transparent; }
 .wb-workspaces button[aria-pressed="true"] { border-bottom-color: var(--wb-accent); color: var(--wb-accent); background: var(--wb-toolbar); }
@@ -39,7 +38,16 @@
 .wb-context-toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 13px; }
 .wb-toolbar-note { color: var(--wb-muted); font-size: 13px; }
 .wb-session-note { padding: 6px 16px; color: var(--wb-text); background: var(--wb-heading); font-size: 12px; border-bottom: 1px solid var(--wb-border); }
-main.wb-content { flex: 1; width: 100%; max-width: none; padding: 16px; margin: 0; }
+.wb-body { flex: 1; display: flex; min-width: 0; }
+.wb-utility-rail { flex: 0 0 72px; display: flex; flex-direction: column; background: var(--wb-chrome); border-right: 1px solid var(--wb-border); padding: 8px 4px; }
+.wb-utility-rail button { display: grid; justify-items: center; gap: 4px; padding: 7px 3px; font-size: 11px; background: transparent; border: 1px solid transparent; }
+.wb-utility-rail button span { font-size: 20px; line-height: 1; }
+.wb-utility-rail button[aria-expanded="true"] { background: var(--wb-selection); border-color: var(--wb-border); }
+.wb-settings { flex: 0 0 208px; min-width: 0; background: var(--wb-toolbar); border-right: 1px solid var(--wb-border); }
+.wb-settings > header { padding: 10px 14px; border-bottom: 1px solid var(--wb-border); background: var(--wb-heading); font-weight: 500; }
+.wb-settings-content { padding: 18px 14px; }
+.wb-settings-content p { color: var(--wb-muted); font-size: 12px; line-height: 1.6; margin: 18px 0 0; }
+main.wb-content { flex: 1; min-width: 0; max-width: none; padding: 16px; margin: 0; }
 .wb-content h1 { font-size: 1.2rem; font-weight: 550; }
 .wb-statusbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 6px 16px; margin: 0; font-size: 12px; background: var(--wb-chrome); border-top: 1px solid var(--wb-border); color: var(--wb-muted); }
 .wb-empty-workspace { min-height: 420px; border: 1px solid var(--wb-border); background: var(--wb-surface); }
@@ -53,7 +61,11 @@ main.wb-content { flex: 1; width: 100%; max-width: none; padding: 16px; margin: 
   .wb-workspaces { padding: 0; }
   .wb-workspaces button { flex: 1; padding: 10px 8px 8px; }
   main.wb-content { padding: 10px; }
+  .wb-body { flex-direction: column; }
+  .wb-utility-rail { flex-basis: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--wb-border); }
+  .wb-utility-rail button { display: flex; gap: 8px; }
+  .wb-settings { flex-basis: auto; border-right: 0; border-bottom: 1px solid var(--wb-border); }
 }
 @media (pointer: coarse) {
-  .wb-workspaces button, .wb-appearance select, .wb-context-toolbar select { min-height: 44px; }
+  .wb-workspaces button, .wb-utility-rail button, .wb-appearance select, .wb-context-toolbar select { min-height: 44px; }
 }

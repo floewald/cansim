@@ -143,6 +143,7 @@ export function App() {
   const [workspace, setWorkspace] = useState<Workspace>("analysis");
   const [appearance, setAppearance] = useState<Appearance>("dark");
   const [physicalToolsVisited, setPhysicalToolsVisited] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(true);
   const [mode, setMode] = useState<Mode>("motor");
   const [preset, setPreset] = useState<MotorPreset>("forward"); const [run, setRun] = useState(0);
   const [motor, setMotor] = useState<MotorReport | null>(null); const [rows, setRows] = useState<TraceRow[]>([]); const [catalog, setCatalog] = useState<SignalCatalogEntry[]>([]); const [signal, setSignal] = useState<string | null>(null); const [selectedTrace, setSelectedTrace] = useState<string | null>(null); const [hasMore, setHasMore] = useState(false); const [motorError, setMotorError] = useState<string | null>(null);
@@ -178,6 +179,7 @@ export function App() {
 
   return <WorkbenchShell workspace={workspace} onWorkspaceChange={navigate}
     appearance={appearance} onAppearanceChange={setAppearance}
+    settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen(value => !value)}
     physicalToolsVisited={physicalToolsVisited} toolbar={toolbar}>
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><WorkspacePlaceholder workspace="hardware" /></section>
     <section data-workspace="bench" hidden={workspace !== "bench"}><WorkspacePlaceholder workspace="bench" /></section>

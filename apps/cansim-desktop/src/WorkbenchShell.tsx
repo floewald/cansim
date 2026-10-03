@@ -9,6 +9,8 @@ interface WorkbenchShellProps {
   onWorkspaceChange: (workspace: Workspace) => void;
   appearance: Appearance;
   onAppearanceChange: (appearance: Appearance) => void;
+  settingsOpen: boolean;
+  onToggleSettings: () => void;
   physicalToolsVisited: boolean;
   toolbar: ReactNode;
   children: ReactNode;
@@ -28,16 +30,6 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
     <header className="wb-titlebar">
       <span className="wb-brand">Cansim</span>
       <span className="wb-project">Development fixtures</span>
-      <label className="wb-appearance">Appearance
-        <select aria-label="Appearance" value={props.appearance} onChange={event => {
-          const value = event.target.value;
-          if (value === "system" || value === "light" || value === "dark") props.onAppearanceChange(value);
-        }}>
-          <option value="system">System</option>
-          <option value="dark">Dark</option>
-          <option value="light">Light</option>
-        </select>
-      </label>
     </header>
     <nav className="wb-workspaces" aria-label="Workspaces">
       {workspaces.map(workspace => <button key={workspace.id} type="button"
@@ -50,7 +42,31 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
     {props.physicalToolsVisited && <aside className="wb-session-note">
       ESP tools stay open across workspaces. Check Operate for connection and authority state.
     </aside>}
-    <main className="wb-content">{props.children}</main>
+    <div className="wb-body">
+      <nav className="wb-utility-rail" aria-label="Workbench utilities">
+        <button type="button" aria-controls="wb-settings" aria-expanded={props.settingsOpen}
+          onClick={props.onToggleSettings}><span aria-hidden="true">⚙</span>Settings</button>
+      </nav>
+      {/* Hide only the settings pane. Never replace the adjacent content tree:
+          doing so would remount session-owning tools when settings is toggled. */}
+      <aside id="wb-settings" className="wb-settings" aria-label="Application settings" hidden={!props.settingsOpen}>
+        <header>Settings</header>
+        <div className="wb-settings-content">
+          <label className="wb-appearance">Appearance
+            <select aria-label="Appearance" value={props.appearance} onChange={event => {
+              const value = event.target.value;
+              if (value === "system" || value === "light" || value === "dark") props.onAppearanceChange(value);
+            }}>
+              <option value="system">System</option>
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+          <p>Application appearance only. Adapter settings belong in Hardware.</p>
+        </div>
+      </aside>
+      <main className="wb-content">{props.children}</main>
+    </div>
     <footer className="wb-statusbar">
       <span>Development workbench</span>
       <span>Switching views does not stop sessions</span>

@@ -37,8 +37,8 @@ npm run tauri -- dev
 
 Choose **Operate** in the window's navigation to find the existing Motor Bench
 and H1/H2 panels. **Analysis** opens the virtual fixture by default; its
-toolbar also selects the development recording inspector. Use the Appearance
-selector for System, Dark or Light. Hardware and Bench are placeholders, not
+toolbar also selects the development recording inspector. Open **Settings**
+on the left and use Appearance for System, Dark or Light. Hardware and Bench are placeholders, not
 working configuration editors. Switching workspaces keeps visited ESP tools
 open; use their explicit Disconnect/Disarm lifecycle controls.
 

@@ -71,8 +71,9 @@ non-claims. Before changing its backend mapping, run
 The first window shell opens **Analysis** by default. Its toolbar selects the
 virtual motor or development recording inspector. **Operate** contains the
 existing fake Motor Bench and explicit-port H1/H2 tools. Hardware and Bench
-are clearly labelled placeholders; they cannot apply settings. Appearance
-offers System, Dark and Light. Navigation does not disconnect visited ESP
+are clearly labelled placeholders; they cannot apply settings. The left
+Settings button shows/hides application settings, with Appearance offering
+System, Dark and Light. Navigation does not disconnect visited ESP
 tools; use their explicit lifecycle controls in Operate. See the
 [shell checkpoint](../plans/workbench-window-shell.md) for non-claims and
 future detached windows.

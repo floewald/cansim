@@ -22,7 +22,12 @@ recording format or firmware changes. No chart library is selected here.
 - Navigation is a presentation choice, not a session stop or permission grant.
 - Use distinct neutral surfaces for chrome, toolbar, content and controls;
   square-edged tool panes and compact controls, without cards, gradients or
-  decorative warning pills. Green denotes selection/action, not authority.
+  decorative warning pills. Green is restricted to brand/top workspace
+  navigation, not content selections or authority. Working surfaces and
+  controls are neutral grey, not green tinted.
+- A collapsible left utility rail/settings pane contains application settings,
+  initially Appearance. It does not duplicate Hardware or Bench configuration.
+  Opening or hiding it must not replace session-owning content.
 - Detached OS windows across monitors are a requirement. Each future view must
   identify its own live session or recording, with optional cursor linking
   only across compatible sources. Session ownership stays inward; closing a
@@ -61,6 +66,21 @@ fragment and interaction logic were checked without browser navigation; it
 is not a screenshot or native rendering proof. Native visual inspection,
 multi-monitor lifetime, high-rate charts and actual HIL navigation remain
 unverified. No serial port was opened and no hardware command was issued.
+
+### Neutral palette and left settings refinement
+
+User feedback narrowed green to the top navigation and requested an
+Outlook-like left settings sidebar. Branch `codex/workbench-neutral-sidebar`
+implements neutral grey surface/control/selection tokens and a collapsible
+left Settings pane, with Appearance moved from the title bar. No new dependency
+or backend command is involved. Settings are presentation-only and are not
+persisted across application launches yet.
+
+The focused shell regression verifies open/close accessibility state, stable
+physical-tool identity while toggling settings, neutral surface tokens and
+that only the brand/top workspace rules reference the green accent. Specified
+text/surface contrast pairs, the H2 presentation regression and frontend build
+pass. Native visual/HIL verification and detached windows remain open.
 
 ## Next slices
 
