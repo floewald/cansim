@@ -6,11 +6,15 @@ Cansim is in the foundation-and-first-core-implementation stage. A pinned Rust
 workspace, portable local quality gate, immutable CAN frame domain, and a
 deterministic in-memory virtual CAN session/journal/scheduler exist. The first
 user-runnable virtual motor CLI demo and its bounded observation-query probe
-also exist. An experimental Tauri/React desktop tracer renders fixed virtual
-motor reports but has no hardware or general-workbench capability. The isolated
-H0 ESP32 tracer now has safe/physical firmware, host-level contract tests, and
-one documented isolated two-node Classic-CAN ping/pong proof. There is still no
-production gateway or durable recording/replay.
+also exist. Experimental Tauri/React views render virtual reports, restricted
+recording inspection and explicitly selected ESP sources. Private durable
+virtual recording/read-only inspection and source-labelled physical snapshots
+exist; continuous live physical recording remains open. W1 exposes the fixed
+virtual project's application-owned read model, not an editable workbench.
+The isolated ESP bench has ping/pong, passive reception/reopen and guarded
+application/USB/CAN/ECU target/status/Disarm evidence. Native UI acceptance,
+generic physical transmission, servo movement and a production-ready gateway
+remain unproved.
 
 To keep planning useful without presenting plans as software, documents use
 these meanings:
@@ -41,6 +45,7 @@ these meanings:
 | --- | --- |
 | [Capability and decision map](product/capability-and-decision-map.md) | Product-level value, current status, and major trade-offs. |
 | [Backlog](backlog.md) | Ordered work queue and dependencies. |
+| [MVP milestone roadmap](plans/mvp-milestone-roadmap.md) | Proposed user-visible milestones, current evidence, cross-cutting boundaries and hardware feedback points. |
 | [Open fundamental decisions](plans/open-fundamental-decisions.md) | Gate dashboard: what must be decided before virtual core work or each later feature. |
 | [Decision walkthrough](plans/decision-walkthrough.md) | Suggested order and questions for making those decisions. |
 | [Architecture overview](architecture/overview.md) | Accepted current boundaries and dependency direction. |

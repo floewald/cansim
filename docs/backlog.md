@@ -10,6 +10,11 @@ Current evidence is tracked separately in
 we have enough non-confidential examples and workflow knowledge to make the
 corresponding decision.
 
+For the broader goal, current evidence, milestone exits and hardware feedback
+points, use the [MVP milestone roadmap](plans/mvp-milestone-roadmap.md). Its R0–R6
+labels group these existing items; they are not a second implementation backlog
+or newly accepted architecture decisions.
+
 ## Discovery — do now
 
 | ID | Outcome | Done when |
@@ -29,7 +34,7 @@ corresponding decision.
 | F0 | [ADR 0003: protocol-family boundary](adr/0003-protocol-family-boundary.md). | D1/D5 inform later protocol acceptance profiles. | Shared session/recording/clock concerns are separated from CAN and LIN protocol semantics. We avoid a misleading generic `Frame` type. |
 | F1 | ADRs: CAN frame/event contract. | F0, D4 | F1a is decided by [ADR 0004](adr/0004-tagged-can-session-journal.md): a tagged session journal keeps raw frames, observations, transmit lifecycle, controller/loss, and audit facts distinct. F1b.1 is decided by [ADR 0005](adr/0005-v1-can-frame-forms-and-extension-seam.md): Classic data, Classic remote, and CAN FD data are the closed v1 frame forms. F1b.2a is decided and implemented by [ADR 0007](adr/0007-virtual-can-journal-and-logical-transport.md): a virtual-only lifecycle, provenance, in-memory journal, and single monitor observation. F1b.2b still defines physical capture/TX echo, adapter capabilities/results, controller/loss facts, and explicit unsupported cases. |
 | F2 | ADR: time, simulation, and replay. | F1 | F2a is decided and implemented by [ADR 0008](adr/0008-initial-discrete-virtual-time.md): session-relative integer virtual time and monotonic manual advance. F2b.1 is decided and implemented by [ADR 0009](adr/0009-session-owned-virtual-scheduler.md): session-owned wake-up scheduling, phase/tie-break order, no-drift periodic work, and no-skip time movement. F2b.2 still defines seeds, replay modes, and virtual-versus-hardware time semantics. |
-| F3 | [ADR 0010: recording truth](adr/0010-recording-truth-and-projection-boundary.md). | F1, D3 | The virtual-first truth/projection boundary, future bounded admission, gap/health semantics, and durable lifecycle are decided. T2 implements the staged evidence; no durable recorder or physical-capture claim exists yet. |
+| F3 | [ADR 0010: recording truth](adr/0010-recording-truth-and-projection-boundary.md). | F1, D3 | The virtual-first truth/projection boundary, bounded admission, gap/health semantics, and durable lifecycle are decided. T2.2/T2.3 implement private durable virtual storage and read-only inspection. Continuous physical capture and representative workload evidence remain open; physical snapshots are not a live recorder. |
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
 | F5 | ADR: automation, privacy, and physical-bus safety. | F1, D6 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, script boundaries, workspace trust, and data-sharing rules are defined. |
 | F6 | Toolchain and local-validation contract. | D3 | F6a is decided and implemented by [ADR 0006](adr/0006-rust-core-bootstrap-and-local-quality-gate.md): pinned Rust, Cargo workspace, `cargo xtask`, deterministic tests, and offline docs checks for the Rust core. F6b still selects UI/Node tooling, coverage tooling when required, desktop tests, and later hardware/CI integration. |
@@ -77,15 +82,15 @@ See [the workbench-foundation plan](plans/workbench-foundation.md).
 
 ## Hardware and later expansion
 
-The H1/H2 path is the next physical focus: it produces the first
-Cansim-connected, isolated ESP32 demo. The later lanes below are architecture
+The guarded H1/H2 application/USB/CAN/ECU loop is proved; the next physical
+focus is its native UI walkthrough, recovery and recorded-run evidence. The later lanes below are architecture
 reminders, **not** parallel work; select one only after the demo and its first
 use are stable enough to reveal a concrete need.
 
 | ID | Outcome | Depends on |
 | --- | --- | --- |
 | H0 | **Completed:** bench-only two-ESP Classic-CAN ping/pong electrical tracer. The fixed low-rate three-ping run proved the isolated wiring/ACK path without claiming Cansim gateway behavior. The separated ESP-IDF project and portable host tests remain the bench artifact; do not grow it into gateway firmware. See [H0 plan](../hil/docs/bringup-pingpong.md). | D4 |
-| H1 | **In progress — receive foundation implemented, HIL open:** typed device/channel/boot/configuration scope, separate device/host time, capability, frame/TX/controller/loss/protocol/health facts, and a scoped `BenchLeaseV1` admission policy are host-tested. H1.4a adds a bounded COBS/CRC codec, receive-only ESP32 TWAI/UART wrapper, explicit-port host adapter, CLI trace, and desktop live trace panel. The safe image builds; physical configuration, flash, HIL evidence, durable live recording/chart, and all physical TX remain open. See the [event-contract plan](plans/h1-physical-adapter-events.md) and [lease policy](plans/h1-bench-lease-policy.md). | F1b.2b, physical-time part of F2b.2, F5, D4 |
+| H1 | **Foundation implemented; isolated H2 loop proved:** typed device/channel/boot/configuration scope, separate device/host time, capability, frame/TX/controller/loss/protocol/health facts, scoped admission, COBS/CRC framing, ESP32 TWAI/UART wrappers, explicit-port host adapter and desktop tracers exist. Passive reception/reopen and the narrow guarded H2 target loop have HIL evidence. Native UI walkthrough, durable continuous physical recording, recovery and generic physical TX remain open. See the [event-contract plan](plans/h1-physical-adapter-events.md) and [lease policy](plans/h1-bench-lease-policy.md). | F1b.2b, physical-time part of F2b.2, F5, D4 |
 | H1.1a | **Rust codec and shared-vector document implemented:** bounded COBS delimiter framing, CRC32C, protocol version/type/length limits, request correlation, and recovery at the next delimiter. The portable C implementation and host-vector execution remain H1.1c. Bad or fragmented USB bytes have no CAN effect at this envelope boundary. | H1 |
 | H1.1b | **Implemented contract-test seam:** deterministic fake gateway and host integration use the v1 COBS/CRC envelope to exercise fixed Classic-CAN capabilities, ordered facts, byte fragmentation/concatenation, stream gaps, corrupt data, disconnect/reboot, unknown TX outcome, and lease invalidation without serial or ESP32 hardware. See the [fake-gateway plan](plans/h1-fake-gateway.md). It is not firmware payload specification, serial I/O, controller queue, TX, recording, or HIL evidence. | H1.1a |
 | H1.1b-P3 | Decide duplicate gateway `TxAccepted` correlation semantics (protocol fault versus explicit retry/attempt identity) and add loss-quantity exact/unknown boundary tests. Do not silently collapse repeated TX acceptance in the fake gateway. | H1.1b |
@@ -97,7 +102,12 @@ use are stable enough to reveal a concrete need.
 | H2 | **Guarded physical loop proved; desktop walkthrough open:** capabilities, one target 500, controller success, received fixture position progression to 500, and confirmed Disarm passed on the isolated two-ESP 500-kbit/s Classic-CAN bench. See the [run evidence](../hil/fixtures/h2-guarded-target-2026-10-02.md). Next repeat through the UI, exercise fault recovery, and implement durable live recording/chart correlation. This remains a narrow fixture demonstration with no generic physical sender. | H1.2b, H1.3, H1.4 |
 | H2a | Generic physical CAN transmitter after H2: separately design an adapter-capability-aware frame composer, cyclic scheduler, protocol-specific policies, allowlists, arming/audit UX, and HIL acceptance suite. It must not be inferred from the one-command motor tracer bullet. | H2, explicit product/safety decision |
 | H2b | **Software prepared; servo HIL open:** optional SpringRC `SM-S2309S` servo behind the fixed motor-ECU fixture. Portable mapping and default-disabled ESP-IDF PWM adapter are implemented, host-tested, SDK-compiled and reviewed. Explicit physical configuration is required; neutral target 500 first, initial actuator range 400–600. CAN bytes and inferred plant status remain unchanged. Next verify the supply/connector/GPIO, build a real bench image, and record separate movement evidence. Gateway Disarm is not a servo stop. See the [servo checklist](plans/h2b-servo-demo.md) and [servo preflight](../hil/docs/servo-actuator-preflight.md). | H2, confirmed physical lead pinout, adequate external supply, explicit GPIO/power preflight |
+| H2c | Native guarded H2 walkthrough and readiness/recovery acceptance: exact capability/profile, explicit source, Arm → target → distinct controller result/later ECU status → confirmed Disarm; blocked actions explain why. Retain run evidence and reproduce any new defect at its lowest testable layer. Do not infer this proof from the application-only run. | H2, current isolated bench/profile confirmation |
+| H2d | Continuous live physical recording and reopen: bounded ingress/writer, explicit loss/health, start/stop/finalization, persisted raw facts and command audit, profile/time provenance, and raw-linked historical chart inspection. Prove the virtual/storage boundary first, then repeat on ESP hardware; snapshot export alone does not close this item. | F3, M2 recording slice, H2c |
 | H3 | Opt-in ESP32 fault-observation and diagnostic-run procedures: controlled board reset/power-cycle or USB/session disconnect, malformed serial traffic, pre-bus capability rejection, bounded backpressure with `DataLoss`/overflow/sequence-gap evidence, retained run context, and documented manual/supervised recovery experiments. Each unexpected physical observation becomes a deterministic lowest-layer regression where feasible before a repeat bench run. | H2, F5 |
+| H3a | Bounded diagnostic run summary/export for operator and future AI analysis: source/profile/build where known, capability/readiness, command correlations, raw evidence references, clock/loss/recording health and recovery context. Mark unavailable data explicitly; read-only inspection grants no port open or TX. A future MCP/API reuses this application model rather than scraping UI text. | H3, F5 read-only scope; external API transport remains L3c |
+| A1 | Reusable physical CAN adapter acceptance profile: inward-owned CAN ports and explicit channel/configuration, Classic/FD capabilities, supported flags/bitrates, timestamp provenance, capture/echo/controller outcomes, loss and lifecycle invalidation. Reuse the existing physical contracts; generalize only against a selected second adapter, not a universal bus plugin. | F1b.2b, F5, H2, selected L4 discovery |
+| A2 | Hardware settings and project-to-channel bindings: discovered capabilities are separate from saved intent; validate a chosen interface/channel/profile and show virtual versus physical mode. Settings/import/reconnect never auto-arm or enable CAN transmission. Preserve the fixed H2 profile while generic configuration is introduced incrementally. | A1, F4, W2; generic TX remains H2a |
 | L1 | Physical CAN FD, then CAN XL, adapter and HIL validation—one explicit capability profile at a time, only with suitable controller/transceiver hardware. | M1, a suitable FD/XL-capable interface/bench |
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
 | L3a | Declarative panels and declarative ECU/scenario rules. | M4, M5 |
@@ -115,19 +125,23 @@ use are stable enough to reveal a concrete need.
 | L7 | FlexRay, MOST, and K-Line discovery/acceptance profiles. Implement only after a concrete supported workflow and hardware decision; none is a CAN-frame variant. | D1, a concrete workflow and suitable interface |
 | L8 | Optional device-local instrument capabilities such as GPIO, analog I/O, SPI, I²C, or UART. Keep them separate from network protocol modules and do not model their transactions as CAN frames. | A bench/test-instrument use case and safety contract |
 
-The immediate sequence is ongoing **D1–D5** discovery, the decision-gated
-**W1 → W5** virtual-workbench foundation, and the explicit **H1.4 → H2**
-hardware acceptance run. Generic physical TX (**H2a**) follows only after both
-the H2 proof and a separate product/safety decision. **T1** is implemented: the compiled motor fixture
+The immediate sequence is the **W2 navigation discussion → W2 shell → W3**,
+with a separate opt-in **H2c** native walkthrough while the bench is available,
+then the bounded recording milestone (**M2/H2d**). **W1 is complete**; W4/W5,
+project persistence and **A1/A2 → H2a** follow as separately planned slices.
+Discovery is revisited only for the selected feature's concrete decisions, not
+as a reason to restart all research. Generic physical TX (**H2a**) still needs
+its own product/safety decision and HIL acceptance; the guarded H2 command is
+not a generic sender. **T1** is implemented: the compiled motor fixture
 has deterministic Classic-CAN command handling, CAN-FD status publication,
 virtual-time tests, and a small local CLI demonstration. **T1.4** is also
 implemented as a bounded, read-only observation-query probe; it deliberately
 does not satisfy recording, replay, or audit-export claims. **T4** has a
 low-rate desktop tracer slice only; representative-load evidence is still open.
-F0, F1b.1, F1b.2a, F2a, F2b.1, and F6a are decided. F3–F5 and F7 stay
-explicit gates for
-recording, workspace/configuration, physical/automation safety, and
-interchange features respectively. **H0 is completed** as a separate electrical
+F0, F1b.1, F1b.2a, F2a, F2b.1, F3's truth boundary, and F6a are decided.
+F4/F5/F7 and the remaining physical/time/recording acceptance profiles stay
+explicit gates for workspace, automation/safety and interchange features.
+**H0 is completed** as a separate electrical
 bring-up exception after D4: it proves only the isolated bench wiring and must
 not grow into production gateway code. **L1 and later lanes are intentionally
 deferred** until the H2 demo and first usage reveal which additional protocol or
