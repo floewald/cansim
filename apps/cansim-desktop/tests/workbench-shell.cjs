@@ -142,18 +142,32 @@ assert.match(css, /\[hidden\]/, "layout rules must not override hidden workspace
 // detects palette regressions; it cannot prove native rendering or every state.
 const tokens = Object.fromEntries([...css.matchAll(/(--wb-[\w-]+): light-dark\((#[\da-f]{6}), (#[\da-f]{6})\)/g)]
   .map(match => [match[1], [match[2], match[3]]]));
-for (const name of ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface", "--wb-heading", "--wb-control", "--wb-selection"]) {
+for (const name of ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface", "--wb-heading", "--wb-control", "--wb-control-hover", "--wb-control-active", "--wb-selection"]) {
   for (const hex of tokens[name]) assert.ok(hex.slice(1,3) === hex.slice(3,5) && hex.slice(3,5) === hex.slice(5,7),
     `${name} must be neutral, not green tinted`);
 }
+assert.match(legacyCss, /button:not\(:disabled\):hover\s*\{[^}]*var\(--wb-control-hover\)/);
+assert.match(legacyCss, /button:not\(:disabled\):active\s*\{[^}]*var\(--wb-control-active\)/);
+assert.notDeepEqual(tokens["--wb-control"], tokens["--wb-control-hover"]);
+assert.notDeepEqual(tokens["--wb-control"], tokens["--wb-control-active"]);
 const luminance = hex => {
   const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
     .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 };
 const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+// The earlier dark palette passed text contrast but inverted the requested
+// control/workspace hierarchy. Ordering catches that specific near miss;
+// it is not a substitute for judging a populated screen in the native app.
 for (const theme of [0, 1]) {
-  for (const surface of ["--wb-chrome", "--wb-toolbar", "--wb-surface", "--wb-control", "--wb-heading"]) {
+  const surfaces = ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface"];
+  for (let index = 1; index < surfaces.length; index++) {
+    assert.ok(luminance(tokens[surfaces[index]][theme]) > luminance(tokens[surfaces[index - 1]][theme]),
+      `workspace surfaces must get lighter away from the header in theme ${theme}`);
+  }
+}
+for (const theme of [0, 1]) {
+  for (const surface of ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface", "--wb-control", "--wb-control-hover", "--wb-control-active", "--wb-selection", "--wb-heading"]) {
     for (const text of ["--wb-text", "--wb-muted"]) assert.ok(contrast(tokens[surface][theme], tokens[text][theme]) >= 4.5,
       `${text} must remain readable on ${surface} in theme ${theme}`);
   }

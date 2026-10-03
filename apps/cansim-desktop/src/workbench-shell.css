@@ -2,17 +2,21 @@
    signal/error colours. Appearance changes presentation, never signal data. */
 :root {
   color-scheme: light dark;
-  --wb-chrome: light-dark(#e2e2e2, #252525);
-  --wb-toolbar: light-dark(#eeeeee, #333333);
-  --wb-background: light-dark(#e8e8e8, #191919);
-  --wb-surface: light-dark(#fafafa, #212121);
-  --wb-heading: light-dark(#ededed, #2d2d2d);
-  --wb-control: light-dark(#ffffff, #444444);
+  /* Chrome is darker than the workspace in both themes. Text contrast alone
+     did not catch the old inverted hierarchy; these roles stay explicit. */
+  --wb-chrome: light-dark(#d4d4d4, #202020);
+  --wb-toolbar: light-dark(#e2e2e2, #292929);
+  --wb-background: light-dark(#ededed, #373737);
+  --wb-surface: light-dark(#fafafa, #414141);
+  --wb-heading: light-dark(#e5e5e5, #303030);
+  --wb-control: light-dark(#ffffff, #505050);
+  --wb-control-hover: light-dark(#ededed, #555555);
+  --wb-control-active: light-dark(#dfdfdf, #474747);
   --wb-text: light-dark(#252525, #e8e8e8);
-  --wb-muted: light-dark(#595959, #b8b8b8);
-  --wb-border: light-dark(#bdbdbd, #595959);
+  --wb-muted: light-dark(#515151, #cccccc);
+  --wb-border: light-dark(#858585, #979797);
   --wb-accent: light-dark(#236849, #85c9a0);
-  --wb-selection: light-dark(#dddddd, #454545);
+  --wb-selection: light-dark(#dddddd, #505050);
   --wb-focus: light-dark(#444444, #cccccc);
   --wb-error: light-dark(#a42c37, #ffa2aa);
   --wb-warning: light-dark(#765215, #e5c27d);
@@ -33,6 +37,8 @@
 .wb-appearance select { padding: 5px 8px; width: 100%; }
 .wb-workspaces { display: flex; flex-wrap: wrap; background: var(--wb-chrome); padding: 0 12px; border-bottom: 1px solid var(--wb-border); }
 .wb-workspaces button { border: 0; border-radius: 0; border-bottom: 3px solid transparent; padding: 10px 18px 8px; background: transparent; }
+.wb-workspaces button:not(:disabled):hover { background: var(--wb-toolbar); }
+.wb-workspaces button:not(:disabled):active { background: var(--wb-chrome); }
 .wb-workspaces button[aria-pressed="true"] { border-bottom-color: var(--wb-accent); color: var(--wb-accent); background: var(--wb-toolbar); }
 .wb-context-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px 16px; min-height: 48px; background: var(--wb-toolbar); border-bottom: 1px solid var(--wb-border); }
 .wb-context-toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 13px; }

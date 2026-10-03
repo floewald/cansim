@@ -6,7 +6,8 @@ h1 { margin: 4px 0 12px; font-size: 1.2rem; } h2 { margin-top: 0; font-size: 1re
 .toolbar, .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin: 16px 0; }
 button, select, input { font: inherit; color: var(--wb-text); border: 1px solid var(--wb-border); border-radius: 3px; padding: 6px 10px; background: var(--wb-control); }
 button.selected { background: var(--wb-selection); border-color: var(--wb-focus); }
-button:not(:disabled):hover { border-color: var(--wb-focus); }
+button:not(:disabled):hover { background: var(--wb-control-hover); border-color: var(--wb-focus); }
+button:not(:disabled):active { background: var(--wb-control-active); }
 button:disabled, input:disabled, select:disabled { opacity: .55; cursor: not-allowed; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

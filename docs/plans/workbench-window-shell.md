@@ -82,9 +82,48 @@ that only the brand/top workspace rules reference the green accent. Specified
 text/surface contrast pairs, the H2 presentation regression and frontend build
 pass. Native visual/HIL verification and detached windows remain open.
 
+### Populated surface-hierarchy checkpoint — 2026-10-04
+
+The engineer-user, visual-design and accessibility role reviews converged on
+a darker header/control zone, a visibly lighter workspace and lighter data
+panes. The earlier dark palette passed text contrast but made the body darker
+than the header: contrast checks alone did not establish the requested visual
+hierarchy. Keep large surfaces neutral; distinguish navigation from bounded
+command buttons, and identify the source inside each future detachable pane.
+Exact shades remain provisional until the user judges a populated view.
+
+Branch `codex/workbench-surface-hierarchy` applies the surface hierarchy to
+the actual desktop shell in both themes. Command buttons gain separate hover
+and pressed fills, without changing workspace ownership, H2 guards or data.
+The conversation preview explores a populated signal browser, position/target
+chart, trace and frame inspector. Its local cursor and trace selection are
+linked; settings change appearance and signals can be hidden. Its synthetic
+`motor-layout-example` data, ID `0x301` and four-byte payload are design-only,
+not ESP firmware, ARXML decoding or hardware evidence. Record is disabled.
+This does **not** replace the application's existing analysis views yet.
+
+Acceptance and focused evidence:
+
+- [x] A new regression fails against the previous palette and passes with
+  increasing surface luminance from chrome through toolbar, body and panes
+  in both themes. This proves ordering, not perceptual usability.
+- [x] Normal/hover/pressed/selected text-surface pairs meet 4.5:1; command
+  hover/pressed rules exclude disabled buttons; green remains top-only.
+- [x] Existing shell lifetime/no-command-side-effect and H2 guard regressions
+  pass, together with the frontend type-check/production build.
+- [x] Preview script/element queries and local selection, signal visibility,
+  navigation, theme/settings, resize and invalid-state handling were checked
+  with a limited element stub. Preview palette matches the implementation.
+- [x] Documentation and whitespace gates pass before committing the slice.
+
+Non-claims: no browser/native rendering inspection, full accessibility audit,
+new HIL evidence, capture controls, high-rate renderer benchmark or actual OS
+window detachment. No serial port was opened and no CAN command was issued.
+Do not select a production chart renderer from this nine-sample SVG mock.
+
 ## Next slices
 
-1. Validate this shell's proportions/colours with the user.
+1. Validate the populated preview's hierarchy/proportions in both themes.
 2. Chart tracer bullet: stacked signal lanes, time axis, step/linear rendering,
    shared cursor, loss breaks, scaling and light/dark readability; measure
    representative workloads before choosing a renderer.
@@ -96,6 +135,6 @@ pass. Native visual/HIL verification and detached windows remain open.
 
 ## Handoff
 
-Branch: `codex/workbench-window-shell`. Focused command:
+Latest presentation branch: `codex/workbench-surface-hierarchy`. Focused command:
 `npm --prefix apps/cansim-desktop run test:shell`. Window detachment, chart
 quality/performance and signal settings remain open, not implied by shell work.
