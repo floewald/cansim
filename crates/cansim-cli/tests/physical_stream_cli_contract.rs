@@ -189,3 +189,110 @@ fn existing_output_is_refused_before_serial_and_port_failure_leaves_an_unclean_a
             .contains("RecoverableUncleanPrefix")
     );
 }
+
+#[test]
+fn offline_diagnostics_count_beyond_the_page_and_report_bounded_concerns() {
+    let directory = Directory::new();
+    let context = PhysicalRecordingContext {
+        recording_id: RecordingId::new(23),
+        source: PhysicalHistorySource::FakeGatewayTest {
+            adapter: AdapterId::new(1),
+            channel: PhysicalChannelId::new(0),
+        },
+    };
+    let mut capture = PhysicalStreamCapture::create(&directory.0, context).unwrap();
+    for _ in 0..20 {
+        capture
+            .record(PhysicalGatewayEvent::HostProtocolFault(
+                HostProtocolFault::new(
+                    HostEventMetadata::new(None, HostReceiptTimeUs::new(10)),
+                    HostProtocolFaultKind::CorruptPacket,
+                ),
+            ))
+            .unwrap();
+    }
+    capture.finish().unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_cansim-cli"))
+        .args(["inspect", "physical-stream-v1", "--input"])
+        .arg(&directory.0)
+        .args(["--limit", "1"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("FakeGatewayTest"));
+    assert!(text.contains("facts returned: 1; has more: true"));
+    assert!(text.contains("diagnostic concerns: 20; shown: 16; omitted: 4"));
+    assert!(text.contains("concern raw #16: HostProtocolFault"));
+    assert!(text.contains("firmware build identity: unavailable"));
+    assert!(text.contains("full authority audit: unavailable"));
+    assert!(text.contains("historical receive assessment: NoContinuousCapabilityEvidence"));
+    assert!(text.contains("not live readiness or TX authority"));
+    assert!(!text.contains("lost CAN frames"));
+}
+
+#[test]
+fn historical_match_and_mismatch_do_not_hide_unclean_capability_evidence() {
+    use cansim_physical::{
+        DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayStreamSequence,
+        PhysicalAdapterCapabilities, PhysicalConfigEpoch, PhysicalEventMetadata, PhysicalTimeUs,
+    };
+    for (nominal, finalized, expected) in [
+        (500_000, true, "ObservedMatch"),
+        (250_000, true, "NominalBitrateMismatch"),
+        (500_000, false, "NoContinuousCapabilityEvidence"),
+    ] {
+        let directory = Directory::new();
+        let context = PhysicalRecordingContext {
+            recording_id: RecordingId::new(24),
+            source: PhysicalHistorySource::FakeGatewayTest {
+                adapter: AdapterId::new(1),
+                channel: PhysicalChannelId::new(0),
+            },
+        };
+        let mut capture = PhysicalStreamCapture::create(&directory.0, context).unwrap();
+        let metadata = PhysicalEventMetadata::new(
+            context.source.adapter(),
+            context.source.channel(),
+            GatewayBootId::new(7),
+            PhysicalConfigEpoch::new(3),
+            GatewayStreamSequence::new(10),
+            DeviceTimestamp::new(
+                PhysicalTimeUs::new(100),
+                DeviceTimestampProvenance::SoftwareReceive,
+            ),
+            HostReceiptTimeUs::new(200),
+        );
+        capture
+            .record(PhysicalGatewayEvent::Capabilities(
+                PhysicalAdapterCapabilities::new(metadata, nominal, true, false).unwrap(),
+            ))
+            .unwrap();
+        if finalized {
+            capture.finish().unwrap();
+        }
+        drop(capture);
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_cansim-cli"))
+            .args(["inspect", "physical-stream-v1", "--input"])
+            .arg(&directory.0)
+            .args(["--limit", "1"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            text.contains(&format!("historical receive assessment: {expected}")),
+            "{text}"
+        );
+        assert!(text.contains("last historical capability: raw #1"));
+        assert!(
+            text.contains(
+                "desired fixture receive profile: Classic CAN receive only; 500000 bit/s"
+            )
+        );
+        assert!(text.contains("not live readiness or TX authority"));
+        if !finalized {
+            assert!(!text.contains("ObservedMatch"));
+        }
+    }
+}

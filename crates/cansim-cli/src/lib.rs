@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use cansim_application::{
     LocalRecordingAnalysisPage, MotorDemoPreset, MotorDemoRawFrameForm, MotorDemoReport,
-    MotorDemoStatus, MotorDemoTraceKind, PhysicalRecordingAnalysis, PhysicalRecordingAnalysisError,
-    PhysicalRecordingAnalysisPage, PhysicalStreamRecordingAnalysis,
+    MotorDemoStatus, MotorDemoTraceKind, PhysicalCanReceiveIntent, PhysicalRecordingAnalysis,
+    PhysicalRecordingAnalysisError, PhysicalRecordingAnalysisPage, PhysicalStreamRecordingAnalysis,
 };
 
 /// Stable help text for the intentionally small local CLI surface.
@@ -629,26 +629,9 @@ pub fn render_physical_stream_inspection(
     limit: usize,
 ) -> Result<String, PhysicalRecordingAnalysisError> {
     let page = analysis.page(None, limit)?;
-    let capabilities = analysis
-        .facts()
-        .iter()
-        .filter(|f| {
-            matches!(
-                f.event(),
-                cansim_physical::PhysicalGatewayEvent::Capabilities(_)
-            )
-        })
-        .count();
-    let frames = analysis
-        .facts()
-        .iter()
-        .filter(|f| {
-            matches!(
-                f.event(),
-                cansim_physical::PhysicalGatewayEvent::CanFrameObserved(_)
-            )
-        })
-        .count();
+    let diagnostics = analysis.diagnostics();
+    let capabilities = diagnostics.counts.capability_reports;
+    let frames = diagnostics.counts.can_frames;
     let mut output = format!(
         "Cansim private physical stream inspection\nmode: read-only; serial: not opened; CAN transmission: unavailable\nrecording id: {}\nsource: {:?}\nartifact disposition: {:?}; not proof of complete bus capture\nsource retention: unknown (not stored in this container)\ncapability reports: {capabilities}; observed CAN frames: {frames}\nfacts returned: {}; has more: {}\n",
         analysis.context().recording_id.value(),
@@ -659,6 +642,44 @@ pub fn render_physical_stream_inspection(
     );
     if capabilities == 0 || frames == 0 {
         output.push_str("receive warning: capability or CAN frame evidence is absent; artifact completion is not working-CAN proof\n");
+    }
+    writeln!(output,
+        "frame forms: Classic data={}; Classic remote={}; CAN FD={}\nTX evidence: accepted={}; terminal={} (controller results, not ECU application acknowledgement)\ndiagnostic concerns: {}; shown: {}; omitted: {}\nfirmware build identity: {}\nfull authority audit: {}",
+        diagnostics.counts.classic_data_frames, diagnostics.counts.classic_remote_frames,
+        diagnostics.counts.can_fd_frames, diagnostics.counts.tx_accepted,
+        diagnostics.counts.tx_terminal, diagnostics.total_concerns,
+        diagnostics.concerns.len(), diagnostics.omitted_concerns,
+        diagnostics.firmware_build_identity().unwrap_or("unavailable"),
+        if diagnostics.authority_audit_available() { "available" } else { "unavailable" },
+    ).expect("String write");
+    if let Some(capability) = diagnostics.latest_capability {
+        writeln!(
+            output,
+            "last historical capability: raw #{}; {:?}",
+            capability.raw_fact.value(),
+            capability.report
+        )
+        .expect("String write");
+    } else {
+        output.push_str("last historical capability: unavailable\n");
+    }
+    // An assessment compares the known fixture's desired receive profile only.
+    // It never claims the artifact is a live connection or grants H2 authority.
+    let intent = PhysicalCanReceiveIntent::motor_target_v1(
+        diagnostics.source.adapter(),
+        diagnostics.source.channel(),
+    );
+    writeln!(output, "desired fixture receive profile: {}; {} bit/s\nhistorical receive assessment: {:?}; not live readiness or TX authority",
+        intent.frame_family_label(), intent.nominal_bitrate_bps(), intent.assess(diagnostics.tail_capability)).expect("String write");
+    output.push_str("loss quantities count event-stream facts, not CAN frames; raw concern references use recording-local append order\n");
+    for concern in &diagnostics.concerns {
+        writeln!(
+            output,
+            "concern raw #{}: {:?}",
+            concern.raw_fact.value(),
+            concern.kind
+        )
+        .expect("String write");
     }
     match analysis.current_values() {
         Some(values) => writeln!(output, "historical fixture status: actual={} ticks; target={} ticks", values.actual_position_ticks(), values.target_position_ticks()).expect("String write"),

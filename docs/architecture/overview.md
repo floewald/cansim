@@ -94,6 +94,25 @@ A [five-second ESP run](../../hil/fixtures/passive-stream-2026-10-03.md) proved
 finite receive/store/reopen with 54 CAN frames and preserved startup faults;
 it does not establish source completeness or high-rate performance.
 
+Both physical recording analyses now expose a shared bounded diagnostic read
+model: full-artifact frame/TX/capability counts, typed concerns with raw-event
+references, total/omitted concerns, source-retention knowledge and explicit
+unavailable build/audit context. The last historical capability is distinct from
+capability continuity at the verified tail; lifecycle/scope changes and concerns
+invalidate that tail, as do unclean artifacts and exhausted retention. This
+never means live freshness. Stream CLI inspection consumes this application
+model rather than deriving diagnostic truth from UI strings or a displayed page.
+
+A pure Classic-CAN receive-intent model separately compares desired adapter,
+channel and nonzero nominal bitrate against observed capability evidence.
+Matches retain full scope/raw reference; missing evidence and mismatches have
+distinct typed reasons. Neither assessment nor reading settings can open a port,
+configure a controller or grant TX. Generic discovery/configuration, FD data-rate
+negotiation and saved project bindings remain open. See the
+[pre-UI foundation checkpoint](../plans/pre-ui-diagnostics-and-bindings.md).
+These services support the next UI design discussion, not a universal adapter
+framework or a fully implemented recording-health/automation system.
+
 ## Ownership and dependency direction
 
 ```text

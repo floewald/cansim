@@ -69,8 +69,8 @@ no physical run, Arm, CAN TX, flash or ECU-port open is needed in this slice.
 
 - [x] D: application diagnostics + focused tests and checkpoint commit.
 - [x] B: receive intent/assessment + focused tests and checkpoint commit.
-- [ ] CLI integration, review closure, final gate and offline bench evidence.
-- [ ] Backlog/architecture/getting-started updates, push and UI discussion handoff.
+- [x] CLI integration, review closure, final gate and offline bench evidence.
+- [x] Backlog/architecture/getting-started updates, push and UI discussion handoff.
 
 Branch: `codex/pre-ui-diagnostics-and-bindings`.
 Next focused command: `cargo test --locked -p cansim-application --test physical_recording_diagnostics_contract`.
@@ -93,3 +93,33 @@ are distinct. Observed matches retain full boot/config scope and raw reference.
 Additional FD capability permits only the requested Classic receive assessment;
 no FD configuration or H2 authority is implied. There is no adapter handle or
 configuration/TX method in this model.
+
+CLI integration: the first binary test failed on the absent concern summary,
+then passed with typed application diagnostics. A supplementary binary contract
+covers matching/mismatching profiles and unclean tails without hiding the last
+historical report. The single reviewer closed PASS after checking actual code
+and independently running all nine application contracts. No review finding
+required a repair or a new harness rule.
+
+Offline bench evidence: reopening recording 2026100303 with `--limit 1` reports
+all 54 Classic data observations and seven typed startup concerns, with none
+omitted. The retained capability is raw fact 8, scope boot 2100384423/config 1;
+its historical Classic-500000 receive assessment matches, while readiness/TX,
+firmware build and full authority audit remain explicitly unavailable. No
+serial port was opened and no new physical acceptance claim is made. Full
+output is ignored at `target/cansim/pre-ui-real-recording-inspect.log`.
+
+Feature boundary: all eleven new contracts (six diagnostic, three receive
+assessment and two CLI binary tests) pass. The full `cargo xtask check` passed
+formatting, Clippy, deterministic tests and 101 Markdown files. Final edits
+only update this checkpoint's status and are checked with `cargo xtask docs`
+and whitespace validation. Changes are committed on the feature branch and
+pushed without merging main.
+
+Next is the [UI design entry point](workbench-foundation.md#ui-design-entry-point--application-foundations-now-available):
+discuss navigation/default source, linked selection, analysis versus live-capture
+workflow and the separate guarded fixture panel before frontend changes. Keep
+current completed virtual presets and historical recordings labelled honestly;
+neither is a continuously running project runtime. H3b startup investigation
+and native H2/servo acceptance remain open, not prerequisites to choosing a
+first shell layout.

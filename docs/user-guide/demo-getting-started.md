@@ -282,6 +282,22 @@ the latest value unavailable; source-retention completeness remains **unknown**.
 Finalized with zero capability reports or frames is not a working-CAN proof.
 This CLI recorder does not yet add recording buttons to the desktop bench.
 
+Inspection also shows frame-form/TX counts, typed concerns and a historical
+receive-profile assessment. Counts span the full retained recording even with
+`--limit 1`; concerns show the first 16 plus an explicit omitted count. Their
+`raw #N` links refer to recording-local append order, not gateway sequence or
+CAN ID. Full raw facts remain available through application pages. Exact loss
+quantities count event-stream facts, not necessarily CAN frames.
+
+The desired assessment profile is the fixed Classic-CAN motor-target fixture
+at 500000 bit/s. A matching recorded capability does not configure or select
+hardware, claim current connectivity, validate FD settings, or enable Arm/TX.
+After a loss, scope change, disconnect or unclean tail, the last historical
+report remains visible but cannot supply continuous-tail evidence. Firmware
+build identity and the complete authority audit are explicitly unavailable in
+this private container. This read model is ready for a future UI/API; no
+external MCP service or JSON export is implemented yet.
+
 ### Optional servo — a later, separate step
 
 The portable mapping and optional ECU PWM adapter are implemented and tested

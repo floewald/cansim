@@ -91,6 +91,30 @@ contracts and hardware evidence; this snapshot does not validate them.
 
 ## First layout
 
+### UI design entry point — application foundations now available
+
+The [pre-UI checkpoints](pre-ui-diagnostics-and-bindings.md) bring the earlier
+UI-first proposal to a concrete discussion point. Navigation names and layout
+are still choices, not locked requirements. Do not build another frontend-owned
+project, recorder, readiness engine or simulator.
+
+| Candidate view | Existing application service | Keep explicit / decide before UI coding |
+| --- | --- | --- |
+| Setup / Network | W1 fixed virtual topology; pure physical receive intent/assessment | Virtual and physical fixtures differ. No editable manifest, device discovery or applied configuration yet. |
+| Trace + inspector | Bounded virtual/physical raw pages and scoped cursors | Use canonical fact identity; loss/health is not a CAN payload or decoded signal. |
+| Graphics | Fixture projections with raw links and physical continuity segments | Physical position is fixture-decoded, not ARXML or measured shaft angle; the embedded virtual DBC has no FD position signal. |
+| Recordings + diagnostics | Private virtual/physical reopen; finite incremental CLI capture; bounded typed physical diagnostics | Decide native capture controls separately. Artifact completion, unknown retention and historical evidence stay distinct. |
+| Panels | Existing separate guarded H2 motor application session | First decide how a small fixture-specific panel sits on the base shell. No generic panel authoring or automatic physical selection/arming. |
+
+Next discussion: navigation, default virtual/source visibility, linked selection,
+and whether the first shell is read-only analysis before native capture controls.
+Recommend fixed/resizable regions first; saved docking layouts can follow actual
+usage. Hardware settings display desired versus observed state and explain
+blocked actions; never turn a historical profile match into a live Arm enable.
+The application diagnostic summary is available for future DTO/API adaptation;
+no external automation transport is implied. High-rate recording, generic TX,
+project persistence and broad protocol support remain subsequent slices.
+
 ```text
 project/navigation       main work area                         inspector
 ------------------       ------------------------------         ---------
