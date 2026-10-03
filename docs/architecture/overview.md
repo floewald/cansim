@@ -116,6 +116,18 @@ time. The probes are documented in the
 [T1.4 plan](../plans/virtual-trace-query-probe.md) and
 [desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md).
 
+The application also exposes a fixed virtual project snapshot through
+`MotorDemoSession::project_snapshot()`. Its bus/node identities come from the
+existing fixture composition, its signal catalog shares the embedded DBC
+import with the trace projection, and its time/state comes from the completed
+session. Unknown selections return no object. Reading it cannot advance time,
+consume trace cursors or authorize transmission. This is W1's read model, not
+a saved user-project format, editable topology, live simulation or desktop
+layout. The logical `motor-v1` Classic-command/FD-status profile is distinct
+from the physical Classic-only `motor-target-v1` fixture; no physical bitrate
+is assigned to the logical bus. See the
+[workbench plan](../plans/workbench-foundation.md).
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

@@ -43,6 +43,13 @@ mod physical_motor_command;
 mod physical_motor_h2;
 mod physical_recording;
 mod physical_session;
+mod workbench_project;
+
+pub use workbench_project::{
+    VirtualWorkbenchProjectSnapshot, VirtualWorkbenchSessionState, WorkbenchBus, WorkbenchBusId,
+    WorkbenchBusKind, WorkbenchDefinition, WorkbenchDefinitionId, WorkbenchNode, WorkbenchNodeId,
+    WorkbenchNodeKind,
+};
 
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
 pub use physical_motor_bench::{

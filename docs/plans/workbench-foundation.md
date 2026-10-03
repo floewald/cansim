@@ -7,9 +7,11 @@ workbench**. It must make a simple virtual setup understandable before it
 attempts generic physical transmission, general rest-bus simulation, or a
 panel/scripting system.
 
-The initial project is intentionally fixed and local: one virtual 500 kbit/s
-Classic-CAN bus, a controller, the simulated `motor-target-v1` ECU, the
-included DBC definition, and the existing deterministic scenario. It is a
+The initial project is intentionally fixed and local: one virtual logical CAN
+bus, a controller, the simulated `motor-v1` ECU, the included command-only DBC
+definition, and the existing deterministic scenario. Commands are Classic CAN;
+status is CAN FD. This is not the Classic-only `motor-target-v1` ESP fixture,
+and the logical simulation has no configured or measured physical bitrate. It is a
 real application projection of the current engine, not a second simulation or
 a UI-only mock.
 
@@ -29,6 +31,63 @@ a UI-only mock.
 4. **Trace interaction:** one selected raw event must link trace row, decoded
    signals, graphics cursor, and inspector. Signal views remain projections;
    raw evidence and health/loss facts stay visible.
+
+## W1 checkpoint — fixed application read model
+
+The first implementation deliberately closes only the read-side portion of
+the project decision. There is no user project manifest, serialization,
+migration or path-taking import yet; these remain F4 decisions.
+
+- [x] W1.1 Application exposes a bounded fixed `motor-v1` project snapshot
+  through the existing completed `MotorDemoSession`, including stable typed
+  bus/node/definition identities and the selected preset/session state.
+- [x] W1.2 Bus and actor identities use the fixture's composition constants;
+  topology is not inferred from received IDs or duplicated in the UI.
+- [x] W1.3 Definition revision and selectable signals derive from the actual
+  embedded DBC projection. State explicitly that this DBC does not decode FD
+  status; do not invent a position signal in its catalog.
+- [x] W1.4 Passive repeated reads preserve trace, virtual time and plant state;
+  unknown object identities return no selection, not a fallback object.
+- [x] W1.5 Focused independent review, application tests and final relevant
+  local gate; record evidence before commit.
+
+All sources/nodes are virtual/simulated. Session state means the named preset
+has completed, not that a continuously running simulation or physical device
+is connected. The bus describes the exercised Classic-data/FD-data forms;
+bitrate/wire timing is not modeled. Reading a project grants no action and
+cannot select, open or arm a physical adapter.
+
+Non-goals for this checkpoint: desktop layout/DTOs, editable topology, generic
+transmit, recording controls, automation transport, and LIN implementation.
+W2's information architecture still needs discussion before UI implementation.
+
+Focused verification: `cargo test -p cansim-application --test
+virtual_workbench_project_contract`, then one review and `cargo xtask check`
+at this completed foundation checkpoint. No hardware commands.
+
+### W1 acceptance evidence — 2026-10-03
+
+`MotorDemoSession::project_snapshot()` is implemented in the application layer.
+Four new contract tests first failed on the absent API, then passed; three
+existing DBC projection tests also passed after sharing their import/catalog
+helper. A focused independent review found no actionable issues, and the final
+`cargo xtask check` passed formatting, Clippy, deterministic tests and all 93
+Markdown files. No firmware, serial port or physical bus was accessed.
+
+| W1 claim | Exercised evidence | Near miss | Still unproven |
+| --- | --- | --- | --- |
+| Topology/provenance matches the real virtual composition. | `fixed_topology_uses_fixture_composition_and_matches_raw_observation_scope`; both actors/frame forms must actually appear. | Empty or controller-only traffic cannot vacuously corroborate both actors. | Editable topology, physical connectivity and wire timing. |
+| DBC catalog is shared, not UI-invented. | `embedded_definition_catalog_matches_existing_projection_and_cannot_claim_fd_position` plus existing DBC tests. | FD status has no DBC match or invented position signal. | Additional definition profiles or ARXML. |
+| Unknown typed selections do not select another object. | `unknown_typed_selections_return_none_without_substituting_fixed_objects`. | An ESP fixture name is not an alias for this virtual profile. | Saved project identity/migration. |
+| Inspection is passive and deterministic. | `repeated_reads_preserve_completed_time_plant_journal_head_and_paging_for_both_presets`. | Repeat reads cannot consume the next trace page or move the plant. | Live runtime, desktop mapping or HIL behaviour. |
+
+Checkpoint branch: `codex/virtual-project-read-model`. Resume verification with
+`cargo test -p cansim-application --test virtual_workbench_project_contract`;
+do not rebuild a second project model in the frontend. Next is the W2 layout
+discussion, then a thin backend DTO and virtual workbench shell. H2 native-window
+and fault/recovery checks remain separate, and servo HIL waits for a verified
+supply. LIN/other protocol adapters need their own selected profile, software
+contracts and hardware evidence; this snapshot does not validate them.
 
 ## First layout
 

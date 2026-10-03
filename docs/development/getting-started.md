@@ -2,12 +2,14 @@
 
 ## Current state
 
-This repository has a small Rust-only implementation: a pinned Cargo workspace,
+This repository has a pinned Rust Cargo workspace,
 the transport-independent `cansim-core` domain crate, a separate `motor-v1`
 fixture, a thin application report/CLI layer, and a portable `cargo xtask`
 quality gate. An experimental Tauri/React desktop tracer probe also exists;
-it renders bounded, read-only pages from fixed virtual motor sessions. There is
-no physical adapter, hardware command, or GitHub Actions workflow.
+it renders bounded, read-only pages from fixed virtual motor sessions. There are
+also separately guarded physical serial adapters and ESP-IDF firmware with
+opt-in bench commands. There is no GitHub Actions workflow; hardware checks
+are not part of the normal deterministic gate.
 
 Install Rustup if needed. Cargo reads `rust-toolchain.toml` and will select (or
 on a fresh machine, download) Rust `1.96.1` with `rustfmt` and `clippy`.
@@ -28,6 +30,21 @@ It proves no physical hardware behavior. F6a's Rust-core harness is settled by
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md).
 
 ## Experimental desktop tracer
+
+### Virtual project read model (W1)
+
+`MotorDemoSession::project_snapshot()` returns the fixed virtual bus, actor
+nodes, embedded command-only DBC catalog and selected completed preset. It
+is a passive application API, not a new CLI command or saved workspace file.
+See the [workbench plan](../plans/workbench-foundation.md) for its scope.
+
+Run its focused contract tests with:
+
+```text
+cargo test -p cansim-application --test virtual_workbench_project_contract
+```
+
+### Desktop commands
 
 The desktop probe is deliberately outside the ordinary Rust-core quality gate:
 it adds Node and native-window tooling, neither of which should slow down every
@@ -95,8 +112,10 @@ normal local gate.
 | `npm run test:h2` in `apps/cansim-desktop` | Fake desktop calls exercise H2 observation-fault/control presentation without hardware. |
 | `npm run tauri dev` in `apps/cansim-desktop` | Open the desktop workbench; physical connections remain explicit and opt-in. |
 
-Coverage tooling, representative-load UI tests, hardware commands, and CI are
-intentionally deferred. The isolated desktop probe's Node/native checks are
+Coverage tooling, representative-load UI tests, and CI are intentionally
+deferred. Physical commands are documented in the
+[demo guide](../user-guide/demo-getting-started.md) and remain opt-in. The
+isolated desktop probe's Node/native checks are
 run only when that surface changes. See
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md) for the
 reason and revisit points.

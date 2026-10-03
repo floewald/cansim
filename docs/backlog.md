@@ -60,7 +60,7 @@ See [the workbench-foundation plan](plans/workbench-foundation.md).
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
-| W1 | Project/workspace read-model decision and fixed virtual project projection. | F4, T1 | The application can expose one named virtual project with buses, nodes, definitions, scenario, source labels, and stable identities without a UI-owned duplicate model. |
+| W1 | **Implemented fixed application read model:** saved/editable project-manifest decision remains later. | Read-side F4 scope, T1 | The application exposes the existing `motor-v1` logical bus, simulated actors, command-only DBC, selected completed preset, source labels and stable identities without a UI-owned duplicate model. Tests prove unknown selections and passive reads for both presets. Classic commands/FD status are distinct from the Classic-only ESP `motor-target-v1` fixture and no physical bitrate is claimed. |
 | W2 | Basic virtual workbench shell. | W1, T4 | Fixed navigation, topology, trace, inspector, and session/health strip present the existing virtual project. The UI clearly distinguishes virtual/fake/live sources and exposes no physical action. |
 | W3 | Linked engineering trace views. | W2, T1.4, T3 | A selected canonical trace fact links raw row, decoded-signal projection, graphics cursor, and inspector, while loss/controller facts retain their distinct meaning. |
 | W4 | Controlled named virtual actions. | W1, M1 | A user can issue one-off and later cyclic virtual actions through named message/signal intent and application policy, without giving the UI generic physical-frame authority. |

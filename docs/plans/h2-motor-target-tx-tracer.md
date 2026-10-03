@@ -70,8 +70,10 @@ DLC-3 target enqueue, and controller terminal alerts. It has a distinct
 manifest-bound build/flash path from the receive-only image and was
 compile-checked against the verified GPIO profile. The isolated gateway and
 motor-ECU images have since been flashed, and the motor-ECU boot was observed;
-the complete H2 capability/command/status HIL run remains unverified. Therefore
-neither physical transmission nor HIL evidence is implied.
+the shared application/USB/CAN/ECU target/status/Disarm loop has since been
+[HIL verified](../../hil/fixtures/h2-guarded-target-2026-10-02.md). Native-window
+operation, fault/recovery experiments and durable live recording remain
+separate open checks; this evidence is not a generic physical-TX claim.
 
 **Application checkpoint:** an application-owned H2 session now retains the
 complete gateway lifecycle in a bounded audit lane. It keeps grant, controller
@@ -155,8 +157,9 @@ unless it explicitly says **HIL verified**; hardware remains opt-in.
   not the overall product navigation.
 - [ ] H2a generic physical TX: separately planned only after H2.3 and a
   product/safety decision. It is not implied by the motor tracer.
-- [ ] H2b optional servo output: portable pulse mapping is tested; default-off
-  PWM integration and physical preflight remain. See the
+- [ ] H2b optional servo demonstration: portable mapping and default-off PWM
+  integration are host-tested, SDK-compiled and reviewed; the supply/pinout/GPIO
+  preflight, verified bench build and actual movement remain open. See the
   [servo checklist](h2b-servo-demo.md).
 
 Use the [H2 run record](../../hil/fixtures/h2-run-record-template.md) for

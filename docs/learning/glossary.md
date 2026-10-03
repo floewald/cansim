@@ -28,10 +28,17 @@ workstation** and **gateway adapter** in plans, UI, and run records.
 | **Physical node** | A real device attached through wiring, such as the motor ECU. |
 | **Simulated node** | A deterministic software ECU model driven by Cansim's virtual clock. |
 | **Restbus simulation** | The collection of simulated nodes/messages used to provide the surrounding network behaviour needed by a DUT. It does not require a real vehicle. |
+| **Project read model** | An application-owned, read-only description of the selected setup and session state for UI/automation inspection. Reading it does not configure a bus, run a scenario, or grant transmit authority. The initial fixed model is not a saved user project. |
 | **Scenario** | A chosen run setup: initial values, scheduled inputs, virtual nodes, and optional explicit faults. |
 | **Fixture** | A small, known scenario used as repeatable test/demo input. `motor-target-v1` is a fixture, not a claim about a production motor protocol. |
 | **Plant model** | The model of physical behaviour behind an ECU, for example bounded motor position moving toward a target. |
 | **HIL (hardware-in-the-loop)** | A test where real hardware participates with simulated or workstation-controlled surroundings. Two real ESP32 nodes alone prove a physical bench loop; it becomes a stronger HIL claim when the documented Cansim scenario and evidence are exercised end-to-end. |
+
+The current **virtual `motor-v1`** fixture uses Classic-CAN commands and CAN-FD
+status, with a command-only DBC. The **ESP `motor-target-v1`** fixture uses a
+different, Classic-only target/status/heartbeat codec. Similar names or CAN IDs
+do not make their payloads interchangeable. The virtual logical bus also does
+not claim the physical bench's 500-kbit/s wire timing.
 
 ## CAN and evidence
 

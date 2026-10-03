@@ -20,7 +20,11 @@ historical facts. It does not re-run a fixture, mutate a session, or transmit.
 There is still no replay-as-simulation or faults. A receive-only ESP32 serial
 adapter can produce typed physical facts after an explicit host selects a port;
 the desktop can render its bounded raw trace and loss-segmented motor chart.
-Neither path is verified as a live HIL trace or persists a live capture yet.
+The separate guarded `motor-target-v1` application/USB/CAN/ECU loop has
+[isolated HIL evidence](../../hil/fixtures/h2-guarded-target-2026-10-02.md).
+That does not prove native UI operation, the virtual `motor-v1` wire profile,
+fault recovery or durable live capture. The virtual and ESP fixtures have
+different codecs and must remain clearly labeled.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
