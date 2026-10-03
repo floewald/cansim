@@ -42,6 +42,7 @@ mod physical_diagnostics;
 mod physical_motor_bench;
 mod physical_motor_command;
 mod physical_motor_h2;
+mod physical_receive_binding;
 mod physical_recording;
 mod physical_session;
 mod physical_stream_recording;
@@ -73,6 +74,9 @@ pub use physical_motor_h2::{
     PhysicalMotorH2DiagnosticConcern, PhysicalMotorH2DiagnosticSummary,
     PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session, PhysicalMotorH2SessionError,
     PhysicalMotorH2StatusEvidence,
+};
+pub use physical_receive_binding::{
+    InvalidReceiveBitrate, PhysicalCanReceiveAssessment, PhysicalCanReceiveIntent,
 };
 pub use physical_recording::{
     MAX_PHYSICAL_RECORDING_ANALYSIS_PAGE_FACTS, PhysicalRecordingAnalysis,

@@ -68,7 +68,7 @@ no physical run, Arm, CAN TX, flash or ECU-port open is needed in this slice.
 ## Progress and resumption
 
 - [x] D: application diagnostics + focused tests and checkpoint commit.
-- [ ] B: receive intent/assessment + focused tests and commit.
+- [x] B: receive intent/assessment + focused tests and checkpoint commit.
 - [ ] CLI integration, review closure, final gate and offline bench evidence.
 - [ ] Backlog/architecture/getting-started updates, push and UI discussion handoff.
 
@@ -85,3 +85,11 @@ exact versus unknown loss, omitted concerns, late disconnect, empty finalized
 artifacts, exhausted snapshot retention, unclean stream tails, gateway and host
 boot/config transitions, controller/health faults and unknown TX. The plan
 review accepted the scope; completed-diff closure follows B/CLI integration.
+
+B checkpoint: three red-first pure-assessment contracts pass. Desired adapter,
+channel and nonzero nominal bitrate remain unchanged by observations; wrong
+adapter/channel, missing capability, Classic unsupported and bitrate mismatch
+are distinct. Observed matches retain full boot/config scope and raw reference.
+Additional FD capability permits only the requested Classic receive assessment;
+no FD configuration or H2 authority is implied. There is no adapter handle or
+configuration/TX method in this model.
