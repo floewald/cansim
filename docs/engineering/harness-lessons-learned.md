@@ -182,3 +182,13 @@ round-trip tests allocated paths in one wall-clock tick. Test output names now
 include process identity and a per-process atomic attempt counter, with a rapid
 allocation regression. Do not use timestamp resolution alone to isolate
 concurrent filesystem tests.
+
+## 2026-10: Announce recovery paths before capture can fail
+
+The incremental-capture review found that writer creation failures omitted the
+selected destination, although creation can leave a partial directory. A small
+red-first command-boundary regression now proves the error includes that path.
+Startup also announces it before serial intake, so interruption need not reach
+normal cleanup to tell an operator where to look. A partial creation may not
+be readable; reporting the path must not promise a recoverable recording.
+Check startup and creation failures as well as failures after recording begins.

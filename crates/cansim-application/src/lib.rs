@@ -43,6 +43,7 @@ mod physical_motor_command;
 mod physical_motor_h2;
 mod physical_recording;
 mod physical_session;
+mod physical_stream_recording;
 mod workbench_project;
 
 pub use workbench_project::{
@@ -53,6 +54,7 @@ pub use workbench_project::{
 
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
 pub use cansim_recording_local::MAX_PHYSICAL_SNAPSHOT_FACTS;
+pub use cansim_recording_local::MAX_PHYSICAL_STREAM_FACTS;
 pub use physical_motor_bench::{
     DEVELOPMENT_BENCH_ADAPTER, DEVELOPMENT_BENCH_BITRATE, DEVELOPMENT_BENCH_CHANNEL,
     PhysicalMotorBenchFact, PhysicalMotorBenchFixture, PhysicalMotorBenchFixtureError,
@@ -76,6 +78,9 @@ pub use physical_session::{
     MAX_PHYSICAL_HISTORY_PAGE_FACTS, MotorTargetActualSample, MotorTargetActualValues,
     PhysicalHistoryPage, PhysicalSessionCursor, PhysicalSessionError, PhysicalSessionInspection,
     PhysicalSessionSource,
+};
+pub use physical_stream_recording::{
+    PhysicalStreamCapture, PhysicalStreamCaptureError, PhysicalStreamRecordingAnalysis,
 };
 
 /// Largest read-only local analysis page accepted by this application service.

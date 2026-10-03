@@ -81,5 +81,6 @@ at this internal checkpoint; capture integration is the next feature boundary.
 
 Branch: `codex/incremental-physical-recording`.
 Focused command: `cargo test --locked -p cansim-recording-local --test physical_stream_recording`.
-Next: application analysis seam and finite passive CLI intake using this sink,
-then opt-in ESP recording/reopen evidence. Do not restart snapshot or UI work.
+Follow-on: [application analysis and finite passive CLI intake](passive-stream-capture.md)
+use this sink, followed by opt-in ESP recording/reopen evidence. Do not restart
+snapshot or UI work.

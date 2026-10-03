@@ -80,11 +80,19 @@ container: at most 4096 facts, file-sync/read-back per appended chunk, explicit
 finish and an immutable reader that recovers only a verified contiguous prefix.
 Pending markers, gaps, corruption and unexpected trailing chunks prevent clean
 recovery. Typed chunk serialization is shared with snapshot-v1, whose format and
-inspection stay unchanged. This disk-backed checkpoint is not yet connected to
-live serial intake, application analysis or UI recording controls; file sync
-does not promise universal power-loss durability. See the
+inspection stay unchanged. Application capture now connects this sink to finite,
+capability-only serial intake, persisting each fact before admitting the next.
+Read-only stream analysis reuses physical-history paging and the motor projection;
+unclean tails retain verified samples but cannot expose a latest value. Source
+retention is unknown because this container does not store that field. Native
+UI recording controls and high-rate performance remain open; file sync does not
+promise universal power-loss durability. See the
 [recording lifecycle plan](../plans/physical-recording-lifecycle.md) and
-[incremental writer plan](../plans/incremental-physical-recording.md).
+[incremental writer plan](../plans/incremental-physical-recording.md), followed by
+the [passive stream integration](../plans/passive-stream-capture.md).
+A [five-second ESP run](../../hil/fixtures/passive-stream-2026-10-03.md) proved
+finite receive/store/reopen with 54 CAN frames and preserved startup faults;
+it does not establish source completeness or high-rate performance.
 
 ## Ownership and dependency direction
 

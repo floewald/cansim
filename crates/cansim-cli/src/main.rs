@@ -2,18 +2,21 @@
 
 use cansim_application::{
     LocalRecordingAnalysis, MAX_PHYSICAL_SNAPSHOT_FACTS, PhysicalRecordingAnalysis,
-    PhysicalSessionError, PhysicalSessionInspection, run_motor_demo_preset, run_recording_demo,
+    PhysicalSessionError, PhysicalSessionInspection, PhysicalStreamCapture,
+    PhysicalStreamRecordingAnalysis, run_motor_demo_preset, run_recording_demo,
     save_physical_history_snapshot,
 };
 use cansim_cli::{
     CliCommand, GatewaySnapshotOptions, HELP_TEXT, parse_arguments, render_motor_demo,
     render_physical_recording_inspection, render_physical_recording_summary,
-    render_recording_inspection, write_motor_demo_html,
+    render_physical_stream_inspection, render_recording_inspection, write_motor_demo_html,
 };
 use cansim_core::{AdapterId, RecordingId};
 use cansim_esp32_serial::open_explicit;
+use cansim_physical::recording::PhysicalRecordingContext;
 use cansim_physical::{
     GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
+    PhysicalHistorySource,
 };
 use std::time::{Duration, Instant};
 
@@ -82,16 +85,31 @@ fn main() {
                 }
             }
         }
+        Ok(CliCommand::InspectPhysicalStreamV1 { input, limit }) => {
+            let result = PhysicalStreamRecordingAnalysis::open(input)
+                .and_then(|analysis| render_physical_stream_inspection(&analysis, limit));
+            match result {
+                Ok(output) => print!("{output}"),
+                Err(error) => {
+                    eprintln!("Cansim physical stream inspection failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Ok(CliCommand::ReceiveGatewayH1 {
             port,
             adapter,
             channel,
             duration_ms,
             snapshot,
+            recording,
         }) => {
-            if let Err(error) =
+            let result = if let Some(recording) = recording {
+                record_gateway_h1(&port, adapter, channel, duration_ms, &recording)
+            } else {
                 receive_gateway_h1(&port, adapter, channel, duration_ms, snapshot.as_ref())
-            {
+            };
+            if let Err(error) = result {
                 eprintln!("Cansim H1 gateway receive failed: {error}");
                 std::process::exit(1);
             }
@@ -273,6 +291,109 @@ fn capability_retry_due(elapsed: Duration, attempts: u32, capability_seen: bool)
         && elapsed >= Duration::from_millis(u64::from(attempts) * 500)
 }
 
+/// A synchronous, finite low-rate recording. Errors/drop preserve the pending
+/// artifact; finalization is never called from cleanup or an intake error path.
+fn record_gateway_h1(
+    port: &str,
+    adapter: u64,
+    channel: u16,
+    duration_ms: u64,
+    options: &GatewaySnapshotOptions,
+) -> Result<(), String> {
+    match std::fs::symlink_metadata(&options.output) {
+        Ok(_) => {
+            return Err(format!(
+                "recording output already exists: {}",
+                options.output.display()
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.to_string()),
+    }
+    if let Some(parent) = options
+        .output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+    {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let adapter = AdapterId::new(adapter);
+    let channel = PhysicalChannelId::new(channel);
+    let context = PhysicalRecordingContext {
+        recording_id: RecordingId::new(options.recording_id),
+        source: PhysicalHistorySource::LiveEsp32Gateway { adapter, channel },
+    };
+    // Preflight storage before opening hardware. Even a later port/handshake
+    // error now has an explicitly unclean artifact that can be inspected.
+    let mut capture = create_stream_capture(options, context)?;
+    // Publish recovery location before intake: Ctrl-C/process termination may
+    // bypass every normal completion/error message, but must not finish.
+    println!(
+        "Recording started: {}; interrupted attempts remain unclean; recover with inspect physical-stream-v1",
+        options.output.display()
+    );
+    let result = (|| -> Result<(), String> {
+        let mut serial = open_explicit(port, adapter, channel, Duration::from_millis(50))
+            .map_err(|e| e.to_string())?;
+        let started = Instant::now();
+        serial
+            .begin_capabilities(GatewayRequestId::new(1))
+            .map_err(|e| e.to_string())?;
+        let mut capability_attempts = 1;
+        let mut capability_seen = false;
+        while started.elapsed() < Duration::from_millis(duration_ms) {
+            if capability_retry_due(started.elapsed(), capability_attempts, capability_seen) {
+                serial
+                    .retry_capabilities(GatewayRequestId::new(1))
+                    .map_err(|e| e.to_string())?;
+                capability_attempts += 1;
+            }
+            let host_time = HostReceiptTimeUs::new(
+                u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
+            );
+            let events = serial.read_once(host_time).map_err(|e| e.to_string())?;
+            for event in events {
+                capability_seen |= matches!(event, PhysicalGatewayEvent::Capabilities(_));
+                capture.record(event).map_err(|e| e.to_string())?;
+            }
+        }
+        drop(serial);
+        capture.finish().map_err(|e| e.to_string())?;
+        println!(
+            "capability requests sent: {capability_attempts} (bounded receive-only handshake)"
+        );
+        Ok(())
+    })();
+    if let Err(error) = result {
+        return Err(format!(
+            "{error}; recording not finalized: {}; inspect physical-stream-v1 for the available prefix",
+            options.output.display()
+        ));
+    }
+    println!(
+        "Saved finite incremental physical recording: {}",
+        options.output.display()
+    );
+    println!(
+        "capture: receive-only; CAN transmission: unavailable; file-sync per fact; low-rate only; not a power-loss or complete-bus guarantee"
+    );
+    let analysis =
+        PhysicalStreamRecordingAnalysis::open(&options.output).map_err(|e| e.to_string())?;
+    print!(
+        "{}",
+        render_physical_stream_inspection(&analysis, 32).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
+fn create_stream_capture(
+    options: &GatewaySnapshotOptions,
+    context: PhysicalRecordingContext,
+) -> Result<PhysicalStreamCapture, String> {
+    PhysicalStreamCapture::create(&options.output, context).map_err(|e| format!(
+        "{e}; recording creation failed at {}; partial artifact may exist; no finalization performed", options.output.display()))
+}
+
 fn render_physical_fact(sequence: u64, event: &PhysicalGatewayEvent) -> String {
     match event {
         PhysicalGatewayEvent::CanFrameObserved(observed) => {
@@ -315,6 +436,41 @@ mod tests {
             )
             .unwrap(),
         )
+    }
+
+    #[test]
+    fn recording_creation_failure_reports_the_selected_output_for_partial_recovery() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let output = std::env::temp_dir()
+            .join(format!(
+                "cansim-missing-parent-{}-{nonce}",
+                std::process::id()
+            ))
+            .join("recording");
+        let options = GatewaySnapshotOptions {
+            output: output.clone(),
+            recording_id: 1,
+        };
+        let context = PhysicalRecordingContext {
+            recording_id: RecordingId::new(1),
+            source: PhysicalHistorySource::FakeGatewayTest {
+                adapter: AdapterId::new(1),
+                channel: PhysicalChannelId::new(0),
+            },
+        };
+        // No parent exists: exercise creation-error formatting without requiring
+        // unreliable permission/disk-full faults or touching a serial device.
+        let error = match create_stream_capture(&options, context) {
+            Err(e) => e,
+            Ok(_) => panic!("creation must fail"),
+        };
+        assert!(
+            error.contains(output.to_str().unwrap()),
+            "missing selected path: {error}"
+        );
     }
 
     #[test]

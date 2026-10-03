@@ -242,11 +242,45 @@ prefix exhausted and says that the requested duration was not completed.
 Capability/frame counts are shown; an empty run is not a working-bus proof.
 Finalized means the local snapshot export completed, not that all bus traffic
 was captured. A crash/read failure before export has no promised saved prefix;
-continuous durable live recording is still the next foundation slice.
+use incremental capture below when a verified prefix must survive interruption.
 
 Artifacts under `target/` stay out of Git. Keep the command/profile and run
 summary alongside a trace when using it as debug evidence; neither the filename
 nor reported simulated position proves the firmware revision or physical motion.
+
+### Record incrementally during passive reception
+
+Use this alternative to the end-of-run snapshot, with the same single-reader
+preflight and explicit gateway selection:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- receive gateway-h1 \
+  --port /dev/cu.usbserial-0001 --adapter 1 --channel 0 \
+  --duration-ms 5000 \
+  --record target/cansim/esp-stream-run-01 --recording-id 2
+
+cargo run --quiet --locked -p cansim-cli -- inspect physical-stream-v1 \
+  --input target/cansim/esp-stream-run-01 --limit 256
+```
+
+`--record` and `--recording-id` must be paired; `--record` and `--snapshot`
+cannot be combined. Choose a new directory and recording ID for each attempt.
+The command announces the recovery path before opening serial. It writes only
+capability requests, never CAN commands, and leaves the ECU's USB port unopened.
+
+Each accepted typed fact is written, read back and file-synced during intake.
+This low-rate tracer is bounded to 4096 facts; reaching the bound is an explicit
+failure, not silent truncation. Serial closes before successful finalization.
+On read/write failure or interruption, inspect the announced path: an unclean
+artifact can retain a verified historical prefix. Creation can also fail before
+any readable artifact exists. No power-loss or high-rate capture guarantee is
+implied by file sync.
+
+Offline inspection shows structural disposition, raw facts, capability/frame
+counts and continuity-valid historical fixture values. An unclean tail makes
+the latest value unavailable; source-retention completeness remains **unknown**.
+Finalized with zero capability reports or frames is not a working-CAN proof.
+This CLI recorder does not yet add recording buttons to the desktop bench.
 
 ### Optional servo — a later, separate step
 
