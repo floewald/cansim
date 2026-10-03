@@ -165,3 +165,20 @@ mutation checks rather than aborting at the first one.
 
 **Limits.** Host tests do not prove the newly flashed image, serial reconnect
 on every board, physical command/status response, or safe servo behavior.
+
+## 2026-10: Raw inspection does not fulfil a promised signal summary
+
+The passive-snapshot review found that the CLI discarded the analysis after
+extracting raw facts, omitting its promised fixture position. The repair keeps
+the application analysis and renders its continuity-aware historical values.
+A binary-level regression covers valid status, an extended-ID near miss and
+valid status followed by loss; exhaustion also renders values unavailable.
+Check each user-visible acceptance claim at its presentation boundary rather
+than assuming a successful storage round trip proves the operator output.
+Historical fixture values still do not establish freshness or shaft motion.
+
+The same slice's full gate exposed a test-directory collision when two
+round-trip tests allocated paths in one wall-clock tick. Test output names now
+include process identity and a per-process atomic attempt counter, with a rapid
+allocation regression. Do not use timestamp resolution alone to isolate
+concurrent filesystem tests.

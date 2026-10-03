@@ -203,6 +203,51 @@ in-memory history and a sample-order chart, not a durable live recording or a
 wall-clock freshness guarantee. A complete HIL acceptance claim requires the
 recorded capability → command → controller → ECU observation → Disarm run.
 
+### Save a short passive ESP trace, then inspect it offline
+
+With the current H2 gateway/motor-ECU images, you can save real received CAN
+facts without opening the motor controls. First disconnect the desktop from
+the gateway and close any monitor: there must be only one serial reader.
+Reconfirm the gateway port; the example below uses our observed host-side port.
+
+```text
+cargo run --quiet --locked -p cansim-cli -- receive gateway-h1 \
+  --port /dev/cu.usbserial-0001 --adapter 1 --channel 0 \
+  --duration-ms 5000 \
+  --snapshot target/cansim/esp-passive-run-01 --recording-id 1
+
+cargo run --quiet --locked -p cansim-cli -- inspect physical-snapshot-v1 \
+  --input target/cansim/esp-passive-run-01 --limit 256
+```
+
+`gateway-h1` names the receive-side protocol, which the current H2 image also
+supports. This command writes only the capability request; it never Arms,
+Disarms, configures the controller or sends a CAN frame. Inspection opens no
+serial device, so the ESP need not remain connected for the second command.
+
+If a capability reply is missing during USB attachment, the receiver retries
+the identical request at most twice (after 500/1000 ms), stopping on a valid
+report. This does not reset the session or retry any CAN command. Early faults
+remain in the saved evidence; check the reported capability/frame counts.
+
+Use a **new output directory** for each run; an existing destination is refused.
+Snapshot path and positive recording ID must be supplied together. The private
+snapshot preserves typed raw facts, device and host time, source/channel/boot,
+stream sequence and loss evidence. It is not ASC/BLF or an interchange format.
+
+This first capture is bounded to 256 retained facts and saves **after** the
+finite receive period, once serial is closed. At our roughly 12 frames/s rate,
+five seconds fits. On retention overflow it stops early, marks the accepted
+prefix exhausted and says that the requested duration was not completed.
+Capability/frame counts are shown; an empty run is not a working-bus proof.
+Finalized means the local snapshot export completed, not that all bus traffic
+was captured. A crash/read failure before export has no promised saved prefix;
+continuous durable live recording is still the next foundation slice.
+
+Artifacts under `target/` stay out of Git. Keep the command/profile and run
+summary alongside a trace when using it as debug evidence; neither the filename
+nor reported simulated position proves the firmware revision or physical motion.
+
 ### Optional servo — a later, separate step
 
 The portable mapping and optional ECU PWM adapter are implemented and tested

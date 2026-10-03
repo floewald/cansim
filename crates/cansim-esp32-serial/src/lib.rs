@@ -156,6 +156,21 @@ impl<P: Read + Write> Esp32GatewaySerial<P> {
         self.port.flush().map_err(Esp32SerialError::Write)
     }
 
+    /// Repeats only the capability request with the caller's original request ID.
+    ///
+    /// This is a retry of the original receive handshake, not a new session:
+    /// preserve any partially received report and the receive sequence state.
+    pub fn retry_capabilities(
+        &mut self,
+        request_id: GatewayRequestId,
+    ) -> Result<(), Esp32SerialError> {
+        let packet = capability_request(request_id).map_err(Esp32SerialError::Capability)?;
+        self.port
+            .write_all(&GatewayPacketCodec::encode(&packet))
+            .map_err(Esp32SerialError::Write)?;
+        self.port.flush().map_err(Esp32SerialError::Write)
+    }
+
     /// Reads at most one OS chunk and returns only typed receive-side evidence.
     pub fn read_once(
         &mut self,
@@ -700,6 +715,43 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(requests.len(), 2);
         for packet in requests {
+            assert_eq!(packet.packet_type(), GatewayPacketType::CapabilityRequest);
+            assert_eq!(packet.request_id(), request);
+            assert!(packet.payload().is_empty());
+        }
+    }
+
+    #[test]
+    fn receive_only_retry_preserves_fragmented_reply_and_writes_only_capability_requests() {
+        // A lost initial write/report must be recoverable without reinitializing
+        // the byte decoder or acquiring any H2 control capability.
+        let request = GatewayRequestId::new(9);
+        let bytes = GatewayPacketCodec::encode(&capability_packet(request, 13));
+        let port = MemoryPort {
+            max_read: bytes.len() / 2,
+            read: Cursor::new(bytes),
+            written: Vec::new(),
+        };
+        let mut serial = Esp32GatewaySerial::new(port, ADAPTER, CHANNEL);
+        serial.begin_capabilities(request).unwrap();
+        assert!(
+            serial
+                .read_once(HostReceiptTimeUs::new(10))
+                .unwrap()
+                .is_empty()
+        );
+        serial.retry_capabilities(request).unwrap();
+        let mut events = serial.read_once(HostReceiptTimeUs::new(11)).unwrap();
+        events.extend(serial.read_once(HostReceiptTimeUs::new(12)).unwrap());
+        assert!(matches!(
+            events.as_slice(),
+            [PhysicalGatewayEvent::Capabilities(_)]
+        ));
+        let mut decoder = GatewayPacketStreamDecoder::new();
+        let requests = decoder.push(&serial.into_inner().written);
+        assert_eq!(requests.len(), 2);
+        for packet in requests {
+            let packet = packet.unwrap();
             assert_eq!(packet.packet_type(), GatewayPacketType::CapabilityRequest);
             assert_eq!(packet.request_id(), request);
             assert!(packet.payload().is_empty());

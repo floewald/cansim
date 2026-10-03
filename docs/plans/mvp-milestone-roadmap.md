@@ -16,6 +16,12 @@ No connected ESP is opened, flashed, armed or commanded by this planning work.
 Connected hardware is an opportunity for an opt-in acceptance run, not a
 prerequisite for ordinary development or permission to transmit.
 
+**Ordering refinement:** the subsequent discussion prioritizes UI-independent
+ESP/trace foundations before the W2 layout. Follow the
+[passive trace foundation](passive-esp-trace-foundation.md) for the current
+checkpoint and next services; the milestone outcomes below are unchanged, but
+the original W2-first next-slice order is superseded. Layout names remain open.
+
 ## What we actually have
 
 | Area | Implemented / evidenced | Important remaining gap |

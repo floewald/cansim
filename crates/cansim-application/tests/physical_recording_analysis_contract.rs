@@ -13,11 +13,26 @@ const ADAPTER: AdapterId = AdapterId::new(7);
 const CHANNEL: PhysicalChannelId = PhysicalChannelId::new(0);
 
 fn directory() -> std::path::PathBuf {
+    // Wall-clock resolution is insufficient when parallel tests ask for a path
+    // in the same tick. Preserve both process and per-attempt identity.
+    static NEXT_DIRECTORY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let attempt = NEXT_DIRECTORY.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("cansim-physical-analysis-{nonce}"))
+    std::env::temp_dir().join(format!(
+        "cansim-physical-analysis-{}-{nonce}-{attempt}",
+        std::process::id()
+    ))
+}
+
+#[test]
+fn test_output_paths_are_unique_under_fast_repeated_allocation() {
+    let paths = (0..128)
+        .map(|_| directory())
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(paths.len(), 128);
 }
 
 fn status(actual: u16, target: u16, sequence: u64) -> PhysicalGatewayEvent {
@@ -66,5 +81,26 @@ fn save_reopen_pages_raw_facts_and_rebuilds_the_motor_projection() {
         other.page(Some(cursor), 1),
         Err(PhysicalRecordingAnalysisError::ForeignCursor)
     ));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn live_source_round_trip_preserves_raw_frame_scope_and_both_clocks() {
+    // Exercise the same application/storage boundary as the new passive CLI,
+    // without treating constructed test events as actual HIL evidence.
+    let mut inspection =
+        PhysicalSessionInspection::live_esp32_gateway(ADAPTER, CHANNEL, 3).unwrap();
+    inspection.ingest(status(500, 500, 91)).unwrap();
+    inspection.ingest(status(501, 725, 92)).unwrap();
+    let expected = inspection.snapshot();
+    let directory = directory();
+    save_physical_history_snapshot(&inspection, &directory, RecordingId::new(101)).unwrap();
+    let analysis = PhysicalRecordingAnalysis::open(&directory).unwrap();
+    assert_eq!(analysis.snapshot(), &expected);
+    assert_eq!(analysis.samples(), inspection.samples());
+    assert_eq!(
+        analysis.page(None, 1).unwrap().facts(),
+        &expected.facts()[..1]
+    );
     std::fs::remove_dir_all(directory).unwrap();
 }

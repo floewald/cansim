@@ -52,6 +52,7 @@ pub use workbench_project::{
 };
 
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
+pub use cansim_recording_local::MAX_PHYSICAL_SNAPSHOT_FACTS;
 pub use physical_motor_bench::{
     DEVELOPMENT_BENCH_ADAPTER, DEVELOPMENT_BENCH_BITRATE, DEVELOPMENT_BENCH_CHANNEL,
     PhysicalMotorBenchFact, PhysicalMotorBenchFixture, PhysicalMotorBenchFixtureError,

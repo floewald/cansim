@@ -56,6 +56,19 @@ workspace, arbitrary artifact access, or generic physical transmission. See
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).
 
+The finite receive CLI can now optionally export its accepted physical prefix
+after closing serial, using the existing application/private snapshot boundary.
+Export capture is bounded to the format's 256 facts; refusal stops intake and
+retains explicit source exhaustion rather than silently truncating. An offline
+physical-snapshot inspection command renders application-owned typed pages.
+This path writes only the receive-side capability request and has no CAN TX
+authority. It is a post-run snapshot, not a continuous recorder or durability
+during capture. A finite passive export and offline reopen have
+[ESP evidence](../../hil/fixtures/passive-snapshot-2026-10-03.md), including
+retained startup faults. The receive CLI permits at most two capability-only
+retries before a valid report; it does not reset the decoder or retry control.
+See the [passive capture plan](../plans/passive-esp-trace-foundation.md).
+
 ## Ownership and dependency direction
 
 ```text

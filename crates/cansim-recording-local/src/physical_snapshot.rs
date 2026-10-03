@@ -38,7 +38,11 @@ const CHUNK_MAGIC: &[u8; 8] = b"CSPRC001";
 const MANIFEST_MAGIC: &[u8; 8] = b"CSPRM001";
 const PENDING_MAGIC: &[u8; 8] = b"CSPRP001";
 const VERSION: u16 = 1;
-const MAX_FACTS: usize = 256;
+/// Maximum retained facts accepted by the private physical snapshot format.
+/// Capture callers must respect this bound before exporting, rather than
+/// silently dropping facts to make an oversized history fit.
+pub const MAX_PHYSICAL_SNAPSHOT_FACTS: usize = 256;
+const MAX_FACTS: usize = MAX_PHYSICAL_SNAPSHOT_FACTS;
 const MAX_EVENT_BYTES: usize = 256;
 
 /// Truthful completion state of a physical snapshot artifact.

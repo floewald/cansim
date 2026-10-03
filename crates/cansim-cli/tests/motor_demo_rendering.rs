@@ -91,6 +91,7 @@ fn parser_requires_an_explicit_bounded_h1_gateway_receive_session() {
             adapter: 7,
             channel: 0,
             duration_ms: 2500,
+            snapshot: None,
         }
     );
     assert!(
