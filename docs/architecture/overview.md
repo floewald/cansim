@@ -74,10 +74,17 @@ fact intake, stop/drain/finish and a writer port. Admission is not persistence:
 the coordinator reports queued versus sink-acknowledged facts separately.
 Overflow latches failure and preserves the first refused append sequence;
 uncertain writes cannot be replayed or reported as completed. Source loss
-remains typed evidence independent of recording structural completion. This
-checkpoint has deterministic test sinks only, not an incremental disk writer
-or a live UI recorder. Existing snapshot-v1 storage stays unchanged. See the
-[recording lifecycle plan](../plans/physical-recording-lifecycle.md).
+remains typed evidence independent of recording structural completion. The local
+adapter now implements this sink with a separate private `physical-stream-v1`
+container: at most 4096 facts, file-sync/read-back per appended chunk, explicit
+finish and an immutable reader that recovers only a verified contiguous prefix.
+Pending markers, gaps, corruption and unexpected trailing chunks prevent clean
+recovery. Typed chunk serialization is shared with snapshot-v1, whose format and
+inspection stay unchanged. This disk-backed checkpoint is not yet connected to
+live serial intake, application analysis or UI recording controls; file sync
+does not promise universal power-loss durability. See the
+[recording lifecycle plan](../plans/physical-recording-lifecycle.md) and
+[incremental writer plan](../plans/incremental-physical-recording.md).
 
 ## Ownership and dependency direction
 

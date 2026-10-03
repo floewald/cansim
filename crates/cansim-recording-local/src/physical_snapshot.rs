@@ -29,6 +29,15 @@ use cansim_physical::{
 
 use super::crc32c;
 
+// A child module can share the private typed chunk codec without exposing an
+// interchange API or changing snapshot-v1's intended-count semantics.
+#[path = "physical_stream.rs"]
+mod stream;
+pub use stream::{
+    MAX_PHYSICAL_STREAM_FACTS, PhysicalStreamRecordingReader, PhysicalStreamWriter,
+    PhysicalStreamWriterError,
+};
+
 const HEADER_NAME: &str = "physical_header.v1";
 const CHUNKS_DIRECTORY: &str = "physical_chunks";
 const MANIFEST_NAME: &str = "physical_manifest.v1";
@@ -595,6 +604,19 @@ fn encode_source(out: &mut Vec<u8>, source: PhysicalHistorySource) {
 }
 fn decode_header_fields(read: &mut Reader<'_>) -> Result<Header, PhysicalRecordingReadError> {
     let recording_id = RecordingId::new(read.u64()?);
+    let source = decode_source(read)?;
+    let source_history_exhausted = read.bool()?;
+    let intended_fact_count = read.u64()?;
+    Ok(Header {
+        recording_id,
+        source,
+        source_history_exhausted,
+        intended_fact_count,
+    })
+}
+fn decode_source(
+    read: &mut Reader<'_>,
+) -> Result<PhysicalHistorySource, PhysicalRecordingReadError> {
     let source = match read.u8()? {
         1 => PhysicalHistorySource::FakeGatewayTest {
             adapter: AdapterId::new(read.u64()?),
@@ -606,14 +628,7 @@ fn decode_header_fields(read: &mut Reader<'_>) -> Result<Header, PhysicalRecordi
         },
         _ => return Err(PhysicalRecordingReadError::InvalidHeader),
     };
-    let source_history_exhausted = read.bool()?;
-    let intended_fact_count = read.u64()?;
-    Ok(Header {
-        recording_id,
-        source,
-        source_history_exhausted,
-        intended_fact_count,
-    })
+    Ok(source)
 }
 
 fn encode_event(out: &mut Vec<u8>, event: &PhysicalGatewayEvent) {

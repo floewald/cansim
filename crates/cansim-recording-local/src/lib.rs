@@ -27,9 +27,10 @@ use cansim_core::{
 
 mod physical_snapshot;
 pub use physical_snapshot::{
-    MAX_PHYSICAL_SNAPSHOT_FACTS, PhysicalRecordingDisposition, PhysicalRecordingFinalization,
-    PhysicalRecordingReadError, PhysicalRecordingReader, PhysicalRecordingRecovery,
-    PhysicalSnapshotWriterError, save_physical_snapshot,
+    MAX_PHYSICAL_SNAPSHOT_FACTS, MAX_PHYSICAL_STREAM_FACTS, PhysicalRecordingDisposition,
+    PhysicalRecordingFinalization, PhysicalRecordingReadError, PhysicalRecordingReader,
+    PhysicalRecordingRecovery, PhysicalSnapshotWriterError, PhysicalStreamRecordingReader,
+    PhysicalStreamWriter, PhysicalStreamWriterError, save_physical_snapshot,
 };
 
 const HEADER_NAME: &str = "header.v1";

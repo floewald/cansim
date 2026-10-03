@@ -94,8 +94,9 @@ cargo run --quiet --locked -p cansim-cli -- inspect physical-snapshot-v1 \
 Next define H2d's continuous capture boundary, bounded ingress, lifecycle and
 writer-failure evidence; do not reimplement this snapshot codec or start W2 UI.
 That next boundary is now implemented as the test-sink-only
-[bounded lifecycle checkpoint](physical-recording-lifecycle.md); incremental
-disk persistence and passive CLI integration remain open.
+[bounded lifecycle checkpoint](physical-recording-lifecycle.md), followed by a
+[local incremental writer/reader](incremental-physical-recording.md). Connecting
+that writer to passive CLI intake and application analysis remains open.
 
 After this checkpoint: continuous bounded physical recording (H2d), structured
 session/readiness/diagnostic summaries (H3a), capability-aware channel bindings

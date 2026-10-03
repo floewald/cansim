@@ -80,3 +80,7 @@ Branch: `codex/physical-recording-lifecycle`. Focused command:
 `cargo test --locked -p cansim-physical --test physical_recording_lifecycle`.
 Next: incremental local writer and verified unclean-prefix recovery; no UI
 strategy decision or CAN transmission is needed for that checkpoint.
+This follow-on is now implemented in the
+[incremental writer checkpoint](incremental-physical-recording.md). Application
+analysis and passive serial capture integration remain next; the lifecycle's
+in-memory failure cause is not yet a durable recording-health fact.
