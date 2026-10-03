@@ -1,0 +1,59 @@
+/* Shared palette: neutral structure, green selection, and separately named
+   signal/error colours. Appearance changes presentation, never signal data. */
+:root {
+  color-scheme: light dark;
+  --wb-chrome: light-dark(#dfe5e3, #232c29);
+  --wb-toolbar: light-dark(#edf1ef, #303a36);
+  --wb-background: light-dark(#e5eae7, #161c19);
+  --wb-surface: light-dark(#fafcfb, #1d2521);
+  --wb-heading: light-dark(#e9eeeb, #29332e);
+  --wb-control: light-dark(#ffffff, #414d46);
+  --wb-text: light-dark(#202d25, #e5ece7);
+  --wb-muted: light-dark(#506158, #afbeb5);
+  --wb-border: light-dark(#b7c3bc, #526057);
+  --wb-accent: light-dark(#236849, #85c9a0);
+  --wb-selection: light-dark(#d9ecdf, #304d3d);
+  --wb-action: light-dark(#286546, #8bcca5);
+  --wb-action-text: light-dark(#ffffff, #12291b);
+  --wb-error: light-dark(#a42c37, #ffa2aa);
+  --wb-warning: light-dark(#765215, #e5c27d);
+  --wb-signal-actual: light-dark(#126882, #72d7ff);
+  --wb-signal-target: light-dark(#865800, #ffc56f);
+}
+.workbench-shell { min-height: 100vh; display: flex; flex-direction: column; color: var(--wb-text); background: var(--wb-background); }
+.workbench-shell[data-theme="dark"] { color-scheme: dark; }
+.workbench-shell[data-theme="light"] { color-scheme: light; }
+.workbench-shell[data-theme="system"] { color-scheme: light dark; }
+/* Hidden workspaces keep component/session identity without remaining in the
+   visual or keyboard tree. Other layout rules must never override this. */
+.workbench-shell [hidden] { display: none !important; }
+.wb-titlebar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 7px 16px; background: var(--wb-chrome); border-bottom: 1px solid var(--wb-border); }
+.wb-brand { font-weight: 650; color: var(--wb-accent); }
+.wb-project { color: var(--wb-muted); font-size: 13px; }
+.wb-appearance { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.wb-appearance select { padding: 3px 8px; }
+.wb-workspaces { display: flex; flex-wrap: wrap; background: var(--wb-chrome); padding: 0 12px; border-bottom: 1px solid var(--wb-border); }
+.wb-workspaces button { border: 0; border-radius: 0; border-bottom: 3px solid transparent; padding: 10px 18px 8px; background: transparent; }
+.wb-workspaces button[aria-pressed="true"] { border-bottom-color: var(--wb-accent); color: var(--wb-accent); background: var(--wb-toolbar); }
+.wb-context-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px 16px; min-height: 48px; background: var(--wb-toolbar); border-bottom: 1px solid var(--wb-border); }
+.wb-context-toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 13px; }
+.wb-toolbar-note { color: var(--wb-muted); font-size: 13px; }
+.wb-session-note { padding: 6px 16px; color: var(--wb-text); background: var(--wb-heading); font-size: 12px; border-bottom: 1px solid var(--wb-border); }
+main.wb-content { flex: 1; width: 100%; max-width: none; padding: 16px; margin: 0; }
+.wb-content h1 { font-size: 1.2rem; font-weight: 550; }
+.wb-statusbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 6px 16px; margin: 0; font-size: 12px; background: var(--wb-chrome); border-top: 1px solid var(--wb-border); color: var(--wb-muted); }
+.wb-empty-workspace { min-height: 420px; border: 1px solid var(--wb-border); background: var(--wb-surface); }
+.wb-empty-workspace > header { padding: 8px 12px; border-bottom: 1px solid var(--wb-border); background: var(--wb-heading); }
+.wb-empty-workspace h1 { margin: 0; font-size: 14px; }
+.wb-empty-content { padding: 36px 24px; max-width: 700px; }
+.wb-empty-content h2 { font-size: 15px; font-weight: 500; }
+.wb-empty-content p { color: var(--wb-muted); line-height: 1.6; }
+@media (max-width: 620px) {
+  .wb-titlebar { gap: 8px 16px; }
+  .wb-workspaces { padding: 0; }
+  .wb-workspaces button { flex: 1; padding: 10px 8px 8px; }
+  main.wb-content { padding: 10px; }
+}
+@media (pointer: coarse) {
+  .wb-workspaces button, .wb-appearance select, .wb-context-toolbar select { min-height: 44px; }
+}

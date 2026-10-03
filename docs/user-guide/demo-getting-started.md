@@ -35,7 +35,14 @@ cd /Users/florianewald/Documents/01_git_projects/cansim/apps/cansim-desktop
 npm run tauri -- dev
 ```
 
-Choose **Motor Bench** in the window's navigation. If port `1420` is already
+Choose **Operate** in the window's navigation to find the existing Motor Bench
+and H1/H2 panels. **Analysis** opens the virtual fixture by default; its
+toolbar also selects the development recording inspector. Use the Appearance
+selector for System, Dark or Light. Hardware and Bench are placeholders, not
+working configuration editors. Switching workspaces keeps visited ESP tools
+open; use their explicit Disconnect/Disarm lifecycle controls.
+
+If port `1420` is already
 in use, an existing development window may already be running; use that window
 instead of starting a second copy.
 
@@ -179,7 +186,8 @@ publishes `0x101` status and `0x102` heartbeat. It needs no servo for this demo.
 Build/flash guards and role configuration are explained in
 [the firmware guide](../../hil/firmware/README.md).
 
-Start the desktop using the command in section 1. Open **Guarded H2 motor**,
+Start the desktop using the command in section 1. In **Operate**, find the
+**Live ESP32 H2 gateway · guarded motor target** panel,
 enter the observed gateway port, adapter `1`, channel `0`, and Connect.
 
 1. Wait for the **exact H2 capability report**. “Connected” means the serial

@@ -21,9 +21,11 @@ a UI-only mock.
    manifest, its version/migration rules, and how it references imported DBC
    material without copying Vector project semantics. This closes the first
    useful part of F4.
-2. **Information architecture:** decide the stable top-level navigation:
-   `Network`, `Trace`, `Graphics`, `Panels`, and `Recordings`, with physical
-   work clearly separate from the default virtual workspace.
+2. **Information architecture:** the discussion now selects `Hardware`,
+   `Bench`, `Operate`, and `Analysis` workspaces. Trace, graphics, signals and
+   recordings are related analysis views, not competing top-level tasks.
+   See the [window shell checkpoint](workbench-window-shell.md). Tests is
+   later; physical selection and authority remain explicit in Operate.
 3. **Topology meaning:** decide which node facts are canonical in v0: name,
    type (`simulated`, `physical`, `passive`), attached bus, run state, and
    source/provenance. A topology view must project this model; it must not
@@ -91,11 +93,29 @@ contracts and hardware evidence; this snapshot does not validate them.
 
 ## First layout
 
+### Window shell checkpoint
+
+The first [window shell](workbench-window-shell.md) adds workspace navigation,
+contextual toolbar and theme tokens around existing fixture views. It is not
+the complete W2 application-project DTO/layout: Hardware/Bench are explicit
+placeholders, Analysis retains its older inner composition, and Operate keeps
+the separate guarded tools. Visited physical components are hidden rather
+than unmounted on navigation, preventing a view switch from stopping H1.
+
+The desktop design now requires selected independently detachable views across
+monitors, with live/recording source identity and shared inward session
+ownership. That requirement supersedes the earlier single-window-first
+assumption below; detachment itself is still a later implementation slice.
+Green is the initial selection accent over distinct neutral surfaces, with
+System / Dark / Light appearance. User-adjustable signal colours, scaling and
+display precision follow the chart tracer bullet.
+
 ### UI design entry point — application foundations now available
 
 The [pre-UI checkpoints](pre-ui-diagnostics-and-bindings.md) bring the earlier
-UI-first proposal to a concrete discussion point. Navigation names and layout
-are still choices, not locked requirements. Do not build another frontend-owned
+UI-first proposal to a concrete discussion point. The first shell's workspace
+grouping is now selected; the inner engineering views still need design and
+application integration. Do not build another frontend-owned
 project, recorder, readiness engine or simulator.
 
 | Candidate view | Existing application service | Keep explicit / decide before UI coding |
@@ -106,25 +126,20 @@ project, recorder, readiness engine or simulator.
 | Recordings + diagnostics | Private virtual/physical reopen; finite incremental CLI capture; bounded typed physical diagnostics | Decide native capture controls separately. Artifact completion, unknown retention and historical evidence stay distinct. |
 | Panels | Existing separate guarded H2 motor application session | First decide how a small fixture-specific panel sits on the base shell. No generic panel authoring or automatic physical selection/arming. |
 
-Next discussion: navigation, default virtual/source visibility, linked selection,
-and whether the first shell is read-only analysis before native capture controls.
-Recommend fixed/resizable regions first; saved docking layouts can follow actual
-usage. Hardware settings display desired versus observed state and explain
+Next discussion: validate the shell, then prototype the engineering chart and
+linked inner views before adding native capture controls. Start with fixed/
+resizable regions while preserving the explicit multi-monitor requirement;
+saved docking layouts follow actual usage. Hardware settings display desired
+versus observed state and explain
 blocked actions; never turn a historical profile match into a live Arm enable.
 The application diagnostic summary is available for future DTO/API adaptation;
 no external automation transport is implied. High-rate recording, generic TX,
 project persistence and broad protocol support remain subsequent slices.
 
-```text
-project/navigation       main work area                         inspector
-------------------       ------------------------------         ---------
-Buses                    Network | Trace | Graphics             selected node,
-Nodes                    Panels | Recordings                    frame, signal,
-Definitions                                                        health/provenance
-Scenarios
-
-bottom strip: session state · virtual time · recording health · transport/loss facts
-```
+The current shell names are Hardware / Bench / Operate / Analysis. Analysis
+will combine signal browser, graphics, raw trace and context inspector; a
+detached view must keep its own source label. The compact shell status strip
+currently describes navigation only, not canonical recording/session health.
 
 The first release need not implement docking or saved user layouts. Fixed,
 resizable regions are sufficient if the selected object and its source are

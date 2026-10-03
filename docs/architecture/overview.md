@@ -157,6 +157,15 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
 The eventual Rust engine is independent of Tauri and React. Tauri is the
 provisional desktop shell, not an architectural dependency of the core.
 
+The first [window shell](../plans/workbench-window-shell.md) separates
+Hardware, Bench, Operate and Analysis navigation from session actions. Theme
+and workspace state are presentation-only; visited physical tools remain
+mounted when hidden so navigation does not invoke their connection cleanup.
+Hardware/Bench editors, the W1-backed layout and independent detached windows
+remain open. Future windows must share inward session ownership and label
+their own live/historical sources; the shell's status strip is not a recording
+health or transmit-authority read model.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text

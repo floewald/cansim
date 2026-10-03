@@ -68,6 +68,15 @@ non-claims. Before changing its backend mapping, run
 `cargo check -p cansim-desktop`. See the
 [desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md) for its limits.
 
+The first window shell opens **Analysis** by default. Its toolbar selects the
+virtual motor or development recording inspector. **Operate** contains the
+existing fake Motor Bench and explicit-port H1/H2 tools. Hardware and Bench
+are clearly labelled placeholders; they cannot apply settings. Appearance
+offers System, Dark and Light. Navigation does not disconnect visited ESP
+tools; use their explicit lifecycle controls in Operate. See the
+[shell checkpoint](../plans/workbench-window-shell.md) for non-claims and
+future detached windows.
+
 ## Read in this order
 
 1. [Product vision and scope](../product/vision-and-scope.md).
@@ -110,6 +119,7 @@ normal local gate.
 | `cargo run --quiet --locked -p cansim-cli -- demo motor-v1` | One-second all-virtual motor tracer summary. Add `--trace` for raw frame rows. |
 | `npm run build` in `apps/cansim-desktop` | Type-check and build the experimental React view. |
 | `npm run test:h2` in `apps/cansim-desktop` | Fake desktop calls exercise H2 observation-fault/control presentation without hardware. |
+| `npm run test:shell` in `apps/cansim-desktop` | Navigation, appearance, source selection and physical-tool lifetime structure with no hardware calls. |
 | `npm run tauri dev` in `apps/cansim-desktop` | Open the desktop workbench; physical connections remain explicit and opt-in. |
 
 Coverage tooling, representative-load UI tests, and CI are intentionally
