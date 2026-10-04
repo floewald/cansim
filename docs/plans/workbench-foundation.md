@@ -107,8 +107,9 @@ monitors, with live/recording source identity and shared inward session
 ownership. That requirement supersedes the earlier single-window-first
 assumption below; detachment itself is still a later implementation slice.
 Green is restricted to brand/top workspace navigation over neutral grey
-surfaces. A collapsible left Settings pane contains System / Dark / Light
-appearance; it does not replace Hardware configuration. User-adjustable signal colours, scaling and
+surfaces. On-demand Settings in the top navigation contains System / Dark /
+Light appearance in a separate view, with no permanent left rail; it does not
+replace Hardware configuration. User-adjustable signal colours, scaling and
 display precision follow the chart tracer bullet.
 
 ### UI design entry point — application foundations now available

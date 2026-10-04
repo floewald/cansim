@@ -143,7 +143,7 @@ export function App() {
   const [workspace, setWorkspace] = useState<Workspace>("analysis");
   const [appearance, setAppearance] = useState<Appearance>("dark");
   const [physicalToolsVisited, setPhysicalToolsVisited] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("motor");
   const [preset, setPreset] = useState<MotorPreset>("forward"); const [run, setRun] = useState(0);
   const [motor, setMotor] = useState<MotorReport | null>(null); const [rows, setRows] = useState<TraceRow[]>([]); const [catalog, setCatalog] = useState<SignalCatalogEntry[]>([]); const [signal, setSignal] = useState<string | null>(null); const [selectedTrace, setSelectedTrace] = useState<string | null>(null); const [hasMore, setHasMore] = useState(false); const [motorError, setMotorError] = useState<string | null>(null);
@@ -169,6 +169,7 @@ export function App() {
     // Visiting a workspace is not a connection or authority operation. Keep
     // visited physical tools mounted: H1 cleanup otherwise closes serial.
     if (next === "operate") setPhysicalToolsVisited(true);
+    setSettingsOpen(false);
     setWorkspace(next);
   };
   const toolbar = workspace === "analysis"

@@ -33,24 +33,22 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
     </header>
     <nav className="wb-workspaces" aria-label="Workspaces">
       {workspaces.map(workspace => <button key={workspace.id} type="button"
-        aria-pressed={workspace.id === props.workspace}
+        aria-pressed={!props.settingsOpen && workspace.id === props.workspace}
         onClick={() => props.onWorkspaceChange(workspace.id)}>{workspace.label}</button>)}
+      <button className="wb-settings-entry" type="button" aria-controls="wb-settings"
+        aria-expanded={props.settingsOpen} onClick={props.onToggleSettings}>Settings</button>
     </nav>
-    <section className="wb-context-toolbar" aria-label="Workspace toolbar">
+    <section className="wb-context-toolbar" aria-label="Workspace toolbar" hidden={props.settingsOpen}>
       {props.toolbar}
     </section>
     {props.physicalToolsVisited && <aside className="wb-session-note">
       ESP tools stay open across workspaces. Check Operate for connection and authority state.
     </aside>}
     <div className="wb-body">
-      <nav className="wb-utility-rail" aria-label="Workbench utilities">
-        <button type="button" aria-controls="wb-settings" aria-expanded={props.settingsOpen}
-          onClick={props.onToggleSettings}><span aria-hidden="true">⚙</span>Settings</button>
-      </nav>
-      {/* Hide only the settings pane. Never replace the adjacent content tree:
-          doing so would remount session-owning tools when settings is toggled. */}
-      <aside id="wb-settings" className="wb-settings" aria-label="Application settings" hidden={!props.settingsOpen}>
-        <header>Settings</header>
+      {/* Settings replaces the visible document, not its component tree.
+          Conditional rendering here would run session-owning effect cleanup. */}
+      <section id="wb-settings" className="wb-settings" aria-label="Application settings" hidden={!props.settingsOpen}>
+        <header><h1>Settings</h1><button type="button" onClick={props.onToggleSettings}>Back to workspace</button></header>
         <div className="wb-settings-content">
           <label className="wb-appearance">Appearance
             <select aria-label="Appearance" value={props.appearance} onChange={event => {
@@ -64,8 +62,8 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
           </label>
           <p>Application appearance only. Adapter settings belong in Hardware.</p>
         </div>
-      </aside>
-      <main className="wb-content">{props.children}</main>
+      </section>
+      <main className="wb-content" hidden={props.settingsOpen}>{props.children}</main>
     </div>
     <footer className="wb-statusbar">
       <span>Development workbench</span>

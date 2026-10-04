@@ -54,15 +54,25 @@ const physicalSection = tree => all(tree).find(node => node.props?.["data-worksp
 
 let tree = renderApp();
 const settingsToggle = tree => all(renderShell(tree)).find(node => node.type === "button" && node.props["aria-controls"] === "wb-settings");
-assert.equal(settingsToggle(tree).props["aria-expanded"], true, "left settings pane is visible initially");
-settingsToggle(tree).props.onClick();
-tree = renderApp();
-assert.equal(settingsToggle(tree).props["aria-expanded"], false);
+assert.equal(settingsToggle(tree).props["aria-expanded"], false, "settings must not occupy the workspace at startup");
 assert.equal(all(renderShell(tree)).find(node => node.props?.id === "wb-settings").props.hidden, true);
+assert.equal(all(renderShell(tree)).filter(node => node.props?.className === "wb-utility-rail").length, 0,
+  "closing Settings must leave no permanent rail");
+assert.ok(all(all(renderShell(tree)).find(node => node.props?.className === "wb-workspaces"))
+  .some(node => node.type === "button" && node.props["aria-controls"] === "wb-settings"),
+  "Settings is reached from the top navigation");
 settingsToggle(tree).props.onClick();
 tree = renderApp();
 assert.equal(settingsToggle(tree).props["aria-expanded"], true);
+assert.equal(all(renderShell(tree)).find(node => node.props?.id === "wb-settings").props.hidden, false);
+assert.equal(all(renderShell(tree)).find(node => node.type === "main").props.hidden, true,
+  "Settings is a separate view, not a side panel beside the document");
+assert.equal(all(renderShell(tree)).find(node => node.props?.["aria-label"] === "Workspace toolbar").props.hidden, true);
 assert.equal(calls.length, 0, "opening settings cannot issue a hardware command");
+all(renderShell(tree)).find(node => node.type === "button" && node.props.children === "Back to workspace").props.onClick();
+tree = renderApp();
+assert.equal(settingsToggle(tree).props["aria-expanded"], false);
+assert.equal(all(renderShell(tree)).find(node => node.type === "main").props.hidden, false);
 let html = renderToStaticMarkup(renderShell(tree));
 assert.match(html, /aria-label="Workspaces"/);
 assert.ok(html.indexOf('aria-label="Workspaces"') < html.indexOf('aria-label="Workspace toolbar"'));
@@ -102,6 +112,17 @@ for (let n = 0; n < 2; n++) {
     "opening/closing settings must not remount physical tools");
   assert.equal(calls.length, 0);
 }
+settingsToggle(tree).props.onClick();
+tree = renderApp();
+assert.equal(settingsToggle(tree).props["aria-expanded"], true);
+workspaceButton(tree, "Operate").props.onClick();
+tree = renderApp();
+assert.equal(settingsToggle(tree).props["aria-expanded"], false, "choosing a workspace leaves Settings");
+assert.equal(physicalSection(tree).props.hidden, false);
+assert.deepEqual(all(physicalSection(tree)).filter(node => typeof node.type === "function").map(node => node.type), tools);
+assert.equal(calls.length, 0);
+workspaceButton(tree, "Analysis").props.onClick();
+tree = renderApp();
 
 let controls = all(renderShell(tree));
 const appearance = controls.find(node => node.type === "select" && node.props["aria-label"] === "Appearance");
@@ -118,6 +139,12 @@ workspaceButton(tree, "Analysis").props.onClick();
 tree = renderApp();
 assert.equal(all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source").props.value,
   "recording", "workspace navigation preserves the chosen historical source");
+settingsToggle(tree).props.onClick();
+tree = renderApp();
+settingsToggle(tree).props.onClick();
+tree = renderApp();
+assert.equal(all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source").props.value,
+  "recording", "Settings must return to the same analysis source");
 assert.equal(calls.length, 0);
 
 // Configuration headings must not masquerade as working editors. Render just

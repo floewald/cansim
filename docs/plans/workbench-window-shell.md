@@ -17,17 +17,20 @@ recording format or firmware changes. No chart library is selected here.
 - Bench describes logical buses, real/simulated ECUs, imported definitions and
   environment/rest-bus models. Binding a bus to hardware joins these concerns
   without conflating them.
-- Operate contains interactive panels; Analysis contains charts, traces,
-  inspectors and historical recordings. They must eventually be combinable.
+- Operate and Analysis describe initial layouts, not exclusive pane types.
+  Charts, live messages/raw frames, control panels and inspectors must coexist
+  in one main workbench, with optional independent detached panes. The actual
+  shell still keeps legacy fixture views separate pending that integration.
 - Navigation is a presentation choice, not a session stop or permission grant.
 - Use distinct neutral surfaces for chrome, toolbar, content and controls;
   square-edged tool panes and compact controls, without cards, gradients or
   decorative warning pills. Green is restricted to brand/top workspace
   navigation, not content selections or authority. Working surfaces and
   controls are neutral grey, not green tinted.
-- A collapsible left utility rail/settings pane contains application settings,
-  initially Appearance. It does not duplicate Hardware or Bench configuration.
-  Opening or hiding it must not replace session-owning content.
+- Application Settings is an on-demand full-width view reached from the top
+  navigation, initially containing Appearance. No permanent left settings rail
+  remains. It does not duplicate Hardware or Bench configuration. Opening or
+  hiding it must not replace session-owning content.
 - Detached OS windows across monitors are a requirement. Each future view must
   identify its own live session or recording, with optional cursor linking
   only across compatible sources. Session ownership stays inward; closing a
@@ -184,6 +187,35 @@ non-claims; reuse W3/W3a/T2/T4 rather than duplicate tasks; add the separately
 deferred L9; validate Markdown/local links. No UI, transport or hardware change.
 
 ## Handoff
+
+### On-demand Settings slice — 2026-10-04
+
+The user started the real app and still saw the old sidebar. The combined
+chart/frames/control-panel design remains a mock; only the shell/palette had
+been implemented. This fast-lane correction removes the rail and defaults
+Settings to closed. A top Settings entry opens a separate full-width view;
+Back or selecting a workspace returns to the retained document. This is not
+a native menu bar or a docking implementation.
+
+Acceptance checks before implementation:
+
+- Settings is hidden at startup and there is no permanent utility rail.
+- Top Settings opens the settings view instead of consuming document width;
+  Back and workspace navigation restore the selected workspace.
+- Opening/closing Settings and changing Appearance retain physical component
+  identity, analysis source and issue no backend command.
+- Existing H2 guard tests, frontend build, documentation and whitespace gates
+  pass. Native appearance/HIL are not established by component tests.
+
+Focused command: `npm --prefix apps/cansim-desktop run test:shell`.
+
+Evidence: the startup regression failed on the old `true` default, then passed
+with the rail removed. Shell tests exercise top entry, Back, workspace return,
+retained source/physical component identity and no fake desktop calls; H2 guard
+tests and frontend build pass. Native keyboard/visual and active HIL behaviour
+remain unverified. No port was opened, armed or disconnected by this slice.
+Branch: `codex/settings-on-demand-view`. The previous conversation preview is
+not updated by this implementation; use the actual application for this change.
 
 Latest presentation branch: `codex/workbench-surface-hierarchy`. Focused command:
 `npm --prefix apps/cansim-desktop run test:shell`. Window detachment, chart
