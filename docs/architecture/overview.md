@@ -39,6 +39,12 @@ separates controller outcomes, continuity-valid current status, retained
 historical status, and a loss-segmented sample-order chart. Observation errors
 latch the UI's new-command controls until a deliberate fresh connection;
 Disarm is not treated as confirmed merely because the link failed.
+The H2 receive-evidence presentation distinguishes a serial-open connection
+from reported capability, retained raw CAN frames and fixture-decoded motor
+status. Raw counts/last-frame references do not require motor-ID knowledge;
+they describe only the bounded report, not freshness or complete capture.
+The motor panel/decoder remain fixture-specific, not generic node monitoring.
+See the [live tracking checkpoint](../plans/live-esp-tracking-checkpoint.md).
 It has no raw-frame
 editor, cyclic sender, automatic retry, or live-recording writer. The shared
 application/USB/CAN/ECU target/status/Disarm loop has

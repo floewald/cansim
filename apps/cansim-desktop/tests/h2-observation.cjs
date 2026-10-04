@@ -36,6 +36,7 @@ let cursor = 0;
 let effects = [];
 let poll;
 let failNext = false;
+let nextReport = report;
 const calls = [];
 const context = {
   React,
@@ -51,7 +52,7 @@ const context = {
   payload: () => "",
   invoke: command => {
     calls.push(command);
-    return failNext ? Promise.reject(new Error("USB interrupted")) : Promise.resolve(report);
+    return failNext ? Promise.reject(new Error("USB interrupted")) : Promise.resolve(nextReport);
   },
 };
 const LiveH2Gateway = vm.runInNewContext(compiled + "\nLiveH2Gateway", context);
@@ -75,8 +76,59 @@ const target = tree => all(tree).find(node => node.type === "input" && node.prop
 const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve(); };
 
 (async () => {
+  // Reproduce the operator's "connected, no capability/status" screen. A
+  // successful poll is not CAN evidence; unrelated CAN traffic is not a motor.
+  const waiting = { ...report, controlState: { kind: "disarmed" }, facts: [], samples: [],
+    diagnostic: { ...report.diagnostic, capability: null, currentStatus: null } };
+  values[4] = waiting;
   let tree = render();
   effects.forEach(effect => effect());
+  assert.equal(button(tree, "Serial open").props.disabled, true);
+  assert.equal(button(tree, "Arm").props.disabled, true);
+  assert.match(renderToStaticMarkup(tree), /No CAN frames retained/);
+  assert.match(renderToStaticMarkup(tree), /Unavailable — waiting for report/);
+  nextReport = { ...waiting, facts: report.facts, diagnostic: { ...waiting.diagnostic, capability: report.diagnostic.capability } };
+  poll(); await flush(); tree = render();
+  assert.equal(button(tree, "Arm").props.disabled, false);
+  assert.match(renderToStaticMarkup(tree), /No CAN frames retained/, "capability is not a CAN frame");
+
+  const rawFrame = { identifier: "0x333", identifierFormat: "Standard", form: "ClassicData", payload: [42], hasPayload: true };
+  const observation = { appendSequence: "2", deviceTimeUs: "20", kind: "CAN observation", detail: "raw", frame: rawFrame };
+  nextReport = { ...nextReport, facts: [...report.facts, observation] };
+  poll(); await flush(); tree = render();
+  let html = renderToStaticMarkup(tree);
+  assert.match(html, /aria-label="Retained CAN frame count">1<\/output>/);
+  assert.match(html, /Last retained frame #2/);
+  assert.match(html, /Unavailable — no status retained/, "unrelated CAN cannot invent motor status");
+  assert.doesNotMatch(html, /Retained target versus actual position/);
+
+  // These are application presentation reports, not a second motor decoder.
+  // The Rust boundary owns validation of actual motor status payloads.
+  const statusObservation = { ...observation, frame: { ...rawFrame, identifier: "0x101" } };
+  nextReport = { ...report, facts: [...report.facts, statusObservation] };
+  poll(); await flush(); tree = render();
+  assert.match(renderToStaticMarkup(tree), /actual 10 \/ target 725/);
+  const later = { ...report.samples[0], rawSequence: "3", deviceTimeUs: "40", actualPositionTicks: 30 };
+  nextReport = { ...nextReport, samples: [...report.samples, later],
+    facts: [...nextReport.facts, { ...statusObservation, appendSequence: "3", deviceTimeUs: "40" }],
+    diagnostic: { ...report.diagnostic, currentStatus: { ...report.diagnostic.currentStatus, rawHistorySequence: "3", actualPositionTicks: 30 } } };
+  poll(); await flush(); tree = render(); html = renderToStaticMarkup(tree);
+  assert.match(html, /30 \/ 725 ticks/);
+  assert.match(html, /Physical #3 · 40 µs · actual 30 \/ target 725/);
+  assert.match(html, /aria-label="Retained CAN frame count">2<\/output>/);
+  assert.ok(calls.every(command => command === "poll_live_h2_gateway"), "tracking does not Arm or send targets");
+
+  nextReport = { ...nextReport, facts: [...nextReport.facts,
+    { ...observation, appendSequence: "4", kind: "Controller terminal result", frame: null },
+    { ...observation, appendSequence: "5", kind: "Host data loss", frame: null }] };
+  poll(); await flush(); tree = render(); html = renderToStaticMarkup(tree);
+  assert.match(html, /aria-label="Retained CAN frame count">2<\/output>/, "controller/loss evidence is not a received frame");
+  assert.match(html, /Last retained frame #3/, "a later non-frame cannot replace last received frame");
+  values[4] = { ...nextReport, historyExhausted: true };
+  html = renderToStaticMarkup(render());
+  assert.match(html, /Receive intake refused later facts/);
+  nextReport = report; values[4] = report;
+  tree = render();
   assert.equal(button(tree, "Apply target").props.disabled, false);
   assert.equal(target(tree).props.disabled, false);
 
@@ -90,6 +142,7 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   const historical = renderToStaticMarkup(tree);
   assert.match(historical, /Historical only/);
   assert.match(historical, /fresh session/);
+  assert.match(historical, /retained frames are historical evidence/);
   assert.match(historical, /Retained target versus actual position/, "history remains visible");
 
   // An empty successful poll returns exactly the unchanged retained report.
@@ -129,5 +182,5 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   assert.equal(button(tree, "Apply target").props.disabled, false);
   assert.equal(target(tree).props.disabled, false);
   assert.match(renderToStaticMarkup(tree), /Latest retained observation in an uninterrupted segment/);
-  console.log("H2 observation regression passed: fault guards, empty-poll latch, Disarm, historical evidence, deliberate fresh-session recovery.");
+  console.log("H2 observation regression passed: receive evidence, poll-updated chart, fault guards, empty-poll latch, Disarm, historical evidence, deliberate fresh-session recovery.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

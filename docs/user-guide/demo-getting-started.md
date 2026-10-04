@@ -203,11 +203,16 @@ Start the desktop using the command in section 1. In **Operate**, find the
 **Live ESP32 H2 gateway · guarded motor target** panel,
 enter the observed gateway port, adapter `1`, channel `0`, and Connect.
 
-1. Wait for the **exact H2 capability report**. “Connected” means the serial
+1. Wait for the **exact H2 capability report**. “Serial open” means the serial
    port opened, not that the handshake or CAN bus has been proved. If Arm stays
    disabled, inspect the capability diagnostic instead of bypassing the guard.
 2. Confirm raw `0x101`/`0x102` traffic and the status/chart. These are real
    CAN observations; position is the ECU's simulated fixture position.
+   The **CAN receive evidence** section shows the count and last frame in the
+   bounded retained report. Capabilities and controller results do not count
+   as CAN frames. Unrelated IDs can prove reception without producing a motor
+   chart. Retained frame count is not a live freshness or complete-capture
+   guarantee; interruption/refusal warnings remain visible.
 3. On the isolated bench, **Arm**, then **Apply target** within the displayed
    grant period (currently 30 s). Use one target per grant; no automatic retry.
 4. Inspect controller acceptance/terminal result and the later target echo /
