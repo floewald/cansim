@@ -133,6 +133,56 @@ Do not select a production chart renderer from this nine-sample SVG mock.
    explicit source labels, close/re-dock semantics and focused lifetime tests.
 5. Implement Hardware/Bench editors and reusable panels in their own slices.
 
+### Follow-up feedback — Office-style separation and analysis semantics
+
+Excel/Word is the user's clearer visual reference: distinguish application
+navigation, a contextual command area and the working document. This does not
+select a full ribbon clone. Desktop remains the primary target; the inline
+preview reflows on a phone for inspection, not because a mobile app exists.
+The optional remote companion is deferred as L9 in the backlog.
+
+The preview's Graphics/Trace buttons toggle pane visibility; Record is a
+disabled placeholder. The user rejects their ambiguous visual grouping.
+Next revision should put pane visibility/layout in a labeled View/Layout
+control, separate from session/recording actions. Do not add a working Record
+button without the application-owned lifecycle/health slice. Current software
+and the earlier preview are unchanged by this documentation checkpoint.
+
+Analysis should distinguish three complementary views:
+
+| View | Purpose | Bound / evidence |
+| --- | --- | --- |
+| Live messages | One updating row per scoped CAN identity, with latest payload/decoded values, reception count, last-received time/age and freshness. | Include source/channel, identifier format and frame form; reset/scope changes remain explicit. Node labels come from configured definitions, not a CAN ID alone. UI refresh may coalesce, not capture. |
+| Ordered raw trace | Inspect the actual sequence, filters, timing and raw facts around a selected time. | Bounded queries and virtualized/paged visible rows, with pause-follow. Display row numbers are optional; selection uses canonical source/event identity. Never materialize the whole recording in the frontend. |
+| Signal graphics | Compare signal history and correlate it with received frames. | Observed-sample markers include unchanged values. Dashed connectors can distinguish a display interpolation/hold assumption from observed points; line style remains configurable. Raw frame-arrival ticks are separate from decoded signal samples. |
+
+A raw frame arrival need not decode to any selected signal, and a sample's
+timestamp/provenance need not be a wire-transmit timestamp. Preserve those
+distinctions. Known continuity loss breaks curves; a quiet period alone is
+not proof of frame loss. At overview scale, dense arrivals/points may use a
+labeled count/occupancy or extrema-preserving representation; it must not imply
+one rendered marker per frame. Zoomed inspection resolves exact evidence.
+Signal visibility or view closing must never change acquisition/recording.
+
+Two-day analysis is a future storage/query milestone, not just a table widget.
+The current physical stream is capped at 4096 facts and is not suitable for
+that claim. T2/T4 must prove bounded capture queues, chunked storage, time/range
+indexes and bounded projections/caches before promising long sessions. Preserve
+source loss and recording failures separately from UI aggregation. See the
+[D3 measurement proposal](d3-representative-virtual-workload.md#measurement-proposal-for-t2t4).
+
+Next smallest implementation proposal: W3a observed-sample semantics and one
+linked signal/trace cursor over existing bounded virtual application data,
+before a generic ribbon, mobile client or long-duration recorder. Acceptance
+must include unchanged samples, nearest raw links, known-loss breaks and the
+distinction between sample points and inferred connectors. Choose the concrete
+chart input/profile in that slice; do not promote the design-only preview
+payload into the firmware or definition contract.
+
+Documentation checkpoint checks: preserve desktop priority and explicit
+non-claims; reuse W3/W3a/T2/T4 rather than duplicate tasks; add the separately
+deferred L9; validate Markdown/local links. No UI, transport or hardware change.
+
 ## Handoff
 
 Latest presentation branch: `codex/workbench-surface-hierarchy`. Focused command:
