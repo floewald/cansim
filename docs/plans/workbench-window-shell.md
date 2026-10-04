@@ -217,6 +217,6 @@ remain unverified. No port was opened, armed or disconnected by this slice.
 Branch: `codex/settings-on-demand-view`. The previous conversation preview is
 not updated by this implementation; use the actual application for this change.
 
-Latest presentation branch: `codex/workbench-surface-hierarchy`. Focused command:
+Latest presentation branch: `codex/settings-on-demand-view`. Focused command:
 `npm --prefix apps/cansim-desktop run test:shell`. Window detachment, chart
 quality/performance and signal settings remain open, not implied by shell work.
