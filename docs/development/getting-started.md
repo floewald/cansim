@@ -71,11 +71,17 @@ non-claims. Before changing its backend mapping, run
 The first window shell opens **Analysis** by default. Its toolbar selects the
 virtual motor or development recording inspector. **Operate** contains the
 existing fake Motor Bench and explicit-port H1/H2 tools. Hardware and Bench
-are clearly labelled placeholders; they cannot apply settings. **Settings**
-in the top navigation opens a separate settings view, with Appearance offering
-System, Dark and Light. Settings starts closed; **Back to workspace** or a
-workspace tab returns to the document, with no permanent left rail. Navigation does not disconnect visited ESP
-tools; use their explicit lifecycle controls in Operate. See the
+are clearly labelled placeholders; they cannot apply settings. The narrow
+left activity bar switches workspaces; **Settings** at its bottom opens a
+separate full-width view, with Appearance offering System, Dark and Light.
+Settings starts closed; **Back to workspace** or a workspace button returns
+to the document. **View** in the header toggles signal charts and raw traces
+(frames and events); both start visible. Hiding a pane does not stop recording
+or a session, and does not hide H2 authority, command audit or its separate
+diagnostic concerns. Live node monitoring is not implemented yet. Navigation
+does not disconnect visited ESP tools; use their explicit lifecycle controls
+in Operate. Before reloading development UI, Disarm and Disconnect physical
+sessions: these navigation tests do not cover development reloads. See the
 [shell checkpoint](../plans/workbench-window-shell.md) for non-claims and
 future detached windows.
 

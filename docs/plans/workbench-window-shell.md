@@ -24,13 +24,14 @@ recording format or firmware changes. No chart library is selected here.
 - Navigation is a presentation choice, not a session stop or permission grant.
 - Use distinct neutral surfaces for chrome, toolbar, content and controls;
   square-edged tool panes and compact controls, without cards, gradients or
-  decorative warning pills. Green is restricted to brand/top workspace
-  navigation, not content selections or authority. Working surfaces and
+  decorative warning pills. Green is restricted to the top brand,
+  not content selections or authority. Working surfaces and
   controls are neutral grey, not green tinted.
-- Application Settings is an on-demand full-width view reached from the top
-  navigation, initially containing Appearance. No permanent left settings rail
-  remains. It does not duplicate Hardware or Bench configuration. Opening or
-  hiding it must not replace session-owning content.
+- The selected activity-bar trial uses a narrow left navigation strip, not a
+  permanently opened browser/settings pane. Application Settings is an
+  on-demand full-width view reached from the bottom of that strip, initially
+  containing Appearance. It does not duplicate Hardware or Bench configuration.
+  Opening or hiding it must not replace session-owning content.
 - Detached OS windows across monitors are a requirement. Each future view must
   identify its own live session or recording, with optional cursor linking
   only across compatible sources. Session ownership stays inward; closing a
@@ -217,6 +218,46 @@ remain unverified. No port was opened, armed or disconnected by this slice.
 Branch: `codex/settings-on-demand-view`. The previous conversation preview is
 not updated by this implementation; use the actual application for this change.
 
-Latest presentation branch: `codex/settings-on-demand-view`. Focused command:
+### Activity bar and View control trial — 2026-10-04
+
+The user selected a VS Code-like narrow activity strip and a View menu to
+enable observation panes. Preserve the current Hardware/Bench/Operate/Analysis
+destinations for this checkpoint; a combined workbench remains subsequent
+integration, not an implied new session. Settings sits at the bottom and is
+still closed until requested. The activity highlight is neutral so green does
+not spread down the whole interface.
+
+This fast-lane presentation slice adds a local View disclosure for chart and
+raw-trace visibility across the existing virtual, fake, H1 and H2 fixture
+views. It must not hide H2 connection/authority, controller outcomes, separate
+diagnostic concerns or command audit. Raw traces include frames and events;
+hiding them hides their displayed details, not captured evidence.
+Recording-inspector facts remain independent of the raw-trace toggle.
+Live node monitoring is explicitly unavailable pending
+W3's application-owned monitor; no invented ECU health appears.
+
+Acceptance before implementation:
+
+- Activity buttons have visible short labels, accessible names and selected
+  state; Settings is bottom-aligned. No wide pane opens at startup.
+- View toggles affect only identified charts/raw traces, keep source selection
+  and visited physical components mounted, and issue no backend calls.
+- Restore observation panes resets only presentation. Unsupported node
+  monitoring cannot be enabled; hiding traces cannot hide H2 command audit or
+  separate diagnostic/authority controls.
+- Focused shell/H2 regressions, frontend build and docs pass; no native menu,
+  docking, chart redesign, UI persistence, high-rate or HIL proof is implied.
+
+Implemented checkpoint: activity navigation, bottom Settings, default-visible
+chart/raw-trace controls, hidden-pane notice, Restore and Escape-to-close View.
+Focused `test:shell` and `test:h2`, frontend build, `cargo xtask docs` and
+`git diff --check` pass. Shell tests cover menu state, retained component
+identity, no command side effects, and the JSX marker boundary across all four
+fixture charts/traces. They do not run a native WebView or prove a live physical
+session survives navigation. Native visual/keyboard and HIL checks remain open;
+no hardware was opened, armed, transmitted to or disconnected by this slice.
+Before reloading the development UI, Disarm and Disconnect physical sessions.
+
+Latest presentation branch: `codex/activity-bar-view-menu`. Focused command:
 `npm --prefix apps/cansim-desktop run test:shell`. Window detachment, chart
 quality/performance and signal settings remain open, not implied by shell work.

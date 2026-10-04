@@ -49,7 +49,7 @@ const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const renderApp = () => { cursor = 0; return app.App(); };
 const renderShell = tree => tree.type(tree.props);
-const workspaceButton = (tree, label) => all(renderShell(tree)).find(node => node.type === "button" && node.props.children === label);
+const workspaceButton = (tree, label) => all(renderShell(tree)).find(node => node.type === "button" && node.props["aria-label"] === label);
 const physicalSection = tree => all(tree).find(node => node.props?.["data-workspace"] === "operate");
 
 let tree = renderApp();
@@ -58,9 +58,12 @@ assert.equal(settingsToggle(tree).props["aria-expanded"], false, "settings must 
 assert.equal(all(renderShell(tree)).find(node => node.props?.id === "wb-settings").props.hidden, true);
 assert.equal(all(renderShell(tree)).filter(node => node.props?.className === "wb-utility-rail").length, 0,
   "closing Settings must leave no permanent rail");
-assert.ok(all(all(renderShell(tree)).find(node => node.props?.className === "wb-workspaces"))
+assert.ok(all(all(renderShell(tree)).find(node => node.props?.className === "wb-activity-bar"))
   .some(node => node.type === "button" && node.props["aria-controls"] === "wb-settings"),
-  "Settings is reached from the top navigation");
+  "Settings is reached from the activity bar");
+const activities = all(renderShell(tree)).find(node => node.props?.className === "wb-activity-bar");
+assert.equal(all(activities).filter(node => node.type === "button").at(-1).props["aria-controls"], "wb-settings",
+  "Settings follows the workspace activities and is bottom-aligned");
 settingsToggle(tree).props.onClick();
 tree = renderApp();
 assert.equal(settingsToggle(tree).props["aria-expanded"], true);
@@ -75,7 +78,8 @@ assert.equal(settingsToggle(tree).props["aria-expanded"], false);
 assert.equal(all(renderShell(tree)).find(node => node.type === "main").props.hidden, false);
 let html = renderToStaticMarkup(renderShell(tree));
 assert.match(html, /aria-label="Workspaces"/);
-assert.ok(html.indexOf('aria-label="Workspaces"') < html.indexOf('aria-label="Workspace toolbar"'));
+assert.match(html, /aria-label="Application menu"/);
+assert.match(html, /<summary>View<\/summary>/);
 assert.equal(workspaceButton(tree, "Analysis").props["aria-pressed"], true);
 assert.equal(physicalSection(tree).props.hidden, true);
 assert.equal(all(physicalSection(tree)).filter(node => typeof node.type === "function").length, 0,
@@ -87,6 +91,40 @@ tree = renderApp();
 const tools = all(physicalSection(tree)).filter(node => typeof node.type === "function").map(node => node.type);
 assert.equal(tools.length, 3, "existing fake, H1 and H2 tools remain reachable");
 assert.equal(physicalSection(tree).props.hidden, false);
+
+const paneControl = (tree, label) => all(renderShell(tree)).find(node => node.type === "input" && node.props["aria-label"] === label);
+assert.equal(paneControl(tree, "Signal charts").props.checked, true);
+assert.equal(paneControl(tree, "Raw traces").props.checked, true);
+assert.equal(paneControl(tree, "Live node monitor").props.disabled, true);
+assert.equal(paneControl(tree, "Live node monitor").props.checked, false);
+const viewDisclosure = all(renderShell(tree)).find(node => node.type === "details");
+let summaryFocused = false;
+const disclosureElement = { open: true, querySelector: name => {
+  assert.equal(name, "summary"); return { focus: () => { summaryFocused = true; } };
+} };
+viewDisclosure.props.onKeyDown({ key: "Escape", currentTarget: disclosureElement });
+assert.equal(disclosureElement.open, false);
+assert.equal(summaryFocused, true, "Escape closes View and restores focus to its disclosure");
+for (const label of ["Signal charts", "Raw traces"]) {
+  paneControl(tree, label).props.onChange({ target: { checked: false } });
+  tree = renderApp();
+  assert.deepEqual(all(physicalSection(tree)).filter(node => typeof node.type === "function").map(node => node.type), tools,
+    "View hides panes, not the component that owns reception/authority");
+  assert.equal(calls.length, 0);
+}
+assert.equal(renderShell(tree).props["data-show-charts"], false);
+assert.equal(renderShell(tree).props["data-show-traces"], false);
+settingsToggle(tree).props.onClick();
+tree = renderApp();
+workspaceButton(tree, "Analysis").props.onClick();
+tree = renderApp();
+assert.equal(renderShell(tree).props["data-show-charts"], false, "Settings/navigation preserve pane choices");
+assert.equal(renderShell(tree).props["data-show-traces"], false);
+all(renderShell(tree)).find(node => node.type === "button" && node.props.children === "Restore observation panes").props.onClick();
+tree = renderApp();
+assert.equal(renderShell(tree).props["data-show-charts"], true);
+assert.equal(renderShell(tree).props["data-show-traces"], true);
+assert.equal(calls.length, 0);
 
 for (const label of ["Hardware", "Bench", "Analysis"]) {
   workspaceButton(tree, label).props.onClick();
@@ -158,8 +196,36 @@ const css = fs.readFileSync(path.join(__dirname, "../src/workbench-shell.css"), 
 const legacyCss = fs.readFileSync(path.join(__dirname, "../src/styles.css"), "utf8");
 assert.ok(!legacyCss.includes("var(--wb-accent)"), "brand green must not leak into tool content/controls");
 const accentRules = css.split("}").filter(rule => rule.includes("var(--wb-accent)"));
-assert.equal(accentRules.length, 2, "only brand and top workspace selection use green");
-assert.ok(accentRules.every(rule => /\.wb-brand|\.wb-workspaces button/.test(rule)));
+assert.equal(accentRules.length, 1, "only the top brand uses green in the activity-bar layout");
+assert.ok(accentRules.every(rule => /\.wb-brand/.test(rule)));
+assert.match(css, /\.wb-settings-entry\s*\{[^}]*margin-top:\s*auto/);
+assert.match(css, /\[data-show-charts="false"\]\s*\[data-view-pane="chart"\]/);
+assert.match(css, /\[data-show-traces="false"\]\s*\[data-view-pane="trace"\]/);
+
+// Verify the marker boundary in actual JSX, not just the menu state: hiding
+// raw observations must never suppress H2 control, audit or concern sections.
+const appSource = fs.readFileSync(path.join(__dirname, "../src/main.tsx"), "utf8");
+const syntax = ts.createSourceFile("main.tsx", appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const markers = [];
+function inspect(node) {
+  if (ts.isJsxElement(node)) {
+    const marker = node.openingElement.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(syntax) === "data-view-pane");
+    if (marker) {
+      assert.equal(node.openingElement.tagName.getText(syntax), "section");
+      const pane = marker.initializer.text;
+      const content = node.getText(syntax);
+      assert.ok(!/Guarded command audit|Command lifecycle|Retained diagnostic concerns|Authority state/.test(content),
+        "authority/audit/diagnostics cannot be hidden by an observation toggle");
+      assert.match(content, pane === "chart" ? /<svg/ : /<table/);
+      assert.ok(pane === "chart" || pane === "trace");
+      markers.push(pane);
+    }
+  }
+  ts.forEachChild(node, inspect);
+}
+inspect(syntax);
+assert.equal(markers.filter(pane => pane === "chart").length, 4, "all existing virtual/fake/H1/H2 charts are explicitly marked");
+assert.equal(markers.filter(pane => pane === "trace").length, 4, "all raw frame/event traces, but not the recording fact inspector, are marked");
 assert.match(css, /color-scheme:\s*light/);
 assert.match(css, /color-scheme:\s*dark/);
 for (const token of ["--wb-chrome", "--wb-toolbar", "--wb-surface", "--wb-control", "--wb-accent"]) assert.ok(css.includes(token));
