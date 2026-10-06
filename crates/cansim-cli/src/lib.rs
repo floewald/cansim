@@ -12,10 +12,12 @@ use cansim_application::{
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
+pub const HELP_TEXT: &str = "Cansim local commands:\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
 
+mod device_listing;
 mod html;
 
+pub use device_listing::render_device_inventory;
 pub use html::render_motor_demo_html;
 
 /// Explicit identity and new directory for a bounded post-receive export.
@@ -30,6 +32,8 @@ pub struct GatewaySnapshotOptions {
 pub enum CliCommand {
     /// Show the local CLI help text.
     Help,
+    /// Enumerate unverified serial candidates; never open or probe a port.
+    ListSerialDevices,
     /// Run the built-in virtual motor fixture, optionally with raw trace rows.
     DemoMotorV1 {
         /// Whether all observed frame rows should be rendered after the summary.
@@ -68,6 +72,8 @@ pub enum CliCommand {
 /// Failure to parse the intentionally small CLI command grammar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliParseError {
+    /// Only the explicit read-only `devices serial` grammar is implemented.
+    InvalidDeviceListing { value: String },
     /// The first argument was not a supported top-level command.
     UnknownCommand {
         /// The rejected argument.
@@ -114,6 +120,10 @@ pub enum CliParseError {
 impl std::fmt::Display for CliParseError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::InvalidDeviceListing { value } => write!(
+                formatter,
+                "expected devices serial with no options, got {value:?}"
+            ),
             Self::UnknownCommand { value } => write!(formatter, "unknown Cansim command: {value}"),
             Self::MissingDemoName => write!(formatter, "the demo command requires a demo name"),
             Self::UnknownDemoName { value } => write!(formatter, "unknown Cansim demo: {value}"),
@@ -166,6 +176,15 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     };
     if matches!(first.as_str(), "--help" | "-h" | "help") && arguments.len() == 1 {
         return Ok(CliCommand::Help);
+    }
+    if first == "devices" {
+        return if arguments.len() == 2 && arguments[1] == "serial" {
+            Ok(CliCommand::ListSerialDevices)
+        } else {
+            Err(CliParseError::InvalidDeviceListing {
+                value: arguments.join(" "),
+            })
+        };
     }
     if first == "inspect" {
         return parse_recording_inspection(arguments);

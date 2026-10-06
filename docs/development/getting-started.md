@@ -29,6 +29,29 @@ cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --trace
 It proves no physical hardware behavior. F6a's Rust-core harness is settled by
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md).
 
+## Read-only device candidates
+
+From the repository root:
+
+```sh
+cargo run --quiet --locked -p cansim-cli -- devices serial
+```
+
+This reports serial endpoints and optional OS-reported USB vendor/product IDs,
+serial number, manufacturer and product. It does not open ports, probe firmware,
+assign gateway/ECU roles, configure CAN or grant transmit authority.
+System/Bluetooth endpoints may appear; macOS `cu` and `tty` aliases can refer to
+the same physical connection. Candidate count is not physical-device count.
+Missing or duplicate USB serial numbers are not permanent reconnect keys.
+Enumeration failure is distinct from a successful empty list.
+
+The application-owned discovery port also permits non-USB providers. A Vector
+provider is not implemented; its exact hardware, SDK and supported OS must be
+chosen first. The serial dependency's default features stay disabled to avoid
+its optional Linux probing path. Native macOS metadata listing has been checked
+without HIL; native Windows/Linux execution and real-board metadata remain open.
+See the [discovery checkpoint](../plans/read-only-device-discovery.md).
+
 ## Experimental desktop tracer
 
 ### Virtual project read model (W1)

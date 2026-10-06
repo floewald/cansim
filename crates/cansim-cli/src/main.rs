@@ -3,16 +3,16 @@
 use cansim_application::{
     LocalRecordingAnalysis, MAX_PHYSICAL_SNAPSHOT_FACTS, PhysicalRecordingAnalysis,
     PhysicalSessionError, PhysicalSessionInspection, PhysicalStreamCapture,
-    PhysicalStreamRecordingAnalysis, run_motor_demo_preset, run_recording_demo,
+    PhysicalStreamRecordingAnalysis, discover_devices, run_motor_demo_preset, run_recording_demo,
     save_physical_history_snapshot,
 };
 use cansim_cli::{
-    CliCommand, GatewaySnapshotOptions, HELP_TEXT, parse_arguments, render_motor_demo,
-    render_physical_recording_inspection, render_physical_recording_summary,
+    CliCommand, GatewaySnapshotOptions, HELP_TEXT, parse_arguments, render_device_inventory,
+    render_motor_demo, render_physical_recording_inspection, render_physical_recording_summary,
     render_physical_stream_inspection, render_recording_inspection, write_motor_demo_html,
 };
 use cansim_core::{AdapterId, RecordingId};
-use cansim_esp32_serial::open_explicit;
+use cansim_esp32_serial::{SerialDeviceDiscovery, open_explicit};
 use cansim_physical::recording::PhysicalRecordingContext;
 use cansim_physical::{
     GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
@@ -23,6 +23,13 @@ use std::time::{Duration, Instant};
 fn main() {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     match parse_arguments(&arguments) {
+        Ok(CliCommand::ListSerialDevices) => match discover_devices(&SerialDeviceDiscovery) {
+            Ok(inventory) => print!("{}", render_device_inventory(&inventory)),
+            Err(error) => {
+                eprintln!("Cansim device listing failed: {error}");
+                std::process::exit(1);
+            }
+        },
         Ok(CliCommand::DemoMotorV1 {
             include_trace,
             html_output,

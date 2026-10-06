@@ -113,11 +113,21 @@ A pure Classic-CAN receive-intent model separately compares desired adapter,
 channel and nonzero nominal bitrate against observed capability evidence.
 Matches retain full scope/raw reference; missing evidence and mismatches have
 distinct typed reasons. Neither assessment nor reading settings can open a port,
-configure a controller or grant TX. Generic discovery/configuration, FD data-rate
+configure a controller or grant TX. Generic configuration, FD data-rate
 negotiation and saved project bindings remain open. See the
 [pre-UI foundation checkpoint](../plans/pre-ui-diagnostics-and-bindings.md).
 These services support the next UI design discussion, not a universal adapter
 framework or a fully implemented recording-health/automation system.
+
+Read-only device listing now uses the application-owned `DeviceDiscovery` port.
+It admits a bounded single-provider snapshot of opaque endpoints and optional
+OS-reported USB metadata. The existing serial adapter implements enumeration;
+`devices serial` renders it without opening or probing a connection. Empty,
+failed, ambiguous and oversized results remain distinct. Candidate presence and
+USB descriptors establish neither firmware identity, ECU role, CAN capability
+nor authority. A future vendor provider can use the same inward port; Vector SDK
+integration, automatic connection and persistent device bindings are not
+implemented. See the [discovery checkpoint](../plans/read-only-device-discovery.md).
 
 ## Ownership and dependency direction
 

@@ -36,6 +36,7 @@ pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::LocalRecordingDisposition;
 
+mod device_discovery;
 mod motor_dbc_trace;
 mod motor_trace;
 mod physical_diagnostics;
@@ -52,6 +53,11 @@ pub use workbench_project::{
     VirtualWorkbenchProjectSnapshot, VirtualWorkbenchSessionState, WorkbenchBus, WorkbenchBusId,
     WorkbenchBusKind, WorkbenchDefinition, WorkbenchDefinitionId, WorkbenchNode, WorkbenchNodeId,
     WorkbenchNodeKind,
+};
+
+pub use device_discovery::{
+    DeviceCandidate, DeviceDiscovery, DeviceDiscoveryError, DeviceInventory,
+    MAX_DISCOVERED_DEVICES, UsbDeviceMetadata, discover_devices,
 };
 
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};

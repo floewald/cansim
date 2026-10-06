@@ -184,6 +184,16 @@ respectively. Check them again; port names alone do not establish board roles.
 hil/firmware/tools/h1ctl ports
 ```
 
+For a broader read-only list including USB metadata, use:
+
+```sh
+cargo run --quiet --locked -p cansim-cli -- devices serial
+```
+
+These are unverified serial candidates, not confirmed gateways or ECUs. System
+ports and macOS `cu`/`tty` aliases may appear. The listing does not connect,
+handshake or arm a device; select the intended gateway explicitly below.
+
 If a gateway firmware update is needed, select the verified **gateway** role
 in the ignored local board configuration first, then run from the repository
 root on a clean, committed revision:

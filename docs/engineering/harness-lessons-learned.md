@@ -192,3 +192,16 @@ Startup also announces it before serial intake, so interruption need not reach
 normal cleanup to tell an operator where to look. A partial creation may not
 be readable; reporting the path must not promise a recoverable recording.
 Check startup and creation failures as well as failures after recording begins.
+
+## 2026-10: Enumeration dependencies can hide probes and panics
+
+The device-listing review found that pinned `serialport` 4.10.1 expects readable
+Linux sysfs and can panic if that metadata is unavailable. Its optional libudev
+enumeration branch can also open serial8250 ports to probe them. Default
+features remain disabled; the adapter converts enumeration errors and unwinding
+panics into provider-unavailable, with an injected failure regression. It does
+not mutate global panic hooks; abort-on-panic builds cannot recover this way.
+
+Inspect dependency implementations and enabled features before claiming an
+operation is passive. Distinguish unavailable enumeration from an empty list;
+USB metadata and endpoint presence do not establish firmware, role or protocol.

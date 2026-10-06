@@ -4,10 +4,15 @@
 //!
 //! This adapter opens only a caller-named serial port. It sends the correlated
 //! capability request and maps incoming COBS/CRC bytes into typed facts. It
-//! does not enumerate/select ports or arm a bus. [`Esp32GatewaySerial`] stays
+//! does not enumerate/select ports or arm a bus. A separate
+//! [`SerialDeviceDiscovery`] lists unverified OS candidates without opening them.
+//! [`Esp32GatewaySerial`] stays
 //! receive-only. [`Esp32H2GatewaySerial`] is a narrowly scoped protocol bridge
 //! for the fixture-specific H2 lifecycle; a later application boundary must
 //! still make the selected physical target and deliberate arm action explicit.
+
+mod device_discovery;
+pub use device_discovery::SerialDeviceDiscovery;
 
 use std::fmt;
 use std::io::{self, Read, Write};
