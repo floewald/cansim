@@ -36,6 +36,7 @@ const load = file => {
       if (name === "react-dom/client") return { createRoot: () => ({ render() {} }) };
       if (name === "@tauri-apps/api/core") return { invoke: command => { calls.push(command); return Promise.resolve({}); } };
       if (name === "./WorkbenchShell") return shell;
+      if (name === "./HardwareWorkspace") return hardware;
       if (name.endsWith(".css")) return {};
       return require(name);
     },
@@ -45,6 +46,7 @@ const load = file => {
 };
 
 const shell = load("WorkbenchShell.tsx");
+const hardware = load("HardwareWorkspace.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const renderApp = () => { cursor = 0; return app.App(); };
@@ -187,7 +189,10 @@ assert.equal(calls.length, 0);
 
 // Configuration headings must not masquerade as working editors. Render just
 // the shell's own markup; do not execute the legacy data-dependent components.
-const placeholder = shell.WorkspacePlaceholder({ workspace: "hardware" });
+const hardwareSection = all(tree).find(node => node.props?.["data-workspace"] === "hardware");
+assert.equal(all(hardwareSection).find(node => node.type === hardware.HardwareWorkspace)?.type, hardware.HardwareWorkspace,
+  "the Hardware document mounts the real candidate list, not the old placeholder");
+const placeholder = shell.BenchPlaceholder();
 const placeholderHtml = renderToStaticMarkup(placeholder);
 assert.match(placeholderHtml, /not implemented/i);
 assert.equal(all(placeholder).filter(node => node.type === "button" || node.type === "input").length, 0);

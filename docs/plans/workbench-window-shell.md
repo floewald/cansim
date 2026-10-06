@@ -136,6 +136,9 @@ Do not select a production chart renderer from this nine-sample SVG mock.
 4. Add selected detachable views with shared application session ownership,
    explicit source labels, close/re-dock semantics and focused lifetime tests.
 5. Implement Hardware/Bench editors and reusable panels in their own slices.
+   The [read-only Hardware list](hardware-device-list.md) now replaces the
+   Hardware placeholder with manual candidate discovery/inspection; it is not
+   a configuration editor or operational connection binding.
 
 ### Follow-up feedback — Office-style separation and analysis semantics
 

@@ -194,6 +194,11 @@ These are unverified serial candidates, not confirmed gateways or ECUs. System
 ports and macOS `cu`/`tty` aliases may appear. The listing does not connect,
 handshake or arm a device; select the intended gateway explicitly below.
 
+The desktop also lists these in **Hardware → Refresh devices**. The radio
+buttons inspect metadata only; they do not change the demo's selected port.
+Copy the verified gateway endpoint into the explicit-port Operate panel below.
+Neither a USB-UART product name nor a shared serial number proves the board role.
+
 If a gateway firmware update is needed, select the verified **gateway** role
 in the ignored local board configuration first, then run from the repository
 root on a clean, committed revision:

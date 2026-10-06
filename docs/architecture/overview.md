@@ -128,6 +128,13 @@ USB descriptors establish neither firmware identity, ECU role, CAN capability
 nor authority. A future vendor provider can use the same inward port; Vector SDK
 integration, automatic connection and persistent device bindings are not
 implemented. See the [discovery checkpoint](../plans/read-only-device-discovery.md).
+The desktop Hardware view now projects that service through a narrow Tauri
+command and a provider-neutral candidate DTO. Only manual Refresh enumerates;
+the blocking OS call runs off the window event thread without session locks.
+Local inspection does not change an Operate port or authority. Refresh clears
+the previous inventory/selection, and only the newest request can publish a
+result. No hotplug monitoring, persistent binding or generic configuration UI
+is implemented. See the [Hardware list slice](../plans/hardware-device-list.md).
 
 ## Ownership and dependency direction
 

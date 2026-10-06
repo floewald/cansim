@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { WorkbenchShell, WorkspacePlaceholder } from "./WorkbenchShell";
+import { WorkbenchShell, BenchPlaceholder } from "./WorkbenchShell";
+import { HardwareWorkspace } from "./HardwareWorkspace";
 import type { Appearance, Workspace } from "./WorkbenchShell";
 import "./styles.css";
 
@@ -204,7 +205,7 @@ export function App() {
     ? <><label>Analysis source<select aria-label="Analysis source" value={mode} onChange={event => {
       if (event.target.value === "motor" || event.target.value === "recording") setMode(event.target.value);
     }}><option value="motor">Virtual motor · completed fixture</option><option value="recording">Recording inspector · development fixture</option></select></label><span className="wb-toolbar-note">Existing fixture views · chart redesign next</span></>
-    : <span className="wb-toolbar-note">{workspace === "hardware" ? "Adapters / channels / capabilities" : workspace === "bench" ? "Buses / ECUs / simulation models" : "Motor Bench · connection and guarded controls below"}</span>;
+    : <span className="wb-toolbar-note">{workspace === "hardware" ? "Device candidates · discovery only" : workspace === "bench" ? "Buses / ECUs / simulation models" : "Motor Bench · connection and guarded controls below"}</span>;
 
   return <WorkbenchShell workspace={workspace} onWorkspaceChange={navigate}
     appearance={appearance} onAppearanceChange={setAppearance}
@@ -213,8 +214,8 @@ export function App() {
     onChartsVisibleChange={setChartsVisible} onTracesVisibleChange={setTracesVisible}
     onRestorePanes={() => { setChartsVisible(true); setTracesVisible(true); }}
     physicalToolsVisited={physicalToolsVisited} toolbar={toolbar}>
-    <section data-workspace="hardware" hidden={workspace !== "hardware"}><WorkspacePlaceholder workspace="hardware" /></section>
-    <section data-workspace="bench" hidden={workspace !== "bench"}><WorkspacePlaceholder workspace="bench" /></section>
+    <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /></section>
+    <section data-workspace="bench" hidden={workspace !== "bench"}><BenchPlaceholder /></section>
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
     <h1>{mode === "motor" ? "Virtual motor analysis" : "Recording inspector"}</h1>
     {mode === "motor" && <><p className="subtitle">Included DBC profile v0 over a deterministic virtual session. No physical adapter is selected or available.</p><section className="toolbar"><button className={preset === "forward" ? "selected" : ""} onClick={() => { setPreset("forward"); setRun((value) => value + 1); }}>Run forward</button><button className={preset === "forward-stop-reverse" ? "selected" : ""} onClick={() => { setPreset("forward-stop-reverse"); setRun((value) => value + 1); }}>Run forward / stop / reverse</button></section>{motorError && <p className="error">Virtual tracer failed: {motorError}</p>}{motor && <><section className="grid"><article className="card"><h2>Simulation setup</h2><div className="topology"><span>Controller</span><b>→ virtual CAN →</b><span>Motor ECU</span></div><p>Classic command `0x100` · CAN FD status `0x101`</p></article><article className="card signal-browser"><h2>Signal browser</h2><p className="signal-source">Included DBC profile v0 · {motor.tracePage.definitionRevision}</p>{catalog.map((entry) => <button className={`signal-item ${signalKey(entry) === signal ? "selected" : ""}`} key={signalKey(entry)} onClick={() => setSignal(signalKey(entry))}>{entry.messageName} / {entry.signalName}<small>{entry.unit || "enum"}</small></button>)}</article><article className="card"><h2>Virtual session</h2><strong>{motor.finalState.positionTicks} / 1000 ticks</strong><p>{motor.finalState.direction} · moving={String(motor.finalState.moving)}</p></article></section><section className="card" data-view-pane="chart"><h2>Graphics · {selectedSignal ? `${selectedSignal.messageName} / ${selectedSignal.signalName}` : "select a signal"}</h2><svg viewBox="0 0 620 190"><line x1="42" y1="20" x2="42" y2="160" /><line x1="42" y1="160" x2="578" y2="160" /><polyline points={points.map(point).join(" ")} />{points.map((item) => <circle key={`${item.row.sequence}:${item.sample.signalName}`} cx={point(item).split(",")[0]} cy={point(item).split(",")[1]} r="4" className={selectedRow?.sequence === item.row.sequence ? "selected-sample" : "active"} onClick={() => setSelectedTrace(item.row.sequence)} />)}</svg><p className="subtitle">Raw value axis 0–{maximum}; chart points and trace rows share the source sequence.</p></section><section className="card" data-view-pane="trace"><h2>Trace · raw observed frames</h2><div className="table-wrap"><table><thead><tr><th>Sequence</th><th>Time</th><th>ID</th><th>Payload</th><th>Included DBC outcome</th></tr></thead><tbody>{rows.map((row) => <tr key={row.sequence} className={selectedRow?.sequence === row.sequence ? "selected-row" : ""} onClick={() => setSelectedTrace(row.sequence)}><td>#{row.sequence}</td><td>{time(row.atNanos)}</td><td><code>{row.identifier}</code></td><td><code>{row.hasPayload ? payload(row.payload) : "—"}</code></td><td>{decodeText(row.definitionDecode)}</td></tr>)}</tbody></table></div>{hasMore && <button className="load-more" onClick={loadMotor}>Load next virtual trace page</button>}</section></>}</>}

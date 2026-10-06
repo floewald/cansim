@@ -121,15 +121,12 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
   </div>;
 }
 
-export function WorkspacePlaceholder({ workspace }: { workspace: "hardware" | "bench" }) {
-  const hardware = workspace === "hardware";
-  return <section className="wb-empty-workspace" aria-label={hardware ? "Hardware settings" : "Bench setup"}>
-    <header><h1>{hardware ? "Hardware settings" : "Bench setup"}</h1></header>
+export function BenchPlaceholder() {
+  return <section className="wb-empty-workspace" aria-label="Bench setup">
+    <header><h1>Bench setup</h1></header>
     <div className="wb-empty-content">
-      <h2>{hardware ? "Adapter configuration is not implemented here yet" : "Bench editing is not implemented here yet"}</h2>
-      <p>{hardware
-        ? "This workspace will contain adapters, physical channels, capabilities and bitrates. The existing ESP connection tools remain in Operate."
-        : "This workspace will contain logical buses, real and simulated ECUs, communication definitions and rest-bus models."}</p>
+      <h2>Bench editing is not implemented here yet</h2>
+      <p>This workspace will contain logical buses, real and simulated ECUs, communication definitions and rest-bus models.</p>
       <p>No configuration is applied by opening this workspace.</p>
     </div>
   </section>;

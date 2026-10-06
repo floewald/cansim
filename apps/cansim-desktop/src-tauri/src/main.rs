@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod device_inventory;
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -1439,6 +1441,7 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            device_inventory::list_serial_device_candidates,
             run_motor_preset,
             load_next_trace_page,
             open_development_recording_fixture,

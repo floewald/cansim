@@ -7,6 +7,7 @@
     "build": "tsc --noEmit && vite build",
     "test:h2": "node tests/h2-observation.cjs",
     "test:shell": "node tests/workbench-shell.cjs",
+    "test:hardware": "node tests/hardware-device-list.cjs",
     "dev": "vite --host 127.0.0.1 --port 1420",
     "tauri": "tauri"
   },

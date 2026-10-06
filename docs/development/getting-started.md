@@ -52,6 +52,24 @@ its optional Linux probing path. Native macOS metadata listing has been checked
 without HIL; native Windows/Linux execution and real-board metadata remain open.
 See the [discovery checkpoint](../plans/read-only-device-discovery.md).
 
+In the desktop, open **Hardware → Refresh devices** for the same discovery
+service. No enumeration starts merely by opening that view. Selecting a radio
+button only inspects reported candidate details; it does not populate an
+Operate port, connect or arm. Refresh discards the previous selection/list,
+including on failure. Only serial enumeration is installed today; Vector and
+other backends can later supply the same application interface.
+
+Focused software-only regressions:
+
+```sh
+npm --prefix apps/cansim-desktop run test:hardware
+cargo test --locked -p cansim-desktop desktop_inventory
+```
+
+These cover DTO/error mapping and component behaviour with fake responses;
+they are not native-window or physical-board proof. See the
+[Hardware list plan](../plans/hardware-device-list.md).
+
 ## Experimental desktop tracer
 
 ### Virtual project read model (W1)
