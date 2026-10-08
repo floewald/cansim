@@ -281,6 +281,7 @@ dependencies = [
  "cansim-esp32-serial",
  "cansim-physical",
  "serde",
+ "serde_json",
  "serialport",
  "tauri",
  "tauri-build",

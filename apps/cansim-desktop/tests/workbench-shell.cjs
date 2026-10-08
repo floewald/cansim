@@ -34,7 +34,10 @@ const load = file => {
     require(name) {
       if (name === "react") return reactHooks;
       if (name === "react-dom/client") return { createRoot: () => ({ render() {} }) };
-      if (name === "@tauri-apps/api/core") return { invoke: command => { calls.push(command); return Promise.resolve({}); } };
+      if (name === "@tauri-apps/api/core") return { isTauri: () => true, invoke: command => { calls.push(command); return Promise.resolve({}); } };
+      if (name === "./desktopBridge") return bridge;
+      if (name === "./chartModel") return chartModel;
+      if (name === "./EngineeringChart") return chart;
       if (name === "./WorkbenchShell") return shell;
       if (name === "./HardwareWorkspace") return hardware;
       if (name.endsWith(".css")) return {};
@@ -46,6 +49,9 @@ const load = file => {
 };
 
 const shell = load("WorkbenchShell.tsx");
+const bridge = load("desktopBridge.ts");
+const chartModel = load("chartModel.ts");
+const chart = load("EngineeringChart.tsx");
 const hardware = load("HardwareWorkspace.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
@@ -221,7 +227,7 @@ function inspect(node) {
       const content = node.getText(syntax);
       assert.ok(!/Guarded command audit|Command lifecycle|Retained diagnostic concerns|Authority state/.test(content),
         "authority/audit/diagnostics cannot be hidden by an observation toggle");
-      assert.match(content, pane === "chart" ? /<svg/ : /<table/);
+      assert.match(content, pane === "chart" ? /<svg|<EngineeringChart/ : /<table/);
       assert.ok(pane === "chart" || pane === "trace");
       markers.push(pane);
     }

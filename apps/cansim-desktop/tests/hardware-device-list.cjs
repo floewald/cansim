@@ -31,7 +31,7 @@ vm.runInNewContext(compiled, { exports: componentExports, require(name) {
       if (!(i in hooks)) { hooks[i] = true; const cleanup = callback(); if (cleanup) cleanups.push(cleanup); }
     },
   };
-  if (name === "@tauri-apps/api/core") return { invoke(command) {
+  if (name === "./desktopBridge") return { browserPreview: false, invoke(command) {
     calls.push(command);
     return new Promise((resolve, reject) => pending.push({ resolve, reject }));
   } };

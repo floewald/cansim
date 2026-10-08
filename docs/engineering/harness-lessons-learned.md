@@ -205,3 +205,17 @@ not mutate global panic hooks; abort-on-panic builds cannot recover this way.
 Inspect dependency implementations and enabled features before claiming an
 operation is passive. Distinguish unavailable enumeration from an empty list;
 USB metadata and endpoint presence do not establish firmware, role or protocol.
+
+## 2026-10: Test serialized DTO fields, not only Rust values
+
+The browser chart walkthrough exposed an existing trace DTO mismatch:
+Serde's enum `rename_all` renamed variants but not their struct fields.
+The frontend expected `messageName`, received `message_name`, and displayed
+`undefined`. A red-first serialized-JSON regression now checks the actual
+frontend field and the enum uses `rename_all_fields`.
+
+When a UI consumes a serialized DTO, inspect its wire shape as well as its
+typed source. A Rust projection test and a frontend test with hand-written fake
+objects can both pass while disagreeing at that boundary. A real read-only
+preview helps expose it; browser screenshots still do not prove native or
+hardware behavior.

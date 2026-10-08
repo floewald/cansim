@@ -8,6 +8,9 @@
 /dist/
 **/dist/
 /apps/cansim-desktop/src-tauri/gen/
+/apps/cansim-desktop/public/browser-preview.json
+/output/playwright/
+/.playwright-cli/
 /apps/cansim-desktop/src-tauri/icons/android/
 /apps/cansim-desktop/src-tauri/icons/ios/
 /apps/cansim-desktop/src-tauri/icons/Square*Logo.png

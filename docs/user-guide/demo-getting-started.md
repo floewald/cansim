@@ -51,9 +51,37 @@ a placeholder. Neither is a working configuration editor. Switching workspaces k
 open; use their explicit Disconnect/Disarm lifecycle controls. Before reloading
 the development UI, Disarm and Disconnect any physical session.
 
-The combined chart/frames/motor-panel design shown in conversation is still a
-mock. This build has the window shell and older fixture views, not docking or
-that integrated measurement layout.
+Analysis now has a working stacked chart with a time grid, received-sample
+markers and a right-side multi-signal legend. Clicking a marker selects its raw
+frame; selecting a raw row moves the chart cursor. Position uses the fixture
+decoder; command signals use the included DBC. Load further trace pages to see
+the rest of the completed session. Scales currently fit loaded samples and
+change as pages load; legend values are last-loaded historical values, not
+live readings. The Operate tools still use their older charts. Docking,
+detached windows, configurable signal scales/colours and the combined
+live-chart/frames/motor-panel layout are not implemented.
+
+### Preview the same UI in a browser
+
+From the repository root:
+
+```text
+npm --prefix apps/cansim-desktop run preview:data
+npm --prefix apps/cansim-desktop run dev
+```
+
+Open `http://127.0.0.1:1420/?preview=1`. If the development server is already
+running on that port, reuse it. This renders the same React workbench as Tauri
+using completed reports exported by the Rust virtual engine. **View forward**
+and **View forward / stop / reverse** select cached snapshots, not live runs.
+Use **Load next virtual trace page** until all fixture frames are loaded, then
+toggle signals in the right-hand legend and select their markers. Settings
+offers Dark and Light appearances.
+
+Browser preview cannot enumerate/open serial ports, arm, send CAN commands or
+open recordings. It is not a remote HIL gateway or mobile product. Regenerate
+the ignored preview JSON after changing the fixture/exporter, then reload the
+browser; the cached snapshot does not update itself.
 
 If port `1420` is already
 in use, an existing development window may already be running; use that window

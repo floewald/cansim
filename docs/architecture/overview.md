@@ -224,6 +224,27 @@ from the physical Classic-only `motor-target-v1` fixture; no physical bitrate
 is assigned to the logical bus. See the
 [workbench plan](../plans/workbench-foundation.md).
 
+## Read-only browser visual preview
+
+The desktop's explicit `--export-browser-preview` startup path exports bounded
+completed reports from the existing application-owned virtual presets and exits
+before creating a native window. An explicit `?preview=1` frontend bridge
+allows only cached preset selection and four-row continuation; unsupported
+requests are refused before native dispatch. Preview mode does not mount
+physical operation components, and device discovery is unavailable. Normal
+Tauri commands retain their existing application boundary.
+
+The shared `EngineeringChart` consumes presentation series, not CAN transport
+or a second browser simulation. Typed fixture-decoded position stays distinct
+from imported DBC command samples. Each marker links to a raw sequence;
+step/linear display connectors break at explicit segment changes, backwards
+time or invalid samples. This first integration is the low-rate completed
+virtual Analysis view; H1/H2 live-chart migration, persisted signal settings,
+native detached windows and representative-load rendering remain open. The
+generated JSON is an ignored local visual aid, not a public interchange format
+or network automation API. See the
+[preview/chart plan](../plans/browser-engineering-chart.md).
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

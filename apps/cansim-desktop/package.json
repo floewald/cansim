@@ -8,6 +8,9 @@
     "test:h2": "node tests/h2-observation.cjs",
     "test:shell": "node tests/workbench-shell.cjs",
     "test:hardware": "node tests/hardware-device-list.cjs",
+    "test:chart": "node tests/engineering-chart.cjs",
+    "test:bridge": "node tests/desktop-bridge.cjs",
+    "preview:data": "cargo run --offline -p cansim-desktop -- --export-browser-preview",
     "dev": "vite --host 127.0.0.1 --port 1420",
     "tauri": "tauri"
   },

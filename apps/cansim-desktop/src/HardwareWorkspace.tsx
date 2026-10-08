@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, browserPreview } from "./desktopBridge";
 import { useEffect, useRef, useState } from "react";
 
 interface UsbMetadata {
@@ -60,7 +60,8 @@ export function HardwareWorkspace() {
   return <section className="hardware-workspace" aria-label="Hardware device candidates">
     <header className="hardware-heading"><h1>Hardware</h1><span>Available connections · read-only</span></header>
     <div className="hardware-content">
-      <div className="hardware-actions"><h2>Serial candidates</h2><button type="button" onClick={refresh} disabled={loading}>Refresh devices</button></div>
+      <div className="hardware-actions"><h2>Serial candidates</h2><button type="button" onClick={refresh} disabled={loading || browserPreview}>Refresh devices</button></div>
+      {browserPreview && <p className="subtitle">Browser preview has no device discovery or serial access. Open the native desktop app to inspect OS candidates.</p>}
       <p className="subtitle">Lists OS-reported endpoints. Refresh or selection does not connect, configure or arm a device.</p>
       <p className="signal-source">USB descriptors do not identify gateway/ECU roles or prove CAN support. macOS cu/tty aliases can name the same connection; candidate count is not physical-device count.</p>
       <div role="status" aria-live="polite">

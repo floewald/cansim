@@ -1,4 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, browserPreview } from "./desktopBridge";
+import { EngineeringChart } from "./EngineeringChart";
+import type { ChartSeries } from "./chartModel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { WorkbenchShell, BenchPlaceholder } from "./WorkbenchShell";
@@ -11,7 +13,7 @@ type MotorPreset = "forward" | "forward-stop-reverse";
 type TraceForm = "ClassicData" | "ClassicRemote" | "FdData";
 interface SignalSample { definitionRevision: string; messageName: string; signalName: string; rawValue: string; enumLabel: string | null; unit: string; warnings: string[]; }
 type DefinitionDecode = { kind: "noMatchingMessage" } | { kind: "structuralRejection"; messageName: string; reason: string } | { kind: "decoded"; messageName: string; samples: SignalSample[] };
-interface TraceRow { sequence: string; atNanos: string; identifier: string; identifierFormat: string; form: TraceForm; payload: number[]; hasPayload: boolean; fixtureDecoded: string; definitionDecode: DefinitionDecode; capturePoint: string; provenance: string; causedByTx: string | null; }
+interface TraceRow { sequence: string; atNanos: string; identifier: string; identifierFormat: string; form: TraceForm; payload: number[]; hasPayload: boolean; fixtureDecoded: string; fixturePositionTicks: number | null; definitionDecode: DefinitionDecode; capturePoint: string; provenance: string; causedByTx: string | null; }
 interface SignalCatalogEntry { definitionRevision: string; messageName: string; signalName: string; unit: string; }
 interface TracePage { rows: TraceRow[]; hasMore: boolean; definitionRevision: string; signalCatalog: SignalCatalogEntry[]; }
 interface MotorReport { sessionId: string; preset: MotorPreset; durationNanos: string; finalState: { positionTicks: number; moving: boolean; direction: string; }; tracePage: TracePage; }
@@ -20,7 +22,6 @@ interface RecordingFact { sequence: string; atNanos: string; factType: string; d
 type RecordingDisposition = { kind: "finalized"; finalSequence: string; factCount: string } | { kind: "uncleanVerifiedPrefix"; verifiedThrough: string | null; factCount: string };
 interface RecordingPage { recordingId: string; disposition: RecordingDisposition; facts: RecordingFact[]; hasMore: boolean; }
 interface RecordingReport { inspectionId: string; page: RecordingPage; }
-interface ChartPoint { row: TraceRow; sample: SignalSample; }
 interface PhysicalBenchFrame { identifier: string; identifierFormat: string; form: string; payload: number[]; hasPayload: boolean; }
 interface PhysicalBenchFact { appendSequence: string; deviceTimeUs: string | null; kind: string; detail: string; frame: PhysicalBenchFrame | null; }
 interface PhysicalBenchSample { rawSequence: string; segment: string; deviceTimeUs: string; actualPositionTicks: number; targetPositionTicks: number; }
@@ -175,17 +176,36 @@ export function App() {
   const [tracesVisible, setTracesVisible] = useState(true);
   const [mode, setMode] = useState<Mode>("motor");
   const [preset, setPreset] = useState<MotorPreset>("forward"); const [run, setRun] = useState(0);
-  const [motor, setMotor] = useState<MotorReport | null>(null); const [rows, setRows] = useState<TraceRow[]>([]); const [catalog, setCatalog] = useState<SignalCatalogEntry[]>([]); const [signal, setSignal] = useState<string | null>(null); const [selectedTrace, setSelectedTrace] = useState<string | null>(null); const [hasMore, setHasMore] = useState(false); const [motorError, setMotorError] = useState<string | null>(null);
+  const [motor, setMotor] = useState<MotorReport | null>(null); const [rows, setRows] = useState<TraceRow[]>([]); const [catalog, setCatalog] = useState<SignalCatalogEntry[]>([]); const [selectedTrace, setSelectedTrace] = useState<string | null>(null); const [hasMore, setHasMore] = useState(false); const [motorError, setMotorError] = useState<string | null>(null);
   const [recording, setRecording] = useState<RecordingReport | null>(null); const [recordingFacts, setRecordingFacts] = useState<RecordingFact[]>([]); const [selectedFact, setSelectedFact] = useState<string | null>(null); const [recordingError, setRecordingError] = useState<string | null>(null); const [recordingLoading, setRecordingLoading] = useState(false);
   const motorSession = useRef<string | null>(null); const recordingInspection = useRef<string | null>(null);
 
-  useEffect(() => { let active = true; setMotorError(null); setMotor(null); setRows([]); setCatalog([]); setSignal(null); setSelectedTrace(null); invoke<MotorReport>("run_motor_preset", { preset }).then((report) => { if (!active) return; const defaultSignal = report.tracePage.signalCatalog.find((entry) => entry.signalName === "SpeedPercent") ?? report.tracePage.signalCatalog[0]; motorSession.current = report.sessionId; setMotor(report); setRows(report.tracePage.rows); setCatalog(report.tracePage.signalCatalog); setSignal(defaultSignal ? signalKey(defaultSignal) : null); setSelectedTrace(report.tracePage.rows[0]?.sequence ?? null); setHasMore(report.tracePage.hasMore); }).catch((reason: unknown) => active && setMotorError(String(reason))); return () => { active = false; }; }, [preset, run]);
+  useEffect(() => { let active = true; setMotorError(null); setMotor(null); setRows([]); setCatalog([]); setSelectedTrace(null); invoke<MotorReport>("run_motor_preset", { preset }).then((report) => { if (!active) return; motorSession.current = report.sessionId; setMotor(report); setRows(report.tracePage.rows); setCatalog(report.tracePage.signalCatalog); setSelectedTrace(report.tracePage.rows[0]?.sequence ?? null); setHasMore(report.tracePage.hasMore); }).catch((reason: unknown) => active && setMotorError(String(reason))); return () => { active = false; }; }, [preset, run]);
 
-  const selectedSignal = catalog.find((entry) => signalKey(entry) === signal) ?? null;
   const selectedRow = rows.find((row) => row.sequence === selectedTrace) ?? null;
-  const points = useMemo<ChartPoint[]>(() => !selectedSignal ? [] : rows.flatMap((row) => row.definitionDecode.kind === "decoded" ? row.definitionDecode.samples.filter((sample) => sample.definitionRevision === selectedSignal.definitionRevision && sample.messageName === selectedSignal.messageName && sample.signalName === selectedSignal.signalName).map((sample) => ({ row, sample })) : []), [rows, selectedSignal]);
-  const maximum = Math.max(1, ...points.map((point) => Number(point.sample.rawValue))); const duration = motor ? milliseconds(motor.durationNanos) : 1;
-  const point = (value: ChartPoint) => `${42 + (milliseconds(value.row.atNanos) * 536) / duration},${160 - (Number(value.sample.rawValue) * 124) / maximum}`;
+  const chartSeries = useMemo<ChartSeries[]>(() => {
+    const segment = motor?.sessionId ?? "unloaded";
+    const at = (row: TraceRow) => Number(BigInt(row.atNanos)) / 1_000_000;
+    const positions = rows.filter(row => row.fixturePositionTicks != null).map(row => ({
+      timeMs: at(row), value: row.fixturePositionTicks!, rawSequence: row.sequence, segment,
+    }));
+    return [{
+      id: "fixture-position", label: "Position · fixture", unit: "ticks", colour: "var(--wb-signal-actual)",
+      minimum: 0, maximum: Math.max(1, ...positions.map(sample => sample.value)),
+      interpolation: "step" as const, samples: positions,
+    }, ...catalog.map((entry, index) => {
+      const samples = rows.flatMap(row => row.definitionDecode.kind === "decoded"
+        ? row.definitionDecode.samples.filter(sample => signalKey(sample) === signalKey(entry))
+          .map(sample => ({ timeMs: at(row), value: Number(sample.rawValue), rawSequence: row.sequence, segment })) : []);
+      const finite = samples.filter(sample => Number.isFinite(sample.value));
+      return {
+        id: signalKey(entry), label: entry.signalName, unit: entry.unit,
+        colour: ["var(--wb-signal-target)", "var(--chart-direction)", "var(--chart-speed)"][index % 3],
+        minimum: Math.min(0, ...finite.map(sample => sample.value)), maximum: Math.max(1, ...finite.map(sample => sample.value)),
+        interpolation: "step" as const, samples, defaultVisible: entry.signalName === "SpeedPercent",
+      };
+    })];
+  }, [rows, catalog, motor?.sessionId]);
   const healthCount = recordingFacts.filter((fact) => fact.health).length;
   const selectedRecordingFact = recordingFacts.find((fact) => fact.sequence === selectedFact) ?? null;
 
@@ -204,7 +224,7 @@ export function App() {
   const toolbar = workspace === "analysis"
     ? <><label>Analysis source<select aria-label="Analysis source" value={mode} onChange={event => {
       if (event.target.value === "motor" || event.target.value === "recording") setMode(event.target.value);
-    }}><option value="motor">Virtual motor · completed fixture</option><option value="recording">Recording inspector · development fixture</option></select></label><span className="wb-toolbar-note">Existing fixture views · chart redesign next</span></>
+    }}><option value="motor">Virtual motor · completed fixture</option><option value="recording" disabled={browserPreview}>Recording inspector · development fixture</option></select></label><span className="wb-toolbar-note">{browserPreview ? "Browser preview · historical Rust snapshots · no hardware" : "Completed virtual session · no physical adapter"}</span></>
     : <span className="wb-toolbar-note">{workspace === "hardware" ? "Device candidates · discovery only" : workspace === "bench" ? "Buses / ECUs / simulation models" : "Motor Bench · connection and guarded controls below"}</span>;
 
   return <WorkbenchShell workspace={workspace} onWorkspaceChange={navigate}
@@ -218,11 +238,32 @@ export function App() {
     <section data-workspace="bench" hidden={workspace !== "bench"}><BenchPlaceholder /></section>
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
     <h1>{mode === "motor" ? "Virtual motor analysis" : "Recording inspector"}</h1>
-    {mode === "motor" && <><p className="subtitle">Included DBC profile v0 over a deterministic virtual session. No physical adapter is selected or available.</p><section className="toolbar"><button className={preset === "forward" ? "selected" : ""} onClick={() => { setPreset("forward"); setRun((value) => value + 1); }}>Run forward</button><button className={preset === "forward-stop-reverse" ? "selected" : ""} onClick={() => { setPreset("forward-stop-reverse"); setRun((value) => value + 1); }}>Run forward / stop / reverse</button></section>{motorError && <p className="error">Virtual tracer failed: {motorError}</p>}{motor && <><section className="grid"><article className="card"><h2>Simulation setup</h2><div className="topology"><span>Controller</span><b>→ virtual CAN →</b><span>Motor ECU</span></div><p>Classic command `0x100` · CAN FD status `0x101`</p></article><article className="card signal-browser"><h2>Signal browser</h2><p className="signal-source">Included DBC profile v0 · {motor.tracePage.definitionRevision}</p>{catalog.map((entry) => <button className={`signal-item ${signalKey(entry) === signal ? "selected" : ""}`} key={signalKey(entry)} onClick={() => setSignal(signalKey(entry))}>{entry.messageName} / {entry.signalName}<small>{entry.unit || "enum"}</small></button>)}</article><article className="card"><h2>Virtual session</h2><strong>{motor.finalState.positionTicks} / 1000 ticks</strong><p>{motor.finalState.direction} · moving={String(motor.finalState.moving)}</p></article></section><section className="card" data-view-pane="chart"><h2>Graphics · {selectedSignal ? `${selectedSignal.messageName} / ${selectedSignal.signalName}` : "select a signal"}</h2><svg viewBox="0 0 620 190"><line x1="42" y1="20" x2="42" y2="160" /><line x1="42" y1="160" x2="578" y2="160" /><polyline points={points.map(point).join(" ")} />{points.map((item) => <circle key={`${item.row.sequence}:${item.sample.signalName}`} cx={point(item).split(",")[0]} cy={point(item).split(",")[1]} r="4" className={selectedRow?.sequence === item.row.sequence ? "selected-sample" : "active"} onClick={() => setSelectedTrace(item.row.sequence)} />)}</svg><p className="subtitle">Raw value axis 0–{maximum}; chart points and trace rows share the source sequence.</p></section><section className="card" data-view-pane="trace"><h2>Trace · raw observed frames</h2><div className="table-wrap"><table><thead><tr><th>Sequence</th><th>Time</th><th>ID</th><th>Payload</th><th>Included DBC outcome</th></tr></thead><tbody>{rows.map((row) => <tr key={row.sequence} className={selectedRow?.sequence === row.sequence ? "selected-row" : ""} onClick={() => setSelectedTrace(row.sequence)}><td>#{row.sequence}</td><td>{time(row.atNanos)}</td><td><code>{row.identifier}</code></td><td><code>{row.hasPayload ? payload(row.payload) : "—"}</code></td><td>{decodeText(row.definitionDecode)}</td></tr>)}</tbody></table></div>{hasMore && <button className="load-more" onClick={loadMotor}>Load next virtual trace page</button>}</section></>}</>}
+    {mode === "motor" && <>
+      <p className="subtitle">{browserPreview ? "Read-only browser preview of completed Rust virtual sessions. Preset buttons select cached results; they do not run live simulation." : "Included DBC profile v0 over a deterministic virtual session. No physical adapter is selected."}</p>
+      <section className="toolbar">
+        <button className={preset === "forward" ? "selected" : ""} onClick={() => { setPreset("forward"); setRun(value => value + 1); }}>{browserPreview ? "View forward" : "Run forward"}</button>
+        <button className={preset === "forward-stop-reverse" ? "selected" : ""} onClick={() => { setPreset("forward-stop-reverse"); setRun(value => value + 1); }}>{browserPreview ? "View forward / stop / reverse" : "Run forward / stop / reverse"}</button>
+      </section>
+      {motorError && <p className="error">Virtual tracer failed: {motorError}</p>}
+      {motor && <>
+        <div className="analysis-session-strip"><span>Controller → virtual CAN → Motor ECU</span><span>Command 0x100 · FD status 0x101</span><span>Final position: {motor.finalState.positionTicks} ticks</span><span>{rows.length} loaded frames {hasMore ? "· partial view" : "· all fixture frames loaded"}</span></div>
+        <section className="card" data-view-pane="chart"><h2>Signal chart</h2>
+          <EngineeringChart series={chartSeries} selectedSequence={selectedTrace} onSelect={setSelectedTrace}
+            sourceLabel={`Completed virtual session · position: fixture decoder · command: DBC ${motor.tracePage.definitionRevision}`}/>
+        </section>
+        <section className="card" data-view-pane="trace"><h2>Trace · raw observed frames</h2>
+          <div className="table-wrap"><table><thead><tr><th>Sequence</th><th>Time</th><th>ID</th><th>Payload</th><th>Included DBC outcome</th></tr></thead>
+            <tbody>{rows.map(row => <tr key={row.sequence} className={selectedRow?.sequence === row.sequence ? "selected-row" : ""} onClick={() => setSelectedTrace(row.sequence)}>
+              <td><button className="trace-select" aria-label={`Inspect raw frame ${row.sequence}`} onClick={() => setSelectedTrace(row.sequence)}>#{row.sequence}</button></td><td>{time(row.atNanos)}</td><td><code>{row.identifier}</code></td><td><code>{row.hasPayload ? payload(row.payload) : "—"}</code></td><td>{decodeText(row.definitionDecode)}</td>
+            </tr>)}</tbody></table></div>
+          {hasMore && <button className="load-more" onClick={loadMotor}>Load next virtual trace page</button>}
+        </section>
+      </>}
+    </>}
     {mode === "recording" && <><p className="subtitle">Private v1, virtual historical evidence, read-only. This development hook opens one fixed pre-created fixture; it has no file picker, replay, decoder, or physical-bus action.</p><section className="toolbar"><button onClick={openFixture} disabled={recordingLoading}>{recordingLoading ? "Opening fixture…" : "Open development recording fixture"}</button></section>{recordingError && <p className="error">Recording inspector: {recordingError}</p>}{!recording && !recordingError && <p className="subtitle">Prepare the fixed fixture with the documented recording-v1 CLI demo, then open it here.</p>}{recording && <><section className="grid"><article className="card"><h2>Artifact status</h2>{recording.page.disposition.kind === "finalized" ? <><strong>Finalized private snapshot</strong><p>Final sequence #{recording.page.disposition.finalSequence} · {recording.page.disposition.factCount} facts</p><p className="signal-source">Writer finalization/integrity status only; not a physical-capture completeness claim.</p></> : <><strong className="warning">Unclean verified prefix</strong><p>Verified through {recording.page.disposition.verifiedThrough ? `#${recording.page.disposition.verifiedThrough}` : "no facts"} · {recording.page.disposition.factCount} facts</p><p className="warning">No missing-tail facts or synthetic gap are inferred.</p></>}</article><article className="card"><h2>Recording identity</h2><strong>#{recording.page.recordingId}</strong><p>Virtual logical capture · private v1 · read-only</p><p>{recordingFacts.length} loaded historical facts · {healthCount} health rows on loaded pages</p></article><article className="card"><h2>Non-claims</h2><p>No replay, simulation re-run, DBC/ARXML decode, file write/repair, hardware capture, or transmission.</p></article></section><section className="card"><h2>Historical fact table</h2><p className="subtitle">Facts remain in persisted journal order. Health rows are ordinary evidence, not a hidden status channel.</p><div className="table-wrap"><table><thead><tr><th>Sequence</th><th>Virtual time</th><th>Typed fact</th><th>Evidence</th><th>Frame</th></tr></thead><tbody>{recordingFacts.map((fact) => <tr key={fact.sequence} className={selectedRecordingFact?.sequence === fact.sequence ? "selected-row" : fact.health ? "health-row" : ""} onClick={() => setSelectedFact(fact.sequence)}><td>#{fact.sequence}</td><td>{time(fact.atNanos)}</td><td>{fact.factType}</td><td>{fact.detail}</td><td>{fact.frame ? <code>{fact.frame.identifier} · {fact.frame.form} · {fact.frame.hasPayload ? payload(fact.frame.payload) : "payloadless"}</code> : "—"}</td></tr>)}</tbody></table></div>{recording.page.hasMore && <button className="load-more" onClick={loadRecording} disabled={recordingLoading}>{recordingLoading ? "Loading historical page…" : "Load next historical page"}</button>}</section>{selectedRecordingFact && <section className="card inspector"><h2>Selected historical fact #{selectedRecordingFact.sequence}</h2><dl><div><dt>Type</dt><dd>{selectedRecordingFact.factType}</dd></div><div><dt>Virtual timestamp</dt><dd>{time(selectedRecordingFact.atNanos)}</dd></div><div><dt>Typed evidence</dt><dd>{selectedRecordingFact.detail}</dd></div>{selectedRecordingFact.frame && <><div><dt>CAN identity</dt><dd><code>{selectedRecordingFact.frame.identifier}</code> · {selectedRecordingFact.frame.identifierFormat}</dd></div><div><dt>Raw payload</dt><dd><code>{selectedRecordingFact.frame.hasPayload ? payload(selectedRecordingFact.frame.payload) : "payloadless frame"}</code></dd></div></>}</dl></section>}</>}</>}
     </section>
     <section data-workspace="operate" hidden={workspace !== "operate"}>
-      {physicalToolsVisited && <><PhysicalMotorBench/><LiveEsp32Gateway/><LiveH2Gateway/></>}
+      {browserPreview ? <p className="subtitle">Hardware operation is unavailable in browser preview. Use the native desktop app for explicit connection and guarded controls.</p> : physicalToolsVisited && <><PhysicalMotorBench/><LiveEsp32Gateway/><LiveH2Gateway/></>}
     </section>
   </WorkbenchShell>;
 }

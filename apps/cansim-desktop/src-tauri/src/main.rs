@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod browser_preview;
 mod device_inventory;
 
 use std::path::PathBuf;
@@ -104,6 +105,7 @@ struct DesktopTraceRow {
     payload: Vec<u8>,
     has_payload: bool,
     fixture_decoded: String,
+    fixture_position_ticks: Option<u16>,
     definition_decode: DesktopDefinitionDecode,
     capture_point: String,
     provenance: String,
@@ -120,7 +122,11 @@ struct DesktopSignalCatalogEntry {
 }
 
 #[derive(Debug, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 enum DesktopDefinitionDecode {
     NoMatchingMessage,
     StructuralRejection {
@@ -856,6 +862,10 @@ fn desktop_trace_row(observation: &MotorDbcTraceObservation) -> DesktopTraceRow 
         has_payload: frame.payload().is_some(),
         payload,
         fixture_decoded,
+        fixture_position_ticks: match source.decode() {
+            MotorV1TraceDecode::Status(status) => Some(status.position_ticks()),
+            _ => None,
+        },
         definition_decode: desktop_definition_decode(observation),
         capture_point: format!("{:?}", source.raw().capture_point()),
         provenance: format!("{:?}", source.raw().provenance()),
@@ -1430,6 +1440,23 @@ fn desktop_live_h2_gateway_fact(
 }
 
 fn main() {
+    if std::env::args()
+        .skip(1)
+        .any(|argument| argument == "--export-browser-preview")
+    {
+        if std::env::args().len() != 2 {
+            eprintln!("--export-browser-preview accepts no additional arguments");
+            std::process::exit(1);
+        }
+        match browser_preview::export() {
+            Ok(path) => println!("Read-only browser preview snapshots: {}", path.display()),
+            Err(error) => {
+                eprintln!("Preview export failed: {error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
     tauri::Builder::default()
         .manage(DesktopState {
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
