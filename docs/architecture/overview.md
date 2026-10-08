@@ -100,6 +100,13 @@ A [five-second ESP run](../../hil/fixtures/passive-stream-2026-10-03.md) proved
 finite receive/store/reopen with 54 CAN frames and preserved startup faults;
 it does not establish source completeness or high-rate performance.
 
+A [2026-10-08 repeat capture](../../hil/fixtures/esp-stream-2026-10-08.md)
+saved/reopened 58 Classic frames and one capability report without control.
+A small committed original-byte prefix supports offline acceptance of raw
+provenance, clocks, unchanged motor samples and damaged-copy recovery; the
+extracted prefix has no finalization manifest and cannot expose latest status.
+This is recording-derived test input, not replay onto the physical bus.
+
 Both physical recording analyses now expose a shared bounded diagnostic read
 model: full-artifact frame/TX/capability counts, typed concerns with raw-event
 references, total/omitted concerns, source-retention knowledge and explicit

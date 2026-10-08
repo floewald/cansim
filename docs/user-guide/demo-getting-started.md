@@ -46,8 +46,8 @@ Use the header's **View** menu to show/hide signal charts and raw traces
 Visibility changes do not stop capture or sessions. H2 authority, command audit
 and separate diagnostic concerns remain visible. Live node monitoring is
 not implemented yet.
-Hardware and Bench are placeholders, not
-working configuration editors. Switching workspaces keeps visited ESP tools
+Hardware offers manual read-only candidate discovery/inspection; Bench remains
+a placeholder. Neither is a working configuration editor. Switching workspaces keeps visited ESP tools
 open; use their explicit Disconnect/Disarm lifecycle controls. Before reloading
 the development UI, Disarm and Disconnect any physical session.
 
@@ -198,6 +198,11 @@ The desktop also lists these in **Hardware → Refresh devices**. The radio
 buttons inspect metadata only; they do not change the demo's selected port.
 Copy the verified gateway endpoint into the explicit-port Operate panel below.
 Neither a USB-UART product name nor a shared serial number proves the board role.
+
+The [2026-10-08 capture](../../hil/fixtures/esp-stream-2026-10-08.md) includes
+a small byte-exact real ESP prefix for offline tests. Port suffixes and USB
+descriptor serial numbers are separate: both boards reported descriptor `0001`
+even though their verified ports were `usbserial-0001` and `usbserial-6`.
 
 If a gateway firmware update is needed, select the verified **gateway** role
 in the ignored local board configuration first, then run from the repository
