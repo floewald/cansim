@@ -1,4 +1,4 @@
-export interface ChartSample { timeMs: number; value: number; rawSequence: string; segment: string; }
+export interface ChartSample { timeMs: number; value: number; rawSequence: string; segment: string; evidenceLabel?: string; }
 export interface ChartSeries {
   id: string; label: string; unit: string; colour: string; minimum: number; maximum: number;
   interpolation: "step" | "linear"; samples: ChartSample[]; defaultVisible?: boolean;

@@ -6,8 +6,9 @@
 direction. For current implemented status and the next software/decision/HIL
 queue, use the [backlog triage](../backlog.md#next-slice-triage--2026-10-09).
 The original "Next bounded slices" and resume note below are historical;
-the shell and low-rate virtual engineering chart now exist. Next scope the
-shared chart's H1/H2 live receive integration, not another W2 design round.
+the shell and low-rate virtual engineering chart now exist. The shared chart's
+H1/H2 receive integration is software-tested; next scope accepted chart controls
+and separately perform native ESP acceptance, not another W2 design round.
 
 This is a **proposed delivery roadmap**, not a new architecture decision or a
 promise to reproduce CANoe. The [backlog](../backlog.md) remains the task index;

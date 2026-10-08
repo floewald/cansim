@@ -38,6 +38,8 @@ const load = file => {
       if (name === "./desktopBridge") return bridge;
       if (name === "./chartModel") return chartModel;
       if (name === "./EngineeringChart") return chart;
+      if (name === "./physicalChartModel") return physicalModel;
+      if (name === "./PhysicalMotorChart") return physicalChart;
       if (name === "./WorkbenchShell") return shell;
       if (name === "./HardwareWorkspace") return hardware;
       if (name.endsWith(".css")) return {};
@@ -52,6 +54,8 @@ const shell = load("WorkbenchShell.tsx");
 const bridge = load("desktopBridge.ts");
 const chartModel = load("chartModel.ts");
 const chart = load("EngineeringChart.tsx");
+const physicalModel = load("physicalChartModel.ts");
+const physicalChart = load("PhysicalMotorChart.tsx");
 const hardware = load("HardwareWorkspace.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
@@ -227,7 +231,7 @@ function inspect(node) {
       const content = node.getText(syntax);
       assert.ok(!/Guarded command audit|Command lifecycle|Retained diagnostic concerns|Authority state/.test(content),
         "authority/audit/diagnostics cannot be hidden by an observation toggle");
-      assert.match(content, pane === "chart" ? /<svg|<EngineeringChart/ : /<table/);
+      assert.match(content, pane === "chart" ? /<svg|<EngineeringChart|<PhysicalMotorChart/ : /<table/);
       assert.ok(pane === "chart" || pane === "trace");
       markers.push(pane);
     }

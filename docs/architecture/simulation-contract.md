@@ -48,6 +48,10 @@ proof.
 ## Rules
 
 - Domain tests must not rely on wall-clock delays for simulation behavior.
+- Rust remains the rest-bus engine implementation: one deterministic scheduler
+  and application boundary own timing and evidence. C-authored behavior may be
+  evaluated later against a concrete use case; no C ABI, plugin loader or
+  second runtime is selected by this direction.
 - A recording from a deterministic fixture must reproduce the same frame order,
   timestamps, and decoded values.
 - Simulators begin declarative. Python or another script extension is for

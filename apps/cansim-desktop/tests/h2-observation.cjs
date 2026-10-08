@@ -8,6 +8,18 @@ const assert = require("node:assert/strict");
 const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
+const load = (file, requireFn = require) => {
+  const result = {};
+  const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../src", file), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  vm.runInNewContext(code, { exports: result, require: requireFn }); return result;
+};
+const chartModel = load("chartModel.ts");
+const physicalModel = load("physicalChartModel.ts");
+const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? chartModel : require(name));
+const { PhysicalMotorChart } = load("PhysicalMotorChart.tsx", name => name === "./physicalChartModel" ? physicalModel
+  : name === "./EngineeringChart" ? chart : require(name));
 
 const source = fs.readFileSync(path.join(__dirname, "../src/main.tsx"), "utf8");
 const start = source.indexOf("function h2StateLabel(");
@@ -18,6 +30,7 @@ const compiled = ts.transpileModule(source.slice(start, end), {
 }).outputText;
 
 const report = {
+  sourceLabel: "Fake H2 presentation test — not hardware",
   adapter: "1", channel: "0", audit: [], historyExhausted: false,
   controlState: { kind: "armed", expiresAtUs: "99" },
   facts: [{ appendSequence: "1", kind: "Gateway capabilities", detail: "capability", frame: null }],
@@ -31,7 +44,7 @@ const report = {
 
 // Hook order mirrors this one fixed component. Setters update the next render;
 // effect callbacks and interval wake-ups are advanced explicitly by the test.
-const values = ["/dev/test", "1", "0", "725", report, null, true, false];
+const values = ["/dev/test", "1", "0", "725", report, null, true, false, null];
 let cursor = 0;
 let effects = [];
 let poll;
@@ -40,6 +53,7 @@ let nextReport = report;
 const calls = [];
 const context = {
   React,
+  PhysicalMotorChart,
   useState: () => {
     const index = cursor++;
     return [values[index], value => { values[index] = value; }];
@@ -107,16 +121,32 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   const statusObservation = { ...observation, frame: { ...rawFrame, identifier: "0x101" } };
   nextReport = { ...report, facts: [...report.facts, statusObservation] };
   poll(); await flush(); tree = render();
-  assert.match(renderToStaticMarkup(tree), /actual 10 \/ target 725/);
+  assert.match(renderToStaticMarkup(tree), /Observed fixture position, 10 ticks/);
   const later = { ...report.samples[0], rawSequence: "3", deviceTimeUs: "40", actualPositionTicks: 30 };
   nextReport = { ...nextReport, samples: [...report.samples, later],
     facts: [...nextReport.facts, { ...statusObservation, appendSequence: "3", deviceTimeUs: "40" }],
     diagnostic: { ...report.diagnostic, currentStatus: { ...report.diagnostic.currentStatus, rawHistorySequence: "3", actualPositionTicks: 30 } } };
   poll(); await flush(); tree = render(); html = renderToStaticMarkup(tree);
   assert.match(html, /30 \/ 725 ticks/);
-  assert.match(html, /Physical #3 · 40 µs · actual 30 \/ target 725/);
+  assert.match(html, /raw frame 3, Device time 40 µs/);
   assert.match(html, /aria-label="Retained CAN frame count">2<\/output>/);
   assert.ok(calls.every(command => command === "poll_live_h2_gateway"), "tracking does not Arm or send targets");
+
+  // Exercise the callback boundary through the actual H2 evidence component;
+  // shared chart tests separately exercise pointer/keyboard marker events.
+  const evidence = all(tree).find(node => node.type.name === "H2Evidence");
+  const physicalChart = all(evidence.type(evidence.props)).find(node => node.type === PhysicalMotorChart);
+  physicalChart.props.onSelect("2");
+  tree = render();
+  let rawRow = all(tree).find(node => node.props?.["data-raw-row"] === "2");
+  assert.equal(rawRow.props.className, "selected-row", "marker selects its raw row");
+  rawRow = all(tree).find(node => node.props?.["data-raw-row"] === "3");
+  let prevented = false;
+  rawRow.props.onKeyDown({ key: "Enter", preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(values[8], "3", "raw keyboard selection selects the shared chart cursor");
+  assert.match(renderToStaticMarkup(render()), /data-raw-sequence="3"[^>]*r="5"/);
+  assert.ok(calls.every(command => command === "poll_live_h2_gateway"), "selection cannot dispatch physical actions");
 
   nextReport = { ...nextReport, facts: [...nextReport.facts,
     { ...observation, appendSequence: "4", kind: "Controller terminal result", frame: null },
@@ -179,6 +209,7 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   await flush();
   tree = render();
   assert.equal(values[7], false, "successful deliberate fresh connection clears interruption");
+  assert.equal(values[8], null, "new connection cannot retain the old raw cursor");
   assert.equal(button(tree, "Apply target").props.disabled, false);
   assert.equal(target(tree).props.disabled, false);
   assert.match(renderToStaticMarkup(tree), /Latest retained observation in an uninterrupted segment/);

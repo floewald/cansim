@@ -36,7 +36,7 @@ an operator-entered port for the separately flashed H2 profile, request its
 capabilities, and issue only an explicit Arm → one validated motor target →
 Disarm lifecycle through the application-owned session. Its diagnostic view
 separates controller outcomes, continuity-valid current status, retained
-historical status, and a loss-segmented sample-order chart. Observation errors
+historical status, and a continuity-segmented device-time chart. Observation errors
 latch the UI's new-command controls until a deliberate fresh connection;
 Disarm is not treated as confirmed merely because the link failed.
 The H2 receive-evidence presentation distinguishes a serial-open connection
@@ -239,11 +239,23 @@ or a second browser simulation. Typed fixture-decoded position stays distinct
 from imported DBC command samples. Each marker links to a raw sequence;
 step/linear display connectors break at explicit segment changes, backwards
 time or invalid samples. This first integration is the low-rate completed
-virtual Analysis view; H1/H2 live-chart migration, persisted signal settings,
+virtual Analysis view; persisted signal settings,
 native detached windows and representative-load rendering remain open. The
 generated JSON is an ignored local visual aid, not a public interchange format
 or network automation API. See the
 [preview/chart plan](../plans/browser-engineering-chart.md).
+
+H1/H2 receive views now use that same chart through a presentation-only
+physical-sample adapter. Contiguous continuity segments are plotted separately
+in append order; each uses milliseconds relative to its first valid device
+timestamp, computed by integer subtraction before display conversion. Original
+microseconds/raw references remain on markers. Reused segment IDs and backwards
+clocks are not stitched, and time between segments is explicitly unknown.
+Actual/target lanes describe fixture-decoded retained observations, not measured
+shaft feedback, DBC/ARXML decoding or live freshness. Marker/raw-row selection
+changes only a local cursor; polling, command authority and preview refusal
+remain unchanged. Native ESP acceptance and high-rate rendering are still open.
+See the [live receive-chart plan](../plans/live-receive-engineering-chart.md).
 
 ## Automation API versus hardware adapter
 
