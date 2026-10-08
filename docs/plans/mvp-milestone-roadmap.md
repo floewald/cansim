@@ -2,6 +2,13 @@
 
 ## Status and purpose — 2026-10-03
 
+**2026-10-09 ordering update:** milestone outcomes below remain the broader
+direction. For current implemented status and the next software/decision/HIL
+queue, use the [backlog triage](../backlog.md#next-slice-triage--2026-10-09).
+The original "Next bounded slices" and resume note below are historical;
+the shell and low-rate virtual engineering chart now exist. Next scope the
+shared chart's H1/H2 live receive integration, not another W2 design round.
+
 This is a **proposed delivery roadmap**, not a new architecture decision or a
 promise to reproduce CANoe. The [backlog](../backlog.md) remains the task index;
 this document groups its items into user-visible milestones and identifies the
@@ -84,7 +91,7 @@ describe bounded outcomes; the whole milestone is never one implementation slice
 | R2 — useful recorded run | M2, H2d, F3, T2.2/T2.3 | Start/stop a selected supported capture, see recorder health, save/reopen it, and correlate raw facts and supported signal plots; injected writer failure exposes an honest gap or verified prefix. | Virtual path first; repeat live recording/reopen on the ESP bench before claiming physical capture. |
 | R3 — configurable virtual CAN and rest bus | F4, W4 → W5, M1/M4/M6 | Small versioned project with named messages/signals, validated one-off/cyclic virtual sends, periodic/receive-triggered nodes, and deterministic silence/fault tests. | No for virtual functionality. Real ECU rest-bus use needs R4 and its own HIL run. |
 | R4 — reusable physical CAN interface | A1 → A2, H2a, L4 | Capability-aware interface configuration/binding plus separately approved generic CAN TX policy; a second adapter is demonstrated against shared CAN contract tests without changing UI/domain meanings. | ESP acceptance first; second-adapter receive proof needs that exact device/OS/driver. Generic physical TX needs an explicit isolated-bench run. |
-| R5 — reusable panels and automation | L3a/L3b/L3c, M5, F5 | A declarative panel and bounded diagnostic API use the same application services; later Python runs a small deterministic scenario without duplicating engine behavior. | Virtual first; any physical action retains its own explicit authorization and audit. |
+| R5 — reusable panels and automation | L3a/L3b/L3c/L3j, M5, F5 | A declarative panel and bounded diagnostic API use the same application services; evaluate a scripting extension only against complex behavior not clearly covered by rules. Python remains a candidate, not a requirement for panels or common rest-bus behavior. | Virtual first; any physical action retains its own explicit authorization and audit. |
 | R6 — one new protocol/profile at a time | L1/L2/L5–L8 | Selected profile has typed semantics, simulation/contract tests, clear unsupported cases, useful UI projection and a separate physical acceptance run. | Suitable hardware per profile; current ESP bench proves only Classic CAN. |
 
 Dependencies are not a demand to finish every row before doing anything useful.

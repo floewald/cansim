@@ -15,6 +15,51 @@ points, use the [MVP milestone roadmap](plans/mvp-milestone-roadmap.md). Its R0�
 labels group these existing items; they are not a second implementation backlog
 or newly accepted architecture decisions.
 
+## Next-slice triage — 2026-10-09
+
+This orders existing items, not a second backlog. "Ready" means ready to write
+a small implementation plan, with harness checks/review still required. This
+planning work opens no ports, flashes no boards and grants no transmission.
+
+### Software-first queue
+
+| Order / anchor | Outcome | Acceptance / boundary |
+| --- | --- | --- |
+| 1 — W3a | Migrate existing H1/H2 receive views to the shared engineering chart. | Fake receive updates move markers/values; unchanged samples remain visible; explicit loss, scope changes and time resets break connectors; selection links retained raw facts. Empty data is not zero. Preserve physical source labels and authority controls. No new TX, recorder or ARXML claim; native ESP rendering still needs W3b/H2c. |
+| 2 — W3a | Implement accepted chart interaction controls; optional overlay is a separate checkpoint. | Pan/zoom/fit/reset/help, click-versus-drag and keyboard alternatives; transforms preserve source values/raw links. Keep minimum stacked heights/scrolling and independent overlay axes. See the [accepted direction](plans/browser-engineering-chart.md#accepted-follow-up-direction). Docking is separate. |
+| 3 — W3 | Plan and implement a bounded latest-message monitor alongside ordered trace/graphics. | Latest payload, observed count and clock-labelled receive age per scoped CAN identity. Define retention and count/freshness invalidation before coding. No inferred ECU identity, whole-history count or automatic hardware action. Virtual/fake traffic first. |
+
+Select one row at a time, starting with row 1. D3/T4 workload measurements
+follow the selected rendering path; low-rate tests cannot prove high-rate or
+two-day capture. The third row still needs its small semantic plan.
+
+### Decision-gated work already in the backlog
+
+| Anchor | Useful next planning work | Needed before implementation / physical proof |
+| --- | --- | --- |
+| M2/H2d | Native recording start/stop, health and offline reopen. | Finite first capture profile, storage/admission bounds, stop/drain/failure semantics and supported evidence export. Long-duration capture is separate; physical recording needs an ESP run. |
+| F4/M4, W4/W5 | Minimal saved virtual project and one periodic/receive-triggered rest-bus example. | Schema/import references, runtime start/pause/step/stop, supported rules, deterministic ordering and validation. Physical rest-bus TX stays outside this virtual slice. |
+| L3a/L3i | One reusable panel: target input/action, observed position and status. | Versioned widget/binding format, command versus observed feedback, validation and virtual preview. Renderer before drag-and-drop editor. Python/another scripting extension and a DSL remain undecided. |
+| H3a/L3c/L3j | Small read-only diagnostic export; curated authoring docs/examples. | Bounded schema and private/unavailable-data handling; API/MCP access policy before external transport. Panel authoring docs need neither Python nor embedded chat. Generated content grants no authority. |
+| A1/A2/H2a/L4 | Generic CAN sender and one second-adapter acceptance profile. | Intent, capabilities, rate/queue limits, cancellation, authority/audit and controller-versus-ECU evidence. Vector needs exact device/SDK/licence/OS discovery; no macOS support assumption. Generic physical TX requires separate HIL. |
+| D8/L10 | Original-ESP32 debugger experiment: matching symbols and ESP-Prog-2/OpenOCD/GDB candidate. | Purchased probe/firmware, wiring, tools, debug eligibility, watchdog/halt effects. Standalone debugging first; Cansim read-only backend before breakpoint controls. Product integration remains after usable CAN workbench/initial LIN. |
+| D5/L5 | Minimal virtual LIN profile after CAN workbench acceptance. | Master/schedule, response/checksum and LDF scope. Physical proof requires a LIN interface, not the current CAN transceiver. |
+| H2b/L8 | Actuator and later sensor preflight. | Servo supply/connector/GPIO/independent power-off; identify any current/voltage/position sensor and its evidence schema. Simulated position is not shaft feedback. |
+
+### Hardware checkpoints, not software blockers
+
+- W3b/H2c: native ESP receive/chart walkthrough, then the separate guarded
+  target/status/Disarm lifecycle. Reconfirm roles/profile, avoid concurrent
+  serial readers, save bounded evidence and regress unexpected behaviour.
+- M2/H2d/H3: selected physical recording/recovery acceptance; software tests
+  prepare it but do not prove physical completeness.
+- H2b and later L10: independent servo/debugger preflight and movement/debug
+  evidence. Supply availability and a probe purchase do not block row 1.
+
+Use the [bench inventory](../hil/docs/hardware-inventory.md) for availability
+and uncertainty. Broader protocols, full debugger controls, drag-and-drop,
+AI chat/RAG infrastructure and custom hardware are outside row 1.
+
 ## Discovery — do now
 
 | ID | Outcome | Done when |
@@ -125,7 +170,7 @@ use are stable enough to reveal a concrete need.
 | L3f | Optional CAN arbitration/load/timing model with documented assumptions and a concrete latency/load use case. | M6, D3 |
 | L3g | Optional actuator-plant fidelity profile (for example, brushed-DC commutation/ripple when motor type and a concrete control/learning use case justify it). | Stable `motor-v1`, parameter/reference data, and a selected sampling/filtering model |
 | L3h | Optional offline ML analysis/plant-identification lane: anomaly detection, trace clustering, or parameter fitting over immutable recordings, with outputs linked to recording ranges, model/version/configuration, and evaluation evidence; no direct physical control. PyTorch is a possible implementation, not a dependency. | M2, D6, explicit data/privacy/evaluation criteria |
-| L3j | AI-assisted panel/scenario authoring context: versioned schema/API documentation, small examples, signal/action catalogues and validation diagnostics usable by external clients such as Claude or OpenAI. Manual editing, drag-and-drop and generated artifacts should target the same validated definitions. Begin with curated Markdown/examples; add retrieval only when the corpus warrants it. Require offline validation and deterministic virtual preview before physical use; generated content grants no authority. Embedded chat and a provider-specific runtime are not prerequisites. | L3a, L3b, L3c, L3i; selected authoring format/API |
+| L3j | AI-assisted panel/scenario authoring context: versioned schema/API documentation, small examples, signal/action catalogues and validation diagnostics usable by external clients such as Claude or OpenAI. Manual editing, drag-and-drop and generated artifacts should target the same validated definitions. Begin with curated Markdown/examples; add retrieval only when the corpus warrants it. Require offline validation and deterministic virtual preview before physical use; generated content grants no authority. Embedded chat and a provider-specific runtime are not prerequisites. | L3a, L3i; selected authoring format/API. External tool access is L3c; scripted examples additionally need L3b. |
 | L4 | SocketCAN and professional adapters, including a Vector XL adapter spike: select exact hardware/SDK/OS support, then reuse the application discovery port for SDK inventory; capability/channel discovery and receive-only capture/recording first, separately approved armed TX later. Keep vendor drivers at the adapter edge. No macOS support promise. | F5, H2, A2a, exact device/driver/licence/OS discovery |
 | L5 | **After a usable CAN workbench and initial UI acceptance:** first a small separately planned virtual LIN contract/model and deterministic tests. Keep LIN identity, scheduling and response/checksum rules separate from CAN; select the minimal support profile before coding. LDF import and physical LIN interface/HIL validation are later slices, not claims of the virtual checkpoint. | Usable CAN workflow, UI direction accepted, D5, F0, a selected LIN support profile |
 | L6 | Automotive Ethernet as its own typed transport, followed only by justified higher-layer profiles such as DoIP or SOME/IP. | A concrete workflow and Ethernet-capable interface |
