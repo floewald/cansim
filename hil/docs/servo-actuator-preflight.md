@@ -70,6 +70,24 @@ servo. The ESP32 already provides the planned control signal.
    the external supply droops, or anything heats unexpectedly. Record the
    observation rather than retrying automatically.
 
+## Debugging with an actuator attached
+
+**Warning: a halted CPU is not a safe actuator stop.** PWM peripherals can
+continue producing the last configured output while software is stopped at a
+breakpoint. A servo may keep holding/driving against a load or mechanical stop;
+other motor drivers may also retain an active output. This can cause unintended
+motion, stall current, overheating and damage. Losing CAN status or disarming
+the gateway does not establish that the actuator output ceased.
+
+For initial debugger bring-up, disconnect actuator power and use the virtual
+plant or passive signal observation. An actuator-powered debugging experiment
+needs its own verified output/power-off procedure and a readily accessible
+independent means of removing actuator power; software timeouts on the halted
+ECU cannot provide that protection. Current limiting is an additional measure,
+not proof that a motor cannot overheat. Record deliberate halt/resume/reset
+intervals as altered test conditions, and repeat normal timing/watchdog checks
+without the debugger.
+
 ## Software sequence and evidence
 
 1. Unit-test the pure target-to-pulse mapping, including endpoints and clamps.
