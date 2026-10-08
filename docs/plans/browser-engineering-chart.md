@@ -47,7 +47,7 @@ Use Playwright CLI for visual checks. Screenshots in ignored `output/playwright/
 - [x] Shared chart and linked virtual trace integration.
 - [x] Focused evidence/review, visual screenshots and documentation.
 - [x] Local delivery gates passed; commit/push on the named feature branch.
-- [ ] User UI feedback before LIN or docking expansion.
+- [x] User accepts the stacked-chart direction and proposed interaction convention.
 
 ## Delivery evidence · 2026-10-08
 
@@ -70,5 +70,25 @@ that displayed `undefined` for the decoded command name. A red-first Rust JSON
 regression reproduces it; the repaired camelCase field now displays
 `MotorCommand`. See the harness lesson on serialized DTO contracts.
 
-Next: user evaluates the chart direction, then separately scope live H1/H2
-chart migration and dockable layout. LIN remains deferred until UI acceptance.
+Next: separately scope live H1/H2 chart migration and dockable layout. Initial
+UI acceptance is recorded; LIN still follows a usable CAN workbench, not merely
+acceptance of a screenshot.
+
+## Accepted follow-up direction
+
+Stacked is the default, with minimum lane heights and vertical scrolling rather
+than squeezing many signals. An optional overlay shares the time axis while
+each signal retains its own vertical range/offset. Show the selected signal's
+axis, colour and unit explicitly. View transforms never change source values.
+
+The agreed initial mouse convention is: marker click selects raw evidence;
+background drag pans shared time; wheel over the plot zooms time around the
+pointer; axis drag pans that signal's value range; wheel over a vertical axis
+zooms only that signal; double-click fits that axis. Provide visible Fit time,
+Fit values, Reset view and interaction help. Resolve click/drag thresholds,
+trackpad gestures and keyboard equivalents in the implementation slice.
+
+These are accepted follow-up requirements, not implemented interactions. Keep
+live receive integration, overlay/navigation, docking and representative-load
+work separately verifiable. Debugger/call-stack/breakpoint integration remains
+later than the CAN workbench and initial LIN slice (backlog L10).
