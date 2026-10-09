@@ -133,7 +133,9 @@ while ticks/heartbeat continue. Normal profiles inject nothing; compile checks
 bind actual fault behavior to the selected build profile and forbid H2/servo
 combinations. This is a bench fixture, not a generic domain fault engine or
 automatic live-freshness diagnosis. See the [fault-bench checkpoint](../plans/hil-fault-bench.md)
-for software evidence, pending hardware acceptance and the recording return point.
+for software evidence, selected two-scenario HIL acceptance and the recording
+return point. Startup concerns remain separately open; fault-profile acceptance
+does not establish native UI control recovery or a generic fault engine.
 
 A pure Classic-CAN receive-intent model separately compares desired adapter,
 channel and nonzero nominal bitrate against observed capability evidence.

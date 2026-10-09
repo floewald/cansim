@@ -9,7 +9,9 @@ capability, zero concerns and no retry. See the
 [startup diagnostic handoff](gateway-startup-diagnostics.md).
 
 This checkpoint adds **two named opt-in fault scenarios**, not coverage of all
-possible faults. After their software and separate HIL acceptance, return to
+possible faults. Their software and selected HIL acceptance passed on
+2026-10-09; see the [run evidence](../../hil/fixtures/fault-bench-2026-10-09.md).
+Both boards are restored to normal firmware. Return to
 **R2/M2/H2d recording control/health and recorded analysis**, then R2L/M2a
 long-running recording. UI layout, generic TX, LIN and servo motion are not
 part of this interruption. H3b missing-first-reply cause/raw ingress and H2
@@ -46,11 +48,11 @@ window is an incomplete experiment, not a pass.
 
 | Claim | Smallest evidence / near miss | Still unproven |
 | --- | --- | --- |
-| Policy is deterministic and default-off. | Portable C test compares repeated decisions; disabled image leaves bytes/intents unchanged. | Firmware scheduling on real ESPs. |
-| Exactly one intended gateway observation is damaged. | Portable codec test rejects modified envelope as framing; capability/health packets unchanged, valid successor decodes, no injection before capability. | USB delivery and host visible concern in HIL. |
-| Only bounded ECU status publication is suppressed. | Existing motor core plus policy through 1300 fixed ticks; exact boundary checks, counters/plant/heartbeat continue, recovery publishes one intent per scheduled tick. | Real CAN silence/recovery; wall-clock freshness. |
-| Fault images cannot silently enable TX/servo or masquerade as normal images. | Configuration compile checks, helper contract tests, both successful SDK builds and profile-specific manifests. | Flashed image identity and actual hardware behavior until separately recorded. |
-| HIL artifact contains both expected effects. | Read-only capture/reopen; save source revision, image/config hashes, actual raw references, counts/timing and any unexpected faults. | All possible faults, load, FD and other adapters. |
+| Policy is deterministic and default-off. | Portable C repeated-decision tests; disabled images leave bytes/intents unchanged; restored normal HIL baseline. | Scheduling guarantees under arbitrary real load. |
+| Exactly one intended gateway observation is damaged. | Portable codec near misses plus HIL framing concern, exact one-position loss and successor recovery. | Arbitrary USB delivery failures or the historical startup cause. |
+| Only bounded ECU status publication is suppressed. | Portable 1300-tick core comparison plus HIL counter delta 21, continuing heartbeat and recovery without a gateway sequence gap. | Other durations, electrical capture completeness and live freshness. |
+| Fault images cannot silently enable TX/servo or masquerade as normal images. | Configuration compile checks, helper tests, both SDK builds, source-bound manifests and verified flashed image hashes. | Runtime build identity embedded in the recording; physical actuator safety outside the confirmed bench. |
+| HIL artifact contains both expected effects. | Real gateway damage/gap/recovery and ECU pause/heartbeat/recovery recordings, offline reopen, original-byte regression and restored passive baseline. See the run evidence. | All possible faults, startup root cause, load, FD and other adapters. |
 
 ## Checklist and interruption handoff
 
@@ -61,16 +63,17 @@ window is an incomplete experiment, not a pass.
 - [x] Focused host tests, configuration/helper/static checks and review.
 - [x] Commit checkpoint before SDK build (clean-source guard).
 - [x] SDK compile each role; record output identities, no flashing by inference.
-- [ ] Confirm current bench roles and actuator power disconnected.
-- [ ] Flash and run separate gateway/ECU experiments with baseline/recovery.
-- [ ] Retain HIL evidence and return both boards to normal profiles.
-- [ ] Return to R2 recording plan; do not call pending hardware steps done.
+- [x] Confirm current bench roles and actuator power disconnected.
+- [x] Flash and run separate gateway/ECU experiments with baseline/recovery.
+- [x] Retain HIL evidence and return both boards to normal profiles.
+- [x] Record the return to R2; R2 implementation itself remains open.
 
 Branch: `codex/hil-fault-bench`. Host checks and the final `cargo xtask check`
-gate passed. Next action: operator confirmation of both roles/ports and
-disconnected actuator power; then rebuild at the current source revision and
-follow the isolated procedure. Do not rerun the completed software slice.
-No physical faults have been injected by this plan.
+gate passed before hardware testing. Next action: integrate the accumulated
+branch into main only with user approval, then inspect the R2/M2/H2d plan for
+the smallest recording-control/health slice. Do not repeat these completed
+fault experiments by inference. Servo remains absent; actuator tests are not
+authorized by this checkpoint.
 
 ## Software evidence
 
@@ -91,13 +94,16 @@ regressions. Focused follow-up closed that finding.
 
 Physical steps and exact acceptance/non-claims are in the
 [fault bench procedure](../../hil/docs/fault-bench-verification.md).
-No flash/reset/fault injection has been performed; current role and actuator
-power confirmation are still needed. Once resumed, inspect this checklist,
-branch and local build manifests rather than regenerating the implementation.
+The subsequent [HIL run](../../hil/fixtures/fault-bench-2026-10-09.md) flashed
+both fault images separately and restored both normal images. Its final
+five-second baseline retained 60 CAN frames, one capability and zero concerns.
+Earlier startup-ordering and reconnect-framing concerns are preserved; raw
+rejected bytes and their causes remain unavailable. Once resumed, inspect
+this checklist, branch and manifests rather than regenerating implementation.
 
 ## SDK compilation checkpoint — 2026-10-09
 
-Both role-specific fault builds passed against source
+The initial role-specific fault builds passed against source
 `1079586518a695a8281198f77f30a4d81c8c3fc3` and pinned ESP-IDF
 `b774170ff46c393eeb5e495ea37936038d3f4f4f`. Gateway configuration has physical
 and fault profiles enabled, H2 TX disabled and UART logging disabled. ECU
@@ -113,7 +119,8 @@ build, then restored exactly to its original gateway configuration.
 Full app/bootloader/partition/config identities are retained in each ignored
 `build-fault-bench/cansim-h1-build-manifest.txt`. These are compile evidence,
 not flash or HIL evidence. This documentation checkpoint advances HEAD;
-the flash helper intentionally refuses older-revision manifests. Rebuild
-after selecting the correct local role at the current clean revision before
-flashing. The initial sandbox build was blocked by SDK process detection;
+the flash helper intentionally refuses older-revision manifests. The HIL run
+rebuilt all four normal/fault images at `cb677cb` before flashing. Future
+flashes require a rebuild at their current clean revision with the correct
+local role. The initial sandbox build was blocked by SDK process detection;
 the build-only retry outside the sandbox succeeded without serial access.

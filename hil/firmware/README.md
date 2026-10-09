@@ -51,6 +51,8 @@ An explicitly selected `fault-bench` profile now prepares one gateway serial
 framing defect and a finite motor-ECU status pause. It has separate build/flash
 commands and manifest identity, is off in normal images, and refuses H2
 commands or servo output. Software tests do not prove the physical experiments.
+The two selected experiments now have [HIL evidence](../fixtures/fault-bench-2026-10-09.md),
+with both normal images restored; startup causes and broader recovery remain open.
 Use the [fault-bench procedure](../docs/fault-bench-verification.md); restore
 normal profiles afterwards.
 

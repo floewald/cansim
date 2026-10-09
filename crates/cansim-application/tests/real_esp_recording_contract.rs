@@ -4,11 +4,77 @@
 use cansim_application::{PhysicalDiagnosticConcernKind, PhysicalStreamRecordingAnalysis};
 use cansim_core::{AdapterId, RecordingId};
 use cansim_physical::{
-    HostProtocolFaultKind, PhysicalChannelId, PhysicalGatewayEvent, PhysicalHistorySource,
+    HostDataLossReason, HostProtocolFaultKind, PhysicalChannelId, PhysicalDataLossQuantity,
+    PhysicalGatewayEvent, PhysicalHistorySource,
 };
 use std::path::PathBuf;
 
 struct CapturedPrefix(PathBuf);
+
+#[test]
+fn real_injected_gateway_fault_retains_framing_loss_and_segmented_recovery() {
+    // Original persisted bytes from the actual fault-bench run. This protects
+    // offline analysis and provenance; it does not reproduce USB delivery.
+    let directory = CapturedPrefix::from_fixture("fault-gateway-2026-10-09-prefix.hex", 8, false);
+    let analysis = PhysicalStreamRecordingAnalysis::open(&directory.0).unwrap();
+    assert_eq!(analysis.context().recording_id, RecordingId::new(31101));
+    assert_eq!(analysis.facts().len(), 8);
+    let diagnostics = analysis.diagnostics();
+    assert_eq!(diagnostics.counts.capability_reports, 1);
+    assert_eq!(diagnostics.counts.can_frames, 5);
+    assert_eq!(
+        diagnostics.counts.tx_accepted + diagnostics.counts.tx_terminal,
+        0
+    );
+    assert_eq!(diagnostics.total_concerns, 2);
+    assert_eq!(diagnostics.concerns[0].raw_fact.value(), 5);
+    assert_eq!(
+        diagnostics.concerns[0].kind,
+        PhysicalDiagnosticConcernKind::HostProtocolFault {
+            kind: HostProtocolFaultKind::PacketFramingInvalid,
+        }
+    );
+    assert_eq!(diagnostics.concerns[1].raw_fact.value(), 6);
+    assert_eq!(
+        diagnostics.concerns[1].kind,
+        PhysicalDiagnosticConcernKind::HostDataLoss {
+            quantity: PhysicalDataLossQuantity::Exact(1),
+            reason: HostDataLossReason::GatewaySequenceGap,
+        }
+    );
+    for (index, host_time) in [(4, 328_912), (5, 337_930)] {
+        let event = analysis.facts()[index].event();
+        assert!(
+            event.gateway_metadata().is_none(),
+            "host diagnosis is not a device report"
+        );
+        let host = event.host_metadata().unwrap();
+        assert!(host.last_known_scope().is_some());
+        assert_eq!(host.host_observed_at().value(), host_time);
+    }
+    let recovered = analysis.facts()[6].event().gateway_metadata().unwrap();
+    assert_eq!(recovered.stream_sequence().value(), 5);
+    assert_eq!(recovered.device_timestamp().time().value(), 10_745_104);
+    assert_eq!(recovered.host_received_at().value(), 337_930);
+    assert_eq!(
+        analysis
+            .samples()
+            .iter()
+            .map(|s| s.raw_event().value())
+            .collect::<Vec<_>>(),
+        vec![2, 3, 4, 8]
+    );
+    assert_ne!(
+        analysis.samples()[0].segment(),
+        analysis.samples()[3].segment(),
+        "the chart must not draw a continuous motor trajectory through known loss"
+    );
+    // Omitted finalization is intentional: a useful historical prefix must
+    // never claim a latest value merely because the successor decoded.
+    assert!(analysis.current_values().is_none());
+    assert_eq!(analysis.source_history_exhausted(), None);
+}
+
 impl CapturedPrefix {
     fn new(corrupt_last_chunk: bool) -> Self {
         Self::from_fixture("esp-stream-2026-10-08-prefix.hex", 8, corrupt_last_chunk)

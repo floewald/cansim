@@ -1,7 +1,8 @@
 # Two bounded fault-bench experiments
 
-Software is prepared; **physical acceptance is pending** until run evidence is
-recorded. This verifies two selected scenarios, not every possible fault.
+The two selected scenarios have [2026-10-09 HIL evidence](../fixtures/fault-bench-2026-10-09.md).
+Both normal images were restored afterwards. This verifies those scenarios,
+not every possible fault or a fix for startup framing/order concerns.
 Use the [implementation/status plan](../../docs/plans/hil-fault-bench.md)
 for the current checkpoint and return to recording.
 

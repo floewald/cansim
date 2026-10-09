@@ -4,6 +4,9 @@
   mapping and remaining electrical preflight for the isolated two-ESP32 tracer.
 - [H0 run record](h0-run-record-template.md): per-attempt evidence template;
   copy it into local notes rather than committing serial logs or device data.
+- [Bounded fault-bench evidence](fault-bench-2026-10-09.md): real serial
+  damage/recovery, ECU status pause/heartbeat and restoration, with a small
+  original-byte regression prefix. Startup causes remain open.
 
 Store small, non-confidential HIL scenarios and expected results here once the
 wire protocol is defined. Fixtures should state bitrate, topology, gateway/ECU
