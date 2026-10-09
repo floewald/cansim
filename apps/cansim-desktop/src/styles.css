@@ -49,6 +49,9 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: minmax(0, 1fr) 215px; gap: 14px; }
 .engineering-plot { min-width: 0; }
 .engineering-plot svg { display: block; }
+.chart-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.chart-controls label { display: flex; align-items: center; gap: 6px; }
+.chart-controls span { font-size: 12px; color: var(--wb-muted); }
 .chart-label, .chart-axis { fill: var(--wb-text); font-size: 11px; }
 svg line.chart-grid { stroke: var(--wb-border); stroke-dasharray: 2 4; }
 svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-events: none; }

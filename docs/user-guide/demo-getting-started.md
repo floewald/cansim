@@ -55,13 +55,24 @@ Analysis now has a working stacked chart with a time grid, received-sample
 markers and a right-side multi-signal legend. Clicking a marker selects its raw
 frame; selecting a raw row moves the chart cursor. Position uses the fixture
 decoder; command signals use the included DBC. Load further trace pages to see
-the rest of the completed session. Scales currently fit loaded samples and
-change as pages load; legend values are last-loaded historical values, not
+the rest of the completed session. Analysis initially fits its time axis to
+loaded samples and extends it as pages load; legend values are last-loaded historical values, not
 live readings. The live H1/H2 Operate tools now use the shared chart too, with
 separate continuity segments and original device timestamps in marker evidence;
 the fixed fake Motor Bench still uses its older plot. Docking,
 detached windows, configurable signal scales/colours and the combined
 live-chart/frames/motor-panel layout are not implemented.
+
+The shared chart has **Follow latest**, **Pause following / Resume following**,
+**Fit history**, and a 1/5/10/30-second window selector. Virtual Analysis starts
+fitted to loaded history; physical continuity charts initially follow 10 seconds
+of sample time. Pause freezes only the viewport: reception and any independently
+running recording continue, and legend values still describe the latest retained
+observations, not values at the frozen cursor. Resume catches up to the latest
+sample; Fit history reveals all loaded samples again. Without new samples the
+window does not advance or assert device freshness. Chart controls do not remove
+the finite recorder limits; [long-running recording](../backlog.md) is a separate
+milestone. Pan/zoom and layered axes remain follow-up work.
 
 ### Preview the same UI in a browser
 

@@ -13,6 +13,7 @@ const load = (file, requireFn = require) => {
   vm.runInNewContext(compiled, { exports: result, require: requireFn }); return result;
 };
 const model = load("chartModel.ts");
+const viewport = load("chartViewport.ts");
 const samples = [
   { timeMs: 0, value: 0, rawSequence: "1", segment: "a" },
   { timeMs: 100, value: 0, rawSequence: "2", segment: "a" },
@@ -35,11 +36,15 @@ assert.equal(model.buildLane({ ...series, samples: [] }, 400).points.length, 0);
 assert.equal(model.buildLane({ ...series, samples: [{ ...samples[0], value: 99 }] }, 400).points[0].outOfRange, true);
 assert.equal(model.buildLane(series, 400, 800).points[2].x, model.buildLane({ ...series, maximum: 100 }, 400, 800).points[2].x,
   "independent value scales retain the same time-axis mapping");
-let overrides = {}; let selected;
-const component = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "react"
-  ? { ...React, useState: () => [overrides, value => { overrides = typeof value === "function" ? value(overrides) : value; }] } : require(name));
+const states = []; let cursor = 0; let selected;
+const component = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "./chartViewport" ? viewport : name === "react"
+  ? { ...React, useId: () => "chart-test", useState: initial => {
+    const index = cursor++;
+    if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
+    return [states[index], value => { states[index] = typeof value === "function" ? value(states[index]) : value; }];
+  } } : require(name));
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
-const render = () => component.EngineeringChart({ series: [series], selectedSequence: "2", onSelect: value => { selected = value; }, sourceLabel: "Historical test source" });
+const render = () => { cursor = 0; return component.EngineeringChart({ series: [series], selectedSequence: "2", onSelect: value => { selected = value; }, sourceLabel: "Historical test source" }); };
 assert.match(renderToStaticMarkup(render()), /Time \(ms\)/);
 assert.match(renderToStaticMarkup(render()), /Last loaded/);
 assert.equal(all(render()).filter(node => node.type === "circle").length, 5);

@@ -26,7 +26,7 @@ planning work opens no ports, flashes no boards and grants no transmission.
 | Order / anchor | Outcome | Acceptance / boundary |
 | --- | --- | --- |
 | 1 — W3a | Migrate existing H1/H2 receive views to the shared engineering chart. | Fake receive updates move markers/values; unchanged samples remain visible; explicit loss, scope changes and time resets break connectors; selection links retained raw facts. Empty data is not zero. Preserve physical source labels and authority controls. No new TX, recorder or ARXML claim; native ESP rendering still needs W3b/H2c. |
-| 2 — W3a | Implement accepted chart interaction controls; optional overlay is a separate checkpoint. | Pan/zoom/fit/reset/help, click-versus-drag and keyboard alternatives; transforms preserve source values/raw links. Keep minimum stacked heights/scrolling and independent overlay axes. See the [accepted direction](plans/browser-engineering-chart.md#accepted-follow-up-direction). Docking is separate. |
+| 2 — W3a | Implement accepted chart interaction controls; optional overlay is a separate checkpoint. | First [follow-window checkpoint](plans/chart-follow-window.md): sample-driven trailing window, pause/resume following and fit-history; no capture mutation or live-freshness claim. Pan/zoom/reset/help, click-versus-drag and keyboard alternatives remain later; transforms preserve source values/raw links. Keep minimum stacked heights/scrolling and independent overlay axes. See the [accepted direction](plans/browser-engineering-chart.md#accepted-follow-up-direction). Docking is separate. |
 | 3 — W3 | Plan and implement a bounded latest-message monitor alongside ordered trace/graphics. | Latest payload, observed count and clock-labelled receive age per scoped CAN identity. Define retention and count/freshness invalidation before coding. No inferred ECU identity, whole-history count or automatic hardware action. Virtual/fake traffic first. |
 
 Select one row at a time. Row 1 was the first checkpoint; D3/T4 workload measurements
@@ -129,6 +129,7 @@ See [the workbench-foundation plan](plans/workbench-foundation.md).
 | --- | --- | --- |
 | M1 | Virtual Classic-CAN and CAN-FD session: trace, one-off/cyclic transmit, ID/direction filter. | T1, T4 |
 | M2 | Recording/replay with explicit recorder health and failures. | T2, M1 |
+| M2a | Long-running recording until operator stop or an explicit resource/failure limit: bounded working memory and queues, chunk rotation/indexing, time-range reopen, visible recorder health and exact/unknown loss semantics. Disk budget/full/slow-write and interruption recovery need selected policies and deterministic tests; representative sustained/burst and long-soak evidence follow T2/D3. Do not silently overwrite history or equate a finite finalized chunk with complete bus capture. This is a separate [R2L milestone](plans/mvp-milestone-roadmap.md#long-running-recording-milestone-r2l), not merely raising the current 4096-fact bound or scrolling the chart. | M2/H2d, F3, T2, D3 |
 | M3 | DBC workspace views with clear unsupported-feature diagnostics. | T3, M1 |
 | M4 | Versioned declarative network/ECU definitions. | F4, T1 |
 | M5 | Versioned automation API for the virtual MVP workflows. | T5, M1–M4 |

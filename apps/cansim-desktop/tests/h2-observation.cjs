@@ -16,8 +16,9 @@ const load = (file, requireFn = require) => {
   vm.runInNewContext(code, { exports: result, require: requireFn }); return result;
 };
 const chartModel = load("chartModel.ts");
+const viewport = load("chartViewport.ts");
 const physicalModel = load("physicalChartModel.ts");
-const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? chartModel : require(name));
+const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? chartModel : name === "./chartViewport" ? viewport : require(name));
 const { PhysicalMotorChart } = load("PhysicalMotorChart.tsx", name => name === "./physicalChartModel" ? physicalModel
   : name === "./EngineeringChart" ? chart : require(name));
 

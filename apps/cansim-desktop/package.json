@@ -10,6 +10,7 @@
     "test:shell": "node tests/workbench-shell.cjs",
     "test:hardware": "node tests/hardware-device-list.cjs",
     "test:chart": "node tests/engineering-chart.cjs",
+    "test:chart-viewport": "node tests/chart-viewport.cjs",
     "test:physical-chart": "node tests/physical-chart.cjs",
     "test:bridge": "node tests/desktop-bridge.cjs",
     "preview:data": "cargo run --offline -p cansim-desktop -- --export-browser-preview",

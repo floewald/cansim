@@ -1,31 +1,51 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { buildLane, type ChartSeries } from "./chartModel";
+import { chartEndMs, chartWindow, initialChartViewport, pauseChart, type ChartViewportState } from "./chartViewport";
 
-interface Props { series: ChartSeries[]; selectedSequence: string | null; onSelect: (sequence: string) => void; sourceLabel: string; timeLabel?: string; legendLabel?: string; }
-export function EngineeringChart({ series, selectedSequence, onSelect, sourceLabel, timeLabel = "Time (ms)", legendLabel = "Last loaded · historical" }: Props) {
+interface Props { series: ChartSeries[]; selectedSequence: string | null; onSelect: (sequence: string) => void; sourceLabel: string; timeLabel?: string; legendLabel?: string; defaultFollowing?: boolean; }
+export function EngineeringChart({ series, selectedSequence, onSelect, sourceLabel, timeLabel = "Time (ms)", legendLabel = "Last loaded · historical", defaultFollowing = false }: Props) {
   const [visibility, setVisibility] = useState<Record<string, boolean>>({});
+  const [viewport, setViewport] = useState<ChartViewportState>(() => initialChartViewport(defaultFollowing));
+  // Multiple continuity charts can share one window. Their clip IDs must not.
+  const clipId = useId();
   const visible = (signal: ChartSeries) => visibility[signal.id] ?? signal.defaultVisible ?? true;
   const shown = series.filter(visible);
-  const end = Math.max(1, ...series.flatMap(signal => signal.samples.map(sample => Number.isFinite(sample.timeMs) ? sample.timeMs : 0)));
-  const width = 840; const ticks = Array.from({ length: 6 }, (_, index) => end * index / 5);
-  const cursor = series.flatMap(signal => signal.samples).find(sample => sample.rawSequence === selectedSequence && Number.isFinite(sample.timeMs) && sample.timeMs >= 0);
+  const latest = chartEndMs(series);
+  const window = chartWindow(viewport, latest);
+  const width = 840;
+  const ticks = Array.from({ length: 6 }, (_, index) => window.startMs + (window.endMs - window.startMs) * index / 5);
+  const x = (time: number) => 56 + (time - window.startMs) / (window.endMs - window.startMs) * (width - 70);
+  const cursor = series.flatMap(signal => signal.samples).find(sample => sample.rawSequence === selectedSequence && Number.isFinite(sample.timeMs) && sample.timeMs >= window.startMs && sample.timeMs <= window.endMs);
+  const follow = () => setViewport(current => ({ ...current, mode: "follow", frozen: null }));
   return <div className="engineering-chart">
     <div className="engineering-plot">
       <p className="signal-source">{sourceLabel} · markers are received observations; dashed connectors are step/linear display assumptions.</p>
+      <div className="chart-controls" role="group" aria-label="Chart time window">
+        {viewport.mode === "follow" ? <button onClick={() => setViewport(current => pauseChart(current, latest))}>Pause following</button>
+          : <button onClick={follow}>{viewport.mode === "paused" ? "Resume following" : "Follow latest"}</button>}
+        <button onClick={() => setViewport(current => ({ ...current, mode: "fit", frozen: null }))}>Fit history</button>
+        <label>Time window<select aria-label="Chart time window duration" value={viewport.windowMs} disabled={viewport.mode === "paused"}
+          onChange={event => { const windowMs = Number(event.target.value); if ([1000, 5000, 10000, 30000].includes(windowMs)) setViewport(current => ({ ...current, windowMs })); }}>
+          {[1000, 5000, 10000, 30000].map(duration => <option key={duration} value={duration}>{duration / 1000} s</option>)}
+        </select></label>
+        <span>{viewport.mode === "paused" ? "View paused" : viewport.mode === "follow" ? "Following latest sample time" : "Fitting loaded history"}</span>
+      </div>
+      <p className="signal-source">Pausing the view does not stop reception or recording. No new sample means no automatic time advance.</p>
       {shown.length === 0 ? <p>Select a signal from the legend.</p> : <svg viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples">
+        <defs><clipPath id={clipId}><rect x="56" y="24" width={width - 70} height="86"/></clipPath></defs>
         {shown.map((signal, index) => {
-          const lane = buildLane(signal, width, end);
+          const lane = buildLane(signal, width, undefined, window);
           return <g key={signal.id} transform={`translate(0 ${index * 138})`}>
             <text x="56" y="14" className="chart-label">{signal.label} ({signal.unit || "raw"})</text>
             {[0, 1, 2].map(tick => <g key={tick}><line className="chart-grid" x1="56" x2={width - 14} y1={24 + tick * 43} y2={24 + tick * 43}/><text className="chart-axis" x="48" y={28 + tick * 43} textAnchor="end">{(signal.maximum - tick * (signal.maximum - signal.minimum) / 2).toFixed(1)}</text></g>)}
-            {ticks.map(tick => <line key={tick} className="chart-grid" x1={56 + tick / end * (width - 70)} x2={56 + tick / end * (width - 70)} y1="24" y2="110"/>)}
-            {lane.paths.map((path, pathIndex) => <path key={pathIndex} d={path} fill="none" stroke={signal.colour} strokeWidth="1.5" strokeDasharray="5 3"/>)}
+            {ticks.map(tick => <line key={tick} className="chart-grid" x1={x(tick)} x2={x(tick)} y1="24" y2="110"/>)}
+            <g clipPath={`url(#${clipId})`}>{lane.paths.map((path, pathIndex) => <path key={pathIndex} d={path} fill="none" stroke={signal.colour} strokeWidth="1.5" strokeDasharray="5 3"/>)}</g>
             {lane.points.map((point, pointIndex) => <circle key={`${point.rawSequence}:${pointIndex}`} data-raw-sequence={point.rawSequence} cx={point.x} cy={point.y} r={selectedSequence === point.rawSequence ? 5 : 3} fill={signal.colour} stroke={selectedSequence === point.rawSequence || point.outOfRange ? "var(--wb-text)" : "none"} role="button" tabIndex={0} aria-label={`${signal.label}, ${point.value} ${signal.unit}, ${point.timeMs} ms, raw frame ${point.rawSequence}${point.evidenceLabel ? `, ${point.evidenceLabel}` : ""}`} onClick={() => onSelect(point.rawSequence)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(point.rawSequence); } }}><title>{`${point.value} ${signal.unit} at ${point.timeMs} ms · raw #${point.rawSequence}${point.evidenceLabel ? ` · ${point.evidenceLabel}` : ""}${point.outOfRange ? " · outside displayed scale" : ""}`}</title></circle>)}
-            {cursor && <line className="chart-cursor" x1={56 + cursor.timeMs / end * (width - 70)} x2={56 + cursor.timeMs / end * (width - 70)} y1="24" y2="110"/>}
+            {cursor && <line className="chart-cursor" x1={x(cursor.timeMs)} x2={x(cursor.timeMs)} y1="24" y2="110"/>}
             {lane.rejected > 0 && <text x="56" y="130" className="chart-label">{lane.rejected} invalid observations omitted; connectors broken.</text>}
           </g>;
         })}
-        {ticks.map(tick => <text key={tick} className="chart-axis" x={56 + tick / end * (width - 70)} y={shown.length * 138 + 4} textAnchor="middle">{Number(tick.toFixed(3))}</text>)}
+        {ticks.map(tick => <text key={tick} className="chart-axis" x={x(tick)} y={shown.length * 138 + 4} textAnchor="middle">{Number(tick.toFixed(3))}</text>)}
         <text className="chart-label" x={width / 2} y={shown.length * 138 + 26} textAnchor="middle">{timeLabel}</text>
       </svg>}
     </div>

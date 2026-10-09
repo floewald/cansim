@@ -16,7 +16,8 @@ const load = (file, requireFn = require) => {
 };
 const model = load("physicalChartModel.ts");
 const chartModel = load("chartModel.ts");
-const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? chartModel : require(name));
+const viewport = load("chartViewport.ts");
+const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? chartModel : name === "./chartViewport" ? viewport : require(name));
 const physical = load("PhysicalMotorChart.tsx", name => name === "./physicalChartModel" ? model
   : name === "./EngineeringChart" ? chart : require(name));
 const sample = (rawSequence, deviceTimeUs, segment = "0", actualPositionTicks = 10) => ({

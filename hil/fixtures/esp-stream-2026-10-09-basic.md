@@ -59,6 +59,13 @@ framing or firmware as the cause. No further hardware retries were performed
 to obtain a cleaner-looking result. Raw serial-byte capture at the affected
 boundary is still needed for a cause-level reproducer.
 
+`CorruptPacket` is currently a coarse host diagnostic: the implementation uses
+it for packet decoding failures and protocol-state validation failures, including
+events before a known capability/scope or non-advancing sequences. These facts
+therefore do not prove eight damaged serial byte packets, CAN CRC/stuffing errors
+or faulty termination. Preserve more specific rejection reasons and raw ingress
+at the affected boundary before selecting a repair.
+
 Header SHA-256: `e805701256869363d3fb5fec50ffc34e14251910da7767acf6e38f8573862804`.
 Manifest SHA-256: `8299710e80d3e0ac388a92d9a2c39b36fb354931ffd4ef57a786358660e5b39a`.
 

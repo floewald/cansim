@@ -90,6 +90,7 @@ describe bounded outcomes; the whole milestone is never one implementation slice
 | R0 — close the bench feedback loop | H2c, H3, H3a; H2b separately | Native H2 UI shows capability/readiness, Arm → target → controller result → later ECU status → confirmed Disarm; failures have retained context and a documented recovery path. | Yes for the walkthrough/recovery proof. Regression tests and diagnostic read models are software-only. Servo movement is a separate optional check. |
 | R1 — understandable virtual workbench | W1 done; W2 → W3, M3 subset | Application-owned project/navigation, setup/topology, trace, graphics and inspector; one selected raw fact links its supported decoded values and chart point. Unsupported decode and missing data are explicit. | No. Existing guarded HIL panel remains separate until a later explicit integration slice. |
 | R2 — useful recorded run | M2, H2d, F3, T2.2/T2.3 | Start/stop a selected supported capture, see recorder health, save/reopen it, and correlate raw facts and supported signal plots; injected writer failure exposes an honest gap or verified prefix. | Virtual path first; repeat live recording/reopen on the ESP bench before claiming physical capture. |
+| R2L — long-running recording | M2a, T2, D3, H2d/H3 | Recording continues until explicit stop or a reported resource/failure limit, with bounded working memory, chunk/index growth, range reopen and visible loss/health. Sustained/burst and long-soak evidence use a selected workload. | Virtual/fake first; a long real-adapter run is needed before physical long-duration claims. |
 | R3 — configurable virtual CAN and rest bus | F4, W4 → W5, M1/M4/M6 | Small versioned project with named messages/signals, validated one-off/cyclic virtual sends, periodic/receive-triggered nodes, and deterministic silence/fault tests. | No for virtual functionality. Real ECU rest-bus use needs R4 and its own HIL run. |
 | R4 — reusable physical CAN interface | A1 → A2, H2a, L4 | Capability-aware interface configuration/binding plus separately approved generic CAN TX policy; a second adapter is demonstrated against shared CAN contract tests without changing UI/domain meanings. | ESP acceptance first; second-adapter receive proof needs that exact device/OS/driver. Generic physical TX needs an explicit isolated-bench run. |
 | R5 — reusable panels and automation | L3a/L3b/L3c/L3j, M5, F5 | A declarative panel and bounded diagnostic API use the same application services; evaluate a scripting extension only against complex behavior not clearly covered by rules. Python remains a candidate, not a requirement for panels or common rest-bus behavior. | Virtual first; any physical action retains its own explicit authorization and audit. |
@@ -109,6 +110,26 @@ workbench checkpoint:** add R3/R4 and a small R5 panel/API workflow before
 starting broad protocol expansion. Servo power must not block the software MVP.
 
 ## Next bounded slices
+
+### Long-running recording milestone R2L
+
+The user explicitly requested long-running ("indefinite") recording as a
+milestone. This means no predetermined short duration/fact count, not infinite
+disk space or a losslessness promise. It is separate from chart follow controls
+and from R2's first bounded start/stop workflow. Current physical-stream-v1 is
+still capped at 4096 facts and is not this implementation.
+
+Before implementation, select chunk/index growth, queue/memory bounds, disk
+budget/full policy, slow-writer/backpressure behavior, explicit stop/drain and
+recovery semantics. No silent rolling deletion by default. Prove range queries
+and display windows do not load the full recording; chart reduction cannot
+discard canonical evidence. Use deterministic storage/overflow/recovery tests,
+then D3's sustained/burst profile and a documented long soak (for example a
+48-hour target after agreeing rates/storage budget). Hardware verification is
+separate. A detailed recording plan is still required; this milestone does not
+choose a new container or filesystem architecture.
+
+### Historical initial slice order
 
 1. **Discuss W2 navigation and selection before coding.** Proposed areas:
    `Setup`, `Trace`, `Graphics`, `Panels`, `Recordings`, with a shared inspector

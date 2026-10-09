@@ -21,6 +21,7 @@ const reactHooks = {
   useEffect() {},
   useMemo: callback => callback(),
   useRef: initial => ({ current: initial }),
+  useId: () => "shell-chart",
 };
 
 const load = file => {
@@ -37,6 +38,7 @@ const load = file => {
       if (name === "@tauri-apps/api/core") return { isTauri: () => true, invoke: command => { calls.push(command); return Promise.resolve({}); } };
       if (name === "./desktopBridge") return bridge;
       if (name === "./chartModel") return chartModel;
+      if (name === "./chartViewport") return chartViewport;
       if (name === "./EngineeringChart") return chart;
       if (name === "./physicalChartModel") return physicalModel;
       if (name === "./PhysicalMotorChart") return physicalChart;
@@ -53,6 +55,7 @@ const load = file => {
 const shell = load("WorkbenchShell.tsx");
 const bridge = load("desktopBridge.ts");
 const chartModel = load("chartModel.ts");
+const chartViewport = load("chartViewport.ts");
 const chart = load("EngineeringChart.tsx");
 const physicalModel = load("physicalChartModel.ts");
 const physicalChart = load("PhysicalMotorChart.tsx");

@@ -257,6 +257,16 @@ changes only a local cursor; polling, command authority and preview refusal
 remain unchanged. Native ESP acceptance and high-rate rendering are still open.
 See the [live receive-chart plan](../plans/live-receive-engineering-chart.md).
 
+The shared chart now owns only local viewport state: sample-driven trailing
+windows, frozen pause/resume following and fit-loaded-history. Physical charts
+default to a 10-second segment-relative window; completed virtual Analysis
+defaults to fit. Connector clipping does not create received markers or delete
+retained raw data. Pause changes neither polling nor recording or authority;
+silence does not advance the sample-time axis or establish freshness. See the
+[follow-window checkpoint](../plans/chart-follow-window.md). This is unrelated
+to the separately planned long-running recording milestone (M2a/R2L); the
+existing physical capture remains finite.
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:
