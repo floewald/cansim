@@ -72,7 +72,18 @@ observations, not values at the frozen cursor. Resume catches up to the latest
 sample; Fit history reveals all loaded samples again. Without new samples the
 window does not advance or assert device freshness. Chart controls do not remove
 the finite recorder limits; [long-running recording](../backlog.md) is a separate
-milestone. Pan/zoom and layered axes remain follow-up work.
+milestone.
+
+Use **Earlier / Later** to pan a quarter-window and **Zoom in / Zoom out** to
+zoom around its midpoint. Either action pauses following while reception keeps
+running. **Reset time** restores the initial view (fit for virtual Analysis,
+10-second follow for physical charts); it does not reset signals, frames or
+authority. Focus the plot itself for **Left/Right**, **+ / −**, and **Home**
+(fit loaded history). Marker Enter/Space still selects raw evidence; modified
+host/browser shortcuts are not intercepted. **Chart controls** opens the help.
+Navigation stays within loaded history or the selected follow width, with a
+minimum 1 ms window. Blank startup space is not a received sample. Mouse
+drag/wheel, layered axes and value-axis controls remain follow-up work.
 
 ### Preview the same UI in a browser
 

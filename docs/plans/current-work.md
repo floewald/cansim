@@ -20,8 +20,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Next implementation track
 
-Return to **R2/M2/H2d: finite recording controls, health and recorded analysis**;
-then **R2L/M2a: long-running recording**. Start from the
+The user returned to **W3a chart sliding-window/navigation** after the workflow
+detour. The [time-navigation checkpoint](chart-time-navigation.md) is implemented
+with presentation-only button/keyboard pan and zoom; focused tests, build,
+bounded review and historical browser smoke passed. Base: `c9f4577`; continue on the existing integration branch to avoid
+another stacked branch. No main merge or hardware action is implied.
+
+The next chart checkpoint is mouse/trackpad navigation with click-versus-drag
+and focus tests; optional layered value axes remain separate. Recording stays
+queued as **R2/M2/H2d: finite controls, health and recorded analysis**, then
+**R2L/M2a: long-running recording**. Start from the
 [backlog triage](../backlog.md#next-slice-triage--2026-10-09) and
 [milestone roadmap](mvp-milestone-roadmap.md). The
 [physical recorder lifecycle](physical-recording-lifecycle.md) and
@@ -29,9 +37,9 @@ then **R2L/M2a: long-running recording**. Start from the
 layers, not a finished native recording workspace. Select a new bounded R2
 plan before implementation; do not restart those completed lower layers.
 
-Next safe inspection: `git status --short --branch`, then the linked triage
-and R2 roadmap section. For this documentation checkpoint, the focused gate
-is `cargo xtask docs` plus skill validation/scenario checks.
+Next safe inspection: `git status --short --branch`, then the chart plan and
+linked triage. Focused chart command:
+`npm --prefix apps/cansim-desktop run test:chart-viewport`.
 
 ## Still open / not implied
 

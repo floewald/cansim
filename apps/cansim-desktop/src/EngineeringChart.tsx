@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { buildLane, type ChartSeries } from "./chartModel";
-import { chartEndMs, chartWindow, initialChartViewport, pauseChart, type ChartViewportState } from "./chartViewport";
+import { chartEndMs, chartWindow, initialChartViewport, panChart, pauseChart, zoomChart, type ChartViewportState } from "./chartViewport";
 
 interface Props { series: ChartSeries[]; selectedSequence: string | null; onSelect: (sequence: string) => void; sourceLabel: string; timeLabel?: string; legendLabel?: string; defaultFollowing?: boolean; }
 export function EngineeringChart({ series, selectedSequence, onSelect, sourceLabel, timeLabel = "Time (ms)", legendLabel = "Last loaded · historical", defaultFollowing = false }: Props) {
@@ -17,21 +17,49 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   const x = (time: number) => 56 + (time - window.startMs) / (window.endMs - window.startMs) * (width - 70);
   const cursor = series.flatMap(signal => signal.samples).find(sample => sample.rawSequence === selectedSequence && Number.isFinite(sample.timeMs) && sample.timeMs >= window.startMs && sample.timeMs <= window.endMs);
   const follow = () => setViewport(current => ({ ...current, mode: "follow", frozen: null }));
+  const fit = () => setViewport(current => ({ ...current, mode: "fit", frozen: null }));
+  const pan = (fraction: number) => setViewport(current => panChart(current, latest, fraction));
+  const zoom = (factor: number) => setViewport(current => zoomChart(current, latest, factor));
   return <div className="engineering-chart">
     <div className="engineering-plot">
       <p className="signal-source">{sourceLabel} · markers are received observations; dashed connectors are step/linear display assumptions.</p>
       <div className="chart-controls" role="group" aria-label="Chart time window">
         {viewport.mode === "follow" ? <button onClick={() => setViewport(current => pauseChart(current, latest))}>Pause following</button>
           : <button onClick={follow}>{viewport.mode === "paused" ? "Resume following" : "Follow latest"}</button>}
-        <button onClick={() => setViewport(current => ({ ...current, mode: "fit", frozen: null }))}>Fit history</button>
+        <button onClick={fit}>Fit history</button>
         <label>Time window<select aria-label="Chart time window duration" value={viewport.windowMs} disabled={viewport.mode === "paused"}
           onChange={event => { const windowMs = Number(event.target.value); if ([1000, 5000, 10000, 30000].includes(windowMs)) setViewport(current => ({ ...current, windowMs })); }}>
           {[1000, 5000, 10000, 30000].map(duration => <option key={duration} value={duration}>{duration / 1000} s</option>)}
         </select></label>
         <span>{viewport.mode === "paused" ? "View paused" : viewport.mode === "follow" ? "Following latest sample time" : "Fitting loaded history"}</span>
       </div>
+      <div className="chart-controls" role="group" aria-label="Chart time navigation">
+        <button onClick={() => pan(-0.25)} title="Pan one quarter-window earlier">Earlier</button>
+        <button onClick={() => pan(0.25)} title="Pan one quarter-window later">Later</button>
+        <button onClick={() => zoom(0.5)}>Zoom in</button>
+        <button onClick={() => zoom(2)}>Zoom out</button>
+        <button onClick={() => setViewport(initialChartViewport(defaultFollowing))}>Reset time</button>
+      </div>
+      <details className="chart-help" id={`${clipId}-help`}><summary>Chart controls</summary>
+        <p>Focus the plot to navigate. Arrow keys: earlier/later by a quarter-window. +/−: midpoint time zoom. Home: fit loaded history.
+          Manual navigation pauses following; Resume following catches up. Reset time restores this chart’s initial view.
+          Marker click or Enter/Space selects its raw frame. Mouse drag/wheel and value-axis editing are not enabled yet.</p>
+      </details>
       <p className="signal-source">Pausing the view does not stop reception or recording. No new sample means no automatic time advance.</p>
-      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <svg viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples">
+      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <svg viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
+        tabIndex={0} role="group" aria-describedby={`${clipId}-help`} aria-keyshortcuts="ArrowLeft ArrowRight + - Home"
+        onKeyDown={event => {
+          // Marker keys belong to the selected evidence, not viewport motion;
+          // modified shortcuts remain available to the browser/desktop host.
+          if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey || event.altKey) return;
+          if (event.key === "ArrowLeft") pan(-0.25);
+          else if (event.key === "ArrowRight") pan(0.25);
+          else if (event.key === "+" || event.key === "=") zoom(0.5);
+          else if (event.key === "-") zoom(2);
+          else if (event.key === "Home") fit();
+          else return;
+          event.preventDefault();
+        }}>
         <defs><clipPath id={clipId}><rect x="56" y="24" width={width - 70} height="86"/></clipPath></defs>
         {shown.map((signal, index) => {
           const lane = buildLane(signal, width, undefined, window);

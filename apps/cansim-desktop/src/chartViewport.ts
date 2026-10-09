@@ -33,3 +33,33 @@ export function pauseChart(state: ChartViewportState, endMs: number): ChartViewp
   // inward and must not be affected by this presentation-only state change.
   return { ...state, mode: "paused", frozen: chartWindow(state, endMs) };
 }
+
+function navigationBounds(state: ChartViewportState, endMs: number) {
+  const window = chartWindow(state, endMs);
+  const width = window.endMs - window.startMs;
+  if (!Number.isFinite(window.startMs) || window.startMs < 0 || !Number.isFinite(width) || width <= 0) return null;
+  // The startup follow width may exceed loaded history. Blank space is a view
+  // allowance, not an observation, freshness result or retention guarantee.
+  const latest = Number.isFinite(endMs) ? Math.max(1, endMs) : 1;
+  const followWidth = Number.isFinite(state.windowMs) && state.windowMs > 0 ? state.windowMs : 10000;
+  return { window, width, extent: Math.max(latest, followWidth, width) };
+}
+
+export function panChart(state: ChartViewportState, endMs: number, fraction: number): ChartViewportState {
+  const bounds = navigationBounds(state, endMs);
+  if (!bounds || !Number.isFinite(fraction)) return state;
+  const startMs = Math.max(0, Math.min(bounds.extent - bounds.width,
+    bounds.window.startMs + bounds.width * fraction));
+  return { ...state, mode: "paused", frozen: { startMs, endMs: startMs + bounds.width } };
+}
+
+export function zoomChart(state: ChartViewportState, endMs: number, factor: number): ChartViewportState {
+  const bounds = navigationBounds(state, endMs);
+  if (!bounds || !Number.isFinite(factor) || factor <= 0) return state;
+  const width = Math.max(1, Math.min(bounds.extent, bounds.width * factor));
+  const midpoint = bounds.window.startMs + bounds.width / 2;
+  const startMs = Math.max(0, Math.min(bounds.extent - width, midpoint - width / 2));
+  // Navigation freezes coordinates exactly like Pause. Source samples keep
+  // arriving; explicit Resume is the only action that returns to following.
+  return { ...state, mode: "paused", frozen: { startMs, endMs: startMs + width } };
+}

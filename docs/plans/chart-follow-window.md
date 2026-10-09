@@ -64,8 +64,9 @@ The inspected screenshot is locally saved as
 no application runtime error was observed. Browser data is completed virtual
 history, not live ESP traffic. No hardware or native window was exercised.
 
-Resume with one selected remaining interaction checkpoint (pan/zoom with
-keyboard equivalents), H3b rejection-reason diagnostics, or an opt-in native
-ESP acceptance run. Do not reimplement following or mark long-running
+The [time-navigation follow-up](chart-time-navigation.md) adds button/keyboard
+pan/zoom, reset and help; mouse gestures and value-axis controls remain later.
+Resume with one selected interaction checkpoint, H3b rejection-reason
+diagnostics, or an opt-in native ESP acceptance run. Do not reimplement following or mark long-running
 recording complete: M2a/R2L is now separately indexed and still needs its own
 storage/workload decisions and plan.
