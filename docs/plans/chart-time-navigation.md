@@ -51,6 +51,8 @@ by the user while independent software work continues.
 Update 2026-10-09: the user deferred this discussion to continue independent
 software items. [Stacked readability](chart-stacked-readability.md) followed;
 the controls below remain undecided, not an automatic implementation task.
+The [UI/UX skill discovery note](latest-message-monitor.md#uiux-skill-discovery-note--2026-10-09)
+records optional design aids for this later discussion; none were installed.
 
 Before adding more chart controls, discuss and rework their presentation. The
 current equal-weight boxed buttons are functional placeholders, not an accepted

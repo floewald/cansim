@@ -39,10 +39,16 @@ now preserves minimum lane height with bounded, keyboard-accessible plot/legend
 scrolling. Twelve-series component tests, browser geometry/selection/scrolling,
 focused regressions/build and a bounded review passed. No native/HIL/load claim.
 
-Next software candidate: write the small semantic plan for **W3 latest-message
-monitor** (software queue row 3) before implementing it: bounded identity/counts,
-retention and clock-labelled age, without inferred ECU identity or live freshness
-from historical pages. The
+The **W3 latest-message monitor foundation** now has a reviewed
+[contract and Rust read model](latest-message-monitor.md): latest raw frame,
+exact observed count in one complete virtual journal, explicit excluded
+observations and virtual-time age per typed identity. Repeated queries do not
+accumulate counts. It is not a physical/live-freshness model or a UI view.
+
+Next software boundary: plan a thin virtual desktop DTO and latest-message
+table using that inward-owned model, alongside ordered trace/graphics; do not
+derive whole-journal counts from loaded trace pages. Physical continuity,
+retention and clocks require a separate plan. The
 [toolbar/ribbon design](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
 and optional layered value axes remain separate. Recording stays
 queued as **R2/M2/H2d: finite controls, health and recorded analysis**, then
@@ -54,9 +60,9 @@ queued as **R2/M2/H2d: finite controls, health and recorded analysis**, then
 layers, not a finished native recording workspace. Select a new bounded R2
 plan before implementation; do not restart those completed lower layers.
 
-Next safe inspection: `git status --short --branch`, then the chart plan and
-linked triage. Focused chart command:
-`npm --prefix apps/cansim-desktop run test:chart`.
+Next safe inspection: `git status --short --branch`, then the latest-message
+plan and linked triage. Focused foundation command:
+`cargo test --offline -p cansim-application --test virtual_latest_message_contract`.
 
 ## Still open / not implied
 

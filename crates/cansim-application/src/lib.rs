@@ -37,6 +37,7 @@ pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::LocalRecordingDisposition;
 
 mod device_discovery;
+mod latest_message;
 mod motor_dbc_trace;
 mod motor_trace;
 mod physical_diagnostics;
@@ -58,6 +59,11 @@ pub use workbench_project::{
 pub use device_discovery::{
     DeviceCandidate, DeviceDiscovery, DeviceDiscoveryError, DeviceInventory,
     MAX_DISCOVERED_DEVICES, UsbDeviceMetadata, discover_devices,
+};
+
+pub use latest_message::{
+    MAX_VIRTUAL_LATEST_MESSAGE_ROWS, VirtualLatestMessage, VirtualLatestMessageError,
+    VirtualLatestMessageKey, VirtualLatestMessageSnapshot, query_virtual_latest_messages,
 };
 
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
@@ -651,6 +657,15 @@ impl MotorDemoSession {
     #[must_use]
     pub fn query_trace(&self, query: MotorTraceQuery) -> MotorTracePage {
         query_motor_v1_trace(&self.scenario, query)
+    }
+
+    /// Reads latest raw identities/counts at this completed session's virtual
+    /// time, independently of which trace pages a presentation has loaded.
+    pub fn latest_messages(
+        &self,
+        limit: usize,
+    ) -> Result<VirtualLatestMessageSnapshot, VirtualLatestMessageError> {
+        query_virtual_latest_messages(self.scenario.journal(), self.scenario.now(), limit)
     }
 
     /// Reads a bounded raw-observation page with the Cansim-owned embedded DBC

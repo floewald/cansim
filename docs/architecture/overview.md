@@ -15,7 +15,17 @@ virtual bus registration, and logical receiver delivery. A separate
 virtual scenario; an application report and thin text CLI render its first
 trace. The application also has a fixture-scoped, bounded observation-query
 probe and an early Tauri/React desktop tracer for fixed virtual reports; neither
-makes the in-memory journal a recorder or audit export. An identified virtual
+makes the in-memory journal a recorder or audit export. A separate generic,
+read-only application projection now groups canonical virtual observations by
+endpoint, typed identifier and frame form. It returns bounded latest raw frames,
+exact observed counts within the supplied complete journal, excluded-observation
+counts and explicit virtual-time age. It does not aggregate displayed trace
+pages, infer ECU identity, claim physical completeness or classify live freshness.
+The fixed motor session exposes this model without owning its generic semantics;
+desktop presentation remains the next boundary. Auxiliary storage is O(limit),
+but scanning still depends on journal length: this is not an incremental
+high-rate index. See the [latest-message contract](../plans/latest-message-monitor.md).
+An identified virtual
 recorder coordinator can retain bounded, ordered health evidence in memory. A
 private local-filesystem adapter can persist a small, managed virtual recording
 as integrity-protected one-fact chunks and report a clean local writer result
