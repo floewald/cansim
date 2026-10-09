@@ -5,7 +5,8 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Checkpoint
 
-- Branch: `codex/hil-fault-bench`; last hardware-evidence commit: `d8fa784`.
+- Integration source: `codex/hil-fault-bench`; code checkpoint: `3bad159`.
+  Last hardware-evidence commit: `d8fa784`.
 - [Bounded fault-bench checkpoint](hil-fault-bench.md) is complete: two selected
   scenarios passed, small original-byte regression retained, both boards
   restored to normal receive-only/servo-disabled profiles. See its run record
@@ -15,8 +16,13 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
   branch; it changes neither firmware nor runtime behavior.
   [Routing acceptance](../engineering/skill-routing-checks.md#initial-evaluation--2026-10-09)
   records the format/link checks and bounded fresh-context evaluation.
-- Integration into `main` still requires user approval. Push authorization is
-  not merge authorization.
+- The user approved integration on GitHub, then checkout/sync of local `main`.
+  [PR #1](https://github.com/floewald/cansim/pull/1) preserves the accumulated
+  history with a merge commit. See the
+  [integration verification](main-integration-2026-10-09.md); Git/PR state is
+  authoritative for whether merge/sync has completed. Start the next behavior
+  slice on a new short-lived branch from synchronized `main`, not another
+  stacked branch. Approval does not include branch deletion or hardware work.
 
 ## Next implementation track
 
