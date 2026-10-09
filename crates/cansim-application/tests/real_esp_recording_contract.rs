@@ -1,14 +1,20 @@
 //! Offline acceptance of bytes actually captured from the isolated ESP bench.
 //! This does not reconnect hardware or replay CAN commands.
 
-use cansim_application::PhysicalStreamRecordingAnalysis;
+use cansim_application::{PhysicalDiagnosticConcernKind, PhysicalStreamRecordingAnalysis};
 use cansim_core::{AdapterId, RecordingId};
-use cansim_physical::{PhysicalChannelId, PhysicalGatewayEvent, PhysicalHistorySource};
+use cansim_physical::{
+    HostProtocolFaultKind, PhysicalChannelId, PhysicalGatewayEvent, PhysicalHistorySource,
+};
 use std::path::PathBuf;
 
 struct CapturedPrefix(PathBuf);
 impl CapturedPrefix {
     fn new(corrupt_last_chunk: bool) -> Self {
+        Self::from_fixture("esp-stream-2026-10-08-prefix.hex", 8, corrupt_last_chunk)
+    }
+
+    fn from_fixture(name: &str, chunks: usize, corrupt_last_chunk: bool) -> Self {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -23,7 +29,8 @@ impl CapturedPrefix {
         std::fs::create_dir(directory.join("physical_stream_chunks")).unwrap();
         let fixture = std::fs::read_to_string(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../hil/fixtures/esp-stream-2026-10-08-prefix.hex"),
+                .join("../../hil/fixtures")
+                .join(name),
         )
         .unwrap();
         let lines: Vec<_> = fixture
@@ -32,8 +39,8 @@ impl CapturedPrefix {
             .collect();
         assert_eq!(
             lines.len(),
-            9,
-            "one captured header and eight original chunks"
+            chunks + 1,
+            "one captured header and the specified original chunks"
         );
         for (index, line) in lines.iter().enumerate() {
             assert_eq!(line.len() % 2, 0);
@@ -43,7 +50,7 @@ impl CapturedPrefix {
                 .collect();
             // This is a deliberately damaged offline copy, not a failure
             // observed during the successful hardware run.
-            if corrupt_last_chunk && index == 8 {
+            if corrupt_last_chunk && index == chunks {
                 *bytes.last_mut().unwrap() ^= 1;
             }
             let destination = if index == 0 {
@@ -57,6 +64,62 @@ impl CapturedPrefix {
         }
         Self(directory)
     }
+}
+
+#[test]
+fn real_startup_faults_remain_visible_after_late_capability_and_status_arrive() {
+    // These are persisted facts from the actual receive-only run, not injected
+    // wire errors. They reproduce offline analysis, not the serial fault cause.
+    let directory = CapturedPrefix::from_fixture("esp-stream-2026-10-09-prefix.hex", 11, false);
+    let analysis = PhysicalStreamRecordingAnalysis::open(&directory.0).unwrap();
+    assert_eq!(analysis.context().recording_id, RecordingId::new(10901));
+    assert_eq!(analysis.facts().len(), 11);
+    let diagnostics = analysis.diagnostics();
+    assert_eq!(diagnostics.total_concerns, 8);
+    assert_eq!(diagnostics.omitted_concerns, 0);
+    assert_eq!(diagnostics.counts.capability_reports, 1);
+    assert_eq!(diagnostics.counts.classic_data_frames, 2);
+    assert_eq!(
+        diagnostics.counts.tx_accepted + diagnostics.counts.tx_terminal,
+        0
+    );
+    let observed_at = [
+        6_875, 26_911, 126_974, 226_993, 236_959, 327_027, 427_027, 526_933,
+    ];
+    for (index, concern) in diagnostics.concerns.iter().enumerate() {
+        assert_eq!(concern.raw_fact.value(), index as u64 + 1);
+        assert_eq!(
+            concern.kind,
+            PhysicalDiagnosticConcernKind::HostProtocolFault {
+                kind: HostProtocolFaultKind::CorruptPacket,
+            }
+        );
+        let event = analysis.facts()[index].event();
+        assert!(
+            event.gateway_metadata().is_none(),
+            "no invented device clock"
+        );
+        let host = event.host_metadata().unwrap();
+        assert_eq!(host.last_known_scope(), None);
+        assert_eq!(host.host_observed_at().value(), observed_at[index]);
+    }
+    assert_eq!(diagnostics.latest_capability.unwrap().raw_fact.value(), 9);
+    let capability = analysis.facts()[8].event().gateway_metadata().unwrap();
+    assert_eq!(capability.stream_sequence().value(), 885_653);
+    assert_eq!(analysis.samples().len(), 2);
+    assert_eq!(analysis.samples()[0].raw_event().value(), 10);
+    assert_eq!(analysis.samples()[1].raw_event().value(), 11);
+    for sample in analysis.samples() {
+        assert_eq!(sample.actual_position_ticks(), 0);
+        assert_eq!(sample.target_position_ticks(), 0);
+    }
+    let status = analysis.facts()[9].event().gateway_metadata().unwrap();
+    assert_eq!(status.device_timestamp().time().value(), 83_671_451_188);
+    assert_eq!(status.host_received_at().value(), 629_992);
+    // A later valid report must not hide the startup concerns or turn this
+    // deliberately unfinalized historical prefix into live/current evidence.
+    assert!(analysis.current_values().is_none());
+    assert_eq!(analysis.source_history_exhausted(), None);
 }
 impl Drop for CapturedPrefix {
     fn drop(&mut self) {

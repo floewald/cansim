@@ -66,3 +66,19 @@ Next after completion: opt-in native ESP walkthrough (W3b/H2c); accepted chart
 interaction controls remain a separate software slice. Rust is the selected
 rest-bus engine direction. C authoring/integration is a later decision, not a
 second scheduler or a new ABI in this chart slice.
+
+## Independent basic verification follow-up
+
+The [2026-10-09 checks](../../hil/fixtures/esp-stream-2026-10-09-basic.md)
+proved short passive real reception/store/reopen (53 CAN frames), browser
+preview marker/raw linking and legend visibility, plus focused fake-report
+H1/H2 regressions. Eight pre-handshake host faults and one capability retry
+remain visible and belong to H3b; the new original-data regression preserves
+their analysis, not their serial-level cause. This does not close native
+live rendering or guarded TX acceptance.
+
+The user accepted the chart interaction direction. Next software slice: an
+explicit follow-live trailing time window, pause/resume following without
+stopping reception, and fit-history. The current chart fits loaded history;
+it does not yet scroll a fixed-width time window. Keep viewport bounds separate
+from recording retention, and retain the existing segment/time provenance.

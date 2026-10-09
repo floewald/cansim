@@ -57,7 +57,9 @@ frame; selecting a raw row moves the chart cursor. Position uses the fixture
 decoder; command signals use the included DBC. Load further trace pages to see
 the rest of the completed session. Scales currently fit loaded samples and
 change as pages load; legend values are last-loaded historical values, not
-live readings. The Operate tools still use their older charts. Docking,
+live readings. The live H1/H2 Operate tools now use the shared chart too, with
+separate continuity segments and original device timestamps in marker evidence;
+the fixed fake Motor Bench still uses its older plot. Docking,
 detached windows, configurable signal scales/colours and the combined
 live-chart/frames/motor-panel layout are not implemented.
 
