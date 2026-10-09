@@ -51,9 +51,14 @@ unloaded facts, and late old pages/failures cannot join a new session. Workspace
 DTO/export, component/bridge tests and historical browser inspection support
 this checkpoint; native/HIL/load remain unproven. See the plan's desktop evidence.
 
-Next software boundary: write the bounded **R2/M2/H2d recording-controls** plan
-for finite start/stop, health and offline analysis, using the implemented lower
-layers rather than rebuilding them. Physical latest-message continuity,
+The bounded **R2/M2/H2d recording-controls** work now has an application
+[finite controls checkpoint](finite-recording-controls.md): explicit Stop,
+separate finalization and a typed health snapshot over the existing local sink.
+Nine fake-event/real-file contracts and the Rust workspace gate passed; the
+bounded review's rejection/uncertainty evidence gap is covered. No physical
+action or UI controls are implied. Base: `22cd35d`, same integration branch.
+Next boundary: select the first UI capture source and save-location/trust policy,
+then wire finite controls and offline analysis. Physical latest-message continuity,
 retention and clocks require a separate plan. The
 [toolbar/ribbon design](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
 and optional layered value axes remain separate. Recording stays
@@ -64,11 +69,11 @@ queued as **R2/M2/H2d: finite controls, health and recorded analysis**, then
 [physical recorder lifecycle](physical-recording-lifecycle.md) and
 [passive stream capture](passive-stream-capture.md) describe completed lower
 layers, not a finished native recording workspace. Select a new bounded R2
-plan before implementation; do not restart those completed lower layers.
+UI plan before implementation; do not restart those completed lower layers.
 
-Next safe inspection: `git status --short --branch`, then the latest-message
-plan and linked triage. Focused desktop command:
-`npm --prefix apps/cansim-desktop run test:latest`.
+Next safe inspection: `git status --short --branch`, then the finite-controls
+plan and linked triage. Focused recorder command:
+`cargo test -p cansim-application --test physical_stream_capture_contract`.
 
 ## Still open / not implied
 

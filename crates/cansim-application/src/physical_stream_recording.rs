@@ -12,18 +12,68 @@ use cansim_physical::{
     PhysicalGatewayEvent, PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot,
 };
 use cansim_recording_local::{
-    PhysicalRecordingDisposition, PhysicalStreamRecordingReader, PhysicalStreamWriter,
-    PhysicalStreamWriterError,
+    MAX_PHYSICAL_STREAM_FACTS, PhysicalRecordingDisposition, PhysicalStreamRecordingReader,
+    PhysicalStreamWriter, PhysicalStreamWriterError,
 };
 use std::error::Error;
 use std::fmt;
 use std::path::PathBuf;
 
+/// Application intake state, not electrical bus state or source completeness.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalStreamCaptureState {
+    Capturing,
+    /// Intake is closed; the artifact still has no confirmed clean finish.
+    Stopped,
+    /// The local writer confirmed structural completion only.
+    Finalized,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalStreamCaptureOperation {
+    Record,
+    Stop,
+    Finish,
+}
+
+/// Stable reason for presentation; the returned operation error keeps storage
+/// details. Rejection and uncertainty must never be collapsed into success.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalStreamCaptureFailureKind {
+    InvalidState,
+    PendingFacts,
+    ForeignSource,
+    NonContiguousSequence { expected: Option<u64>, actual: u64 },
+    QueueFull,
+    WriterRejected,
+    WriterIndeterminate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhysicalStreamCaptureFailure {
+    pub operation: PhysicalStreamCaptureOperation,
+    pub kind: PhysicalStreamCaptureFailureKind,
+}
+
+/// One read-only in-memory snapshot for controls/diagnostics. `state` describes
+/// the whole application attempt; coordinator state alone can remain Capturing
+/// after non-mutating admission rejection. Neither this health snapshot nor
+/// sink acknowledgement proves lossless reception or universal durability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhysicalStreamCaptureHealth {
+    pub state: PhysicalStreamCaptureState,
+    pub coordinator: PhysicalRecordingStatus,
+    /// Bound on persisted facts, not bytes, CAN frames or elapsed time.
+    pub fact_limit: usize,
+    pub failure: Option<PhysicalStreamCaptureFailure>,
+}
+
 /// Synchronous low-rate capture. Each successful `record` has received the
 /// local sink's file-sync acknowledgement, not a power-loss guarantee.
 pub struct PhysicalStreamCapture {
     coordinator: PhysicalRecordingCoordinator<PhysicalStreamWriter>,
-    failed: bool,
+    failure: Option<PhysicalStreamCaptureFailure>,
 }
 impl PhysicalStreamCapture {
     pub fn create(
@@ -36,7 +86,7 @@ impl PhysicalStreamCapture {
             .expect("constant queue capacity is positive");
         Ok(Self {
             coordinator,
-            failed: false,
+            failure: None,
         })
     }
 
@@ -44,7 +94,7 @@ impl PhysicalStreamCapture {
         &mut self,
         event: PhysicalGatewayEvent,
     ) -> Result<(), PhysicalStreamCaptureError> {
-        if self.failed || self.coordinator.status().state != PhysicalRecordingState::Capturing {
+        if self.failed() || self.coordinator.status().state != PhysicalRecordingState::Capturing {
             return Err(PhysicalStreamCaptureError::Unavailable);
         }
         let sequence = self
@@ -59,37 +109,113 @@ impl PhysicalStreamCapture {
             .coordinator
             .accept(&fact)
             .and_then(|()| self.coordinator.pump_one().map(|_| ()));
-        if result.is_err() {
+        if let Err(error) = &result {
             // The domain intentionally leaves invalid-source admission unchanged.
             // At the capture boundary, any refused intake aborts this attempt:
             // ignoring it must never produce a misleading clean manifest.
-            self.failed = true;
+            self.note_failure(PhysicalStreamCaptureOperation::Record, error);
+        }
+        result.map_err(PhysicalStreamCaptureError::Operation)
+    }
+
+    /// Closes intake without finalizing. Wrong-state calls do not change a
+    /// previously closed attempt; no writer operation or hardware action occurs.
+    pub fn stop(&mut self) -> Result<(), PhysicalStreamCaptureError> {
+        if self.failed() || self.coordinator.status().state != PhysicalRecordingState::Capturing {
+            return Err(PhysicalStreamCaptureError::Unavailable);
+        }
+        let result = self.coordinator.stop();
+        if let Err(error) = &result {
+            self.note_failure(PhysicalStreamCaptureOperation::Stop, error);
         }
         result.map_err(PhysicalStreamCaptureError::Operation)
     }
 
     /// Explicit normal completion only; Drop and error cleanup never call this.
+    /// Capturing remains supported for existing finite CLI callers. A stopped
+    /// attempt can finish too; synchronous `record` already drained its queue.
     pub fn finish(&mut self) -> Result<(), PhysicalStreamCaptureError> {
-        if self.failed || self.coordinator.status().state != PhysicalRecordingState::Capturing {
+        let state = self.coordinator.status().state;
+        if self.failed()
+            || !matches!(
+                state,
+                PhysicalRecordingState::Capturing | PhysicalRecordingState::Stopping
+            )
+        {
             return Err(PhysicalStreamCaptureError::Unavailable);
         }
-        let result = self
-            .coordinator
-            .stop()
-            .and_then(|()| self.coordinator.finish());
-        if result.is_err() {
-            self.failed = true;
+        let stop_result = if state == PhysicalRecordingState::Capturing {
+            self.coordinator.stop()
+        } else {
+            Ok(())
+        };
+        let result = stop_result.and_then(|()| self.coordinator.finish());
+        if let Err(error) = &result {
+            self.note_failure(PhysicalStreamCaptureOperation::Finish, error);
         }
         result.map_err(PhysicalStreamCaptureError::Operation)
     }
 
     #[must_use]
+    /// Low-level coordinator view. Use `health` for application lifecycle:
+    /// source refusal can abort intake without mutating coordinator state.
     pub fn status(&self) -> PhysicalRecordingStatus {
         self.coordinator.status()
     }
     #[must_use]
     pub const fn failed(&self) -> bool {
-        self.failed
+        self.failure.is_some()
+    }
+
+    #[must_use]
+    pub fn health(&self) -> PhysicalStreamCaptureHealth {
+        let coordinator = self.coordinator.status();
+        let state = if self.failed() {
+            PhysicalStreamCaptureState::Failed
+        } else {
+            match coordinator.state {
+                PhysicalRecordingState::Capturing => PhysicalStreamCaptureState::Capturing,
+                PhysicalRecordingState::Stopping => PhysicalStreamCaptureState::Stopped,
+                PhysicalRecordingState::Complete => PhysicalStreamCaptureState::Finalized,
+                PhysicalRecordingState::Failed(_) => PhysicalStreamCaptureState::Failed,
+            }
+        };
+        PhysicalStreamCaptureHealth {
+            state,
+            coordinator,
+            fact_limit: MAX_PHYSICAL_STREAM_FACTS,
+            failure: self.failure,
+        }
+    }
+
+    fn note_failure(
+        &mut self,
+        operation: PhysicalStreamCaptureOperation,
+        error: &PhysicalRecordingError<PhysicalStreamWriterError>,
+    ) {
+        let kind = match error {
+            PhysicalRecordingError::InvalidState => PhysicalStreamCaptureFailureKind::InvalidState,
+            PhysicalRecordingError::PendingFacts => PhysicalStreamCaptureFailureKind::PendingFacts,
+            PhysicalRecordingError::ForeignSource => {
+                PhysicalStreamCaptureFailureKind::ForeignSource
+            }
+            PhysicalRecordingError::NonContiguousSequence { expected, actual } => {
+                PhysicalStreamCaptureFailureKind::NonContiguousSequence {
+                    expected: *expected,
+                    actual: *actual,
+                }
+            }
+            PhysicalRecordingError::QueueFull => PhysicalStreamCaptureFailureKind::QueueFull,
+            PhysicalRecordingError::WriterRejected(_) => {
+                PhysicalStreamCaptureFailureKind::WriterRejected
+            }
+            PhysicalRecordingError::WriterIndeterminate(_) => {
+                PhysicalStreamCaptureFailureKind::WriterIndeterminate
+            }
+        };
+        // Keep the original cause even if a caller later attempts cleanup.
+        self.failure
+            .get_or_insert(PhysicalStreamCaptureFailure { operation, kind });
     }
 }
 
@@ -106,7 +232,7 @@ impl fmt::Display for PhysicalStreamCaptureError {
             Self::Operation(error) => write!(f, "physical stream attempt failed: {error:?}"),
             Self::Unavailable => write!(
                 f,
-                "physical stream capture is failed or no longer capturing"
+                "physical stream operation is unavailable in the current capture state"
             ),
         }
     }

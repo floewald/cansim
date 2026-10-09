@@ -1,6 +1,12 @@
-use cansim_application::{PhysicalStreamCapture, PhysicalStreamRecordingAnalysis};
+use cansim_application::{
+    MAX_PHYSICAL_STREAM_FACTS, PhysicalStreamCapture, PhysicalStreamCaptureFailureKind,
+    PhysicalStreamCaptureOperation, PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis,
+};
 use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier, RecordingId};
-use cansim_physical::recording::{PhysicalRecordingContext, PhysicalRecordingState};
+use cansim_physical::recording::{
+    PhysicalRecordingContext, PhysicalRecordingError, PhysicalRecordingFailure,
+    PhysicalRecordingState,
+};
 use cansim_physical::{
     DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayStreamSequence, HostDataLoss,
     HostDataLossReason, HostEventMetadata, HostReceiptTimeUs, PhysicalCanFrameObserved,
@@ -166,8 +172,184 @@ fn finalized_source_loss_is_not_mistaken_for_recording_or_motor_success() {
     );
     capture.record(loss.clone()).unwrap();
     capture.finish().unwrap();
+    assert_eq!(
+        capture.health().state,
+        PhysicalStreamCaptureState::Finalized
+    );
     let analysis = PhysicalStreamRecordingAnalysis::open(&directory.0).unwrap();
     assert_eq!(analysis.facts()[1].event(), &loss);
     assert!(analysis.current_values().is_none());
     assert_eq!(analysis.samples().len(), 1);
+}
+
+#[test]
+fn explicit_stop_closes_intake_but_only_finish_finalizes_the_artifact() {
+    let directory = Directory::new();
+    let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+    let initial = capture.health();
+    assert_eq!(initial.state, PhysicalStreamCaptureState::Capturing);
+    assert_eq!(initial.coordinator.context, context());
+    assert_eq!(initial.fact_limit, MAX_PHYSICAL_STREAM_FACTS);
+    assert_eq!(initial.coordinator.admitted_facts, 0);
+    assert_eq!(initial.failure, None);
+
+    capture.record(status(1, 10)).unwrap();
+    capture.stop().unwrap();
+    let stopped = capture.health();
+    assert_eq!(stopped.state, PhysicalStreamCaptureState::Stopped);
+    assert_eq!(stopped.coordinator.admitted_facts, 1);
+    assert_eq!(stopped.coordinator.sink_accepted_facts, 1);
+    assert_eq!(stopped.coordinator.pending_facts, 0);
+    assert!(capture.record(status(1, 11)).is_err());
+    assert!(capture.stop().is_err());
+    assert_eq!(capture.health(), stopped);
+    assert!(!directory.0.join("physical_stream_manifest.v1").exists());
+    let prefix = PhysicalStreamRecordingAnalysis::open(&directory.0).unwrap();
+    assert_eq!(prefix.facts().len(), 1);
+    assert!(prefix.current_values().is_none());
+
+    capture.finish().unwrap();
+    let finalized = capture.health();
+    assert_eq!(finalized.state, PhysicalStreamCaptureState::Finalized);
+    assert_eq!(finalized.failure, None);
+    assert!(capture.finish().is_err());
+    assert!(capture.stop().is_err());
+    assert!(capture.record(status(1, 11)).is_err());
+    assert_eq!(capture.health(), finalized);
+    assert!(
+        PhysicalStreamRecordingAnalysis::open(&directory.0)
+            .unwrap()
+            .current_values()
+            .is_some()
+    );
+}
+
+#[test]
+fn health_exposes_foreign_source_abort_even_when_coordinator_is_still_capturing() {
+    let directory = Directory::new();
+    let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+    capture.record(status(1, 10)).unwrap();
+    assert!(capture.record(status(99, 11)).is_err());
+    let health = capture.health();
+    // Domain admission rejection is non-mutating; application intake is aborted.
+    assert_eq!(health.coordinator.state, PhysicalRecordingState::Capturing);
+    assert_eq!(health.state, PhysicalStreamCaptureState::Failed);
+    let failure = health.failure.unwrap();
+    assert_eq!(failure.operation, PhysicalStreamCaptureOperation::Record);
+    assert_eq!(
+        failure.kind,
+        PhysicalStreamCaptureFailureKind::ForeignSource
+    );
+    assert_eq!(health.coordinator.admitted_facts, 1);
+    assert_eq!(health.coordinator.sink_accepted_facts, 1);
+    assert!(capture.stop().is_err());
+    assert!(capture.finish().is_err());
+    assert!(capture.record(status(1, 12)).is_err());
+    assert_eq!(
+        capture.health(),
+        health,
+        "first failure must not be overwritten"
+    );
+}
+
+#[test]
+fn health_keeps_uncertain_append_distinct_from_acknowledged_facts() {
+    let directory = Directory::new();
+    let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+    capture.record(status(1, 10)).unwrap();
+    std::fs::write(
+        directory
+            .0
+            .join("physical_stream_chunks")
+            .join("00000000000000000002.chunk.v1"),
+        b"blocked",
+    )
+    .unwrap();
+    assert!(capture.record(status(1, 11)).is_err());
+    let health = capture.health();
+    assert_eq!(health.state, PhysicalStreamCaptureState::Failed);
+    assert_eq!(health.coordinator.admitted_facts, 2);
+    assert_eq!(health.coordinator.sink_accepted_facts, 1);
+    assert_eq!(health.coordinator.pending_facts, 1);
+    let failure = health.failure.unwrap();
+    assert_eq!(failure.operation, PhysicalStreamCaptureOperation::Record);
+    assert_eq!(
+        failure.kind,
+        PhysicalStreamCaptureFailureKind::WriterIndeterminate
+    );
+    assert!(capture.finish().is_err());
+    assert_eq!(capture.health(), health);
+}
+
+#[test]
+fn health_reports_finish_failure_without_inventing_success_or_retrying() {
+    let directory = Directory::new();
+    let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+    capture.record(status(1, 10)).unwrap();
+    capture.stop().unwrap();
+    std::fs::create_dir(directory.0.join("physical_stream_manifest.v1")).unwrap();
+    assert!(capture.finish().is_err());
+    let health = capture.health();
+    assert_eq!(health.state, PhysicalStreamCaptureState::Failed);
+    assert_eq!(health.coordinator.sink_accepted_facts, 1);
+    assert_eq!(health.coordinator.pending_facts, 0);
+    let failure = health.failure.unwrap();
+    assert_eq!(failure.operation, PhysicalStreamCaptureOperation::Finish);
+    assert_eq!(
+        failure.kind,
+        PhysicalStreamCaptureFailureKind::WriterIndeterminate
+    );
+    assert!(capture.finish().is_err());
+    assert_eq!(capture.health(), health);
+    let prefix = PhysicalStreamRecordingAnalysis::open(&directory.0).unwrap();
+    assert_eq!(prefix.facts().len(), 1);
+    assert!(prefix.current_values().is_none());
+}
+
+#[test]
+fn finite_fact_limit_is_a_definite_rejection_not_an_uncertain_write() {
+    let directory = Directory::new();
+    let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+    for sequence in 0..MAX_PHYSICAL_STREAM_FACTS as u64 {
+        capture.record(status(1, sequence)).unwrap();
+    }
+    // Use the real bound: unlike an obstructed file, the writer knows this
+    // refused fact was never written. Admission is still not acknowledgement.
+    let error = capture
+        .record(status(1, MAX_PHYSICAL_STREAM_FACTS as u64))
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        cansim_application::PhysicalStreamCaptureError::Operation(
+            PhysicalRecordingError::WriterRejected(
+                cansim_recording_local::PhysicalStreamWriterError::FactLimitReached
+            )
+        )
+    ));
+    let health = capture.health();
+    assert_eq!(health.state, PhysicalStreamCaptureState::Failed);
+    assert_eq!(
+        health.coordinator.state,
+        PhysicalRecordingState::Failed(PhysicalRecordingFailure::AppendRejected)
+    );
+    assert_eq!(
+        health.coordinator.admitted_facts,
+        MAX_PHYSICAL_STREAM_FACTS as u64 + 1
+    );
+    assert_eq!(
+        health.coordinator.sink_accepted_facts,
+        MAX_PHYSICAL_STREAM_FACTS as u64
+    );
+    assert_eq!(health.coordinator.pending_facts, 1);
+    let failure = health.failure.unwrap();
+    assert_eq!(failure.operation, PhysicalStreamCaptureOperation::Record);
+    assert_eq!(
+        failure.kind,
+        PhysicalStreamCaptureFailureKind::WriterRejected
+    );
+    assert!(capture.record(status(1, 9999)).is_err());
+    assert!(capture.stop().is_err());
+    assert!(capture.finish().is_err());
+    assert_eq!(capture.health(), health);
+    assert!(!directory.0.join("physical_stream_manifest.v1").exists());
 }

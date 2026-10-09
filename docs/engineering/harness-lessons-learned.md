@@ -9,6 +9,19 @@ The harness can increasingly automate checks for known invariants. It cannot
 autonomously decide product scope, accept a safety model, or authorize physical
 bus transmission; those remain explicit human decisions.
 
+## 2026-10: Storage obstruction does not prove definite rejection
+
+The finite recording plan review found that obstructing a chunk/manifest path
+exercises the writer's conservative indeterminate-I/O result, not its definite
+pre-write rejection. Added a real fact-limit regression alongside those fault
+tests. It checks unchanged sink acknowledgement, a separately admitted pending
+fact, the typed rejection and stable first failure after refused cleanup calls.
+
+When testing persistence health, prove rejection and uncertainty separately at
+the boundary that knows the difference. Neither means success; uncertainty
+must never authorize replay. These local-file tests do not establish disk-full,
+power-loss, high-rate or hardware behavior.
+
 ## 2026-10: A build-profile label must match compiled behavior
 
 The fault-bench review found that a saved SDK configuration could enable fault

@@ -108,7 +108,16 @@ Read-only stream analysis reuses physical-history paging and the motor projectio
 unclean tails retain verified samples but cannot expose a latest value. Source
 retention is unknown because this container does not store that field. Native
 UI recording controls and high-rate performance remain open; file sync does not
-promise universal power-loss durability. See the
+promise universal power-loss durability. The application now exposes a finite
+Stop boundary separately from explicit finalization, plus a typed in-memory
+health snapshot combining application lifecycle, source/context, admission and
+sink-acknowledged counts, the existing fact limit and first failure category.
+Application refusal can report Failed even when the coordinator's non-mutating
+source guard leaves its own state Capturing. Closed-state calls cannot overwrite
+the first failure or turn a stopped attempt into a clean artifact. The existing
+CLI's finish-from-Capturing remains supported; no file bytes or hardware
+authority changed. Health is not persisted or a completeness guarantee. See
+the [finite controls checkpoint](../plans/finite-recording-controls.md) and the
 [recording lifecycle plan](../plans/physical-recording-lifecycle.md) and
 [incremental writer plan](../plans/incremental-physical-recording.md), followed by
 the [passive stream integration](../plans/passive-stream-capture.md).
