@@ -3,6 +3,7 @@
 mod browser_preview;
 mod device_inventory;
 mod latest_messages;
+mod recording_settings;
 
 use latest_messages::{DesktopLatestMessages, desktop_latest_messages};
 
@@ -1467,6 +1468,7 @@ fn main() {
         return;
     }
     tauri::Builder::default()
+        .manage(recording_settings::RecordingSettingsIo::default())
         .manage(DesktopState {
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
             recording_workspace: Mutex::new(DevelopmentRecordingInspectionWorkspace::new(
@@ -1477,6 +1479,8 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            recording_settings::get_recording_storage_settings,
+            recording_settings::save_recording_storage_settings,
             device_inventory::list_serial_device_candidates,
             run_motor_preset,
             load_next_trace_page,

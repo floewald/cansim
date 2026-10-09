@@ -28,6 +28,7 @@ protocol semantics or authority do.
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
+| Change the future recording destination | [Recording storage settings](user-guide/recording-storage.md). Native preference only; recording controls remain a separate slice. |
 | Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
 | Choose the right engineering or HIL workflow | [Workflows and rules](engineering/workflows-and-rules.md), then the detailed [engineering harness](engineering/harness.md). |
 | Investigate a failure without guessing its cause | [Diagnostic analysis workflow](engineering/diagnostic-analysis.md), with the [gateway startup example](plans/gateway-startup-diagnostics.md). |

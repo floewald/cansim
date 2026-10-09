@@ -48,7 +48,12 @@ mod physical_receive_binding;
 mod physical_recording;
 mod physical_session;
 mod physical_stream_recording;
+mod recording_storage_settings;
 mod workbench_project;
+
+pub use recording_storage_settings::{
+    MAX_RECORDING_DIRECTORY_BYTES, RecordingStorageSettings, RecordingStorageSettingsError,
+};
 
 pub use workbench_project::{
     VirtualWorkbenchProjectSnapshot, VirtualWorkbenchSessionState, WorkbenchBus, WorkbenchBusId,

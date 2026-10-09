@@ -46,6 +46,7 @@ const load = file => {
       if (name === "./WorkbenchShell") return shell;
       if (name === "./HardwareWorkspace") return hardware;
       if (name === "./LatestMessages") return latest;
+      if (name === "./RecordingStorageSettings") return recordingSettings;
       if (name.endsWith(".css")) return {};
       return require(name);
     },
@@ -54,8 +55,9 @@ const load = file => {
   return exports;
 };
 
-const shell = load("WorkbenchShell.tsx");
 const bridge = load("desktopBridge.ts");
+const recordingSettings = load("RecordingStorageSettings.tsx");
+const shell = load("WorkbenchShell.tsx");
 const chartModel = load("chartModel.ts");
 const chartViewport = load("chartViewport.ts");
 const chartGestures = load("chartGestures.ts");

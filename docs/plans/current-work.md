@@ -57,8 +57,13 @@ separate finalization and a typed health snapshot over the existing local sink.
 Nine fake-event/real-file contracts and the Rust workspace gate passed; the
 bounded review's rejection/uncertainty evidence gap is covered. No physical
 action or UI controls are implied. Base: `22cd35d`, same integration branch.
-Next boundary: select the first UI capture source and save-location/trust policy,
-then wire finite controls and offline analysis. Physical latest-message continuity,
+The user selected an app-managed default recording folder with an override in
+Settings. The [storage setting checkpoint](recording-storage-settings.md) now
+implements persistent native preferences, validation and explicit reset; capture
+controls are not connected yet. Base: `f2a0b10`, same integration branch.
+Next boundary: application-owned finite recording workspace, virtual/fake
+acceptance, then UI controls/offline analysis using the setting at start.
+Physical latest-message continuity,
 retention and clocks require a separate plan. The
 [toolbar/ribbon design](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
 and optional layered value axes remain separate. Recording stays
@@ -71,9 +76,9 @@ queued as **R2/M2/H2d: finite controls, health and recorded analysis**, then
 layers, not a finished native recording workspace. Select a new bounded R2
 UI plan before implementation; do not restart those completed lower layers.
 
-Next safe inspection: `git status --short --branch`, then the finite-controls
-plan and linked triage. Focused recorder command:
-`cargo test -p cansim-application --test physical_stream_capture_contract`.
+Next safe inspection: `git status --short --branch`, then storage-settings and
+finite-controls plans. Focused preference command:
+`npm --prefix apps/cansim-desktop run test:settings`.
 
 ## Still open / not implied
 

@@ -121,6 +121,20 @@ the [finite controls checkpoint](../plans/finite-recording-controls.md) and the
 [recording lifecycle plan](../plans/physical-recording-lifecycle.md) and
 [incremental writer plan](../plans/incremental-physical-recording.md), followed by
 the [passive stream integration](../plans/passive-stream-capture.md).
+
+The native Settings view now exposes an app-managed default recording directory
+with a persistent override and explicit reset. Application policy owns immutable
+absolute-path resolution; the desktop adapter owns OS path lookup, bounded
+versioned preference I/O and DTO serialization. Preferences use a fixed file in
+app-config, staged publication and a dedicated off-window-thread lock, not
+session locks. Invalid saved preferences are errors, not silent defaults.
+Reading/changing the setting neither creates capture directories, moves old
+artifacts nor changes a running writer; future capture starts must bind and
+preflight their selected destination. Browser preview refuses both commands.
+Existing CLI destinations and fixed development inspection remain independent.
+Native capture controls do not consume this setting yet. See the
+[storage setting checkpoint](../plans/recording-storage-settings.md).
+
 A [five-second ESP run](../../hil/fixtures/passive-stream-2026-10-03.md) proved
 finite receive/store/reopen with 54 CAN frames and preserved startup faults;
 it does not establish source completeness or high-rate performance.

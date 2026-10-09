@@ -52,8 +52,10 @@ The user deferred the
 to continue independent software work. Minimum stacked heights/scrolling are
 now implemented, as is row 3's completed virtual desktop projection. The
 [finite recorder application checkpoint](plans/finite-recording-controls.md)
-adds explicit Stop and typed health without UI/hardware changes. Next select
-the UI capture source and save-location/trust boundary before wiring controls;
+adds explicit Stop and typed health without UI/hardware changes. The user chose
+an app-managed recording directory with a persistent Settings override; the
+[storage checkpoint](plans/recording-storage-settings.md) implements that
+preference, not capture. Next wire application-owned finite workspace/controls;
 physical/latest freshness is a separate contract. The current
 equal-weight buttons remain provisional; agree on grouping, action versus mode
 styling and accessible state feedback before redesigning them.

@@ -66,6 +66,17 @@
 .wb-settings h1 { margin: 0; font-size: 16px; font-weight: 500; }
 .wb-settings-content { padding: 18px 14px; max-width: 420px; }
 .wb-settings-content p { color: var(--wb-muted); font-size: 12px; line-height: 1.6; margin: 18px 0 0; }
+.wb-recording-settings { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--wb-border); }
+.wb-recording-settings h2 { font-size: 14px; font-weight: 500; margin: 0; }
+.wb-recording-paths { font-size: 12px; line-height: 1.5; }
+.wb-recording-paths dt { margin-top: 10px; color: var(--wb-muted); }
+.wb-recording-paths dd { margin: 2px 0 0; overflow-wrap: anywhere; font-family: monospace; }
+.wb-recording-toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.wb-recording-directory { display: grid; gap: 6px; font-size: 13px; margin: 12px 0 8px; }
+.wb-recording-directory input { min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 8px; }
+.wb-recording-settings small { color: var(--wb-muted); line-height: 1.5; }
+.wb-recording-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.wb-settings-content .wb-recording-settings .error { color: var(--wb-error); }
 main.wb-content { flex: 1; min-width: 0; max-width: none; padding: 16px; margin: 0; }
 .wb-content h1 { font-size: 1.2rem; font-weight: 550; }
 .wb-statusbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 6px 16px; margin: 0; font-size: 12px; background: var(--wb-chrome); border-top: 1px solid var(--wb-border); color: var(--wb-muted); }

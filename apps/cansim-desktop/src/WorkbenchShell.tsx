@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RecordingStorageSettings } from "./RecordingStorageSettings";
 import "./workbench-shell.css";
 
 export type Workspace = "hardware" | "bench" | "operate" | "analysis";
@@ -109,6 +110,7 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
             </select>
           </label>
           <p>Application appearance only. Adapter settings belong in Hardware.</p>
+          <RecordingStorageSettings active={props.settingsOpen}/>
         </div>
       </section>
       <main className="wb-content" hidden={props.settingsOpen}>{props.children}</main>

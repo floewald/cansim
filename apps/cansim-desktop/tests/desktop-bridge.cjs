@@ -20,7 +20,7 @@ function load(preview, native, version = 2, source = report) {
 }
 (async () => {
   const bridge = load(true, true); // Explicit preview overrides native availability.
-  for (const command of ["start_live_h1_gateway_receive", "start_live_h2_gateway", "arm_live_h2_gateway", "apply_live_h2_target", "stop_live_h2_gateway", "list_serial_device_candidates", "open_development_recording_fixture", "unknown"]) {
+  for (const command of ["start_live_h1_gateway_receive", "start_live_h2_gateway", "arm_live_h2_gateway", "apply_live_h2_target", "stop_live_h2_gateway", "list_serial_device_candidates", "get_recording_storage_settings", "save_recording_storage_settings", "open_development_recording_fixture", "unknown"]) {
     await assert.rejects(bridge.invoke(command), /unavailable in browser preview/i);
   }
   assert.equal(calls.length, 0); assert.equal(fetches, 0, "refusals occur before even loading preview data");

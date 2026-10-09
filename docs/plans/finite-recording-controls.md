@@ -68,7 +68,8 @@ all-target lint, deterministic workspace tests and 124 Markdown-file checks.
 Existing finish-from-Capturing and CLI recording contracts still pass. No
 frontend or firmware changed; no browser/native/HIL evidence is claimed.
 
-The next UI plan needs a save-location decision: app-managed local recordings
-first (export later), or operator folder selection for each start. Virtual-first
-acceptance remains the default. This choice does not select an async physical
-writer policy or a long-running recording format.
+The user selected app-managed local recordings by default with an override in
+Settings. The [storage preference checkpoint](recording-storage-settings.md)
+implements that boundary; export and runtime capture controls remain separate.
+Virtual-first acceptance remains the default. This choice does not select an
+async physical writer policy or a long-running recording format.
