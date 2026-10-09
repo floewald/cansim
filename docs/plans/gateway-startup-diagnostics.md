@@ -68,6 +68,10 @@ Branch: `codex/gateway-startup-diagnostics`, based on `e63f3d4`.
 Next focused command: `cargo test --locked -p cansim-physical startup`.
 Do not claim the capability-retry mitigation fixes the missing-reply cause.
 
+Current follow-up: [bounded HIL fault bench](hil-fault-bench.md). It records the
+temporary fault-testing detour and the return to R2 recording. The unresolved
+H3b items below remain open; controlled injection is not their root-cause proof.
+
 ## Results and remaining uncertainty
 
 The red test first observed `CorruptPacket` instead of

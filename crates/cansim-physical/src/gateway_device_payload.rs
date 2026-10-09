@@ -1089,6 +1089,51 @@ mod tests {
         assert!(events[0].gateway_metadata().is_none());
     }
 
+    #[test]
+    fn fault_bench_damaged_fourth_observation_recovers_with_explicit_one_position_loss() {
+        let request = GatewayRequestId::new(9);
+        let mut bytes = GatewayPacketCodec::encode(&capability_report_packet(request, 10));
+        for sequence in 11..=15 {
+            let mut framed = GatewayPacketCodec::encode(&observed_packet(sequence, 0x101, &[1]));
+            if sequence == 14 {
+                // Same bounded mutation as the opt-in firmware UART policy:
+                // COBS requires254 following bytes; max encoded length is129.
+                framed[0] = 0xff;
+                assert!(matches!(
+                    GatewayPacketCodec::decode_framed(&framed),
+                    Err(GatewayPacketDecodeError::CobsMalformed)
+                ));
+            }
+            bytes.extend(framed);
+        }
+        let run = |chunk_size| {
+            let mut stream =
+                GatewayReceiveByteStream::new(AdapterId::new(7), PhysicalChannelId::new(0));
+            stream.begin_capabilities(request).unwrap();
+            bytes
+                .chunks(chunk_size)
+                .flat_map(|chunk| stream.receive_bytes(HostReceiptTimeUs::new(100), chunk))
+                .collect::<Vec<_>>()
+        };
+        let facts = run(bytes.len());
+        assert_eq!(facts, run(1));
+        assert_eq!(facts, run(7));
+        assert!(matches!(facts.as_slice(), [
+            PhysicalGatewayEvent::Capabilities(_),
+            PhysicalGatewayEvent::CanFrameObserved(_),
+            PhysicalGatewayEvent::CanFrameObserved(_),
+            PhysicalGatewayEvent::CanFrameObserved(_),
+            PhysicalGatewayEvent::HostProtocolFault(fault),
+            PhysicalGatewayEvent::HostDataLoss(loss),
+            PhysicalGatewayEvent::CanFrameObserved(last)
+        ] if fault.kind() == HostProtocolFaultKind::PacketFramingInvalid
+            && loss.reason() == HostDataLossReason::GatewaySequenceGap
+            && loss.quantity() == PhysicalDataLossQuantity::Exact(1)
+            && last.metadata().stream_sequence().value() == 15));
+        // The missing position is a gateway observation, not proof that the
+        // physical CAN frame was lost; the UART test altered its envelope only.
+    }
+
     fn capability_report_packet(request: GatewayRequestId, sequence: u64) -> GatewayPacket {
         let mut payload = metadata_payload(sequence);
         payload.extend_from_slice(&500_000_u32.to_le_bytes());

@@ -126,6 +126,15 @@ facts remain opaque. H2 envelope/control failures still use their existing
 error/latch path. See the [startup diagnostic checkpoint](../plans/gateway-startup-diagnostics.md)
 and [analysis workflow](../engineering/diagnostic-analysis.md).
 
+Separate opt-in fault-bench firmware now uses a portable finite policy at the
+actual UART egress and motor status-publication seams. It damages one serial
+observation envelope after capability and suppresses 20 ECU status intents
+while ticks/heartbeat continue. Normal profiles inject nothing; compile checks
+bind actual fault behavior to the selected build profile and forbid H2/servo
+combinations. This is a bench fixture, not a generic domain fault engine or
+automatic live-freshness diagnosis. See the [fault-bench checkpoint](../plans/hil-fault-bench.md)
+for software evidence, pending hardware acceptance and the recording return point.
+
 A pure Classic-CAN receive-intent model separately compares desired adapter,
 channel and nonzero nominal bitrate against observed capability evidence.
 Matches retain full scope/raw reference; missing evidence and mismatches have

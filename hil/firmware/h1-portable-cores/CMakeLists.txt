@@ -47,3 +47,11 @@ add_test(NAME h1_servo_config_contract
         -DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/servo-config-checks
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/servo_config_contract.cmake
 )
+
+add_library(h1_fault_bench_policy STATIC src/fault_bench.c)
+target_include_directories(h1_fault_bench_policy PUBLIC include)
+target_compile_options(h1_fault_bench_policy PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_fault_bench_tests tests/h1_fault_bench_tests.c)
+target_link_libraries(h1_fault_bench_tests PRIVATE h1_fault_bench_policy h1_gateway_core h1_motor_ecu_core)
+target_compile_options(h1_fault_bench_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_fault_bench_tests COMMAND h1_fault_bench_tests)

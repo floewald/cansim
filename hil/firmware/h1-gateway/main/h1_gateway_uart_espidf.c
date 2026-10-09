@@ -1,4 +1,6 @@
 #include "h1_gateway_uart_espidf.h"
+#include "h1_board_config.h"
+#include "h1/fault_bench.h"
 
 #include "driver/gpio.h"
 #include "driver/uart.h"
@@ -13,7 +15,10 @@ enum {
     H1_GATEWAY_UART0_RX_GPIO = GPIO_NUM_3,
 };
 
+static h1_gateway_fault_bench_t fault_bench;
+
 esp_err_t h1_gateway_uart_start_protocol(void) {
+    h1_gateway_fault_bench_init(&fault_bench, H1_FAULT_BENCH_ENABLED);
     const uart_config_t config = {
         .baud_rate = H1_GATEWAY_UART_BAUD_RATE,
         .data_bits = UART_DATA_8_BITS,
@@ -58,6 +63,14 @@ bool h1_gateway_uart_write_packet(const h1_gateway_packet_t *packet) {
         H1_GATEWAY_PACKET_OK) {
         return false;
     }
-    return uart_write_bytes(UART_NUM_0, (const char *)framed, framed_length) ==
-           (int)framed_length;
+    /* Only an explicitly built fault image can modify one serial envelope.
+     * The runtime's CAN observation and sequence stay unchanged, so the host
+     * must retain framing rejection and the subsequent stream gap honestly. */
+    (void)h1_gateway_fault_bench_damage(&fault_bench, packet, framed, framed_length);
+    const bool written = uart_write_bytes(UART_NUM_0, (const char *)framed, framed_length) ==
+                         (int)framed_length;
+    if (packet->type == H1_GATEWAY_PACKET_CAPABILITIES) {
+        h1_gateway_fault_bench_capability_complete(&fault_bench, written);
+    }
+    return written;
 }

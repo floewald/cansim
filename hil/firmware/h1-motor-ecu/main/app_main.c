@@ -10,6 +10,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "h1/motor_ecu.h"
+#include "h1/fault_bench.h"
 
 #if CONFIG_CANSIM_H1_PHYSICAL_PROFILE && H1_BOARD_ROLE != H1_BOARD_ROLE_MOTOR_ECU
 #error "H1 motor ECU physical image requires H1_BOARD_ROLE_MOTOR_ECU"
@@ -99,14 +100,22 @@ static void advance_due_ticks(
     uint64_t *next_tick_us,
     uint64_t now_us,
     bool publication_latched_off,
-    h1_motor_servo_t *servo
+    h1_motor_servo_t *servo,
+    h1_ecu_fault_bench_t *fault_bench
 ) {
     uint8_t due_ticks = 0U;
     while (now_us >= *next_tick_us && due_ticks < H1_MOTOR_MAX_CATCH_UP_TICKS) {
         h1_motor_ecu_outputs_t outputs;
         h1_motor_ecu_tick_10ms(ecu, &outputs);
+        const bool suppress_status = h1_ecu_fault_bench_suppress_status(
+            fault_bench, outputs.publish_status
+        );
         if (!publication_latched_off) {
-            const bool status_queued = publish_if_due(outputs.publish_status, &outputs.status);
+            /* Intentional absence is not a driver failure and never pauses
+             * plant ticks, RX, counters or heartbeat. Default images skip none. */
+            const bool status_queued = publish_if_due(
+                outputs.publish_status && !suppress_status, &outputs.status
+            );
             const bool heartbeat_queued = publish_if_due(outputs.publish_heartbeat, &outputs.heartbeat);
             if (!status_queued || !heartbeat_queued) {
                 latch_servo_fault(servo);
@@ -129,6 +138,7 @@ static void advance_due_ticks(
 static void run_verified_motor(void) {
     h1_motor_ecu_t ecu;
     h1_motor_servo_t servo;
+    h1_ecu_fault_bench_t fault_bench;
     bool publication_latched_off = false;
     const esp_err_t start = h1_motor_twai_start(H1_TWAI_TX_GPIO, H1_TWAI_RX_GPIO);
     if (start != ESP_OK) {
@@ -136,6 +146,7 @@ static void run_verified_motor(void) {
         return;
     }
     h1_motor_ecu_init(&ecu);
+    h1_ecu_fault_bench_init(&fault_bench, H1_FAULT_BENCH_ENABLED);
     const esp_err_t servo_start = h1_motor_servo_init(&servo, H1_SERVO_ENABLED, H1_SERVO_GPIO);
     if (servo_start != ESP_OK) {
         ESP_LOGE(TAG, "servo setup failed and output is fault-latched: %s", esp_err_to_name(servo_start));
@@ -182,7 +193,8 @@ static void run_verified_motor(void) {
             &next_tick_us,
             (uint64_t)esp_timer_get_time(),
             publication_latched_off,
-            &servo
+            &servo,
+            &fault_bench
         );
     }
 }

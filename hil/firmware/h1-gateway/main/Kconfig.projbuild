@@ -18,4 +18,14 @@ config CANSIM_H2_PHYSICAL_TX_PROFILE
         isolated bench. This is not a general CAN transmit capability and must
         never be used on a vehicle or company bus.
 
+config CANSIM_H1_FAULT_BENCH_PROFILE
+    bool "Enable the H3 bounded serial fault bench profile"
+    depends on CANSIM_H1_PHYSICAL_PROFILE
+    default n
+    help
+        Opts into one bounded observation-envelope framing defect after a
+        correlated capability was successfully written. Use only the separate
+        fault-bench image on a verified isolated bench with actuator power
+        disconnected. H2 transmission and servo output are prohibited.
+
 endmenu

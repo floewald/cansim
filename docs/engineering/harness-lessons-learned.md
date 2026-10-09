@@ -9,6 +9,20 @@ The harness can increasingly automate checks for known invariants. It cannot
 autonomously decide product scope, accept a safety model, or authorize physical
 bus transmission; those remain explicit human decisions.
 
+## 2026-10: A build-profile label must match compiled behavior
+
+The fault-bench review found that a saved SDK configuration could enable fault
+behavior in a normal physical build while the manifest still labelled it
+`physical`, or disable injection in a build labelled `fault-bench`. Supplying
+SDK defaults is not proof of the final generated configuration.
+
+The actual component now receives an expected-profile compile definition and
+rejects both mismatch directions against the generated SDK flags. Synthetic
+configuration regressions prove these guards alongside H2/servo exclusions.
+Manifest hashes/labels remain necessary but cannot substitute for checking the
+behavior they identify. Apply this rule to future debug/test/actuator profiles;
+SDK compilation and real image acceptance still need their own evidence.
+
 ## 2026-10: A rejected packet is not necessarily corrupt data
 
 **Context.** A passive capture retained eight `CorruptPacket` concerns before

@@ -1,0 +1,94 @@
+# Bounded HIL fault bench — H3 checkpoint
+
+## Current track and return point
+
+Base: `0b63bbb` on `codex/gateway-startup-diagnostics` (pushed, not merged
+to main). Specific host rejection reasons and storage round-trip regressions
+are complete. The last passive run received 60 Classic CAN frames, one
+capability, zero concerns and no retry. See the
+[startup diagnostic handoff](gateway-startup-diagnostics.md).
+
+This checkpoint adds **two named opt-in fault scenarios**, not coverage of all
+possible faults. After their software and separate HIL acceptance, return to
+**R2/M2/H2d recording control/health and recorded analysis**, then R2L/M2a
+long-running recording. UI layout, generic TX, LIN and servo motion are not
+part of this interruption. H3b missing-first-reply cause/raw ingress and H2
+mixed-error read-batch evidence loss remain open, not silently superseded.
+
+## Selected pair
+
+| Scenario | Trigger / bounded effect | Expected evidence | Non-claim |
+| --- | --- | --- | --- |
+| Gateway serial framing defect | Separate fault image: attempt damage of the fourth eligible Classic-observation write after the first successfully written correlated capability, once per boot, retaining its delimiter. Capability refresh never rearms it; capability/control/health packets are never modified. | H1 receive records `PacketFramingInvalid`; next valid gateway sequence records one missing event position, then raw CAN reception resumes. | Not a CAN electrical/CRC fault; not proof of historical startup cause. A failed UART write is not evidence the injection was delivered. |
+| ECU status silence | Separate fault image: suppress status intents at fixture ticks 1000 through 1199 (10–12 s of executed ticks after boot). Continue plant ticks, RX and heartbeat; resume without catch-up publication. | Pre/post status device-time/counter gap, heartbeat continues, later valid status resumes. | Not bus/serial loss; no automatic stale-value alarm or measured shaft claim. |
+
+The suppressed window contains 20 scheduled status intents, less than the
+8-bit counter wrap period. Scheduler delays mean fixture ticks need not equal
+wall time. Host must capture baseline and recovery; missing the boot-relative
+window is an incomplete experiment, not a pass.
+
+## Scope and safety
+
+- Small portable C policy used by the actual firmware adapters and host tests;
+  no generic fault framework, new CAN command or runtime arbitrary injector.
+- Fault profile off by default, separate build directories and explicit
+  manifest identity. Reject safe/unverified configurations, H2 TX and servo
+  output in fault builds. Normal images remain unchanged.
+- No actuator movement, generic transmit path or hot wiring changes.
+- Physical flash/injection requires current role/port confirmation, isolated
+  bench and actuator power disconnected. One serial owner per port.
+- HIL acceptance uses tolerant receive-only H1 intake. Existing H2 envelope
+  fault/latch behavior and its known batch-loss gap are not repaired here.
+- Record the declared injection/profile separately from actual host observations;
+  do not mark a host-inferred concern as a gateway/controller report.
+
+## Acceptance and evidence
+
+| Claim | Smallest evidence / near miss | Still unproven |
+| --- | --- | --- |
+| Policy is deterministic and default-off. | Portable C test compares repeated decisions; disabled image leaves bytes/intents unchanged. | Firmware scheduling on real ESPs. |
+| Exactly one intended gateway observation is damaged. | Portable codec test rejects modified envelope as framing; capability/health packets unchanged, valid successor decodes, no injection before capability. | USB delivery and host visible concern in HIL. |
+| Only bounded ECU status publication is suppressed. | Existing motor core plus policy through 1300 fixed ticks; exact boundary checks, counters/plant/heartbeat continue, recovery publishes one intent per scheduled tick. | Real CAN silence/recovery; wall-clock freshness. |
+| Fault images cannot silently enable TX/servo or masquerade as normal images. | Configuration compile checks, helper contract tests and profile-specific manifests. | SDK builds and flashed image identity until separately recorded. |
+| HIL artifact contains both expected effects. | Read-only capture/reopen; save source revision, image/config hashes, actual raw references, counts/timing and any unexpected faults. | All possible faults, load, FD and other adapters. |
+
+## Checklist and interruption handoff
+
+- [x] Record current track, return point and explicit non-claims.
+- [x] Independent focused plan review.
+- [x] Portable failing tests, then finite policy implementation.
+- [x] Default-off firmware wiring and isolated build/manifest profile.
+- [x] Focused host tests, configuration/helper/static checks and review.
+- [x] Commit checkpoint before SDK build (clean-source guard).
+- [ ] SDK compile each role; record output identities, no flashing by inference.
+- [ ] Confirm current bench roles and actuator power disconnected.
+- [ ] Flash and run separate gateway/ECU experiments with baseline/recovery.
+- [ ] Retain HIL evidence and return both boards to normal profiles.
+- [ ] Return to R2 recording plan; do not call pending hardware steps done.
+
+Branch: `codex/hil-fault-bench`. Host checks and the final `cargo xtask check`
+gate passed. Next command: `./hil/firmware/tools/h1ctl fault-build --role gateway`.
+No physical faults have been injected by this plan.
+
+## Software evidence
+
+Portable tests failed first at the expected fourth observation (the initial
+policy did not inject); after implementation they prove the one-shot,
+failed/successful capability gating, refresh/non-observation near misses,
+default-off behavior, finite 20-status pause and continued heartbeat/counter/
+plant state. Rust tests apply the exact first-COBS-byte mutation and preserve
+framing concern, one event-position loss and recovery across whole/one-byte/
+seven-byte reads. This is not physical delivery evidence.
+
+Helper tests failed first on the missing fault-build command. Profile-specific
+directories/manifests now reject wrong role/profile, absent or altered images.
+Compile/static contracts verify actual firmware wiring and H2/servo exclusion.
+One review found cached SDK configuration could disagree with the manifest;
+component compile definitions now reject both mismatch directions, with
+regressions. Focused follow-up closed that finding.
+
+Physical steps and exact acceptance/non-claims are in the
+[fault bench procedure](../../hil/docs/fault-bench-verification.md).
+No flash/reset/fault injection has been performed; current role and actuator
+power confirmation are still needed. Once resumed, inspect this checklist,
+branch and local build manifests rather than regenerating the implementation.

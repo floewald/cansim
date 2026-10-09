@@ -5,6 +5,7 @@ idf_component_register(
         "h1_gateway_twai_h2_espidf.c"
         "h1_gateway_uart_espidf.c"
         "../../h1-portable-cores/src/gateway_packet.c"
+        "../../h1-portable-cores/src/fault_bench.c"
         "../../h1-portable-cores/src/gateway_payload.c"
         "../../h1-portable-cores/src/gateway_metadata.c"
         "../../h1-portable-cores/src/gateway_evidence_queue.c"
@@ -18,3 +19,6 @@ idf_component_register(
         "../../h1-common"
     REQUIRES driver esp_timer
 )
+if(H1_BUILD_PROFILE STREQUAL "fault-bench")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE H1_EXPECT_FAULT_BENCH_PROFILE=1)
+endif()

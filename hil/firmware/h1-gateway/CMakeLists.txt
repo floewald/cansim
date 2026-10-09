@@ -2,9 +2,9 @@ cmake_minimum_required(VERSION 3.16)
 
 set(
     H1_BUILD_PROFILE "safe" CACHE STRING
-    "H1 profile: safe, physical receive-only, or h2-tx isolated bench"
+    "H1 profile: safe, physical receive-only, h2-tx, or fault-bench"
 )
-set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx)
+set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx fault-bench)
 
 set(H1_COMMON_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../h1-common")
 set(H1_LOCAL_BOARD_CONFIG "${H1_COMMON_DIRECTORY}/h1_board_config.local.h")
@@ -32,8 +32,14 @@ elseif(H1_BUILD_PROFILE STREQUAL "h2-tx")
     endif()
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/h1-h2-tx.defaults")
     message(STATUS "Cansim H1 gateway profile: H2 fixed motor-target TX (isolated bench only)")
+elseif(H1_BUILD_PROFILE STREQUAL "fault-bench")
+    if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
+        message(FATAL_ERROR "H1 fault-bench profile requires ${H1_LOCAL_BOARD_CONFIG}")
+    endif()
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/h1-fault-bench.defaults")
+    message(STATUS "Cansim H1 gateway profile: bounded serial fault (isolated bench only)")
 else()
-    message(FATAL_ERROR "H1_BUILD_PROFILE must be 'safe', 'physical', or 'h2-tx'")
+    message(FATAL_ERROR "H1_BUILD_PROFILE must be 'safe', 'physical', 'h2-tx', or 'fault-bench'")
 endif()
 
 if("$ENV{IDF_PATH}" STREQUAL "")

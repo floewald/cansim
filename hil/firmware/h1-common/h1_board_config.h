@@ -91,4 +91,30 @@
 #endif
 #endif
 
+/* A fault experiment is a separate test image, never a normal-image setting.
+ * UART damage and silent status are forbidden with actuators or H2 commands. */
+#ifndef H1_EXPECT_FAULT_BENCH_PROFILE
+#define H1_EXPECT_FAULT_BENCH_PROFILE 0
+#endif
+#if H1_EXPECT_FAULT_BENCH_PROFILE && !CONFIG_CANSIM_H1_FAULT_BENCH_PROFILE
+#error "Selected fault-bench build requires its generated fault configuration"
+#endif
+#if CONFIG_CANSIM_H1_FAULT_BENCH_PROFILE
+#if !H1_EXPECT_FAULT_BENCH_PROFILE
+#error "Fault configuration requires the separate fault-bench build profile"
+#endif
+#define H1_FAULT_BENCH_ENABLED 1
+#if !CONFIG_CANSIM_H1_PHYSICAL_PROFILE || !H1_BOARD_WIRING_VERIFIED
+#error "Fault bench requires verified isolated physical configuration"
+#endif
+#if CONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE
+#error "Fault bench forbids H2 gateway CAN commands"
+#endif
+#if H1_SERVO_ENABLED
+#error "Fault bench forbids servo output"
+#endif
+#else
+#define H1_FAULT_BENCH_ENABLED 0
+#endif
+
 #endif
