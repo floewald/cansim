@@ -25,6 +25,14 @@ use cansim_core::{
     VirtualRecordingStartError, VirtualRecordingStatus, VirtualTransmitResult,
 };
 
+mod physical_snapshot;
+pub use physical_snapshot::{
+    MAX_PHYSICAL_SNAPSHOT_FACTS, MAX_PHYSICAL_STREAM_FACTS, PhysicalRecordingDisposition,
+    PhysicalRecordingFinalization, PhysicalRecordingReadError, PhysicalRecordingReader,
+    PhysicalRecordingRecovery, PhysicalSnapshotWriterError, PhysicalStreamRecordingReader,
+    PhysicalStreamWriter, PhysicalStreamWriterError, save_physical_snapshot,
+};
+
 const HEADER_NAME: &str = "header.v1";
 const CHUNKS_DIRECTORY: &str = "chunks";
 const MANIFEST_NAME: &str = "manifest.v1";

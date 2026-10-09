@@ -1,0 +1,74 @@
+cmake_minimum_required(VERSION 3.16)
+
+set(
+    H1_BUILD_PROFILE "safe" CACHE STRING
+    "H1 profile: safe (no TWAI startup), physical, or fault-bench (isolated verified bench)"
+)
+set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical fault-bench)
+
+set(H1_COMMON_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../h1-common")
+set(H1_LOCAL_BOARD_CONFIG "${H1_COMMON_DIRECTORY}/h1_board_config.local.h")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${H1_LOCAL_BOARD_CONFIG}")
+set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")
+set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
+
+if(H1_BUILD_PROFILE STREQUAL "safe")
+    if(EXISTS "${H1_LOCAL_BOARD_CONFIG}")
+        message(FATAL_ERROR
+            "H1 safe profile refuses a local physical board configuration. "
+            "Use a separate physical build after the H1 preflight, or remove it."
+        )
+    endif()
+    message(STATUS "Cansim H1 motor ECU profile: safe (TWAI startup disabled)")
+elseif(H1_BUILD_PROFILE STREQUAL "physical")
+    if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
+        message(FATAL_ERROR "H1 physical profile requires ${H1_LOCAL_BOARD_CONFIG}")
+    endif()
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/h1-physical.defaults")
+    message(STATUS "Cansim H1 motor ECU profile: physical (isolated bench only)")
+elseif(H1_BUILD_PROFILE STREQUAL "fault-bench")
+    if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
+        message(FATAL_ERROR "H1 fault-bench profile requires ${H1_LOCAL_BOARD_CONFIG}")
+    endif()
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/h1-fault-bench.defaults")
+    message(STATUS "Cansim H1 motor ECU profile: bounded status silence (isolated bench only)")
+else()
+    message(FATAL_ERROR "H1_BUILD_PROFILE must be 'safe', 'physical', or 'fault-bench'")
+endif()
+
+if("$ENV{IDF_PATH}" STREQUAL "")
+    message(FATAL_ERROR "H1 motor ECU requires IDF_PATH to point at pinned ESP-IDF")
+endif()
+
+file(
+    STRINGS "${CMAKE_CURRENT_LIST_DIR}/idf-version.txt"
+    H1_IDF_REVISION_LINE
+    REGEX "^ESP-IDF revision: [0-9a-f]+$"
+)
+string(REGEX REPLACE "^ESP-IDF revision: " "" H1_REQUIRED_IDF_REVISION "${H1_IDF_REVISION_LINE}")
+if(H1_REQUIRED_IDF_REVISION STREQUAL "")
+    message(FATAL_ERROR "could not read the required ESP-IDF revision from idf-version.txt")
+endif()
+find_program(H1_GIT_EXECUTABLE NAMES git)
+if(NOT H1_GIT_EXECUTABLE)
+    message(FATAL_ERROR "H1 motor ECU requires Git to verify the pinned ESP-IDF checkout")
+endif()
+execute_process(
+    COMMAND "${H1_GIT_EXECUTABLE}" -C "$ENV{IDF_PATH}" rev-parse HEAD
+    RESULT_VARIABLE H1_IDF_REVISION_RESULT
+    OUTPUT_VARIABLE H1_ACTUAL_IDF_REVISION
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_VARIABLE H1_IDF_REVISION_ERROR
+)
+if(NOT H1_IDF_REVISION_RESULT EQUAL 0)
+    message(FATAL_ERROR "could not read ESP-IDF revision at $ENV{IDF_PATH}: ${H1_IDF_REVISION_ERROR}")
+endif()
+if(NOT "${H1_ACTUAL_IDF_REVISION}" STREQUAL "${H1_REQUIRED_IDF_REVISION}")
+    message(FATAL_ERROR
+        "H1 motor ECU requires ESP-IDF revision ${H1_REQUIRED_IDF_REVISION}, but IDF_PATH resolves "
+        "to ${H1_ACTUAL_IDF_REVISION}. See idf-version.txt."
+    )
+endif()
+
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(cansim_h1_motor_ecu)

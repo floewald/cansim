@@ -1,0 +1,19 @@
+# H1 ESP32 gateway firmware
+
+This is a named ESP-IDF wrapper around `h1_gateway_core`, not H0 and not a
+general USB-to-CAN bridge. Its `safe` image never starts TWAI. Its physical
+image is fixed to 500 kbit/s Classic CAN, starts in application-TX-disarmed
+state, and has no arbitrary raw-frame endpoint. It starts normal-mode TWAI so
+the isolated gateway can acknowledge the motor ECU's fixed status and heartbeat
+traffic. The `physical` profile is receive-only; the separate `h2-tx` profile
+enables only the guarded Arm → one exact motor target → controller result →
+Disarm protocol.
+
+Its physical profile disables ESP-IDF app/bootloader console output on UART0;
+the only expected reset noise is ESP32 ROM boot output. Its USB/UART0 carries
+versioned COBS/CRC capability, CAN observation, and loss packets. H2 adds
+correlated grant/command outcomes. Use Cansim to open that binary stream;
+do not attach a text monitor concurrently. Host tests and compiled images are
+not a complete HIL command/status proof or durable recording.
+
+Use `../tools/h1ctl` from the repository root for all supported commands.

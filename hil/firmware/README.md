@@ -12,6 +12,50 @@ Planned first components:
 - `gateway/`: USB serial ↔ Classic CAN bridge with typed lifecycle/error events.
 - `simulated-ecu/`: periodic heartbeat/status plus command/response behavior.
 
+Implemented H1 foundation:
+
+- `h1-portable-cores/`: separate host-tested C gateway-envelope/classification
+  and `motor-target-v1` ECU cores. This is not an ESP-IDF project, cannot
+  flash a board, and cannot send a physical CAN frame. It is the portable
+  input to the later named gateway and motor-ECU firmware projects.
+
+Implemented guarded H1.1d ESP-IDF wrappers:
+
+- `h1-gateway/`: a separate, fixed 500-kbit/s Classic-CAN gateway image. Its
+  safe profile does not start TWAI. Its physical profile starts application-TX
+  disarmed and normal controller mode exists only to acknowledge observed motor
+  traffic. A separate `h2-tx` profile exists for the one grant-gated fixed
+  motor-target command; it is built/flashed through its own manifest workflow,
+  not the receive-only physical profile, and has no HIL claim until tested.
+- `h1-motor-ecu/`: a separate, fixed `motor-target-v1` simulated ECU image.
+  Its safe profile does not start TWAI. Its physical profile can receive only
+  the fixture command and can publish only fixed status/heartbeat frame intents.
+- `tools/h1ctl`: guarded build/flash/monitor commands. Physical operations
+  require an exact role, an exact supported USB-UART port, an ignored observed
+  board configuration, and the literal `--isolated-bench` acknowledgement. A
+  physical flash consumes—not builds—a matching physical-build manifest that
+  binds the role, profile, source revision, ESP-IDF revision, local board
+  configuration, flash arguments, and the hash of every image target that
+  `flash_args` would write (including bootloader, partition table, and app).
+  An optional ignored
+  role-to-port binding adds a local tripwire; it is not a board-identity claim.
+
+The implemented H1 gateway has a versioned USB packet stream; H2 adds scoped
+grants and typed controller outcomes through the Cansim application session.
+The isolated target/status/Disarm loop has
+[HIL evidence](../fixtures/h2-guarded-target-2026-10-02.md). Native-window
+operation, durable live recording, fault recovery, and optional servo output
+remain separate verification steps.
+
+An explicitly selected `fault-bench` profile now prepares one gateway serial
+framing defect and a finite motor-ECU status pause. It has separate build/flash
+commands and manifest identity, is off in normal images, and refuses H2
+commands or servo output. Software tests do not prove the physical experiments.
+The two selected experiments now have [HIL evidence](../fixtures/fault-bench-2026-10-09.md),
+with both normal images restored; startup causes and broader recovery remain open.
+Use the [fault-bench procedure](../docs/fault-bench-verification.md); restore
+normal profiles afterwards.
+
 H0's ESP-IDF C choice is deliberately local to electrical bring-up. The
 language/build choice for the real gateway and simulated ECU remains a later
 H1 decision, governed by their protocol, safety, and timing contracts.

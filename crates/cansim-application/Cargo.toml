@@ -9,4 +9,6 @@ publish = false
 cansim-core = { path = "../cansim-core" }
 cansim-definition = { path = "../cansim-definition" }
 cansim-motor-v1 = { path = "../cansim-motor-v1" }
+cansim-motor-target-v1 = { path = "../cansim-motor-target-v1" }
+cansim-physical = { path = "../cansim-physical" }
 cansim-recording-local = { path = "../cansim-recording-local" }

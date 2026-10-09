@@ -7,3 +7,6 @@ publish = false
 
 [dependencies]
 cansim-application = { path = "../cansim-application" }
+cansim-core = { path = "../cansim-core" }
+cansim-esp32-serial = { path = "../cansim-esp32-serial" }
+cansim-physical = { path = "../cansim-physical" }

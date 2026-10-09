@@ -15,7 +15,23 @@ virtual bus registration, and logical receiver delivery. A separate
 virtual scenario; an application report and thin text CLI render its first
 trace. The application also has a fixture-scoped, bounded observation-query
 probe and an early Tauri/React desktop tracer for fixed virtual reports; neither
-makes the in-memory journal a recorder or audit export. An identified virtual
+makes the in-memory journal a recorder or audit export. A separate generic,
+read-only application projection now groups canonical virtual observations by
+endpoint, typed identifier and frame form. It returns bounded latest raw frames,
+exact observed counts within the supplied complete journal, excluded-observation
+counts and explicit virtual-time age. It does not aggregate displayed trace
+pages, infer ECU identity, claim physical completeness or classify live freshness.
+The fixed motor session/workspace expose this model without owning its generic
+semantics. The virtual Analysis table now receives its bounded snapshot with the
+first trace page: full-journal counts do not change with loaded-page counts.
+Raw latest references link to the shared local cursor; unloaded facts are
+explicitly labelled, not fetched by selection. Exact decimal-string time/counts
+cross the desktop boundary, and the browser uses integer age formatting.
+Source changes clear old data and reject late old trace responses. This is a
+completed virtual view, not a physical/latest-freshness monitor. Auxiliary storage is O(limit),
+but scanning still depends on journal length: this is not an incremental
+high-rate index. See the [latest-message contract](../plans/latest-message-monitor.md).
+An identified virtual
 recorder coordinator can retain bounded, ordered health evidence in memory. A
 private local-filesystem adapter can persist a small, managed virtual recording
 as integrity-protected one-fact chunks and report a clean local writer result
@@ -26,13 +42,179 @@ transmission, a public format, a universal power-loss guarantee, or a
 source-fidelity claim. The desktop has one deliberately restricted development
 recording inspector: it opens only a host-injected private virtual fixture,
 pages immutable typed facts through an application-owned cursor, and reports
-artifact finalization versus an unclean verified prefix. It has no file picker,
-repair, replay, decode, or physical capability. Cansim does not yet implement
-replay-as-simulation, a general recording workspace, arbitrary artifact access,
-or a physical adapter. See
+artifact finalization versus an unclean verified prefix. A second fixed Motor
+Bench view creates and reopens an explicitly `FakeGatewayTest` private snapshot
+to render source-aware facts and a loss-segmented motor chart. A separate H1
+panel accepts only an operator-entered serial port plus adapter/channel labels,
+performs the receive-only capability handshake, and renders bounded typed facts
+and a loss-segmented live motor chart. A separate H2 desktop panel can open only
+an operator-entered port for the separately flashed H2 profile, request its
+capabilities, and issue only an explicit Arm → one validated motor target →
+Disarm lifecycle through the application-owned session. Its diagnostic view
+separates controller outcomes, continuity-valid current status, retained
+historical status, and a continuity-segmented device-time chart. Observation errors
+latch the UI's new-command controls until a deliberate fresh connection;
+Disarm is not treated as confirmed merely because the link failed.
+The H2 receive-evidence presentation distinguishes a serial-open connection
+from reported capability, retained raw CAN frames and fixture-decoded motor
+status. Raw counts/last-frame references do not require motor-ID knowledge;
+they describe only the bounded report, not freshness or complete capture.
+The motor panel/decoder remain fixture-specific, not generic node monitoring.
+See the [live tracking checkpoint](../plans/live-esp-tracking-checkpoint.md).
+It has no raw-frame
+editor, cyclic sender, automatic retry, or live-recording writer. The shared
+application/USB/CAN/ECU target/status/Disarm loop has
+[isolated HIL evidence](../../hil/fixtures/h2-guarded-target-2026-10-02.md);
+native-window operation still needs its own walkthrough.
+The motor-ECU firmware also has an optional, default-disabled servo output.
+A portable command policy owns neutral-first activation and the initial reduced
+target range; a separate ESP-IDF adapter owns PWM calls. CAN command acceptance
+and the simulated motor-status bytes stay unchanged. PWM commands are not
+measured shaft position, and gateway Disarm is not an ECU actuator-stop command.
+See the [servo plan](../plans/h2b-servo-demo.md) for evidence and physical limits.
+Cansim does not yet implement replay-as-simulation, a general recording
+workspace, arbitrary artifact access, or generic physical transmission. See
 [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md) and
 [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), and
 [ADR 0009](../adr/0009-session-owned-virtual-scheduler.md).
+
+The finite receive CLI can now optionally export its accepted physical prefix
+after closing serial, using the existing application/private snapshot boundary.
+Export capture is bounded to the format's 256 facts; refusal stops intake and
+retains explicit source exhaustion rather than silently truncating. An offline
+physical-snapshot inspection command renders application-owned typed pages.
+This path writes only the receive-side capability request and has no CAN TX
+authority. It is a post-run snapshot, not a continuous recorder or durability
+during capture. A finite passive export and offline reopen have
+[ESP evidence](../../hil/fixtures/passive-snapshot-2026-10-03.md), including
+retained startup faults. The receive CLI permits at most two capability-only
+retries before a valid report; it does not reset the decoder or retry control.
+See the [passive capture plan](../plans/passive-esp-trace-foundation.md).
+
+A separate inward-owned physical recording coordinator now defines bounded
+fact intake, stop/drain/finish and a writer port. Admission is not persistence:
+the coordinator reports queued versus sink-acknowledged facts separately.
+Overflow latches failure and preserves the first refused append sequence;
+uncertain writes cannot be replayed or reported as completed. Source loss
+remains typed evidence independent of recording structural completion. The local
+adapter now implements this sink with a separate private `physical-stream-v1`
+container: at most 4096 facts, file-sync/read-back per appended chunk, explicit
+finish and an immutable reader that recovers only a verified contiguous prefix.
+Pending markers, gaps, corruption and unexpected trailing chunks prevent clean
+recovery. Typed chunk serialization is shared with snapshot-v1, whose format and
+inspection stay unchanged. Application capture now connects this sink to finite,
+capability-only serial intake, persisting each fact before admitting the next.
+Read-only stream analysis reuses physical-history paging and the motor projection;
+unclean tails retain verified samples but cannot expose a latest value. Source
+retention is unknown because this container does not store that field. Native
+UI recording controls and high-rate performance remain open; file sync does not
+promise universal power-loss durability. The application now exposes a finite
+Stop boundary separately from explicit finalization, plus a typed in-memory
+health snapshot combining application lifecycle, source/context, admission and
+sink-acknowledged counts, the existing fact limit and first failure category.
+Application refusal can report Failed even when the coordinator's non-mutating
+source guard leaves its own state Capturing. Closed-state calls cannot overwrite
+the first failure or turn a stopped attempt into a clean artifact. The existing
+CLI's finish-from-Capturing remains supported; no file bytes or hardware
+authority changed. Health is not persisted or a completeness guarantee. See
+the [finite controls checkpoint](../plans/finite-recording-controls.md) and the
+[recording lifecycle plan](../plans/physical-recording-lifecycle.md) and
+[incremental writer plan](../plans/incremental-physical-recording.md), followed by
+the [passive stream integration](../plans/passive-stream-capture.md).
+
+The native Settings view now exposes an app-managed default recording directory
+with a persistent override and explicit reset. Application policy owns immutable
+absolute-path resolution; the desktop adapter owns OS path lookup, bounded
+versioned preference I/O and DTO serialization. Preferences use a fixed file in
+app-config, staged publication and a dedicated off-window-thread lock, not
+session locks. Invalid saved preferences are errors, not silent defaults.
+Reading/changing the setting neither creates capture directories, moves old
+artifacts nor changes a running writer; future capture starts must bind and
+preflight their selected destination. Browser preview refuses both commands.
+Existing CLI destinations and fixed development inspection remain independent.
+Native capture controls do not consume this setting yet. See the
+[storage setting checkpoint](../plans/recording-storage-settings.md).
+
+The application now owns a bounded
+[finite recording workspace](../plans/finite-recording-workspace.md). Start
+binds validated storage settings and an explicit physical-history source to a
+process-local attempt handle. Record/Stop/finalize/status/reopen use that handle,
+not paths supplied by a window. One Capturing or Stopped attempt can be open;
+eight retained receipts are allowed, with explicit terminal-metadata forget and
+no file deletion or automatic eviction. Application health governs ownership,
+including failures that leave the lower coordinator Capturing. Creation errors
+return the attempted recovery path without accepting a handle or promising a
+readable artifact. Reopen is immutable prefix/finalized analysis; dropping the
+workspace does not finalize. Handles/catalogs are not persistent, storage stays
+finite and low-rate, and native recording controls are still the next boundary.
+
+A [five-second ESP run](../../hil/fixtures/passive-stream-2026-10-03.md) proved
+finite receive/store/reopen with 54 CAN frames and preserved startup faults;
+it does not establish source completeness or high-rate performance.
+
+A [2026-10-08 repeat capture](../../hil/fixtures/esp-stream-2026-10-08.md)
+saved/reopened 58 Classic frames and one capability report without control.
+A small committed original-byte prefix supports offline acceptance of raw
+provenance, clocks, unchanged motor samples and damaged-copy recovery; the
+extracted prefix has no finalization manifest and cannot expose latest status.
+This is recording-derived test input, not replay onto the physical bus.
+
+Both physical recording analyses now expose a shared bounded diagnostic read
+model: full-artifact frame/TX/capability counts, typed concerns with raw-event
+references, total/omitted concerns, source-retention knowledge and explicit
+unavailable build/audit context. The last historical capability is distinct from
+capability continuity at the verified tail; lifecycle/scope changes and concerns
+invalidate that tail, as do unclean artifacts and exhausted retention. This
+never means live freshness. Stream CLI inspection consumes this application
+model rather than deriving diagnostic truth from UI strings or a displayed page.
+
+The receive-side gateway session now distinguishes valid events before
+capability, malformed payloads, request/scope/sequence rejection and serial
+framing/CRC/length/size/envelope failure. These host-originated reasons carry
+host receipt time and only the last known scope, never fabricated gateway
+metadata. Rejection still cannot establish scope or advance the accepted
+sequence. Snapshot/stream storage retains the reason; legacy `CorruptPacket`
+facts remain opaque. H2 envelope/control failures still use their existing
+error/latch path. See the [startup diagnostic checkpoint](../plans/gateway-startup-diagnostics.md)
+and [analysis workflow](../engineering/diagnostic-analysis.md).
+
+Separate opt-in fault-bench firmware now uses a portable finite policy at the
+actual UART egress and motor status-publication seams. It damages one serial
+observation envelope after capability and suppresses 20 ECU status intents
+while ticks/heartbeat continue. Normal profiles inject nothing; compile checks
+bind actual fault behavior to the selected build profile and forbid H2/servo
+combinations. This is a bench fixture, not a generic domain fault engine or
+automatic live-freshness diagnosis. See the [fault-bench checkpoint](../plans/hil-fault-bench.md)
+for software evidence, selected two-scenario HIL acceptance and the recording
+return point. Startup concerns remain separately open; fault-profile acceptance
+does not establish native UI control recovery or a generic fault engine.
+
+A pure Classic-CAN receive-intent model separately compares desired adapter,
+channel and nonzero nominal bitrate against observed capability evidence.
+Matches retain full scope/raw reference; missing evidence and mismatches have
+distinct typed reasons. Neither assessment nor reading settings can open a port,
+configure a controller or grant TX. Generic configuration, FD data-rate
+negotiation and saved project bindings remain open. See the
+[pre-UI foundation checkpoint](../plans/pre-ui-diagnostics-and-bindings.md).
+These services support the next UI design discussion, not a universal adapter
+framework or a fully implemented recording-health/automation system.
+
+Read-only device listing now uses the application-owned `DeviceDiscovery` port.
+It admits a bounded single-provider snapshot of opaque endpoints and optional
+OS-reported USB metadata. The existing serial adapter implements enumeration;
+`devices serial` renders it without opening or probing a connection. Empty,
+failed, ambiguous and oversized results remain distinct. Candidate presence and
+USB descriptors establish neither firmware identity, ECU role, CAN capability
+nor authority. A future vendor provider can use the same inward port; Vector SDK
+integration, automatic connection and persistent device bindings are not
+implemented. See the [discovery checkpoint](../plans/read-only-device-discovery.md).
+The desktop Hardware view now projects that service through a narrow Tauri
+command and a provider-neutral candidate DTO. Only manual Refresh enumerates;
+the blocking OS call runs off the window event thread without session locks.
+Local inspection does not change an Operate port or authority. Refresh clears
+the previous inventory/selection, and only the newest request can publish a
+result. No hotplug monitoring, persistent binding or generic configuration UI
+is implemented. See the [Hardware list slice](../plans/hardware-device-list.md).
 
 ## Ownership and dependency direction
 
@@ -78,6 +260,15 @@ virtual bus | ESP32 serial | SocketCAN | vendor interfaces
 The eventual Rust engine is independent of Tauri and React. Tauri is the
 provisional desktop shell, not an architectural dependency of the core.
 
+The first [window shell](../plans/workbench-window-shell.md) separates
+Hardware, Bench, Operate and Analysis navigation from session actions. Theme
+and workspace state are presentation-only; visited physical tools remain
+mounted when hidden so navigation does not invoke their connection cleanup.
+Hardware/Bench editors, the W1-backed layout and independent detached windows
+remain open. Future windows must share inward session ownership and label
+their own live/historical sources; the shell's status strip is not a recording
+health or transmit-authority read model.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text
@@ -93,6 +284,66 @@ fixture owns motor meaning; the core owns raw CAN and deterministic virtual
 time. The probes are documented in the
 [T1.4 plan](../plans/virtual-trace-query-probe.md) and
 [desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md).
+
+The application also exposes a fixed virtual project snapshot through
+`MotorDemoSession::project_snapshot()`. Its bus/node identities come from the
+existing fixture composition, its signal catalog shares the embedded DBC
+import with the trace projection, and its time/state comes from the completed
+session. Unknown selections return no object. Reading it cannot advance time,
+consume trace cursors or authorize transmission. This is W1's read model, not
+a saved user-project format, editable topology, live simulation or desktop
+layout. The logical `motor-v1` Classic-command/FD-status profile is distinct
+from the physical Classic-only `motor-target-v1` fixture; no physical bitrate
+is assigned to the logical bus. See the
+[workbench plan](../plans/workbench-foundation.md).
+
+## Read-only browser visual preview
+
+The desktop's explicit `--export-browser-preview` startup path exports bounded
+completed reports from the existing application-owned virtual presets and exits
+before creating a native window. An explicit `?preview=1` frontend bridge
+allows only cached preset selection and four-row continuation; unsupported
+requests are refused before native dispatch. Preview mode does not mount
+physical operation components, and device discovery is unavailable. Normal
+Tauri commands retain their existing application boundary.
+
+The shared `EngineeringChart` consumes presentation series, not CAN transport
+or a second browser simulation. Typed fixture-decoded position stays distinct
+from imported DBC command samples. Each marker links to a raw sequence;
+step/linear display connectors break at explicit segment changes, backwards
+time or invalid samples. This first integration is the low-rate completed
+virtual Analysis view; persisted signal settings,
+native detached windows and representative-load rendering remain open. The
+generated JSON is an ignored local visual aid, not a public interchange format
+or network automation API. See the
+[preview/chart plan](../plans/browser-engineering-chart.md).
+
+H1/H2 receive views now use that same chart through a presentation-only
+physical-sample adapter. Contiguous continuity segments are plotted separately
+in append order; each uses milliseconds relative to its first valid device
+timestamp, computed by integer subtraction before display conversion. Original
+microseconds/raw references remain on markers. Reused segment IDs and backwards
+clocks are not stitched, and time between segments is explicitly unknown.
+Actual/target lanes describe fixture-decoded retained observations, not measured
+shaft feedback, DBC/ARXML decoding or live freshness. Marker/raw-row selection
+changes only a local cursor; polling, command authority and preview refusal
+remain unchanged. Native ESP acceptance and high-rate rendering are still open.
+See the [live receive-chart plan](../plans/live-receive-engineering-chart.md).
+
+The shared chart now owns only local viewport state: sample-driven trailing
+windows, frozen pause/resume following and fit-loaded-history. Physical charts
+default to a 10-second segment-relative window; completed virtual Analysis
+defaults to fit. Connector clipping does not create received markers or delete
+retained raw data. Pause changes neither polling nor recording or authority;
+silence does not advance the sample-time axis or establish freshness. See the
+[follow-window checkpoint](../plans/chart-follow-window.md). This is unrelated
+to the separately planned long-running recording milestone (M2a/R2L); the
+existing physical capture remains finite.
+
+Stacked charts keep fixed lane geometry inside bounded, keyboard-accessible
+plot/legend scroll surfaces, with a minimum SVG width for narrow panes. Layout
+scrolling does not discard samples or virtualize rendering; representative-load
+performance remains open. See the [readability checkpoint](../plans/chart-stacked-readability.md).
 
 ## Automation API versus hardware adapter
 

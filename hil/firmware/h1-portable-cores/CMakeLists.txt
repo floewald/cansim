@@ -1,0 +1,57 @@
+cmake_minimum_required(VERSION 3.20)
+project(cansim_h1_portable_cores C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+add_library(h1_gateway_core STATIC
+    src/gateway_packet.c
+    src/gateway_payload.c
+    src/gateway_metadata.c
+    src/gateway_evidence_queue.c
+    src/gateway_session.c
+    src/gateway_runtime.c
+    src/gateway_core.c
+    src/gateway_tx_session.c
+)
+target_include_directories(h1_gateway_core PUBLIC include)
+target_compile_options(h1_gateway_core PRIVATE -Wall -Wextra -Werror -pedantic)
+
+add_library(h1_motor_ecu_core STATIC src/motor_ecu.c src/servo_actuator.c src/servo_policy.c)
+target_include_directories(h1_motor_ecu_core PUBLIC include)
+target_compile_options(h1_motor_ecu_core PRIVATE -Wall -Wextra -Werror -pedantic)
+
+add_executable(h1_portable_cores_tests tests/h1_portable_cores_tests.c)
+target_link_libraries(h1_portable_cores_tests PRIVATE h1_gateway_core h1_motor_ecu_core)
+target_compile_options(h1_portable_cores_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+
+enable_testing()
+add_test(NAME h1_portable_cores_tests COMMAND h1_portable_cores_tests)
+
+add_executable(h1_servo_actuator_tests
+    tests/h1_servo_actuator_tests.c
+    ../h1-motor-ecu/main/h1_motor_servo_espidf.c
+)
+target_include_directories(h1_servo_actuator_tests PRIVATE
+    tests/fakes
+    ../h1-motor-ecu/main
+)
+target_link_libraries(h1_servo_actuator_tests PRIVATE h1_motor_ecu_core)
+target_compile_options(h1_servo_actuator_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_servo_actuator_tests COMMAND h1_servo_actuator_tests)
+add_test(NAME h1_servo_config_contract
+    COMMAND ${CMAKE_COMMAND}
+        -DC_COMPILER=${CMAKE_C_COMPILER}
+        -DBOARD_HEADER=${CMAKE_CURRENT_SOURCE_DIR}/../h1-common/h1_board_config.h
+        -DTEST_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/servo-config-checks
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/servo_config_contract.cmake
+)
+
+add_library(h1_fault_bench_policy STATIC src/fault_bench.c)
+target_include_directories(h1_fault_bench_policy PUBLIC include)
+target_compile_options(h1_fault_bench_policy PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_fault_bench_tests tests/h1_fault_bench_tests.c)
+target_link_libraries(h1_fault_bench_tests PRIVATE h1_fault_bench_policy h1_gateway_core h1_motor_ecu_core)
+target_compile_options(h1_fault_bench_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_fault_bench_tests COMMAND h1_fault_bench_tests)

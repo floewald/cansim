@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 cansim-core = { path = "../cansim-core" }
+cansim-physical = { path = "../cansim-physical" }
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -3,9 +3,51 @@
 //! Physical-adapter contracts with no serial, driver, or hardware dependency.
 
 pub mod bench_lease;
+/// Typed physical-gateway lifecycle, observation, TX, loss, and health facts.
+pub mod events;
+/// Deterministic in-memory gateway stream for physical-adapter contract tests.
+pub mod fake_gateway;
+/// Strict H1.4a receive-side device payloads; no serial or transmit capability.
+pub mod gateway_device_payload;
+/// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
+pub mod gateway_packet;
+pub mod gateway_tx_control;
+/// Source-aware immutable physical-history values, with no live adapter capability.
+pub mod history;
+/// Bounded recording lifecycle and writer port; no filesystem or live I/O.
+pub mod recording;
 
 pub use bench_lease::{
     BenchGrant, BenchGrantId, BenchGrantScope, BenchLease, BenchLeaseAdmission, BenchLeaseError,
     BenchLeaseInvalidation, BenchRateLimit, CanFrameRule, GatewayBootId, PhysicalChannelId,
     PhysicalConfigEpoch, PhysicalTimeUs, PhysicalTxRequest,
+};
+pub use events::{
+    CanControllerState, DeviceTimestamp, DeviceTimestampProvenance, GatewayHealthState,
+    GatewayProtocolFault, GatewayProtocolFaultKind, GatewayStreamSequence, HostDataLoss,
+    HostDataLossReason, HostEventMetadata, HostGatewayDisconnected, HostProtocolFault,
+    HostProtocolFaultKind, HostReceiptTimeUs, HostTxTerminalResultUnknown,
+    PhysicalAdapterCapabilities, PhysicalAdapterCapabilitiesError, PhysicalCanFrameObserved,
+    PhysicalControllerStateChanged, PhysicalDataLoss, PhysicalDataLossError,
+    PhysicalDataLossQuantity, PhysicalDataLossReason, PhysicalEventMetadata, PhysicalEventScope,
+    PhysicalGatewayEvent, PhysicalGatewayHealth, PhysicalObservationError, PhysicalTxAccepted,
+    PhysicalTxControllerFailure, PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
+};
+pub use fake_gateway::{FakeGateway, FakeGatewayBuildError, FakeGatewayHost};
+pub use gateway_device_payload::{
+    GatewayDevicePayloadError, GatewayReceiveByteStream, GatewayReceiveSession, capability_request,
+    decode_capability_report, decode_gateway_event, decode_observed_classic_event,
+};
+pub use gateway_packet::{
+    GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError, GatewayPacketStreamDecoder,
+    GatewayPacketType, GatewayPacketValidationError, GatewayProtocolVersion, GatewayRequestId,
+};
+pub use gateway_tx_control::{
+    GatewayArmGrant, GatewayDisarmed, GatewayTxControlError, GatewayTxRejected,
+    GatewayTxRejectionReason, GatewayTxResponse, GatewayTxSession, arm_request, decode_arm_grant,
+    decode_disarmed, decode_tx_accepted, decode_tx_rejected, decode_tx_terminal, disarm_request,
+    move_to_request,
+};
+pub use history::{
+    PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot, PhysicalHistorySource,
 };

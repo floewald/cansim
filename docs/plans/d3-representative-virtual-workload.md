@@ -119,6 +119,49 @@ the chosen F3 contract against this workload.
 - Changing the existing motor-v1 fixture into a throughput fixture.
 - Making the desktop UI redraw once per received frame.
 
+## Measurement proposal for T2/T4
+
+This is a proposed measurement protocol, not implemented benchmarks or an
+accepted release SLA. Separate deterministic workload correctness from
+wall-clock throughput and native presentation measurements. Advancing ten
+virtual minutes quickly does not prove ten minutes of real-time acquisition.
+
+Measure three boundaries separately, then their combined pressure:
+
+| Boundary | Measurements | Correctness guard |
+| --- | --- | --- |
+| Intake / recording | Facts and payload bytes/s, queue high-water marks, sink latency, file/chunk/index growth, CPU and resident memory, loss/refusal counts. | Exact accepted/persisted/reopened sequence under a clean fixture; declared refusals and injected failures stay explicit. UI closure or slowdown cannot silently discard capture evidence. |
+| Query / projection | Time-range/page-query latency, bytes/points returned, decode cost and cache/memory bounds as history grows. | Raw references, narrow extrema and known gaps survive projection; a larger recording does not require loading it all. |
+| Native UI | Host-receipt-to-view latency, click/selection/zoom latency, frame/render duration, long stalls, visible rows/points and resident memory with one and two views. | Latest-message coalescing and chart aggregation stay labeled; displayed omission is not recorder/source loss. Scope changes and pause-follow do not scramble selection. |
+
+Use one fixed machine/configuration and optimized builds, record OS/runtime,
+commit, workload, selected signals, pane count, viewport and disk details.
+Warm up, repeat at least three times and retain raw measurement summaries;
+report median and p95 (p99 where sample counts justify it), plus maxima/stalls.
+Time host-receipt-to-view on a compatible monotonic clock; do not subtract
+unmapped device timestamps from host/UI clocks. Record the achieved visual
+refresh rate separately from input frame rate. An initial 30-Hz view and
+p95 interaction response below 100 ms are candidate usability targets to
+discuss after the first baseline, not current guarantees or hard CI gates.
+
+Start with D3's one-million-observation shape and its burst. Later add a
+long-duration history profile and a separately paced native soak. At a
+hypothetical steady 1500 frames/s, two days contains 259,200,000 frames, before
+other facts; this sizing example is not a support claim. The current 4096-fact
+physical stream and in-memory virtual journal cannot demonstrate that scale.
+Chunk/index redesign, retention/disk-full policy, resource limits and recovery
+need their own acceptance plan. A quick large-history query probe cannot
+substitute for real-time acquisition and long-duration leak/recovery evidence.
+
+Keep the baseline as a regression aid: rerun the affected boundary after
+changes to capture, storage, queries, decimation, renderer or subscriptions,
+and the combined workload at feature/release milestones. Routine palette/text
+changes use focused UI tests, not a two-day soak or full performance suite.
+Investigate regressions above measured run-to-run noise before optimizing;
+reduce the actual bottleneck and repeat correctness guards afterward. Do not
+improve a chart score by hiding loss, dropping unreported samples or slowing
+the producer without reporting the changed workload.
+
 ## Follow-on
 
 This profile is D3's initial discovery result. The next decision is F3:

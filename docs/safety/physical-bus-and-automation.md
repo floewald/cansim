@@ -13,6 +13,19 @@ before Cansim sends a frame.
 - Add allowlists, rate limits, and extra confirmations as hardware support
   matures.
 
+## Debugger and actuator guardrails
+
+- A debugger halt, lost communication or host-side Disarm is not proof that
+  actuator outputs stopped. Peripherals/drivers can retain active outputs,
+  causing unintended motion, sustained stall current, overheating or damage.
+- Bring up debugging with actuator power disconnected first. Powered tests
+  require a verified independent power-off/safe-output procedure; do not rely
+  on a timeout executed by the halted ECU. See the
+  [servo debugger warning](../../hil/docs/servo-actuator-preflight.md#debugging-with-an-actuator-attached).
+- Keep debugger-induced pauses and watchdog/security configuration changes
+  explicit in test evidence. A debugger run cannot replace normal watchdog or
+  real-time acceptance; never automatically change target security eFuses.
+
 ## Automation direction
 
 Panels should be declarative layouts bound to signals; users should not need to

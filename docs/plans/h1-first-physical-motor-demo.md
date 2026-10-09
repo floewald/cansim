@@ -1,10 +1,12 @@
 # H1 first physical motor demo — implementation plan
 
-**Status:** reviewed deep-lane plan; ready to begin the first small TDD slice.
-Its targeted safety/semantics review verified the explicit non-actuating
-disarm boundary, atomic `GrantId` checks, and the separate fixture version. It
-builds on the accepted discussion record in [H1 physical-demo decision
-notes](h1-physical-demo-decision-notes.md).
+**Status:** H1 foundation, packet envelope, deterministic fake-gateway
+contract seam, and portable C gateway/motor-ECU cores are implemented. The reviewed deep-lane plan's explicit
+non-actuating disarm boundary, atomic `GrantId` checks, and separate fixture
+version remain fixed. H1.1d now provides guarded ESP-IDF wrapper foundations:
+separate named projects, safe no-TWAI images, and role/port/isolated-bench
+command gates. It is still not a HIL change: USB packet mapping, scoped grants,
+physical event/recording integration, and the final controlled run remain open.
 
 ## Outcome
 
@@ -117,22 +119,50 @@ The first completed foundation is the host-only
 [`BenchLeaseV1` policy](h1-bench-lease-policy.md): it tests narrow scoped
 admission but deliberately has no controller queue or adapter events yet.
 
-### 3. Gateway packet codec and fake-adapter integration
+### 3. Gateway packet codec and fake-adapter integration — implemented host seam
 
-Implement the bounded COBS/CRC codec and shared golden hexadecimal vectors.
+Implement the bounded COBS/CRC codec and shared
+[golden hexadecimal vectors](../architecture/gateway-packet-v1.md).
 Test them in Rust and portable firmware C host tests: valid decode/encode,
 fragmentation, concatenation, CRC/version/length/oversize rejection, recovery
 at the next delimiter, request correlation, and no CAN effect from bad input.
-Use a deterministic fake gateway to exercise the Rust serial adapter's
-lifecycle, timestamp, loss, and reconnect behavior.
+The deterministic fake now exercises host lifecycle, timestamp, loss, and
+reconnect behavior through the real envelope. Its small payload grammar is a
+contract-test fixture rather than a serial adapter or firmware specification.
 
 ### 4. Separate ESP32 gateway and motor-ECU firmwares
+
+H1.1c now supplies the portable C input to these firmwares: a bounded v1
+gateway envelope/classification core and a separate exact `motor-target-v1`
+ECU core. Their C host test repeats the shared COBS/CRC golden vector and the
+fixture's target-725 status/heartbeat bytes, malformed-header/COBS/boundary
+rejection, and motor cadence/counter/end-stop cases; no C↔Rust discrepancy is
+known for those vectors. The gateway core boots application-TX-disarmed and has no
+arbitrary arm API; a valid envelope cannot create a CAN action. Motor outputs
+are only portable frame intents. This does not implement an ESP32 adapter.
 
 Create new named firmware projects rather than extending H0. Keep portable C
 cores host-tested; isolate ESP-IDF TWAI/USB serial code in adapters. Implement
 TX-disarmed boot, capability response, bounded lease/rate enforcement, fixed
 motor codec/plant/status publisher, and controller/loss reporting. Flash only
 after host tests and explicit isolated-bench checks pass.
+
+The implemented first wrapper deliberately stops short of a serial payload
+specification: `h1-gateway/` starts normal-mode TWAI solely to acknowledge
+observed ECU traffic, but has zero controller TX queue slots, no transmit
+function, no raw-send command, and no USB parser. `h1-motor-ecu/` accepts only
+the fixture command and publishes only fixed status/heartbeat outputs in the
+explicit physical profile. Both safe images compile adapter code but never
+start TWAI. `h1ctl` requires an exact role and observed local role match for a
+physical build; flash/monitor additionally need an exact USB-UART port and
+`--isolated-bench`. See the [H1 run record](../../hil/fixtures/h1-run-record-template.md).
+The motor wrapper advances its plant from a monotonic 10-ms deadline rather
+than each controller-alert loop; bounded catch-up and explicit skip behavior
+avoid alert-driven speed-up or unbounded publication bursts. Bus-off latches
+fixed-output publication off until board reset. A physical flash never builds:
+it consumes a manifest from a prior clean, verified physical build and verifies
+role/profile/source/ESP-IDF/local-board/flash-argument plus every `flash_args`
+image-target hash (bootloader, partition table, and app) first.
 
 ### 5. Physical recording and read-only analysis
 

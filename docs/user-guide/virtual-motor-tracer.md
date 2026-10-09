@@ -74,6 +74,20 @@ continue. Paging is read-only: it cannot advance virtual time, change the
 motor, or access a physical adapter. It is a small trace-rendering probe, not a
 recorder, replay tool, or general CAN panel.
 
+The **Latest messages** table sits alongside the chart and ordered trace. It
+shows one row per bus endpoint, CAN identifier format/ID and frame form, with
+the latest bytes, DLC/FD flags and the observed count in the **full completed
+virtual journal**. For Forward, status has count 10 even before all its trace
+pages are loaded. Its age is elapsed **virtual time at the completed reference**,
+not “seconds since the ESP last replied” or a health indicator.
+
+Select a latest raw reference to share the trace/chart cursor. If its trace page
+is not loaded, the table still shows the original latest observation and labels
+the missing page; selection does not fetch it. Load pages explicitly to reveal
+that fact in the ordered trace/chart. A new preset clears prior-source data;
+repeated selections do not add to the counts. This table currently applies only
+to the completed virtual fixture, not H1/H2 live reception or recordings.
+
 The first row is command ID `0x100` with payload `[01 01 64]`: enabled,
 forward, 100%. Status ID `0x101` is a 16-byte CAN-FD frame. At one virtual
 second its leading payload bytes are `[64 00 03 64 09 …]`, meaning position

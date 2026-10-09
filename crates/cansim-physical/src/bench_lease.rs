@@ -376,6 +376,15 @@ impl BenchLease {
         self.accepted_at.clear();
     }
 
+    /// Returns the permanent invalidation reason, if this lease is inactive.
+    ///
+    /// This exposes policy state for adapter lifecycle reporting; it does not
+    /// authorize a transmit or reveal a grant identity.
+    #[must_use]
+    pub const fn invalidation_reason(&self) -> Option<BenchLeaseInvalidation> {
+        self.invalidated
+    }
+
     /// Evaluates a request at the gateway's monotonic time immediately before
     /// it enters the CAN-controller queue.
     pub fn admit(

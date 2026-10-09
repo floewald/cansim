@@ -17,7 +17,14 @@ recording-health facts. A private local adapter can persist a small managed
 virtual attempt and recover its finalization state or verified contiguous
 prefix; its application-owned inspection path returns bounded immutable typed
 historical facts. It does not re-run a fixture, mutate a session, or transmit.
-There is still no replay-as-simulation, faults, or hardware adapter.
+There is still no replay-as-simulation or faults. A receive-only ESP32 serial
+adapter can produce typed physical facts after an explicit host selects a port;
+the desktop can render its bounded raw trace and loss-segmented motor chart.
+The separate guarded `motor-target-v1` application/USB/CAN/ECU loop has
+[isolated HIL evidence](../../hil/fixtures/h2-guarded-target-2026-10-02.md).
+That does not prove native UI operation, the virtual `motor-v1` wire profile,
+fault recovery or durable live capture. The virtual and ESP fixtures have
+different codecs and must remain clearly labeled.
 
 The current behavior is limited by [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
 and [ADR 0008](../adr/0008-initial-discrete-virtual-time.md), plus
@@ -41,6 +48,10 @@ proof.
 ## Rules
 
 - Domain tests must not rely on wall-clock delays for simulation behavior.
+- Rust remains the rest-bus engine implementation: one deterministic scheduler
+  and application boundary own timing and evidence. C-authored behavior may be
+  evaluated later against a concrete use case; no C ABI, plugin loader or
+  second runtime is selected by this direction.
 - A recording from a deterministic fixture must reproduce the same frame order,
   timestamps, and decoded values.
 - Simulators begin declarative. Python or another script extension is for

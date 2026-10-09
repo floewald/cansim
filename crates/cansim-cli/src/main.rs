@@ -1,14 +1,35 @@
 #![forbid(unsafe_code)]
 
-use cansim_application::{LocalRecordingAnalysis, run_motor_demo_preset, run_recording_demo};
-use cansim_cli::{
-    CliCommand, HELP_TEXT, parse_arguments, render_motor_demo, render_recording_inspection,
-    write_motor_demo_html,
+use cansim_application::{
+    LocalRecordingAnalysis, MAX_PHYSICAL_SNAPSHOT_FACTS, PhysicalRecordingAnalysis,
+    PhysicalSessionError, PhysicalSessionInspection, PhysicalStreamCapture,
+    PhysicalStreamRecordingAnalysis, discover_devices, run_motor_demo_preset, run_recording_demo,
+    save_physical_history_snapshot,
 };
+use cansim_cli::{
+    CliCommand, GatewaySnapshotOptions, HELP_TEXT, parse_arguments, render_device_inventory,
+    render_motor_demo, render_physical_recording_inspection, render_physical_recording_summary,
+    render_physical_stream_inspection, render_recording_inspection, write_motor_demo_html,
+};
+use cansim_core::{AdapterId, RecordingId};
+use cansim_esp32_serial::{SerialDeviceDiscovery, open_explicit};
+use cansim_physical::recording::PhysicalRecordingContext;
+use cansim_physical::{
+    GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
+    PhysicalHistorySource,
+};
+use std::time::{Duration, Instant};
 
 fn main() {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     match parse_arguments(&arguments) {
+        Ok(CliCommand::ListSerialDevices) => match discover_devices(&SerialDeviceDiscovery) {
+            Ok(inventory) => print!("{}", render_device_inventory(&inventory)),
+            Err(error) => {
+                eprintln!("Cansim device listing failed: {error}");
+                std::process::exit(1);
+            }
+        },
         Ok(CliCommand::DemoMotorV1 {
             include_trace,
             html_output,
@@ -57,6 +78,49 @@ fn main() {
                 }
             }
         }
+        Ok(CliCommand::InspectPhysicalSnapshotV1 { input, limit }) => {
+            let result = PhysicalRecordingAnalysis::open(input)
+                .and_then(|analysis| analysis.page(None, limit).map(|page| (analysis, page)));
+            match result {
+                Ok((analysis, page)) => {
+                    print!("{}", render_physical_recording_summary(&analysis));
+                    print!("{}", render_physical_recording_inspection(&page));
+                }
+                Err(error) => {
+                    eprintln!("Cansim physical snapshot inspection failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Ok(CliCommand::InspectPhysicalStreamV1 { input, limit }) => {
+            let result = PhysicalStreamRecordingAnalysis::open(input)
+                .and_then(|analysis| render_physical_stream_inspection(&analysis, limit));
+            match result {
+                Ok(output) => print!("{output}"),
+                Err(error) => {
+                    eprintln!("Cansim physical stream inspection failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Ok(CliCommand::ReceiveGatewayH1 {
+            port,
+            adapter,
+            channel,
+            duration_ms,
+            snapshot,
+            recording,
+        }) => {
+            let result = if let Some(recording) = recording {
+                record_gateway_h1(&port, adapter, channel, duration_ms, &recording)
+            } else {
+                receive_gateway_h1(&port, adapter, channel, duration_ms, snapshot.as_ref())
+            };
+            if let Err(error) = result {
+                eprintln!("Cansim H1 gateway receive failed: {error}");
+                std::process::exit(1);
+            }
+        }
         Ok(CliCommand::Help) => print_help(),
         Err(error) => {
             eprintln!("{error}");
@@ -66,6 +130,389 @@ fn main() {
     }
 }
 
+/// Receives evidence only; the selected serial port is never used to send a
+/// CAN frame. The only host-to-gateway bytes are the capability request.
+fn receive_gateway_h1(
+    port: &str,
+    adapter: u64,
+    channel: u16,
+    duration_ms: u64,
+    snapshot: Option<&GatewaySnapshotOptions>,
+) -> Result<(), String> {
+    if let Some(options) = snapshot {
+        // Reject an existing destination before opening hardware; the writer
+        // independently uses create-new semantics to cover later races.
+        match std::fs::symlink_metadata(&options.output) {
+            Ok(_) => {
+                return Err(format!(
+                    "snapshot output already exists: {}",
+                    options.output.display()
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+        if let Some(parent) = options
+            .output
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+    }
+    let adapter = AdapterId::new(adapter);
+    let channel = PhysicalChannelId::new(channel);
+    let mut serial = open_explicit(port, adapter, channel, Duration::from_millis(50))
+        .map_err(|error| error.to_string())?;
+    let capacity = if snapshot.is_some() {
+        MAX_PHYSICAL_SNAPSHOT_FACTS
+    } else {
+        8_192
+    };
+    let mut inspection = PhysicalSessionInspection::live_esp32_gateway(adapter, channel, capacity)
+        .map_err(|error| error.to_string())?;
+    let started = Instant::now();
+    serial
+        .begin_capabilities(GatewayRequestId::new(1))
+        .map_err(|error| error.to_string())?;
+    let mut capability_attempts = 1;
+    let mut capability_seen = false;
+
+    while started.elapsed() < Duration::from_millis(duration_ms) {
+        if capability_retry_due(started.elapsed(), capability_attempts, capability_seen) {
+            serial
+                .retry_capabilities(GatewayRequestId::new(1))
+                .map_err(|error| error.to_string())?;
+            capability_attempts += 1;
+        }
+        let host_time = HostReceiptTimeUs::new(
+            u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
+        );
+        let events = serial
+            .read_once(host_time)
+            .map_err(|error| error.to_string())?;
+        capability_seen |= events
+            .iter()
+            .any(|event| matches!(event, PhysicalGatewayEvent::Capabilities(_)));
+        if append_receive_batch(&mut inspection, events, snapshot.is_some())? {
+            break;
+        }
+    }
+    // This is intentionally not a streaming writer: release the serial reader
+    // before filesystem export/inspection can block, preserving clear ownership.
+    drop(serial);
+
+    if let Some(options) = snapshot {
+        let finalization = save_physical_history_snapshot(
+            &inspection,
+            &options.output,
+            RecordingId::new(options.recording_id),
+        )
+        .map_err(|error| error.to_string())?;
+        println!(
+            "Saved end-of-run physical snapshot: {}",
+            options.output.display()
+        );
+        println!("artifact: {finalization:?}; not proof of complete bus capture");
+        println!("durability: export after serial close only; not a continuous recorder");
+    }
+
+    let page = inspection
+        .page(None, 256)
+        .map_err(|error| error.to_string())?;
+    println!("Cansim H1 gateway receive");
+    println!("mode: physical; receive-only; CAN transmission: unavailable");
+    println!(
+        "source: {:?}; retained facts: {}; history exhausted: {}",
+        page.source(),
+        inspection.snapshot().facts().len(),
+        page.history_exhausted()
+    );
+    let retained = inspection.snapshot();
+    let capabilities = retained
+        .facts()
+        .iter()
+        .filter(|fact| matches!(fact.event(), PhysicalGatewayEvent::Capabilities(_)))
+        .count();
+    let frames = retained
+        .facts()
+        .iter()
+        .filter(|fact| matches!(fact.event(), PhysicalGatewayEvent::CanFrameObserved(_)))
+        .count();
+    println!("capability reports: {capabilities}; observed CAN frames: {frames}");
+    println!("capability requests sent: {capability_attempts} (bounded receive-only handshake)");
+    if capabilities == 0 || frames == 0 {
+        println!(
+            "receive warning: capability or CAN frame evidence is absent; serial-open/expiry alone does not prove a working bus"
+        );
+    }
+    if inspection.history_exhausted() {
+        println!(
+            "receive stopped early: retention capacity exhausted; requested duration not completed; saved facts are only the accepted prefix"
+        );
+    }
+    for fact in page.facts() {
+        println!(
+            "{}",
+            render_physical_fact(fact.append_sequence().value(), fact.event())
+        );
+    }
+    if let Some(values) = inspection.current_values() {
+        println!(
+            "latest motor status: actual={} ticks; target={} ticks",
+            values.actual_position_ticks(),
+            values.target_position_ticks()
+        );
+    }
+    if page.has_more() {
+        println!("trace output: first 256 retained facts shown; more facts remain");
+    }
+    Ok(())
+}
+
+/// Returns true only when bounded snapshot intake must stop. The first refusal
+/// latches source exhaustion in the application, so an exported file cannot
+/// disguise a truncated source as a complete run. Other errors stay errors.
+fn append_receive_batch(
+    inspection: &mut PhysicalSessionInspection,
+    events: Vec<PhysicalGatewayEvent>,
+    export_prefix: bool,
+) -> Result<bool, String> {
+    for event in events {
+        match inspection.ingest(event) {
+            Ok(_) => {}
+            Err(PhysicalSessionError::HistoryCapacityExhausted) if export_prefix => {
+                return Ok(true);
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    Ok(false)
+}
+
+/// Reopening USB can race with gateway readiness. Retry only the identical
+/// empty capability request, at most twice, never CAN commands or control.
+fn capability_retry_due(elapsed: Duration, attempts: u32, capability_seen: bool) -> bool {
+    !capability_seen
+        && (1..3).contains(&attempts)
+        && elapsed >= Duration::from_millis(u64::from(attempts) * 500)
+}
+
+/// A synchronous, finite low-rate recording. Errors/drop preserve the pending
+/// artifact; finalization is never called from cleanup or an intake error path.
+fn record_gateway_h1(
+    port: &str,
+    adapter: u64,
+    channel: u16,
+    duration_ms: u64,
+    options: &GatewaySnapshotOptions,
+) -> Result<(), String> {
+    match std::fs::symlink_metadata(&options.output) {
+        Ok(_) => {
+            return Err(format!(
+                "recording output already exists: {}",
+                options.output.display()
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.to_string()),
+    }
+    if let Some(parent) = options
+        .output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+    {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let adapter = AdapterId::new(adapter);
+    let channel = PhysicalChannelId::new(channel);
+    let context = PhysicalRecordingContext {
+        recording_id: RecordingId::new(options.recording_id),
+        source: PhysicalHistorySource::LiveEsp32Gateway { adapter, channel },
+    };
+    // Preflight storage before opening hardware. Even a later port/handshake
+    // error now has an explicitly unclean artifact that can be inspected.
+    let mut capture = create_stream_capture(options, context)?;
+    // Publish recovery location before intake: Ctrl-C/process termination may
+    // bypass every normal completion/error message, but must not finish.
+    println!(
+        "Recording started: {}; interrupted attempts remain unclean; recover with inspect physical-stream-v1",
+        options.output.display()
+    );
+    let result = (|| -> Result<(), String> {
+        let mut serial = open_explicit(port, adapter, channel, Duration::from_millis(50))
+            .map_err(|e| e.to_string())?;
+        let started = Instant::now();
+        serial
+            .begin_capabilities(GatewayRequestId::new(1))
+            .map_err(|e| e.to_string())?;
+        let mut capability_attempts = 1;
+        let mut capability_seen = false;
+        while started.elapsed() < Duration::from_millis(duration_ms) {
+            if capability_retry_due(started.elapsed(), capability_attempts, capability_seen) {
+                serial
+                    .retry_capabilities(GatewayRequestId::new(1))
+                    .map_err(|e| e.to_string())?;
+                capability_attempts += 1;
+            }
+            let host_time = HostReceiptTimeUs::new(
+                u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
+            );
+            let events = serial.read_once(host_time).map_err(|e| e.to_string())?;
+            for event in events {
+                capability_seen |= matches!(event, PhysicalGatewayEvent::Capabilities(_));
+                capture.record(event).map_err(|e| e.to_string())?;
+            }
+        }
+        drop(serial);
+        capture.finish().map_err(|e| e.to_string())?;
+        println!(
+            "capability requests sent: {capability_attempts} (bounded receive-only handshake)"
+        );
+        Ok(())
+    })();
+    if let Err(error) = result {
+        return Err(format!(
+            "{error}; recording not finalized: {}; inspect physical-stream-v1 for the available prefix",
+            options.output.display()
+        ));
+    }
+    println!(
+        "Saved finite incremental physical recording: {}",
+        options.output.display()
+    );
+    println!(
+        "capture: receive-only; CAN transmission: unavailable; file-sync per fact; low-rate only; not a power-loss or complete-bus guarantee"
+    );
+    let analysis =
+        PhysicalStreamRecordingAnalysis::open(&options.output).map_err(|e| e.to_string())?;
+    print!(
+        "{}",
+        render_physical_stream_inspection(&analysis, 32).map_err(|e| e.to_string())?
+    );
+    Ok(())
+}
+
+fn create_stream_capture(
+    options: &GatewaySnapshotOptions,
+    context: PhysicalRecordingContext,
+) -> Result<PhysicalStreamCapture, String> {
+    PhysicalStreamCapture::create(&options.output, context).map_err(|e| format!(
+        "{e}; recording creation failed at {}; partial artifact may exist; no finalization performed", options.output.display()))
+}
+
+fn render_physical_fact(sequence: u64, event: &PhysicalGatewayEvent) -> String {
+    match event {
+        PhysicalGatewayEvent::CanFrameObserved(observed) => {
+            let frame = observed.frame();
+            let payload = frame
+                .payload()
+                .unwrap_or(&[])
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            format!(
+                "#{sequence} CAN observed: {:?} 0x{:x} [{}]",
+                frame.form(),
+                frame.identifier().raw(),
+                payload
+            )
+        }
+        _ => format!("#{sequence} {event:?}"),
+    }
+}
+
 fn print_help() {
     print!("{HELP_TEXT}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cansim_physical::{
+        HostDataLoss, HostDataLossReason, HostEventMetadata, PhysicalDataLossQuantity,
+    };
+
+    fn loss() -> PhysicalGatewayEvent {
+        PhysicalGatewayEvent::HostDataLoss(
+            HostDataLoss::new(
+                HostEventMetadata::new(None, HostReceiptTimeUs::new(1)),
+                PhysicalDataLossQuantity::Exact(1),
+                HostDataLossReason::GatewaySequenceGap,
+            )
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn recording_creation_failure_reports_the_selected_output_for_partial_recovery() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let output = std::env::temp_dir()
+            .join(format!(
+                "cansim-missing-parent-{}-{nonce}",
+                std::process::id()
+            ))
+            .join("recording");
+        let options = GatewaySnapshotOptions {
+            output: output.clone(),
+            recording_id: 1,
+        };
+        let context = PhysicalRecordingContext {
+            recording_id: RecordingId::new(1),
+            source: PhysicalHistorySource::FakeGatewayTest {
+                adapter: AdapterId::new(1),
+                channel: PhysicalChannelId::new(0),
+            },
+        };
+        // No parent exists: exercise creation-error formatting without requiring
+        // unreliable permission/disk-full faults or touching a serial device.
+        let error = match create_stream_capture(&options, context) {
+            Err(e) => e,
+            Ok(_) => panic!("creation must fail"),
+        };
+        assert!(
+            error.contains(output.to_str().unwrap()),
+            "missing selected path: {error}"
+        );
+    }
+
+    #[test]
+    fn overflow_stops_snapshot_intake_and_marks_the_saved_prefix_not_silent_truncation() {
+        let mut inspection = PhysicalSessionInspection::live_esp32_gateway(
+            AdapterId::new(1),
+            PhysicalChannelId::new(0),
+            1,
+        )
+        .unwrap();
+        assert!(append_receive_batch(&mut inspection, vec![loss(), loss(), loss()], true).unwrap());
+        assert_eq!(inspection.snapshot().facts().len(), 1);
+        assert!(inspection.snapshot().history_exhausted());
+        assert!(inspection.current_values().is_none());
+    }
+
+    #[test]
+    fn normal_batch_continues_and_ordinary_receive_preserves_its_error_behavior() {
+        let mut inspection = PhysicalSessionInspection::live_esp32_gateway(
+            AdapterId::new(1),
+            PhysicalChannelId::new(0),
+            1,
+        )
+        .unwrap();
+        assert!(!append_receive_batch(&mut inspection, vec![loss()], true).unwrap());
+        assert!(append_receive_batch(&mut inspection, vec![loss()], false).is_err());
+    }
+
+    #[test]
+    fn capability_retry_is_bounded_and_stops_on_valid_report() {
+        assert!(!capability_retry_due(Duration::from_millis(499), 1, false));
+        assert!(capability_retry_due(Duration::from_millis(500), 1, false));
+        assert!(capability_retry_due(Duration::from_millis(1000), 2, false));
+        assert!(!capability_retry_due(Duration::from_secs(60), 3, false));
+        assert!(!capability_retry_due(Duration::from_secs(60), 1, true));
+        assert!(!capability_retry_due(Duration::from_secs(60), 0, false));
+    }
 }

@@ -7,21 +7,33 @@ use std::path::{Path, PathBuf};
 
 use cansim_application::{
     LocalRecordingAnalysisPage, MotorDemoPreset, MotorDemoRawFrameForm, MotorDemoReport,
-    MotorDemoStatus, MotorDemoTraceKind,
+    MotorDemoStatus, MotorDemoTraceKind, PhysicalCanReceiveIntent, PhysicalRecordingAnalysis,
+    PhysicalRecordingAnalysisError, PhysicalRecordingAnalysisPage, PhysicalStreamRecordingAnalysis,
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local commands:\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n";
+pub const HELP_TEXT: &str = "Cansim local commands:\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
 
+mod device_listing;
 mod html;
 
+pub use device_listing::render_device_inventory;
 pub use html::render_motor_demo_html;
+
+/// Explicit identity and new directory for a bounded post-receive export.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GatewaySnapshotOptions {
+    pub output: PathBuf,
+    pub recording_id: u64,
+}
 
 /// One validated Cansim CLI action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliCommand {
     /// Show the local CLI help text.
     Help,
+    /// Enumerate unverified serial candidates; never open or probe a port.
+    ListSerialDevices,
     /// Run the built-in virtual motor fixture, optionally with raw trace rows.
     DemoMotorV1 {
         /// Whether all observed frame rows should be rendered after the summary.
@@ -35,11 +47,33 @@ pub enum CliCommand {
     DemoRecordingV1 { output: PathBuf },
     /// Render one bounded, read-only page from an existing local recording.
     InspectRecordingV1 { input: PathBuf, limit: usize },
+    /// Inspect already saved physical facts without any serial operation.
+    InspectPhysicalSnapshotV1 { input: PathBuf, limit: usize },
+    /// Inspect an incremental artifact or verified unclean prefix offline.
+    InspectPhysicalStreamV1 { input: PathBuf, limit: usize },
+    /// Receive already-observed physical facts from one explicitly selected
+    /// H1 ESP32 gateway port. This command has no CAN-transmit capability.
+    ReceiveGatewayH1 {
+        /// Exact OS serial-port path selected by the operator.
+        port: String,
+        /// Caller-selected adapter namespace label.
+        adapter: u64,
+        /// Caller-selected channel label within that adapter.
+        channel: u16,
+        /// Bounded host receive period.
+        duration_ms: u64,
+        /// Export only after receive ends; no durability during capture.
+        snapshot: Option<GatewaySnapshotOptions>,
+        /// Incremental low-rate recording, mutually exclusive with snapshot.
+        recording: Option<GatewaySnapshotOptions>,
+    },
 }
 
 /// Failure to parse the intentionally small CLI command grammar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliParseError {
+    /// Only the explicit read-only `devices serial` grammar is implemented.
+    InvalidDeviceListing { value: String },
     /// The first argument was not a supported top-level command.
     UnknownCommand {
         /// The rejected argument.
@@ -77,11 +111,19 @@ pub enum CliParseError {
         /// The duplicated option name.
         value: String,
     },
+    /// The H1 receiver command requires one exact gateway name.
+    UnknownReceiveName { value: String },
+    /// An H1 receiver option was missing or did not satisfy its bounded form.
+    InvalidGatewayReceiveOption { value: String },
 }
 
 impl std::fmt::Display for CliParseError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::InvalidDeviceListing { value } => write!(
+                formatter,
+                "expected devices serial with no options, got {value:?}"
+            ),
             Self::UnknownCommand { value } => write!(formatter, "unknown Cansim command: {value}"),
             Self::MissingDemoName => write!(formatter, "the demo command requires a demo name"),
             Self::UnknownDemoName { value } => write!(formatter, "unknown Cansim demo: {value}"),
@@ -114,6 +156,13 @@ impl std::fmt::Display for CliParseError {
                     "demo motor-v1 option may only be supplied once: {value}"
                 )
             }
+            Self::UnknownReceiveName { value } => {
+                write!(formatter, "unknown Cansim receive source: {value}")
+            }
+            Self::InvalidGatewayReceiveOption { value } => write!(
+                formatter,
+                "invalid gateway-h1 receive option: {value}; expected --port PATH --adapter ID --channel ID --duration-ms 1..60000, with --snapshot PATH or --record PATH paired with --recording-id ID"
+            ),
         }
     }
 }
@@ -128,8 +177,20 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     if matches!(first.as_str(), "--help" | "-h" | "help") && arguments.len() == 1 {
         return Ok(CliCommand::Help);
     }
+    if first == "devices" {
+        return if arguments.len() == 2 && arguments[1] == "serial" {
+            Ok(CliCommand::ListSerialDevices)
+        } else {
+            Err(CliParseError::InvalidDeviceListing {
+                value: arguments.join(" "),
+            })
+        };
+    }
     if first == "inspect" {
         return parse_recording_inspection(arguments);
+    }
+    if first == "receive" {
+        return parse_gateway_receive(arguments);
     }
     if first != "demo" {
         return Err(CliParseError::UnknownCommand {
@@ -208,14 +269,126 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     })
 }
 
+fn parse_gateway_receive(arguments: &[String]) -> Result<CliCommand, CliParseError> {
+    if arguments.get(1).map(String::as_str) != Some("gateway-h1") {
+        return Err(CliParseError::UnknownReceiveName {
+            value: arguments.get(1).cloned().unwrap_or_default(),
+        });
+    }
+    let mut port = None;
+    let mut adapter = None;
+    let mut channel = None;
+    let mut duration_ms = None;
+    let mut snapshot_path = None;
+    let mut record_path = None;
+    let mut recording_id = None;
+    let mut index = 2;
+    while let Some(option) = arguments.get(index) {
+        let Some(value) = arguments.get(index + 1) else {
+            return Err(CliParseError::InvalidGatewayReceiveOption {
+                value: option.clone(),
+            });
+        };
+        if value.trim().is_empty() {
+            return Err(CliParseError::InvalidGatewayReceiveOption {
+                value: option.clone(),
+            });
+        }
+        match option.as_str() {
+            "--port" if port.is_none() => port = Some(value.clone()),
+            "--adapter" if adapter.is_none() => {
+                adapter = Some(value.parse::<u64>().map_err(|_| {
+                    CliParseError::InvalidGatewayReceiveOption {
+                        value: option.clone(),
+                    }
+                })?);
+            }
+            "--channel" if channel.is_none() => {
+                channel = Some(value.parse::<u16>().map_err(|_| {
+                    CliParseError::InvalidGatewayReceiveOption {
+                        value: option.clone(),
+                    }
+                })?);
+            }
+            "--duration-ms" if duration_ms.is_none() => {
+                duration_ms = Some(
+                    value
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|duration| (1..=60_000).contains(duration))
+                        .ok_or_else(|| CliParseError::InvalidGatewayReceiveOption {
+                            value: option.clone(),
+                        })?,
+                );
+            }
+            "--snapshot" if snapshot_path.is_none() => snapshot_path = Some(PathBuf::from(value)),
+            "--record" if record_path.is_none() => record_path = Some(PathBuf::from(value)),
+            "--recording-id" if recording_id.is_none() => {
+                recording_id = Some(value.parse::<u64>().ok().filter(|id| *id > 0).ok_or_else(
+                    || CliParseError::InvalidGatewayReceiveOption {
+                        value: option.clone(),
+                    },
+                )?)
+            }
+            _ => {
+                return Err(CliParseError::InvalidGatewayReceiveOption {
+                    value: option.clone(),
+                });
+            }
+        }
+        index += 2;
+    }
+    let (Some(port), Some(adapter), Some(channel), Some(duration_ms)) =
+        (port, adapter, channel, duration_ms)
+    else {
+        return Err(CliParseError::InvalidGatewayReceiveOption {
+            value: "missing required option".into(),
+        });
+    };
+    let (snapshot, recording) = match (snapshot_path, record_path, recording_id) {
+        (None, None, None) => (None, None),
+        (Some(output), None, Some(recording_id)) => (
+            Some(GatewaySnapshotOptions {
+                output,
+                recording_id,
+            }),
+            None,
+        ),
+        (None, Some(output), Some(recording_id)) => (
+            None,
+            Some(GatewaySnapshotOptions {
+                output,
+                recording_id,
+            }),
+        ),
+        _ => {
+            return Err(CliParseError::InvalidGatewayReceiveOption {
+                value: "choose either --snapshot or --record and supply --recording-id together"
+                    .into(),
+            });
+        }
+    };
+    Ok(CliCommand::ReceiveGatewayH1 {
+        port,
+        adapter,
+        channel,
+        duration_ms,
+        snapshot,
+        recording,
+    })
+}
+
 fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliParseError> {
-    if arguments.get(1).map(String::as_str) != Some("recording-v1") {
+    let physical = arguments.get(1).map(String::as_str) == Some("physical-snapshot-v1");
+    let stream = arguments.get(1).map(String::as_str) == Some("physical-stream-v1");
+    if !physical && !stream && arguments.get(1).map(String::as_str) != Some("recording-v1") {
         return Err(CliParseError::UnknownDemoName {
             value: arguments.get(1).cloned().unwrap_or_default(),
         });
     }
     let mut input = None;
     let mut limit = 32_usize;
+    let mut has_limit = false;
     let mut index = 2;
     while let Some(option) = arguments.get(index) {
         match option.as_str() {
@@ -228,10 +401,19 @@ fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliPar
                 let Some(path) = arguments.get(index + 1) else {
                     return Err(CliParseError::MissingRecordingInputPath);
                 };
+                if path.trim().is_empty() {
+                    return Err(CliParseError::MissingRecordingInputPath);
+                }
                 input = Some(PathBuf::from(path));
                 index += 2;
             }
             "--limit" => {
+                if has_limit {
+                    return Err(CliParseError::DuplicateDemoOption {
+                        value: option.clone(),
+                    });
+                }
+                has_limit = true;
                 let Some(value) = arguments.get(index + 1) else {
                     return Err(CliParseError::InvalidRecordingInspectionLimit {
                         value: "missing".into(),
@@ -253,9 +435,13 @@ fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliPar
             }
         }
     }
-    Ok(CliCommand::InspectRecordingV1 {
-        input: input.ok_or(CliParseError::MissingRecordingInputPath)?,
-        limit,
+    let input = input.ok_or(CliParseError::MissingRecordingInputPath)?;
+    Ok(if physical {
+        CliCommand::InspectPhysicalSnapshotV1 { input, limit }
+    } else if stream {
+        CliCommand::InspectPhysicalStreamV1 { input, limit }
+    } else {
+        CliCommand::InspectRecordingV1 { input, limit }
     })
 }
 
@@ -379,6 +565,158 @@ pub fn render_recording_inspection(page: &LocalRecordingAnalysisPage) -> String 
         .expect("String write");
     }
     output
+}
+
+/// Formats application-owned immutable physical evidence without reopening a
+/// device. Host and device clocks remain in the typed facts, never conflated.
+#[must_use]
+pub fn render_physical_recording_inspection(page: &PhysicalRecordingAnalysisPage) -> String {
+    let mut output = String::new();
+    writeln!(output, "Cansim private physical snapshot inspection").expect("String write");
+    writeln!(
+        output,
+        "mode: read-only; serial: not opened; CAN transmission: unavailable"
+    )
+    .expect("String write");
+    writeln!(output, "source: {:?}", page.source()).expect("String write");
+    writeln!(
+        output,
+        "artifact disposition: {:?}; not proof of complete bus capture",
+        page.disposition()
+    )
+    .expect("String write");
+    writeln!(
+        output,
+        "source retention exhausted: {}",
+        page.source_history_exhausted()
+    )
+    .expect("String write");
+    writeln!(
+        output,
+        "facts returned: {}; has more: {}",
+        page.facts().len(),
+        page.has_more()
+    )
+    .expect("String write");
+    for fact in page.facts() {
+        writeln!(
+            output,
+            "#{} {:?}",
+            fact.append_sequence().value(),
+            fact.event()
+        )
+        .expect("String write");
+    }
+    output
+}
+
+/// Presents historical fixture values from the application's exact decoder.
+/// Loss/exhaustion invalidation is owned by analysis, not reconstructed here
+/// from the last visible row (which might contain an extended-ID near miss).
+#[must_use]
+pub fn render_physical_recording_summary(analysis: &PhysicalRecordingAnalysis) -> String {
+    let mut output = format!(
+        "recording id: {}\n",
+        analysis.recovery().recording_id().value()
+    );
+    match analysis.current_values() {
+        Some(values) => writeln!(
+            output,
+            "historical fixture status: actual={} ticks; target={} ticks",
+            values.actual_position_ticks(),
+            values.target_position_ticks()
+        )
+        .expect("String write"),
+        None => writeln!(
+            output,
+            "historical fixture status: unavailable (no exact continuity-valid status)"
+        )
+        .expect("String write"),
+    }
+    writeln!(
+        output,
+        "position meaning: ECU simulated plant; not measured shaft position; not live freshness"
+    )
+    .expect("String write");
+    output
+}
+
+/// Renders application-owned stream evidence; retention completeness is unknown,
+/// not borrowed from the in-memory projection's exhaustion flag.
+pub fn render_physical_stream_inspection(
+    analysis: &PhysicalStreamRecordingAnalysis,
+    limit: usize,
+) -> Result<String, PhysicalRecordingAnalysisError> {
+    let page = analysis.page(None, limit)?;
+    let diagnostics = analysis.diagnostics();
+    let capabilities = diagnostics.counts.capability_reports;
+    let frames = diagnostics.counts.can_frames;
+    let mut output = format!(
+        "Cansim private physical stream inspection\nmode: read-only; serial: not opened; CAN transmission: unavailable\nrecording id: {}\nsource: {:?}\nartifact disposition: {:?}; not proof of complete bus capture\nsource retention: unknown (not stored in this container)\ncapability reports: {capabilities}; observed CAN frames: {frames}\nfacts returned: {}; has more: {}\n",
+        analysis.context().recording_id.value(),
+        analysis.context().source,
+        analysis.disposition(),
+        page.facts().len(),
+        page.has_more()
+    );
+    if capabilities == 0 || frames == 0 {
+        output.push_str("receive warning: capability or CAN frame evidence is absent; artifact completion is not working-CAN proof\n");
+    }
+    writeln!(output,
+        "frame forms: Classic data={}; Classic remote={}; CAN FD={}\nTX evidence: accepted={}; terminal={} (controller results, not ECU application acknowledgement)\ndiagnostic concerns: {}; shown: {}; omitted: {}\nfirmware build identity: {}\nfull authority audit: {}",
+        diagnostics.counts.classic_data_frames, diagnostics.counts.classic_remote_frames,
+        diagnostics.counts.can_fd_frames, diagnostics.counts.tx_accepted,
+        diagnostics.counts.tx_terminal, diagnostics.total_concerns,
+        diagnostics.concerns.len(), diagnostics.omitted_concerns,
+        diagnostics.firmware_build_identity().unwrap_or("unavailable"),
+        if diagnostics.authority_audit_available() { "available" } else { "unavailable" },
+    ).expect("String write");
+    if let Some(capability) = diagnostics.latest_capability {
+        writeln!(
+            output,
+            "last historical capability: raw #{}; {:?}",
+            capability.raw_fact.value(),
+            capability.report
+        )
+        .expect("String write");
+    } else {
+        output.push_str("last historical capability: unavailable\n");
+    }
+    // An assessment compares the known fixture's desired receive profile only.
+    // It never claims the artifact is a live connection or grants H2 authority.
+    let intent = PhysicalCanReceiveIntent::motor_target_v1(
+        diagnostics.source.adapter(),
+        diagnostics.source.channel(),
+    );
+    writeln!(output, "desired fixture receive profile: {}; {} bit/s\nhistorical receive assessment: {:?}; not live readiness or TX authority",
+        intent.frame_family_label(), intent.nominal_bitrate_bps(), intent.assess(diagnostics.tail_capability)).expect("String write");
+    output.push_str("loss quantities count event-stream facts, not CAN frames; raw concern references use recording-local append order\n");
+    for concern in &diagnostics.concerns {
+        writeln!(
+            output,
+            "concern raw #{}: {:?}",
+            concern.raw_fact.value(),
+            concern.kind
+        )
+        .expect("String write");
+    }
+    match analysis.current_values() {
+        Some(values) => writeln!(output, "historical fixture status: actual={} ticks; target={} ticks", values.actual_position_ticks(), values.target_position_ticks()).expect("String write"),
+        None => output.push_str("historical fixture status: unavailable (no exact continuity-valid status or unclean tail)\n"),
+    }
+    output.push_str(
+        "position meaning: ECU simulated plant; not measured shaft position; not live freshness\n",
+    );
+    for fact in page.facts() {
+        writeln!(
+            output,
+            "#{} {:?}",
+            fact.append_sequence().value(),
+            fact.event()
+        )
+        .expect("String write");
+    }
+    Ok(output)
 }
 
 fn write_latest_status(output: &mut String, status: &MotorDemoStatus) {

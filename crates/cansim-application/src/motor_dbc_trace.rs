@@ -181,8 +181,7 @@ pub fn query_motor_v1_dbc_trace(
     scenario: &MotorScenario,
     query: MotorTraceQuery,
 ) -> Result<MotorDbcTracePage, MotorDbcTraceError> {
-    let definition =
-        import_dbc(MOTOR_V1_COMMAND_DBC).map_err(MotorDbcTraceError::EmbeddedProfile)?;
+    let definition = embedded_motor_v1_definition()?;
     let raw_page = query_motor_v1_trace(scenario, query);
     Ok(project_page(raw_page, &definition))
 }
@@ -198,7 +197,27 @@ fn project_page(raw_page: MotorTracePage, definition: &DefinitionBundle) -> Moto
             definition_revision: MOTOR_V1_COMMAND_DBC_REVISION,
         })
         .collect();
-    let signal_catalog = definition
+    let signal_catalog = motor_v1_signal_catalog(definition);
+
+    MotorDbcTracePage {
+        observations,
+        signal_catalog,
+        definition_revision: MOTOR_V1_COMMAND_DBC_REVISION,
+        next_cursor: raw_page.next_cursor(),
+        has_more: raw_page.has_more(),
+    }
+}
+
+// The project and trace must share the same imported source and declaration
+// order; an independently maintained UI catalog could advertise absent signals.
+pub(crate) fn embedded_motor_v1_definition() -> Result<DefinitionBundle, MotorDbcTraceError> {
+    import_dbc(MOTOR_V1_COMMAND_DBC).map_err(MotorDbcTraceError::EmbeddedProfile)
+}
+
+pub(crate) fn motor_v1_signal_catalog(
+    definition: &DefinitionBundle,
+) -> Vec<MotorDbcSignalCatalogEntry> {
+    definition
         .messages()
         .iter()
         .flat_map(|message| {
@@ -212,15 +231,7 @@ fn project_page(raw_page: MotorTracePage, definition: &DefinitionBundle) -> Moto
                     unit: signal.unit().to_owned(),
                 })
         })
-        .collect();
-
-    MotorDbcTracePage {
-        observations,
-        signal_catalog,
-        definition_revision: MOTOR_V1_COMMAND_DBC_REVISION,
-        next_cursor: raw_page.next_cursor(),
-        has_more: raw_page.has_more(),
-    }
+        .collect()
 }
 
 fn projection_outcome(outcome: FrameDecodeOutcome) -> MotorDbcTraceDecode {

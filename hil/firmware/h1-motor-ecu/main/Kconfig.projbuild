@@ -1,0 +1,22 @@
+menu "Cansim H1 motor ECU"
+
+config CANSIM_H1_PHYSICAL_PROFILE
+    bool "Enable the H1 physical motor ECU profile"
+    default n
+    help
+        Enables the fixed simulated motor ECU on the isolated Classic-CAN
+        bench. The ECU accepts only motor-target-v1 commands and publishes only
+        its fixed status/heartbeat outputs. It must never be used on a vehicle
+        or company bus.
+
+config CANSIM_H1_FAULT_BENCH_PROFILE
+    bool "Enable the H3 bounded status-silence fault bench profile"
+    depends on CANSIM_H1_PHYSICAL_PROFILE
+    default n
+    help
+        Opts into status suppression at fixture ticks 1000 through 1199 after
+        boot, while plant, reception and heartbeat continue. Use only the
+        separate fault-bench image on a verified isolated bench with actuator
+        power disconnected. H2 transmission and servo output are prohibited.
+
+endmenu

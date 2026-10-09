@@ -11,6 +11,46 @@ to add them deliberately.
 | 1 | `ESP-32`, “WiFi+BT SoC Inside”, ISM 2.4 GHz 802.11 b/g/n, FCC/CE marks; no manufacturer visible | Gateway or simulated ECU | Likely an original-ESP32-family board; exact module revision unverified. |
 | 1 | `ESP-WROOM-32`, FCC ID `2AC7Z-ESPWROOM32`, `R 211-161007`; Joy-IT board | Gateway or simulated ECU | ESP-WROOM-32/original-ESP32 family. |
 | 2 | [SN65HVD230 CAN transceiver modules](https://www.roboter-bausatz.de/p/can-bus-modul-sn65hvd230-tranceiver) | One physical CAN layer per ESP32 | 3.3-V Classic-CAN transceiver modules. |
+| 1 | SpringRC `SM-S2309S`, three-wire socket | Optional H2b visible actuator | Positional analog micro servo; external supply, connector and signal GPIO preflight not yet verified. |
+| 1 | `28BYJ-48` stepper with ULN2003 driver board, reported by the user | Later visible actuator experiment | Available; exact motor voltage/revision and power/wiring preflight still need confirmation. Not integrated into Cansim. |
+| 1 | Small two-wire DC motor from an Arduino starter kit | Later on/off or speed experiment | Available; motor ratings and a suitable switching driver/protection circuit are unverified. Never supply a motor directly from an ESP32 GPIO. |
+| 1 | [24 MHz / 8-channel USB logic analyser](https://www.roboter-bausatz.de/p/usb-logic-analyzer-24mhz-8ch) | Observe digital CAN-controller/UART/PWM signals | User-reported available; macOS capture tooling and actual sampling setup still need verification. Not a JTAG probe or an analogue differential-CAN measurement instrument. |
+| 1 set | [Test clips with leads](https://www.roboter-bausatz.de/p/10x-testclips-mit-anschlussleitung) | Logic-analyser connections | User-reported available; check lead mapping and permitted input voltage before probing. |
+| 1 | [DSO138 oscilloscope kit](https://www.roboter-bausatz.de/p/bausatz-digitales-oszilloskop-2.4-tft-dso138) | Later basic analogue measurements | User-reported available but not assembled/verified. Do not treat it as an available high-speed CAN measurement setup. |
+| 1 | STM32F3 Discovery-family board | Separate future MCU/debug experiment | User-reported available; exact model and onboard probe revision unverified. Do not assume its ST-LINK can debug the original ESP32. |
+| 1 | TTL UART adapter | Optional separate serial/logging experiment | User-reported available; exact model, signal voltage and pinout unverified. |
+| Several | Breadboard, jumper leads and two loose nominal 120-ohm resistors | Existing isolated CAN bench | Available; measured built-in module termination means the loose resistors are not needed on the current two-node bench. |
+
+This is an inventory of user-reported equipment, not an automatic live-device
+scan or proof that every part works. Firmware, pinout, electrical ratings and
+test evidence belong to the selected bench profile.
+
+## Ordered, proposed or uncertain equipment
+
+- A bench power supply was reported ordered/expected. Exact model, arrival,
+  connection leads and verified output/current limit remain open; do not enable
+  the servo merely because a supply is on order.
+- An [Espressif ESP-Prog-2](https://docs.espressif.com/projects/esp-dev-kits/en/latest/other/esp-prog-2/user_guide.html)
+  is being considered, not recorded as purchased. It uses the ESP USB Bridge
+  firmware rather than the original ESP-Prog's FTDI interface. Its JTAG and
+  UART signal levels are 3.3 V; selectable header power is a separate matter.
+  Use the appropriate [ESP USB Bridge/OpenOCD target configuration](https://github.com/espressif/esp-usb-bridge#jtag-bridge),
+  verify firmware/tool versions and target wiring, and do not backfeed an
+  already USB-powered target from the probe's power header.
+- Current/voltage measurement modules may be available; identify their model,
+  range, isolation and interface before planning feedback acquisition.
+
+## Last operator-confirmed bench roles
+
+| Role | macOS port at the last assignment | Purpose |
+| --- | --- | --- |
+| Host CAN gateway | `/dev/cu.usbserial-0001` | Laptop USB/UART binary transport to the CAN interface. |
+| Motor fixture ECU | `/dev/cu.usbserial-6` | CAN command consumer/status producer; optional actuator later. |
+
+These are historical operator assignments, not durable hardware identifiers or
+evidence that the boards are connected now. Duplicate USB serial descriptors
+cannot establish roles. Reconfirm the selected port and firmware role after
+reconnection; discovery must not auto-arm or silently reassign a target.
 
 The differing small chips on otherwise similar boards are likely USB-to-serial
 bridges, regulators, or flash variants. Those normally do not affect CAN
@@ -58,3 +98,15 @@ including physical-bus verification, is recorded in the
 The Cansim simulator will exercise CAN FD. This bench must explicitly report
 that it cannot carry or validate FD traffic; a future FD-capable controller,
 transceiver, and host interface are required for that lane.
+
+## Optional servo-actuator status
+
+The identified `SM-S2309S` is a conventional **positional** analog hobby servo,
+not a continuous-rotation motor. Its vendor sheet specifies 4.8–6.0 V supply,
+900–2100 µs position pulses, a 1500 µs neutral point, nominal ±60° travel, and
+up to 0.8 A (4.8 V) / 1.0 A (6 V) stall current. The local unmodified reference
+is [springrc-sm-s2309s-datasheet.pdf](vendor/springrc-sm-s2309s-datasheet.pdf).
+
+It is therefore intentionally **not yet wired or firmware-enabled**. ESP32
+3.3-V power and a breadboard rail must not supply it. The proposed H2b mapping
+and preflight are in [servo-actuator-preflight.md](servo-actuator-preflight.md).

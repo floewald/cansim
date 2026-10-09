@@ -1,0 +1,537 @@
+#!/usr/bin/env bash
+# Guarded helper for the separate H1 gateway and simulated-motor ESP-IDF images.
+set -euo pipefail
+
+readonly SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly FIRMWARE_DIRECTORY="$(cd "${SCRIPT_DIRECTORY}/.." && pwd)"
+readonly REPOSITORY_DIRECTORY="$(cd "${FIRMWARE_DIRECTORY}/../.." && pwd)"
+readonly DEFAULT_IDF_PATH="${REPOSITORY_DIRECTORY}/hil/.toolchains/esp-idf-v5.5.5"
+readonly DEFAULT_IDF_TOOLS_PATH="${REPOSITORY_DIRECTORY}/hil/.toolchains/espressif"
+readonly DEFAULT_BOOTSTRAP_BIN="${REPOSITORY_DIRECTORY}/hil/.toolchains/bootstrap-bin"
+readonly LOCAL_BOARD_CONFIG="${FIRMWARE_DIRECTORY}/h1-common/h1_board_config.local.h"
+readonly LOCAL_PORT_BINDINGS="${FIRMWARE_DIRECTORY}/h1-common/h1_port_bindings.local"
+readonly PORTABLE_PROJECT="${FIRMWARE_DIRECTORY}/h1-portable-cores"
+
+die() {
+  printf 'h1ctl: %s\n' "$*" >&2
+  exit 2
+}
+
+usage() {
+  cat <<'EOF'
+Usage: h1ctl <command> [options]
+
+Read-only / host-only:
+  ports
+  host-test
+
+Build-only safe images (TWAI disabled; no local physical config allowed):
+  safe-build --role gateway|motor-ecu
+
+Physical isolated-bench images:
+  physical-build --role gateway|motor-ecu
+  physical-flash --role gateway|motor-ecu --port /dev/cu.<identified-device> --isolated-bench
+  physical-monitor --role gateway|motor-ecu --port /dev/cu.<identified-device> --isolated-bench
+
+Bounded fault-bench images (separate from normal physical and H2 images):
+  fault-build --role gateway|motor-ecu
+  fault-flash --role gateway|motor-ecu --port /dev/cu.<identified-device> --isolated-bench
+
+H2 fixed-target gateway image (separate from receive-only physical):
+  h2-build --role gateway
+  h2-flash --role gateway --port /dev/cu.<identified-device> --isolated-bench
+  h2-monitor --role gateway --port /dev/cu.<identified-device> --isolated-bench
+
+`physical-flash` never builds: it requires a prior matching physical build and
+its verified manifest. `h2-flash` likewise consumes only a matching H2 build.
+`fault-flash` consumes only a matching fault-bench build. Fault injection is
+compile-time opt-in; use an isolated bench with actuator power disconnected.
+This helper never chooses a serial port or role automatically. The H2 image
+exposes one grant-gated fixed motor-target command, not raw CAN TX. Motor-ECU
+firmware publishes only its fixed simulated status/heartbeat in the explicit
+physical profile.
+EOF
+}
+
+require_port() {
+  local port="$1"
+  case "${port}" in
+    /dev/cu.usbserial-*|/dev/cu.SLAB_USBtoUART*|/dev/cu.wchusbserial*) ;;
+    *) die "refusing port ${port}; use an explicit supported USB-UART device" ;;
+  esac
+  [[ -c "${port}" ]] || die "serial port ${port} does not exist or is not a character device"
+}
+
+require_isolated_bench_acknowledgement() {
+  [[ "$1" == "--isolated-bench" ]] || die \
+    "physical operation requires --isolated-bench after completing the H1 preflight"
+}
+
+project_for_role() {
+  case "$1" in
+    gateway) printf '%s\n' "${FIRMWARE_DIRECTORY}/h1-gateway" ;;
+    motor-ecu) printf '%s\n' "${FIRMWARE_DIRECTORY}/h1-motor-ecu" ;;
+    *) die "unknown role ${1}; expected gateway or motor-ecu" ;;
+  esac
+}
+
+role_macro() {
+  case "$1" in
+    gateway) printf '%s\n' 'H1_BOARD_ROLE_GATEWAY' ;;
+    motor-ecu) printf '%s\n' 'H1_BOARD_ROLE_MOTOR_ECU' ;;
+    *) die "unknown role ${1}; expected gateway or motor-ecu" ;;
+  esac
+}
+
+require_safe_configuration() {
+  [[ ! -e "${LOCAL_BOARD_CONFIG}" ]] || die \
+    "safe profile refuses ${LOCAL_BOARD_CONFIG}; remove it or use physical profile"
+}
+
+require_physical_configuration() {
+  local role="$1"
+  local expected_role
+  expected_role="$(role_macro "${role}")"
+  [[ -f "${LOCAL_BOARD_CONFIG}" ]] || die \
+    "physical profile requires ignored board configuration ${LOCAL_BOARD_CONFIG}"
+  grep -Eq '^[[:space:]]*#[[:space:]]*define[[:space:]]+H1_BOARD_WIRING_VERIFIED[[:space:]]+1([[:space:]]|$)' \
+    "${LOCAL_BOARD_CONFIG}" || die "local board configuration is not marked H1_BOARD_WIRING_VERIFIED 1"
+  grep -Eq "^[[:space:]]*#[[:space:]]*define[[:space:]]+H1_BOARD_ROLE[[:space:]]+${expected_role}([[:space:]]|$)" \
+    "${LOCAL_BOARD_CONFIG}" || die \
+    "local board configuration does not select ${expected_role}; update it before building ${role}"
+}
+
+build_directory_for_role() {
+  local profile="${2:-physical}"
+  case "${profile}" in
+    physical|fault-bench) ;;
+    *) die "unsupported physical build profile ${profile}" ;;
+  esac
+  printf '%s/build-%s\n' "$(project_for_role "$1")" "${profile}"
+}
+
+h2_build_directory() {
+  [[ "$1" == "gateway" ]] || die "H2 supports only --role gateway"
+  printf '%s/build-h2-tx\n' "$(project_for_role "$1")"
+}
+
+app_binary_for_role() {
+  case "$1" in
+    gateway) printf '%s\n' 'cansim_h1_gateway.bin' ;;
+    motor-ecu) printf '%s\n' 'cansim_h1_motor_ecu.bin' ;;
+    *) die "unknown role ${1}; expected gateway or motor-ecu" ;;
+  esac
+}
+
+sha256_file() {
+  shasum -a 256 "$1" | awk '{print $1}'
+}
+
+# `flash_args` is an esptool argument file generated by ESP-IDF.  We accept
+# only its ordinary, one-image-per-address form here.  That deliberate narrow
+# parser means a future encrypted or otherwise unusual image layout fails
+# closed until this manifest contract is extended and tested.
+FLASH_IMAGE_RECORDS=""
+
+load_flash_image_records() {
+  local build_directory="$1"
+  local flash_args="${build_directory}/flash_args"
+  local raw_line line offset image_path image_file image_hash
+  local fields=()
+  local saw_image=0
+
+  FLASH_IMAGE_RECORDS=""
+  while IFS= read -r raw_line || [[ -n "${raw_line}" ]]; do
+    line="${raw_line%%#*}"
+    read -r -a fields <<<"${line}"
+    [[ "${#fields[@]}" -gt 0 ]] || continue
+
+    if [[ "${fields[0]}" =~ ^0[xX][0-9A-Fa-f]+$ ]]; then
+      [[ "${#fields[@]}" -eq 2 ]] || die \
+        "unsupported flash_args image entry; rebuild with the supported ESP-IDF layout"
+      offset="${fields[0]}"
+      image_path="${fields[1]}"
+      case "${image_path}" in
+        /*|../*|*/../*|*'/..') die "unsafe flash_args image path ${image_path}" ;;
+      esac
+      image_file="${build_directory}/${image_path}"
+      [[ -f "${image_file}" ]] || die \
+        "flash_args references missing image ${image_path}; rebuild and re-verify"
+      image_hash="$(sha256_file "${image_file}")"
+      FLASH_IMAGE_RECORDS+="${offset}"$'\t'"${image_path}"$'\t'"${image_hash}"$'\n'
+      saw_image=1
+      continue
+    fi
+
+    for offset in "${fields[@]}"; do
+      [[ ! "${offset}" =~ ^0[xX][0-9A-Fa-f]+$ ]] || die \
+        "unsupported flash_args image entry; rebuild with the supported ESP-IDF layout"
+    done
+  done <"${flash_args}"
+
+  [[ "${saw_image}" -eq 1 ]] || die "flash_args contains no image targets"
+}
+
+write_flash_image_manifest_values() {
+  local build_directory="$1"
+  local image_index=0
+  local offset image_path image_hash
+
+  load_flash_image_records "${build_directory}"
+  while IFS=$'\t' read -r offset image_path image_hash; do
+    [[ -n "${offset}" ]] || continue
+    printf 'flash_image_%s_offset=%s\n' "${image_index}" "${offset}"
+    printf 'flash_image_%s_path=%s\n' "${image_index}" "${image_path}"
+    printf 'flash_image_%s_sha256=%s\n' "${image_index}" "${image_hash}"
+    image_index=$((image_index + 1))
+  done <<<"${FLASH_IMAGE_RECORDS}"
+  printf 'flash_image_count=%s\n' "${image_index}"
+}
+
+verify_flash_image_manifest_values() {
+  local manifest="$1"
+  local build_directory="$2"
+  local image_index=0
+  local offset image_path image_hash
+
+  load_flash_image_records "${build_directory}"
+  while IFS=$'\t' read -r offset image_path image_hash; do
+    [[ -n "${offset}" ]] || continue
+    require_manifest_value "${manifest}" "flash_image_${image_index}_offset" "${offset}"
+    require_manifest_value "${manifest}" "flash_image_${image_index}_path" "${image_path}"
+    require_manifest_value "${manifest}" "flash_image_${image_index}_sha256" "${image_hash}"
+    image_index=$((image_index + 1))
+  done <<<"${FLASH_IMAGE_RECORDS}"
+  require_manifest_value "${manifest}" flash_image_count "${image_index}"
+}
+
+require_clean_tracked_source() {
+  git -C "${REPOSITORY_DIRECTORY}" diff --quiet || die \
+    "physical build requires no unstaged tracked source changes"
+  git -C "${REPOSITORY_DIRECTORY}" diff --cached --quiet || die \
+    "physical build requires no staged tracked source changes"
+}
+
+require_role_port_binding() {
+  local role="$1"
+  local port="$2"
+  if [[ ! -f "${LOCAL_PORT_BINDINGS}" ]]; then
+    printf '%s\n' \
+      "h1ctl: no local role-to-port binding; operator must verify ${role} -> ${port} and record it" >&2
+    return 0
+  fi
+  local expected_port
+  expected_port="$(awk -F= -v role="${role}" '$1 == role { print $2 }' "${LOCAL_PORT_BINDINGS}")"
+  [[ -n "${expected_port}" ]] || die \
+    "local port bindings contain no observed port for role ${role}"
+  [[ "${expected_port}" == "${port}" ]] || die \
+    "requested port ${port} does not match observed ${role} binding ${expected_port}"
+}
+
+write_build_manifest() {
+  local role="$1"
+  local profile="${2:-physical}"
+  local project build_directory binary manifest
+  project="$(project_for_role "${role}")"
+  build_directory="$(build_directory_for_role "${role}" "${profile}")"
+  binary="${build_directory}/$(app_binary_for_role "${role}")"
+  manifest="${build_directory}/cansim-h1-build-manifest.txt"
+  [[ -f "${binary}" && -f "${build_directory}/flash_args" ]] || die \
+    "${profile} build did not produce its expected binary and flash arguments"
+  {
+    printf 'format=1\n'
+    printf 'role=%s\n' "${role}"
+    printf 'profile=%s\n' "${profile}"
+    printf 'project=%s\n' "${project}"
+    printf 'source_revision=%s\n' "$(git -C "${REPOSITORY_DIRECTORY}" rev-parse HEAD)"
+    printf 'idf_revision=%s\n' "$(git -C "${IDF_PATH}" rev-parse HEAD)"
+    printf 'board_config_sha256=%s\n' "$(sha256_file "${LOCAL_BOARD_CONFIG}")"
+    printf 'flash_args_sha256=%s\n' "$(sha256_file "${build_directory}/flash_args")"
+    printf 'app_binary_sha256=%s\n' "$(sha256_file "${binary}")"
+    write_flash_image_manifest_values "${build_directory}"
+  } >"${manifest}"
+  printf 'h1ctl: wrote verified %s-build manifest %s\n' "${profile}" "${manifest}"
+}
+
+require_manifest_value() {
+  local manifest="$1"
+  local key="$2"
+  local expected="$3"
+  grep -Fxq "${key}=${expected}" "${manifest}" || die \
+    "physical build manifest does not match current ${key}; rebuild and re-verify"
+}
+
+verify_build_manifest() {
+  local role="$1"
+  local profile="${2:-physical}"
+  local command_prefix=physical
+  [[ "${profile}" != fault-bench ]] || command_prefix=fault
+  local project build_directory binary manifest current_idf
+  project="$(project_for_role "${role}")"
+  build_directory="$(build_directory_for_role "${role}" "${profile}")"
+  binary="${build_directory}/$(app_binary_for_role "${role}")"
+  manifest="${build_directory}/cansim-h1-build-manifest.txt"
+  [[ -f "${manifest}" && -f "${binary}" && -f "${build_directory}/flash_args" ]] || die \
+    "${command_prefix}-flash requires a prior verified ${command_prefix}-build for role ${role}"
+  require_clean_tracked_source
+  prepare_idf
+  current_idf="$(git -C "${IDF_PATH}" rev-parse HEAD)"
+  require_manifest_value "${manifest}" format 1
+  require_manifest_value "${manifest}" role "${role}"
+  # A shared role/app name cannot identify the image's fault behavior. Verify
+  # its profile before any esptool call, in addition to all existing hashes.
+  require_manifest_value "${manifest}" profile "${profile}"
+  require_manifest_value "${manifest}" project "${project}"
+  require_manifest_value "${manifest}" source_revision \
+    "$(git -C "${REPOSITORY_DIRECTORY}" rev-parse HEAD)"
+  require_manifest_value "${manifest}" idf_revision "${current_idf}"
+  require_manifest_value "${manifest}" board_config_sha256 "$(sha256_file "${LOCAL_BOARD_CONFIG}")"
+  require_manifest_value "${manifest}" flash_args_sha256 "$(sha256_file "${build_directory}/flash_args")"
+  require_manifest_value "${manifest}" app_binary_sha256 "$(sha256_file "${binary}")"
+  verify_flash_image_manifest_values "${manifest}" "${build_directory}"
+}
+
+prepare_idf() {
+  local idf_path="${CANSIM_H1_IDF_PATH:-${DEFAULT_IDF_PATH}}"
+  local idf_tools_path="${CANSIM_H1_IDF_TOOLS_PATH:-${DEFAULT_IDF_TOOLS_PATH}}"
+  [[ -f "${idf_path}/export.sh" ]] || die \
+    "ESP-IDF export script not found at ${idf_path}; follow hil/firmware/README.md"
+  export IDF_TOOLS_PATH="${idf_tools_path}"
+  if [[ -d "${DEFAULT_BOOTSTRAP_BIN}" ]]; then
+    export PATH="${DEFAULT_BOOTSTRAP_BIN}:${PATH}"
+  fi
+  # shellcheck disable=SC1090
+  source "${idf_path}/export.sh"
+}
+
+run_idf() {
+  local role="$1"
+  shift
+  local project
+  project="$(project_for_role "${role}")"
+  prepare_idf
+  (
+    cd "${project}"
+    idf.py "$@"
+  )
+}
+
+flash_verified_build() {
+  local role="$1"
+  local port="$2"
+  local profile="${3:-physical}"
+  local build_directory
+  build_directory="$(build_directory_for_role "${role}" "${profile}")"
+  prepare_idf
+  (
+    cd "${build_directory}"
+    python "$IDF_PATH/components/esptool_py/esptool/esptool.py" \
+      --chip esp32 -p "${port}" -b 460800 --before default_reset \
+      --after hard_reset write_flash @flash_args
+  )
+}
+
+write_h2_build_manifest() {
+  local role="$1"
+  local project build_directory binary manifest
+  [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+  project="$(project_for_role "${role}")"
+  build_directory="$(h2_build_directory "${role}")"
+  binary="${build_directory}/$(app_binary_for_role "${role}")"
+  manifest="${build_directory}/cansim-h2-build-manifest.txt"
+  [[ -f "${binary}" && -f "${build_directory}/flash_args" ]] || die \
+    "H2 build did not produce its expected binary and flash arguments"
+  {
+    printf 'format=1\n'
+    printf 'role=%s\n' "${role}"
+    printf 'profile=h2-tx\n'
+    printf 'project=%s\n' "${project}"
+    printf 'source_revision=%s\n' "$(git -C "${REPOSITORY_DIRECTORY}" rev-parse HEAD)"
+    printf 'idf_revision=%s\n' "$(git -C "${IDF_PATH}" rev-parse HEAD)"
+    printf 'board_config_sha256=%s\n' "$(sha256_file "${LOCAL_BOARD_CONFIG}")"
+    printf 'flash_args_sha256=%s\n' "$(sha256_file "${build_directory}/flash_args")"
+    printf 'app_binary_sha256=%s\n' "$(sha256_file "${binary}")"
+    write_flash_image_manifest_values "${build_directory}"
+  } >"${manifest}"
+  printf 'h1ctl: wrote verified H2-build manifest %s\n' "${manifest}"
+}
+
+verify_h2_build_manifest() {
+  local role="$1"
+  local project build_directory binary manifest current_idf
+  [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+  project="$(project_for_role "${role}")"
+  build_directory="$(h2_build_directory "${role}")"
+  binary="${build_directory}/$(app_binary_for_role "${role}")"
+  manifest="${build_directory}/cansim-h2-build-manifest.txt"
+  [[ -f "${manifest}" && -f "${binary}" && -f "${build_directory}/flash_args" ]] || die \
+    "h2-flash requires a prior verified H2 build for role ${role}"
+  require_clean_tracked_source
+  prepare_idf
+  current_idf="$(git -C "${IDF_PATH}" rev-parse HEAD)"
+  require_manifest_value "${manifest}" format 1
+  require_manifest_value "${manifest}" role "${role}"
+  require_manifest_value "${manifest}" profile h2-tx
+  require_manifest_value "${manifest}" project "${project}"
+  require_manifest_value "${manifest}" source_revision \
+    "$(git -C "${REPOSITORY_DIRECTORY}" rev-parse HEAD)"
+  require_manifest_value "${manifest}" idf_revision "${current_idf}"
+  require_manifest_value "${manifest}" board_config_sha256 "$(sha256_file "${LOCAL_BOARD_CONFIG}")"
+  require_manifest_value "${manifest}" flash_args_sha256 "$(sha256_file "${build_directory}/flash_args")"
+  require_manifest_value "${manifest}" app_binary_sha256 "$(sha256_file "${binary}")"
+  verify_flash_image_manifest_values "${manifest}" "${build_directory}"
+}
+
+flash_h2_verified_build() {
+  local role="$1"
+  local port="$2"
+  local build_directory
+  build_directory="$(h2_build_directory "${role}")"
+  prepare_idf
+  (
+    cd "${build_directory}"
+    python "$IDF_PATH/components/esptool_py/esptool/esptool.py" \
+      --chip esp32 -p "${port}" -b 460800 --before default_reset \
+      --after hard_reset write_flash @flash_args
+  )
+}
+
+parse_role() {
+  [[ "${1:-}" == "--role" ]] || die "expected --role gateway|motor-ecu"
+  [[ -n "${2:-}" ]] || die "--role needs a value"
+  project_for_role "$2" >/dev/null
+  printf '%s\n' "$2"
+}
+
+parse_port() {
+  [[ "${1:-}" == "--port" ]] || die "expected --port /dev/cu.usbserial-<device>"
+  [[ -n "${2:-}" ]] || die "--port needs a value"
+  require_port "$2"
+  printf '%s\n' "$2"
+}
+
+list_ports() {
+  local ports=()
+  shopt -s nullglob
+  ports=(/dev/cu.usbserial-* /dev/cu.SLAB_USBtoUART* /dev/cu.wchusbserial*)
+  shopt -u nullglob
+  if [[ "${#ports[@]}" -eq 0 ]]; then
+    printf 'No supported USB-UART serial devices are connected.\n'
+    return 0
+  fi
+  printf '%s\n' "${ports[@]}"
+}
+
+main() {
+  local command_name="${1:-help}"
+  case "${command_name}" in
+  help|-h|--help)
+    usage
+    ;;
+  ports)
+    [[ "$#" -eq 1 ]] || die "ports takes no options"
+    list_ports
+    ;;
+  host-test)
+    [[ "$#" -eq 1 ]] || die "host-test takes no options"
+    cmake -S "${PORTABLE_PROJECT}" -B "${PORTABLE_PROJECT}/build-host"
+    cmake --build "${PORTABLE_PROJECT}/build-host"
+    ctest --test-dir "${PORTABLE_PROJECT}/build-host" --output-on-failure
+    "${FIRMWARE_DIRECTORY}/tests/h1ctl-contract.sh"
+    "${FIRMWARE_DIRECTORY}/tests/h1-firmware-static-contract.sh"
+    ;;
+  safe-build)
+    [[ "$#" -eq 3 ]] || die "safe-build requires exactly --role gateway|motor-ecu"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    require_safe_configuration
+    run_idf "${role}" -B build-safe -D H1_BUILD_PROFILE=safe build
+    ;;
+  physical-build)
+    [[ "$#" -eq 3 ]] || die "physical-build requires exactly --role gateway|motor-ecu"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    require_physical_configuration "${role}"
+    require_clean_tracked_source
+    run_idf "${role}" -B build-physical -D H1_BUILD_PROFILE=physical build
+    write_build_manifest "${role}"
+    ;;
+  physical-flash)
+    [[ "$#" -eq 6 ]] || die \
+      "physical-flash requires --role gateway|motor-ecu --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    verify_build_manifest "${role}"
+    flash_verified_build "${role}" "${port}"
+    ;;
+  fault-build)
+    [[ "$#" -eq 3 ]] || die "fault-build requires exactly --role gateway|motor-ecu"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    require_physical_configuration "${role}"
+    require_clean_tracked_source
+    run_idf "${role}" -B build-fault-bench -D H1_BUILD_PROFILE=fault-bench build
+    write_build_manifest "${role}" fault-bench
+    ;;
+  fault-flash)
+    [[ "$#" -eq 6 ]] || die \
+      "fault-flash requires --role gateway|motor-ecu --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    verify_build_manifest "${role}" fault-bench
+    flash_verified_build "${role}" "${port}" fault-bench
+    ;;
+  physical-monitor)
+    [[ "$#" -eq 6 ]] || die \
+      "physical-monitor requires --role gateway|motor-ecu --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    run_idf "${role}" -B build-physical -D H1_BUILD_PROFILE=physical -p "${port}" monitor
+    ;;
+  h2-build)
+    [[ "$#" -eq 3 ]] || die "h2-build requires exactly --role gateway"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+    require_physical_configuration "${role}"
+    require_clean_tracked_source
+    run_idf "${role}" -B build-h2-tx -D H1_BUILD_PROFILE=h2-tx build
+    write_h2_build_manifest "${role}"
+    ;;
+  h2-flash)
+    [[ "$#" -eq 6 ]] || die \
+      "h2-flash requires --role gateway --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    verify_h2_build_manifest "${role}"
+    flash_h2_verified_build "${role}" "${port}"
+    ;;
+  h2-monitor)
+    [[ "$#" -eq 6 ]] || die \
+      "h2-monitor requires --role gateway --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == "gateway" ]] || die "H2 supports only --role gateway"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    run_idf "${role}" -B build-h2-tx -D H1_BUILD_PROFILE=h2-tx -p "${port}" monitor
+    ;;
+    *)
+      die "unknown command ${command_name}; run h1ctl help"
+      ;;
+  esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

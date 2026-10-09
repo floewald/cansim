@@ -36,8 +36,86 @@ pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::LocalRecordingDisposition;
 
+mod device_discovery;
+mod finite_recording_workspace;
+mod latest_message;
 mod motor_dbc_trace;
 mod motor_trace;
+mod physical_diagnostics;
+mod physical_motor_bench;
+mod physical_motor_command;
+mod physical_motor_h2;
+mod physical_receive_binding;
+mod physical_recording;
+mod physical_session;
+mod physical_stream_recording;
+mod recording_storage_settings;
+mod workbench_project;
+
+pub use finite_recording_workspace::{
+    FinitePhysicalRecordingWorkspace, FiniteRecordingWorkspaceError, MAX_FINITE_RECORDING_ATTEMPTS,
+    PhysicalRecordingAttemptId, PhysicalRecordingAttemptSnapshot,
+};
+
+pub use recording_storage_settings::{
+    MAX_RECORDING_DIRECTORY_BYTES, RecordingStorageSettings, RecordingStorageSettingsError,
+};
+
+pub use workbench_project::{
+    VirtualWorkbenchProjectSnapshot, VirtualWorkbenchSessionState, WorkbenchBus, WorkbenchBusId,
+    WorkbenchBusKind, WorkbenchDefinition, WorkbenchDefinitionId, WorkbenchNode, WorkbenchNodeId,
+    WorkbenchNodeKind,
+};
+
+pub use device_discovery::{
+    DeviceCandidate, DeviceDiscovery, DeviceDiscoveryError, DeviceInventory,
+    MAX_DISCOVERED_DEVICES, UsbDeviceMetadata, discover_devices,
+};
+
+pub use latest_message::{
+    MAX_VIRTUAL_LATEST_MESSAGE_ROWS, VirtualLatestMessage, VirtualLatestMessageError,
+    VirtualLatestMessageKey, VirtualLatestMessageSnapshot, query_virtual_latest_messages,
+};
+
+pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};
+pub use cansim_recording_local::MAX_PHYSICAL_SNAPSHOT_FACTS;
+pub use cansim_recording_local::MAX_PHYSICAL_STREAM_FACTS;
+pub use physical_diagnostics::{
+    MAX_PHYSICAL_DIAGNOSTIC_CONCERNS, PhysicalCapabilityEvidence, PhysicalDiagnosticConcern,
+    PhysicalDiagnosticConcernKind, PhysicalDiagnosticCounts, PhysicalRecordingDiagnostics,
+};
+pub use physical_motor_bench::{
+    DEVELOPMENT_BENCH_ADAPTER, DEVELOPMENT_BENCH_BITRATE, DEVELOPMENT_BENCH_CHANNEL,
+    PhysicalMotorBenchFact, PhysicalMotorBenchFixture, PhysicalMotorBenchFixtureError,
+    PhysicalMotorBenchFrame, PhysicalMotorBenchReport, PhysicalMotorBenchSample,
+    create_physical_motor_bench_fixture,
+};
+pub use physical_motor_command::StagedMotorTarget;
+pub use physical_motor_h2::{
+    PhysicalMotorH2AuditFact, PhysicalMotorH2AuditKind, PhysicalMotorH2CapabilitySummary,
+    PhysicalMotorH2CommandError, PhysicalMotorH2ControlPort, PhysicalMotorH2ControlState,
+    PhysicalMotorH2DiagnosticConcern, PhysicalMotorH2DiagnosticSummary,
+    PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session, PhysicalMotorH2SessionError,
+    PhysicalMotorH2StatusEvidence,
+};
+pub use physical_receive_binding::{
+    InvalidReceiveBitrate, PhysicalCanReceiveAssessment, PhysicalCanReceiveIntent,
+};
+pub use physical_recording::{
+    MAX_PHYSICAL_RECORDING_ANALYSIS_PAGE_FACTS, PhysicalRecordingAnalysis,
+    PhysicalRecordingAnalysisCursor, PhysicalRecordingAnalysisError, PhysicalRecordingAnalysisPage,
+    save_physical_history_snapshot,
+};
+pub use physical_session::{
+    MAX_PHYSICAL_HISTORY_PAGE_FACTS, MotorTargetActualSample, MotorTargetActualValues,
+    PhysicalHistoryPage, PhysicalSessionCursor, PhysicalSessionError, PhysicalSessionInspection,
+    PhysicalSessionSource,
+};
+pub use physical_stream_recording::{
+    PhysicalStreamCapture, PhysicalStreamCaptureError, PhysicalStreamCaptureFailure,
+    PhysicalStreamCaptureFailureKind, PhysicalStreamCaptureHealth, PhysicalStreamCaptureOperation,
+    PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis,
+};
 
 /// Largest read-only local analysis page accepted by this application service.
 pub const MAX_RECORDING_ANALYSIS_PAGE_FACTS: usize = 256;
@@ -594,6 +672,15 @@ impl MotorDemoSession {
         query_motor_v1_trace(&self.scenario, query)
     }
 
+    /// Reads latest raw identities/counts at this completed session's virtual
+    /// time, independently of which trace pages a presentation has loaded.
+    pub fn latest_messages(
+        &self,
+        limit: usize,
+    ) -> Result<VirtualLatestMessageSnapshot, VirtualLatestMessageError> {
+        query_virtual_latest_messages(self.scenario.journal(), self.scenario.now(), limit)
+    }
+
     /// Reads a bounded raw-observation page with the Cansim-owned embedded DBC
     /// projection. It remains a passive view of this completed virtual session.
     pub fn query_dbc_trace(
@@ -737,6 +824,20 @@ impl MotorDemoWorkspace {
         })
     }
 
+    /// Reads a selected completed session without consuming either trace cursor.
+    pub fn latest_messages(
+        &self,
+        session_id: MotorDemoSessionId,
+        limit: usize,
+    ) -> Result<VirtualLatestMessageSnapshot, MotorDemoWorkspaceError> {
+        self.sessions
+            .get(&session_id)
+            .ok_or(MotorDemoWorkspaceError::UnknownSession { session_id })?
+            .session
+            .latest_messages(limit)
+            .map_err(MotorDemoWorkspaceError::LatestMessages)
+    }
+
     /// Continues one identified completed session's bounded observation view.
     pub fn next_trace_page(
         &mut self,
@@ -795,6 +896,8 @@ pub enum MotorDemoWorkspaceError {
     TraceQuery(MotorTraceQueryError),
     /// The built-in DBC profile could not be decoded into a passive projection.
     DbcTrace(MotorDbcTraceError),
+    /// The passive latest-message request was invalid.
+    LatestMessages(VirtualLatestMessageError),
     /// The finite opaque session-handle space was exhausted.
     SessionIdExhausted,
 }
@@ -812,6 +915,9 @@ impl fmt::Display for MotorDemoWorkspaceError {
                 write!(formatter, "virtual motor trace query error: {error}")
             }
             Self::DbcTrace(error) => write!(formatter, "virtual motor DBC trace failed: {error}"),
+            Self::LatestMessages(error) => {
+                write!(formatter, "virtual latest-message query failed: {error}")
+            }
             Self::SessionIdExhausted => {
                 write!(formatter, "virtual motor session ID space exhausted")
             }
@@ -825,6 +931,7 @@ impl Error for MotorDemoWorkspaceError {
             Self::Start(error) => Some(error),
             Self::TraceQuery(error) => Some(error),
             Self::DbcTrace(error) => Some(error),
+            Self::LatestMessages(error) => Some(error),
             Self::UnknownSession { .. } | Self::SessionIdExhausted => None,
         }
     }

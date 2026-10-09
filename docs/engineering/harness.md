@@ -11,6 +11,29 @@
 - Visible module boundaries, comments explaining *why*, and measurements before
   optimization.
 
+## Explanatory comments
+
+Code should leave the next maintainer enough context to change it safely.
+For new or meaningfully changed code, add concise comments where the reason
+cannot be inferred from names and structure alone:
+
+- Explain intent, invariants, non-obvious ordering, units/time provenance,
+  safety constraints, and deliberate trade-offs or limitations.
+- For guards and workarounds, explain what failure they prevent and, where
+  useful, link to the relevant contract, ADR, or regression test.
+- In tests, explain a non-obvious scenario's purpose and what defect it detects;
+  do not just paraphrase the assertions.
+- Keep local reasoning beside the relevant code. Put broader design rationale
+  in architecture documentation and link to it instead of duplicating it.
+- Update or remove comments when behavior changes. Comments must describe the
+  actual implementation, not imply guarantees the tests or hardware have not
+  established.
+
+Do not annotate every line or restate obvious operations. Prefer clear names
+and small functions first; use comments for the remaining **why**. During an
+already-required review, check these explanations alongside correctness. This
+does not require a separate review round or a repository-wide comment rewrite.
+
 ## Delivery lanes
 
 Use a fast lane for a narrow, low-risk UI or documentation slice: write 3–5
@@ -28,15 +51,41 @@ Engineering time and context are finite resources. A slice should obtain enough
 evidence to make its next decision, then move forward; it must not turn routine
 implementation into unbounded rediscovery.
 
+Start with the [documentation routes](../README.md) and, for resumed work, the
+[current-work handoff](../plans/current-work.md). Load the selected contracts,
+not the entire documentation tree. Read selected instructions completely and
+expand when a changed dependency or safety boundary warrants it. Keep stable
+contracts in their owning documents, execution evidence in slice/run records,
+and only the next-action pointer in the handoff. Update that pointer whenever
+the active track changes; do not copy entire implementation histories into it.
+The [repository skills](../README.md#recurring-agent-workflows) route recurring
+tasks here; they are not an additional rulebook. Evaluate changes to their
+selection/authorization behavior using the [routing checks](skill-routing-checks.md).
+
 - State one immediate outcome, non-goals, and the smallest acceptance checks
   before starting. Keep a short decision record and link to it instead of
   repeatedly re-explaining settled architecture.
 - Use the smallest useful loop: implement, run focused tests, inspect the
   result, then run one relevant final gate. Escalate to a broader gate only
   when the targeted result or changed boundary warrants it.
+- Split a deep lane into independently compilable checkpoint slices when its
+  implementation changes more than one boundary. A checkpoint has one narrow
+  outcome, a focused test, `git diff --check`, and a local commit; it does not
+  automatically run the full workspace gate. Run `cargo xtask check` once at
+  the completed deep-lane feature/merge boundary, or earlier only when a
+  change affects the whole workspace or a safety boundary.
+- Keep an interruption handoff in the plan or commit message: current branch,
+  accepted checkpoint, exact next focused command, and intentional non-claims.
+  On resumption inspect that worktree first; do not regenerate an unfinished
+  implementation from its broad plan.
 - Give every review a named risk and a stop condition. Default to one reviewer
   for a deep lane; add another only when it covers a genuinely independent
   risk or the first review finds a material safety/semantic gap.
+- When a review finds a reusable P1/P2 defect, add the smallest regression at
+  the layer where it can be proved, verify the repair once in a focused
+  follow-up, and record the general rule in the
+  [harness lessons learned](harness-lessons-learned.md). That follow-up closes
+  the same review finding; it is not an automatic extra review round.
 - Do not run parallel agents merely to restate the same architecture. Share
   the current decision and ask each reviewer a narrow, independent question.
 - Summarize successful commands by purpose and result. Keep full build logs in
@@ -51,6 +100,10 @@ results, intentional non-claims, and the next smallest useful step. This is the
 lessons-learned record for both success and failure.
 
 ## Test pyramid
+
+For unexpected behavior, use the [diagnostic analysis workflow](diagnostic-analysis.md):
+preserve evidence, distinguish fault layers, test a falsifiable hypothesis, and
+repair only the demonstrated defect. Record unknown causes as unknown.
 
 1. Many deterministic domain tests for frame semantics, filters, DBC decoding,
    scheduler behavior, recording, replay, and virtual ECUs.
@@ -74,6 +127,12 @@ For example, standard `0x100` and extended `0x100` are different CAN
 identities even though their displayed numeric values match. This applies to
 future fixture codecs, DBC/ARXML matching, adapter filters, and trace
 projections as well as the built-in motor fixture.
+
+A physical-transmit rule that admits a command must also validate its payload
+semantics when the bytes encode ranges, flags, or reserved bits. Matching CAN
+identity, form, and DLC alone is not sufficient. Test that the closest
+malformed semantic payload is rejected *before* it can consume rate capacity
+or enter a transmit queue.
 
 ## Local-first quality gate
 
@@ -99,6 +158,12 @@ build and Rust-adapter tests, but remains outside the ordinary gate while T4
 measures the stack. Hardware remains explicit and opt-in. Native
 desktop-window smoke tests will be a separate supported-platform milestone when
 they are too slow or environment-sensitive for the deterministic gate.
+
+For H2 presentation/control changes, run
+`npm --prefix apps/cansim-desktop run test:h2` alongside the frontend build
+and focused Rust boundary tests. It exercises the real component with fake
+desktop calls, including fault-latched controls and deliberate reconnection;
+it is not native-window or physical-CAN evidence.
 
 The documentation validator scans source Markdown only. It excludes generated
 documentation and declared local HIL SDK/build roots before inspecting their
@@ -138,20 +203,28 @@ Start a meaningful behavior or architecture slice on a short-lived branch named
 `codex/<concise-slice-name>`. Do not rewrite a commit already shared on `main`;
 the branch rule applies to the next slice onward.
 
+Inspect the current branch, worktree and ancestry first. If its implementation
+is complete but integration is awaiting approval, do not create another
+stacked feature branch by default. A small documentation/handoff checkpoint
+may stay on that branch with an explicit note; a new behavior slice needs a
+recorded base/integration decision. Push permission is not merge permission.
+
 1. State the outcome, non-goals, and evidence matrix in the plan or issue.
 2. For a deep-lane slice, obtain one targeted read-only review before the final
    gate. A second reviewer needs an independent named risk—for example,
    architecture direction plus state/concurrency correctness—not merely a
    second opinion. Resolve findings or record why they do not apply.
-3. Run the narrowest relevant test while implementing, then the final relevant
-   gate: normally `cargo xtask check`, plus the explicit desktop or HIL command
-   if that surface changed.
-4. Inspect `git diff --check` and `git status --short`; stage only the files
-   belonging to the slice and inspect `git diff --cached --check`.
-5. Commit only after the stated evidence passes. The commit message names the
-   user-visible outcome, not an implementation accident.
-6. Before merging a branch to `main`, rerun the same final evidence against the
-   branch tip and retain the plan's honest non-claims.
+3. For each checkpoint, run its narrowest relevant test plus `git diff --check`.
+   Run the final relevant gate—normally `cargo xtask check`, plus an explicit
+   desktop or HIL command when that surface changed—once the feature boundary
+   is complete.
+4. Inspect `git status --short`; stage only the files belonging to the
+   checkpoint and inspect `git diff --cached --check`.
+5. Commit after that checkpoint's stated evidence passes. The commit message
+   names the user-visible outcome, not an implementation accident.
+6. Before merging a completed deep-lane branch to `main`, rerun the final
+   feature evidence against the branch tip and retain the plan's honest
+   non-claims. Do not repeat that full gate for each internal checkpoint.
 
 This is intentionally a documented local workflow, not a mandatory hook or CI
 job. It keeps verification close to the commit without consuming hosted CI

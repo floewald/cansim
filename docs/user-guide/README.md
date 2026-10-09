@@ -1,14 +1,24 @@
 # Cansim user guide
 
+For the shared language around the workstation, gateway adapter, CAN channel,
+ECU, fixture, trace, and recording, start with the
+[Cansim glossary](../learning/glossary.md).
+
 ## Current starting point
 
-Cansim has a small runnable, all-virtual command-line tracer. It is not a
-desktop application yet, and it does not record/replay files or connect to
+Cansim has a small runnable virtual tracer and an early native desktop shell;
+it is not a general workbench yet. An explicit-port ESP32 receive path and a
+strictly guarded motor-target HIL panel exist for the isolated bench, but their
+complete HIL acceptance run remains open. Normal use therefore does not require
 hardware. This guide grows alongside the product so every delivered feature has
 clear, task-oriented instructions.
 
 The first tutorial is a fully virtual motor network. It does not require ESP32
 hardware, a vehicle, a DBC, or external CAN tooling.
+
+For a short colleague-ready walkthrough combining the virtual workbench and
+the isolated two-ESP physical CAN proof, see
+[Demo getting started](demo-getting-started.md).
 
 ## First tutorial: virtual motor tracer
 

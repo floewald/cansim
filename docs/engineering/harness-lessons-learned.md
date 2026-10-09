@@ -1,0 +1,266 @@
+# Harness lessons learned
+
+This is a compact, non-confidential log of reusable engineering lessons. It
+does not replace a slice's plan, evidence matrix, or final handoff. Add an
+entry only when an observed failure or review finding changes a general check;
+do not turn every implementation detail into process.
+
+The harness can increasingly automate checks for known invariants. It cannot
+autonomously decide product scope, accept a safety model, or authorize physical
+bus transmission; those remain explicit human decisions.
+
+## 2026-10: Storage obstruction does not prove definite rejection
+
+The finite recording plan review found that obstructing a chunk/manifest path
+exercises the writer's conservative indeterminate-I/O result, not its definite
+pre-write rejection. Added a real fact-limit regression alongside those fault
+tests. It checks unchanged sink acknowledgement, a separately admitted pending
+fact, the typed rejection and stable first failure after refused cleanup calls.
+
+When testing persistence health, prove rejection and uncertainty separately at
+the boundary that knows the difference. Neither means success; uncertainty
+must never authorize replay. These local-file tests do not establish disk-full,
+power-loss, high-rate or hardware behavior.
+
+## 2026-10: A build-profile label must match compiled behavior
+
+The fault-bench review found that a saved SDK configuration could enable fault
+behavior in a normal physical build while the manifest still labelled it
+`physical`, or disable injection in a build labelled `fault-bench`. Supplying
+SDK defaults is not proof of the final generated configuration.
+
+The actual component now receives an expected-profile compile definition and
+rejects both mismatch directions against the generated SDK flags. Synthetic
+configuration regressions prove these guards alongside H2/servo exclusions.
+Manifest hashes/labels remain necessary but cannot substitute for checking the
+behavior they identify. Apply this rule to future debug/test/actuator profiles;
+SDK compilation and real image acceptance still need their own evidence.
+
+## 2026-10: A rejected packet is not necessarily corrupt data
+
+**Context.** A passive capture retained eight `CorruptPacket` concerns before
+capability. Code inspection showed the same label for decoder failures and
+payload-valid traffic rejected by startup/scope/sequence guards.
+
+**Correction.** A red-first encoded startup scenario demonstrates the ambiguity;
+host rejection reasons now distinguish the layers without admitting early
+traffic or advancing the accepted horizon. Snapshot and stream regressions
+also exposed the storage encoder's constant reason tag: diagnostics are useful
+only if their specificity survives recording/reopen. Historical coarse facts
+remain unchanged, because their rejected bytes were not captured.
+
+**Reusable rule.** Preserve the reason at the boundary that knows it. Test
+classification, state non-mutation and persistence together. A diagnostic
+repair is not proof that an old hardware incident had that cause; retain a
+small fault tree and a next discriminating experiment rather than inventing it.
+
+## 2026-09: Physical command admission needs semantic validation
+
+**Context.** The initial `BenchLeaseV1` policy for the H1 motor bench checked
+the CAN identifier, identifier form, frame form, and DLC of a transmit request.
+That was insufficient for a command whose payload has a range, flags, and
+reserved bits.
+
+**Failure mode.** A Classic-CAN `0x100` frame with the correct DLC but an
+invalid target (`1001`, outside the fixture's `0..=1000` range) could be
+admitted. It could also consume rate-limit capacity before a later layer
+rejected it.
+
+**Correction.** The narrow frame rule now calls the owned
+`motor-target-v1` decoder to validate payload semantics before admission. The
+regression test
+`invalid_semantic_payload_is_rejected_without_consuming_rate_capacity` proves
+both rejection and that a later valid command still has the same capacity.
+
+**Reusable rule.** For a transmit-capable policy, test identity/form/DLC and
+the closest malformed semantic payload. A rejected request must not mutate
+admission state, consume authority, or enter a transmit queue.
+
+**Limits of this evidence.** This host-only test does not prove USB packet
+handling, firmware queue clearing, controller transmission, physical CAN
+receipt, or motor behavior. Those require later boundary and opt-in HIL
+evidence.
+
+Related decision record: [H1 `BenchLeaseV1` policy](../plans/h1-bench-lease-policy.md).
+
+## 2026-10: A physical-flash manifest must cover the complete image set
+
+**Context.** The guarded H1 flash helper initially bound its physical-build
+manifest to the application binary and the generated `flash_args` file.
+
+**Failure mode.** `esptool write_flash @flash_args` also writes the bootloader
+and partition table. Replacing either referenced image after the build left
+the application and argument-file hashes unchanged, so the helper could claim
+to flash a verified build while writing unverified bytes.
+
+**Correction.** The helper now parses only its supported, ordinary image-entry
+layout, hashes each referenced image together with its offset and relative
+path, and verifies the whole set before it can invoke the flashing boundary.
+The host-only contract mutates the bootloader and partition-table images in
+turn and proves that both cases stop before the stubbed `esptool` call.
+
+**Reusable rule.** A manifest that authorizes a physical action must bind every
+input consumed by that action, not merely the most visible application artifact.
+Reject an unknown input layout rather than silently treating unverified inputs
+as covered.
+
+**Limits of this evidence.** This proves a local pre-flash integrity guard. It
+does not prove board identity, electrical isolation, successful programming,
+or CAN behavior; those remain explicit operator and HIL checks.
+
+## 2026-10: Make deep-lane work resumable before it becomes broad
+
+**Context.** H1.2b combined shared-contract movement, event serialization,
+filesystem durability, recovery, and application analysis in one agent task.
+The task reached partial implementation but exhausted its working budget before
+producing a compilable, reviewed checkpoint.
+
+**Correction.** Split such work into independently compilable checkpoints.
+Each checkpoint uses its focused test and diff check; the full workspace gate
+and completed-diff review occur once at the actual feature boundary. Preserve
+the branch/worktree and record the exact next focused command so a resumed run
+audits existing work rather than reconstructing it.
+
+**Reusable rule.** Small slices are only efficient when they also have cheap,
+specific evidence. Do not multiply full-suite gates, broad reviews, or source
+rediscovery for every internal checkpoint.
+
+## 2026-10: Binary protocol isolation is a build configuration property
+
+**Context.** The H1.4a gateway plan initially required that USB/UART0 carry
+binary COBS/CRC protocol data and proposed removing application `ESP_LOG`
+calls as the check.
+
+**Failure mode.** Source-level log removal cannot prove that ESP-IDF framework
+or bootloader console output is not still assigned to the same UART. A valid
+packet stream can then be contaminated outside the application source that was
+reviewed.
+
+**Correction.** The firmware plan now names the required console/log settings
+and requires an inspection of the generated build configuration in addition to
+the source-level check. It also treats controller overflow, timing ownership,
+and reconnect state as explicit evidence rules rather than informal wrapper
+details.
+
+**Reusable rule.** For any byte-exact protocol sharing a platform console,
+prove the generated runtime/build configuration owns that console exclusively;
+absence of application print calls is necessary but not sufficient. Test
+recovery and loss semantics at each transport lifecycle boundary.
+
+## 2026-10: A split host protocol must preserve one gateway sequence horizon
+
+**Context.** The H2 gateway emits capabilities, passive CAN observations, and
+correlated Arm/target/terminal/Disarm replies from one monotonic event stream.
+The desktop bridge routed passive facts through a receive session and H2
+replies through a separate control session.
+
+**Failure mode.** After a valid target was accepted and completed, the next
+passive fact appeared to skip the two lifecycle replies. The UI honestly
+rendered `HostDataLoss(GatewaySequenceGap, Exact(2))`, but the gap was created
+by host bookkeeping, not by a lost CAN frame. A second UI projection mix-up
+also labelled expected H2 acceptance/terminal facts as “Unexpected TX
+evidence”.
+
+**Correction.** Validated H2 result metadata now advances the same
+receive-side sequence horizon before the control response is delivered. The
+H2 and receive-only report projections use their respective fact mapping. The
+regressions prove both that result positions do not fabricate a later gap and
+that H2 labels acceptance as controller evidence, while receive-only retains
+its anomaly label.
+
+**Reusable rule.** When one device sequence spans several host handlers, make
+exactly one component own the sequence horizon and advance it through every
+validated packet category. Preserve a visible loss/fault for a real gap; never
+silence it merely because a UI path was involved. Convert an observed physical
+surprise into the smallest deterministic regression before repeating the bench
+run when the boundary can be simulated.
+
+**Limits of this evidence.** The tests prove packet/order bookkeeping and UI
+projection, not that the ESP32 or CAN bus dropped nothing during a specific
+physical run. H3 retains opt-in overload/reset experiments and durable run
+diagnostics for that evidence.
+
+## 2026-10: Host reconnect is not necessarily a device reboot
+
+**Context.** Reopening the ESP32 USB-UART port left the gateway running with
+the same boot ID. Passive diagnostic inspection found valid motor status and
+heartbeat packets, but capability requests received no reply.
+
+**Failure mode.** The portable session accepted a capability request only
+while disconnected. Its tests exercised a gateway-side disconnect, not a new
+host attaching to an already-active gateway. The new host could not interpret
+the ongoing stream, so the UI correctly kept Arm unavailable.
+
+**Correction.** An active, read-side capability refresh preserves capture,
+grant state, and pending controller outcome. Focused review additionally
+identified that immediate replies must not overtake older queued observations;
+tests now cover the emitted packet order, not just each packet independently.
+Capability readback never authorizes a CAN command or silently resets control.
+
+**Reusable rule.** Test host lifetime and device lifetime independently:
+fresh host / same boot, fresh boot / same host, and failed writes. Validate
+wire order across immediate replies and queued evidence. Convert the actual
+observed boundary into a deterministic regression before repeating HIL.
+
+**Related test-harness correction.** Expected-failure tests that source a
+shell helper must isolate an `exit`-using production guard in a subshell;
+otherwise the first negative case exits the suite before later assertions.
+The physical-flash contract now reaches both bootloader and partition-table
+mutation checks rather than aborting at the first one.
+
+**Limits.** Host tests do not prove the newly flashed image, serial reconnect
+on every board, physical command/status response, or safe servo behavior.
+
+## 2026-10: Raw inspection does not fulfil a promised signal summary
+
+The passive-snapshot review found that the CLI discarded the analysis after
+extracting raw facts, omitting its promised fixture position. The repair keeps
+the application analysis and renders its continuity-aware historical values.
+A binary-level regression covers valid status, an extended-ID near miss and
+valid status followed by loss; exhaustion also renders values unavailable.
+Check each user-visible acceptance claim at its presentation boundary rather
+than assuming a successful storage round trip proves the operator output.
+Historical fixture values still do not establish freshness or shaft motion.
+
+The same slice's full gate exposed a test-directory collision when two
+round-trip tests allocated paths in one wall-clock tick. Test output names now
+include process identity and a per-process atomic attempt counter, with a rapid
+allocation regression. Do not use timestamp resolution alone to isolate
+concurrent filesystem tests.
+
+## 2026-10: Announce recovery paths before capture can fail
+
+The incremental-capture review found that writer creation failures omitted the
+selected destination, although creation can leave a partial directory. A small
+red-first command-boundary regression now proves the error includes that path.
+Startup also announces it before serial intake, so interruption need not reach
+normal cleanup to tell an operator where to look. A partial creation may not
+be readable; reporting the path must not promise a recoverable recording.
+Check startup and creation failures as well as failures after recording begins.
+
+## 2026-10: Enumeration dependencies can hide probes and panics
+
+The device-listing review found that pinned `serialport` 4.10.1 expects readable
+Linux sysfs and can panic if that metadata is unavailable. Its optional libudev
+enumeration branch can also open serial8250 ports to probe them. Default
+features remain disabled; the adapter converts enumeration errors and unwinding
+panics into provider-unavailable, with an injected failure regression. It does
+not mutate global panic hooks; abort-on-panic builds cannot recover this way.
+
+Inspect dependency implementations and enabled features before claiming an
+operation is passive. Distinguish unavailable enumeration from an empty list;
+USB metadata and endpoint presence do not establish firmware, role or protocol.
+
+## 2026-10: Test serialized DTO fields, not only Rust values
+
+The browser chart walkthrough exposed an existing trace DTO mismatch:
+Serde's enum `rename_all` renamed variants but not their struct fields.
+The frontend expected `messageName`, received `message_name`, and displayed
+`undefined`. A red-first serialized-JSON regression now checks the actual
+frontend field and the enum uses `rename_all_fields`.
+
+When a UI consumes a serialized DTO, inspect its wire shape as well as its
+typed source. A Rust projection test and a frontend test with hand-written fake
+objects can both pass while disagreeing at that boundary. A real read-only
+preview helps expose it; browser screenshots still do not prove native or
+hardware behavior.

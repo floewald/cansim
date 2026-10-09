@@ -8,6 +8,9 @@
 /dist/
 **/dist/
 /apps/cansim-desktop/src-tauri/gen/
+/apps/cansim-desktop/public/browser-preview.json
+/output/playwright/
+/.playwright-cli/
 /apps/cansim-desktop/src-tauri/icons/android/
 /apps/cansim-desktop/src-tauri/icons/ios/
 /apps/cansim-desktop/src-tauri/icons/Square*Logo.png
@@ -33,9 +36,16 @@
 /hil/.toolchains/
 /hil/firmware/.pio/
 /hil/firmware/build/
+/hil/firmware/h1-portable-cores/build*/
 /hil/firmware/bringup-pingpong/build*/
 /hil/firmware/bringup-pingpong/main/h0_board_config.local.h
 /hil/firmware/bringup-pingpong/sdkconfig*
+/hil/firmware/h1-common/h1_board_config.local.h
+/hil/firmware/h1-common/h1_port_bindings.local
+/hil/firmware/h1-gateway/build*/
+/hil/firmware/h1-gateway/sdkconfig*
+/hil/firmware/h1-motor-ecu/build*/
+/hil/firmware/h1-motor-ecu/sdkconfig*
 /hil/host/target/
 /hil/artifacts/
 

@@ -1,0 +1,443 @@
+# Cansim demo: getting started
+
+This guide gives you a short, honest demonstration route for Cansim today:
+
+1. run the deterministic virtual motor workbench;
+2. connect the H2 gateway and inspect real motor status; and
+3. run the guarded target loop without claiming that it is already
+   a full CANoe replacement.
+
+Use only the isolated ESP32/SN65HVD230 bench. Never connect this setup to a
+vehicle, company bus, or safety-relevant device.
+
+## 1. Show the virtual Cansim workbench
+
+From the repository root, generate the self-contained HTML workbench:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- demo motor-v1 \
+  --preset forward-stop-reverse \
+  --html target/cansim/motor-v1-demo.html
+```
+
+Open `target/cansim/motor-v1-demo.html` in a browser. It shows the virtual
+motor's trace, decoded position/target values, and the deterministic command
+sequence. This is the best current UI demonstration: no hardware, wall-clock
+waiting, or hidden setup is involved.
+
+### Start the native desktop workbench
+
+The native desktop window contains the early **Motor Bench** and guarded H2
+panel. From a VS Code terminal, run:
+
+```text
+cd /Users/florianewald/Documents/01_git_projects/cansim/apps/cansim-desktop
+npm run tauri -- dev
+```
+
+Choose **Operate** in the window's navigation to find the existing Motor Bench
+and H1/H2 panels. **Analysis** opens the virtual fixture by default; its
+toolbar also selects the development recording inspector. The narrow left
+activity bar switches workspaces. Open **Settings** at its bottom and use
+Appearance for System, Dark or Light. It opens a full-width settings view
+only when requested; **Back to workspace** returns to the document.
+Use the header's **View** menu to show/hide signal charts and raw traces
+(frames and events), or **Restore observation panes** to show both again.
+Visibility changes do not stop capture or sessions. H2 authority, command audit
+and separate diagnostic concerns remain visible. Live node monitoring is
+not implemented yet.
+Hardware offers manual read-only candidate discovery/inspection; Bench remains
+a placeholder. Neither is a working configuration editor. Switching workspaces keeps visited ESP tools
+open; use their explicit Disconnect/Disarm lifecycle controls. Before reloading
+the development UI, Disarm and Disconnect any physical session.
+
+Analysis now has a working stacked chart with a time grid, received-sample
+markers and a right-side multi-signal legend. Clicking a marker selects its raw
+frame; selecting a raw row moves the chart cursor. Position uses the fixture
+decoder; command signals use the included DBC. Load further trace pages to see
+the rest of the completed session. Analysis initially fits its time axis to
+loaded samples and extends it as pages load; legend values are last-loaded historical values, not
+live readings. The live H1/H2 Operate tools now use the shared chart too, with
+separate continuity segments and original device timestamps in marker evidence;
+the fixed fake Motor Bench still uses its older plot. Docking,
+detached windows, configurable signal scales/colours and the combined
+live-chart/frames/motor-panel layout are not implemented.
+
+The shared chart has **Follow latest**, **Pause following / Resume following**,
+**Fit history**, and a 1/5/10/30-second window selector. Virtual Analysis starts
+fitted to loaded history; physical continuity charts initially follow 10 seconds
+of sample time. Pause freezes only the viewport: reception and any independently
+running recording continue, and legend values still describe the latest retained
+observations, not values at the frozen cursor. Resume catches up to the latest
+sample; Fit history reveals all loaded samples again. Without new samples the
+window does not advance or assert device freshness. Chart controls do not remove
+the finite recorder limits; [long-running recording](../backlog.md) is a separate
+milestone.
+
+Use **Earlier / Later** to pan a quarter-window and **Zoom in / Zoom out** to
+zoom around its midpoint. Either action pauses following while reception keeps
+running. **Reset time** restores the initial view (fit for virtual Analysis,
+10-second follow for physical charts); it does not reset signals, frames or
+authority. Focus the plot itself for **Left/Right**, **+ / −**, and **Home**
+(fit loaded history). Marker Enter/Space still selects raw evidence; modified
+host/browser shortcuts are not intercepted. **Chart controls** opens the help.
+Navigation stays within loaded history or the selected follow width, with a
+minimum 1 ms window. Blank startup space is not a received sample.
+
+Drag a lane background horizontally to pan time (movement starts after 4 screen
+pixels). Marker presses select evidence rather than starting a drag. Wheel or
+two-finger vertical scrolling **inside a plotted lane** zooms time around the
+pointer; it does not scroll the page there. Both gestures pause following, not
+reception. Over labels, axes, lane gaps or the legend, normal browser behavior
+remains. Ctrl/Meta/Alt/Shift-modified gestures, including Ctrl-wheel pinch, and
+touch dragging are not chart navigation. Layered/value-axis controls remain
+follow-up work. These gestures have browser-preview evidence; native Tauri and
+physical trackpad delivery still need a walkthrough.
+
+With more signals, the chart preserves readable lane heights instead of
+squeezing them into the window. The plot and legend have bounded scroll areas;
+narrow panes also scroll horizontally. Use scrollbars, or focus **Scrollable
+signal lanes** / **Signal legend** and use PageUp/PageDown. Focus the SVG plot
+itself for time-pan shortcuts. Wheel over a plotted lane still zooms time.
+The shared time axis is below the final lane; scroll down to see it. This is
+layout scrolling, not signal/sample virtualization or a high-rate guarantee.
+
+### Preview the same UI in a browser
+
+From the repository root:
+
+```text
+npm --prefix apps/cansim-desktop run preview:data
+npm --prefix apps/cansim-desktop run dev
+```
+
+Open `http://127.0.0.1:1420/?preview=1`. If the development server is already
+running on that port, reuse it. This renders the same React workbench as Tauri
+using completed reports exported by the Rust virtual engine. **View forward**
+and **View forward / stop / reverse** select cached snapshots, not live runs.
+Use **Load next virtual trace page** until all fixture frames are loaded, then
+toggle signals in the right-hand legend and select their markers. Settings
+offers Dark and Light appearances.
+
+Browser preview cannot enumerate/open serial ports, arm, send CAN commands or
+open recordings. It is not a remote HIL gateway or mobile product. Regenerate
+the ignored preview JSON after changing the fixture/exporter, then reload the
+browser; the cached snapshot does not update itself.
+
+If port `1420` is already
+in use, an existing development window may already be running; use that window
+instead of starting a second copy.
+
+For a terminal-friendly explanation of the raw traffic, run:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- demo motor-v1 \
+  --preset forward-stop-reverse --trace
+```
+
+What this proves: Cansim's virtual session, trace data, Classic CAN and CAN FD
+frame handling, deterministic motor fixture, and signal-oriented presentation.
+It does not prove a physical adapter or live desktop capture.
+
+## 2. Show physical CAN communication with the two ESP32 boards
+
+The already proven H0 ping/pong image is the clearest physical demonstration.
+It is deliberately separate from the future Cansim gateway: it proves the
+electrical CAN path, acknowledgement, and two-node communication on this
+isolated bench.
+
+**Choose one firmware route.** The H0 monitor commands below work only on H0
+Ping/Pong images. If the boards already have the H2 gateway and motor-ECU
+images, skip the H0 commands and use section 4. Reflashing H0 would replace
+those images, not add a second demonstration mode.
+
+Before powering the boards, check:
+
+- Both SN65HVD230 modules use 3.3 V and share ground through the ESP boards.
+- `CANH` connects only to `CANH`; `CANL` connects only to `CANL`.
+- With power removed, measure about **60 Ω** between CANH and CANL—the two
+  120 Ω endpoint terminators in parallel.
+- Both ESP32 boards use USB **data** cables and are on the isolated bench.
+
+Find the ports:
+
+```text
+hil/firmware/bringup-pingpong/tools/h0ctl ports
+```
+
+Open one terminal tab per board. Substitute the observed ports; examples such
+as `/dev/cu.usbserial-0001` are not stable identities and must be checked each
+time.
+
+```text
+# Tab 1: board flashed as BenchPing
+hil/firmware/bringup-pingpong/tools/h0ctl physical-monitor \
+  --role ping --port /dev/cu.usbserial-<ping-port> --isolated-bench
+
+# Tab 2: board flashed as BenchPong
+hil/firmware/bringup-pingpong/tools/h0ctl physical-monitor \
+  --role pong --port /dev/cu.usbserial-<pong-port> --isolated-bench
+```
+
+In the **Ping** monitor, type exactly:
+
+```text
+start 3
+```
+
+The result to show is three lines like:
+
+```text
+PASS sequence=0
+PASS sequence=1
+PASS sequence=2
+```
+
+Those lines mean that the Ping ESP sent three fixed Classic-CAN `BenchPing`
+frames and received the matching Pongs from the second ESP. This is the most
+direct present-day proof that your two physical boards are communicating over
+CAN. If a monitor is noisy or cannot accept the command, close other programs
+attached to that same port and reconnect the monitor; it is a text-only H0
+bench protocol.
+
+If the boards need to be reflashed, use the guarded build/flash sequence from
+[the H0 firmware guide](../../hil/firmware/bringup-pingpong/README.md). The
+flash command deliberately requires the explicit role, port, and
+`--isolated-bench` acknowledgement.
+
+## 3. Explain the live Cansim gateway status
+
+The next image is not a human-readable serial monitor. Its UART0 carries
+binary COBS/CRC packets between Cansim and the gateway, so connecting an
+ordinary terminal alongside Cansim would corrupt the protocol.
+
+Already implemented and tested:
+
+- ESP32 gateway: USB/UART0 capability handshake and receive-only Classic-CAN
+  observations from the physical bus;
+- explicit stream metadata and loss records; and
+- host-side byte decoding into typed physical Cansim events; and
+- an explicit-port, bounded, receive-only CLI trace that appends those events
+  to Cansim's source-aware physical history.
+
+After the H1 gateway image has been built and flashed through its guarded HIL
+workflow, the host-side receive proof is:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- receive gateway-h1 \
+  --port /dev/cu.usbserial-<gateway-port> \
+  --adapter 1 --channel 0 --duration-ms 5000
+```
+
+The port, adapter, channel, and finite duration are all required explicitly;
+the command performs no serial discovery. It sends only the binary capability
+request, then prints retained typed facts such as observed CAN frames and the
+latest exact motor status when present. Do **not** run a serial monitor on the
+same gateway port while this command is running.
+
+Still required before a full receive-only live demo:
+
+1. restore the ignored local H1 board configuration and build/flash the
+   physical gateway image;
+2. verify incoming observations on the isolated physical bus through the CLI
+   and the desktop's explicit-port live trace panel;
+3. add durable live recording and the linked live chart.
+
+## 4. Run the guarded H2 motor bench
+
+The gateway is the laptop's CAN adapter; the second ESP32 is the motor ECU.
+Our observed ports were `/dev/cu.usbserial-0001` and `/dev/cu.usbserial-6`
+respectively. Check them again; port names alone do not establish board roles.
+
+```text
+hil/firmware/tools/h1ctl ports
+```
+
+For a broader read-only list including USB metadata, use:
+
+```sh
+cargo run --quiet --locked -p cansim-cli -- devices serial
+```
+
+These are unverified serial candidates, not confirmed gateways or ECUs. System
+ports and macOS `cu`/`tty` aliases may appear. The listing does not connect,
+handshake or arm a device; select the intended gateway explicitly below.
+
+The desktop also lists these in **Hardware → Refresh devices**. The radio
+buttons inspect metadata only; they do not change the demo's selected port.
+Copy the verified gateway endpoint into the explicit-port Operate panel below.
+Neither a USB-UART product name nor a shared serial number proves the board role.
+
+The [2026-10-08 capture](../../hil/fixtures/esp-stream-2026-10-08.md) includes
+a small byte-exact real ESP prefix for offline tests. Port suffixes and USB
+descriptor serial numbers are separate: both boards reported descriptor `0001`
+even though their verified ports were `usbserial-0001` and `usbserial-6`.
+
+If a gateway firmware update is needed, select the verified **gateway** role
+in the ignored local board configuration first, then run from the repository
+root on a clean, committed revision:
+
+```text
+hil/firmware/tools/h1ctl h2-build --role gateway
+hil/firmware/tools/h1ctl h2-flash --role gateway \
+  --port /dev/cu.usbserial-0001 --isolated-bench
+```
+
+Do not flash the gateway image to the motor ECU. The existing motor-ECU image
+publishes `0x101` status and `0x102` heartbeat. It needs no servo for this demo.
+Build/flash guards and role configuration are explained in
+[the firmware guide](../../hil/firmware/README.md).
+
+Start the desktop using the command in section 1. In **Operate**, find the
+**Live ESP32 H2 gateway · guarded motor target** panel,
+enter the observed gateway port, adapter `1`, channel `0`, and Connect.
+
+1. Wait for the **exact H2 capability report**. “Serial open” means the serial
+   port opened, not that the handshake or CAN bus has been proved. If Arm stays
+   disabled, inspect the capability diagnostic instead of bypassing the guard.
+2. Confirm raw `0x101`/`0x102` traffic and the status/chart. These are real
+   CAN observations; position is the ECU's simulated fixture position.
+   The **CAN receive evidence** section shows the count and last frame in the
+   bounded retained report. Capabilities and controller results do not count
+   as CAN frames. Unrelated IDs can prove reception without producing a motor
+   chart. Retained frame count is not a live freshness or complete-capture
+   guarantee; interruption/refusal warnings remain visible.
+3. On the isolated bench, **Arm**, then **Apply target** within the displayed
+   grant period (currently 30 s). Use one target per grant; no automatic retry.
+4. Inspect controller acceptance/terminal result and the later target echo /
+   actual-position progression separately. Controller success alone is not ECU
+   action proof, and later status is not a command-specific acknowledgement.
+5. **Disarm**, wait for gateway confirmation, then Disconnect. A serial/read
+   error blocks further Arm/Apply and stays latched until a deliberate fresh
+   connection; Disarm stays available where a retained grant permits it. Do not
+   interpret a failed Disarm or lost connection as a safe actuator stop.
+
+Copy the [H2 run record](../../hil/fixtures/h2-run-record-template.md) and fill
+it with the actual audit/raw evidence. The H2 panel currently retains bounded
+in-memory history and a sample-order chart, not a durable live recording or a
+wall-clock freshness guarantee. A complete HIL acceptance claim requires the
+recorded capability → command → controller → ECU observation → Disarm run.
+
+### Save a short passive ESP trace, then inspect it offline
+
+With the current H2 gateway/motor-ECU images, you can save real received CAN
+facts without opening the motor controls. First disconnect the desktop from
+the gateway and close any monitor: there must be only one serial reader.
+Reconfirm the gateway port; the example below uses our observed host-side port.
+
+```text
+cargo run --quiet --locked -p cansim-cli -- receive gateway-h1 \
+  --port /dev/cu.usbserial-0001 --adapter 1 --channel 0 \
+  --duration-ms 5000 \
+  --snapshot target/cansim/esp-passive-run-01 --recording-id 1
+
+cargo run --quiet --locked -p cansim-cli -- inspect physical-snapshot-v1 \
+  --input target/cansim/esp-passive-run-01 --limit 256
+```
+
+`gateway-h1` names the receive-side protocol, which the current H2 image also
+supports. This command writes only the capability request; it never Arms,
+Disarms, configures the controller or sends a CAN frame. Inspection opens no
+serial device, so the ESP need not remain connected for the second command.
+
+If a capability reply is missing during USB attachment, the receiver retries
+the identical request at most twice (after 500/1000 ms), stopping on a valid
+report. This does not reset the session or retry any CAN command. Early faults
+remain in the saved evidence; check the reported capability/frame counts.
+
+Use a **new output directory** for each run; an existing destination is refused.
+Snapshot path and positive recording ID must be supplied together. The private
+snapshot preserves typed raw facts, device and host time, source/channel/boot,
+stream sequence and loss evidence. It is not ASC/BLF or an interchange format.
+
+This first capture is bounded to 256 retained facts and saves **after** the
+finite receive period, once serial is closed. At our roughly 12 frames/s rate,
+five seconds fits. On retention overflow it stops early, marks the accepted
+prefix exhausted and says that the requested duration was not completed.
+Capability/frame counts are shown; an empty run is not a working-bus proof.
+Finalized means the local snapshot export completed, not that all bus traffic
+was captured. A crash/read failure before export has no promised saved prefix;
+use incremental capture below when a verified prefix must survive interruption.
+
+Artifacts under `target/` stay out of Git. Keep the command/profile and run
+summary alongside a trace when using it as debug evidence; neither the filename
+nor reported simulated position proves the firmware revision or physical motion.
+
+### Record incrementally during passive reception
+
+Use this alternative to the end-of-run snapshot, with the same single-reader
+preflight and explicit gateway selection:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- receive gateway-h1 \
+  --port /dev/cu.usbserial-0001 --adapter 1 --channel 0 \
+  --duration-ms 5000 \
+  --record target/cansim/esp-stream-run-01 --recording-id 2
+
+cargo run --quiet --locked -p cansim-cli -- inspect physical-stream-v1 \
+  --input target/cansim/esp-stream-run-01 --limit 256
+```
+
+`--record` and `--recording-id` must be paired; `--record` and `--snapshot`
+cannot be combined. Choose a new directory and recording ID for each attempt.
+The command announces the recovery path before opening serial. It writes only
+capability requests, never CAN commands, and leaves the ECU's USB port unopened.
+
+Each accepted typed fact is written, read back and file-synced during intake.
+This low-rate tracer is bounded to 4096 facts; reaching the bound is an explicit
+failure, not silent truncation. Serial closes before successful finalization.
+On read/write failure or interruption, inspect the announced path: an unclean
+artifact can retain a verified historical prefix. Creation can also fail before
+any readable artifact exists. No power-loss or high-rate capture guarantee is
+implied by file sync.
+
+Offline inspection shows structural disposition, raw facts, capability/frame
+counts and continuity-valid historical fixture values. An unclean tail makes
+the latest value unavailable; source-retention completeness remains **unknown**.
+Finalized with zero capability reports or frames is not a working-CAN proof.
+This CLI recorder does not yet add recording buttons to the desktop bench.
+
+Inspection also shows frame-form/TX counts, typed concerns and a historical
+receive-profile assessment. Counts span the full retained recording even with
+`--limit 1`; concerns show the first 16 plus an explicit omitted count. Their
+`raw #N` links refer to recording-local append order, not gateway sequence or
+CAN ID. Full raw facts remain available through application pages. Exact loss
+quantities count event-stream facts, not necessarily CAN frames.
+
+The desired assessment profile is the fixed Classic-CAN motor-target fixture
+at 500000 bit/s. A matching recorded capability does not configure or select
+hardware, claim current connectivity, validate FD settings, or enable Arm/TX.
+After a loss, scope change, disconnect or unclean tail, the last historical
+report remains visible but cannot supply continuous-tail evidence. Firmware
+build identity and the complete authority audit are explicitly unavailable in
+this private container. This read model is ready for a future UI/API; no
+external MCP service or JSON export is implemented yet.
+
+### Optional servo — a later, separate step
+
+The portable mapping and optional ECU PWM adapter are implemented and tested
+without hardware; ordinary builds still leave servo output disabled. Enabling
+it is a separate physical configuration, not a UI checkbox. The first enabled
+target must be 500 (neutral); initial movement is limited to targets 400–600.
+Follow the [servo preflight](../../hil/docs/servo-actuator-preflight.md) before
+adding a supply, lead connection, or GPIO. Do not power a servo from 3.3 V or
+interpret the simulated position as measured servo angle. Gateway **Disarm**
+does not stop ECU PWM or disconnect servo power. See the
+[servo implementation checklist](../plans/h2b-servo-demo.md) for software
+evidence and the remaining hardware checks.
+
+## A good five-minute colleague walkthrough
+
+1. Open the generated virtual HTML workbench and explain that the same motor
+   scenario is deterministic and repeatable.
+2. On the H2 images, show the exact capabilities and real `0x101`/`0x102`
+   traffic. Use H0 `start 3` only if the boards have H0 images instead.
+3. Point out the separation: Cansim owns simulation/recording/analysis; the
+   ESP32 is a replaceable physical adapter, not the CAN interpretation layer.
+4. Show an isolated Arm → target → controller result → later status → Disarm
+   run, or state which step is still unverified. Keep the evidence limits
+   visible rather than presenting a UI click as physical proof.
+
+For CAN wiring concepts such as termination and reflection, see
+[CAN fundamentals](../learning/can-fundamentals.md) and
+[simulation and HIL](../learning/simulation-and-hil.md).

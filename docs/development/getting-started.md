@@ -2,12 +2,14 @@
 
 ## Current state
 
-This repository has a small Rust-only implementation: a pinned Cargo workspace,
+This repository has a pinned Rust Cargo workspace,
 the transport-independent `cansim-core` domain crate, a separate `motor-v1`
 fixture, a thin application report/CLI layer, and a portable `cargo xtask`
 quality gate. An experimental Tauri/React desktop tracer probe also exists;
-it renders bounded, read-only pages from fixed virtual motor sessions. There is
-no physical adapter, hardware command, or GitHub Actions workflow.
+it renders bounded, read-only pages from fixed virtual motor sessions. There are
+also separately guarded physical serial adapters and ESP-IDF firmware with
+opt-in bench commands. There is no GitHub Actions workflow; hardware checks
+are not part of the normal deterministic gate.
 
 Install Rustup if needed. Cargo reads `rust-toolchain.toml` and will select (or
 on a fresh machine, download) Rust `1.96.1` with `rustfmt` and `clippy`.
@@ -27,7 +29,63 @@ cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --trace
 It proves no physical hardware behavior. F6a's Rust-core harness is settled by
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md).
 
+## Read-only device candidates
+
+From the repository root:
+
+```sh
+cargo run --quiet --locked -p cansim-cli -- devices serial
+```
+
+This reports serial endpoints and optional OS-reported USB vendor/product IDs,
+serial number, manufacturer and product. It does not open ports, probe firmware,
+assign gateway/ECU roles, configure CAN or grant transmit authority.
+System/Bluetooth endpoints may appear; macOS `cu` and `tty` aliases can refer to
+the same physical connection. Candidate count is not physical-device count.
+Missing or duplicate USB serial numbers are not permanent reconnect keys.
+Enumeration failure is distinct from a successful empty list.
+
+The application-owned discovery port also permits non-USB providers. A Vector
+provider is not implemented; its exact hardware, SDK and supported OS must be
+chosen first. The serial dependency's default features stay disabled to avoid
+its optional Linux probing path. Native macOS metadata listing has been checked
+without HIL; native Windows/Linux execution and real-board metadata remain open.
+See the [discovery checkpoint](../plans/read-only-device-discovery.md).
+
+In the desktop, open **Hardware → Refresh devices** for the same discovery
+service. No enumeration starts merely by opening that view. Selecting a radio
+button only inspects reported candidate details; it does not populate an
+Operate port, connect or arm. Refresh discards the previous selection/list,
+including on failure. Only serial enumeration is installed today; Vector and
+other backends can later supply the same application interface.
+
+Focused software-only regressions:
+
+```sh
+npm --prefix apps/cansim-desktop run test:hardware
+cargo test --locked -p cansim-desktop desktop_inventory
+```
+
+These cover DTO/error mapping and component behaviour with fake responses;
+they are not native-window or physical-board proof. See the
+[Hardware list plan](../plans/hardware-device-list.md).
+
 ## Experimental desktop tracer
+
+### Virtual project read model (W1)
+
+`MotorDemoSession::project_snapshot()` returns the fixed virtual bus, actor
+nodes, embedded command-only DBC catalog and selected completed preset. It
+is a passive application API, not a new CLI command or saved workspace file.
+See the [workbench plan](../plans/workbench-foundation.md) for its scope.
+
+Run its focused contract tests with:
+
+```text
+cargo test -p cansim-application --test virtual_workbench_project_contract
+```
+
+### Desktop commands
 
 The desktop probe is deliberately outside the ordinary Rust-core quality gate:
 it adds Node and native-window tooling, neither of which should slow down every
@@ -41,12 +99,36 @@ npm run build
 npm run tauri dev
 ```
 
-It offers two fixed virtual presets, a paged observation view, and a raw-row
-inspector. It can neither connect to the ESP32 bench nor send, record, replay,
-read files, or access a network. Before changing its backend mapping, run
+It offers fixed virtual presets, a paged observation view, and a raw-row
+inspector, plus separate development-recording, fake-bench, receive-only H1,
+and guarded H2 views. The physical views require explicit port selection;
+H2 can send only one fixed motor target per grant. See the
+[demo guide](../user-guide/demo-getting-started.md) for hardware steps and
+non-claims. Before changing its backend mapping, run
 `cargo test -p cansim-desktop`; the initial macOS compile check is
 `cargo check -p cansim-desktop`. See the
 [desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md) for its limits.
+
+The first window shell opens **Analysis** by default. Its toolbar selects the
+virtual motor or development recording inspector. **Operate** contains the
+existing fake Motor Bench and explicit-port H1/H2 tools. Hardware and Bench
+are clearly labelled placeholders; they cannot apply settings. The narrow
+left activity bar switches workspaces; **Settings** at its bottom opens a
+separate full-width view, with Appearance offering System, Dark and Light.
+Settings starts closed; **Back to workspace** or a workspace button returns
+to the document. **View** in the header toggles signal charts and raw traces
+(frames and events); both start visible. Hiding a pane does not stop recording
+or a session, and does not hide H2 authority, command audit or its separate
+diagnostic concerns. Live node monitoring is not implemented yet. Navigation
+does not disconnect visited ESP tools; use their explicit lifecycle controls
+in Operate. Before reloading development UI, Disarm and Disconnect physical
+sessions: these navigation tests do not cover development reloads. See the
+[shell checkpoint](../plans/workbench-window-shell.md) for non-claims and
+future detached windows.
+
+The combined chart/frames/control-panel mock is not the application's current
+layout: the real app still contains the earlier fixture views. Docking and
+the integrated measurement workspace are subsequent slices.
 
 ## Read in this order
 
@@ -89,10 +171,14 @@ normal local gate.
 | `cargo xtask check` | Format, lint, test, and docs in that order. |
 | `cargo run --quiet --locked -p cansim-cli -- demo motor-v1` | One-second all-virtual motor tracer summary. Add `--trace` for raw frame rows. |
 | `npm run build` in `apps/cansim-desktop` | Type-check and build the experimental React view. |
-| `npm run tauri dev` in `apps/cansim-desktop` | Open the virtual-only desktop tracer on the current host. |
+| `npm run test:h2` in `apps/cansim-desktop` | Fake desktop calls exercise H2 observation-fault/control presentation without hardware. |
+| `npm run test:shell` in `apps/cansim-desktop` | Navigation, appearance, source selection and physical-tool lifetime structure with no hardware calls. |
+| `npm run tauri dev` in `apps/cansim-desktop` | Open the desktop workbench; physical connections remain explicit and opt-in. |
 
-Coverage tooling, representative-load UI tests, hardware commands, and CI are
-intentionally deferred. The isolated desktop probe's Node/native checks are
+Coverage tooling, representative-load UI tests, and CI are intentionally
+deferred. Physical commands are documented in the
+[demo guide](../user-guide/demo-getting-started.md) and remain opt-in. The
+isolated desktop probe's Node/native checks are
 run only when that surface changes. See
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md) for the
 reason and revisit points.

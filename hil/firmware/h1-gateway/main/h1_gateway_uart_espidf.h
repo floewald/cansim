@@ -1,0 +1,17 @@
+#ifndef CANSIM_H1_GATEWAY_UART_ESP_IDF_H
+#define CANSIM_H1_GATEWAY_UART_ESP_IDF_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "esp_err.h"
+#include "freertos/FreeRTOS.h"
+#include "h1/gateway_packet.h"
+
+/* UART0 is the binary Cansim protocol lane, not a console or debug stream. */
+esp_err_t h1_gateway_uart_start_protocol(void);
+bool h1_gateway_uart_try_read_byte(uint8_t *out_byte, TickType_t wait);
+bool h1_gateway_uart_write_packet(const h1_gateway_packet_t *packet);
+
+#endif

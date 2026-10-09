@@ -2,7 +2,9 @@
 
 This page is the practical map of Cansim's engineering rules. It links to the
 authoritative detail instead of replacing it. Use it to choose the right amount
-of process and to expose what a result does **not** yet prove.
+of process and to expose what a result does **not** yet prove. For agents, the
+[repository skills](../README.md#recurring-agent-workflows) select the same
+workflows without duplicating their rules.
 
 ## The common loop
 
@@ -23,6 +25,7 @@ recording, or physical-bus claim.
 
 | Work | Default workflow | Minimum evidence | Important non-claim |
 | --- | --- | --- | --- |
+| Unexpected behavior or HIL incident | [Diagnostic analysis](diagnostic-analysis.md), then the relevant delivery lane | Preserved evidence, falsifiable hypothesis, deterministic reproducer and near miss | A synthetic scenario or a mitigation does not prove the historical root cause. |
 | Documentation or a small isolated UI improvement | Fast lane | 3–5 observable checks and the relevant local gate | Does not prove native desktop behavior beyond the checked path. |
 | Domain semantics, timing, transport, recording, decoding, simulation, or hardware transmission | Deep lane | Acceptance plan/evidence matrix, low-level test first, final gate, one targeted adversarial review | Does not prove representative load or another adapter/platform. |
 | Virtual fixture or simulation behavior | Deterministic virtual workflow | Fixed inputs/virtual time; stable events, order, values, and timestamps | Does not model wire arbitration, electrical faults, or real-time behavior unless explicitly implemented. |
@@ -117,8 +120,7 @@ These are deliberate future checkpoints, not premature framework work:
 
 ## Current evidence status
 
-The first isolated H0 bench now has evidence of three manual Classic-CAN
-Ping/Pong passes at 500 kbit/s. This validates that specific two-ESP32 bench
-path only. The virtual engine remains the normal development and test target;
-the HIL result does not advance any unimplemented gateway, recording, CAN FD,
-or motor-HIL claim.
+Use the [current-work handoff](../plans/current-work.md) and its linked run
+records for the latest checkpoint. Keep this page as a workflow map, not a
+second growing evidence history. Each HIL record states its own non-claims;
+the virtual engine remains the normal development and test target.
