@@ -48,7 +48,7 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .analysis-session-strip { display: flex; gap: 18px; flex-wrap: wrap; border-block: 1px solid var(--wb-border); padding: 8px 0; color: var(--wb-muted); font-size: 12px; }
 .engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: minmax(0, 1fr) 215px; gap: 14px; }
 .engineering-plot { min-width: 0; }
-.engineering-plot svg { display: block; }
+.engineering-plot svg { display: block; user-select: none; }
 .engineering-plot svg:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
 .chart-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .chart-controls + .chart-controls { margin-top: 6px; }

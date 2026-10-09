@@ -15,6 +15,7 @@ const load = (file, requireFn = require) => {
 };
 const viewport = load("chartViewport.ts");
 const model = load("chartModel.ts");
+const gestures = load("chartGestures.ts");
 const point = (timeMs, rawSequence, segment = "a") => ({ timeMs, rawSequence, segment, value: 5 });
 const signal = { id: "p", label: "Position", unit: "ticks", colour: "blue", minimum: 0, maximum: 10,
   interpolation: "step", samples: [point(0, "1"), point(5000, "2"), point(10000, "3"), point(15000, "4")] };
@@ -40,6 +41,12 @@ const zoom = viewport.zoomChart(follow, 15000, 0.5);
 assert.equal(JSON.stringify(viewport.chartWindow(zoom, 25000)), '{"startMs":7500,"endMs":12500}');
 assert.equal(JSON.stringify(viewport.chartWindow(viewport.zoomChart(zoom, 15000, 2), 15000)), range(follow));
 assert.equal(JSON.stringify(viewport.chartWindow(viewport.zoomChart(follow, 15000, 100), 15000)), '{"startMs":0,"endMs":15000}');
+assert.equal(JSON.stringify(viewport.chartWindow(viewport.zoomChart(follow, 15000, 0.5, 0.2), 15000)), '{"startMs":6000,"endMs":11000}', "pointer time 7000 ms stays at 20 percent");
+for (const anchor of [0, 0.25, 0.75, 1]) {
+  const zoomed = viewport.chartWindow(viewport.zoomChart(follow, 15000, 0.5, anchor), 15000);
+  assert.equal(zoomed.startMs + (zoomed.endMs - zoomed.startMs) * anchor, 5000 + 10000 * anchor);
+}
+for (const anchor of [-0.1, 1.1, NaN, Infinity]) assert.equal(viewport.zoomChart(follow, 15000, 0.5, anchor), follow);
 let tiny = follow;
 for (let i = 0; i < 40; i++) tiny = viewport.zoomChart(tiny, 15000, 0.5);
 assert.equal(viewport.chartWindow(tiny, 15000).endMs - viewport.chartWindow(tiny, 15000).startMs, 1);
@@ -66,7 +73,7 @@ assert.ok(gap.paths.every(p => !/H|L/.test(p)), "viewport cannot bridge a contin
 
 const slots = []; let cursor = 0; let selected;
 const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "./chartViewport" ? viewport
-  : name === "react" ? { ...React, useId: () => "test-clip", useState(initial) {
+  : name === "./chartGestures" ? gestures : name === "react" ? { ...React, useEffect() {}, useRef(initial) { const index = cursor++; return slots[index] ??= { current: initial }; }, useId: () => "test-clip", useState(initial) {
     const index = cursor++;
     if (!(index in slots)) slots[index] = typeof initial === "function" ? initial() : initial;
     return [slots[index], value => { slots[index] = typeof value === "function" ? value(slots[index]) : value; }];

@@ -41,8 +41,9 @@ access, new backend call or high-rate performance claim in this checkpoint.
 - [x] Targeted review and documentation; verified commit/push is the final step.
 
 Next focused command: `npm --prefix apps/cansim-desktop run test:chart-viewport`.
-Do not repeat the completed sample-time following implementation. Mouse/trackpad
-navigation and optional layered value axes remain separate checkpoints.
+Do not repeat the completed sample-time following implementation. The separate
+[mouse/trackpad checkpoint](chart-pointer-navigation.md) is now implemented;
+optional layered value axes remain open. Next is the design discussion below.
 
 ## Requested design checkpoint after mouse/trackpad navigation
 

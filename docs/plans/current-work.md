@@ -26,8 +26,14 @@ with presentation-only button/keyboard pan and zoom; focused tests, build,
 bounded review and historical browser smoke passed. Base: `c9f4577`; continue on the existing integration branch to avoid
 another stacked branch. No main merge or hardware action is implied.
 
-The next chart checkpoint is mouse/trackpad navigation with click-versus-drag
-and focus tests. Immediately afterward, discuss the
+The [pointer-navigation checkpoint](chart-pointer-navigation.md) is now
+implemented: thresholded background pan, pointer-anchored wheel zoom, marker
+guards and cleanup. Focused regressions/build and bounded review passed; the
+historical browser smoke also checked real wheel/drag, marker selection and
+React unmount/remount. Native Tauri/physical trackpad and load acceptance remain
+unproven. No hardware was opened or changed.
+
+**Next: stop for discussion**, not another implementation slice. Discuss the
 [chart-local toolbar/ribbon redesign](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
 with the user before adding more controls. Optional layered value axes remain
 separate. Recording stays
@@ -42,7 +48,7 @@ plan before implementation; do not restart those completed lower layers.
 
 Next safe inspection: `git status --short --branch`, then the chart plan and
 linked triage. Focused chart command:
-`npm --prefix apps/cansim-desktop run test:chart-viewport`.
+`npm --prefix apps/cansim-desktop run test:chart-gestures`.
 
 ## Still open / not implied
 

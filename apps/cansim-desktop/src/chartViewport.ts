@@ -53,12 +53,12 @@ export function panChart(state: ChartViewportState, endMs: number, fraction: num
   return { ...state, mode: "paused", frozen: { startMs, endMs: startMs + bounds.width } };
 }
 
-export function zoomChart(state: ChartViewportState, endMs: number, factor: number): ChartViewportState {
+export function zoomChart(state: ChartViewportState, endMs: number, factor: number, anchor = 0.5): ChartViewportState {
   const bounds = navigationBounds(state, endMs);
-  if (!bounds || !Number.isFinite(factor) || factor <= 0) return state;
+  if (!bounds || !Number.isFinite(factor) || factor <= 0 || !Number.isFinite(anchor) || anchor < 0 || anchor > 1) return state;
   const width = Math.max(1, Math.min(bounds.extent, bounds.width * factor));
-  const midpoint = bounds.window.startMs + bounds.width / 2;
-  const startMs = Math.max(0, Math.min(bounds.extent - width, midpoint - width / 2));
+  const anchorTime = bounds.window.startMs + bounds.width * anchor;
+  const startMs = Math.max(0, Math.min(bounds.extent - width, anchorTime - width * anchor));
   // Navigation freezes coordinates exactly like Pause. Source samples keep
   // arriving; explicit Resume is the only action that returns to following.
   return { ...state, mode: "paused", frozen: { startMs, endMs: startMs + width } };

@@ -14,6 +14,7 @@ const load = (file, requireFn = require) => {
 };
 const model = load("chartModel.ts");
 const viewport = load("chartViewport.ts");
+const gestures = load("chartGestures.ts");
 const samples = [
   { timeMs: 0, value: 0, rawSequence: "1", segment: "a" },
   { timeMs: 100, value: 0, rawSequence: "2", segment: "a" },
@@ -37,8 +38,8 @@ assert.equal(model.buildLane({ ...series, samples: [{ ...samples[0], value: 99 }
 assert.equal(model.buildLane(series, 400, 800).points[2].x, model.buildLane({ ...series, maximum: 100 }, 400, 800).points[2].x,
   "independent value scales retain the same time-axis mapping");
 const states = []; let cursor = 0; let selected;
-const component = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "./chartViewport" ? viewport : name === "react"
-  ? { ...React, useId: () => "chart-test", useState: initial => {
+const component = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "./chartViewport" ? viewport : name === "./chartGestures" ? gestures : name === "react"
+  ? { ...React, useEffect() {}, useRef(initial) { const index = cursor++; return states[index] ??= { current: initial }; }, useId: () => "chart-test", useState: initial => {
     const index = cursor++;
     if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
     return [states[index], value => { states[index] = typeof value === "function" ? value(states[index]) : value; }];

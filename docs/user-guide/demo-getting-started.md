@@ -82,8 +82,17 @@ authority. Focus the plot itself for **Left/Right**, **+ / −**, and **Home**
 (fit loaded history). Marker Enter/Space still selects raw evidence; modified
 host/browser shortcuts are not intercepted. **Chart controls** opens the help.
 Navigation stays within loaded history or the selected follow width, with a
-minimum 1 ms window. Blank startup space is not a received sample. Mouse
-drag/wheel, layered axes and value-axis controls remain follow-up work.
+minimum 1 ms window. Blank startup space is not a received sample.
+
+Drag a lane background horizontally to pan time (movement starts after 4 screen
+pixels). Marker presses select evidence rather than starting a drag. Wheel or
+two-finger vertical scrolling **inside a plotted lane** zooms time around the
+pointer; it does not scroll the page there. Both gestures pause following, not
+reception. Over labels, axes, lane gaps or the legend, normal browser behavior
+remains. Ctrl/Meta/Alt/Shift-modified gestures, including Ctrl-wheel pinch, and
+touch dragging are not chart navigation. Layered/value-axis controls remain
+follow-up work. These gestures have browser-preview evidence; native Tauri and
+physical trackpad delivery still need a walkthrough.
 
 ### Preview the same UI in a browser
 

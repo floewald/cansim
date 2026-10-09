@@ -17,7 +17,8 @@ const load = (file, requireFn = require) => {
 const model = load("chartModel.ts");
 const viewport = load("chartViewport.ts");
 const physicalModel = load("physicalChartModel.ts");
-const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "./chartViewport" ? viewport : require(name));
+const gestures = load("chartGestures.ts");
+const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "./chartViewport" ? viewport : name === "./chartGestures" ? gestures : require(name));
 const { PhysicalMotorChart } = load("PhysicalMotorChart.tsx", name => name === "./physicalChartModel" ? physicalModel
   : name === "./EngineeringChart" ? chart : require(name));
 const source = fs.readFileSync(path.join(__dirname, "../src/main.tsx"), "utf8");

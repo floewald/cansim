@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { bindChartGestures } from "./chartGestures";
 import { buildLane, type ChartSeries } from "./chartModel";
 import { chartEndMs, chartWindow, initialChartViewport, panChart, pauseChart, zoomChart, type ChartViewportState } from "./chartViewport";
 
@@ -13,6 +14,19 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   const latest = chartEndMs(series);
   const window = chartWindow(viewport, latest);
   const width = 840;
+  // Read current view data without reattaching listeners on every received
+  // sample or pan update; reattachment would cancel an in-progress drag.
+  const gestureState = useRef({ viewport, latest });
+  gestureState.current = { viewport, latest };
+  const [plot, setPlot] = useState<SVGSVGElement | null>(null);
+  useEffect(() => {
+    if (!plot) return;
+    return bindChartGestures(plot, {
+      width, lanes: shown.length, read: () => gestureState.current,
+      onPan: (origin, fraction) => setViewport(panChart(origin.viewport, origin.latest, fraction)),
+      onZoom: (factor, anchor) => setViewport(current => zoomChart(current, gestureState.current.latest, factor, anchor)),
+    });
+  }, [plot, shown.length]);
   const ticks = Array.from({ length: 6 }, (_, index) => window.startMs + (window.endMs - window.startMs) * index / 5);
   const x = (time: number) => 56 + (time - window.startMs) / (window.endMs - window.startMs) * (width - 70);
   const cursor = series.flatMap(signal => signal.samples).find(sample => sample.rawSequence === selectedSequence && Number.isFinite(sample.timeMs) && sample.timeMs >= window.startMs && sample.timeMs <= window.endMs);
@@ -43,10 +57,11 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
       <details className="chart-help" id={`${clipId}-help`}><summary>Chart controls</summary>
         <p>Focus the plot to navigate. Arrow keys: earlier/later by a quarter-window. +/−: midpoint time zoom. Home: fit loaded history.
           Manual navigation pauses following; Resume following catches up. Reset time restores this chart’s initial view.
-          Marker click or Enter/Space selects its raw frame. Mouse drag/wheel and value-axis editing are not enabled yet.</p>
+          Drag a lane background to pan time; wheel inside a lane zooms around the pointer. Modified gestures and touch remain with the browser.
+          Marker click or Enter/Space selects its raw frame. Value-axis editing is not enabled yet.</p>
       </details>
       <p className="signal-source">Pausing the view does not stop reception or recording. No new sample means no automatic time advance.</p>
-      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <svg viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
+      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <svg ref={setPlot} viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
         tabIndex={0} role="group" aria-describedby={`${clipId}-help`} aria-keyshortcuts="ArrowLeft ArrowRight + - Home"
         onKeyDown={event => {
           // Marker keys belong to the selected evidence, not viewport motion;

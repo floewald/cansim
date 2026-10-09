@@ -39,6 +39,7 @@ const load = file => {
       if (name === "./desktopBridge") return bridge;
       if (name === "./chartModel") return chartModel;
       if (name === "./chartViewport") return chartViewport;
+      if (name === "./chartGestures") return chartGestures;
       if (name === "./EngineeringChart") return chart;
       if (name === "./physicalChartModel") return physicalModel;
       if (name === "./PhysicalMotorChart") return physicalChart;
@@ -56,6 +57,7 @@ const shell = load("WorkbenchShell.tsx");
 const bridge = load("desktopBridge.ts");
 const chartModel = load("chartModel.ts");
 const chartViewport = load("chartViewport.ts");
+const chartGestures = load("chartGestures.ts");
 const chart = load("EngineeringChart.tsx");
 const physicalModel = load("physicalChartModel.ts");
 const physicalChart = load("PhysicalMotorChart.tsx");
