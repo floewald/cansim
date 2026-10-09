@@ -37,6 +37,7 @@ pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::LocalRecordingDisposition;
 
 mod device_discovery;
+mod finite_recording_workspace;
 mod latest_message;
 mod motor_dbc_trace;
 mod motor_trace;
@@ -50,6 +51,11 @@ mod physical_session;
 mod physical_stream_recording;
 mod recording_storage_settings;
 mod workbench_project;
+
+pub use finite_recording_workspace::{
+    FinitePhysicalRecordingWorkspace, FiniteRecordingWorkspaceError, MAX_FINITE_RECORDING_ATTEMPTS,
+    PhysicalRecordingAttemptId, PhysicalRecordingAttemptSnapshot,
+};
 
 pub use recording_storage_settings::{
     MAX_RECORDING_DIRECTORY_BYTES, RecordingStorageSettings, RecordingStorageSettingsError,

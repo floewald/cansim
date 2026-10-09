@@ -61,8 +61,13 @@ The user selected an app-managed default recording folder with an override in
 Settings. The [storage setting checkpoint](recording-storage-settings.md) now
 implements persistent native preferences, validation and explicit reset; capture
 controls are not connected yet. Base: `f2a0b10`, same integration branch.
-Next boundary: application-owned finite recording workspace, virtual/fake
-acceptance, then UI controls/offline analysis using the setting at start.
+The [finite recording workspace](finite-recording-workspace.md) now owns attempt
+handles, bound destinations, health and Stop/finalize/reopen independently of a
+window. Fake gateway events exercise real files; no source was opened. It retains
+failures and refuses unfinished replacement/automatic eviction. Base: `07d08b3`,
+same integration branch. Native commands/worker ownership and fake-source UI
+controls are next, consuming the preference at Start. Persistent catalog/import
+and long-running capture remain separate.
 Physical latest-message continuity,
 retention and clocks require a separate plan. The
 [toolbar/ribbon design](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
@@ -76,9 +81,10 @@ queued as **R2/M2/H2d: finite controls, health and recorded analysis**, then
 layers, not a finished native recording workspace. Select a new bounded R2
 UI plan before implementation; do not restart those completed lower layers.
 
-Next safe inspection: `git status --short --branch`, then storage-settings and
-finite-controls plans. Focused preference command:
-`npm --prefix apps/cansim-desktop run test:settings`.
+Next safe inspection: `git status --short --branch`, then the finite-workspace
+and storage-settings plans. Focused workspace command:
+`cargo test -p cansim-application --test finite_recording_workspace_contract`.
+Prepare a bounded native ownership/controls plan; do not repeat lower-layer work.
 
 ## Still open / not implied
 

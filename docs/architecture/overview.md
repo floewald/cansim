@@ -135,6 +135,19 @@ Existing CLI destinations and fixed development inspection remain independent.
 Native capture controls do not consume this setting yet. See the
 [storage setting checkpoint](../plans/recording-storage-settings.md).
 
+The application now owns a bounded
+[finite recording workspace](../plans/finite-recording-workspace.md). Start
+binds validated storage settings and an explicit physical-history source to a
+process-local attempt handle. Record/Stop/finalize/status/reopen use that handle,
+not paths supplied by a window. One Capturing or Stopped attempt can be open;
+eight retained receipts are allowed, with explicit terminal-metadata forget and
+no file deletion or automatic eviction. Application health governs ownership,
+including failures that leave the lower coordinator Capturing. Creation errors
+return the attempted recovery path without accepting a handle or promising a
+readable artifact. Reopen is immutable prefix/finalized analysis; dropping the
+workspace does not finalize. Handles/catalogs are not persistent, storage stays
+finite and low-rate, and native recording controls are still the next boundary.
+
 A [five-second ESP run](../../hil/fixtures/passive-stream-2026-10-03.md) proved
 finite receive/store/reopen with 54 CAN frames and preserved startup faults;
 it does not establish source completeness or high-rate performance.

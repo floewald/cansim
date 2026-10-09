@@ -55,7 +55,12 @@ now implemented, as is row 3's completed virtual desktop projection. The
 adds explicit Stop and typed health without UI/hardware changes. The user chose
 an app-managed recording directory with a persistent Settings override; the
 [storage checkpoint](plans/recording-storage-settings.md) implements that
-preference, not capture. Next wire application-owned finite workspace/controls;
+preference, not capture. The
+[finite workspace checkpoint](plans/finite-recording-workspace.md) now implements
+application-owned handles/destinations, Stop/finalize/health/reopen and bounded
+retention through fake-event/real-file tests. Next wire native worker ownership
+and controls to those operations; persistent catalog and long-running capture
+are not included. No live source is opened by this workspace;
 physical/latest freshness is a separate contract. The current
 equal-weight buttons remain provisional; agree on grouping, action versus mode
 styling and accessible state feedback before redesigning them.
