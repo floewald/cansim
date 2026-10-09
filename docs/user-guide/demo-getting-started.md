@@ -94,6 +94,14 @@ touch dragging are not chart navigation. Layered/value-axis controls remain
 follow-up work. These gestures have browser-preview evidence; native Tauri and
 physical trackpad delivery still need a walkthrough.
 
+With more signals, the chart preserves readable lane heights instead of
+squeezing them into the window. The plot and legend have bounded scroll areas;
+narrow panes also scroll horizontally. Use scrollbars, or focus **Scrollable
+signal lanes** / **Signal legend** and use PageUp/PageDown. Focus the SVG plot
+itself for time-pan shortcuts. Wheel over a plotted lane still zooms time.
+The shared time axis is below the final lane; scroll down to see it. This is
+layout scrolling, not signal/sample virtualization or a high-rate guarantee.
+
 ### Preview the same UI in a browser
 
 From the repository root:

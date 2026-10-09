@@ -26,7 +26,7 @@ planning work opens no ports, flashes no boards and grants no transmission.
 | Order / anchor | Outcome | Acceptance / boundary |
 | --- | --- | --- |
 | 1 — W3a | Migrate existing H1/H2 receive views to the shared engineering chart. | Fake receive updates move markers/values; unchanged samples remain visible; explicit loss, scope changes and time resets break connectors; selection links retained raw facts. Empty data is not zero. Preserve physical source labels and authority controls. No new TX, recorder or ARXML claim; native ESP rendering still needs W3b/H2c. |
-| 2 — W3a | Implement accepted chart interaction controls; optional overlay is a separate checkpoint. | [Follow window](plans/chart-follow-window.md) supports sample-driven following, pause/resume and fit-history. [Time navigation](plans/chart-time-navigation.md) adds bounded button/keyboard pan/zoom, reset and help. [Pointer navigation](plans/chart-pointer-navigation.md) adds background drag, anchored wheel and click-versus-drag guards; transforms preserve source values/raw links and do not change capture/freshness. Native gesture/load acceptance, layered value axes and minimum stacked heights/scrolling remain later. See the [accepted direction](plans/browser-engineering-chart.md#accepted-follow-up-direction). Docking is separate. |
+| 2 — W3a | Implement accepted chart interaction controls; optional overlay is a separate checkpoint. | [Follow window](plans/chart-follow-window.md) supports sample-driven following, pause/resume and fit-history. [Time navigation](plans/chart-time-navigation.md) adds bounded button/keyboard pan/zoom, reset and help. [Pointer navigation](plans/chart-pointer-navigation.md) adds background drag, anchored wheel and click-versus-drag guards; [stacked readability](plans/chart-stacked-readability.md) preserves minimum lane height with bounded plot/legend scrolling. Transforms preserve source values/raw links and do not change capture/freshness. Native gesture/load acceptance and layered value axes remain later. See the [accepted direction](plans/browser-engineering-chart.md#accepted-follow-up-direction). Docking is separate. |
 | 3 — W3 | Plan and implement a bounded latest-message monitor alongside ordered trace/graphics. | Latest payload, observed count and clock-labelled receive age per scoped CAN identity. Define retention and count/freshness invalidation before coding. No inferred ECU identity, whole-history count or automatic hardware action. Virtual/fake traffic first. |
 
 Select one row at a time. Row 1 was the first checkpoint; D3/T4 workload measurements
@@ -45,10 +45,12 @@ After separately approved main integration, the return point is
 R2/M2/H2d recording controls/health and analysis, then R2L long-running capture;
 this does not mark the remaining chart/latest-monitor work complete.
 
-Immediately after the mouse/trackpad slice, pause for the user-requested
-[chart toolbar/ribbon design discussion](plans/chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation).
-The current equal-weight buttons are provisional; agree on grouping, action
-versus mode styling and accessible state feedback before redesigning them.
+The user deferred the
+[chart toolbar/ribbon design discussion](plans/chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
+to continue independent software work. Minimum stacked heights/scrolling are
+now implemented; row 3 is the next small planning candidate. The current
+equal-weight buttons remain provisional; agree on grouping, action versus mode
+styling and accessible state feedback before redesigning them.
 
 ### Decision-gated work already in the backlog
 

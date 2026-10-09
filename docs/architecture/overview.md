@@ -288,6 +288,11 @@ silence does not advance the sample-time axis or establish freshness. See the
 to the separately planned long-running recording milestone (M2a/R2L); the
 existing physical capture remains finite.
 
+Stacked charts keep fixed lane geometry inside bounded, keyboard-accessible
+plot/legend scroll surfaces, with a minimum SVG width for narrow panes. Layout
+scrolling does not discard samples or virtualize rendering; representative-load
+performance remains open. See the [readability checkpoint](../plans/chart-stacked-readability.md).
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

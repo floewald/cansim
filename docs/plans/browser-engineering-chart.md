@@ -88,7 +88,9 @@ zooms only that signal; double-click fits that axis. Provide visible Fit time,
 Fit values, Reset view and interaction help. Resolve click/drag thresholds,
 trackpad gestures and keyboard equivalents in the implementation slice.
 
-These are accepted follow-up requirements, not implemented interactions. Keep
-live receive integration, overlay/navigation, docking and representative-load
-work separately verifiable. Debugger/call-stack/breakpoint integration remains
+Follow windows, time navigation, pointer gestures and
+[minimum-height scrolling](chart-stacked-readability.md) now have separate
+software checkpoints. Value-axis controls and overlay remain accepted direction,
+not implemented interactions. Keep live receive integration, docking and
+representative-load work separately verifiable. Debugger/call-stack/breakpoint integration remains
 later than the CAN workbench and initial LIN slice (backlog L10).

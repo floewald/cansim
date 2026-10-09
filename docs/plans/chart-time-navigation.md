@@ -43,9 +43,14 @@ access, new backend call or high-rate performance claim in this checkpoint.
 Next focused command: `npm --prefix apps/cansim-desktop run test:chart-viewport`.
 Do not repeat the completed sample-time following implementation. The separate
 [mouse/trackpad checkpoint](chart-pointer-navigation.md) is now implemented;
-optional layered value axes remain open. Next is the design discussion below.
+optional layered value axes remain open. The design discussion below is deferred
+by the user while independent software work continues.
 
 ## Requested design checkpoint after mouse/trackpad navigation
+
+Update 2026-10-09: the user deferred this discussion to continue independent
+software items. [Stacked readability](chart-stacked-readability.md) followed;
+the controls below remain undecided, not an automatic implementation task.
 
 Before adding more chart controls, discuss and rework their presentation. The
 current equal-weight boxed buttons are functional placeholders, not an accepted

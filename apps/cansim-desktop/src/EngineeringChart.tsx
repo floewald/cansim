@@ -58,10 +58,11 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
         <p>Focus the plot to navigate. Arrow keys: earlier/later by a quarter-window. +/−: midpoint time zoom. Home: fit loaded history.
           Manual navigation pauses following; Resume following catches up. Reset time restores this chart’s initial view.
           Drag a lane background to pan time; wheel inside a lane zooms around the pointer. Modified gestures and touch remain with the browser.
+          For more lanes, use the scrollbars or focus the scroll area and press PageUp/PageDown. The time axis is below the last lane.
           Marker click or Enter/Space selects its raw frame. Value-axis editing is not enabled yet.</p>
       </details>
       <p className="signal-source">Pausing the view does not stop reception or recording. No new sample means no automatic time advance.</p>
-      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <svg ref={setPlot} viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
+      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <div className="chart-scroll" role="region" aria-label="Scrollable signal lanes" tabIndex={0} aria-describedby={`${clipId}-help`}><svg ref={setPlot} viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
         tabIndex={0} role="group" aria-describedby={`${clipId}-help`} aria-keyshortcuts="ArrowLeft ArrowRight + - Home"
         onKeyDown={event => {
           // Marker keys belong to the selected evidence, not viewport motion;
@@ -90,8 +91,8 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
         })}
         {ticks.map(tick => <text key={tick} className="chart-axis" x={x(tick)} y={shown.length * 138 + 4} textAnchor="middle">{Number(tick.toFixed(3))}</text>)}
         <text className="chart-label" x={width / 2} y={shown.length * 138 + 26} textAnchor="middle">{timeLabel}</text>
-      </svg>}
+      </svg></div>}
     </div>
-    <aside className="chart-legend" aria-label="Signal legend"><h3>Signals</h3><p>{legendLabel}</p>{series.map(signal => <label key={signal.id} className="chart-legend-row"><input type="checkbox" checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/><span className="chart-swatch" style={{ background: signal.colour }}/><span>{signal.label}<small>{signal.samples.at(-1)?.value ?? "—"} {signal.unit}</small></span></label>)}<p>Click a marker or trace row to inspect its raw frame.</p></aside>
+    <aside className="chart-legend" aria-label="Signal legend" tabIndex={0}><h3>Signals</h3><p>{legendLabel}</p>{series.map(signal => <label key={signal.id} className="chart-legend-row"><input type="checkbox" checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/><span className="chart-swatch" style={{ background: signal.colour }}/><span>{signal.label}<small>{signal.samples.at(-1)?.value ?? "—"} {signal.unit}</small></span></label>)}<p>Click a marker or trace row to inspect its raw frame.</p></aside>
   </div>;
 }

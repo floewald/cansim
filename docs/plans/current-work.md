@@ -33,10 +33,18 @@ historical browser smoke also checked real wheel/drag, marker selection and
 React unmount/remount. Native Tauri/physical trackpad and load acceptance remain
 unproven. No hardware was opened or changed.
 
-**Next: stop for discussion**, not another implementation slice. Discuss the
-[chart-local toolbar/ribbon redesign](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
-with the user before adding more controls. Optional layered value axes remain
-separate. Recording stays
+The user **deferred the toolbar/ribbon discussion** to continue independent
+software work. The [stacked readability checkpoint](chart-stacked-readability.md)
+now preserves minimum lane height with bounded, keyboard-accessible plot/legend
+scrolling. Twelve-series component tests, browser geometry/selection/scrolling,
+focused regressions/build and a bounded review passed. No native/HIL/load claim.
+
+Next software candidate: write the small semantic plan for **W3 latest-message
+monitor** (software queue row 3) before implementing it: bounded identity/counts,
+retention and clock-labelled age, without inferred ECU identity or live freshness
+from historical pages. The
+[toolbar/ribbon design](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
+and optional layered value axes remain separate. Recording stays
 queued as **R2/M2/H2d: finite controls, health and recorded analysis**, then
 **R2L/M2a: long-running recording**. Start from the
 [backlog triage](../backlog.md#next-slice-triage--2026-10-09) and
@@ -48,7 +56,7 @@ plan before implementation; do not restart those completed lower layers.
 
 Next safe inspection: `git status --short --branch`, then the chart plan and
 linked triage. Focused chart command:
-`npm --prefix apps/cansim-desktop run test:chart-gestures`.
+`npm --prefix apps/cansim-desktop run test:chart`.
 
 ## Still open / not implied
 

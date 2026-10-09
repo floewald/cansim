@@ -66,6 +66,7 @@ representative-load acceptance remain separate.
   source completeness or indefinite-recording acceptance is claimed.
 
 Next focused check: `npm --prefix apps/cansim-desktop run test:chart-gestures`.
-After this slice, stop for the
-[toolbar/ribbon design discussion](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation),
-not more controls or an automatic visual redesign.
+The user subsequently deferred the
+[toolbar/ribbon design discussion](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation).
+[Stacked readability](chart-stacked-readability.md) followed without changing
+the buttons; this deferral does not authorize an automatic visual redesign.
