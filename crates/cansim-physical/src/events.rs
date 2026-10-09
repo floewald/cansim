@@ -776,10 +776,37 @@ pub struct GatewayProtocolFault {
 /// A packet fault observed by the host adapter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostProtocolFaultKind {
-    /// A corrupt packet was rejected by the host. Metadata records whether a
-    /// last-known gateway scope was available without inventing gateway time
-    /// or sequence evidence.
+    /// Legacy coarse rejection. Older recordings used this for both damaged
+    /// envelopes and valid packets rejected by session guards. Its cause is
+    /// unknown; do not retroactively interpret it as a CRC or CAN wire error.
     CorruptPacket,
+    /// COBS framing or delimiter validation failed at the serial boundary.
+    PacketFramingInvalid,
+    /// The serial envelope's CRC-32C did not match (not a CAN controller CRC).
+    PacketCrcMismatch,
+    /// A serial packet exceeded the bounded encoder/decoder size.
+    PacketTooLarge,
+    /// A serial packet was too short or its declared length did not match.
+    PacketLengthInvalid,
+    /// Unsupported serial version, packet type or reserved envelope flags.
+    UnsupportedPacketEnvelope,
+    /// A payload-valid observation arrived before a correlated capability.
+    /// It cannot establish scope, advance sequence or become a CAN fact.
+    EventBeforeCapabilities,
+    /// A packet type has no meaning in this receive-side session.
+    UnexpectedPacketType,
+    /// Capability report arrived with no outstanding capability request.
+    UnexpectedCapabilities,
+    /// Capability reply did not match the outstanding request ID.
+    CapabilityRequestMismatch,
+    /// Capability payload failed its strict grammar or semantic validation.
+    InvalidCapabilityPayload,
+    /// Gateway observation payload failed its strict grammar/identity checks.
+    InvalidEventPayload,
+    /// Payload-valid packet did not match the established boot/config scope.
+    ScopeMismatch,
+    /// Payload-valid packet duplicated or went behind the accepted horizon.
+    NonAdvancingSequence,
 }
 
 /// Typed host-originated protocol fault evidence.

@@ -687,7 +687,7 @@ fn encode_event(out: &mut Vec<u8>, event: &PhysicalGatewayEvent) {
         PhysicalGatewayEvent::HostProtocolFault(value) => {
             out.push(9);
             encode_host_metadata(out, value.metadata());
-            out.push(1);
+            out.push(host_fault_code(value.kind()));
         }
         PhysicalGatewayEvent::HostTxTerminalResultUnknown(value) => {
             out.push(10);
@@ -763,10 +763,7 @@ fn decode_event(bytes: &[u8]) -> Result<PhysicalGatewayEvent, PhysicalRecordingR
         ),
         9 => PhysicalGatewayEvent::HostProtocolFault(HostProtocolFault::new(
             decode_host_metadata(&mut read)?,
-            match read.u8()? {
-                1 => HostProtocolFaultKind::CorruptPacket,
-                _ => return Err(PhysicalRecordingReadError::InvalidChunk),
-            },
+            decode_host_fault(read.u8()?)?,
         )),
         10 => PhysicalGatewayEvent::HostTxTerminalResultUnknown(HostTxTerminalResultUnknown::new(
             decode_host_metadata(&mut read)?,
@@ -1043,6 +1040,47 @@ fn decode_health(value: u8) -> Result<GatewayHealthState, PhysicalRecordingReadE
         _ => Err(PhysicalRecordingReadError::InvalidChunk),
     }
 }
+// Private v1 reason tags are additive. Preserve historical tag 1 as opaque;
+// older readers reject new tags rather than silently rewriting their meaning.
+fn host_fault_code(value: HostProtocolFaultKind) -> u8 {
+    match value {
+        HostProtocolFaultKind::CorruptPacket => 1,
+        HostProtocolFaultKind::PacketFramingInvalid => 2,
+        HostProtocolFaultKind::PacketCrcMismatch => 3,
+        HostProtocolFaultKind::PacketTooLarge => 4,
+        HostProtocolFaultKind::PacketLengthInvalid => 5,
+        HostProtocolFaultKind::UnsupportedPacketEnvelope => 6,
+        HostProtocolFaultKind::EventBeforeCapabilities => 7,
+        HostProtocolFaultKind::UnexpectedPacketType => 8,
+        HostProtocolFaultKind::UnexpectedCapabilities => 9,
+        HostProtocolFaultKind::CapabilityRequestMismatch => 10,
+        HostProtocolFaultKind::InvalidCapabilityPayload => 11,
+        HostProtocolFaultKind::InvalidEventPayload => 12,
+        HostProtocolFaultKind::ScopeMismatch => 13,
+        HostProtocolFaultKind::NonAdvancingSequence => 14,
+    }
+}
+
+fn decode_host_fault(value: u8) -> Result<HostProtocolFaultKind, PhysicalRecordingReadError> {
+    Ok(match value {
+        1 => HostProtocolFaultKind::CorruptPacket,
+        2 => HostProtocolFaultKind::PacketFramingInvalid,
+        3 => HostProtocolFaultKind::PacketCrcMismatch,
+        4 => HostProtocolFaultKind::PacketTooLarge,
+        5 => HostProtocolFaultKind::PacketLengthInvalid,
+        6 => HostProtocolFaultKind::UnsupportedPacketEnvelope,
+        7 => HostProtocolFaultKind::EventBeforeCapabilities,
+        8 => HostProtocolFaultKind::UnexpectedPacketType,
+        9 => HostProtocolFaultKind::UnexpectedCapabilities,
+        10 => HostProtocolFaultKind::CapabilityRequestMismatch,
+        11 => HostProtocolFaultKind::InvalidCapabilityPayload,
+        12 => HostProtocolFaultKind::InvalidEventPayload,
+        13 => HostProtocolFaultKind::ScopeMismatch,
+        14 => HostProtocolFaultKind::NonAdvancingSequence,
+        _ => return Err(PhysicalRecordingReadError::InvalidChunk),
+    })
+}
+
 fn host_loss_code(value: HostDataLossReason) -> u8 {
     match value {
         HostDataLossReason::HostBackpressure => 0,
@@ -1322,6 +1360,89 @@ mod tests {
                 .last_known_scope()
                 .is_none()
         );
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    fn host_fault_reasons() -> Vec<PhysicalGatewayEvent> {
+        use HostProtocolFaultKind::*;
+        [
+            CorruptPacket,
+            PacketFramingInvalid,
+            PacketCrcMismatch,
+            PacketTooLarge,
+            PacketLengthInvalid,
+            UnsupportedPacketEnvelope,
+            EventBeforeCapabilities,
+            UnexpectedPacketType,
+            UnexpectedCapabilities,
+            CapabilityRequestMismatch,
+            InvalidCapabilityPayload,
+            InvalidEventPayload,
+            ScopeMismatch,
+            NonAdvancingSequence,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, kind)| {
+            PhysicalGatewayEvent::HostProtocolFault(HostProtocolFault::new(
+                HostEventMetadata::new(None, HostReceiptTimeUs::new(index as u64)),
+                kind,
+            ))
+        })
+        .collect()
+    }
+
+    #[test]
+    fn host_fault_reasons_round_trip_snapshot_without_reclassifying_legacy_tag() {
+        let snapshot = snapshot(host_fault_reasons(), false);
+        let directory = temp("fault-reasons");
+        save_physical_snapshot(&directory, RecordingId::new(42), &snapshot).unwrap();
+        let reader = PhysicalRecordingReader::open(&directory).unwrap();
+        assert_eq!(reader.snapshot(), &snapshot);
+        // Tag 1 remains the old opaque cause, not one of the new explanations.
+        let mut encoded = Vec::new();
+        encode_event(&mut encoded, snapshot.facts()[0].event());
+        assert_eq!(encoded.last(), Some(&1));
+        *encoded.last_mut().unwrap() = 255;
+        assert!(matches!(
+            decode_event(&encoded),
+            Err(PhysicalRecordingReadError::InvalidChunk)
+        ));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn host_fault_reasons_round_trip_incremental_stream_with_stable_tags() {
+        use cansim_physical::recording::{
+            PhysicalRecordingContext, PhysicalRecordingSink, PhysicalRecordingSinkResult,
+        };
+        let snapshot = snapshot(host_fault_reasons(), false);
+        let directory = temp("stream-fault-reasons");
+        let context = PhysicalRecordingContext {
+            recording_id: RecordingId::new(43),
+            source: snapshot.source(),
+        };
+        let mut writer = PhysicalStreamWriter::create(&directory, context).unwrap();
+        for (index, fact) in snapshot.facts().iter().enumerate() {
+            let mut encoded = Vec::new();
+            encode_event(&mut encoded, fact.event());
+            assert_eq!(encoded.last(), Some(&(index as u8 + 1)));
+            assert!(matches!(
+                writer.append(context, fact),
+                PhysicalRecordingSinkResult::Accepted
+            ));
+        }
+        assert!(matches!(
+            writer.finish(context, snapshot.facts().len() as u64),
+            PhysicalRecordingSinkResult::Accepted
+        ));
+        let reader = PhysicalStreamRecordingReader::open(&directory).unwrap();
+        assert_eq!(reader.context(), context);
+        assert_eq!(reader.facts(), snapshot.facts());
+        assert!(matches!(
+            reader.disposition(),
+            PhysicalRecordingDisposition::Finalized { fact_count: 14, .. }
+        ));
         fs::remove_dir_all(directory).unwrap();
     }
 

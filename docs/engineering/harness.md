@@ -90,6 +90,10 @@ lessons-learned record for both success and failure.
 
 ## Test pyramid
 
+For unexpected behavior, use the [diagnostic analysis workflow](diagnostic-analysis.md):
+preserve evidence, distinguish fault layers, test a falsifiable hypothesis, and
+repair only the demonstrated defect. Record unknown causes as unknown.
+
 1. Many deterministic domain tests for frame semantics, filters, DBC decoding,
    scheduler behavior, recording, replay, and virtual ECUs.
 2. Integration and contract tests across virtual transport, serial framing, and

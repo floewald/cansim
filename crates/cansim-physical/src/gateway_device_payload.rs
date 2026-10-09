@@ -9,13 +9,14 @@ use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier};
 
 use crate::{
     CanControllerState, DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId,
-    GatewayHealthState, GatewayPacket, GatewayPacketCodec, GatewayPacketStreamDecoder,
-    GatewayPacketType, GatewayProtocolVersion, GatewayRequestId, GatewayStreamSequence,
-    HostDataLoss, HostDataLossReason, HostEventMetadata, HostProtocolFault, HostProtocolFaultKind,
-    HostReceiptTimeUs, PhysicalAdapterCapabilities, PhysicalCanFrameObserved, PhysicalChannelId,
-    PhysicalConfigEpoch, PhysicalControllerStateChanged, PhysicalDataLoss,
-    PhysicalDataLossQuantity, PhysicalDataLossReason, PhysicalEventMetadata, PhysicalEventScope,
-    PhysicalGatewayEvent, PhysicalGatewayHealth, PhysicalTimeUs,
+    GatewayHealthState, GatewayPacket, GatewayPacketCodec, GatewayPacketDecodeError,
+    GatewayPacketStreamDecoder, GatewayPacketType, GatewayProtocolVersion, GatewayRequestId,
+    GatewayStreamSequence, HostDataLoss, HostDataLossReason, HostEventMetadata, HostProtocolFault,
+    HostProtocolFaultKind, HostReceiptTimeUs, PhysicalAdapterCapabilities,
+    PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch,
+    PhysicalControllerStateChanged, PhysicalDataLoss, PhysicalDataLossQuantity,
+    PhysicalDataLossReason, PhysicalEventMetadata, PhysicalEventScope, PhysicalGatewayEvent,
+    PhysicalGatewayHealth, PhysicalTimeUs,
 };
 
 pub(crate) const METADATA_BYTES: usize = 33;
@@ -98,7 +99,9 @@ impl GatewayReceiveSession {
             GatewayPacketType::GatewayEvent => self.accept_gateway_event(packet, received_at),
             GatewayPacketType::CapabilityRequest
             | GatewayPacketType::TxRequest
-            | GatewayPacketType::TxResult => vec![self.host_protocol_fault(received_at)],
+            | GatewayPacketType::TxResult => vec![
+                self.host_protocol_fault(received_at, HostProtocolFaultKind::UnexpectedPacketType),
+            ],
         }
     }
 
@@ -117,8 +120,8 @@ impl GatewayReceiveSession {
         metadata: PhysicalEventMetadata,
         received_at: HostReceiptTimeUs,
     ) -> Vec<PhysicalGatewayEvent> {
-        if self.last_scope != Some(metadata.scope()) || !self.sequence_advances(metadata) {
-            return vec![self.host_protocol_fault(received_at)];
+        if let Some(reason) = self.metadata_rejection(metadata) {
+            return vec![self.host_protocol_fault(received_at, reason)];
         }
         self.sequence_loss_before(metadata, received_at)
     }
@@ -129,24 +132,43 @@ impl GatewayReceiveSession {
         received_at: HostReceiptTimeUs,
     ) -> Vec<PhysicalGatewayEvent> {
         let Some(expected_request_id) = self.outstanding_capability_request else {
-            return vec![self.host_protocol_fault(received_at)];
+            return vec![
+                self.host_protocol_fault(
+                    received_at,
+                    HostProtocolFaultKind::UnexpectedCapabilities,
+                ),
+            ];
         };
-        let Ok(capabilities) = decode_capability_report(
+        let capabilities = match decode_capability_report(
             packet,
             expected_request_id,
             self.adapter,
             self.channel,
             received_at,
-        ) else {
-            return vec![self.host_protocol_fault(received_at)];
+        ) {
+            Ok(capabilities) => capabilities,
+            Err(error) => {
+                let reason = if matches!(error, GatewayDevicePayloadError::RequestIdMismatch) {
+                    HostProtocolFaultKind::CapabilityRequestMismatch
+                } else {
+                    HostProtocolFaultKind::InvalidCapabilityPayload
+                };
+                return vec![self.host_protocol_fault(received_at, reason)];
+            }
         };
         let metadata = capabilities.metadata();
         if self
             .last_scope
             .is_some_and(|scope| scope != metadata.scope())
-            || !self.sequence_advances(metadata)
         {
-            return vec![self.host_protocol_fault(received_at)];
+            return vec![
+                self.host_protocol_fault(received_at, HostProtocolFaultKind::ScopeMismatch),
+            ];
+        }
+        if !self.sequence_advances(metadata) {
+            return vec![
+                self.host_protocol_fault(received_at, HostProtocolFaultKind::NonAdvancingSequence),
+            ];
         }
 
         let mut output = self.sequence_loss_before(metadata, received_at);
@@ -163,18 +185,36 @@ impl GatewayReceiveSession {
     ) -> Vec<PhysicalGatewayEvent> {
         let Ok(event) = decode_gateway_event(packet, self.adapter, self.channel, received_at)
         else {
-            return vec![self.host_protocol_fault(received_at)];
+            return vec![
+                self.host_protocol_fault(received_at, HostProtocolFaultKind::InvalidEventPayload),
+            ];
         };
         let Some(metadata) = event.gateway_metadata() else {
-            return vec![self.host_protocol_fault(received_at)];
+            return vec![
+                self.host_protocol_fault(received_at, HostProtocolFaultKind::InvalidEventPayload),
+            ];
         };
-        if self.last_scope != Some(metadata.scope()) || !self.sequence_advances(metadata) {
-            return vec![self.host_protocol_fault(received_at)];
+        if let Some(reason) = self.metadata_rejection(metadata) {
+            return vec![self.host_protocol_fault(received_at, reason)];
         }
 
         let mut output = self.sequence_loss_before(metadata, received_at);
         output.push(event);
         output
+    }
+
+    // Only payload-valid packets reach these guards. Missing capability is an
+    // ordering rejection, not damaged bytes; none of the guards mutate scope
+    // or the shared H1/H2 sequence horizon.
+    fn metadata_rejection(&self, metadata: PhysicalEventMetadata) -> Option<HostProtocolFaultKind> {
+        match self.last_scope {
+            None => Some(HostProtocolFaultKind::EventBeforeCapabilities),
+            Some(scope) if scope != metadata.scope() => Some(HostProtocolFaultKind::ScopeMismatch),
+            Some(_) if !self.sequence_advances(metadata) => {
+                Some(HostProtocolFaultKind::NonAdvancingSequence)
+            }
+            Some(_) => None,
+        }
     }
 
     fn sequence_advances(&self, metadata: PhysicalEventMetadata) -> bool {
@@ -208,10 +248,14 @@ impl GatewayReceiveSession {
         output
     }
 
-    fn host_protocol_fault(&self, observed_at: HostReceiptTimeUs) -> PhysicalGatewayEvent {
+    fn host_protocol_fault(
+        &self,
+        observed_at: HostReceiptTimeUs,
+        kind: HostProtocolFaultKind,
+    ) -> PhysicalGatewayEvent {
         PhysicalGatewayEvent::HostProtocolFault(HostProtocolFault::new(
             HostEventMetadata::new(self.last_scope, observed_at),
-            HostProtocolFaultKind::CorruptPacket,
+            kind,
         ))
     }
 }
@@ -258,7 +302,10 @@ impl GatewayReceiveByteStream {
         for item in self.decoder.push(bytes) {
             match item {
                 Ok(packet) => output.extend(self.session.ingest(&packet, received_at)),
-                Err(_) => output.push(self.session.host_protocol_fault(received_at)),
+                Err(error) => output.push(
+                    self.session
+                        .host_protocol_fault(received_at, packet_decode_fault(error)),
+                ),
             }
         }
         output
@@ -268,6 +315,28 @@ impl GatewayReceiveByteStream {
     pub fn reset(&mut self) {
         self.decoder.reset();
         self.session.reset();
+    }
+}
+
+fn packet_decode_fault(error: GatewayPacketDecodeError) -> HostProtocolFaultKind {
+    match error {
+        GatewayPacketDecodeError::EmptyPacket
+        | GatewayPacketDecodeError::MissingDelimiter
+        | GatewayPacketDecodeError::CobsMalformed => HostProtocolFaultKind::PacketFramingInvalid,
+        GatewayPacketDecodeError::CrcMismatch { .. } => HostProtocolFaultKind::PacketCrcMismatch,
+        GatewayPacketDecodeError::DecodedPacketTooLarge { .. }
+        | GatewayPacketDecodeError::EncodedPacketTooLarge { .. } => {
+            HostProtocolFaultKind::PacketTooLarge
+        }
+        GatewayPacketDecodeError::PacketTooShort { .. }
+        | GatewayPacketDecodeError::LengthMismatch { .. } => {
+            HostProtocolFaultKind::PacketLengthInvalid
+        }
+        GatewayPacketDecodeError::UnsupportedVersion { .. }
+        | GatewayPacketDecodeError::UnknownPacketType { .. }
+        | GatewayPacketDecodeError::UnsupportedFlags { .. } => {
+            HostProtocolFaultKind::UnsupportedPacketEnvelope
+        }
     }
 }
 
@@ -816,6 +885,208 @@ mod tests {
                 .as_slice(),
             [PhysicalGatewayEvent::CanFrameObserved(_)]
         ));
+    }
+
+    #[test]
+    fn startup_valid_event_is_distinct_from_bad_envelope_and_cannot_poison_horizon() {
+        let mut stream =
+            GatewayReceiveByteStream::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let request = GatewayRequestId::new(9);
+        stream.begin_capabilities(request).unwrap();
+
+        // A still-active gateway may send traffic before the reopened host has
+        // a correlated scope. This is valid framing, not corrupted serial data.
+        let early = GatewayPacketCodec::encode(&observed_packet(900, 0x101, &[1]));
+        assert!(GatewayPacketCodec::decode_framed(&early).is_ok());
+        let rejected = stream.receive_bytes(HostReceiptTimeUs::new(100), &early);
+        let [PhysicalGatewayEvent::HostProtocolFault(fault)] = rejected.as_slice() else {
+            panic!("startup traffic must remain unaccepted");
+        };
+        assert_eq!(fault.kind(), HostProtocolFaultKind::EventBeforeCapabilities);
+        assert!(fault.metadata().last_known_scope().is_none());
+        assert_eq!(
+            fault.metadata().host_observed_at(),
+            HostReceiptTimeUs::new(100)
+        );
+
+        let damaged = stream.receive_bytes(HostReceiptTimeUs::new(101), &[2, 0xff, 0]);
+        let [PhysicalGatewayEvent::HostProtocolFault(fault)] = damaged.as_slice() else {
+            panic!("malformed input must remain visible");
+        };
+        assert_eq!(fault.kind(), HostProtocolFaultKind::PacketLengthInvalid);
+        assert!(fault.metadata().last_known_scope().is_none());
+
+        let capability = GatewayPacketCodec::encode(&capability_report_packet(request, 10));
+        let split = capability.len() / 2;
+        assert!(
+            stream
+                .receive_bytes(HostReceiptTimeUs::new(102), &capability[..split])
+                .is_empty()
+        );
+        let mut remainder = capability[split..].to_vec();
+        remainder.extend(GatewayPacketCodec::encode(&observed_packet(
+            11,
+            0x101,
+            &[2],
+        )));
+        let accepted = stream.receive_bytes(HostReceiptTimeUs::new(103), &remainder);
+        // The rejected sequence 900 must not block capability 10 / event 11,
+        // invent a sequence-gap loss, or fabricate gateway metadata on faults.
+        assert!(matches!(
+            accepted.as_slice(),
+            [
+                PhysicalGatewayEvent::Capabilities(_),
+                PhysicalGatewayEvent::CanFrameObserved(_)
+            ]
+        ));
+    }
+
+    #[test]
+    fn startup_semantic_near_misses_keep_reason_and_do_not_change_scope_or_horizon() {
+        let mut session = GatewayReceiveSession::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        let request = GatewayRequestId::new(9);
+        session.begin_capabilities(request).unwrap();
+        let malformed = GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::GatewayEvent,
+            0,
+            GatewayRequestId::new(0),
+            vec![],
+        )
+        .unwrap();
+        // Missing capability must not conceal a malformed observation payload.
+        assert_fault(
+            session.ingest(&malformed, HostReceiptTimeUs::new(1)),
+            HostProtocolFaultKind::InvalidEventPayload,
+            false,
+        );
+        assert_fault(
+            session.ingest(
+                &capability_report_packet(GatewayRequestId::new(8), 900),
+                HostReceiptTimeUs::new(2),
+            ),
+            HostProtocolFaultKind::CapabilityRequestMismatch,
+            false,
+        );
+        let malformed_capability = GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::Capabilities,
+            0,
+            request,
+            vec![],
+        )
+        .unwrap();
+        assert_fault(
+            session.ingest(&malformed_capability, HostReceiptTimeUs::new(3)),
+            HostProtocolFaultKind::InvalidCapabilityPayload,
+            false,
+        );
+        assert!(matches!(
+            session
+                .ingest(
+                    &capability_report_packet(request, 10),
+                    HostReceiptTimeUs::new(4)
+                )
+                .as_slice(),
+            [PhysicalGatewayEvent::Capabilities(_)]
+        ));
+        assert_fault(
+            session.ingest(
+                &capability_report_packet(request, 900),
+                HostReceiptTimeUs::new(5),
+            ),
+            HostProtocolFaultKind::UnexpectedCapabilities,
+            true,
+        );
+
+        let observed = observed_packet(900, 0x101, &[1]);
+        let mut wrong_scope = observed.payload().to_vec();
+        wrong_scope[..8].copy_from_slice(&99_u64.to_le_bytes());
+        let wrong_scope = GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            GatewayPacketType::GatewayEvent,
+            0,
+            GatewayRequestId::new(0),
+            wrong_scope,
+        )
+        .unwrap();
+        assert_fault(
+            session.ingest(&wrong_scope, HostReceiptTimeUs::new(6)),
+            HostProtocolFaultKind::ScopeMismatch,
+            true,
+        );
+        assert_fault(
+            session.ingest(&observed_packet(10, 0x101, &[1]), HostReceiptTimeUs::new(7)),
+            HostProtocolFaultKind::NonAdvancingSequence,
+            true,
+        );
+        let unexpected = capability_request(GatewayRequestId::new(1)).unwrap();
+        assert_fault(
+            session.ingest(&unexpected, HostReceiptTimeUs::new(8)),
+            HostProtocolFaultKind::UnexpectedPacketType,
+            true,
+        );
+        // All rejected high/duplicate packets leave the accepted horizon at 10.
+        assert!(matches!(
+            session
+                .ingest(&observed_packet(11, 0x101, &[2]), HostReceiptTimeUs::new(9))
+                .as_slice(),
+            [PhysicalGatewayEvent::CanFrameObserved(_)]
+        ));
+    }
+
+    #[test]
+    fn startup_envelope_failures_are_specific_and_recover_at_delimiter() {
+        let mut stream =
+            GatewayReceiveByteStream::new(AdapterId::new(7), PhysicalChannelId::new(0));
+        assert_fault(
+            stream.receive_bytes(HostReceiptTimeUs::new(1), &[3, 1, 0]),
+            HostProtocolFaultKind::PacketFramingInvalid,
+            false,
+        );
+        let packet = observed_packet(900, 0x101, &[1]);
+        let mut damaged_crc = GatewayPacketCodec::encode(&packet);
+        let last = damaged_crc.len() - 2;
+        damaged_crc[last] = if damaged_crc[last] == 1 { 2 } else { 1 };
+        assert!(matches!(
+            GatewayPacketCodec::decode_framed(&damaged_crc),
+            Err(GatewayPacketDecodeError::CrcMismatch { .. })
+        ));
+        assert_fault(
+            stream.receive_bytes(HostReceiptTimeUs::new(2), &damaged_crc),
+            HostProtocolFaultKind::PacketCrcMismatch,
+            false,
+        );
+        let mut oversize = vec![1; GatewayPacketCodec::MAX_ENCODED_PACKET_BYTES + 1];
+        oversize.push(0);
+        assert_fault(
+            stream.receive_bytes(HostReceiptTimeUs::new(3), &oversize),
+            HostProtocolFaultKind::PacketTooLarge,
+            false,
+        );
+        // A malformed packet never prevents the next delimiter-framed event
+        // from being decoded, but capability admission is still required.
+        assert_fault(
+            stream.receive_bytes(
+                HostReceiptTimeUs::new(4),
+                &GatewayPacketCodec::encode(&packet),
+            ),
+            HostProtocolFaultKind::EventBeforeCapabilities,
+            false,
+        );
+    }
+
+    fn assert_fault(
+        events: Vec<PhysicalGatewayEvent>,
+        expected: HostProtocolFaultKind,
+        scope_known: bool,
+    ) {
+        let [PhysicalGatewayEvent::HostProtocolFault(fault)] = events.as_slice() else {
+            panic!("expected only {expected:?}, got {events:?}");
+        };
+        assert_eq!(fault.kind(), expected);
+        assert_eq!(fault.metadata().last_known_scope().is_some(), scope_known);
+        assert!(events[0].gateway_metadata().is_none());
     }
 
     fn capability_report_packet(request: GatewayRequestId, sequence: u64) -> GatewayPacket {

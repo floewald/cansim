@@ -23,6 +23,7 @@ recording, or physical-bus claim.
 
 | Work | Default workflow | Minimum evidence | Important non-claim |
 | --- | --- | --- | --- |
+| Unexpected behavior or HIL incident | [Diagnostic analysis](diagnostic-analysis.md), then the relevant delivery lane | Preserved evidence, falsifiable hypothesis, deterministic reproducer and near miss | A synthetic scenario or a mitigation does not prove the historical root cause. |
 | Documentation or a small isolated UI improvement | Fast lane | 3–5 observable checks and the relevant local gate | Does not prove native desktop behavior beyond the checked path. |
 | Domain semantics, timing, transport, recording, decoding, simulation, or hardware transmission | Deep lane | Acceptance plan/evidence matrix, low-level test first, final gate, one targeted adversarial review | Does not prove representative load or another adapter/platform. |
 | Virtual fixture or simulation behavior | Deterministic virtual workflow | Fixed inputs/virtual time; stable events, order, values, and timestamps | Does not model wire arbitration, electrical faults, or real-time behavior unless explicitly implemented. |

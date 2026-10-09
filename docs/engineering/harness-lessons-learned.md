@@ -9,6 +9,24 @@ The harness can increasingly automate checks for known invariants. It cannot
 autonomously decide product scope, accept a safety model, or authorize physical
 bus transmission; those remain explicit human decisions.
 
+## 2026-10: A rejected packet is not necessarily corrupt data
+
+**Context.** A passive capture retained eight `CorruptPacket` concerns before
+capability. Code inspection showed the same label for decoder failures and
+payload-valid traffic rejected by startup/scope/sequence guards.
+
+**Correction.** A red-first encoded startup scenario demonstrates the ambiguity;
+host rejection reasons now distinguish the layers without admitting early
+traffic or advancing the accepted horizon. Snapshot and stream regressions
+also exposed the storage encoder's constant reason tag: diagnostics are useful
+only if their specificity survives recording/reopen. Historical coarse facts
+remain unchanged, because their rejected bytes were not captured.
+
+**Reusable rule.** Preserve the reason at the boundary that knows it. Test
+classification, state non-mutation and persistence together. A diagnostic
+repair is not proof that an old hardware incident had that cause; retain a
+small fault tree and a next discriminating experiment rather than inventing it.
+
 ## 2026-09: Physical command admission needs semantic validation
 
 **Context.** The initial `BenchLeaseV1` policy for the H1 motor bench checked

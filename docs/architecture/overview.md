@@ -116,6 +116,16 @@ invalidate that tail, as do unclean artifacts and exhausted retention. This
 never means live freshness. Stream CLI inspection consumes this application
 model rather than deriving diagnostic truth from UI strings or a displayed page.
 
+The receive-side gateway session now distinguishes valid events before
+capability, malformed payloads, request/scope/sequence rejection and serial
+framing/CRC/length/size/envelope failure. These host-originated reasons carry
+host receipt time and only the last known scope, never fabricated gateway
+metadata. Rejection still cannot establish scope or advance the accepted
+sequence. Snapshot/stream storage retains the reason; legacy `CorruptPacket`
+facts remain opaque. H2 envelope/control failures still use their existing
+error/latch path. See the [startup diagnostic checkpoint](../plans/gateway-startup-diagnostics.md)
+and [analysis workflow](../engineering/diagnostic-analysis.md).
+
 A pure Classic-CAN receive-intent model separately compares desired adapter,
 channel and nonzero nominal bitrate against observed capability evidence.
 Matches retain full scope/raw reference; missing evidence and mismatches have
