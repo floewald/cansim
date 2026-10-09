@@ -2,6 +2,9 @@
 
 mod browser_preview;
 mod device_inventory;
+mod latest_messages;
+
+use latest_messages::{DesktopLatestMessages, desktop_latest_messages};
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -73,6 +76,7 @@ struct DesktopMotorReport {
     duration_nanos: String,
     final_state: DesktopMotorState,
     trace_page: DesktopTracePage,
+    latest_messages: DesktopLatestMessages,
 }
 
 #[derive(Debug, Serialize)]
@@ -334,7 +338,10 @@ fn run_motor_preset(
     let trace_page = workspace
         .next_dbc_trace_page(started.session_id(), TRACE_PAGE_SIZE)
         .map_err(|error| error.to_string())?;
-    Ok(desktop_report_for(started, trace_page))
+    let latest = workspace
+        .latest_messages(started.session_id(), 128)
+        .map_err(|error| error.to_string())?;
+    Ok(desktop_report_for(started, trace_page, latest))
 }
 
 /// Loads the next bounded page for one specific virtual session.
@@ -780,6 +787,7 @@ fn recording_inspection_id_for_token(
 fn desktop_report_for(
     started: MotorDemoSessionStarted,
     page: MotorDbcTracePage,
+    latest: cansim_application::VirtualLatestMessageSnapshot,
 ) -> DesktopMotorReport {
     let summary = started.summary();
     DesktopMotorReport {
@@ -789,6 +797,7 @@ fn desktop_report_for(
         duration_nanos: summary.duration_nanos().to_string(),
         final_state: desktop_motor_state(summary),
         trace_page: desktop_trace_page(page),
+        latest_messages: desktop_latest_messages(latest),
     }
 }
 

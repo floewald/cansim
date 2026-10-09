@@ -45,9 +45,15 @@ exact observed count in one complete virtual journal, explicit excluded
 observations and virtual-time age per typed identity. Repeated queries do not
 accumulate counts. It is not a physical/live-freshness model or a UI view.
 
-Next software boundary: plan a thin virtual desktop DTO and latest-message
-table using that inward-owned model, alongside ordered trace/graphics; do not
-derive whole-journal counts from loaded trace pages. Physical continuity,
+The completed virtual desktop table now consumes that model alongside ordered
+trace/graphics. Counts remain independent of loaded pages; raw selection labels
+unloaded facts, and late old pages/failures cannot join a new session. Workspace,
+DTO/export, component/bridge tests and historical browser inspection support
+this checkpoint; native/HIL/load remain unproven. See the plan's desktop evidence.
+
+Next software boundary: write the bounded **R2/M2/H2d recording-controls** plan
+for finite start/stop, health and offline analysis, using the implemented lower
+layers rather than rebuilding them. Physical latest-message continuity,
 retention and clocks require a separate plan. The
 [toolbar/ribbon design](chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
 and optional layered value axes remain separate. Recording stays
@@ -61,8 +67,8 @@ layers, not a finished native recording workspace. Select a new bounded R2
 plan before implementation; do not restart those completed lower layers.
 
 Next safe inspection: `git status --short --branch`, then the latest-message
-plan and linked triage. Focused foundation command:
-`cargo test --offline -p cansim-application --test virtual_latest_message_contract`.
+plan and linked triage. Focused desktop command:
+`npm --prefix apps/cansim-desktop run test:latest`.
 
 ## Still open / not implied
 

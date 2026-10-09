@@ -25,7 +25,10 @@ fn bundle() -> Result<PreviewBundle, String> {
         let page = workspace
             .next_dbc_trace_page(started.session_id(), TRACE_PAGE_SIZE)
             .map_err(|error| error.to_string())?;
-        let mut report = desktop_report_for(started, page);
+        let latest = workspace
+            .latest_messages(started.session_id(), 128)
+            .map_err(|error| error.to_string())?;
+        let mut report = desktop_report_for(started, page, latest);
         while report.trace_page.has_more {
             let page = workspace
                 .next_dbc_trace_page(started.session_id(), TRACE_PAGE_SIZE)
@@ -40,7 +43,7 @@ fn bundle() -> Result<PreviewBundle, String> {
         reports.push(report);
     }
     Ok(PreviewBundle {
-        version: 1,
+        version: 2,
         reports,
     })
 }
@@ -60,6 +63,23 @@ pub fn export() -> Result<PathBuf, String> {
 mod tests {
     use super::*;
     #[test]
+    fn completed_snapshot_counts_are_independent_of_first_trace_page() {
+        let mut workspace = MotorDemoWorkspace::default();
+        let started = workspace.start(MotorDemoPreset::Forward).unwrap();
+        let page = workspace
+            .next_dbc_trace_page(started.session_id(), TRACE_PAGE_SIZE)
+            .unwrap();
+        let latest = workspace
+            .latest_messages(started.session_id(), 128)
+            .unwrap();
+        let value = serde_json::to_value(desktop_report_for(started, page, latest)).unwrap();
+        assert_eq!(value["tracePage"]["rows"].as_array().unwrap().len(), 4);
+        assert_eq!(value["tracePage"]["hasMore"], true);
+        assert_eq!(value["latestMessages"]["totalObservations"], "11");
+        assert_eq!(value["latestMessages"]["rows"][0]["observedCount"], "10");
+        assert_eq!(value["latestMessages"]["rows"][0]["latestSequence"], "43");
+    }
+    #[test]
     fn snapshot_decoded_message_name_matches_the_frontend_contract() {
         let value = serde_json::to_value(bundle().unwrap()).unwrap();
         let decoded = value["reports"][0]["tracePage"]["rows"]
@@ -74,7 +94,7 @@ mod tests {
     #[test]
     fn browser_preview_snapshots_are_bounded_rust_reports_with_typed_position_and_no_fake_pages() {
         let bundle = bundle().unwrap();
-        assert_eq!(bundle.version, 1);
+        assert_eq!(bundle.version, 2);
         assert_eq!(bundle.reports.len(), 2);
         for report in bundle.reports {
             assert!(!report.trace_page.has_more);

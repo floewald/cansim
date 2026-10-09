@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { WorkbenchShell, BenchPlaceholder } from "./WorkbenchShell";
 import { HardwareWorkspace } from "./HardwareWorkspace";
+import { LatestMessages } from "./LatestMessages";
+import type { LatestMessageSnapshot } from "./LatestMessages";
 import type { Appearance, Workspace } from "./WorkbenchShell";
 import "./styles.css";
 
@@ -18,7 +20,7 @@ type DefinitionDecode = { kind: "noMatchingMessage" } | { kind: "structuralRejec
 interface TraceRow { sequence: string; atNanos: string; identifier: string; identifierFormat: string; form: TraceForm; payload: number[]; hasPayload: boolean; fixtureDecoded: string; fixturePositionTicks: number | null; definitionDecode: DefinitionDecode; capturePoint: string; provenance: string; causedByTx: string | null; }
 interface SignalCatalogEntry { definitionRevision: string; messageName: string; signalName: string; unit: string; }
 interface TracePage { rows: TraceRow[]; hasMore: boolean; definitionRevision: string; signalCatalog: SignalCatalogEntry[]; }
-interface MotorReport { sessionId: string; preset: MotorPreset; durationNanos: string; finalState: { positionTicks: number; moving: boolean; direction: string; }; tracePage: TracePage; }
+interface MotorReport { sessionId: string; preset: MotorPreset; durationNanos: string; finalState: { positionTicks: number; moving: boolean; direction: string; }; tracePage: TracePage; latestMessages: LatestMessageSnapshot; }
 interface RecordingFrame { identifier: string; identifierFormat: string; form: string; payload: number[]; hasPayload: boolean; }
 interface RecordingFact { sequence: string; atNanos: string; factType: string; detail: string; health: boolean; frame: RecordingFrame | null; }
 type RecordingDisposition = { kind: "finalized"; finalSequence: string; factCount: string } | { kind: "uncleanVerifiedPrefix"; verifiedThrough: string | null; factCount: string };
@@ -168,8 +170,9 @@ export function App() {
   const [motor, setMotor] = useState<MotorReport | null>(null); const [rows, setRows] = useState<TraceRow[]>([]); const [catalog, setCatalog] = useState<SignalCatalogEntry[]>([]); const [selectedTrace, setSelectedTrace] = useState<string | null>(null); const [hasMore, setHasMore] = useState(false); const [motorError, setMotorError] = useState<string | null>(null);
   const [recording, setRecording] = useState<RecordingReport | null>(null); const [recordingFacts, setRecordingFacts] = useState<RecordingFact[]>([]); const [selectedFact, setSelectedFact] = useState<string | null>(null); const [recordingError, setRecordingError] = useState<string | null>(null); const [recordingLoading, setRecordingLoading] = useState(false);
   const motorSession = useRef<string | null>(null); const recordingInspection = useRef<string | null>(null);
+  const motorPageRequest = useRef<string | null>(null);
 
-  useEffect(() => { let active = true; setMotorError(null); setMotor(null); setRows([]); setCatalog([]); setSelectedTrace(null); invoke<MotorReport>("run_motor_preset", { preset }).then((report) => { if (!active) return; motorSession.current = report.sessionId; setMotor(report); setRows(report.tracePage.rows); setCatalog(report.tracePage.signalCatalog); setSelectedTrace(report.tracePage.rows[0]?.sequence ?? null); setHasMore(report.tracePage.hasMore); }).catch((reason: unknown) => active && setMotorError(String(reason))); return () => { active = false; }; }, [preset, run]);
+  useEffect(() => { let active = true; motorSession.current = null; motorPageRequest.current = null; setHasMore(false); setMotorError(null); setMotor(null); setRows([]); setCatalog([]); setSelectedTrace(null); invoke<MotorReport>("run_motor_preset", { preset }).then((report) => { if (!active) return; motorSession.current = report.sessionId; setMotor(report); setRows(report.tracePage.rows); setCatalog(report.tracePage.signalCatalog); setSelectedTrace(report.tracePage.rows[0]?.sequence ?? null); setHasMore(report.tracePage.hasMore); }).catch((reason: unknown) => active && setMotorError(String(reason))); return () => { active = false; motorSession.current = null; }; }, [preset, run]);
 
   const selectedRow = rows.find((row) => row.sequence === selectedTrace) ?? null;
   const chartSeries = useMemo<ChartSeries[]>(() => {
@@ -198,7 +201,18 @@ export function App() {
   const healthCount = recordingFacts.filter((fact) => fact.health).length;
   const selectedRecordingFact = recordingFacts.find((fact) => fact.sequence === selectedFact) ?? null;
 
-  const loadMotor = () => { if (!motorSession.current || !hasMore) return; invoke<TracePage>("load_next_trace_page", { sessionId: motorSession.current }).then((page) => { setRows((current) => [...current, ...page.rows]); setHasMore(page.hasMore); }).catch((reason: unknown) => setMotorError(String(reason))); };
+  const loadMotor = () => {
+    const sessionId = motorSession.current;
+    if (!sessionId || !hasMore || motorPageRequest.current === sessionId) return;
+    motorPageRequest.current = sessionId;
+    // A previous session's late page (or failure) must not join a new source's
+    // table/chart. One outstanding page also prevents double-click duplicates.
+    invoke<TracePage>("load_next_trace_page", { sessionId }).then((page) => {
+      if (motorSession.current !== sessionId) return;
+      setRows(current => [...current, ...page.rows]); setHasMore(page.hasMore);
+    }).catch((reason: unknown) => { if (motorSession.current === sessionId) setMotorError(String(reason)); })
+      .finally(() => { if (motorPageRequest.current === sessionId) motorPageRequest.current = null; });
+  };
   const invalidateRecordingPresentation = (reason: unknown) => { recordingInspection.current = null; setRecording(null); setRecordingFacts([]); setSelectedFact(null); setRecordingError(String(reason)); };
   const openFixture = () => { setRecordingLoading(true); recordingInspection.current = null; setRecordingError(null); setRecording(null); setRecordingFacts([]); setSelectedFact(null); invoke<RecordingReport>("open_development_recording_fixture").then((report) => { recordingInspection.current = report.inspectionId; setRecording(report); setRecordingFacts(report.page.facts); setSelectedFact(report.page.facts[0]?.sequence ?? null); }).catch(invalidateRecordingPresentation).finally(() => setRecordingLoading(false)); };
   const loadRecording = () => { if (!recordingInspection.current || !recording?.page.hasMore || recordingLoading) return; setRecordingLoading(true); invoke<RecordingPage>("load_next_recording_fact_page", { inspectionId: recordingInspection.current }).then((page) => { setRecording((current) => current ? { ...current, page } : current); setRecordingFacts((current) => [...current, ...page.facts]); }).catch(invalidateRecordingPresentation).finally(() => setRecordingLoading(false)); };
@@ -236,6 +250,7 @@ export function App() {
       {motorError && <p className="error">Virtual tracer failed: {motorError}</p>}
       {motor && <>
         <div className="analysis-session-strip"><span>Controller → virtual CAN → Motor ECU</span><span>Command 0x100 · FD status 0x101</span><span>Final position: {motor.finalState.positionTicks} ticks</span><span>{rows.length} loaded frames {hasMore ? "· partial view" : "· all fixture frames loaded"}</span></div>
+        <LatestMessages snapshot={motor.latestMessages} selectedSequence={selectedTrace} loadedSequences={new Set(rows.map(row => row.sequence))} onSelect={setSelectedTrace}/>
         <section className="card" data-view-pane="chart"><h2>Signal chart</h2>
           <EngineeringChart series={chartSeries} selectedSequence={selectedTrace} onSelect={setSelectedTrace}
             sourceLabel={`Completed virtual session · position: fixture decoder · command: DBC ${motor.tracePage.definitionRevision}`}/>

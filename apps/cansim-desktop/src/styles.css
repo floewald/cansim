@@ -30,6 +30,8 @@ svg circle.selected-sample { fill: var(--wb-signal-target); stroke: var(--wb-tex
 .filters label { display: grid; gap: 6px; color: var(--wb-text); font-size: .9rem; }
 .filters input { accent-color: var(--wb-focus); min-width: 0; width: 100%; }
 .table-wrap { overflow-x: auto; }
+.latest-message-scroll { max-height: 22rem; overflow: auto; }
+.latest-message-scroll th { position: sticky; top: 0; background: var(--wb-surface); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--wb-border); vertical-align: top; }
 th { color: var(--wb-text); background: var(--wb-heading); font-size: 12px; font-weight: 500; }

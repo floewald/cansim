@@ -27,12 +27,13 @@ planning work opens no ports, flashes no boards and grants no transmission.
 | --- | --- | --- |
 | 1 — W3a | Migrate existing H1/H2 receive views to the shared engineering chart. | Fake receive updates move markers/values; unchanged samples remain visible; explicit loss, scope changes and time resets break connectors; selection links retained raw facts. Empty data is not zero. Preserve physical source labels and authority controls. No new TX, recorder or ARXML claim; native ESP rendering still needs W3b/H2c. |
 | 2 — W3a | Implement accepted chart interaction controls; optional overlay is a separate checkpoint. | [Follow window](plans/chart-follow-window.md) supports sample-driven following, pause/resume and fit-history. [Time navigation](plans/chart-time-navigation.md) adds bounded button/keyboard pan/zoom, reset and help. [Pointer navigation](plans/chart-pointer-navigation.md) adds background drag, anchored wheel and click-versus-drag guards; [stacked readability](plans/chart-stacked-readability.md) preserves minimum lane height with bounded plot/legend scrolling. Transforms preserve source values/raw links and do not change capture/freshness. Native gesture/load acceptance and layered value axes remain later. See the [accepted direction](plans/browser-engineering-chart.md#accepted-follow-up-direction). Docking is separate. |
-| 3 — W3 | Implement a bounded latest-message monitor alongside ordered trace/graphics. | [Virtual application foundation](plans/latest-message-monitor.md) implemented: latest raw frame and exact observed count in one complete supplied journal, explicit excluded observations and virtual-time age per typed CAN identity. Desktop DTO/view remains next. Physical retention/count invalidation and freshness need a separate plan; no inferred ECU identity, physical whole-history count or automatic hardware action. |
+| 3 — W3 | Implement a bounded latest-message monitor alongside ordered trace/graphics. | [Virtual foundation and desktop table](plans/latest-message-monitor.md) implemented: latest raw frame and exact observed count in one complete supplied journal, explicit excluded observations and virtual-time age per typed CAN identity. Raw selection links trace/chart without fetching unloaded pages. Physical retention/count invalidation and freshness still need a separate plan; no inferred ECU identity, physical whole-history count or automatic hardware action. |
 
 Select one row at a time. Row 1 was the first checkpoint; D3/T4 workload measurements
 follow the selected rendering path; low-rate tests cannot prove high-rate or
 two-day capture. The third row's reviewed semantic plan and application
-foundation are implemented, not its desktop or physical monitor.
+foundation and completed-session desktop table are implemented, not its physical
+monitor or live freshness.
 
 Row 1's software presentation checkpoint is now implemented and fake-polling
 tested; see the [live receive-chart evidence](plans/live-receive-engineering-chart.md).
@@ -49,7 +50,9 @@ this does not mark the remaining chart/latest-monitor work complete.
 The user deferred the
 [chart toolbar/ribbon design discussion](plans/chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation)
 to continue independent software work. Minimum stacked heights/scrolling are
-now implemented; row 3's virtual desktop projection is the next boundary. The current
+now implemented, as is row 3's completed virtual desktop projection. Next,
+select the bounded recording-controls plan below; physical/latest freshness is
+a separate contract. The current
 equal-weight buttons remain provisional; agree on grouping, action versus mode
 styling and accessible state feedback before redesigning them.
 

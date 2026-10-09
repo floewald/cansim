@@ -68,7 +68,7 @@ the final handoff reports the resulting commit and remote status. No main merge.
 
 Focused regression command:
 `cargo test --offline -p cansim-application --test virtual_latest_message_contract`.
-Next implementation boundary: a thin virtual desktop DTO/view using this model,
+Initial next implementation boundary (now completed below): a thin virtual desktop DTO/view using this model,
 not counts derived from whatever trace pages happen to be loaded. Physical
 support needs its own scope/loss/clock plan.
 
@@ -106,3 +106,73 @@ skill can create interactive alternatives, but is not an engineering UX audit.
 No installation or Figma dependency was selected. Revisit at the deferred
 toolbar discussion, with the accepted dense-workspace, separate chrome/body,
 light/dark, keyboard and future docking requirements as constraints.
+
+Update: the user requested installation on this turn. All eight curated Figma
+skills are installed in the user skill directory, available next turn. No Figma
+account connection, uploaded project data or design replacement is implied.
+
+## Desktop virtual table slice
+
+Base: `26810e3`, same integration branch. Add one passive latest-message table
+to the completed virtual Analysis view, alongside ordered trace/graphics. Do
+not redesign the toolbar or expose physical/latest freshness, recording or TX.
+The application workspace reads a selected retained session without consuming
+either trace cursor. Start returns the bounded snapshot atomically with that
+session's first page; loading more pages cannot change its whole-journal counts.
+No extra polling, timer or frontend aggregation.
+
+Desktop DTO preserves endpoint, identifier format/form, DLC/requested DLC, FD
+flags, bytes/payload presence, sequence, provenance and exact decimal-string
+counts/timestamps/age. The renderer uses integer formatting and labels ages as
+virtual time at the completed reference. Browser preview remains a Rust export,
+bumps its private bundle version to refuse old missing-model snapshots, and
+keeps native/hardware calls blocked. Selection links the latest raw sequence;
+an unloaded trace fact is shown from the model, not silently fetched or invented.
+Source changes clear old presentation; late old trace pages cannot contaminate
+the new session. Session eviction/unknown handles stay explicit errors.
+
+| Claim | Smallest evidence / near miss | Not proven |
+| --- | --- | --- |
+| Latest data is scoped and independent of loaded pages. | Workspace tests: full count after first four-row page, unchanged cursors, unknown/evicted session; Rust DTO tests and preview isolation. | Physical continuity or durable capture completeness. |
+| Exact raw identity/clock meaning survives presentation. | DTO standard/extended/remote/FD and flags tests; component test for large integer time/count and empty/excluded rows. | High-rate renderer performance or live freshness. |
+| The table works alongside charts/trace and only selects evidence. | Component/bridge tests, frontend build, historical browser smoke with paging and preset switch. | Native Tauri/HIL/docking. |
+| New source cannot inherit stale data. | Real App deferred-result regression for late old page; preview repeated-preset clone tests. | Generic live subscriptions. |
+
+Deep lane for boundary/source semantics, one bounded read-only diff review before
+the final targeted gates: application workspace regression, desktop Rust tests,
+table/bridge/shell/chart tests and frontend build. Do not repeat the full core
+workspace gate (unchanged domain; foundation gate already passed). Docs/link and
+diff checks close this checkpoint. One browser smoke uses Rust-generated data;
+it is neither simulation in JavaScript nor physical evidence.
+
+- [x] Red-first workspace and presentation boundary tests.
+- [x] Workspace projection, DTO/export, table and source guards.
+- [x] Bounded review, targeted gates and browser inspection.
+- [x] Docs/current-work; verified slice delivered on the same branch, no main merge.
+
+### Desktop evidence — 2026-10-09
+
+Red-first workspace tests failed on the absent method, and the table test on the
+absent component. After implementation, seven foundation and two workspace
+tests passed, including cursor independence and unknown/evicted handles. All 18
+desktop Rust tests passed, including exact large-integer time, standard versus
+extended identity, remote/DLC and FD flags, and full counts with only the first
+four trace rows returned. Targeted application/desktop Clippy was warning-free;
+formatting and the frontend TypeScript/Vite build passed.
+
+`test:latest`, `test:bridge`, `test:shell` and `test:chart` passed. The App
+regression exercised real presentation hooks with deferred responses: duplicate
+page clicks, old-source success/failure, count independence and passive raw
+selection. The bounded fresh-context diff reviewer passed the named
+source/count/clock/preview risks with no P1/P2 findings. No second review round.
+
+Playwright inspected Rust-generated historical data at explicit `?preview=1`:
+latest count remained 11 while paging from 4 to all 11 observations; raw #43
+changed from unloaded to linked without selection fetching a page; switching
+presets yielded 11 → 13 → 11 without accumulated counts. Dark and light
+screenshots were visually inspected under ignored `output/playwright/`.
+The browser console had only a cosmetic missing `favicon.ico` 404, no application
+exception. There was no physical port access, native-window check or load proof.
+Markdown link/whitespace checks passed for 123 files. The final Git handoff
+reports the commit/push status; no new Figma design or account connection was
+used for this feature. Next is the bounded finite recording-controls plan.

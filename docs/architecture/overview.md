@@ -21,8 +21,14 @@ endpoint, typed identifier and frame form. It returns bounded latest raw frames,
 exact observed counts within the supplied complete journal, excluded-observation
 counts and explicit virtual-time age. It does not aggregate displayed trace
 pages, infer ECU identity, claim physical completeness or classify live freshness.
-The fixed motor session exposes this model without owning its generic semantics;
-desktop presentation remains the next boundary. Auxiliary storage is O(limit),
+The fixed motor session/workspace expose this model without owning its generic
+semantics. The virtual Analysis table now receives its bounded snapshot with the
+first trace page: full-journal counts do not change with loaded-page counts.
+Raw latest references link to the shared local cursor; unloaded facts are
+explicitly labelled, not fetched by selection. Exact decimal-string time/counts
+cross the desktop boundary, and the browser uses integer age formatting.
+Source changes clear old data and reject late old trace responses. This is a
+completed virtual view, not a physical/latest-freshness monitor. Auxiliary storage is O(limit),
 but scanning still depends on journal length: this is not an incremental
 high-rate index. See the [latest-message contract](../plans/latest-message-monitor.md).
 An identified virtual

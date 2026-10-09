@@ -811,6 +811,20 @@ impl MotorDemoWorkspace {
         })
     }
 
+    /// Reads a selected completed session without consuming either trace cursor.
+    pub fn latest_messages(
+        &self,
+        session_id: MotorDemoSessionId,
+        limit: usize,
+    ) -> Result<VirtualLatestMessageSnapshot, MotorDemoWorkspaceError> {
+        self.sessions
+            .get(&session_id)
+            .ok_or(MotorDemoWorkspaceError::UnknownSession { session_id })?
+            .session
+            .latest_messages(limit)
+            .map_err(MotorDemoWorkspaceError::LatestMessages)
+    }
+
     /// Continues one identified completed session's bounded observation view.
     pub fn next_trace_page(
         &mut self,
@@ -869,6 +883,8 @@ pub enum MotorDemoWorkspaceError {
     TraceQuery(MotorTraceQueryError),
     /// The built-in DBC profile could not be decoded into a passive projection.
     DbcTrace(MotorDbcTraceError),
+    /// The passive latest-message request was invalid.
+    LatestMessages(VirtualLatestMessageError),
     /// The finite opaque session-handle space was exhausted.
     SessionIdExhausted,
 }
@@ -886,6 +902,9 @@ impl fmt::Display for MotorDemoWorkspaceError {
                 write!(formatter, "virtual motor trace query error: {error}")
             }
             Self::DbcTrace(error) => write!(formatter, "virtual motor DBC trace failed: {error}"),
+            Self::LatestMessages(error) => {
+                write!(formatter, "virtual latest-message query failed: {error}")
+            }
             Self::SessionIdExhausted => {
                 write!(formatter, "virtual motor session ID space exhausted")
             }
@@ -899,6 +918,7 @@ impl Error for MotorDemoWorkspaceError {
             Self::Start(error) => Some(error),
             Self::TraceQuery(error) => Some(error),
             Self::DbcTrace(error) => Some(error),
+            Self::LatestMessages(error) => Some(error),
             Self::UnknownSession { .. } | Self::SessionIdExhausted => None,
         }
     }

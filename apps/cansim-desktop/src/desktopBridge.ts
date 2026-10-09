@@ -1,11 +1,12 @@
 import { invoke as nativeInvoke, isTauri } from "@tauri-apps/api/core";
+import type { LatestMessageSnapshot } from "./LatestMessages";
 
 // Preview is an explicit read-only presentation mode, even inside Tauri.
 // Never fall through to native commands when a preview request is unsupported.
 export const browserPreview = typeof window !== "undefined"
   && new URLSearchParams(window.location.search).get("preview") === "1";
 interface PreviewPage { rows: unknown[]; hasMore: boolean; [key: string]: unknown; }
-interface PreviewReport { preset: string; sessionId: string; tracePage: PreviewPage; [key: string]: unknown; }
+interface PreviewReport { preset: string; sessionId: string; tracePage: PreviewPage; latestMessages: LatestMessageSnapshot; [key: string]: unknown; }
 let data: Promise<PreviewReport[]> | undefined;
 let nextSession = 0;
 const sessions = new Map<string, { page: PreviewPage; offset: number }>();
@@ -14,10 +15,13 @@ function reports(): Promise<PreviewReport[]> {
     const response = await fetch("/browser-preview.json");
     if (!response.ok) throw new Error("Generate preview data with npm run preview:data first.");
     const bundle = await response.json();
-    if (bundle.version !== 1 || !Array.isArray(bundle.reports) || bundle.reports.length > 2
+    if (bundle.version !== 2 || !Array.isArray(bundle.reports) || bundle.reports.length > 2
       || !bundle.reports.every((report: PreviewReport) => typeof report.preset === "string"
         && Array.isArray(report.tracePage?.rows) && report.tracePage.rows.length <= 256
-        && report.tracePage.hasMore === false)) throw new Error("Unsupported preview snapshot.");
+        && report.tracePage.hasMore === false
+        && Array.isArray(report.latestMessages?.rows) && report.latestMessages.rows.length <= 128
+        && [report.latestMessages.referenceNanos, report.latestMessages.totalObservations,
+          report.latestMessages.omittedObservations].every(value => typeof value === "string" && /^(0|[1-9]\d*)$/.test(value)))) throw new Error("Unsupported preview snapshot. Regenerate browser data.");
     return bundle.reports;
   })();
 }

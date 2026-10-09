@@ -14,6 +14,7 @@
     "test:chart-gestures": "node tests/chart-gestures.cjs",
     "test:physical-chart": "node tests/physical-chart.cjs",
     "test:bridge": "node tests/desktop-bridge.cjs",
+    "test:latest": "node tests/latest-messages.cjs && node tests/latest-message-app.cjs",
     "preview:data": "cargo run --offline -p cansim-desktop -- --export-browser-preview",
     "dev": "vite --host 127.0.0.1 --port 1420",
     "tauri": "tauri"

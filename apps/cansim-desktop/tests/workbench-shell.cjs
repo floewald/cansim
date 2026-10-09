@@ -45,6 +45,7 @@ const load = file => {
       if (name === "./PhysicalMotorChart") return physicalChart;
       if (name === "./WorkbenchShell") return shell;
       if (name === "./HardwareWorkspace") return hardware;
+      if (name === "./LatestMessages") return latest;
       if (name.endsWith(".css")) return {};
       return require(name);
     },
@@ -62,6 +63,7 @@ const chart = load("EngineeringChart.tsx");
 const physicalModel = load("physicalChartModel.ts");
 const physicalChart = load("PhysicalMotorChart.tsx");
 const hardware = load("HardwareWorkspace.tsx");
+const latest = load("LatestMessages.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const renderApp = () => { cursor = 0; return app.App(); };
