@@ -44,6 +44,11 @@ After separately approved main integration, the return point is
 R2/M2/H2d recording controls/health and analysis, then R2L long-running capture;
 this does not mark the remaining chart/latest-monitor work complete.
 
+Immediately after the mouse/trackpad slice, pause for the user-requested
+[chart toolbar/ribbon design discussion](plans/chart-time-navigation.md#requested-design-checkpoint-after-mousetrackpad-navigation).
+The current equal-weight buttons are provisional; agree on grouping, action
+versus mode styling and accessible state feedback before redesigning them.
+
 ### Decision-gated work already in the backlog
 
 | Anchor | Useful next planning work | Needed before implementation / physical proof |

@@ -44,6 +44,21 @@ Next focused command: `npm --prefix apps/cansim-desktop run test:chart-viewport`
 Do not repeat the completed sample-time following implementation. Mouse/trackpad
 navigation and optional layered value axes remain separate checkpoints.
 
+## Requested design checkpoint after mouse/trackpad navigation
+
+Before adding more chart controls, discuss and rework their presentation. The
+current equal-weight boxed buttons are functional placeholders, not an accepted
+final design. Compare a compact chart-local toolbar with a small ribbon in the
+subwindow header; neither option is selected yet.
+
+Group navigation, fit/reset and follow/pause by purpose. Evaluate distinct
+momentary actions versus visible active modes, compact icons with tooltips and
+accessible names, and which advanced controls belong in a menu. Keep keyboard
+equivalents and readable state feedback; do not rely only on colour. The design
+must work in light/dark mode and future docked/detached panes. Review a small
+visual proposal with the user before replacing the controls. No toolbar/ribbon
+redesign is part of the upcoming gesture slice.
+
 ## Evidence — 2026-10-09
 
 The focused test first failed at the absent `panChart` function, then passed
