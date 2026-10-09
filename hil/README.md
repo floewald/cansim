@@ -9,20 +9,29 @@ product code: normal development must never require the hardware.
 ```text
 hil/
 ├── docs/       bench plan, wiring/inventory, vendor reference index
-├── firmware/   future ESP32 gateway and simulated-ECU firmware
-├── host/       future opt-in host-side HIL runner and protocol tests
+├── firmware/   ESP32 gateway, motor-ECU firmware and guarded tooling
+├── host/       opt-in host-side HIL checks and protocol tests
 └── fixtures/   safe test scenarios and expected causal event sequences
 ```
 
-Start with [the hardware inventory](docs/hardware-inventory.md), then read the
-[bench plan](docs/bench-plan.md) and the [first firmware/gateway plan](docs/first-firmware-and-gateway-plan.md).
-Vendor PDFs and their source/version manifest are in [docs/vendor](docs/vendor/README.md).
+Choose the procedure for the claim being checked; do not run every profile.
 
-Before the gateway implementation, the optional [H0 ping/pong tracer](docs/bringup-pingpong.md)
-can prove the isolated two-board wiring. It is intentionally not Cansim firmware.
-Its separate [firmware project](firmware/bringup-pingpong/README.md) is
-host-tested and has a safe disabled-by-default ESP-IDF build; it still awaits
-D4 preflight and a real physical run.
+| Task | Read next |
+| --- | --- |
+| Identify parts or plan wiring | [Hardware inventory](docs/hardware-inventory.md), then [bench plan](docs/bench-plan.md). |
+| Build/flash a selected gateway or ECU role | [Firmware/tooling guide](firmware/README.md), then the selected role's guide. |
+| Verify the initial independent wiring tracer | [H0 ping/pong guide](docs/bringup-pingpong.md). This is not the Cansim gateway protocol. |
+| Receive or control through the current Cansim demo | [Demo getting started](../docs/user-guide/demo-getting-started.md), selected H1/H2 profile. |
+| Verify the bounded fault profiles | [Fault-bench procedure](docs/fault-bench-verification.md). |
+| Add a powered servo or debugger | [Actuator preflight](docs/servo-actuator-preflight.md), including independent power-off. |
+
+Check the [current-work pointer](../docs/plans/current-work.md) for completed
+checkpoints, not live permission. Vendor PDFs and their source/version manifest
+are in [docs/vendor](docs/vendor/README.md).
+
+All physical attempts require current preflight under the
+[safety contract](../docs/safety/physical-bus-and-automation.md). Historical run
+records establish only their stated evidence, not readiness for a new action.
 
 ## Scope
 

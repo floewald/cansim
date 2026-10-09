@@ -2,19 +2,9 @@
 
 ## Status vocabulary
 
-Cansim is in the foundation-and-first-core-implementation stage. A pinned Rust
-workspace, portable local quality gate, immutable CAN frame domain, and a
-deterministic in-memory virtual CAN session/journal/scheduler exist. The first
-user-runnable virtual motor CLI demo and its bounded observation-query probe
-also exist. Experimental Tauri/React views render virtual reports, restricted
-recording inspection and explicitly selected ESP sources. Private durable
-virtual recording/read-only inspection and source-labelled physical snapshots
-exist; continuous live physical recording remains open. W1 exposes the fixed
-virtual project's application-owned read model, not an editable workbench.
-The isolated ESP bench has ping/pong, passive reception/reopen and guarded
-application/USB/CAN/ECU target/status/Disarm evidence. Native UI acceptance,
-generic physical transmission, servo movement and a production-ready gateway
-remain unproved.
+For the current checkpoint and next action, use the
+[current-work handoff](plans/current-work.md). Product status belongs in the
+[capability map](product/capability-and-decision-map.md), not another copy here.
 
 To keep planning useful without presenting plans as software, documents use
 these meanings:
@@ -28,6 +18,12 @@ these meanings:
 
 ## Choose a route
 
+Read the entry for the task, then only the contracts its boundary affects.
+Selected instruction files must be read completely. This is routing, not
+permission to omit a relevant safety or architecture contract. Routine UI/docs
+work does not need every architecture/history document; changes to ownership,
+protocol semantics or authority do.
+
 | If you want to… | Start here |
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
@@ -40,12 +36,29 @@ these meanings:
 | Learn the domain concepts | [CAN fundamentals](learning/can-fundamentals.md), [frames to signal analysis](learning/trace-and-signal-analysis.md), [simulation and HIL](learning/simulation-and-hil.md), and [LIN fundamentals](learning/lin-fundamentals.md). |
 | Work with the isolated ESP32 bench | [HIL guide](../hil/README.md). Hardware is opt-in and not needed for normal development. |
 
+## Recurring agent workflows
+
+These repository skills are short routing instructions, not parallel harnesses:
+
+| Task | Skill | Authoritative detail |
+| --- | --- | --- |
+| Diagnose an unexpected result | [cansim-diagnose](../.agents/skills/cansim-diagnose/SKILL.md) | [Diagnostic analysis](engineering/diagnostic-analysis.md); affected contract and original evidence. |
+| Prepare or perform an authorized hardware verification | [cansim-hil-verify](../.agents/skills/cansim-hil-verify/SKILL.md) | [Safety](safety/physical-bus-and-automation.md), [HIL entry point](../hil/README.md), selected procedure. |
+| Implement and hand off one bounded slice | [cansim-deliver-slice](../.agents/skills/cansim-deliver-slice/SKILL.md) | [Harness](engineering/harness.md), selected plan and boundary contracts. |
+
+The skill frontmatter supports discovery; ordinary Markdown headings do not
+automatically load related documents. Source files need clear local comments
+and contract links, not skill-style headers. Keep each rule in its owning
+document and route to it. Validate routing changes with the
+[skill checks](engineering/skill-routing-checks.md).
+
 ## How the planning documents fit together
 
 | Document | Role |
 | --- | --- |
 | [Capability and decision map](product/capability-and-decision-map.md) | Product-level value, current status, and major trade-offs. |
 | [Backlog](backlog.md) | Ordered work queue and dependencies. |
+| [Current-work handoff](plans/current-work.md) | One short resumption pointer: branch, checkpoint, next action and unresolved limits. Not hardware permission. |
 | [MVP milestone roadmap](plans/mvp-milestone-roadmap.md) | Proposed user-visible milestones, current evidence, cross-cutting boundaries and hardware feedback points. |
 | [Open fundamental decisions](plans/open-fundamental-decisions.md) | Gate dashboard: what must be decided before virtual core work or each later feature. |
 | [Decision walkthrough](plans/decision-walkthrough.md) | Suggested order and questions for making those decisions. |

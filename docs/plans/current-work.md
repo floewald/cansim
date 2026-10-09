@@ -1,0 +1,44 @@
+# Current work — resumption pointer
+
+Updated: 2026-10-09. Inspect actual Git state before acting; this pointer is
+neither a live hardware inventory nor permission to open/reset/flash a board.
+
+## Checkpoint
+
+- Branch: `codex/hil-fault-bench`; last hardware-evidence commit: `d8fa784`.
+- [Bounded fault-bench checkpoint](hil-fault-bench.md) is complete: two selected
+  scenarios passed, small original-byte regression retained, both boards
+  restored to normal receive-only/servo-disabled profiles. See its run record
+  for limits; do not repeat the completed experiments by inference.
+- Completed small follow-up: documentation routing and three repository skills.
+  This docs-only checkpoint stays on the same branch to avoid another stacked
+  branch; it changes neither firmware nor runtime behavior.
+  [Routing acceptance](../engineering/skill-routing-checks.md#initial-evaluation--2026-10-09)
+  records the format/link checks and bounded fresh-context evaluation.
+- Integration into `main` still requires user approval. Push authorization is
+  not merge authorization.
+
+## Next implementation track
+
+Return to **R2/M2/H2d: finite recording controls, health and recorded analysis**;
+then **R2L/M2a: long-running recording**. Start from the
+[backlog triage](../backlog.md#next-slice-triage--2026-10-09) and
+[milestone roadmap](mvp-milestone-roadmap.md). The
+[physical recorder lifecycle](physical-recording-lifecycle.md) and
+[passive stream capture](passive-stream-capture.md) describe completed lower
+layers, not a finished native recording workspace. Select a new bounded R2
+plan before implementation; do not restart those completed lower layers.
+
+Next safe inspection: `git status --short --branch`, then the linked triage
+and R2 roadmap section. For this documentation checkpoint, the focused gate
+is `cargo xtask docs` plus skill validation/scenario checks.
+
+## Still open / not implied
+
+- H3b: historical startup/missing-first-reply cause; rejected raw ingress is
+  needed for the next discriminating check.
+- H2: mixed-valid/error serial read-batch evidence loss; not repaired by the
+  H1 fault-bench acceptance.
+- Native UI/HIL walkthrough, generic physical TX, servo motion, LIN and other
+  adapters/protocols remain separate work. Servo was absent at the last run;
+  recheck actuator and bench state before any new physical action.

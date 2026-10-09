@@ -51,6 +51,17 @@ Engineering time and context are finite resources. A slice should obtain enough
 evidence to make its next decision, then move forward; it must not turn routine
 implementation into unbounded rediscovery.
 
+Start with the [documentation routes](../README.md) and, for resumed work, the
+[current-work handoff](../plans/current-work.md). Load the selected contracts,
+not the entire documentation tree. Read selected instructions completely and
+expand when a changed dependency or safety boundary warrants it. Keep stable
+contracts in their owning documents, execution evidence in slice/run records,
+and only the next-action pointer in the handoff. Update that pointer whenever
+the active track changes; do not copy entire implementation histories into it.
+The [repository skills](../README.md#recurring-agent-workflows) route recurring
+tasks here; they are not an additional rulebook. Evaluate changes to their
+selection/authorization behavior using the [routing checks](skill-routing-checks.md).
+
 - State one immediate outcome, non-goals, and the smallest acceptance checks
   before starting. Keep a short decision record and link to it instead of
   repeatedly re-explaining settled architecture.
@@ -191,6 +202,12 @@ end-to-end runs without a specific blind spot they close.
 Start a meaningful behavior or architecture slice on a short-lived branch named
 `codex/<concise-slice-name>`. Do not rewrite a commit already shared on `main`;
 the branch rule applies to the next slice onward.
+
+Inspect the current branch, worktree and ancestry first. If its implementation
+is complete but integration is awaiting approval, do not create another
+stacked feature branch by default. A small documentation/handoff checkpoint
+may stay on that branch with an explicit note; a new behavior slice needs a
+recorded base/integration decision. Push permission is not merge permission.
 
 1. State the outcome, non-goals, and evidence matrix in the plan or issue.
 2. For a deep-lane slice, obtain one targeted read-only review before the final
