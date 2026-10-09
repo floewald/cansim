@@ -49,7 +49,7 @@ window is an incomplete experiment, not a pass.
 | Policy is deterministic and default-off. | Portable C test compares repeated decisions; disabled image leaves bytes/intents unchanged. | Firmware scheduling on real ESPs. |
 | Exactly one intended gateway observation is damaged. | Portable codec test rejects modified envelope as framing; capability/health packets unchanged, valid successor decodes, no injection before capability. | USB delivery and host visible concern in HIL. |
 | Only bounded ECU status publication is suppressed. | Existing motor core plus policy through 1300 fixed ticks; exact boundary checks, counters/plant/heartbeat continue, recovery publishes one intent per scheduled tick. | Real CAN silence/recovery; wall-clock freshness. |
-| Fault images cannot silently enable TX/servo or masquerade as normal images. | Configuration compile checks, helper contract tests and profile-specific manifests. | SDK builds and flashed image identity until separately recorded. |
+| Fault images cannot silently enable TX/servo or masquerade as normal images. | Configuration compile checks, helper contract tests, both successful SDK builds and profile-specific manifests. | Flashed image identity and actual hardware behavior until separately recorded. |
 | HIL artifact contains both expected effects. | Read-only capture/reopen; save source revision, image/config hashes, actual raw references, counts/timing and any unexpected faults. | All possible faults, load, FD and other adapters. |
 
 ## Checklist and interruption handoff
@@ -60,14 +60,16 @@ window is an incomplete experiment, not a pass.
 - [x] Default-off firmware wiring and isolated build/manifest profile.
 - [x] Focused host tests, configuration/helper/static checks and review.
 - [x] Commit checkpoint before SDK build (clean-source guard).
-- [ ] SDK compile each role; record output identities, no flashing by inference.
+- [x] SDK compile each role; record output identities, no flashing by inference.
 - [ ] Confirm current bench roles and actuator power disconnected.
 - [ ] Flash and run separate gateway/ECU experiments with baseline/recovery.
 - [ ] Retain HIL evidence and return both boards to normal profiles.
 - [ ] Return to R2 recording plan; do not call pending hardware steps done.
 
 Branch: `codex/hil-fault-bench`. Host checks and the final `cargo xtask check`
-gate passed. Next command: `./hil/firmware/tools/h1ctl fault-build --role gateway`.
+gate passed. Next action: operator confirmation of both roles/ports and
+disconnected actuator power; then rebuild at the current source revision and
+follow the isolated procedure. Do not rerun the completed software slice.
 No physical faults have been injected by this plan.
 
 ## Software evidence
@@ -92,3 +94,26 @@ Physical steps and exact acceptance/non-claims are in the
 No flash/reset/fault injection has been performed; current role and actuator
 power confirmation are still needed. Once resumed, inspect this checklist,
 branch and local build manifests rather than regenerating the implementation.
+
+## SDK compilation checkpoint — 2026-10-09
+
+Both role-specific fault builds passed against source
+`1079586518a695a8281198f77f30a4d81c8c3fc3` and pinned ESP-IDF
+`b774170ff46c393eeb5e495ea37936038d3f4f4f`. Gateway configuration has physical
+and fault profiles enabled, H2 TX disabled and UART logging disabled. ECU
+configuration has physical and fault profiles enabled; servo exclusion is
+compile-checked. The ignored local role was temporarily selected for each
+build, then restored exactly to its original gateway configuration.
+
+| Role | App binary SHA-256 |
+| --- | --- |
+| Gateway | `35eeeceaf85424c89b7977c8244721c5507721f25c80712bec37aacb254dc98d` |
+| Motor ECU | `b85a2d3f1ad4ec8b217535020b2b843c8e93028662a57b4be37d1073ddf96788` |
+
+Full app/bootloader/partition/config identities are retained in each ignored
+`build-fault-bench/cansim-h1-build-manifest.txt`. These are compile evidence,
+not flash or HIL evidence. This documentation checkpoint advances HEAD;
+the flash helper intentionally refuses older-revision manifests. Rebuild
+after selecting the correct local role at the current clean revision before
+flashing. The initial sandbox build was blocked by SDK process detection;
+the build-only retry outside the sandbox succeeded without serial access.
