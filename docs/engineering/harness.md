@@ -199,15 +199,12 @@ end-to-end runs without a specific blind spot they close.
 
 ## Branch, verification, and commit loop
 
-Start a meaningful behavior or architecture slice on a short-lived branch named
-`codex/<concise-slice-name>`. Do not rewrite a commit already shared on `main`;
-the branch rule applies to the next slice onward.
-
-Inspect the current branch, worktree and ancestry first. If its implementation
-is complete but integration is awaiting approval, do not create another
-stacked feature branch by default. A small documentation/handoff checkpoint
-may stay on that branch with an explicit note; a new behavior slice needs a
-recorded base/integration decision. Push permission is not merge permission.
+Follow the [Git workflow](git-workflow.md) for branch creation, scope control,
+merge readiness/approval, GitHub integration and local synchronization.
+Default: one bounded outcome, one short-lived `codex/<outcome>` branch from
+synchronized `main`, one PR; integrate before unrelated work. Related verified
+checkpoint commits stay on that branch, not on a stack of dependent branches.
+Push permission is not merge permission. Preserve shared history.
 
 1. State the outcome, non-goals, and evidence matrix in the plan or issue.
 2. For a deep-lane slice, obtain one targeted read-only review before the final
@@ -225,6 +222,9 @@ recorded base/integration decision. Push permission is not merge permission.
 6. Before merging a completed deep-lane branch to `main`, rerun the final
    feature evidence against the branch tip and retain the plan's honest
    non-claims. Do not repeat that full gate for each internal checkpoint.
+7. Once approved, merge the verified head through GitHub, then synchronize
+   local `main`. Do not start an unrelated slice while this integration is
+   pending. Record exceptions explicitly; a successful build is not HIL proof.
 
 This is intentionally a documented local workflow, not a mandatory hook or CI
 job. It keeps verification close to the commit without consuming hosted CI

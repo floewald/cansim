@@ -12,14 +12,20 @@ For every slice, state the outcome, a near miss, the smallest useful evidence,
 and the still-unproven adjacent claim. Then use this loop:
 
 ```text
-Decide scope → work on a branch → implement/document → focused evidence
-→ relevant final gate → review when the risk warrants it → commit → update the backlog
+Decide scope → synchronize main and branch → implement/document
+→ verified checkpoints/review → final relevant gate → PR and merge approval
+→ GitHub merge → synchronize main → next slice
 ```
 
 The [engineering harness](harness.md) defines the detailed branch, test,
 review, and quality-gate rules. A passing build is evidence for only the claim
 that the build exercises; it is never automatic proof of a UI, timing,
 recording, or physical-bus claim.
+
+The [Git workflow](git-workflow.md) defines one bounded outcome per branch/PR,
+when to integrate, exact-head evidence and approval, cleanup and deferred draft
+versioning. Checkpoint commits are allowed; unrelated work must not accumulate
+on a branch whose integration is pending.
 
 ## Which workflow to use
 
