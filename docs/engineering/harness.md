@@ -115,6 +115,26 @@ repair only the demonstrated defect. Record unknown causes as unknown.
 Coverage is a blind-spot detector, not a percentage game. Risky features and
 bug fixes must add tests at the lowest layer that proves the behavior.
 
+## Recurring transport incidents
+
+For a recurring framing, handshake or reconnect incident, make sufficient
+observability a prerequisite to the next diagnostic hardware attempt. Follow
+the [diagnostic workflow](diagnostic-analysis.md#transport-evidence-readiness):
+bounded original ingress bytes/read boundaries, monotonic host times and
+request/write outcomes where relevant, with explicit truncation and provenance.
+A decoded event log alone cannot reproduce bytes the parser rejected. If the
+capture is unavailable, state that the run checks behavior only, not root cause.
+
+Separate completion claims: **diagnostics repaired**, **fault handling verified**,
+and **root cause resolved** each require their own named evidence. A synthetic
+scenario or one clean reconnect does not close a historical intermittent fault.
+Test fresh host/same device boot and attachment at relevant encoded packet
+offsets, with fragmentation, valid near misses and post-handshake faults. Reuse
+existing transport/fixture tests; do not create a new simulation framework or
+weaken physical authority. Original captures stay local under the corpus policy.
+On a new HIL finding, update the current-work pointer before switching tasks.
+This adds focused evidence, not routine extra reviewers or full-suite gates.
+
 ## Protocol-identity checks
 
 For protocol routing, filtering, decoding, or trace enrichment, specify the

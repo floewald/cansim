@@ -5,28 +5,32 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active software outcome: **S2 ESP H2 duplex binding**, branch
-`codex/esp-h2-duplex-binding` from synchronized main `2ae11b7` after merged
-[PR #12](https://github.com/floewald/cansim/pull/12). Follow the
-[binding plan](esp-h2-duplex-binding.md): existing encoded H2 transport to
-the background worker, capability-only retries and a bounded opt-in terminal
-bench. Five encoded-stream tests and four example guards pass; review closure is PASS.
-Review caught Disarmed enum after uncertain Arm write admitting quit; red-first
-regression reproduced it and the shared close predicate now checks fault and
-dispatch uncertainty too. Final `cargo xtask check` PASS (142 Markdown files);
-integration pending: [PR #13](https://github.com/floewald/cansim/pull/13).
-Tested code `5ea3d2a584eac0a0a751b7e7b8c5e3433bc38ed2`; subsequent receipts
-are Markdown only. Help smoke and diff check PASS. Desktop and firmware
-unchanged; neither was revalidated. Ready under standing merge policy; inspect
-actual PR/Git state, merge exact verified head, then synchronize main.
-Resume: `cargo test --locked -p cansim-esp32-serial --test duplex_contract` and
-`cargo test --locked -p cansim-esp32-serial --example h2-duplex-bench`.
-Next acceptance: [early HIL receive, then guarded target](../../hil/docs/h2-duplex-verification.md),
-with fresh operator role/port/wiring/servo-disconnected/ownership confirmation.
-No boards opened or firmware changed. HIL is pending, not inferred from tests.
-After that: S3 shared recording, S4 native migration, L1 long storage and L2 soak.
-Integrate this software outcome before unrelated work; no native UI, persistent
-audit, indefinite recording or generic TX is delivered by the terminal example.
+Active outcome: [startup evidence readiness](startup-evidence-readiness.md),
+branch `codex/startup-evidence-harness` from synchronized main `f7a968e`.
+Harness/diagnostic/lesson update complete; documentation gate PASS (143 files),
+diff/self-check PASS. Integration pending before the next software slice.
+No software repair or new physical action in this workflow slice.
+
+[PR #13](https://github.com/floewald/cansim/pull/13) is merged at `f7a968e`;
+the [ESP duplex binding](esp-h2-duplex-binding.md) is not awaiting integration.
+Five encoded-stream tests, four entrypoint guards, review closure and the core
+gate passed at tested code `5ea3d2a`; later receipts were Markdown only.
+
+The subsequent early background HIL check received status/heartbeat but exited
+1 with startup malformed COBS and four pre-capability facts. Clean receive
+acceptance failed; no Arm/target, flash or deliberate reset was attempted.
+Local evidence: `target/cansim/h2-duplex-2026-10-10-rx-01.md` and adjacent log.
+Rejected original ingress bytes/write boundaries remain unavailable; root cause
+is unknown. Existing damaged-envelope/tail and worker-lockout tests passed,
+not a reproduction of those missing bytes. No repeat until preferred success.
+
+Next: bounded ingress/request diagnostics and attachment-offset tests through
+the existing simulated transport, then fresh authorized capture, demonstrated
+repair and HIL repeat. TX requires exact H2 firmware profile verification; last
+recorded restoration used the receive-only gateway profile. Historical bench
+assignments are not fresh physical-action authorization.
+Then return to S3 shared recording, S4 native migration, L1 long storage/L2 soak.
+No native UI, persistent audit, indefinite recording or generic TX is implied.
 
 Previous outcome: [background duplex component](background-duplex-owner.md),
 [PR #12](https://github.com/floewald/cansim/pull/12), merged at `2ae11b7`.
