@@ -78,6 +78,9 @@ or S4 native binding yet. Do not enable hardware because these software tests pa
 
 Tested code checkpoint: `37ed5b2472e4215c17f0ef03872ee265fa306109`.
 Any following receipt-only commit changes Markdown, not product behavior.
+[PR #11](https://github.com/floewald/cansim/pull/11) carries this bounded outcome;
+verify integration before the next worker branch. If already merged, do not
+repeat this checkpoint or reuse the completed branch for new behavior.
 
 - Six initial live scenarios failed against the scaffold before implementation.
 - The H2 contract suite now passes 18 tests (seven preserved finite tests,

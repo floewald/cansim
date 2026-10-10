@@ -5,7 +5,7 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active software outcome: **S2b incremental H2 state**, branch
+Completed software outcome: **S2b incremental H2 state**, branch
 `codex/incremental-h2-state` from synchronized main `2d0ee655` after merged
 [PR #10](https://github.com/floewald/cansim/pull/10). Follow the
 [S2b plan](incremental-h2-state.md): shared finite/live guarded reducer,
@@ -15,7 +15,10 @@ Review found missing adverse-value fault classification; a red-first regression
 reproduced it and closure review is PASS, no remaining P1/P2. Core gate PASS
 (139 Markdown files), desktop suite PASS (39), H2 contract PASS (18) and
 private counter checks PASS. Tested code `37ed5b2472e4215c17f0ef03872ee265fa306109`;
-following receipts are Markdown only. Verified slice is ready for integration. This is
+following receipts are Markdown only. [PR #11](https://github.com/floewald/cansim/pull/11)
+is verified for integration; inspect its actual merge status and local Git.
+If merged/synchronized, start the next S2 worker slice from main rather than
+recreating this completed state or continuing its delivery branch. This is
 not a background transport, native migration or indefinite recorder.
 Resume focused check:
 `cargo test --locked -p cansim-application --test physical_motor_h2_contract`.
