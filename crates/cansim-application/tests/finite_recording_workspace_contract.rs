@@ -3,7 +3,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use cansim_application::{
     FinitePhysicalRecordingWorkspace, FiniteRecordingWorkspaceError, MAX_FINITE_RECORDING_ATTEMPTS,
-    PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis, RecordingStorageSettings,
+    PhysicalStreamCaptureFailureKind, PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis,
+    PhysicalStreamSourceFailure, RecordingStorageSettings,
 };
 use cansim_core::{
     AdapterId, CanCapturePoint, CanFdFlags, CanFrame, CanIdentifier, ErrorStateIndicator,
@@ -77,6 +78,64 @@ fn event(adapter: u64, fd: bool) -> PhysicalGatewayEvent {
     PhysicalGatewayEvent::CanFrameObserved(
         PhysicalCanFrameObserved::new(metadata, CanCapturePoint::AdapterBusCapture, frame).unwrap(),
     )
+}
+
+#[test]
+fn source_failure_is_owned_reopenable_and_does_not_block_an_explicit_new_attempt() {
+    let directory = Directory::new();
+    let settings = directory.settings("root");
+    let mut owner = FinitePhysicalRecordingWorkspace::new("source_owner").unwrap();
+    let mut foreign = FinitePhysicalRecordingWorkspace::new("other_owner").unwrap();
+    let active = owner.start(&settings, source()).unwrap();
+    let foreign_id = foreign.start(&settings, source()).unwrap().id();
+    assert!(matches!(
+        owner.fail_source(foreign_id, PhysicalStreamSourceFailure::Read),
+        Err(FiniteRecordingWorkspaceError::UnknownAttempt)
+    ));
+    assert_eq!(owner.status(active.id()).unwrap(), active);
+    owner.record(active.id(), event(1, false)).unwrap();
+    owner.record(active.id(), event(1, true)).unwrap();
+    let failed = owner
+        .fail_source(active.id(), PhysicalStreamSourceFailure::Read)
+        .unwrap();
+    assert_eq!(failed.health().state, PhysicalStreamCaptureState::Failed);
+    assert_eq!(
+        failed.health().failure.unwrap().kind,
+        PhysicalStreamCaptureFailureKind::Source(PhysicalStreamSourceFailure::Read)
+    );
+    assert_eq!(failed.health().coordinator.sink_accepted_facts, 2);
+    assert!(owner.finish(active.id()).is_err());
+    assert!(owner.stop(active.id()).is_err());
+    assert!(owner.record(active.id(), event(1, false)).is_err());
+    let prefix = owner.open_analysis(active.id()).unwrap();
+    assert_eq!(prefix.facts()[0].event(), &event(1, false));
+    assert_eq!(prefix.facts()[1].event(), &event(1, true));
+    assert!(prefix.current_values().is_none());
+    assert!(
+        !failed
+            .destination()
+            .join("physical_stream_manifest.v1")
+            .exists()
+    );
+    let next = owner.start(&settings, source()).unwrap();
+    assert_ne!(next.id(), active.id());
+    assert_eq!(owner.status(active.id()).unwrap(), failed);
+    owner.stop(next.id()).unwrap();
+    let stopped = owner.status(next.id()).unwrap();
+    assert!(
+        owner
+            .fail_source(next.id(), PhysicalStreamSourceFailure::Read)
+            .is_err()
+    );
+    assert_eq!(owner.status(next.id()).unwrap(), stopped);
+    owner.finish(next.id()).unwrap();
+    let finalized = owner.status(next.id()).unwrap();
+    assert!(
+        owner
+            .fail_source(next.id(), PhysicalStreamSourceFailure::Read)
+            .is_err()
+    );
+    assert_eq!(owner.status(next.id()).unwrap(), finalized);
 }
 
 #[test]

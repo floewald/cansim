@@ -1,6 +1,7 @@
 use cansim_application::{
     MAX_PHYSICAL_STREAM_FACTS, PhysicalStreamCapture, PhysicalStreamCaptureFailureKind,
     PhysicalStreamCaptureOperation, PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis,
+    PhysicalStreamSourceFailure,
 };
 use cansim_core::{AdapterId, CanCapturePoint, CanFrame, CanIdentifier, RecordingId};
 use cansim_physical::recording::{
@@ -65,6 +66,96 @@ fn status(adapter: u64, sequence: u64) -> PhysicalGatewayEvent {
     PhysicalGatewayEvent::CanFrameObserved(
         PhysicalCanFrameObserved::new(metadata, CanCapturePoint::AdapterBusCapture, frame).unwrap(),
     )
+}
+
+#[test]
+fn source_failure_closes_intake_without_changing_acknowledged_prefix_or_finalizing() {
+    for reason in [
+        PhysicalStreamSourceFailure::Open,
+        PhysicalStreamSourceFailure::Handshake,
+        PhysicalStreamSourceFailure::Read,
+    ] {
+        for has_fact in [false, true] {
+            let directory = Directory::new();
+            let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+            if has_fact {
+                capture.record(status(1, 10)).unwrap();
+            }
+            let before = capture.health().coordinator;
+            capture.fail_source(reason).unwrap();
+            let failed = capture.health();
+            assert_eq!(failed.state, PhysicalStreamCaptureState::Failed);
+            assert_eq!(
+                failed.coordinator, before,
+                "source failure is not a fabricated raw fact or sink write"
+            );
+            let failure = failed.failure.unwrap();
+            assert_eq!(failure.operation, PhysicalStreamCaptureOperation::Source);
+            assert_eq!(
+                failure.kind,
+                PhysicalStreamCaptureFailureKind::Source(reason)
+            );
+            assert!(capture.record(status(1, 11)).is_err());
+            assert!(capture.stop().is_err());
+            assert!(capture.finish().is_err());
+            assert!(
+                capture
+                    .fail_source(PhysicalStreamSourceFailure::Read)
+                    .is_err()
+            );
+            assert_eq!(capture.health(), failed);
+            assert!(!directory.0.join("physical_stream_manifest.v1").exists());
+            let prefix = PhysicalStreamRecordingAnalysis::open(&directory.0).unwrap();
+            assert_eq!(prefix.facts().len(), usize::from(has_fact));
+            if has_fact {
+                assert_eq!(prefix.facts()[0].event(), &status(1, 10));
+            }
+            assert!(prefix.current_values().is_none());
+        }
+    }
+}
+
+#[test]
+fn source_failure_cannot_relabel_closed_receipts_or_prior_storage_uncertainty() {
+    for finalize in [false, true] {
+        let directory = Directory::new();
+        let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+        capture.record(status(1, 10)).unwrap();
+        capture.stop().unwrap();
+        if finalize {
+            capture.finish().unwrap();
+        }
+        let closed = capture.health();
+        assert!(
+            capture
+                .fail_source(PhysicalStreamSourceFailure::Read)
+                .is_err()
+        );
+        assert_eq!(capture.health(), closed);
+    }
+    let directory = Directory::new();
+    let mut capture = PhysicalStreamCapture::create(&directory.0, context()).unwrap();
+    std::fs::write(
+        directory
+            .0
+            .join("physical_stream_chunks")
+            .join("00000000000000000001.chunk.v1"),
+        b"blocked",
+    )
+    .unwrap();
+    assert!(capture.record(status(1, 10)).is_err());
+    let failed = capture.health();
+    assert_eq!(
+        failed.failure.unwrap().kind,
+        PhysicalStreamCaptureFailureKind::WriterIndeterminate
+    );
+    assert!(
+        capture
+            .fail_source(PhysicalStreamSourceFailure::Read)
+            .is_err()
+    );
+    assert_eq!(capture.health(), failed);
+    assert!(!directory.0.join("physical_stream_manifest.v1").exists());
 }
 
 #[test]

@@ -35,6 +35,16 @@ pub enum PhysicalStreamCaptureOperation {
     Record,
     Stop,
     Finish,
+    Source,
+}
+
+/// Stage at which an outer receive source failed, not a CAN wire diagnosis.
+/// Detailed transport errors stay with the source owner, outside saved facts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhysicalStreamSourceFailure {
+    Open,
+    Handshake,
+    Read,
 }
 
 /// Stable reason for presentation; the returned operation error keeps storage
@@ -48,6 +58,7 @@ pub enum PhysicalStreamCaptureFailureKind {
     QueueFull,
     WriterRejected,
     WriterIndeterminate,
+    Source(PhysicalStreamSourceFailure),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +87,22 @@ pub struct PhysicalStreamCapture {
     failure: Option<PhysicalStreamCaptureFailure>,
 }
 impl PhysicalStreamCapture {
+    /// Close a failed input attempt without inventing a raw bus/loss fact or
+    /// touching the writer. The outer owner must separately shut down intake.
+    /// Closed receipts and earlier writer uncertainty cannot be overwritten.
+    pub fn fail_source(
+        &mut self,
+        reason: PhysicalStreamSourceFailure,
+    ) -> Result<(), PhysicalStreamCaptureError> {
+        if self.failed() || self.coordinator.status().state != PhysicalRecordingState::Capturing {
+            return Err(PhysicalStreamCaptureError::Unavailable);
+        }
+        self.failure = Some(PhysicalStreamCaptureFailure {
+            operation: PhysicalStreamCaptureOperation::Source,
+            kind: PhysicalStreamCaptureFailureKind::Source(reason),
+        });
+        Ok(())
+    }
     pub fn create(
         path: impl Into<PathBuf>,
         context: PhysicalRecordingContext,

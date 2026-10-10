@@ -114,7 +114,7 @@ pub use physical_session::{
 pub use physical_stream_recording::{
     PhysicalStreamCapture, PhysicalStreamCaptureError, PhysicalStreamCaptureFailure,
     PhysicalStreamCaptureFailureKind, PhysicalStreamCaptureHealth, PhysicalStreamCaptureOperation,
-    PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis,
+    PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis, PhysicalStreamSourceFailure,
 };
 
 /// Largest read-only local analysis page accepted by this application service.

@@ -18,15 +18,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #4](https://github.com/floewald/cansim/pull/4) merged the
   [DevOps gates](devops-local-gates.md) at `7dda88e`; local main synchronized
   with identical tested content. Actions remain disabled; local gates work.
-- Latest delivery: `codex/h2-read-batch-evidence` from `7dda88e`,
-  [PR #5](https://github.com/floewald/cansim/pull/5), tested code `48d5934`.
-  [Ordered H2 batch repair](h2-read-batch-evidence.md) addresses the known
-  evidence-loss prerequisite before native live recording intake. Software only;
-  no port opens/firmware/physical control. Implementation, focused review, core
-  gate, 31 desktop Rust tests/Clippy and H2 frontend regression pass. Integrate
-  the verified slice, then return to native H1 finite recording
-  intake. If already merged, start new work from synchronized main. Resume with
-  `cargo test --locked -p cansim-esp32-serial h2_batch`.
+- [PR #5](https://github.com/floewald/cansim/pull/5) merged the
+  [ordered H2 batch repair](h2-read-batch-evidence.md) at `ed79fd1`; local main
+  synchronized with identical tested content. No hardware proof is implied.
+- Latest delivery: `codex/recording-source-failure` from `ed79fd1`,
+  [PR #6](https://github.com/floewald/cansim/pull/6), tested code `4224c11`.
+  [Source-failure checkpoint](recording-source-failure.md) adds the honest
+  interrupted-input boundary needed by native live intake and reuses it in the
+  passive CLI. No desktop worker/UI or hardware action in this checkpoint.
+  Implementation, five red-first regressions, targeted review and
+  `cargo xtask check` pass. Integrate this verified checkpoint, then start the
+  background H1 receive/record owner from synchronized main; do not reimplement
+  the capture/workspace layers.
+  Resume: `cargo test --locked -p cansim-application --test physical_stream_capture_contract source_failure`.
   Verified, agreed-scope merges now have the user's standing approval under the
   [Git procedure](../engineering/git-workflow.md); unresolved decisions wait.
   Product versions remain deferred.
@@ -67,8 +71,8 @@ evidence, not current wiring/role or physical-action permission.
 
 - H3b: historical startup/missing-first-reply cause; rejected raw ingress is
   needed for the next discriminating check.
-- H2: mixed-valid/error read-batch evidence loss is repaired in software in the
-  selected slice above. Native/HIL fault acceptance and durable error export
+- H2: mixed-valid/error read-batch evidence loss is repaired in software in PR #5.
+  Native/HIL fault acceptance and durable error export
   remain unproved; the H1 fault-bench acceptance does not establish them.
 - Native UI/HIL walkthrough, generic physical TX, servo motion, LIN and other
   adapters/protocols remain separate work. Recheck actuator and bench state

@@ -74,6 +74,14 @@ software: valid surrounding observations/results survive an item error, and
 new Arm/Apply remains fault-latched. Native/HIL acceptance, durable fault export
 and H3b startup causes are not established by this repair.
 
+The [source-failure prerequisite](plans/recording-source-failure.md) now lets
+capture/workspace owners fail interrupted input without finalization, fabricated
+CAN facts or overwriting earlier writer uncertainty. The passive CLI maps
+open/handshake/read errors to it. Native live recording still needs an app-owned
+background source, explicit ownership and Stop/join-before-finalize; do not feed
+the recorder from UI polling. Source health is process-local, not a durable fault
+export. No new hardware evidence is claimed.
+
 ### Decision-gated work already in the backlog
 
 | Anchor | Useful next planning work | Needed before implementation / physical proof |
