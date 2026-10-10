@@ -69,7 +69,8 @@ They test containment, not the unknown startup cause.
 - [x] Integrated [PR #14](https://github.com/floewald/cansim/pull/14) at `90db477`;
   local main synchronized with identical verified content.
 - [x] Candidate startup scenarios: [attachment tests](startup-attachment-regressions.md).
-- [ ] Bounded ingress/request diagnostics implementation.
+- [x] [Bounded ingress/request diagnostics](bounded-serial-diagnostics.md)
+  implementation; original-byte HIL capture remains separately pending.
 - [ ] Original-byte capture, demonstrated repair and HIL acceptance.
 
 Resume at this plan and actual Git state, not a broad reimplementation. The

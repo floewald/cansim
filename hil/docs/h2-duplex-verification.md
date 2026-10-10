@@ -69,10 +69,66 @@ It is typed process-local diagnostic output, **not** an original-byte capture,
 private trace container, complete durable audit or long-running recording.
 Never run a second serial capture reader alongside this owner.
 
+### Original-byte startup diagnostic capture
+
+After fresh preflight and receive-only authorization, use a **new** output name:
+
+```sh
+cargo run --locked -p cansim-esp32-serial --example h2-duplex-bench -- \
+  --port /dev/cu.usbserial-0001 --isolated-bench --servo-disconnected --seconds 30 \
+  --diagnostics target/cansim/h2-startup-01.diag \
+  > target/cansim/h2-startup-01.log 2>&1
+```
+
+The parent directory must already exist. The diagnostic file is create-new;
+an existing file refuses the run before hardware opens. Choose a new companion
+log name too: shell redirection can overwrite that log. On Unix the new
+diagnostic file is owner-only. Both artifacts stay local/ignored under the
+[corpus policy](../../docs/engineering/trace-corpus-policy.md).
+Do not repeat until green or combine `--diagnostics` with `--enable-control`;
+that combination is rejected. This mode never Arms or sends a target.
+
+The existing worker is the sole reader/writer. Its wrapper copies at most
+4096 I/O events and 256 KiB of original bytes, for at most the selected run
+duration measured from wrapper creation. Limits count timeouts, flushes and
+offered write bytes too. Exhaustion stops diagnostic retention, not ordinary
+intake, and exports the first truncation reason. Only whole events are retained.
+Bounds do not preempt a hung OS open/write/flush call or guarantee stop latency.
+Export happens after ordinary/error shutdown joins the owner; Ctrl-C/process
+kill/panic-abort can leave only a pending header. This is not crash-durable.
+Export failure is reported with the original run outcome and a nonzero exit.
+
+Private `cansim-serial-diagnostic-v1` records contain:
+
+- Ordered I/O ordinal, call start/end microseconds, operation, outcome and
+  exact lowercase hex. `-` means no bytes, not an inferred missing packet.
+- Read records: original bytes actually returned in that read. Timeout/EOF/error
+  remain distinct. On error no returned byte count is known.
+- Write records: the **offered** bytes; `ok:N` means only the first N were
+  accepted by the host API. Subsequent short-write calls retain the offered
+  suffix. Error means uncertain progress within that call, not zero delivery.
+  Capability request identity is recoverable from these unchanged packet bytes;
+  retry call times are retained, without interpreting them as gateway receipt.
+- Flush results and raw OS error codes where available. Success does not prove
+  device receipt. The clock is monotonic host time from wrapper creation,
+  **not** the worker's host receipt epoch, device time or CAN wire time.
+
+Keep the typed `.log` separate from this original byte prefix. To reproduce a
+parser rejection, feed retained successful read hex chunks to the existing
+stream decoder in recorded order, preserving boundaries; minimize only a copy.
+Do not generate substitute packets and call them an original capture.
+`export=finished` means the bounded artifact exported, not that intake was
+fault-free or the entire run was retained. Inspect `truncation`, run result and
+the final export marker. A missing marker makes export completion unknown.
+Record exact source revision, actual firmware identity and topology separately
+in the run record. The exporter does not attest them or persist command audit.
+
 On a surprise, preserve what is available before changing the setup. Follow the
 [analysis workflow](../../docs/engineering/diagnostic-analysis.md): reproduce a
 specific scenario as a regression before repairing it; do not reset/retry until
-green. Rejected original UART bytes are not exported by this entrypoint yet.
+green. Use the optional diagnostic prefix above to preserve rejected ingress;
+the console alone still cannot reproduce it. Software tests verify capture
+transparency and fault containment, not the historical startup cause.
 
 The finite 1–120-second deadline is a test bound, not product recording policy.
 Deadline/EOF/process exit/fault closes resources without manufacturing Disarm

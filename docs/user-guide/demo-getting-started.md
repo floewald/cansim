@@ -466,6 +466,12 @@ external MCP service or JSON export is implemented yet.
 
 ### Verify the new background H2 path
 
+For an intermittent startup problem, the same terminal tool now has an optional
+receive-only `--diagnostics NEW_FILE` byte capture. Follow its
+[fresh-preflight command and evidence guide](../../hil/docs/h2-duplex-verification.md#original-byte-startup-diagnostic-capture).
+Keep the companion console log; original serial bytes and decoded observations
+answer different questions. Capture does not fix startup or enable controls.
+
 For the new background-worker path, use the opt-in
 [terminal HIL verification](../../hil/docs/h2-duplex-verification.md). It lists
 the receive-only and separately enabled manual control commands. This is not

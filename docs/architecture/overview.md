@@ -501,6 +501,17 @@ resource closure never fabricates Disarm or actuator-stop proof. Native paths
 are unchanged. The [early HIL gate](../../hil/docs/h2-duplex-verification.md)
 precedes S3/S4/L1; software tests do not complete it.
 
+The bench now offers opt-in, receive-only bounded original-I/O diagnostics.
+A transparent adapter wrapper observes the same owned serial reads/writes;
+it retains exact read boundaries, offered request bytes, short-write progress,
+write/flush errors and monotonic call times. Retention bounds stop only this
+diagnostic prefix, with visible truncation, never ordinary intake or its fault
+latch. Post-close export uses a create-new private text artifact; no disk I/O
+occurs on the reader, and no second hardware owner is added. Observer/export
+failure remains distinct from transport results. This is not a canonical CAN
+recording, device-receipt proof, crash-durable capture, native integration or a
+startup repair. See the [bounded diagnostic slice](../plans/bounded-serial-diagnostics.md).
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

@@ -1,10 +1,14 @@
 //! Opt-in isolated HIL entrypoint. Default tests exercise guards, not hardware.
 use cansim_application::*;
 use cansim_core::AdapterId;
-use cansim_esp32_serial::open_duplex_explicit;
+use cansim_esp32_serial::{
+    CaptureLimits, DiagnosticCapture, DiagnosticSerial, Esp32H2Duplex, Esp32H2GatewaySerial,
+    open_h2_explicit,
+};
 use cansim_physical::{PhysicalChannelId, PhysicalHistorySource};
 use std::{
-    io::{self, BufReader, Read},
+    fs::{File, OpenOptions},
+    io::{self, BufReader, Read, Write},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -15,18 +19,20 @@ struct Options {
     port: String,
     seconds: u64,
     control: bool,
+    diagnostics: Option<String>,
 }
 #[derive(Debug, PartialEq, Eq)]
 enum Action {
     Command(MotorH2Command),
     Quit,
 }
-const USAGE: &str = "h2-duplex-bench --port ENDPOINT --isolated-bench --servo-disconnected [--seconds 1..120] [--enable-control]\nFixed adapter 1/channel 0, Classic CAN 500000 bit/s. Default: capability requests and reception only.\nControl mode accepts separate arm, target 0..1000, disarm, quit commands. No automatic arm/retry.\nFinite deadline/exit closes resources, NOT confirmed Disarm or actuator-stop proof.";
+const USAGE: &str = "h2-duplex-bench --port ENDPOINT --isolated-bench --servo-disconnected [--seconds 1..120] [--enable-control | --diagnostics NEW_FILE]\nFixed adapter 1/channel 0, Classic CAN 500000 bit/s. Default: capability requests and reception only.\nDiagnostics: receive-only original I/O prefix; 4096 events/256 KiB/run-duration, exported after close.\nControl mode accepts separate arm, target 0..1000, disarm, quit commands. No automatic arm/retry.\nFinite deadline/exit closes resources, NOT confirmed Disarm or actuator-stop proof.";
 fn options(args: &[String]) -> Result<Options, String> {
     let mut seen = std::collections::BTreeSet::new();
     let mut port = None;
     let mut seconds = 30;
     let mut control = false;
+    let mut diagnostics = None;
     let mut args = args.iter();
     while let Some(key) = args.next() {
         if !seen.insert(key.as_str()) {
@@ -44,11 +50,19 @@ fn options(args: &[String]) -> Result<Options, String> {
                     .map_err(|_| "invalid duration")?;
             }
             "--enable-control" => control = true,
+            "--diagnostics" => {
+                diagnostics = Some(args.next().ok_or("missing diagnostics path")?.clone())
+            }
             "--isolated-bench" | "--servo-disconnected" => {}
             _ => return Err("unknown option".into()),
         }
     }
     let port = port.ok_or("explicit gateway port required")?;
+    if let Some(path) = &diagnostics
+        && (control || path.is_empty() || path.len() > 4096 || path.chars().any(char::is_control))
+    {
+        return Err("diagnostics require a valid new output path and receive-only mode".into());
+    }
     if port.is_empty()
         || port.len() > 256
         || port.chars().any(char::is_control)
@@ -64,6 +78,7 @@ fn options(args: &[String]) -> Result<Options, String> {
         port,
         seconds,
         control,
+        diagnostics,
     })
 }
 fn action(text: &str, control: bool, state: PhysicalMotorH2ControlState) -> Result<Action, String> {
@@ -121,6 +136,66 @@ fn console<R: Read>(input: R, sender: mpsc::SyncSender<Result<String, String>>) 
     // deadline; this input-only thread never owns hardware and isn't joined.
 }
 fn run(settings: Options) -> Result<(), String> {
+    // Create-new prevents accidental evidence overwrite. Preflight the output
+    // before opening hardware; export after run_bench returns and joins its owner,
+    // even when initial capability writes, intake or authority acceptance fail.
+    let diagnostic = prepare_diagnostics(&settings)?;
+    let result = run_bench(settings, diagnostic.as_ref().map(|(c, _)| c.clone()));
+    if let Some((capture, file)) = diagnostic
+        && let Err(error) = finish_diagnostic_export(&capture, file, &result)
+    {
+        return Err(format!(
+            "diagnostic export FAILED: {error}; original run-result={result:?}; partial output is not complete"
+        ));
+    }
+    result
+}
+fn prepare_diagnostics(settings: &Options) -> Result<Option<(DiagnosticCapture, File)>, String> {
+    let Some(path) = &settings.diagnostics else {
+        return Ok(None);
+    };
+    let mut file =
+        create_diagnostic_output(path).map_err(|e| format!("diagnostic output preflight: {e}"))?;
+    writeln!(file, "selected-port={:?} adapter=1 channel=0 classic-bitrate=500000 provenance=adapter-io-original\nexport=pending no-crash-durability", settings.port)
+        .map_err(|e| format!("diagnostic header: {e}"))?;
+    let limits =
+        CaptureLimits::new(4096, 262_144, settings.seconds * 1_000_000).map_err(str::to_owned)?;
+    Ok(Some((DiagnosticCapture::new(limits), file)))
+}
+fn finish_diagnostic_export(
+    capture: &DiagnosticCapture,
+    mut output: impl Write,
+    result: &Result<(), String>,
+) -> Result<(), String> {
+    let snapshot = capture.snapshot().map_err(str::to_owned)?;
+    println!(
+        "diagnostic prefix: {} I/O calls, {} bytes, truncation={:?}; not device receipt or a complete CAN trace",
+        snapshot.records.len(),
+        snapshot.retained_bytes,
+        snapshot.truncation
+    );
+    writeln!(output, "run-result={result:?}").map_err(|e| e.to_string())?;
+    snapshot
+        .write_text(&mut output)
+        .map_err(|e| e.to_string())?;
+    // Ordinary export completion, not full-run capture or crash durability.
+    writeln!(output, "export=finished")
+        .and_then(|_| output.flush())
+        .map_err(|e| e.to_string())
+}
+fn create_diagnostic_output(path: &str) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+trait BenchIo: Read + Write + Send {}
+impl<T: Read + Write + Send> BenchIo for T {}
+fn run_bench(settings: Options, capture: Option<DiagnosticCapture>) -> Result<(), String> {
     println!(
         "Selected gateway {} · adapter 1/channel 0 · Classic 500000 bit/s · {}",
         settings.port,
@@ -148,8 +223,24 @@ fn run(settings: Options) -> Result<(), String> {
         1,
         reservation,
         move || {
-            open_duplex_explicit(&settings.port, AdapterId::new(1), PhysicalChannelId::new(0))
-                .map_err(|e| e.to_string())
+            let port = open_h2_explicit(
+                &settings.port,
+                AdapterId::new(1),
+                PhysicalChannelId::new(0),
+                Duration::from_millis(50),
+            )
+            .map_err(|e| e.to_string())?
+            .into_inner();
+            let port: Box<dyn BenchIo> = match capture {
+                Some(capture) => Box::new(DiagnosticSerial::new(port, capture)),
+                None => Box::new(port),
+            };
+            Esp32H2Duplex::new(Esp32H2GatewaySerial::new(
+                port,
+                AdapterId::new(1),
+                PhysicalChannelId::new(0),
+            ))
+            .map_err(|e| e.to_string())
         },
     )
     .map_err(|e| format!("{e:?}"))?;
@@ -296,6 +387,69 @@ mod tests {
         text.split_whitespace().map(str::to_owned).collect()
     }
     #[test]
+    fn diagnostic_capture_is_explicit_and_cannot_enable_control() {
+        let valid = "--port /dev/test --isolated-bench --servo-disconnected";
+        assert!(options(&args(&format!("{valid} --diagnostics /tmp/example.diag"))).is_ok());
+        for tail in [
+            "--diagnostics",
+            "--diagnostics /tmp/test --enable-control",
+            "--diagnostics /tmp/test --diagnostics /tmp/other",
+        ] {
+            assert!(options(&args(&format!("{valid} {tail}"))).is_err());
+        }
+    }
+    #[test]
+    fn diagnostic_output_never_overwrites_existing_evidence() {
+        let path = std::env::temp_dir().join(format!(
+            "cansim-diagnostic-create-new-{}",
+            std::process::id()
+        ));
+        let path = path.to_str().unwrap();
+        let mut file = create_diagnostic_output(path).unwrap();
+        file.write_all(b"original evidence").unwrap();
+        drop(file);
+        assert_eq!(
+            create_diagnostic_output(path).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(std::fs::read(path).unwrap(), b"original evidence");
+        std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn failed_handshake_still_exports_original_prefix_and_export_error_is_visible() {
+        let capture = DiagnosticCapture::new(CaptureLimits::new(10, 1000, 100).unwrap());
+        struct FailedWrite;
+        impl Read for FailedWrite {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                panic!("no read after initial write failed")
+            }
+        }
+        impl Write for FailedWrite {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                panic!("no flush after write failed")
+            }
+        }
+        let port = DiagnosticSerial::with_clock(FailedWrite, capture.clone(), || 1);
+        let error = Esp32H2Duplex::new(Esp32H2GatewaySerial::new(
+            port,
+            AdapterId::new(1),
+            PhysicalChannelId::new(0),
+        ))
+        .err()
+        .unwrap();
+        let result = Err(error.to_string());
+        let mut output = vec![];
+        finish_diagnostic_export(&capture, &mut output, &result).unwrap();
+        let text = String::from_utf8(output).unwrap();
+        assert!(text.contains("run-result=Err("));
+        assert!(text.contains("write error:BrokenPipe"));
+        assert!(text.ends_with("export=finished\n"));
+        assert!(finish_diagnostic_export(&capture, FailedWrite, &result).is_err());
+    }
+    #[test]
     fn disarmed_enum_is_not_close_proof_after_uncertain_dispatch() {
         let disarmed = PhysicalMotorH2ControlState::Disarmed;
         assert!(!can_close(disarmed, true, false));
@@ -323,7 +477,8 @@ mod tests {
             Options {
                 port: "/dev/test".into(),
                 seconds: 30,
-                control: false
+                control: false,
+                diagnostics: None
             }
         );
         for input in [
