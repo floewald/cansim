@@ -2,6 +2,14 @@
 
 ## Status and purpose — 2026-10-03
 
+**2026-10-10 ordering update:** the user selected one
+[shared live session](shared-live-session.md) for guarded control, receive,
+passive views and recording. S1/S2 establish its foundation; S3/S4 deliver the
+combined finite workflow. R2L then follows without waiting for UI styling or
+servo hardware. Existing native H1 recording and H2 control still compete for
+the single gateway lease; this target is not yet implemented. A real 48-hour
+workload/soak is explicit later acceptance, not merely a larger finite cap.
+
 **2026-10-09 ordering update:** milestone outcomes below remain the broader
 direction. For current implemented status and the next software/decision/HIL
 queue, use the [backlog triage](../backlog.md#next-slice-triage--2026-10-09).

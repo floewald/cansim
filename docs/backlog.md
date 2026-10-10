@@ -17,6 +17,20 @@ or newly accepted architecture decisions.
 
 ## Next-slice triage — 2026-10-09
 
+**2026-10-10 user-selected return point:** prioritize the
+[shared live session](plans/shared-live-session.md): one connection owner for
+guarded commands, receive observations, passive chart queries and recording.
+S1's bounded passive live-feed component is now implemented with deterministic
+tests, not native integration. Next is S2's duplex owner, then S3/S4's finite
+recorded/native guarded loop. Those steps remain planned, not delivered.
+The current separate H1 recorder/H2 controls remain mutually exclusive; do not
+remove the lease or open a second reader. H1 recording UI-only work is deferred.
+Then deliver **M2a/R2L** before further visual polish: no preset duration/fact
+limit, bounded memory/queue, chunk/index storage and range reopen, explicit
+resource failure. A selected real 48-hour soak remains separate acceptance,
+not a promise made by deterministic timestamp simulation. The plan owns the
+checkpoint order; the existing backlog IDs remain the product anchors.
+
 This orders existing items, not a second backlog. "Ready" means ready to write
 a small implementation plan, with harness checks/review still required. This
 planning work opens no ports, flashes no boards and grants no transmission.
@@ -83,8 +97,9 @@ independent intake, a retained source lease, Stop/join-before-finalize and
 first-cause failure handling with channel-driven sources and real-file tests.
 The [native H1 binding](plans/native-h1-recording-binding.md) adds the receive-only
 adapter source and native background recording commands, plus conservative
-app-instance gateway exclusivity shared with H1/H2. Next: frontend recording
-controls, shared live-view integration and explicit ESP acceptance; do not feed
+app-instance gateway exclusivity shared with H1/H2. Frontend recording
+controls, shared live-view integration and explicit ESP acceptance were the
+previous return point; the shared-session plan above now comes first. Do not feed
 the recorder from UI polling or open a second reader for its chart. Source health
 is process-local, not a durable fault export. The existing CLI baseline does
 not prove the new native binding. No new hardware evidence is claimed.
