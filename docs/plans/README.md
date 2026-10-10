@@ -9,6 +9,12 @@ slice plan. Use the [MVP milestone roadmap](mvp-milestone-roadmap.md) for the
 broader delivery sketch. The [backlog](../backlog.md) remains the authoritative
 item index; do not read every historical plan before a bounded change.
 
+The active [shared-session track](shared-live-session.md) now includes the
+[connection ownership/stress checkpoint](connection-ownership-foundation.md)
+before duplex workers. It also records the user-selected recording size and
+rotation direction; neither a reservation nor a plan proves native multi-device
+or long-duration recording support.
+
 The [workbench window shell](workbench-window-shell.md) records the accepted
 workspace grouping, theme hierarchy and multi-monitor requirement, plus the
 first presentation-only checkpoint and remaining chart/detachment slices.

@@ -418,6 +418,19 @@ second reader may feed the recorder's chart. See the
 
 ## Planned shared live-session follow-on
 
+Application `ConnectionReservationRegistry` now provides bounded app-instance
+ownership metadata for up to a configured 64 underlying resources. Distinct
+host-resolved keys may coexist; duplicate keys and globally exclusive fallback
+claims conflict atomically. Non-cloneable guards release only their resource;
+poison fails closed. A key constructor validates bounded metadata, not actual
+hardware identity. Host resolvers must reconcile aliases, including cross-
+backend aliases; channels or duplicate USB serial values are not resource keys.
+All entrypoints must share one registry; separate instances are not OS locks.
+The existing desktop lease now delegates to this component using capacity one
+and exclusive fallback, preserving existing H1/H2/recorder exclusion and close-
+before-release ordering. Native multi-adapter maps, identity resolution and
+shared duplex workers remain open. See the [ownership/stress checkpoint](../plans/connection-ownership-foundation.md).
+
 The [shared-session plan](../plans/shared-live-session.md) records the approved
 target: a single inward-owned duplex connection feeds independent passive
 display and recorder paths while retaining guarded command policy. It is not
@@ -427,6 +440,12 @@ existing H2 finite prefix and physical-stream-v1's 4096-fact limit remain in
 force today; background H2 migration, complete durable command/audit evidence
 and long-running chunk/index storage require the plan's separate checkpoints.
 No new generic TX, adapter support or hardware acceptance is implied.
+
+The agreed long-running recording direction separates trace-segment size and
+stop/linked-next-trace policy from total run disk budget. Rotation preserves
+run/source identity and boundary references; it cannot solve disk exhaustion.
+Size accounting, reserved finalization overhead, format and recovery tests are
+L1 work, not current Settings behavior. No silent rolling deletion is accepted.
 
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at

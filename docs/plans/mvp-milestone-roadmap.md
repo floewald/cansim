@@ -137,6 +137,13 @@ then D3's sustained/burst profile and a documented long soak (for example a
 separate. A detailed recording plan is still required; this milestone does not
 choose a new container or filesystem architecture.
 
+Settings must expose trace-segment size and stop/linked-next-trace policy,
+separately from total run disk budget. Rotation preserves run/source identity
+and exact boundaries, needs finalization overhead and cannot resolve disk-full.
+The [ownership/stress plan](connection-ownership-foundation.md) records this
+approved direction; defaults, byte accounting, persistence and controls still
+need L1 implementation. Rolling deletion remains a separate explicit policy.
+
 ### Historical initial slice order
 
 1. **Discuss W2 navigation and selection before coding.** Proposed areas:

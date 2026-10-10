@@ -1,39 +1,32 @@
-//! App-instance single-gateway ownership, not device identity or OS locking.
+//! Conservative native fallback until trusted resource resolution/shared owners.
 
-use std::sync::{Arc, Mutex};
+use cansim_application::{
+    ConnectionReservation, ConnectionReservationRegistry, ConnectionReservationTarget,
+};
 
-#[derive(Clone, Default)]
-pub struct GatewayLeases(Arc<Mutex<Option<&'static str>>>);
+#[derive(Clone)]
+pub struct GatewayLeases(ConnectionReservationRegistry);
 
 pub struct GatewayLease {
-    registry: GatewayLeases,
+    _reservation: ConnectionReservation,
+}
+
+impl Default for GatewayLeases {
+    fn default() -> Self {
+        Self(ConnectionReservationRegistry::new(1).expect("constant valid registry capacity"))
+    }
 }
 
 impl GatewayLeases {
     pub fn claim(&self, owner: &'static str) -> Result<GatewayLease, String> {
-        let mut active = self
-            .0
-            .lock()
-            .map_err(|_| "gateway ownership lock poisoned")?;
-        if let Some(active) = *active {
-            return Err(format!(
-                "gateway is owned by {active}; Stop that session first"
-            ));
-        }
-        *active = Some(owner);
-        Ok(GatewayLease {
-            registry: self.clone(),
-        })
-    }
-}
-
-impl Drop for GatewayLease {
-    fn drop(&mut self) {
-        // Poisoned ownership stays unavailable. Never pretend a failed cleanup
-        // established safe release, or hold this mutex over serial I/O/join.
-        if let Ok(mut active) = self.registry.0.lock() {
-            *active = None;
-        }
+        // Entered paths/USB serial metadata cannot prove distinct resources.
+        // Keep the old exclusion until S2/S4 supply a trusted identity resolver.
+        self.0
+            .claim(ConnectionReservationTarget::ExclusiveFallback, owner)
+            .map(|reservation| GatewayLease {
+                _reservation: reservation,
+            })
+            .map_err(|error| error.to_string())
     }
 }
 

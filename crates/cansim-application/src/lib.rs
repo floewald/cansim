@@ -37,6 +37,7 @@ pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDisposition};
 
 mod background_recording;
+mod connection_ownership;
 mod device_discovery;
 mod finite_recording_workspace;
 mod latest_message;
@@ -62,6 +63,12 @@ pub use finite_recording_workspace::{
 pub use background_recording::{
     BackgroundPhysicalRecordingOwner, BackgroundRecordingError, BackgroundRecordingSnapshot,
     MAX_BACKGROUND_RECORDING_BATCH, PhysicalRecordingSource, PhysicalRecordingSourceError,
+};
+
+pub use connection_ownership::{
+    ConnectionReservation, ConnectionReservationError, ConnectionReservationRegistry,
+    ConnectionReservationTarget, ConnectionResourceKey, MAX_CONNECTION_RESERVATIONS,
+    MAX_CONNECTION_RESOURCE_KEY_BYTES,
 };
 
 pub use recording_storage_settings::{
