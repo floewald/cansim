@@ -5,8 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [original-byte findings](startup-capture-findings.md), branch
-`codex/startup-capture-findings` from synchronized main `4ed9432`.
+Active outcome: [startup fault tree](startup-capture-findings.md#fault-tree--what-failed-and-what-did-not),
+branch `codex/startup-fault-tree` from synchronized main `870882b`.
+[PR #17](https://github.com/floewald/cansim/pull/17) integrated the original-byte
+findings at `870882b`; do not recreate that capture or documentation outcome.
+Current slice is analysis only: causal tree, discriminating checks and proposed
+regression scope. No new fixture/test/repair or hardware action. Next: prefix
+promotion approval and read-only serial-open/UART-write ownership checks;
+origin remains unknown, and any startup-policy change needs a decision.
+Fresh analysis confirmed causal boundaries; Markdown (146 files) and diff
+checks PASS. This documentation checkpoint does not resolve the fault origin.
 One fresh authorized receive-only attempt exported 1044 I/O records without
 truncation but failed clean acceptance (exit 1): two startup COBS rejections,
 then matching capability and 359 valid CAN observations. No retry, Arm/target,
