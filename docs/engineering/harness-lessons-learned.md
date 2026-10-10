@@ -293,3 +293,13 @@ typed source. A Rust projection test and a frontend test with hand-written fake
 objects can both pass while disagreeing at that boundary. A real read-only
 preview helps expose it; browser screenshots still do not prove native or
 hardware behavior.
+
+## 2026-10: Synchronize fault consumption, not an old poll entry
+
+Background recording review caught a scheduling-dependent test: a notification
+that a poll started could be stale by the time a fault was queued and Stop was
+requested. Cancellation could skip the intended fault. Queue fault input before
+the first poll or wait for an explicit consumed/closing acknowledgement. For
+in-flight cancellation, observe the actual cancellation flag before releasing
+the batch. Timeouts are deadlock guards, not proof of event order. See the
+[background-owner regressions](../../crates/cansim-application/tests/background_recording_contract.rs).

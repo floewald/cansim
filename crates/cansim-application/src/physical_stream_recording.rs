@@ -45,6 +45,8 @@ pub enum PhysicalStreamSourceFailure {
     Open,
     Handshake,
     Read,
+    /// Worker creation, panic or a violated source resource contract.
+    Worker,
 }
 
 /// Stable reason for presentation; the returned operation error keeps storage

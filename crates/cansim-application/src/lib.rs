@@ -36,6 +36,7 @@ pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDisposition};
 
+mod background_recording;
 mod device_discovery;
 mod finite_recording_workspace;
 mod latest_message;
@@ -55,6 +56,11 @@ mod workbench_project;
 pub use finite_recording_workspace::{
     FinitePhysicalRecordingWorkspace, FiniteRecordingWorkspaceError, MAX_FINITE_RECORDING_ATTEMPTS,
     PhysicalRecordingAttemptId, PhysicalRecordingAttemptSnapshot,
+};
+
+pub use background_recording::{
+    BackgroundPhysicalRecordingOwner, BackgroundRecordingError, BackgroundRecordingSnapshot,
+    MAX_BACKGROUND_RECORDING_BATCH, PhysicalRecordingSource, PhysicalRecordingSourceError,
 };
 
 pub use recording_storage_settings::{

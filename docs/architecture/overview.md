@@ -384,6 +384,23 @@ not files. Browser preview refuses these commands. Live ESP intake, persistent
 catalog/import and long-running capture remain separate slices. See the
 [native controls plan](../plans/native-finite-recording-controls.md).
 
+The application now supplies `BackgroundPhysicalRecordingOwner`, a separate
+software-only receive/record service behind an inward-owned source port. One
+worker creates its source only after storage preflight, reads outside the
+workspace lock and persists bounded batches in order without UI polls. Status
+is passive; a retained worker lease blocks replacement/reopen/Forget even after
+source failure. Stop requests cancellation, drains the returned in-flight batch
+and joins/source-closes before publishing Stopped; Finalize is a separate action.
+Drop only closes ownership, never finalizes. Source/worker failure preserves
+the first cause and verified prefix; process-local detail is UTF-8 bounded.
+Host receipt time is relative to this worker's start, not a global device clock.
+Idle pacing prevents busy-spin, but bounded source reads and slow storage still
+govern stop latency. Panic handling requires unwinding; abort/process kill and
+internal poisoned-lock recovery are not promised. This owner is not yet wired
+to ESP serial, Tauri controls or live chart history. Native port exclusivity,
+receive-view integration and HIL remain next checkpoints. See the
+[background owner plan](../plans/background-recording-owner.md).
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:
