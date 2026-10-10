@@ -40,6 +40,7 @@ mod background_recording;
 mod device_discovery;
 mod finite_recording_workspace;
 mod latest_message;
+mod live_physical_feed;
 mod motor_dbc_trace;
 mod motor_trace;
 mod physical_diagnostics;
@@ -81,6 +82,12 @@ pub use device_discovery::{
 pub use latest_message::{
     MAX_VIRTUAL_LATEST_MESSAGE_ROWS, VirtualLatestMessage, VirtualLatestMessageError,
     VirtualLatestMessageKey, VirtualLatestMessageSnapshot, query_virtual_latest_messages,
+};
+
+pub use live_physical_feed::{
+    LivePhysicalFeed, LivePhysicalFeedCursor, LivePhysicalFeedError, LivePhysicalFeedId,
+    LivePhysicalFeedOmission, LivePhysicalFeedPage, LivePhysicalFeedReference, LivePhysicalFeedRow,
+    MAX_LIVE_PHYSICAL_FEED_FACTS, MAX_LIVE_PHYSICAL_FEED_PAGE,
 };
 
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};

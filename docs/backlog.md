@@ -20,8 +20,9 @@ or newly accepted architecture decisions.
 **2026-10-10 user-selected return point:** prioritize the
 [shared live session](plans/shared-live-session.md): one connection owner for
 guarded commands, receive observations, passive chart queries and recording.
-First implement S1's bounded passive live feed, then S2's duplex owner and
-S3/S4's finite recorded/native guarded loop. These are planned, not delivered.
+S1's bounded passive live-feed component is now implemented with deterministic
+tests, not native integration. Next is S2's duplex owner, then S3/S4's finite
+recorded/native guarded loop. Those steps remain planned, not delivered.
 The current separate H1 recorder/H2 controls remain mutually exclusive; do not
 remove the lease or open a second reader. H1 recording UI-only work is deferred.
 Then deliver **M2a/R2L** before further visual polish: no preset duration/fact

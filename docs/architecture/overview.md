@@ -428,6 +428,16 @@ force today; background H2 migration, complete durable command/audit evidence
 and long-running chunk/index storage require the plan's separate checkpoints.
 No new generic TX, adapter support or hardware acceptance is implied.
 
+S1 now implements `LivePhysicalFeed` as an independent application display
+projection of supplied typed physical facts. It keeps a rolling cache of at
+most 8192 facts and returns pages of at most 256, with reusable empty-tail
+cursors, stable process-local feed/append references and exact local display
+omissions. Queries are passive and non-consuming; scope refusal and counter
+exhaustion occur before cache mutation. Original events/clocks stay unchanged.
+This feed performs no decoding, capability negotiation, control, transport or
+storage I/O and is not yet wired into native H1/H2 or recording. Cache eviction
+neither reports physical CAN loss nor extends the current finite writer.
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

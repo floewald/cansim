@@ -11,8 +11,11 @@ also requires capture without a predetermined duration, including a later
 48-hour recording acceptance profile. These are staged outcomes, not implemented
 features or permission to access the connected bench.
 
-This checkpoint prepares and reviews the implementation sequence. No product,
-firmware, serial ownership or recording format changes are included. UI styling
+The initial checkpoint prepared and reviewed the sequence. The user's next
+request authorizes S1 implementation as a related checkpoint on the same
+`codex/shared-session-plan` branch: one plan-plus-feed outcome, no new branch
+stack or unrelated feature. Integrate this outcome before S2. No firmware,
+serial ownership or recording format changes are included in S1. UI styling
 is deferred until the operator can assess it at the laptop. Keep this plan and
 the [current-work pointer](current-work.md) as the resumption entry, not a new
 parallel harness or backlog.
@@ -72,8 +75,9 @@ UI/panel requests -> bounded command mailbox -> same connection owner
 
 ## Independently deliverable checkpoints
 
-Each code checkpoint gets its own bounded branch/PR from synchronized main.
-Integrate it before the next; do not build a dependent branch stack. Use focused
+S1 stays with its related planning checkpoint as noted above. Subsequent code
+checkpoints get their own bounded branch/PR from synchronized main.
+Integrate before the next; do not build a dependent branch stack. Use focused
 TDD during each checkpoint and one relevant final gate at its feature boundary.
 
 | Step | Outcome / smallest proof | Still outside this step |
@@ -114,6 +118,16 @@ references, exact omitted ranges and publication beyond cache capacity. Select
 positive bounded cache/page limits and explicit counter-exhaustion refusal in
 the S1 code contract; no unbounded snapshot or mutation on a query.
 
+S1 code limits: maximum 8192 retained display facts, maximum 256 rows per page,
+both positive. Publishing assigns a one-based sequence independent of gateway
+sequence and rejects foreign adapter/channel scope before eviction or sequence
+mutation. Boot/configuration changes remain raw evidence for later projections,
+not a new feed identity. `None` starts at local sequence 1, so a first reader
+also sees any already-evicted range. Reserve the final `u64` sequence value for
+the tail cursor; checked identity/append exhaustion refuses rather than wraps.
+Feed work is bounded by cache/page size, not total run length. No thread,
+serial, filesystem, decoding, authority or new dependencies are introduced.
+
 ## Decisions before S3/L1, not speculative work now
 
 - Select a versioned persisted envelope for host intent, request correlation,
@@ -148,7 +162,7 @@ the S1 code contract; no unbounded snapshot or mutation on a query.
 | Existing guarded faults survive ownership change | Mixed valid/error/valid batch; fault then queued target; foreign handle/scope/correlation; no new request escapes latch | Physical recovery, safe actuator stopping |
 | Long capture is bounded and failure is honest | Input beyond former caps; bounded buffers/index memory; disk/queue uncertainty and interrupted-prefix/range reopen | Real two-day soak, universal power-loss durability or losslessness |
 
-For this planning checkpoint, one independent read-only adversarial reviewer
+For the initial planning checkpoint, one independent read-only adversarial reviewer
 checks single-owner migration, false evidence and scope creep; stop at PASS or
 actionable findings. Validate Markdown and diff only; no full code suite for
 unchanged software. Each later deep-lane code slice names its own focused
@@ -159,7 +173,7 @@ code acceptance.
 
 - [x] Plan review closed; backlog/roadmap/current-work agree.
 - [x] Planning Markdown/diff checks (137 Markdown files); local commit checkpoint.
-- [ ] S1 passive live-feed implementation and focused TDD evidence.
+- [x] S1 passive live-feed implementation and focused TDD evidence.
 - [ ] S2 single duplex owner and guarded fault regressions.
 - [ ] S3 finite recorded guarded loop and persisted evidence contract.
 - [ ] S4 native shared session integration.
@@ -171,8 +185,8 @@ code acceptance.
 Restart/resume: inspect Git and [current-work](current-work.md), then this
 checklist. Do not rerun old hardware checkpoints or recreate completed H1
 recording layers. S1's proposed focused test target is
-`cargo test --locked -p cansim-application --test live_physical_feed_contract`;
-create it during TDD, not treat its absence now as a failing delivered feature.
+`cargo test --locked -p cansim-application --test live_physical_feed_contract`.
+It now exists; do not recreate the completed S1 component.
 Generic physical TX, panels/rest-bus authoring, LIN and other protocols remain
 in the [backlog](../backlog.md). No hardware action is required to start S1.
 
@@ -185,8 +199,38 @@ of the ready contract above. This is plan review, not implementation acceptance.
 Documentation and whitespace checks are the only relevant gate for this branch;
 code/firmware/frontend/native/HIL/load/soak checks are not rerun or claimed.
 
-`cargo xtask docs`: PASS, 137 Markdown files. `git diff --check`: PASS.
-Commit subject: `Plan shared live session and long-running recording` on the
-planning branch above. Confirm the actual clean Git checkpoint on resume and
-integrate this bounded docs-only outcome before creating S1's branch. No push,
-PR creation, merge or hardware action is included in this local checkpoint.
+Initial docs-only evidence: `cargo xtask docs` PASS (137 Markdown files),
+`git diff --check` PASS. Commit `cd49941`, subject
+`Plan shared live session and long-running recording`, on the branch above.
+That checkpoint did not push, create a PR, merge or act on hardware. The S1
+continuation below supersedes its integration-before-new-branch return point.
+
+## S1 software checkpoint
+
+The user authorized implementation after the planning commit `cd49941`. S1 is
+a related checkpoint on the same branch, superseding the original suggestion
+to integrate a separate docs-only PR first. No dependent branch was created.
+Before S2, integrate this bounded plan-plus-feed outcome through the Git workflow.
+
+Seven original contract tests failed behaviorally against the publish/page
+scaffold before implementation. Eight contract tests now pass, plus two private
+unit tests for identity/append exhaustion. They cover empty/live tail progress,
+independent readers, capacity-one eviction, immutable old pages/raw references,
+exact display omissions, foreign adapter/channel/session refusal, known/unknown
+host scope, cache/page bounds and 10,000 publications through a three-row cache.
+The latter checks append/cache behavior, not gateway stream validation or an
+elapsed-time recording soak. No clocks or physical loss facts are manufactured.
+
+Code review risk: stable references, cursor/eviction ordering, scope refusal and
+counter exhaustion. Independent code review PASS, no P1/P2 findings; all ten
+focused checks and whitespace check were independently verified. Final feature
+gate: `cargo xtask check` PASS (format, core Clippy/tests, 137 Markdown checks).
+`git diff --check` PASS. Frontend/desktop
+and firmware are unchanged, so their suites are not rerun. Native integration,
+RX/TX/record ownership, disk capture, load, Windows/Linux runtime and HIL remain
+unproved. No connected board was opened, reset, flashed, armed or commanded.
+
+Local commit subject: `Add bounded shared physical live feed`. Product code and
+tests match the reviewed/final-gated tree; only documentation receipts follow
+that gate. Resume by verifying this clean checkpoint and integrating the
+plan-plus-S1 branch before S2. Push/PR/merge remain separate authorized actions.
