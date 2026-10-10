@@ -37,6 +37,20 @@ event variants, plus the healthy near miss. Successful tail input must not
 clear the first fault or make current status valid again. This software check
 does not establish actual bus-off, lost acknowledgement or actuator-stop behavior.
 
+## 2026-10: Batch-end equality cannot validate queued authority
+
+The duplex-owner review reproduced a queued Arm escaping after capability
+changed from 500 to 250 kbit/s and back inside one consumed batch. Comparing
+only the final snapshot hid that transition. A red-first gated regression now
+checks per-item authority changes: any transition advances a checked revision
+before dispatch, even if the final capability matches the original. Normal
+status updates do not invalidate intent; valid tail evidence is still retained.
+
+When batching authority updates, retain transitions rather than only net
+differences. Use a constant-size authority key, not cloned display history per
+item. This scheduling check establishes neither actual serial deadlines nor
+physical acknowledgement or actuator safety.
+
 ## 2026-10: Small commits need a bounded integration loop
 
 PR #1 eventually integrated 129 commits beyond GitHub `main`; local `main` was

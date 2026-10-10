@@ -468,6 +468,25 @@ Disarm remains available, without claiming physical stop. These are supplied
 typed-fact tests, not an autonomous receiver, durable audit, native migration
 or long-running recording. See the [S2b checkpoint](../plans/incremental-h2-state.md).
 
+The [background duplex component](../plans/background-duplex-owner.md) now
+owns a supplied H2 port on one application worker. Polls and existing guarded
+Arm/Move/Disarm writes run outside view locks; passive raw pages and bounded
+state snapshots do not drive intake. A bounded mailbox validates the live
+session and checked authority revision on admission and after the next ordered
+batch, before dispatch. Any per-item authority transition invalidates queued
+intent, including a capability change followed by restoration in one batch;
+ordinary status updates do not. A dispatch receipt is not a controller result
+or ECU effect. Valid tails survive faults, without clearing the first fault.
+
+Resource cancellation refuses queued work and drains the returned batch; source
+closure and join precede reservation release. Closed snapshots retain history
+but expose no current status. Shutdown is not confirmed Disarm or an operator
+Disconnect substitute. Adapter poll/write deadlines must bound external I/O;
+the worker cannot preempt a hung port. The component uses shared read-only raw
+cache handles and checked counters, not unbounded history. Native H2 still uses
+the finite path until a separate adapter/native binding; no recorder attachment,
+new hardware proof or removal of the finite recording limit is implied.
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

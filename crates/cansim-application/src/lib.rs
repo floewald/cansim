@@ -1396,3 +1396,11 @@ impl From<MotorStatusFrameError> for MotorDemoError {
         Self::Status(error)
     }
 }
+mod background_duplex;
+pub use background_duplex::{
+    BackgroundMotorH2Owner, DuplexCommandContext, DuplexDispatchError, DuplexDispatchResult,
+    DuplexOwnerError, DuplexSnapshot, DuplexSubmitError, MAX_DUPLEX_BATCH, MAX_DUPLEX_MAILBOX,
+    MotorH2Command, MotorH2CommandTicket, MotorH2ConnectionHandle, MotorH2DuplexPort,
+    MotorH2Intake,
+};
+pub use live_motor_h2::LiveMotorH2Reader;
