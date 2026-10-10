@@ -26,7 +26,8 @@ code is unchanged, so do not repeat the unrelated whole workspace suite.
 
 - [x] Synthetic scenarios and clean/post-handshake near misses.
 - [x] Focused checks and targeted review PASS.
-- [ ] Commit/PR integration before bounded ingress implementation.
+- [x] Committed verified slice; [PR #15](https://github.com/floewald/cansim/pull/15)
+  ready for exact-head integration before bounded ingress implementation.
 - [ ] Actual-byte capture, demonstrated repair and HIL repeat (separate slices).
 
 Results: two new tests sweep every byte offset of the generated status packet
@@ -40,3 +41,8 @@ Seven duplex contracts, existing serial/unit and four example guards pass;
 serial all-target Clippy, formatting, docs (144 Markdown files) and diff pass.
 One targeted reviewer independently ran both new tests and returned PASS.
 No hardware opened; bounded ingress/request diagnostics remain the next slice.
+
+Tested code `daf4338df189b69c9c82a0a88d038060fc002958`; later receipts are
+Markdown only. Inspect actual PR/Git state: if merged, synchronize main and
+start the bounded ingress slice from it; never recreate these tests or stack
+work on this completed test branch.

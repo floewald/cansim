@@ -9,11 +9,14 @@ Active outcome: [synthetic startup attachment tests](startup-attachment-regressi
 branch `codex/startup-attachment-regressions` from synchronized main `90db477`.
 Test-only candidate mechanism, not a historical root-cause repair. Seven duplex
 contracts, existing serial checks/four example guards, targeted review, serial
-lint/fmt, docs (144 files) and diff PASS. Integration pending; no serial open,
+lint/fmt, docs (144 files) and diff PASS. [PR #15](https://github.com/floewald/cansim/pull/15)
+is ready; inspect actual merge/Git state before resuming. Tested code `daf4338`;
+later receipts are Markdown only. No serial open,
 firmware or authority changes. Every generated packet offset is swept with
 1/7/256-byte reads: COBS rejection, retained exact tail and fault-latched Arm
 refusal reproduced; clean/post-handshake near misses pass. Historical cause is
-still unknown. Next after integration: bounded ingress/request diagnostics.
+still unknown. If PR #15 is merged, synchronize main and start bounded
+ingress/request diagnostics there; do not rebuild these completed tests.
 The [harness update](startup-evidence-readiness.md) is integrated in
 [PR #14](https://github.com/floewald/cansim/pull/14) at `90db477`; 143 Markdown
 files and diff/self-check passed. Do not recreate or remerge it.
