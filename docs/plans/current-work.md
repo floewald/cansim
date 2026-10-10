@@ -21,7 +21,8 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #5](https://github.com/floewald/cansim/pull/5) merged the
   [ordered H2 batch repair](h2-read-batch-evidence.md) at `ed79fd1`; local main
   synchronized with identical tested content. No hardware proof is implied.
-- Active branch: `codex/recording-source-failure` from `ed79fd1`.
+- Latest delivery: `codex/recording-source-failure` from `ed79fd1`,
+  [PR #6](https://github.com/floewald/cansim/pull/6), tested code `4224c11`.
   [Source-failure checkpoint](recording-source-failure.md) adds the honest
   interrupted-input boundary needed by native live intake and reuses it in the
   passive CLI. No desktop worker/UI or hardware action in this checkpoint.
