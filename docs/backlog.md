@@ -77,10 +77,14 @@ and H3b startup causes are not established by this repair.
 The [source-failure prerequisite](plans/recording-source-failure.md) now lets
 capture/workspace owners fail interrupted input without finalization, fabricated
 CAN facts or overwriting earlier writer uncertainty. The passive CLI maps
-open/handshake/read errors to it. Native live recording still needs an app-owned
-background source, explicit ownership and Stop/join-before-finalize; do not feed
-the recorder from UI polling. Source health is process-local, not a durable fault
-export. No new hardware evidence is claimed.
+open/handshake/read errors to it. The
+[background finite owner](plans/background-recording-owner.md) now implements
+independent intake, a retained source lease, Stop/join-before-finalize and
+first-cause failure handling with channel-driven sources and real-file tests.
+Native live recording still needs the H1 adapter binding, shared native port
+exclusivity and recording-control/live-view integration; do not feed the
+recorder from UI polling or open a second reader for its chart. Source health
+is process-local, not a durable fault export. No new hardware evidence is claimed.
 
 ### Decision-gated work already in the backlog
 
