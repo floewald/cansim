@@ -18,12 +18,13 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #4](https://github.com/floewald/cansim/pull/4) merged the
   [DevOps gates](devops-local-gates.md) at `7dda88e`; local main synchronized
   with identical tested content. Actions remain disabled; local gates work.
-- Active branch: `codex/h2-read-batch-evidence` from `7dda88e`.
+- Latest delivery: `codex/h2-read-batch-evidence` from `7dda88e`,
+  [PR #5](https://github.com/floewald/cansim/pull/5), tested code `48d5934`.
   [Ordered H2 batch repair](h2-read-batch-evidence.md) addresses the known
   evidence-loss prerequisite before native live recording intake. Software only;
   no port opens/firmware/physical control. Implementation, focused review, core
-  gate, 31 desktop Rust tests/Clippy and H2 frontend regression pass. Publish
-  and integrate the ready slice, then return to native H1 finite recording
+  gate, 31 desktop Rust tests/Clippy and H2 frontend regression pass. Integrate
+  the verified slice, then return to native H1 finite recording
   intake. If already merged, start new work from synchronized main. Resume with
   `cargo test --locked -p cansim-esp32-serial h2_batch`.
   Verified, agreed-scope merges now have the user's standing approval under the

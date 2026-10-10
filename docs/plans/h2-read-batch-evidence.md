@@ -44,7 +44,7 @@ fresh role/profile/wiring/actuator/serial-owner confirmation and authorization.
 
 - [x] Red regression, repair and meaningful near misses.
 - [x] Desktop integration and focused review closure.
-- [ ] Final checks, docs, commit/PR/integration receipt.
+- [x] Final checks, docs and commit/PR readiness.
 
 Evidence: the initial combined-read test failed with only `packet-fault`,
 instead of capability/fault/frame. Both native tests also failed red with one
@@ -61,6 +61,13 @@ desktop all-target Clippy passed offline. `npm run test:h2` passed on the verifi
 Node 24.21.0/npm 11.19.0 runtime. Frontend sources were unchanged; no native
 window, firmware, HIL, platform-runtime, sustained-load or durable error-export
 claim. No serial port was opened. Git diff whitespace checks passed.
+
+Tested code commit: `48d59349c00c86155526f3c525a0d816b0f77a85`.
+[PR #5](https://github.com/floewald/cansim/pull/5) contains this bounded repair;
+the follow-up receipt changes docs only and needs only Markdown/diff checks.
+Merge the verified head under the user's standing policy, then synchronize main.
+If PR #5 is already merged when resuming, do not recreate this work: inspect Git
+and return to native H1 finite recording intake on a new branch.
 
 Resume: `cargo test --locked -p cansim-esp32-serial h2_batch`.
 After this repair return to native H1 finite recording intake; H3b startup cause
