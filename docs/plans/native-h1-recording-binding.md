@@ -55,7 +55,7 @@ Frontend unchanged, so no repeat frontend gate. HIL explicitly pending; the
 - [x] Adapter source and red-first scripted-byte tests.
 - [x] Shared native lease and controller/commands with regression tests.
 - [x] Review closure, gates and docs.
-- [ ] Commit/PR integration receipt.
+- [x] Verified commit/PR receipt; integrate exact head under standing approval.
 
 Resume: `cargo test --locked -p cansim-esp32-serial recording_source`.
 Next: explicit UI recording controls, then authorized native ESP acceptance.
@@ -85,3 +85,9 @@ Next: explicit UI recording controls, then authorized native ESP acceptance.
   adapter, long soak or universal power-loss claim. Existing 4096-fact bound
   remains; failure diagnostics are process-local. The 2026-10-10 CLI baseline
   remains evidence for that older CLI path only.
+
+Tested code: `6c417010a95d625a824fa20bd233be0c402ad9fe`.
+[PR #8](https://github.com/floewald/cansim/pull/8) carries this outcome.
+Only documentation receipts follow that code; validate Markdown/diff and verify
+no product change before merging exact head. Synchronize main and compare the
+resulting tree before frontend work. No branch deletion or hardware action.

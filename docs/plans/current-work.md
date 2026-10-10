@@ -27,15 +27,17 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #7](https://github.com/floewald/cansim/pull/7) merged the
   [background owner](background-recording-owner.md) at `a1213d3`; synchronized
   main is the base for the current native binding. Do not rebuild that owner.
-- Active: `codex/native-h1-recording-binding` from `a1213d3`,
+- Latest delivery: `codex/native-h1-recording-binding` from `a1213d3`,
+  [PR #8](https://github.com/floewald/cansim/pull/8), tested code `6c41701`.
   [native H1 binding plan](native-h1-recording-binding.md). Receive-only adapter
   source, native background commands and shared H1/H2/recorder gateway lease.
   No frontend controls, shared live-history view or new hardware acceptance.
   Resume: `cargo test --locked -p cansim-desktop --offline h1_recordings`.
   Software complete: adapter 10 checks, desktop 39 checks, core/desktop gates
-  and targeted review closure PASS. Publish/integrate this slice before frontend
-  controls; do not feed recording from UI polling or open a second reader for
-  its chart. Actual OS thread-creation failure is state-modeled, not injected.
+  and targeted review closure PASS. Integrate verified PR head and sync main
+  before frontend controls. If already merged, start there; do not rebuild this
+  binding, feed recording from UI polling or open a second reader for its chart.
+  Actual OS thread-creation failure is state-modeled, not injected.
   Verified, agreed-scope merges now have the user's standing approval under the
   [Git procedure](../engineering/git-workflow.md); unresolved decisions wait.
   Product versions remain deferred.
