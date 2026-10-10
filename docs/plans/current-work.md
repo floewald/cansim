@@ -5,7 +5,7 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active software outcome: **S2 background duplex component**, branch
+Completed software outcome: **S2 background duplex component**, branch
 `codex/background-duplex-owner` from synchronized main `d641f507` after merged
 [PR #11](https://github.com/floewald/cansim/pull/11). Follow the
 [duplex plan](background-duplex-owner.md): autonomous supplied-port intake,
@@ -15,7 +15,11 @@ and the existing 18 H2 contracts pass. Review found a capability change-then-
 restore within one batch admitting stale Arm; a red-first regression reproduced
 it, per-item authority tracking repaired it, and finding closure is PASS.
 Final core gate PASS (140 Markdown files), desktop suite PASS (39) and diff
-check PASS. Integration is pending; inspect actual Git before repeating.
+check PASS. Tested code `486fc04cd2822635c62529b27c0f26818e8e9eb3`;
+later receipts are Markdown only. [PR #12](https://github.com/floewald/cansim/pull/12)
+is ready under standing merge approval; inspect actual merge/Git status.
+Once merged, synchronize main and start the adapter checkpoint from it, rather
+than extending this completed delivery branch.
 Resume: `cargo test --locked -p cansim-application --test background_duplex_contract`.
 Next: real H2 adapter binding, then S3 persisted guarded recording, S4 native
 integration and L1 long storage. No actual serial/native/writer binding or

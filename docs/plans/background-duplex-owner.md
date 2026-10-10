@@ -74,8 +74,12 @@ one batch admitting stale queued Arm; the focused regression failed with an
 actual dispatch, then passed with per-item constant-size authority tracking.
 Finding closure is PASS; no remaining actionable defect in that finding's scope.
 Final `cargo xtask check` passes (140 Markdown files); the affected offline
-desktop suite passes all 39 checks. `git diff --check` passes. Integration is
-pending; no hardware was opened. Native runtime, Windows/Linux behavior,
+desktop suite passes all 39 checks. `git diff --check` passes. Tested code:
+`486fc04cd2822635c62529b27c0f26818e8e9eb3`, base `d641f507`; following receipts
+are Markdown only. [PR #12](https://github.com/floewald/cansim/pull/12) is ready;
+verify actual merge/main status before starting the adapter checkpoint. The
+integration checklist stays open until GitHub confirms it. No hardware was opened.
+Native runtime, Windows/Linux behavior,
 real I/O deadlines/load, durable recording and physical control remain unproved.
 
 Resume: `cargo test --locked -p cansim-application --test background_duplex_contract`.
