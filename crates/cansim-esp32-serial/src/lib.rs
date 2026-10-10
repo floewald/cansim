@@ -17,6 +17,11 @@ mod recording_source;
 pub use recording_source::{Esp32RecordingSource, open_recording_explicit};
 mod duplex;
 pub use duplex::{Esp32H2Duplex, open_duplex_explicit};
+mod diagnostics;
+pub use diagnostics::{
+    CaptureLimits, CaptureSnapshot, CaptureTruncation, DiagnosticCapture, DiagnosticOperation,
+    DiagnosticOutcome, DiagnosticRecord, DiagnosticSerial, TruncationReason,
+};
 
 use std::fmt;
 use std::io::{self, Read, Write};

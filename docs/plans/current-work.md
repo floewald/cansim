@@ -5,18 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [synthetic startup attachment tests](startup-attachment-regressions.md),
-branch `codex/startup-attachment-regressions` from synchronized main `90db477`.
-Test-only candidate mechanism, not a historical root-cause repair. Seven duplex
-contracts, existing serial checks/four example guards, targeted review, serial
-lint/fmt, docs (144 files) and diff PASS. [PR #15](https://github.com/floewald/cansim/pull/15)
-is ready; inspect actual merge/Git state before resuming. Tested code `daf4338`;
-later receipts are Markdown only. No serial open,
-firmware or authority changes. Every generated packet offset is swept with
-1/7/256-byte reads: COBS rejection, retained exact tail and fault-latched Arm
-refusal reproduced; clean/post-handshake near misses pass. Historical cause is
-still unknown. If PR #15 is merged, synchronize main and start bounded
-ingress/request diagnostics there; do not rebuild these completed tests.
+Active outcome: [bounded serial diagnostics](bounded-serial-diagnostics.md),
+branch `codex/bounded-serial-diagnostics` from synchronized main `fd7eec0`.
+Opt-in original-I/O prefix/export for the existing bench, not a startup repair.
+Software implementation, focused tests, targeted review and `cargo xtask check`
+(145 Markdown files) PASS; commit/integration pending. No serial open, firmware
+or control action. No startup root-cause resolution is implied.
+Next: integrate this verified slice, then obtain fresh receive-only preflight
+and original-byte capture. Do not recreate completed diagnostics or tests.
+
+[PR #15](https://github.com/floewald/cansim/pull/15) is integrated at `fd7eec0`;
+its [synthetic attachment tests](startup-attachment-regressions.md) sweep every
+generated packet offset with 1/7/256-byte reads, retaining exact valid tails and
+fault-latched Arm refusal. Review/serial gates/docs passed at code `daf4338`;
+later receipts were Markdown only. Do not recreate or remerge these tests.
 The [harness update](startup-evidence-readiness.md) is integrated in
 [PR #14](https://github.com/floewald/cansim/pull/14) at `90db477`; 143 Markdown
 files and diff/self-check passed. Do not recreate or remerge it.
@@ -34,8 +36,7 @@ Rejected original ingress bytes/write boundaries remain unavailable; root cause
 is unknown. Existing damaged-envelope/tail and worker-lockout tests passed,
 not a reproduction of those missing bytes. No repeat until preferred success.
 
-Next: bounded ingress/request diagnostics and attachment-offset tests through
-the existing simulated transport, then fresh authorized capture, demonstrated
+Next: finish bounded diagnostics, then fresh authorized capture, demonstrated
 repair and HIL repeat. TX requires exact H2 firmware profile verification; last
 recorded restoration used the receive-only gateway profile. Historical bench
 assignments are not fresh physical-action authorization.
