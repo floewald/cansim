@@ -62,6 +62,13 @@ fn regular_preference(path: &Path) -> Result<bool, String> {
 }
 
 fn load(default: &Path, preference: &Path) -> Result<DesktopRecordingStorageSettings, String> {
+    presentation(&load_policy(default, preference)?)
+}
+
+pub(crate) fn load_policy(
+    default: &Path,
+    preference: &Path,
+) -> Result<RecordingStorageSettings, String> {
     let custom = if regular_preference(preference)? {
         let file = File::open(preference)
             .map_err(|e| format!("could not read recording preference: {e}"))?;
@@ -83,7 +90,10 @@ fn load(default: &Path, preference: &Path) -> Result<DesktopRecordingStorageSett
     };
     let settings =
         RecordingStorageSettings::resolve(default, custom.as_deref()).map_err(|e| e.to_string())?;
-    presentation(&settings)
+    // Fail before a capture can create files if this host path cannot cross
+    // the current UTF-8 desktop presentation boundary.
+    presentation(&settings)?;
+    Ok(settings)
 }
 
 fn save(
@@ -160,6 +170,20 @@ fn paths(app: &tauri::AppHandle) -> Result<(PathBuf, PathBuf), String> {
         .map_err(|e| e.to_string())?
         .join("recording-storage.v1.json");
     Ok((default, preference))
+}
+
+/// Called on the recording worker. Release this dedicated preference lock
+/// before acquiring recording ownership; no nested session/settings locks.
+pub(crate) fn resolve_for_start(
+    app: &tauri::AppHandle,
+) -> Result<RecordingStorageSettings, String> {
+    let state = app.state::<RecordingSettingsIo>();
+    let _guard = state
+        .0
+        .lock()
+        .map_err(|_| "recording settings lock was poisoned".to_owned())?;
+    let (default, preference) = paths(app)?;
+    load_policy(&default, &preference)
 }
 
 #[tauri::command]

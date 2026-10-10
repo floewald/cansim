@@ -34,7 +34,7 @@ pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 /// projection so presentation adapters can render explicit warnings/rejections
 /// without parsing raw bytes themselves.
 pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
-pub use cansim_recording_local::LocalRecordingDisposition;
+pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDisposition};
 
 mod device_discovery;
 mod finite_recording_workspace;
@@ -88,7 +88,7 @@ pub use physical_motor_bench::{
     DEVELOPMENT_BENCH_ADAPTER, DEVELOPMENT_BENCH_BITRATE, DEVELOPMENT_BENCH_CHANNEL,
     PhysicalMotorBenchFact, PhysicalMotorBenchFixture, PhysicalMotorBenchFixtureError,
     PhysicalMotorBenchFrame, PhysicalMotorBenchReport, PhysicalMotorBenchSample,
-    create_physical_motor_bench_fixture,
+    create_physical_motor_bench_fixture, development_physical_motor_bench_events,
 };
 pub use physical_motor_command::StagedMotorTarget;
 pub use physical_motor_h2::{

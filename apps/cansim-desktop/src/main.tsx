@@ -2,6 +2,7 @@ import { invoke, browserPreview } from "./desktopBridge";
 import { EngineeringChart } from "./EngineeringChart";
 import type { ChartSeries } from "./chartModel";
 import { PhysicalMotorChart } from "./PhysicalMotorChart";
+import { FiniteRecordingControls } from "./FiniteRecordingControls";
 import type { PhysicalBenchSample } from "./physicalChartModel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,7 +13,7 @@ import type { LatestMessageSnapshot } from "./LatestMessages";
 import type { Appearance, Workspace } from "./WorkbenchShell";
 import "./styles.css";
 
-type Mode = "motor" | "recording";
+type Mode = "motor" | "recording" | "finite";
 type MotorPreset = "forward" | "forward-stop-reverse";
 type TraceForm = "ClassicData" | "ClassicRemote" | "FdData";
 interface SignalSample { definitionRevision: string; messageName: string; signalName: string; rawValue: string; enumLabel: string | null; unit: string; warnings: string[]; }
@@ -226,8 +227,8 @@ export function App() {
   };
   const toolbar = workspace === "analysis"
     ? <><label>Analysis source<select aria-label="Analysis source" value={mode} onChange={event => {
-      if (event.target.value === "motor" || event.target.value === "recording") setMode(event.target.value);
-    }}><option value="motor">Virtual motor · completed fixture</option><option value="recording" disabled={browserPreview}>Recording inspector · development fixture</option></select></label><span className="wb-toolbar-note">{browserPreview ? "Browser preview · historical Rust snapshots · no hardware" : "Completed virtual session · no physical adapter"}</span></>
+      if (event.target.value === "motor" || event.target.value === "recording" || event.target.value === "finite") setMode(event.target.value);
+    }}><option value="motor">Virtual motor · completed fixture</option><option value="recording" disabled={browserPreview}>Recording inspector · development fixture</option><option value="finite" disabled={browserPreview}>Finite recording · fake gateway test</option></select></label><span className="wb-toolbar-note">{browserPreview ? "Browser preview · historical Rust snapshots · no hardware" : mode === "finite" ? "Manual finite fake-source capture · no physical adapter" : "Completed historical analysis · no physical adapter"}</span></>
     : <span className="wb-toolbar-note">{workspace === "hardware" ? "Device candidates · discovery only" : workspace === "bench" ? "Buses / ECUs / simulation models" : "Motor Bench · connection and guarded controls below"}</span>;
 
   return <WorkbenchShell workspace={workspace} onWorkspaceChange={navigate}
@@ -240,7 +241,9 @@ export function App() {
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /></section>
     <section data-workspace="bench" hidden={workspace !== "bench"}><BenchPlaceholder /></section>
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
-    <h1>{mode === "motor" ? "Virtual motor analysis" : "Recording inspector"}</h1>
+    <h1>{mode === "motor" ? "Virtual motor analysis" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
+    {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}
+    <div hidden={mode !== "finite"}><FiniteRecordingControls /></div>
     {mode === "motor" && <>
       <p className="subtitle">{browserPreview ? "Read-only browser preview of completed Rust virtual sessions. Preset buttons select cached results; they do not run live simulation." : "Included DBC profile v0 over a deterministic virtual session. No physical adapter is selected."}</p>
       <section className="toolbar">

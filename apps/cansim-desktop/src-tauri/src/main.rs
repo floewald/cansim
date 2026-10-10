@@ -2,6 +2,7 @@
 
 mod browser_preview;
 mod device_inventory;
+mod finite_recordings;
 mod latest_messages;
 mod recording_settings;
 
@@ -1469,6 +1470,7 @@ fn main() {
     }
     tauri::Builder::default()
         .manage(recording_settings::RecordingSettingsIo::default())
+        .manage(finite_recordings::NativeFiniteRecordings::default())
         .manage(DesktopState {
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
             recording_workspace: Mutex::new(DevelopmentRecordingInspectionWorkspace::new(
@@ -1479,6 +1481,14 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            finite_recordings::start_fake_motor_recording,
+            finite_recordings::list_finite_recordings,
+            finite_recordings::get_finite_recording_health,
+            finite_recordings::advance_fake_motor_recording,
+            finite_recordings::stop_finite_recording,
+            finite_recordings::finalize_finite_recording,
+            finite_recordings::forget_finite_recording,
+            finite_recordings::reopen_finite_recording,
             recording_settings::get_recording_storage_settings,
             recording_settings::save_recording_storage_settings,
             device_inventory::list_serial_device_candidates,

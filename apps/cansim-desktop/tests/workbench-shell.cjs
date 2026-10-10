@@ -47,6 +47,7 @@ const load = file => {
       if (name === "./HardwareWorkspace") return hardware;
       if (name === "./LatestMessages") return latest;
       if (name === "./RecordingStorageSettings") return recordingSettings;
+      if (name === "./FiniteRecordingControls") return finiteRecordings;
       if (name.endsWith(".css")) return {};
       return require(name);
     },
@@ -66,6 +67,7 @@ const physicalModel = load("physicalChartModel.ts");
 const physicalChart = load("PhysicalMotorChart.tsx");
 const hardware = load("HardwareWorkspace.tsx");
 const latest = load("LatestMessages.tsx");
+const finiteRecordings = load("FiniteRecordingControls.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const renderApp = () => { cursor = 0; return app.App(); };
@@ -205,6 +207,21 @@ tree = renderApp();
 assert.equal(all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source").props.value,
   "recording", "Settings must return to the same analysis source");
 assert.equal(calls.length, 0);
+
+// Fake recording presentation stays mounted across source/workspace changes;
+// its native owner, not the React window, owns recording lifetime.
+const recordingNode = t => all(t).find(n => n.type === finiteRecordings.FiniteRecordingControls);
+assert.ok(recordingNode(tree));
+const recordingContainer = t => all(t).find(n => n.type === "div" && React.Children.toArray(n.props.children).some(c => c.type === finiteRecordings.FiniteRecordingControls));
+assert.equal(recordingContainer(tree).props.hidden, true);
+all(renderShell(tree)).find(n => n.props?.["aria-label"] === "Analysis source").props.onChange({ target: { value: "finite" } });
+tree = renderApp();
+assert.equal(recordingContainer(tree).props.hidden, false);
+workspaceButton(tree, "Hardware").props.onClick(); tree = renderApp();
+assert.ok(recordingNode(tree));
+workspaceButton(tree, "Analysis").props.onClick(); tree = renderApp();
+assert.equal(all(renderShell(tree)).find(n => n.props?.["aria-label"] === "Analysis source").props.value, "finite");
+assert.equal(calls.length, 0, "switching recording presentation never issues native recording commands");
 
 // Configuration headings must not masquerade as working editors. Render just
 // the shell's own markup; do not execute the legacy data-dependent components.
