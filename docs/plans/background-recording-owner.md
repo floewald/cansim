@@ -57,7 +57,7 @@ unchanged. No port opens or firmware/HIL verification.
 
 - [x] Application source port, owner and channel-controlled regressions.
 - [x] Review closure and local gate.
-- [ ] Documentation, verified commit/PR and main synchronization.
+- [x] Documentation and verified commit/PR receipt.
 
 Resume: `cargo test --locked -p cansim-application --test background_recording_contract`.
 Next: bind the owner to the explicit H1 serial source and native recording
@@ -81,4 +81,11 @@ H2 guarded control independent; no recorder from React polling.
 - `cargo xtask check`: PASS (format, Clippy, deterministic core tests and 135
   Markdown checks). `git diff --check`: PASS. Desktop/frontend unchanged, so no
   native/frontend suite was rerun. No ESP port was opened/reset/flashed/controlled.
-- Exact tested code and GitHub integration receipt: pending below.
+
+Tested code: `2ba905bdaed29ba27c94d07cf9cd5877574ef006`, based on
+`0ed1608813a9b4f235fa3872863a2864ce2ce3f3`.
+[PR #7](https://github.com/floewald/cansim/pull/7) carries this bounded outcome.
+Only this documentation receipt follows the tested code; confirm no product
+diff and rerun Markdown/diff checks. Merge the verified exact head under the
+standing policy, synchronize main and verify identical trees before beginning
+native binding. No branch deletion or hardware action follows.

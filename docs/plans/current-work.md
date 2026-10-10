@@ -24,11 +24,14 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #6](https://github.com/floewald/cansim/pull/6) merged the
   [source-failure boundary](recording-source-failure.md) at `0ed1608`;
   local main synchronized with the verified tree. No new hardware proof.
-- Active: `codex/background-recording-owner` from `0ed1608`,
+- Latest delivery: `codex/background-recording-owner` from `0ed1608`,
+  [PR #7](https://github.com/floewald/cansim/pull/7), tested code `2ba905b`.
   [background owner checkpoint](background-recording-owner.md). Software-only
   application intake and Stop/join semantics, not a native ESP/UI binding.
   Eight focused tests and `cargo xtask check` pass; targeted review closed its
   test-race finding. Integrate this verified slice before the native H1 binding.
+  If already merged, start that binding from synchronized main; do not rebuild
+  the completed background owner or feed recording from UI polling.
   Resume: `cargo test --locked -p cansim-application --test background_recording_contract`.
   Verified, agreed-scope merges now have the user's standing approval under the
   [Git procedure](../engineering/git-workflow.md); unresolved decisions wait.
