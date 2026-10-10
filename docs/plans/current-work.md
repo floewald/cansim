@@ -5,8 +5,12 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: **S2a connection ownership foundation**, branch
-`codex/connection-ownership-foundation` from synchronized main `7c30894`.
+Completed software outcome: **S2a connection ownership foundation**, branch
+`codex/connection-ownership-foundation` from synchronized main `7c30894`,
+[PR #10](https://github.com/floewald/cansim/pull/10). Tested code checkpoint
+`f68d0c9`; only Markdown receipts follow. Verify PR integration and actual Git
+state; if merged/synchronized, start a fresh S2 branch rather than recreating
+the registry or appending workers to the completed branch.
 [PR #9](https://github.com/floewald/cansim/pull/9) merged the reviewed S1 feed and
 shared-session plan; its tree matched the verified branch exactly. Do not
 rebuild S1. Follow the [S2a plan](connection-ownership-foundation.md) for

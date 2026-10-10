@@ -121,5 +121,9 @@ resolution, multi-device native runtime, duplex scheduling, durable recording,
 disk/rotation behavior, throughput and HIL remain unproved.
 
 Checkpoint subject: `Add bounded per-resource connection ownership`.
+Tested code commit: `f68d0c9f85b32755f4853accc69c5bbfbc3d6537`.
+[PR #10](https://github.com/floewald/cansim/pull/10) carries this outcome;
+only Markdown receipts follow that code checkpoint. Check actual PR/Git state
+before repeating integration or starting S2.
 Integrate this branch, then S2's reviewed background worker contract. Do not
 silently enable resolved native keys from raw path strings to skip that work.
