@@ -1,0 +1,82 @@
+# Intentionally DISABLED: free GitHub Actions minutes are needed for another repo.
+# GitHub only discovers .yml/.yaml workflows. Enable explicitly by renaming this
+# file to pr-ci.yml after reviewing pins, budget and current local gate evidence.
+name: Non-hardware PR checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.frontend.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: frontend
+        name: Detect frontend and tooling changes (including deleted files)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          changed=$(node scripts/ci/frontend-changes.cjs "$BASE_SHA" "$HEAD_SHA")
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve pinned Rust toolchain from rust-toolchain.toml
+        run: rustup show active-toolchain
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml') }}-
+      - name: Authoritative local Rust gate
+        run: cargo xtask check
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/cansim-desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: apps/cansim-desktop/.node-version
+          cache: npm
+          cache-dependency-path: apps/cansim-desktop/package-lock.json
+      - name: Report reference runtime
+        run: |
+          node --version
+          npm --version
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:frontend

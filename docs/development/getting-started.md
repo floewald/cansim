@@ -8,7 +8,8 @@ fixture, a thin application report/CLI layer, and a portable `cargo xtask`
 quality gate. An experimental Tauri/React desktop tracer probe also exists;
 it renders bounded, read-only pages from fixed virtual motor sessions. There are
 also separately guarded physical serial adapters and ESP-IDF firmware with
-opt-in bench commands. There is no GitHub Actions workflow; hardware checks
+opt-in bench commands. An optional GitHub Actions mirror is prepared but
+**disabled** to reserve free minutes for another repository. Hardware checks
 are not part of the normal deterministic gate.
 
 Install Rustup if needed. Cargo reads `rust-toolchain.toml` and will select (or
@@ -85,6 +86,39 @@ Run its focused contract tests with:
 cargo test -p cansim-application --test virtual_workbench_project_contract
 ```
 
+### Frontend runtime and validation
+
+Reference environment: **Node 24.21.0 / npm 11.19.0**, verified with a clean
+lockfile install, build and all browserless regressions on macOS. Select the
+version in `apps/cansim-desktop/.node-version` using your preferred Node manager;
+its official distribution bundles the reference npm. `packageManager` records
+npm's exact reference, while `engines` warns outside Node 24 / npm 11 at the
+specified minimums. No global install, automatic switch or mandatory hook is
+introduced. Check `node --version` and `npm --version` before validation.
+
+The committed `package-lock.json` is authoritative. Use `npm ci` for development
+and CI installs; it does not update dependencies. Version/lockfile updates are
+separate reviewed changes and must rerun build and the full frontend gate.
+
+From the repository root:
+
+```text
+npm --prefix apps/cansim-desktop ci
+npm --prefix apps/cansim-desktop run build
+npm --prefix apps/cansim-desktop run test:frontend
+```
+
+`test:frontend` runs all focused browserless regressions, including tests named
+H1/H2/Hardware that use fake calls, not real devices. Existing focused scripts
+remain available for fast development loops. Its tooling test checks that no
+focused script is omitted/duplicated and that a failed first step stops the
+aggregate with a nonzero exit. Keep physical/native actions out of `test:*`.
+
+This gate proves TypeScript compilation/bundling and regression behavior, not
+native windows, Windows/Linux runtime, performance/load, firmware or physical
+CAN. Native Rust adapter tests stay a separate explicit check. See the
+[local quality gate](local-quality-gate.md#optional-ci-mirror-disabled).
+
 ### Desktop commands
 
 The desktop probe is deliberately outside the ordinary Rust-core quality gate:
@@ -94,7 +128,7 @@ recording throughput or a final framework choice.
 
 ```text
 cd apps/cansim-desktop
-npm install
+npm ci
 npm run build
 npm run tauri dev
 ```
@@ -171,12 +205,14 @@ normal local gate.
 | `cargo xtask check` | Format, lint, test, and docs in that order. |
 | `cargo run --quiet --locked -p cansim-cli -- demo motor-v1` | One-second all-virtual motor tracer summary. Add `--trace` for raw frame rows. |
 | `npm run build` in `apps/cansim-desktop` | Type-check and build the experimental React view. |
+| `npm run test:frontend` in `apps/cansim-desktop` | All browserless regression scripts, fail-fast; no native window or hardware. |
 | `npm run test:h2` in `apps/cansim-desktop` | Fake desktop calls exercise H2 observation-fault/control presentation without hardware. |
 | `npm run test:shell` in `apps/cansim-desktop` | Navigation, appearance, source selection and physical-tool lifetime structure with no hardware calls. |
 | `npm run tauri dev` in `apps/cansim-desktop` | Open the desktop workbench; physical connections remain explicit and opt-in. |
 
-Coverage tooling, representative-load UI tests, and CI are intentionally
-deferred. Physical commands are documented in the
+Coverage tooling and representative-load UI tests are intentionally deferred.
+The optional CI mirror is prepared but disabled; enabling it requires an
+explicit budget decision. Physical commands are documented in the
 [demo guide](../user-guide/demo-getting-started.md) and remain opt-in. The
 isolated desktop probe's Node/native checks are
 run only when that surface changes. See
