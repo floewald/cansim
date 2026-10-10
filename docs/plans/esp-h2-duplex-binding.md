@@ -52,7 +52,8 @@ unless a changed shared contract requires it. No new dependencies.
 - [x] Adapter and encoded-stream regressions.
 - [x] Bounded opt-in entrypoint and guard tests.
 - [x] Review closure, final gates, architecture/backlog/handoff.
-- [ ] Commit/PR/integrate before the next independent outcome.
+- [x] Commit and PR: [#13](https://github.com/floewald/cansim/pull/13).
+- [ ] GitHub integration and synchronize main before the next independent outcome.
 - [ ] Freshly authorized HIL receive checkpoint, then guarded target checkpoint.
 
 Resume: `cargo test --locked -p cansim-esp32-serial --test duplex_contract` and
@@ -74,3 +75,8 @@ conservative no-fault/no-pending/Disarmed predicate. Review closure is PASS;
 final `cargo xtask check` PASS (142 Markdown files). Desktop/firmware unchanged;
 no repeated desktop gate or firmware build. [Early HIL procedure](../../hil/docs/h2-duplex-verification.md)
 preserves separate receive and guarded-target acceptance, not yet executed.
+
+Tested code: `5ea3d2a584eac0a0a751b7e7b8c5e3433bc38ed2`; later receipt edits
+are Markdown only. `--help` smoke PASS without opening hardware. Final diff
+check PASS. PR #13 is ready under the applicable standing merge policy;
+inspect actual GitHub state before integration.

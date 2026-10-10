@@ -14,7 +14,11 @@ bench. Five encoded-stream tests and four example guards pass; review closure is
 Review caught Disarmed enum after uncertain Arm write admitting quit; red-first
 regression reproduced it and the shared close predicate now checks fault and
 dispatch uncertainty too. Final `cargo xtask check` PASS (142 Markdown files);
-integration pending. Desktop and firmware unchanged; neither was revalidated.
+integration pending: [PR #13](https://github.com/floewald/cansim/pull/13).
+Tested code `5ea3d2a584eac0a0a751b7e7b8c5e3433bc38ed2`; subsequent receipts
+are Markdown only. Help smoke and diff check PASS. Desktop and firmware
+unchanged; neither was revalidated. Ready under standing merge policy; inspect
+actual PR/Git state, merge exact verified head, then synchronize main.
 Resume: `cargo test --locked -p cansim-esp32-serial --test duplex_contract` and
 `cargo test --locked -p cansim-esp32-serial --example h2-duplex-bench`.
 Next acceptance: [early HIL receive, then guarded target](../../hil/docs/h2-duplex-verification.md),
