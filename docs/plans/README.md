@@ -18,6 +18,10 @@ before duplex workers, followed by the
 rotation direction; neither a reservation nor a plan proves native multi-device
 or long-duration recording support.
 
+The [startup evidence-readiness checkpoint](startup-evidence-readiness.md)
+records the current HIL finding, harness correction and return to that track.
+Diagnostic repairs and synthetic containment checks do not close its root cause.
+
 The [workbench window shell](workbench-window-shell.md) records the accepted
 workspace grouping, theme hierarchy and multi-monitor requirement, plus the
 first presentation-only checkpoint and remaining chart/detachment slices.

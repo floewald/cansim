@@ -31,7 +31,13 @@ implements autonomous supplied-port intake, a guarded bounded mailbox and
 passive views with scripted transport tests. The
 [ESP binding and bounded terminal bench](plans/esp-h2-duplex-binding.md) now
 connect the real codec; [early HIL acceptance](../hil/docs/h2-duplex-verification.md)
-is the immediate checkpoint, not deferred until the complete demo. Native
+is the immediate checkpoint, not deferred until the complete demo. The first
+background HIL receive run demonstrated real traffic but failed clean acceptance
+on a latched startup framing fault. Prioritize
+[H3b evidence readiness](plans/startup-evidence-readiness.md): bounded original
+ingress/request capture and deterministic attachment scenarios before a repair
+claim or further diagnostic repeat. Do not suppress the fault; original cause
+is unknown and TX additionally needs the verified H2 firmware profile. Native
 binding and multi-device maps/resolution remain open, then S3/S4's finite
 recorded/native guarded loop. Those integrations remain planned, not delivered.
 The current separate H1 recorder/H2 controls remain mutually exclusive; do not

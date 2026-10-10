@@ -9,6 +9,23 @@ The harness can increasingly automate checks for known invariants. It cannot
 autonomously decide product scope, accept a safety model, or authorize physical
 bus transmission; those remain explicit human decisions.
 
+## 2026-10: Diagnostic repairs do not resolve intermittent startup causes
+
+The first background-duplex HIL check received real motor status and heartbeat,
+but again latched a startup framing fault. Earlier repairs improved rejection
+classification and valid-tail retention; neither established the startup cause.
+The terminal log still omitted rejected ingress bytes/read boundaries and
+capability-write outcomes, so the new run could not distinguish the hypotheses.
+
+Before repeating a recurring transport investigation, prepare bounded evidence
+at the rejecting boundary. Report diagnostics repaired, fault handling verified
+and root cause resolved separately; update the handoff immediately on failure.
+Test host attachment to an ongoing encoded stream, not only clean construction
+or a device reboot. A synthetic reproduction remains synthetic until original
+evidence supports the same mechanism. See the
+[evidence-readiness rule](diagnostic-analysis.md#transport-evidence-readiness).
+No extra blanket reviews, new simulation framework or weaker fault latch follows.
+
 ## 2026-10: A consumed input batch must not disappear at its first error
 
 The H2 reader's early error return discarded valid prefix and tail evidence

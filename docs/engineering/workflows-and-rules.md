@@ -51,6 +51,10 @@ on a branch whose integration is pending.
   three HIL pings prove the small bench path, not high-rate capture.
 - Make virtual scenarios deterministic. Wall-clock waiting is observation, not
   proof of simulator behavior.
+- For recurring transport failures, check
+  [bounded diagnostic evidence readiness](diagnostic-analysis.md#transport-evidence-readiness)
+  before the next investigation; distinguish diagnostics repaired, fault handling
+  verified and root cause resolved in its result.
 
 ### Ownership and external state
 
@@ -92,8 +96,10 @@ on a branch whose integration is pending.
 
 ## HIL-specific preflight and incident rules
 
-Use the [H0 bench guide](../../hil/docs/bringup-pingpong.md) and make a local
-[run record](../../hil/fixtures/h0-run-record-template.md) for every attempt.
+Select the actual profile through the [HIL guide](../../hil/README.md), then
+use its procedure and local run record. The H0 wiring tracer is not the H2
+protocol. A receive-only check does not require a new flash; build/flash, intake
+and physical control need distinct authorization and evidence.
 
 1. With power removed, verify identity, wiring, shared ground, and termination.
 2. Flash and verify each role separately; write down the observed serial ports
