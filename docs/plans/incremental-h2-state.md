@@ -76,6 +76,9 @@ or S4 native binding yet. Do not enable hardware because these software tests pa
 
 ## Execution evidence
 
+Tested code checkpoint: `37ed5b2472e4215c17f0ef03872ee265fa306109`.
+Any following receipt-only commit changes Markdown, not product behavior.
+
 - Six initial live scenarios failed against the scaffold before implementation.
 - The H2 contract suite now passes 18 tests (seven preserved finite tests,
   eleven new regressions). Two new private checks exercise checked request-ID
