@@ -345,6 +345,27 @@ plot/legend scroll surfaces, with a minimum SVG width for narrow panes. Layout
 scrolling does not discard samples or virtualize rendering; representative-load
 performance remains open. See the [readability checkpoint](../plans/chart-stacked-readability.md).
 
+## Native finite recording controls
+
+The desktop now exposes the existing finite application workspace through a
+dedicated app-managed controller. Blocking workers serialize recording I/O;
+they do not use the hardware/session locks. Start snapshots the persistent
+storage policy before acquiring the recorder lock. The UI sends no path, raw
+event, port or source selector, and subsequent commands resolve only owned
+canonical attempt tokens. Closing or hiding a view never stops or finalizes
+the recording.
+
+The first source is explicitly `FakeGatewayTest`: the same four Motor Bench
+events, including an overflow fact, appended one at a time by manual Advance.
+Stop closes intake, then Finalize seals the artifact. Reopen returns immutable
+historical facts and segmented samples; writer finalization is not source
+completeness or loss-free capture. Unknown retention remains unknown. Failure
+preserves its first cause and successful progress without automatic retry.
+Eight process-lifetime handles are retained; Forget removes terminal metadata,
+not files. Browser preview refuses these commands. Live ESP intake, persistent
+catalog/import and long-running capture remain separate slices. See the
+[native controls plan](../plans/native-finite-recording-controls.md).
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

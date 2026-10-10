@@ -234,24 +234,30 @@ pub fn create_physical_motor_bench_fixture(
         8,
     )
     .map_err(PhysicalMotorBenchFixtureError::Session)?;
-    inspection
-        .ingest(capabilities(1))
-        .map_err(PhysicalMotorBenchFixtureError::Session)?;
-    inspection
-        .ingest(status(2, 125, 725, 0))
-        .map_err(PhysicalMotorBenchFixtureError::Session)?;
-    inspection
-        .ingest(loss(3))
-        .map_err(PhysicalMotorBenchFixtureError::Session)?;
-    inspection
-        .ingest(status(4, 225, 725, 1))
-        .map_err(PhysicalMotorBenchFixtureError::Session)?;
+    for event in development_physical_motor_bench_events() {
+        inspection
+            .ingest(event)
+            .map_err(PhysicalMotorBenchFixtureError::Session)?;
+    }
 
     save_physical_history_snapshot(&inspection, directory.as_ref(), RecordingId::new(1))
         .map_err(PhysicalMotorBenchFixtureError::Snapshot)?;
     let analysis = PhysicalRecordingAnalysis::open(directory.as_ref())
         .map_err(PhysicalMotorBenchFixtureError::Analysis)?;
     Ok(PhysicalMotorBenchFixture { analysis })
+}
+
+/// Pure fixed fake input for explicit software recording steps. Values include
+/// one loss boundary; timestamps are fixture data, not wall-clock observations.
+/// Producing these events opens no source and writes no intermediate snapshot.
+#[must_use]
+pub fn development_physical_motor_bench_events() -> [PhysicalGatewayEvent; 4] {
+    [
+        capabilities(1),
+        status(2, 125, 725, 0),
+        loss(3),
+        status(4, 225, 725, 1),
+    ]
 }
 
 /// Failure while preparing the host-generated fixture.

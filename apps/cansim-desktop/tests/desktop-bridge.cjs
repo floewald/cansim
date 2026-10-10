@@ -23,6 +23,9 @@ function load(preview, native, version = 2, source = report) {
   for (const command of ["start_live_h1_gateway_receive", "start_live_h2_gateway", "arm_live_h2_gateway", "apply_live_h2_target", "stop_live_h2_gateway", "list_serial_device_candidates", "get_recording_storage_settings", "save_recording_storage_settings", "open_development_recording_fixture", "unknown"]) {
     await assert.rejects(bridge.invoke(command), /unavailable in browser preview/i);
   }
+  for (const command of ["start_fake_motor_recording", "list_finite_recordings", "get_finite_recording_health", "advance_fake_motor_recording", "stop_finite_recording", "finalize_finite_recording", "forget_finite_recording", "reopen_finite_recording"]) {
+    await assert.rejects(bridge.invoke(command, { attemptId: "1" }), /unavailable in browser preview/i);
+  }
   assert.equal(calls.length, 0); assert.equal(fetches, 0, "refusals occur before even loading preview data");
   const first = await bridge.invoke("run_motor_preset", { preset: "forward" });
   const second = await bridge.invoke("run_motor_preset", { preset: "forward" });

@@ -20,6 +20,7 @@ vm.runInNewContext(code, { exports: result, React, ...hooks, browserPreview: fal
   invoke(command, args) { return new Promise((resolve, reject) => calls.push({ command, args, resolve, reject })); },
   WorkbenchShell: () => null, HardwareWorkspace: () => null, BenchPlaceholder: () => null,
   PhysicalMotorBench: () => null, LiveEsp32Gateway: () => null, LiveH2Gateway: () => null,
+  FiniteRecordingControls: () => null,
   LatestMessages, EngineeringChart, signalKey: () => "", milliseconds: () => 0, time: () => "", payload: () => "", decodeText: () => "",
 });
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];

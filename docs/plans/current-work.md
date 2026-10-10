@@ -1,6 +1,6 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-09. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-10. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
@@ -8,18 +8,17 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #1](https://github.com/floewald/cansim/pull/1) merged all accumulated work
   into `main` at `bbc80c5`; local `main` was synchronized. See the
   [integration verification](main-integration-2026-10-09.md).
-- Active docs-only checkpoint: `codex/git-integration-workflow` from `bbc80c5`.
-  [Plan](git-workflow-checkpoint.md) and
-  [procedure](../engineering/git-workflow.md) define scope, merge readiness,
-  approval and synchronization. Approval for PR #1 does not authorize this or
-  future PRs. Product versions are deferred (backlog F6c).
-- Next safe action: inspect Git/PR state, finish/integrate this workflow outcome
-  with approval, then branch from synchronized `main` for the product slice.
-  Do not append product code to this workflow branch.
+- [PR #2](https://github.com/floewald/cansim/pull/2) merged the Git workflow into
+  `main` at `9f5f4a0`; local main was synchronized. The
+  [procedure](../engineering/git-workflow.md) owns future integration rules.
+- Active branch: `codex/finite-recording-controls` from `9f5f4a0`.
+  [Native controls plan](native-finite-recording-controls.md) owns scope and
+  evidence. Its final gate and targeted review passed. Publish a ready PR and request approval;
+  prior merges do not authorize merging this branch. Versions remain deferred.
 
 ## Product return point — R2/M2/H2d
 
-Implemented lower layers, not native recording controls:
+Implemented foundations and native fake-source controls:
 
 - [Finite Stop/health](finite-recording-controls.md),
   [persistent storage Settings](recording-storage-settings.md) and
@@ -30,15 +29,16 @@ Implemented lower layers, not native recording controls:
   [stacked readability](chart-stacked-readability.md) checkpoints; completed
   [virtual latest-message table](latest-message-monitor.md).
 
-Next product outcome: plan native worker/command ownership and fake-source UI
-Start/Stop/health/reopen using the setting bound at Start. Follow with separately
-authorized live ESP recording acceptance, then **R2L/M2a long-running capture**.
+Native worker ownership and fake-source UI Start/manual Advance/Stop/Finalize/
+health/reopen are implemented using the setting bound at Start. Follow integration
+with native-window acceptance and separately authorized live ESP recording
+intake/acceptance, then **R2L/M2a long-running capture**.
 Persistent catalog/import and physical latest-message freshness need separate
 contracts. Do not reimplement the completed recorder layers.
 
 Start from the [backlog triage](../backlog.md#next-slice-triage--2026-10-09) and
 [milestone roadmap](mvp-milestone-roadmap.md). Next focused application check:
-`cargo test -p cansim-application --test finite_recording_workspace_contract`.
+`cargo test -p cansim-desktop --offline finite_recordings`.
 
 ## Historical hardware checkpoint
 

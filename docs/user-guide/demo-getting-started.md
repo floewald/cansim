@@ -102,6 +102,37 @@ itself for time-pan shortcuts. Wheel over a plotted lane still zooms time.
 The shared time axis is below the final lane; scroll down to see it. This is
 layout scrolling, not signal/sample virtualization or a high-rate guarantee.
 
+### Record and reopen a fake-source capture in the native app
+
+Use the native launch command above, then **Analysis → Analysis source →
+Finite recording · fake gateway test**. No ESP connection or firmware is
+needed, and no hardware commands are sent.
+
+1. Optionally choose the recording folder in **Settings → Recording storage**.
+   It applies only to future Start actions; existing attempts keep their folder.
+2. Click **Start fake recording**. The receipt shows the bound destination,
+   source, counters and state. No fixture event has been appended yet.
+3. Click **Advance one fixture event** four times: capability, motor status,
+   receive overflow, motor status. This is manual deterministic input, not live
+   CAN traffic or a real-time simulation.
+4. Click **Stop intake**, then **Finalize**. Exhaustion alone does neither.
+   Finalization describes file integrity/completion, not loss-free reception.
+5. Click **Reopen saved evidence** for the historical chart and raw facts.
+   Markers and rows share a raw-sequence selection; overflow separates the two
+   motor observations. Source retention completeness remains unknown.
+
+You can Reopen after Stop without Finalize to inspect an **unclean verified
+prefix**. On errors, previous evidence stays visible; **Refresh attempts /
+health** retrieves the current native state before another action. No retry is
+automatic. Reopen is a snapshot: click it again to refresh saved evidence.
+
+Navigation does not stop capture. Refresh also recovers handles after a view
+remount in the same running app. At most eight handles are retained; **Forget
+handle (keep files)** is allowed only for failed/finalized attempts and never
+deletes recordings. Handles are not a persistent catalog: restart loses the
+handle list, not saved files. Browser preview cannot run this workflow. Native
+OS-window acceptance and live ESP recording integration are still pending.
+
 ### Preview the same UI in a browser
 
 From the repository root:

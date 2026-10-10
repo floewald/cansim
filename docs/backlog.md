@@ -58,9 +58,12 @@ an app-managed recording directory with a persistent Settings override; the
 preference, not capture. The
 [finite workspace checkpoint](plans/finite-recording-workspace.md) now implements
 application-owned handles/destinations, Stop/finalize/health/reopen and bounded
-retention through fake-event/real-file tests. Next wire native worker ownership
-and controls to those operations; persistent catalog and long-running capture
-are not included. No live source is opened by this workspace;
+retention through fake-event/real-file tests. The
+[native fake-source controls](plans/native-finite-recording-controls.md) now
+wire dedicated worker ownership, Start/manual Advance/Stop/Finalize,
+health/reopen and metadata-only Forget to a small Analysis view. Native
+window/OS acceptance and live ESP intake are next; persistent catalog and
+long-running capture are not included. No live source is opened by this workspace;
 physical/latest freshness is a separate contract. The current
 equal-weight buttons remain provisional; agree on grouping, action versus mode
 styling and accessible state feedback before redesigning them.
