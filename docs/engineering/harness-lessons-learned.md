@@ -303,3 +303,18 @@ the first poll or wait for an explicit consumed/closing acknowledgement. For
 in-flight cancellation, observe the actual cancellation flag before releasing
 the batch. Timeouts are deadlock guards, not proof of event order. See the
 [background-owner regressions](../../crates/cansim-application/tests/background_recording_contract.rs).
+
+## 2026-10: A failed worker and a released native lease are different facts
+
+The native H1 binding review found a no-worker failure edge: thread creation
+refusal leaves a Failed application attempt without a join handle, while native
+gateway ownership still requires explicit Stop. Forget could erase its only
+release token and permanently block other gateway sessions. Native Forget and
+Reopen now check that separate lease; health exposes both lease-held and
+join-pending facts. A red-first state-model regression exercises the exact
+Failed/no-worker/lease-held combination without exhausting OS threads.
+
+When layering resource ownership, enumerate terminal-with-resource states,
+not only active-worker states. Test metadata deletion and read-only reopen as
+well as Start/Stop. The model regression does not prove actual OS thread-spawn
+failure behavior. See the [binding plan](../plans/native-h1-recording-binding.md).

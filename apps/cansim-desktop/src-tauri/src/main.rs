@@ -3,6 +3,8 @@
 mod browser_preview;
 mod device_inventory;
 mod finite_recordings;
+mod gateway_lease;
+mod h1_recordings;
 mod latest_messages;
 mod recording_settings;
 
@@ -43,6 +45,7 @@ const H2_CAPABILITY_RETRY_INTERVAL: Duration = Duration::from_millis(750);
 /// Tauri owns synchronization only; the application workspace owns sessions,
 /// their bounded continuation state, and virtual simulation truth.
 struct DesktopState {
+    gateway_leases: gateway_lease::GatewayLeases,
     motor_workspace: Mutex<MotorDemoWorkspace>,
     recording_workspace: Mutex<DevelopmentRecordingInspectionWorkspace>,
     physical_fixture_sequence: Mutex<u64>,
@@ -57,6 +60,8 @@ struct LiveGatewayReceiver {
     serial: Esp32GatewaySerial<Box<dyn serialport::SerialPort>>,
     inspection: PhysicalSessionInspection,
     started: Instant,
+    // Fields close serial before releasing shared app-instance ownership.
+    _gateway_lease: gateway_lease::GatewayLease,
 }
 
 /// Desktop-owned byte I/O for one H2 session. The application-owned H2 session
@@ -68,6 +73,7 @@ struct LiveH2Gateway {
     capability_request_id: GatewayRequestId,
     last_capability_request: Instant,
     observation_failed: bool,
+    _gateway_lease: gateway_lease::GatewayLease,
 }
 
 #[derive(Debug, Serialize)]
@@ -445,6 +451,7 @@ fn start_live_h1_gateway_receive(
     if port.is_empty() {
         return Err("select one explicit serial port path".to_owned());
     }
+    let gateway_lease = state.gateway_leases.claim("H1 receive")?;
     let mut receiver = state
         .live_gateway
         .lock()
@@ -475,6 +482,7 @@ fn start_live_h1_gateway_receive(
         serial,
         inspection,
         started: Instant::now(),
+        _gateway_lease: gateway_lease,
     });
     Ok(report)
 }
@@ -529,6 +537,7 @@ fn start_live_h2_gateway(
     channel: String,
 ) -> Result<DesktopLiveH2GatewayReport, String> {
     let (adapter, channel) = selected_gateway_scope(&port, &adapter, &channel)?;
+    let gateway_lease = state.gateway_leases.claim("H2 guarded control")?;
     let h1 = state
         .live_gateway
         .lock()
@@ -564,6 +573,7 @@ fn start_live_h2_gateway(
         capability_request_id,
         last_capability_request: Instant::now(),
         observation_failed: false,
+        _gateway_lease: gateway_lease,
     });
     Ok(report)
 }
@@ -1499,7 +1509,9 @@ fn main() {
     tauri::Builder::default()
         .manage(recording_settings::RecordingSettingsIo::default())
         .manage(finite_recordings::NativeFiniteRecordings::default())
+        .manage(h1_recordings::NativeH1Recordings::default())
         .manage(DesktopState {
+            gateway_leases: gateway_lease::GatewayLeases::default(),
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
             recording_workspace: Mutex::new(DevelopmentRecordingInspectionWorkspace::new(
                 development_recording_fixture_path(),
@@ -1509,6 +1521,13 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            h1_recordings::start_h1_recording,
+            h1_recordings::list_h1_recordings,
+            h1_recordings::get_h1_recording_health,
+            h1_recordings::stop_h1_recording,
+            h1_recordings::finalize_h1_recording,
+            h1_recordings::forget_h1_recording,
+            h1_recordings::reopen_h1_recording,
             finite_recordings::start_fake_motor_recording,
             finite_recordings::list_finite_recordings,
             finite_recordings::get_finite_recording_health,
