@@ -416,6 +416,18 @@ shared live chart history, native-window and ESP acceptance remain next; no
 second reader may feed the recorder's chart. See the
 [native H1 binding plan](../plans/native-h1-recording-binding.md).
 
+## Planned shared live-session follow-on
+
+The [shared-session plan](../plans/shared-live-session.md) records the approved
+target: a single inward-owned duplex connection feeds independent passive
+display and recorder paths while retaining guarded command policy. It is not
+implemented by removing the current H1/H2/recorder lease. A bounded display
+cache must not become a canonical recorder or an intake stop condition. The
+existing H2 finite prefix and physical-stream-v1's 4096-fact limit remain in
+force today; background H2 migration, complete durable command/audit evidence
+and long-running chunk/index storage require the plan's separate checkpoints.
+No new generic TX, adapter support or hardware acceptance is implied.
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

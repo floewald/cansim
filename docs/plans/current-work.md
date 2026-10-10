@@ -5,6 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Active outcome: **shared-session plan**, branch `codex/shared-session-plan`
+from synchronized main `10de8b3` (PR #8 merged). Follow
+[the plan](shared-live-session.md) for approved direction, checklist, review and
+S1's next test target. This checkpoint changes docs only: software still has
+exclusive H1 recorder versus H2 control ownership and finite retention.
+Next implementation is S1's passive live feed, then S2/S3/S4's shared guarded
+loop. Long-running M2a/R2L follows; UI polish is deferred until laptop feedback.
+Inspect actual Git before resuming; do not open hardware or replay old runs.
+Planning review: independent PASS, no P1/P2 findings; S1 tail-cursor, stable
+identity and exact display-omission clarifications incorporated. Markdown gate
+passed (137 files), diff check passed. Local commit subject:
+`Plan shared live session and long-running recording`. Verify the actual Git
+checkpoint and integrate this docs-only outcome before S1;
+do not treat the plan as implemented shared ownership or long-duration support.
+
 - [PR #1](https://github.com/floewald/cansim/pull/1) merged all accumulated work
   into `main` at `bbc80c5`; local `main` was synchronized. See the
   [integration verification](main-integration-2026-10-09.md).
@@ -34,8 +49,9 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
   No frontend controls, shared live-history view or new hardware acceptance.
   Resume: `cargo test --locked -p cansim-desktop --offline h1_recordings`.
   Software complete: adapter 10 checks, desktop 39 checks, core/desktop gates
-  and targeted review closure PASS. Integrate verified PR head and sync main
-  before frontend controls. If already merged, start there; do not rebuild this
+  and targeted review closure PASS. PR #8 is merged at `10de8b3`; local main
+  synchronized before this planning branch. The shared-session return point
+  above supersedes frontend-only controls; do not rebuild this
   binding, feed recording from UI polling or open a second reader for its chart.
   Actual OS thread-creation failure is state-modeled, not injected.
   Verified, agreed-scope merges now have the user's standing approval under the
@@ -56,9 +72,10 @@ Implemented foundations and native fake-source controls:
   [virtual latest-message table](latest-message-monitor.md).
 
 Native worker ownership and fake-source UI Start/manual Advance/Stop/Finalize/
-health/reopen are implemented using the setting bound at Start. Follow integration
-with native-window acceptance and separately authorized live ESP recording
-intake/acceptance, then **R2L/M2a long-running capture**.
+health/reopen are implemented using the setting bound at Start. Follow the
+shared-session plan above before frontend-only recording work. Native-window
+and separately authorized live ESP acceptance remain required;
+**R2L/M2a long-running capture** is an explicit follow-on, not a finite-cap bump.
 Persistent catalog/import and physical latest-message freshness need separate
 contracts. Do not reimplement the completed recorder layers.
 
