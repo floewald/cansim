@@ -133,6 +133,13 @@ deletes recordings. Handles are not a persistent catalog: restart loses the
 handle list, not saved files. Browser preview cannot run this workflow. Native
 OS-window acceptance and live ESP recording integration are still pending.
 
+The receive-only background ESP recording backend is now available internally,
+but its UI controls and hardware acceptance are a separate next step. The fake
+recording buttons above do **not** capture your ESP. Until that integration is
+verified, use the documented passive CLI recording procedure below for saved
+hardware evidence. Native gateway tools now share one conservative ownership
+lease: Disconnect/Stop the existing session before starting another reader.
+
 ### Preview the same UI in a browser
 
 From the repository root:

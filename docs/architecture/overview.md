@@ -396,10 +396,25 @@ the first cause and verified prefix; process-local detail is UTF-8 bounded.
 Host receipt time is relative to this worker's start, not a global device clock.
 Idle pacing prevents busy-spin, but bounded source reads and slow storage still
 govern stop latency. Panic handling requires unwinding; abort/process kill and
-internal poisoned-lock recovery are not promised. This owner is not yet wired
-to ESP serial, Tauri controls or live chart history. Native port exclusivity,
-receive-view integration and HIL remain next checkpoints. See the
+internal poisoned-lock recovery are not promised. See the
 [background owner plan](../plans/background-recording-owner.md).
+
+The receive-only ESP adapter now implements that source port with one bounded
+read per poll, an initial capability request and at most two identical retries
+before valid capability evidence. Native commands bind explicit port/scope and
+Start-snapshotted storage settings to the background owner, expose passive
+health and owned tokens, and keep Stop/join separate from Finalize. Source
+errors retain staged, bounded process-local detail; idle/missing capability is
+not readiness or completion. Reopen returns a bounded first raw page with an
+explicit `hasMore`, not live history. A conservative app-instance gateway lease
+is shared with existing H1 receive and H2 control: ownership is claimed before
+opening and retained through explicit recording Stop even after source failure.
+Serial/source closes before lease release; no ownership mutex spans I/O or join.
+This is neither OS-wide locking nor multi-adapter support. Fake manual-Advance
+controls and guarded H2 policy stay independent. Frontend recording controls,
+shared live chart history, native-window and ESP acceptance remain next; no
+second reader may feed the recorder's chart. See the
+[native H1 binding plan](../plans/native-h1-recording-binding.md).
 
 ## Automation API versus hardware adapter
 

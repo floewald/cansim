@@ -81,10 +81,13 @@ open/handshake/read errors to it. The
 [background finite owner](plans/background-recording-owner.md) now implements
 independent intake, a retained source lease, Stop/join-before-finalize and
 first-cause failure handling with channel-driven sources and real-file tests.
-Native live recording still needs the H1 adapter binding, shared native port
-exclusivity and recording-control/live-view integration; do not feed the
-recorder from UI polling or open a second reader for its chart. Source health
-is process-local, not a durable fault export. No new hardware evidence is claimed.
+The [native H1 binding](plans/native-h1-recording-binding.md) adds the receive-only
+adapter source and native background recording commands, plus conservative
+app-instance gateway exclusivity shared with H1/H2. Next: frontend recording
+controls, shared live-view integration and explicit ESP acceptance; do not feed
+the recorder from UI polling or open a second reader for its chart. Source health
+is process-local, not a durable fault export. The existing CLI baseline does
+not prove the new native binding. No new hardware evidence is claimed.
 
 ### Decision-gated work already in the backlog
 

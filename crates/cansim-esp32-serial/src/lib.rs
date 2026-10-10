@@ -13,6 +13,8 @@
 
 mod device_discovery;
 pub use device_discovery::SerialDeviceDiscovery;
+mod recording_source;
+pub use recording_source::{Esp32RecordingSource, open_recording_explicit};
 
 use std::fmt;
 use std::io::{self, Read, Write};

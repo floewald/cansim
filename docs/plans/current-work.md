@@ -24,15 +24,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #6](https://github.com/floewald/cansim/pull/6) merged the
   [source-failure boundary](recording-source-failure.md) at `0ed1608`;
   local main synchronized with the verified tree. No new hardware proof.
-- Latest delivery: `codex/background-recording-owner` from `0ed1608`,
-  [PR #7](https://github.com/floewald/cansim/pull/7), tested code `2ba905b`.
-  [background owner checkpoint](background-recording-owner.md). Software-only
-  application intake and Stop/join semantics, not a native ESP/UI binding.
-  Eight focused tests and `cargo xtask check` pass; targeted review closed its
-  test-race finding. Integrate this verified slice before the native H1 binding.
-  If already merged, start that binding from synchronized main; do not rebuild
-  the completed background owner or feed recording from UI polling.
-  Resume: `cargo test --locked -p cansim-application --test background_recording_contract`.
+- [PR #7](https://github.com/floewald/cansim/pull/7) merged the
+  [background owner](background-recording-owner.md) at `a1213d3`; synchronized
+  main is the base for the current native binding. Do not rebuild that owner.
+- Latest delivery: `codex/native-h1-recording-binding` from `a1213d3`,
+  [PR #8](https://github.com/floewald/cansim/pull/8), tested code `6c41701`.
+  [native H1 binding plan](native-h1-recording-binding.md). Receive-only adapter
+  source, native background commands and shared H1/H2/recorder gateway lease.
+  No frontend controls, shared live-history view or new hardware acceptance.
+  Resume: `cargo test --locked -p cansim-desktop --offline h1_recordings`.
+  Software complete: adapter 10 checks, desktop 39 checks, core/desktop gates
+  and targeted review closure PASS. Integrate verified PR head and sync main
+  before frontend controls. If already merged, start there; do not rebuild this
+  binding, feed recording from UI polling or open a second reader for its chart.
+  Actual OS thread-creation failure is state-modeled, not injected.
   Verified, agreed-scope merges now have the user's standing approval under the
   [Git procedure](../engineering/git-workflow.md); unresolved decisions wait.
   Product versions remain deferred.
@@ -62,6 +67,14 @@ Start from the [backlog triage](../backlog.md#next-slice-triage--2026-10-09) and
 `cargo test -p cansim-desktop --offline finite_recordings`.
 
 ## Historical hardware checkpoint
+
+On 2026-10-10, the operator confirmed unchanged gateway `0001` / ECU `6`,
+onboard termination and isolated wiring. A five-second receive-only CLI run at
+`a1213d3` saved/reopened 60 Classic frames plus one capability at 500 kbit/s,
+with zero reported diagnostic concerns. Full recording/run metadata remain
+local under ignored `target/cansim/esp-stream-2026-10-10-baseline-01*`. This
+proves the existing CLI path, not the new native/background binding, and is not
+permission for a new hardware action.
 
 Last hardware-evidence commit: `d8fa784`. The
 [bounded fault bench](hil-fault-bench.md) passed two selected scenarios and

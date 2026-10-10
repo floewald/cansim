@@ -164,6 +164,31 @@ The combined chart/frames/control-panel mock is not the application's current
 layout: the real app still contains the earlier fixture views. Docking and
 the integrated measurement workspace are subsequent slices.
 
+### Background ESP recording backend
+
+The [native H1 binding](../plans/native-h1-recording-binding.md) supplies
+receive-only background recording commands; frontend controls are the next
+slice. The fake recording UI still uses manual Advance. Test the new backend
+without hardware:
+
+```sh
+cargo test --locked -p cansim-esp32-serial recording_source
+cargo test --locked -p cansim-desktop --offline h1_recordings
+cargo test --locked -p cansim-desktop --offline gateway_lease
+```
+
+Native commands are `start_h1_recording` (explicit port/adapter/channel),
+`list_h1_recordings`, `get_h1_recording_health`, `stop_h1_recording`,
+`finalize_h1_recording`, `forget_h1_recording` and `reopen_h1_recording`.
+Attempt actions use only owned canonical decimal tokens. Settings bind at Start;
+health reads cannot drive intake. Reopen returns the first 16 raw facts with
+`hasMore`, not a live chart or full pagination API. A failed attempt still needs
+Stop to release gateway ownership, and cannot be finalized. `gatewayLeaseHeld`
+is distinct from `workerJoinPending`; no-worker failures can still owe Stop.
+Forget/Reopen refuse until that native lease is released. H1 view, H2 control
+and recording share one app-instance gateway lease, not an OS-wide lock. These
+tests do not open devices or establish native-window/HIL/load acceptance.
+
 ## Read in this order
 
 1. [Product vision and scope](../product/vision-and-scope.md).
