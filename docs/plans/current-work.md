@@ -5,27 +5,23 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: **shared-session S1 passive feed**, branch `codex/shared-session-plan`
-from synchronized main `10de8b3` (PR #8 merged). Follow
-[the plan](shared-live-session.md) for approved direction, checklist, review and
-S1's focused test target. The related S1 component is implemented; native
-software still has exclusive H1 recorder versus H2 control ownership and finite
-retention. Do not rebuild S1. Integrate this bounded plan-plus-feed outcome
-before S2's duplex connection owner, then S3/S4's recorded/native guarded loop.
-Long-running M2a/R2L follows; UI polish is deferred until laptop feedback.
-Inspect actual Git before resuming; do not open hardware or replay old runs.
-Planning review: independent PASS, no P1/P2 findings; S1 tail-cursor, stable
-identity and exact display-omission clarifications incorporated. Markdown gate
-passed (137 files), diff check passed. Local commit subject:
-`Plan shared live session and long-running recording`. Verify the actual Git
-checkpoint (`cd49941`); the user then authorized S1 as a related code checkpoint
-on the same branch, not a new dependent branch. S1 focused checks: eight contract
-and two private counter-exhaustion tests PASS. Independent code review PASS
-(no P1/P2 findings); `cargo xtask check` and diff check PASS. Local commit
-subject: `Add bounded shared physical live feed`; verify actual Git on resume.
-Only docs receipts follow the final code gate. Integrate before S2. Resume test:
-`cargo test --locked -p cansim-application --test live_physical_feed_contract`.
-Do not treat the feed as implemented shared transport or long-duration storage.
+Active outcome: **S2a connection ownership foundation**, branch
+`codex/connection-ownership-foundation` from synchronized main `7c30894`.
+[PR #9](https://github.com/floewald/cansim/pull/9) merged the reviewed S1 feed and
+shared-session plan; its tree matched the verified branch exactly. Do not
+rebuild S1. Follow the [S2a plan](connection-ownership-foundation.md) for
+multi-resource reservations, unresolved-identity exclusion, stress cases and
+recording size/rotation direction. Native H1/H2/recorder stay conservatively
+exclusive; this component is not native multi-adapter support or shared duplex
+intake. Next: integrate S2a, then [S2 workers](shared-live-session.md), S3/S4
+guarded recording/native binding and L1 storage. No hardware permissions.
+Resume focused test:
+`cargo test --locked -p cansim-application --test connection_ownership_contract`.
+Plan/code review PASS, no P1/P2. Six initial scaffold scenarios failed; eight
+contract and two private metadata/poison checks PASS. `cargo xtask check` PASS
+(138 Markdown files); affected desktop suite PASS (39 tests). Exact evidence
+and non-claims belong in the selected plan. Checkpoint subject:
+`Add bounded per-resource connection ownership`; integrate before S2 workers.
 
 - [PR #1](https://github.com/floewald/cansim/pull/1) merged all accumulated work
   into `main` at `bbc80c5`; local `main` was synchronized. See the

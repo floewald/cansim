@@ -21,7 +21,10 @@ or newly accepted architecture decisions.
 [shared live session](plans/shared-live-session.md): one connection owner for
 guarded commands, receive observations, passive chart queries and recording.
 S1's bounded passive live-feed component is now implemented with deterministic
-tests, not native integration. Next is S2's duplex owner, then S3/S4's finite
+tests, not native integration; PR #9 integrated it. The next related foundation
+is [S2a ownership and stress cases](plans/connection-ownership-foundation.md):
+distinct resolved resources, fail-closed fallback and bounded shared reservations.
+Native multi-device maps/resolution and S2's duplex owner remain open, then S3/S4's finite
 recorded/native guarded loop. Those steps remain planned, not delivered.
 The current separate H1 recorder/H2 controls remain mutually exclusive; do not
 remove the lease or open a second reader. H1 recording UI-only work is deferred.
@@ -30,6 +33,12 @@ limit, bounded memory/queue, chunk/index storage and range reopen, explicit
 resource failure. A selected real 48-hour soak remains separate acceptance,
 not a promise made by deterministic timestamp simulation. The plan owns the
 checkpoint order; the existing backlog IDs remain the product anchors.
+
+M2a also requires recording Settings for maximum trace-segment size and
+explicit stop-versus-next-linked-trace policy, separate from total run budget.
+Rotation is not a disk-full remedy; default history is never silently deleted.
+Byte accounting, finalization reserve, segment linking and failure tests belong
+to L1. These settings are approved direction, not implemented controls.
 
 This orders existing items, not a second backlog. "Ready" means ready to write
 a small implementation plan, with harness checks/review still required. This

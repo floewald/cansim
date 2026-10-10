@@ -20,6 +20,12 @@ is deferred until the operator can assess it at the laptop. Keep this plan and
 the [current-work pointer](current-work.md) as the resumption entry, not a new
 parallel harness or backlog.
 
+S1 is now integrated through PR #9 at `7c30894`. The user approved a bounded
+[S2a ownership/stress checkpoint](connection-ownership-foundation.md) before
+duplex workers: distinct resolved connection resources can coexist, while
+unknown alias equivalence keeps exclusive fallback. Native migration remains
+S2/S4; one connection owner is not an application-wide one-adapter rule.
+
 ## Why this work is needed
 
 The native H1 recorder and existing H2 controls intentionally share one exclusive
@@ -83,14 +89,15 @@ TDD during each checkpoint and one relevant final gate at its feature boundary.
 | Step | Outcome / smallest proof | Still outside this step |
 | --- | --- | --- |
 | S1 — passive live feed | Inward application-owned bounded feed of typed immutable physical facts with session-scoped cursors, stable raw references and explicit display omissions. Fake input and two readers prove equal ordering, passive queries, lag handling, stale-cursor refusal and continued publication beyond cache capacity. | Transport migration, controller authority, recorder, decoding and desktop DTOs. |
+| S2a — ownership foundation | Bounded inward connection reservations and two-source feed composition; different resolved resources coexist, aliases conflict and unresolved resources remain globally exclusive. Existing native wrapper delegates to conservative fallback. | Trusted OS/vendor identity resolver, native multi-adapter maps, duplex workers and protocol support. See the [stress plan](connection-ownership-foundation.md). |
 | S2 — duplex connection owner | Adapt existing H2 control/ordered batch behavior to a single background transport owner with bounded command mailbox. Fake port proves continuous intake without UI polls, valid/error/valid preservation, serialized guarded requests, cancellation/close ordering and no stale queued command after a fault or session replacement. | Generic TX, changed firmware, durable audit and native integration. Existing finite H2 history must not remain an intake stop condition; use bounded incremental control/diagnostic state and S1 projections. |
 | S3 — finite guarded recording | Attach recording to S2 without another reader; preserve raw facts plus correlated command intent/results, authority and relevant failures in distinguishable evidence lanes. Scripted transport plus real files proves command -> controller outcome -> later ECU status -> Stop/drain/reopen, exact references and honest failed-prefix recovery. | Long-running container, native UI and hardware proof. Select/version the audit persistence contract before code; current physical-stream-v1 does not encode the complete H2 audit. |
 | S4 — native integration | Existing motor controls/chart query S2/S1; recording controls attach/detach S3. Fake native boundary/component tests prove chart pause/navigation does not stop intake, record Stop does not disconnect and an old response cannot replace a new session. | UI redesign/docking and native/HIL runtime proof. Retire replaced native owners only after their regressions remain covered; keep the conservative gateway lease. |
 | L1 — long-running storage | Replace the finite container with explicit bounded chunk/index growth, independent writer queue and range reads. Deterministic tests exceed former limits and cover queue/disk failure, interruption recovery and exact versus unknown refusal/loss. | 48-hour or hardware performance claims; no arbitrary fixed-duration stop, full-history load or silent rolling deletion. |
 | L2 — workload and soak | Selected sustained/burst workload measures intake/writer latency, memory, bytes/rate and reported loss. Accelerated deterministic sequences plus a real elapsed-time soak verify different claims. Agree rates and disk budget before the 48-hour run. | A synthetic 48-hour timestamp sequence is not a real two-day soak; physical CAN FD needs a capable adapter. |
 
-S1 is the next implementation slice; it supplies a reusable view boundary, not
-the complete session. S2 requires its own ready contract and review of command
+S1 is implemented and integrated; it supplies a reusable view boundary, not
+the complete session. S2a precedes S2, which requires its own ready contract and review of command
 scheduling before moving the existing native control path. S3/S4 establish the
 combined guarded demonstration; L1 follows without waiting for visual polish or
 servo hardware. H1 recording UI-only work is deferred to avoid another isolated
@@ -143,6 +150,11 @@ serial, filesystem, decoding, authority or new dependencies are introduced.
   produces visible failure and a retained verified prefix, not overwritten data
   or a guessed physical frame-loss count. Failure detail must survive reopen
   where the selected persistence contract promises it.
+- Add Start-bound recording settings for maximum trace segment bytes and
+  stop-versus-linked-next-trace behavior, distinct from total run disk budget.
+  Rotation preserves run/source identity and exact boundaries and never implies
+  free disk space or automatic deletion. Accounting/finalization overhead,
+  schema and fault tests are L1 gates; see the [approved direction](connection-ownership-foundation.md#recording-limits-and-rotation--approved-direction-not-implemented).
 - Decide how loss of audit persistence inhibits new guarded commands. Proposed
   conservative behavior: latch new Arm/Move off when an attached recorder/audit
   sink fails; continue bounded observation/diagnostics and preserve explicit
@@ -174,6 +186,7 @@ code acceptance.
 - [x] Plan review closed; backlog/roadmap/current-work agree.
 - [x] Planning Markdown/diff checks (137 Markdown files); local commit checkpoint.
 - [x] S1 passive live-feed implementation and focused TDD evidence.
+- [x] S2a ownership foundation and architecture stress checkpoint (software component only; native multi-adapter binding still open).
 - [ ] S2 single duplex owner and guarded fault regressions.
 - [ ] S3 finite recorded guarded loop and persisted evidence contract.
 - [ ] S4 native shared session integration.
