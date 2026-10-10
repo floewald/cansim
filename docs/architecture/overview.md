@@ -487,6 +487,20 @@ cache handles and checked counters, not unbounded history. Native H2 still uses
 the finite path until a separate adapter/native binding; no recorder attachment,
 new hardware proof or removal of the finite recording limit is implied.
 
+The [ESP H2 binding](../plans/esp-h2-duplex-binding.md) now implements that
+inward duplex port by reusing the existing serial codec. One poll maps one
+bounded read into ordered observation/control/fault items; only the capability
+request can repeat (two retries before a valid report), without decoder reset
+or control retry. The explicit opener sets a 50 ms read timeout; total OS
+open/write/flush deadlines are not proved. A separate opt-in terminal example
+uses the background owner and a conservative reservation, starts receive-only,
+and requires distinct explicit manual control actions. Its bounded console
+evidence is not a durable trace or complete original-byte capture. Fault/dispatch
+uncertainty prevents normal quit even if the enum remains Disarmed; finite
+resource closure never fabricates Disarm or actuator-stop proof. Native paths
+are unchanged. The [early HIL gate](../../hil/docs/h2-duplex-verification.md)
+precedes S3/S4/L1; software tests do not complete it.
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

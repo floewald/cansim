@@ -464,6 +464,13 @@ build identity and the complete authority audit are explicitly unavailable in
 this private container. This read model is ready for a future UI/API; no
 external MCP service or JSON export is implemented yet.
 
+### Verify the new background H2 path
+
+For the new background-worker path, use the opt-in
+[terminal HIL verification](../../hil/docs/h2-duplex-verification.md). It lists
+the receive-only and separately enabled manual control commands. This is not
+yet the native UI path or a durable guarded recording; firmware is unchanged.
+
 ### Optional servo — a later, separate step
 
 The portable mapping and optional ECU PWM adapter are implemented and tested

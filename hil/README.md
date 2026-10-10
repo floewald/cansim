@@ -22,6 +22,7 @@ Choose the procedure for the claim being checked; do not run every profile.
 | Build/flash a selected gateway or ECU role | [Firmware/tooling guide](firmware/README.md), then the selected role's guide. |
 | Verify the initial independent wiring tracer | [H0 ping/pong guide](docs/bringup-pingpong.md). This is not the Cansim gateway protocol. |
 | Receive or control through the current Cansim demo | [Demo getting started](../docs/user-guide/demo-getting-started.md), selected H1/H2 profile. |
+| Verify the new background H2 path before UI/recording integration | [Early duplex verification](docs/h2-duplex-verification.md): receive first, then separately authorized guarded control. |
 | Verify the bounded fault profiles | [Fault-bench procedure](docs/fault-bench-verification.md). |
 | Add a powered servo or debugger | [Actuator preflight](docs/servo-actuator-preflight.md), including independent power-off. |
 

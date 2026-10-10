@@ -28,8 +28,11 @@ S2a is integrated at `2d0ee65`; [S2b incremental H2 state](plans/incremental-h2-
 separates lifecycle/diagnostics from bounded display history before concurrency.
 The [S2 background duplex component](plans/background-duplex-owner.md) now
 implements autonomous supplied-port intake, a guarded bounded mailbox and
-passive views with scripted transport tests. Real H2 adapter/native binding and
-native multi-device maps/resolution remain open, then S3/S4's finite
+passive views with scripted transport tests. The
+[ESP binding and bounded terminal bench](plans/esp-h2-duplex-binding.md) now
+connect the real codec; [early HIL acceptance](../hil/docs/h2-duplex-verification.md)
+is the immediate checkpoint, not deferred until the complete demo. Native
+binding and multi-device maps/resolution remain open, then S3/S4's finite
 recorded/native guarded loop. Those integrations remain planned, not delivered.
 The current separate H1 recorder/H2 controls remain mutually exclusive; do not
 remove the lease or open a second reader. H1 recording UI-only work is deferred.
