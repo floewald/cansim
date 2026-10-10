@@ -1,0 +1,367 @@
+use cansim_application::*;
+use cansim_core::AdapterId;
+use cansim_esp32_serial::{Esp32H2Duplex, Esp32H2GatewaySerial};
+use cansim_physical::*;
+use std::{
+    collections::VecDeque,
+    io::{self, Read, Write},
+};
+
+#[derive(Default)]
+struct Stream {
+    reads: VecDeque<io::Result<Vec<u8>>>,
+    written: Vec<u8>,
+    read_count: usize,
+    fail_write: bool,
+    fail_after_initial: bool,
+}
+impl Read for Stream {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        self.read_count += 1;
+        let bytes = self
+            .reads
+            .pop_front()
+            .unwrap_or(Err(io::ErrorKind::TimedOut.into()))?;
+        let count = buffer.len().min(bytes.len());
+        buffer[..count].copy_from_slice(&bytes[..count]);
+        if count < bytes.len() {
+            self.reads.push_front(Ok(bytes[count..].to_vec()));
+        }
+        Ok(count)
+    }
+}
+impl Write for Stream {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if self.fail_write || (self.fail_after_initial && !self.written.is_empty()) {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        self.written.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+fn binding(stream: Stream) -> Esp32H2Duplex<Stream> {
+    Esp32H2Duplex::new(Esp32H2GatewaySerial::new(
+        stream,
+        AdapterId::new(1),
+        PhysicalChannelId::new(0),
+    ))
+    .unwrap()
+}
+fn metadata(seq: u64) -> Vec<u8> {
+    [
+        11_u64.to_le_bytes().to_vec(),
+        12_u64.to_le_bytes().to_vec(),
+        seq.to_le_bytes().to_vec(),
+        seq.to_le_bytes().to_vec(),
+        vec![0],
+    ]
+    .concat()
+}
+fn packet(kind: GatewayPacketType, id: u32, body: Vec<u8>, seq: u64) -> Vec<u8> {
+    GatewayPacketCodec::encode(
+        &GatewayPacket::new(
+            GatewayProtocolVersion::V1,
+            kind,
+            0,
+            GatewayRequestId::new(id),
+            [metadata(seq), body].concat(),
+        )
+        .unwrap(),
+    )
+}
+fn cap(id: u32) -> Vec<u8> {
+    packet(
+        GatewayPacketType::Capabilities,
+        id,
+        [500_000_u32.to_le_bytes().to_vec(), vec![1]].concat(),
+        0,
+    )
+}
+fn status(seq: u64) -> Vec<u8> {
+    packet(
+        GatewayPacketType::GatewayEvent,
+        0,
+        vec![1, 0, 1, 1, 8, 10, 0, 0xd5, 2, 3, 0, 100, 0],
+        seq,
+    )
+}
+fn poll(port: &mut Esp32H2Duplex<Stream>, time: u64) -> Vec<MotorH2Intake> {
+    port.poll(HostReceiptTimeUs::new(time)).unwrap()
+}
+fn requests(bytes: &[u8]) -> Vec<GatewayPacket> {
+    GatewayPacketStreamDecoder::new()
+        .push(bytes)
+        .into_iter()
+        .map(Result::unwrap)
+        .collect()
+}
+#[test]
+fn duplex_capability_only_retries_are_identical_bounded_and_stop_on_valid_report() {
+    let mut port = binding(Stream::default());
+    for time in [0, 499_999, 500_000, 999_999, 1_000_000, 1_000_001, u64::MAX] {
+        assert!(poll(&mut port, time).is_empty());
+    }
+    let stream = port.into_inner();
+    assert_eq!(stream.read_count, 7);
+    let expected =
+        GatewayPacketCodec::encode(&capability_request(GatewayRequestId::new(1)).unwrap());
+    assert_eq!(stream.written, expected.repeat(3));
+    let mut port = binding(Stream {
+        reads: VecDeque::from([Ok(cap(1))]),
+        ..Stream::default()
+    });
+    assert!(matches!(
+        poll(&mut port, 0).as_slice(),
+        [MotorH2Intake::Observation(
+            PhysicalGatewayEvent::Capabilities(_)
+        )]
+    ));
+    poll(&mut port, u64::MAX);
+    assert_eq!(port.into_inner().written, expected);
+}
+#[test]
+fn duplex_maps_valid_error_valid_and_preserves_split_packet_tail() {
+    let input = [cap(1), status(1), vec![1, 0], status(2)].concat();
+    let mut port = binding(Stream {
+        reads: VecDeque::from([Ok(input)]),
+        ..Stream::default()
+    });
+    let batch = poll(&mut port, 5);
+    assert_eq!(batch.len(), 4);
+    assert!(matches!(
+        batch[0],
+        MotorH2Intake::Observation(PhysicalGatewayEvent::Capabilities(_))
+    ));
+    assert!(matches!(
+        batch[1],
+        MotorH2Intake::Observation(PhysicalGatewayEvent::CanFrameObserved(_))
+    ));
+    assert!(matches!(batch[2], MotorH2Intake::Fault(_)));
+    assert!(matches!(
+        batch[3],
+        MotorH2Intake::Observation(PhysicalGatewayEvent::CanFrameObserved(_))
+    ));
+    assert!(port.begin_arm(GatewayRequestId::new(9)).is_err());
+    let bytes = cap(1);
+    let mut port = binding(Stream {
+        reads: VecDeque::from([Ok(bytes[..12].to_vec()), Ok(bytes[12..].to_vec())]),
+        ..Stream::default()
+    });
+    assert!(poll(&mut port, 0).is_empty());
+    assert_eq!(poll(&mut port, 500_000).len(), 1);
+}
+#[test]
+fn duplex_retry_failure_precedes_read_and_opening_failure_does_not_succeed() {
+    assert!(
+        Esp32H2Duplex::new(Esp32H2GatewaySerial::new(
+            Stream {
+                fail_write: true,
+                ..Stream::default()
+            },
+            AdapterId::new(1),
+            PhysicalChannelId::new(0)
+        ))
+        .is_err()
+    );
+    let mut port = binding(Stream {
+        fail_after_initial: true,
+        reads: VecDeque::from([Ok(cap(1))]),
+        ..Stream::default()
+    });
+    assert!(port.poll(HostReceiptTimeUs::new(500_000)).is_err());
+    let stream = port.into_inner();
+    assert_eq!(stream.read_count, 0);
+    assert_eq!(stream.reads.len(), 1);
+    let mut port = binding(Stream {
+        reads: VecDeque::from([Err(io::ErrorKind::BrokenPipe.into())]),
+        ..Stream::default()
+    });
+    assert!(port.poll(HostReceiptTimeUs::new(0)).is_err());
+}
+
+#[test]
+fn duplex_wrong_capability_does_not_stop_read_side_retries_or_authorize_control() {
+    let mut port = binding(Stream {
+        reads: VecDeque::from([Ok(cap(9))]),
+        ..Stream::default()
+    });
+    assert!(matches!(
+        poll(&mut port, 0).as_slice(),
+        [MotorH2Intake::Observation(
+            PhysicalGatewayEvent::HostProtocolFault(_)
+        )]
+    ));
+    poll(&mut port, 500_000);
+    let mut state = LiveMotorH2State::new(
+        PhysicalHistorySource::FakeGatewayTest {
+            adapter: AdapterId::new(1),
+            channel: PhysicalChannelId::new(0),
+        },
+        1,
+        1,
+    )
+    .unwrap();
+    assert!(state.request_arm(&mut port).is_err());
+    assert!(
+        requests(&port.into_inner().written)
+            .iter()
+            .all(|p| p.packet_type() == GatewayPacketType::CapabilityRequest)
+    );
+}
+
+// Respond to actual encoded outbound packets, not preconstructed application
+// responses. This checks the wire -> adapter -> autonomous worker boundary.
+struct Responsive {
+    stream: Stream,
+    writes: std::sync::Arc<std::sync::Mutex<Vec<GatewayPacket>>>,
+    closed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+impl Read for Responsive {
+    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+        self.stream.read(bytes)
+    }
+}
+impl Write for Responsive {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        for request in requests(bytes) {
+            let id = request.request_id().value();
+            let reply = if request.packet_type() == GatewayPacketType::CapabilityRequest {
+                cap(id)
+            } else {
+                match request.payload()[0] {
+                    1 => packet(
+                        GatewayPacketType::TxResult,
+                        id,
+                        [vec![1], vec![7; 16], 99_000_000_u64.to_le_bytes().to_vec()].concat(),
+                        1,
+                    ),
+                    2 => {
+                        assert_eq!(&request.payload()[17..19], &725_u16.to_le_bytes());
+                        [
+                            packet(
+                                GatewayPacketType::TxResult,
+                                id,
+                                [vec![2], 99_u64.to_le_bytes().to_vec()].concat(),
+                                2,
+                            ),
+                            packet(
+                                GatewayPacketType::TxResult,
+                                id,
+                                [vec![3], 99_u64.to_le_bytes().to_vec(), vec![0]].concat(),
+                                3,
+                            ),
+                            status(4),
+                        ]
+                        .concat()
+                    }
+                    3 => packet(GatewayPacketType::TxResult, id, vec![4], 5),
+                    _ => panic!("unexpected operation"),
+                }
+            };
+            self.stream.reads.push_back(Ok(reply));
+            self.writes.lock().unwrap().push(request);
+        }
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+impl Drop for Responsive {
+    fn drop(&mut self) {
+        self.closed
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+}
+fn until(mut condition: impl FnMut() -> bool) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !condition() {
+        assert!(std::time::Instant::now() < end);
+        std::thread::yield_now();
+    }
+}
+#[test]
+fn duplex_real_codec_completes_guarded_lifecycle_on_background_owner() {
+    let writes = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let closed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stream = Responsive {
+        stream: Stream::default(),
+        writes: writes.clone(),
+        closed: closed.clone(),
+    };
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let reservation = registry
+        .claim(ConnectionReservationTarget::ExclusiveFallback, "wire-test")
+        .unwrap();
+    let mut owner = BackgroundMotorH2Owner::start(
+        PhysicalHistorySource::FakeGatewayTest {
+            adapter: AdapterId::new(1),
+            channel: PhysicalChannelId::new(0),
+        },
+        2,
+        8,
+        1,
+        reservation,
+        move || {
+            Esp32H2Duplex::new(Esp32H2GatewaySerial::new(
+                stream,
+                AdapterId::new(1),
+                PhysicalChannelId::new(0),
+            ))
+            .map_err(|e| e.to_string())
+        },
+    )
+    .unwrap();
+    let handle = owner.handle();
+    until(|| handle.snapshot().unwrap().motor.capability.is_some());
+    for (command, expected) in [
+        (MotorH2Command::Arm, 1),
+        (
+            MotorH2Command::MoveTo(StagedMotorTarget::move_to(725).unwrap()),
+            2,
+        ),
+        (MotorH2Command::Disarm, 3),
+    ] {
+        let ticket = handle
+            .submit(handle.snapshot().unwrap().context, command)
+            .unwrap();
+        let mut receipt = None;
+        until(|| {
+            receipt = ticket.try_result().unwrap();
+            receipt.is_some()
+        });
+        assert_eq!(receipt.unwrap().unwrap().value(), expected);
+        until(|| {
+            matches!(
+                (command, handle.snapshot().unwrap().motor.control_state),
+                (
+                    MotorH2Command::Arm,
+                    PhysicalMotorH2ControlState::Armed { .. }
+                ) | (
+                    MotorH2Command::MoveTo(_),
+                    PhysicalMotorH2ControlState::CommandSettled
+                ) | (
+                    MotorH2Command::Disarm,
+                    PhysicalMotorH2ControlState::Disarmed
+                )
+            )
+        });
+        if matches!(command, MotorH2Command::MoveTo(_)) {
+            until(|| handle.snapshot().unwrap().motor.latest_status.is_some());
+            let view = handle.snapshot().unwrap();
+            assert!(view.motor.latest_terminal.is_some());
+            assert_eq!(
+                view.motor.current_status.unwrap().target_position_ticks,
+                725
+            );
+        }
+    }
+    assert!(handle.snapshot().unwrap().motor.fault.is_none());
+    assert!(handle.page(None, 2).unwrap().omitted.is_some());
+    owner.stop().unwrap();
+    assert!(closed.load(std::sync::atomic::Ordering::Acquire));
+    assert_eq!(writes.lock().unwrap().len(), 4);
+}

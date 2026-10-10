@@ -34,6 +34,10 @@ current native path or writer limits. S2's supplied-port
 [background duplex component](background-duplex-owner.md) now implements
 mailbox/scheduling and passive readers. Real H2 adapter binding remains the next
 checkpoint before S3/S4; the native finite path has not migrated.
+The [ESP binding](esp-h2-duplex-binding.md) now connects that real codec with
+an opt-in bounded terminal bench. Fresh [early HIL acceptance](../../hil/docs/h2-duplex-verification.md)
+is required before treating the new path as hardware-verified. It is not
+postponed until indefinite recording or UI polish, and does not replace those goals.
 
 ## Why this work is needed
 

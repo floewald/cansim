@@ -15,6 +15,8 @@ mod device_discovery;
 pub use device_discovery::SerialDeviceDiscovery;
 mod recording_source;
 pub use recording_source::{Esp32RecordingSource, open_recording_explicit};
+mod duplex;
+pub use duplex::{Esp32H2Duplex, open_duplex_explicit};
 
 use std::fmt;
 use std::io::{self, Read, Write};

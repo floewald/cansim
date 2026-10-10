@@ -13,7 +13,8 @@ The active [shared-session track](shared-live-session.md) now includes the
 [connection ownership/stress checkpoint](connection-ownership-foundation.md)
 before duplex workers, followed by the
 [incremental H2 state prerequisite](incremental-h2-state.md) and the supplied-port
-[background duplex component](background-duplex-owner.md). It also records the user-selected recording size and
+[background duplex component](background-duplex-owner.md) and its
+[ESP binding/early HIL checkpoint](esp-h2-duplex-binding.md). It also records the user-selected recording size and
 rotation direction; neither a reservation nor a plan proves native multi-device
 or long-duration recording support.
 

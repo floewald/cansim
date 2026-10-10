@@ -51,6 +51,19 @@ differences. Use a constant-size authority key, not cloned display history per
 item. This scheduling check establishes neither actual serial deadlines nor
 physical acknowledgement or actuator safety.
 
+## 2026-10: A local Disarmed enum can survive an uncertain Arm write
+
+The terminal HIL review found that partial Arm or flush failure can leave the
+application lifecycle Disarmed while the device may have received the command.
+Checking that enum alone admitted quit and understated deadline uncertainty.
+A red-first regression now requires no pending dispatch or latched fault as
+well as Disarmed; quit and resource-shutdown warnings share that predicate.
+
+When interpreting resource-close guards, combine lifecycle with uncertainty
+evidence. A retained enum is not proof of device authority, and even confirmed
+gateway Disarm is not actuator-stop proof. The small bench conservatively
+blocks quit on every latched fault; it does not automatically clear or retry it.
+
 ## 2026-10: Small commits need a bounded integration loop
 
 PR #1 eventually integrated 129 commits beyond GitHub `main`; local `main` was
