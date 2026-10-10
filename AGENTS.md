@@ -42,5 +42,7 @@ HIL work to these sources. They supplement this guide; they do not replace it.
   Do not kill a serial owner, silently arm, bypass a fault latch, or retry
   control until a fault disappears. A lost link/Disarm is not actuator-stop proof.
 - Preserve user changes. Commit only the verified slice; push/merge require
-  their own authorization. Avoid piling up branches while integration is
-  pending; inspect ancestry and the current handoff first.
+  their own authorization. Follow `docs/engineering/git-workflow.md`: one
+  bounded outcome/branch/PR from synchronized `main`, integrate before unrelated
+  work, then sync `main`. Do not silently stack branches or reuse approval from
+  a previous merge; inspect ancestry and the current handoff first.

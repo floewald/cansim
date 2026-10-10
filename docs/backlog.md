@@ -116,6 +116,7 @@ AI chat/RAG infrastructure and custom hardware are outside row 1.
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
 | F5 | ADR: automation, privacy, and physical-bus safety. | F1, D6 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, script boundaries, workspace trust, and data-sharing rules are defined. |
 | F6 | Toolchain and local-validation contract. | D3 | F6a is decided and implemented by [ADR 0006](adr/0006-rust-core-bootstrap-and-local-quality-gate.md): pinned Rust, Cargo workspace, `cargo xtask`, deterministic tests, and offline docs checks for the Rust core. F6b still selects UI/Node tooling, coverage tooling when required, desktop tests, and later hardware/CI integration. |
+| F6c | Draft version/release identity — deferred. | First shareable testable draft; F6b | Before distributing the draft, agree product pre-release naming, tags/changelog, platform artifacts and firmware/protocol/schema compatibility reporting. Until then use exact commit/dirty provenance, not new release branches or version automation. See the [Git workflow](engineering/git-workflow.md#versioning--deferred-until-the-first-shareable-draft). |
 | F7 | DBC and ASC compatibility profiles. | D1, F1 | Supported semantics, import/export failure behavior, round-trip meaning, and licensed fixture rules are published. |
 
 ## Tracer bullets — prove the risky assumptions

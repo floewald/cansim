@@ -9,6 +9,20 @@ The harness can increasingly automate checks for known invariants. It cannot
 autonomously decide product scope, accept a safety model, or authorize physical
 bus transmission; those remain explicit human decisions.
 
+## 2026-10: Small commits need a bounded integration loop
+
+PR #1 eventually integrated 129 commits beyond GitHub `main`; local `main` was
+also ahead of its remote while behind the active branch. All existing branch
+tips were ancestors, so this was integration drift, not proved lost work or a
+merge conflict. Small checkpoint commits had accumulated across unrelated
+outcomes without closing the delivery loop.
+
+The [Git workflow](git-workflow.md) now requires one outcome per branch/PR,
+explicit merge readiness/approval and synchronization before the next unrelated
+slice. Use the first-parent log for a compact integration history; do not erase
+reviewed commits for cosmetic reasons. These are procedural checks, not an
+automated Git guard or permission to merge future PRs.
+
 ## 2026-10: Storage obstruction does not prove definite rejection
 
 The finite recording plan review found that obstructing a chunk/manifest path
