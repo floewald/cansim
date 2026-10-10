@@ -5,11 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [startup evidence readiness](startup-evidence-readiness.md),
-branch `codex/startup-evidence-harness` from synchronized main `f7a968e`.
-Harness/diagnostic/lesson update complete; documentation gate PASS (143 files),
-diff/self-check PASS. Integration pending before the next software slice.
-No software repair or new physical action in this workflow slice.
+Active outcome: [synthetic startup attachment tests](startup-attachment-regressions.md),
+branch `codex/startup-attachment-regressions` from synchronized main `90db477`.
+Test-only candidate mechanism, not a historical root-cause repair. Seven duplex
+contracts, existing serial checks/four example guards, targeted review, serial
+lint/fmt, docs (144 files) and diff PASS. Integration pending; no serial open,
+firmware or authority changes. Every generated packet offset is swept with
+1/7/256-byte reads: COBS rejection, retained exact tail and fault-latched Arm
+refusal reproduced; clean/post-handshake near misses pass. Historical cause is
+still unknown. Next after integration: bounded ingress/request diagnostics.
+The [harness update](startup-evidence-readiness.md) is integrated in
+[PR #14](https://github.com/floewald/cansim/pull/14) at `90db477`; 143 Markdown
+files and diff/self-check passed. Do not recreate or remerge it.
 
 [PR #13](https://github.com/floewald/cansim/pull/13) is merged at `f7a968e`;
 the [ESP duplex binding](esp-h2-duplex-binding.md) is not awaiting integration.
