@@ -86,6 +86,8 @@ pub enum Esp32H2SerialError {
     Capability(GatewayDevicePayloadError),
     /// The H2 arm/move/disarm lifecycle rejected the request or response.
     Control(GatewayTxControlError),
+    /// Observation failed; new Arm/Move requests require a confirmed reconnect.
+    ObservationFaultLatched,
 }
 
 impl fmt::Display for Esp32H2SerialError {
@@ -111,6 +113,10 @@ impl fmt::Display for Esp32H2SerialError {
                 formatter,
                 "H2 gateway lifecycle rejected protocol data: {error:?}"
             ),
+            Self::ObservationFaultLatched => write!(
+                formatter,
+                "H2 observation fault is latched; reconnect before Arm or Move"
+            ),
         }
     }
 }
@@ -128,6 +134,10 @@ pub enum Esp32H2GatewayInbound {
     /// A correlated H2 lifecycle result.
     Control(GatewayTxResponse),
 }
+
+/// Ordered evidence/errors from one bounded H2 OS read. An item error must be
+/// reported without dropping the already-consumed prefix or tail.
+pub type Esp32H2GatewayReadBatch = Vec<Result<Esp32H2GatewayInbound, Esp32H2SerialError>>;
 
 /// Host-side H1 byte transport over a supplied stream.
 #[derive(Debug)]
@@ -236,6 +246,7 @@ pub struct Esp32H2GatewaySerial<P> {
     decoder: GatewayPacketStreamDecoder,
     receive_session: GatewayReceiveSession,
     tx_session: GatewayTxSession,
+    observation_fault_latched: bool,
 }
 
 impl<P: Read + Write> Esp32H2GatewaySerial<P> {
@@ -249,6 +260,7 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             decoder: GatewayPacketStreamDecoder::new(),
             receive_session: GatewayReceiveSession::new(adapter, channel),
             tx_session: GatewayTxSession::new(adapter, channel),
+            observation_fault_latched: false,
         }
     }
 
@@ -279,6 +291,7 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
 
     /// Sends the explicit fixture-specific arm request; it cannot enqueue CAN.
     pub fn begin_arm(&mut self, request_id: GatewayRequestId) -> Result<(), Esp32H2SerialError> {
+        self.require_observation_continuity()?;
         let packet = self
             .tx_session
             .begin_arm(request_id)
@@ -292,6 +305,7 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
         request_id: GatewayRequestId,
         command: TargetCommand,
     ) -> Result<(), Esp32H2SerialError> {
+        self.require_observation_continuity()?;
         let packet = self
             .tx_session
             .move_to(request_id, command)
@@ -308,15 +322,17 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
         self.write_packet_or_reset(&packet)
     }
 
-    /// Reads at most one OS chunk and returns each ordered, typed fact.
+    /// Reads at most one OS chunk, preserving ordered evidence and item errors.
     ///
-    /// A malformed packet is returned as an error rather than being silently
-    /// dropped. Higher layers must turn that failure into visible/auditable
-    /// transport evidence before continuing a physical session.
+    /// An outer error means OS read failure. Packet/control errors are items in
+    /// the batch, not early returns: a consumed chunk must not lose valid facts
+    /// on either side of a fault. Callers must consume the whole batch and expose
+    /// its errors, not filter them away. Arm/Move stay blocked after an item
+    /// fault; retaining later observations or control results cannot restore TX.
     pub fn read_once(
         &mut self,
         received_at: HostReceiptTimeUs,
-    ) -> Result<Vec<Esp32H2GatewayInbound>, Esp32H2SerialError> {
+    ) -> Result<Esp32H2GatewayReadBatch, Esp32H2SerialError> {
         let mut bytes = [0; READ_BUFFER_BYTES];
         let count = match self.port.read(&mut bytes) {
             Ok(count) => count,
@@ -328,38 +344,53 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             {
                 return Ok(Vec::new());
             }
-            Err(error) => return Err(Esp32H2SerialError::Read(error)),
+            Err(error) => {
+                self.observation_fault_latched = true;
+                return Err(Esp32H2SerialError::Read(error));
+            }
         };
 
         let mut output = Vec::new();
         for item in self.decoder.push(&bytes[..count]) {
-            let packet = item.map_err(Esp32H2SerialError::Packet)?;
+            let packet = match item {
+                Ok(packet) => packet,
+                Err(error) => {
+                    self.observation_fault_latched = true;
+                    output.push(Err(Esp32H2SerialError::Packet(error)));
+                    continue;
+                }
+            };
             match packet.packet_type() {
                 GatewayPacketType::Capabilities | GatewayPacketType::GatewayEvent => {
                     output.extend(
                         self.receive_session
                             .ingest(&packet, received_at)
                             .into_iter()
-                            .map(Esp32H2GatewayInbound::Physical),
+                            .map(|event| Ok(Esp32H2GatewayInbound::Physical(event))),
                     );
                 }
                 GatewayPacketType::TxResult => {
-                    let response = self
-                        .tx_session
-                        .accept_result(&packet, received_at)
-                        .map_err(Esp32H2SerialError::Control)?;
+                    let response = match self.tx_session.accept_result(&packet, received_at) {
+                        Ok(response) => response,
+                        Err(error) => {
+                            self.observation_fault_latched = true;
+                            output.push(Err(Esp32H2SerialError::Control(error)));
+                            continue;
+                        }
+                    };
                     output.extend(
                         self.receive_session
                             .advance_through_correlated_result(response.metadata(), received_at)
                             .into_iter()
-                            .map(Esp32H2GatewayInbound::Physical),
+                            .map(|event| Ok(Esp32H2GatewayInbound::Physical(event))),
                     );
-                    output.push(Esp32H2GatewayInbound::Control(response));
+                    output.push(Ok(Esp32H2GatewayInbound::Control(response)));
                 }
                 GatewayPacketType::CapabilityRequest | GatewayPacketType::TxRequest => {
-                    return Err(Esp32H2SerialError::Control(
+                    self.observation_fault_latched = true;
+                    output.push(Err(Esp32H2SerialError::Control(
                         GatewayTxControlError::UnexpectedResponse,
-                    ));
+                    )));
                 }
             }
         }
@@ -370,9 +401,22 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
     /// serial disconnect/reconnect boundary. A fresh capability exchange and
     /// fresh arm are both required afterwards.
     pub fn reset_transport(&mut self) {
+        self.reset_protocol_state();
+        self.observation_fault_latched = false;
+    }
+
+    fn reset_protocol_state(&mut self) {
         self.decoder.reset();
         self.receive_session.reset();
         self.tx_session = GatewayTxSession::new(self.adapter, self.channel);
+    }
+
+    fn require_observation_continuity(&self) -> Result<(), Esp32H2SerialError> {
+        if self.observation_fault_latched {
+            Err(Esp32H2SerialError::ObservationFaultLatched)
+        } else {
+            Ok(())
+        }
     }
 
     /// Returns the wrapped stream for controlled shutdown or test inspection.
@@ -401,7 +445,9 @@ impl<P: Read + Write> Esp32H2GatewaySerial<P> {
             // A partial host-to-gateway write has an unknown device-side
             // outcome. Drop the source scope and local grant rather than
             // allowing the caller to continue with ambiguous authority.
-            self.reset_transport();
+            // A write failure is not a confirmed reconnect. Never let internal
+            // cleanup erase a prior observation fault and restore Arm eligibility.
+            self.reset_protocol_state();
         }
         result
     }
@@ -561,6 +607,329 @@ mod tests {
             second.as_slice(),
             [PhysicalGatewayEvent::Capabilities(_)]
         ));
+    }
+
+    #[test]
+    fn h2_batch_retains_evidence_around_a_damaged_envelope_independent_of_read_split() {
+        let input = [
+            GatewayPacketCodec::encode(&capability_packet(GatewayRequestId::new(9), 13)),
+            vec![2, 0], // Delimited, but missing the byte promised by COBS.
+            GatewayPacketCodec::encode(&observed_packet(14, 0x101, &[1, 2, 3])),
+        ]
+        .concat();
+        for max_read in [READ_BUFFER_BYTES, 1] {
+            let mut serial = Esp32H2GatewaySerial::new(
+                MemoryPort {
+                    read: Cursor::new(input.clone()),
+                    written: Vec::new(),
+                    max_read,
+                },
+                ADAPTER,
+                CHANNEL,
+            );
+            serial.begin_capabilities(GatewayRequestId::new(9)).unwrap();
+            let mut kinds = Vec::new();
+            for _ in 0..input.len() + 1 {
+                for item in serial.read_once(HostReceiptTimeUs::new(10)).unwrap() {
+                    kinds.push(match item {
+                        Ok(Esp32H2GatewayInbound::Physical(
+                            PhysicalGatewayEvent::Capabilities(_),
+                        )) => "capability",
+                        Ok(Esp32H2GatewayInbound::Physical(
+                            PhysicalGatewayEvent::CanFrameObserved(_),
+                        )) => "frame",
+                        Err(Esp32H2SerialError::Packet(_)) => "packet-fault",
+                        other => panic!("unexpected result: {other:?}"),
+                    });
+                }
+            }
+            assert_eq!(
+                kinds,
+                ["capability", "packet-fault", "frame"],
+                "max_read={max_read}"
+            );
+        }
+    }
+
+    #[test]
+    fn h2_batch_fault_latch_survives_write_error_cleanup_until_confirmed_reset() {
+        let mut serial = Esp32H2GatewaySerial::new(
+            FailFirstWritePort {
+                read: Cursor::new(vec![2, 0]),
+                written: Vec::new(),
+                failed_once: true,
+            },
+            ADAPTER,
+            CHANNEL,
+        );
+        assert!(matches!(
+            serial
+                .read_once(HostReceiptTimeUs::new(10))
+                .unwrap()
+                .as_slice(),
+            [Err(Esp32H2SerialError::Packet(_))]
+        ));
+        // Cleanup after this failed capability write drops protocol state, but
+        // it is not proof of a reconnect or renewed observation continuity.
+        serial.port.failed_once = false;
+        assert!(matches!(
+            serial.retry_capabilities(GatewayRequestId::new(9)),
+            Err(Esp32H2SerialError::Write(_))
+        ));
+        let written = serial.port.written.len();
+        assert!(matches!(
+            serial.begin_arm(GatewayRequestId::new(10)),
+            Err(Esp32H2SerialError::ObservationFaultLatched)
+        ));
+        assert!(matches!(
+            serial.move_to(
+                GatewayRequestId::new(11),
+                TargetCommand::move_to(725).unwrap()
+            ),
+            Err(Esp32H2SerialError::ObservationFaultLatched)
+        ));
+        assert_eq!(serial.port.written.len(), written);
+        serial.reset_transport();
+        assert!(matches!(
+            serial.move_to(
+                GatewayRequestId::new(11),
+                TargetCommand::move_to(725).unwrap()
+            ),
+            Err(Esp32H2SerialError::Control(GatewayTxControlError::NotArmed))
+        ));
+        serial.begin_arm(GatewayRequestId::new(10)).unwrap();
+    }
+
+    fn established_h2_serial() -> Esp32H2GatewaySerial<MemoryPort> {
+        let mut serial = Esp32H2GatewaySerial::new(
+            MemoryPort {
+                read: Cursor::new(GatewayPacketCodec::encode(&capability_packet(
+                    GatewayRequestId::new(9),
+                    13,
+                ))),
+                written: Vec::new(),
+                max_read: READ_BUFFER_BYTES,
+            },
+            ADAPTER,
+            CHANNEL,
+        );
+        serial.begin_capabilities(GatewayRequestId::new(9)).unwrap();
+        assert!(matches!(
+            serial
+                .read_once(HostReceiptTimeUs::new(9))
+                .unwrap()
+                .as_slice(),
+            [Ok(Esp32H2GatewayInbound::Physical(
+                PhysicalGatewayEvent::Capabilities(_)
+            ))]
+        ));
+        serial
+    }
+
+    #[test]
+    fn h2_batch_preserves_pending_arm_response_after_control_error_without_restoring_move() {
+        let mut serial = established_h2_serial();
+        serial.begin_arm(GatewayRequestId::new(10)).unwrap();
+        serial.port.read = Cursor::new(
+            [
+                GatewayPacketCodec::encode(&result_packet(14, GatewayRequestId::new(10), vec![1])),
+                GatewayPacketCodec::encode(&result_packet(
+                    14,
+                    GatewayRequestId::new(10),
+                    [vec![1], vec![7; 16], 99_u64.to_le_bytes().to_vec()].concat(),
+                )),
+                GatewayPacketCodec::encode(&observed_packet(15, 0x101, &[1, 2, 3])),
+            ]
+            .concat(),
+        );
+        assert!(matches!(
+            serial
+                .read_once(HostReceiptTimeUs::new(10))
+                .unwrap()
+                .as_slice(),
+            [
+                Err(Esp32H2SerialError::Control(_)),
+                Ok(Esp32H2GatewayInbound::Control(GatewayTxResponse::Armed(_))),
+                Ok(Esp32H2GatewayInbound::Physical(
+                    PhysicalGatewayEvent::CanFrameObserved(_)
+                )),
+            ]
+        ));
+        let written = serial.port.written.len();
+        assert!(matches!(
+            serial.move_to(
+                GatewayRequestId::new(11),
+                TargetCommand::move_to(725).unwrap()
+            ),
+            Err(Esp32H2SerialError::ObservationFaultLatched)
+        ));
+        assert_eq!(serial.port.written.len(), written);
+        serial.begin_disarm(GatewayRequestId::new(12)).unwrap();
+        serial.port.read = Cursor::new(GatewayPacketCodec::encode(&result_packet(
+            16,
+            GatewayRequestId::new(12),
+            vec![4],
+        )));
+        assert!(matches!(
+            serial
+                .read_once(HostReceiptTimeUs::new(11))
+                .unwrap()
+                .as_slice(),
+            [Ok(Esp32H2GatewayInbound::Control(
+                GatewayTxResponse::Disarmed(_)
+            ))]
+        ));
+        assert!(matches!(
+            serial.begin_arm(GatewayRequestId::new(13)),
+            Err(Esp32H2SerialError::ObservationFaultLatched)
+        ));
+    }
+
+    #[test]
+    fn h2_batch_preserves_pending_acceptance_and_terminal_after_faults() {
+        let mut serial = established_h2_serial();
+        serial.begin_arm(GatewayRequestId::new(10)).unwrap();
+        serial.port.read = Cursor::new(GatewayPacketCodec::encode(&result_packet(
+            14,
+            GatewayRequestId::new(10),
+            [vec![1], vec![7; 16], 99_u64.to_le_bytes().to_vec()].concat(),
+        )));
+        assert!(matches!(
+            serial
+                .read_once(HostReceiptTimeUs::new(10))
+                .unwrap()
+                .as_slice(),
+            [Ok(Esp32H2GatewayInbound::Control(
+                GatewayTxResponse::Armed(_)
+            ))]
+        ));
+        serial
+            .move_to(
+                GatewayRequestId::new(11),
+                TargetCommand::move_to(725).unwrap(),
+            )
+            .unwrap();
+        serial.port.read = Cursor::new(
+            [
+                GatewayPacketCodec::encode(&result_packet(15, GatewayRequestId::new(11), vec![2])),
+                GatewayPacketCodec::encode(&result_packet(
+                    15,
+                    GatewayRequestId::new(11),
+                    [vec![2], 42_u64.to_le_bytes().to_vec()].concat(),
+                )),
+                vec![2, 0],
+                GatewayPacketCodec::encode(&result_packet(
+                    16,
+                    GatewayRequestId::new(11),
+                    [vec![3], 42_u64.to_le_bytes().to_vec(), vec![0]].concat(),
+                )),
+                GatewayPacketCodec::encode(&observed_packet(17, 0x101, &[1, 2, 3])),
+            ]
+            .concat(),
+        );
+        assert!(matches!(
+            serial
+                .read_once(HostReceiptTimeUs::new(11))
+                .unwrap()
+                .as_slice(),
+            [
+                Err(Esp32H2SerialError::Control(_)),
+                Ok(Esp32H2GatewayInbound::Control(GatewayTxResponse::Accepted(
+                    _
+                ))),
+                Err(Esp32H2SerialError::Packet(_)),
+                Ok(Esp32H2GatewayInbound::Control(GatewayTxResponse::Terminal(
+                    _
+                ))),
+                Ok(Esp32H2GatewayInbound::Physical(
+                    PhysicalGatewayEvent::CanFrameObserved(_)
+                )),
+            ]
+        ));
+        serial.begin_disarm(GatewayRequestId::new(12)).unwrap();
+    }
+
+    #[test]
+    fn h2_batch_empty_and_unexpected_request_are_distinct() {
+        let mut serial = established_h2_serial();
+        assert!(
+            serial
+                .read_once(HostReceiptTimeUs::new(10))
+                .unwrap()
+                .is_empty()
+        );
+        // Empty reads are not faults; the existing explicit Arm path still works.
+        serial.begin_arm(GatewayRequestId::new(10)).unwrap();
+        serial.port.read = Cursor::new(
+            [
+                GatewayPacketCodec::encode(&capability_request(GatewayRequestId::new(88)).unwrap()),
+                GatewayPacketCodec::encode(&observed_packet(14, 0x101, &[1, 2, 3])),
+            ]
+            .concat(),
+        );
+        assert!(matches!(
+            serial
+                .read_once(HostReceiptTimeUs::new(11))
+                .unwrap()
+                .as_slice(),
+            [
+                Err(Esp32H2SerialError::Control(
+                    GatewayTxControlError::UnexpectedResponse
+                )),
+                Ok(Esp32H2GatewayInbound::Physical(
+                    PhysicalGatewayEvent::CanFrameObserved(_)
+                )),
+            ]
+        ));
+    }
+
+    #[test]
+    fn h2_batch_os_read_failure_latches_but_normal_timeouts_do_not() {
+        struct ReadErrorPort {
+            kind: io::ErrorKind,
+            written: Vec<u8>,
+        }
+        impl Read for ReadErrorPort {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Err(io::Error::new(self.kind, "synthetic read result"))
+            }
+        }
+        impl Write for ReadErrorPort {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.written.extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        for kind in [
+            io::ErrorKind::TimedOut,
+            io::ErrorKind::WouldBlock,
+            io::ErrorKind::BrokenPipe,
+        ] {
+            let mut serial = Esp32H2GatewaySerial::new(
+                ReadErrorPort {
+                    kind,
+                    written: Vec::new(),
+                },
+                ADAPTER,
+                CHANNEL,
+            );
+            let result = serial.read_once(HostReceiptTimeUs::new(10));
+            if kind == io::ErrorKind::BrokenPipe {
+                assert!(matches!(result, Err(Esp32H2SerialError::Read(_))));
+                assert!(matches!(
+                    serial.begin_arm(GatewayRequestId::new(1)),
+                    Err(Esp32H2SerialError::ObservationFaultLatched)
+                ));
+                assert!(serial.port.written.is_empty());
+            } else {
+                assert!(result.unwrap().is_empty());
+                serial.begin_arm(GatewayRequestId::new(1)).unwrap();
+                assert!(!serial.port.written.is_empty());
+            }
+        }
     }
 
     #[test]
@@ -869,7 +1238,7 @@ mod tests {
                 .read_once(HostReceiptTimeUs::new(received_at))
                 .unwrap();
             if !inbound.is_empty() {
-                return inbound;
+                return inbound.into_iter().map(Result::unwrap).collect();
             }
         }
         panic!("test input did not produce a complete H2 packet");

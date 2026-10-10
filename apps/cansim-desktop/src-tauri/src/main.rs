@@ -25,8 +25,8 @@ use cansim_application::{
 };
 use cansim_core::AdapterId;
 use cansim_esp32_serial::{
-    Esp32GatewaySerial, Esp32H2GatewayInbound, Esp32H2GatewaySerial, open_explicit,
-    open_h2_explicit,
+    Esp32GatewaySerial, Esp32H2GatewayInbound, Esp32H2GatewayReadBatch, Esp32H2GatewaySerial,
+    open_explicit, open_h2_explicit,
 };
 use cansim_physical::{
     GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
@@ -67,6 +67,7 @@ struct LiveH2Gateway {
     started: Instant,
     capability_request_id: GatewayRequestId,
     last_capability_request: Instant,
+    observation_failed: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -562,6 +563,7 @@ fn start_live_h2_gateway(
         started: Instant::now(),
         capability_request_id,
         last_capability_request: Instant::now(),
+        observation_failed: false,
     });
     Ok(report)
 }
@@ -580,24 +582,11 @@ fn poll_live_h2_gateway(
         .as_mut()
         .ok_or_else(|| "no live H2 gateway session is open".to_owned())?;
     let received_at = host_received_at(h2.started);
-    for inbound in h2
-        .serial
-        .read_once(received_at)
-        .map_err(|error| error.to_string())?
-    {
-        match inbound {
-            Esp32H2GatewayInbound::Physical(event) => {
-                h2.session
-                    .ingest_gateway_event(event)
-                    .map_err(|error| error.to_string())?;
-            }
-            Esp32H2GatewayInbound::Control(response) => {
-                h2.session
-                    .ingest_control_response(response)
-                    .map_err(|error| error.to_string())?;
-            }
-        };
-    }
+    let batch = h2.serial.read_once(received_at).map_err(|error| {
+        h2.observation_failed = true;
+        error.to_string()
+    })?;
+    ingest_h2_read_batch(&mut h2.session, batch, &mut h2.observation_failed)?;
     if h2_capability_retry_due(&h2.session, h2.last_capability_request.elapsed()) {
         h2.serial
             .retry_capabilities(h2.capability_request_id)
@@ -605,6 +594,43 @@ fn poll_live_h2_gateway(
         h2.last_capability_request = Instant::now();
     }
     desktop_live_h2_gateway_report(&h2.session)
+}
+
+fn ingest_h2_read_batch(
+    session: &mut PhysicalMotorH2Session,
+    batch: Esp32H2GatewayReadBatch,
+    observation_failed: &mut bool,
+) -> Result<(), String> {
+    let mut first_error = None;
+    for inbound in batch {
+        let result = match inbound {
+            Err(error) => Err(error.to_string()),
+            Ok(Esp32H2GatewayInbound::Physical(event)) => session
+                .ingest_gateway_event(event)
+                .map(|_| ())
+                .map_err(|error| error.to_string()),
+            Ok(Esp32H2GatewayInbound::Control(response)) => session
+                .ingest_control_response(response)
+                .map(|_| ())
+                .map_err(|error| error.to_string()),
+        };
+        if let Err(error) = result {
+            *observation_failed = true;
+            first_error.get_or_insert(error);
+        }
+    }
+    // Bytes were consumed before application admission. Retain every admissible
+    // item even after a failure, then notify the existing frontend fault latch.
+    // A later successful poll can show retained facts but never re-enable TX.
+    first_error.map_or(Ok(()), Err)
+}
+
+fn require_h2_observation_continuity(observation_failed: bool) -> Result<(), String> {
+    if observation_failed {
+        Err("H2 observation failure is latched; reconnect before Arm or Apply".to_owned())
+    } else {
+        Ok(())
+    }
 }
 
 /// Some USB-UART boards reset when the host opens the serial device. Retrying
@@ -635,6 +661,7 @@ fn arm_live_h2_gateway(
     let h2 = h2_guard
         .as_mut()
         .expect("live H2 gateway helper verified the option is present");
+    require_h2_observation_continuity(h2.observation_failed)?;
     require_h2_capability_evidence(&h2.session)?;
     h2.session
         .request_arm(&mut h2.serial)
@@ -654,6 +681,7 @@ fn apply_live_h2_target(
     let h2 = h2_guard
         .as_mut()
         .expect("live H2 gateway helper verified the option is present");
+    require_h2_observation_continuity(h2.observation_failed)?;
     h2.session
         .request_move_to(&mut h2.serial, target)
         .map_err(|error| format!("could not dispatch H2 target: {error:?}"))?;
@@ -1523,6 +1551,76 @@ mod tests {
         DeviceTimestamp, DeviceTimestampProvenance, GatewayBootId, GatewayStreamSequence,
         PhysicalConfigEpoch, PhysicalEventMetadata, PhysicalTimeUs, PhysicalTxAccepted,
     };
+
+    #[test]
+    fn h2_batch_desktop_retains_tail_and_latches_fault_before_returning_first_error() {
+        let mut session = PhysicalMotorH2Session::live_esp32_gateway(
+            AdapterId::new(1),
+            PhysicalChannelId::new(0),
+            8,
+            8,
+        )
+        .unwrap();
+        let events = cansim_application::development_physical_motor_bench_events();
+        let mut failed = false;
+        let result = ingest_h2_read_batch(
+            &mut session,
+            vec![
+                Ok(Esp32H2GatewayInbound::Physical(events[0].clone())),
+                Err(cansim_esp32_serial::Esp32H2SerialError::Packet(
+                    cansim_physical::GatewayPacketDecodeError::CobsMalformed,
+                )),
+                Ok(Esp32H2GatewayInbound::Physical(events[1].clone())),
+                Err(cansim_esp32_serial::Esp32H2SerialError::Control(
+                    cansim_physical::GatewayTxControlError::UnexpectedResponse,
+                )),
+            ],
+            &mut failed,
+        );
+        let report = desktop_live_h2_gateway_report(&session).unwrap();
+        assert_eq!(report.facts.len(), 2);
+        assert_eq!(report.samples.len(), 1);
+        assert!(result.unwrap_err().contains("malformed H2 gateway packet"));
+        assert!(failed);
+        assert!(require_h2_observation_continuity(failed).is_err());
+        ingest_h2_read_batch(&mut session, vec![], &mut failed).unwrap();
+        assert!(
+            failed,
+            "later successful polls cannot restore command eligibility"
+        );
+        assert!(require_h2_observation_continuity(false).is_ok());
+    }
+
+    #[test]
+    fn h2_batch_desktop_continues_after_application_admission_error() {
+        let mut session = PhysicalMotorH2Session::live_esp32_gateway(
+            AdapterId::new(1),
+            PhysicalChannelId::new(0),
+            8,
+            8,
+        )
+        .unwrap();
+        let events = cansim_application::development_physical_motor_bench_events();
+        let foreign = PhysicalGatewayEvent::TxAccepted(PhysicalTxAccepted::new(
+            physical_metadata(1),
+            CanTxId::new(1),
+        ));
+        let mut failed = false;
+        assert!(
+            ingest_h2_read_batch(
+                &mut session,
+                vec![
+                    Ok(Esp32H2GatewayInbound::Physical(events[0].clone())),
+                    Ok(Esp32H2GatewayInbound::Physical(foreign)),
+                    Ok(Esp32H2GatewayInbound::Physical(events[1].clone())),
+                ],
+                &mut failed
+            )
+            .is_err()
+        );
+        assert_eq!(session.inspection().snapshot().facts().len(), 2);
+        assert!(failed);
+    }
 
     #[test]
     fn live_gateway_dto_is_explicitly_receive_only_and_not_a_fake_fixture() {
