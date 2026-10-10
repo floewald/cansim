@@ -5,15 +5,27 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [bounded serial diagnostics](bounded-serial-diagnostics.md),
-branch `codex/bounded-serial-diagnostics` from synchronized main `fd7eec0`.
-Opt-in original-I/O prefix/export for the existing bench, not a startup repair.
-Software implementation, focused tests, targeted review and `cargo xtask check`
-(145 Markdown files) PASS at tested code `ab8805a`; later receipts are Markdown
-only. PR/integration pending. No serial open, firmware
-or control action. No startup root-cause resolution is implied.
-Next: integrate this verified slice, then obtain fresh receive-only preflight
-and original-byte capture. Do not recreate completed diagnostics or tests.
+Active outcome: [original-byte findings](startup-capture-findings.md), branch
+`codex/startup-capture-findings` from synchronized main `4ed9432`.
+One fresh authorized receive-only attempt exported 1044 I/O records without
+truncation but failed clean acceptance (exit 1): two startup COBS rejections,
+then matching capability and 359 valid CAN observations. No retry, Arm/target,
+flash or deliberate reset. Ports released. Local originals/replay:
+`target/cansim/h2-startup-2026-10-10-rx-02*`. Offline real-decoder assertions and
+independent fresh-context analysis reproduce rejection/tail, not byte origin.
+One intact packet suffix alone cannot explain both candidates. No raw bytes
+committed; root cause open. Next: fixture approval/permanent regression and
+startup-readiness decision, then demonstrated repair and fresh HIL acceptance.
+Do not repeat until green or suppress evidence to regain authority.
+Documentation evidence gate: 146 Markdown files and diff PASS; only findings,
+plan/backlog and this pointer changed. Inspect actual Git/PR integration before
+resuming; original capture and replay scratch files remain ignored/local.
+
+[PR #16](https://github.com/floewald/cansim/pull/16) integrated
+[bounded diagnostics](bounded-serial-diagnostics.md) at `4ed9432`; main synced.
+All 46 serial/duplex/capture/bench checks, review and `cargo xtask check`
+(145 Markdown files) PASS at code `ab8805a`; later receipts were Markdown only.
+Do not recreate or remerge that software.
 
 [PR #15](https://github.com/floewald/cansim/pull/15) is integrated at `fd7eec0`;
 its [synthetic attachment tests](startup-attachment-regressions.md) sweep every
@@ -37,8 +49,9 @@ Rejected original ingress bytes/write boundaries remain unavailable; root cause
 is unknown. Existing damaged-envelope/tail and worker-lockout tests passed,
 not a reproduction of those missing bytes. No repeat until preferred success.
 
-Next: finish bounded diagnostics, then fresh authorized capture, demonstrated
-repair and HIL repeat. TX requires exact H2 firmware profile verification; last
+Original-byte findings above supersede the missing-evidence return point for
+this new attempt, not the earlier uncaptured incident. TX requires exact H2
+firmware profile verification; last
 recorded restoration used the receive-only gateway profile. Historical bench
 assignments are not fresh physical-action authorization.
 Then return to S3 shared recording, S4 native migration, L1 long storage/L2 soak.
@@ -140,8 +153,8 @@ evidence, not current wiring/role or physical-action permission.
 
 ## Still open / not implied
 
-- H3b: historical startup/missing-first-reply cause; rejected raw ingress is
-  needed for the next discriminating check.
+- H3b: original startup rejections reproduced from latest local capture;
+  byte origin/historical missing-first-reply cause and repair remain open.
 - H2: mixed-valid/error read-batch evidence loss is repaired in software in PR #5.
   Native/HIL fault acceptance and durable error export
   remain unproved; the H1 fault-bench acceptance does not establish them.

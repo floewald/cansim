@@ -38,8 +38,11 @@ on a latched startup framing fault. Prioritize
 ingress/request capture and deterministic attachment scenarios before a repair
 claim or further diagnostic repeat. Attachment scenarios are integrated in PR #15;
 [opt-in diagnostic capture](plans/bounded-serial-diagnostics.md) is implemented
-in software. Next obtain one freshly authorized original-byte run and a
-discriminating reproduction before selecting a repair. Do not suppress the fault; original cause
+in software. One [original-byte run](plans/startup-capture-findings.md) now
+reproduces two startup rejections followed by valid traffic; clean acceptance
+failed, byte origin still unknown. Next promote a tiny approved regression and
+decide startup readiness/correlation semantics before a demonstrated repair.
+Do not suppress the fault; original cause
 is unknown and TX additionally needs the verified H2 firmware profile. Native
 binding and multi-device maps/resolution remain open, then S3/S4's finite
 recorded/native guarded loop. Those integrations remain planned, not delivered.

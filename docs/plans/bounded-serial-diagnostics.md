@@ -44,8 +44,9 @@ No desktop/firmware suite unless those surfaces change.
 
 - [x] Failing regressions and bounded transparent capture.
 - [x] Bench opt-in/export, documentation and targeted review PASS.
-- [ ] Final gates, verified commit/PR and integration.
-- [ ] Separately authorized receive-only original-byte HIL capture.
+- [x] Final gates, verified commit/PR/integration: [PR #16](https://github.com/floewald/cansim/pull/16), main `4ed9432`.
+- [x] Authorized original-byte HIL capture: [findings](startup-capture-findings.md).
+  Export succeeded; clean receive acceptance failed. Root cause/repair open.
 
 Resume: `cargo test --locked -p cansim-esp32-serial --test serial_diagnostics`.
 Historical startup cause remains unknown. After this slice, obtain fresh
