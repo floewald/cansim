@@ -15,12 +15,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
   recording controls into main at `3db7d40`; local main was synchronized with
   identical tested product content. See the
   [native controls plan](native-finite-recording-controls.md).
-- Active branch: `codex/devops-local-gates` from `3db7d40`, clean base.
-  [DevOps plan](devops-local-gates.md) owns aggregate frontend validation,
-  verified Node/npm contract and the deliberately disabled Actions mirror.
-  Its final checks and targeted review passed. Publish a ready PR; request separate approval
-  before merging. Focused resume: `npm --prefix apps/cansim-desktop run test:tooling`.
-  After integration return to recording intake, not another tooling expansion.
+- [PR #4](https://github.com/floewald/cansim/pull/4) merged the
+  [DevOps gates](devops-local-gates.md) at `7dda88e`; local main synchronized
+  with identical tested content. Actions remain disabled; local gates work.
+- Latest delivery: `codex/h2-read-batch-evidence` from `7dda88e`,
+  [PR #5](https://github.com/floewald/cansim/pull/5), tested code `48d5934`.
+  [Ordered H2 batch repair](h2-read-batch-evidence.md) addresses the known
+  evidence-loss prerequisite before native live recording intake. Software only;
+  no port opens/firmware/physical control. Implementation, focused review, core
+  gate, 31 desktop Rust tests/Clippy and H2 frontend regression pass. Integrate
+  the verified slice, then return to native H1 finite recording
+  intake. If already merged, start new work from synchronized main. Resume with
+  `cargo test --locked -p cansim-esp32-serial h2_batch`.
+  Verified, agreed-scope merges now have the user's standing approval under the
+  [Git procedure](../engineering/git-workflow.md); unresolved decisions wait.
   Product versions remain deferred.
 
 ## Product return point — R2/M2/H2d
@@ -59,8 +67,9 @@ evidence, not current wiring/role or physical-action permission.
 
 - H3b: historical startup/missing-first-reply cause; rejected raw ingress is
   needed for the next discriminating check.
-- H2: mixed-valid/error serial read-batch evidence loss; not repaired by the
-  H1 fault-bench acceptance.
+- H2: mixed-valid/error read-batch evidence loss is repaired in software in the
+  selected slice above. Native/HIL fault acceptance and durable error export
+  remain unproved; the H1 fault-bench acceptance does not establish them.
 - Native UI/HIL walkthrough, generic physical TX, servo motion, LIN and other
   adapters/protocols remain separate work. Recheck actuator and bench state
   before any new physical action.

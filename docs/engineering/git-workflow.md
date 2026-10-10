@@ -91,6 +91,13 @@ unless the user has explicitly granted an applicable standing merge policy.
 Approval of one integration does not grant future automatic merges. Additional
 material scope changes require renewed approval, not reuse of the old request.
 
+**Current standing approval (2026-10-10):** the user permits GitHub merges of
+verified, agreed-scope slices once the readiness checks above pass. Wait when
+product choices or discussions remain open (for example UI direction), or scope
+has materially changed. This removes the repeated merge question, not testing,
+review, hardware preflight or explicit physical-action authorization. It does
+not authorize branch deletion, history rewriting or bypassing protections.
+
 ## 4. Merge on GitHub and synchronize locally
 
 Default: a GitHub PR **merge commit**, preserving reviewed checkpoint identities.

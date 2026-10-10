@@ -9,6 +9,21 @@ The harness can increasingly automate checks for known invariants. It cannot
 autonomously decide product scope, accept a safety model, or authorize physical
 bus transmission; those remain explicit human decisions.
 
+## 2026-10: A consumed input batch must not disappear at its first error
+
+The H2 reader's early error return discarded valid prefix and tail evidence
+already consumed from USB. A red-first synthetic capability → broken envelope
+→ frame scenario distinguished this from electrical loss by comparing combined
+and split reads. Native intake had a second early-return boundary, reproduced
+separately with a rejected application fact followed by a valid one.
+
+Return ordered item results and finish bounded admission before reporting the
+first error. Evidence continuation must not restore command eligibility: test
+pending control replies, post-fault TX refusal and internal error cleanup that
+could accidentally clear a latch. This is a software regression, not a claim
+about the cause of an old HIL incident or durable error export. See the
+[repair evidence](../plans/h2-read-batch-evidence.md).
+
 ## 2026-10: Small commits need a bounded integration loop
 
 PR #1 eventually integrated 129 commits beyond GitHub `main`; local `main` was

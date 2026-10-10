@@ -68,6 +68,12 @@ physical/latest freshness is a separate contract. The current
 equal-weight buttons remain provisional; agree on grouping, action versus mode
 styling and accessible state feedback before redesigning them.
 
+Before returning to live intake, the known
+[H2 read-batch evidence loss](plans/h2-read-batch-evidence.md) is repaired in
+software: valid surrounding observations/results survive an item error, and
+new Arm/Apply remains fault-latched. Native/HIL acceptance, durable fault export
+and H3b startup causes are not established by this repair.
+
 ### Decision-gated work already in the backlog
 
 | Anchor | Useful next planning work | Needed before implementation / physical proof |

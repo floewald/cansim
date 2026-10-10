@@ -338,10 +338,19 @@ enter the observed gateway port, adapter `1`, channel `0`, and Connect.
 4. Inspect controller acceptance/terminal result and the later target echo /
    actual-position progression separately. Controller success alone is not ECU
    action proof, and later status is not a command-specific acknowledgement.
+
 5. **Disarm**, wait for gateway confirmation, then Disconnect. A serial/read
    error blocks further Arm/Apply and stays latched until a deliberate fresh
    connection; Disarm stays available where a retained grant permits it. Do not
    interpret a failed Disarm or lost connection as a safe actuator stop.
+
+If observation fails, Arm/Apply stays blocked even when later reads succeed.
+Valid facts surrounding a malformed serial packet are retained, and a later
+poll can display them. Explicit Disarm still requires a valid protocol state
+and a gateway confirmation; failure or lost communication is not disarm proof.
+Reconnect only through the documented bench workflow, not as an automatic
+control retry. The [software batch regression](../plans/h2-read-batch-evidence.md)
+does not replace hardware fault acceptance or create a durable fault recording.
 
 Copy the [H2 run record](../../hil/fixtures/h2-run-record-template.md) and fill
 it with the actual audit/raw evidence. The H2 panel currently retains bounded

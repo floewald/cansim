@@ -61,6 +61,16 @@ status. Raw counts/last-frame references do not require motor-ID knowledge;
 they describe only the bounded report, not freshness or complete capture.
 The motor panel/decoder remain fixture-specific, not generic node monitoring.
 See the [live tracking checkpoint](../plans/live-esp-tracking-checkpoint.md).
+H2 serial reads now return ordered per-item evidence/errors rather than dropping
+an already-consumed batch on its first error. Native intake attempts admission
+of the entire batch before returning the first failure to the existing UI fault
+latch. Adapter packet/control/read faults and desktop admission failures inhibit
+new Arm/Move requests; later successful observation does not clear that state.
+Internal write-error cleanup cannot clear the adapter's observation latch.
+Explicit Disarm remains protocol-guarded and is not assumed after a failure.
+These errors remain command/report diagnostics, not new durable raw fault facts.
+See the [batch repair](../plans/h2-read-batch-evidence.md); it does not repair H3b
+startup causes, add recording intake or prove physical fault recovery.
 It has no raw-frame
 editor, cyclic sender, automatic retry, or live-recording writer. The shared
 application/USB/CAN/ECU target/status/Disarm loop has

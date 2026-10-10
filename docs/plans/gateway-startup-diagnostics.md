@@ -97,5 +97,7 @@ host receipt times, capability writes/retries and explicit truncation. Separatel
 the reviewer identified unchanged H2 batch behavior: `read_once` decodes an
 entire read but returns early on an error, discarding local valid output and
 remaining decoded items. Reproduce capability → malformed envelope → event
-in one read versus split reads before selecting a repair. Keep H2's control
-fault latch and physical authority intact; do not silently continue control.
+in one read versus split reads before selecting a repair. The subsequent
+[H2 batch repair](h2-read-batch-evidence.md) now proves and repairs that
+software defect while preserving command lockout. This does not resolve H3b
+startup causes or prove native/HIL recovery.
