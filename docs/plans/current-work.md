@@ -9,7 +9,8 @@ Active outcome: [bounded serial diagnostics](bounded-serial-diagnostics.md),
 branch `codex/bounded-serial-diagnostics` from synchronized main `fd7eec0`.
 Opt-in original-I/O prefix/export for the existing bench, not a startup repair.
 Software implementation, focused tests, targeted review and `cargo xtask check`
-(145 Markdown files) PASS; commit/integration pending. No serial open, firmware
+(145 Markdown files) PASS at tested code `ab8805a`; later receipts are Markdown
+only. PR/integration pending. No serial open, firmware
 or control action. No startup root-cause resolution is implied.
 Next: integrate this verified slice, then obtain fresh receive-only preflight
 and original-byte capture. Do not recreate completed diagnostics or tests.

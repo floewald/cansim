@@ -70,3 +70,9 @@ no extra authority. The initial full gate found one collapsible-if lint;
 the local correction passes focused Clippy. Final `cargo xtask check` PASS
 (145 Markdown files), help smoke PASS without serial open, diff check PASS.
 No HIL/native/firmware/load evidence.
+
+Tested code: `ab8805a`; later receipt edits are Markdown only. The final core
+gate includes all 46 serial/duplex/capture/bench checks. Software is ready for
+PR/integration; inspect actual Git state before resuming. After integration,
+the next action is a separately authorized original-byte capture, not more
+synthetic regeneration or a speculative production startup fix.
