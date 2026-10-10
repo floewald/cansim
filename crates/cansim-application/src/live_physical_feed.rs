@@ -99,6 +99,7 @@ pub enum LivePhysicalFeedError {
     ForeignScope,
     IdentityExhausted,
     SequenceExhausted,
+    Poisoned,
 }
 impl fmt::Display for LivePhysicalFeedError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -109,6 +110,7 @@ impl fmt::Display for LivePhysicalFeedError {
             Self::ForeignScope => "live feed fact belongs to another adapter/channel",
             Self::IdentityExhausted => "live feed identity exhausted",
             Self::SequenceExhausted => "live feed append sequence exhausted",
+            Self::Poisoned => "live feed view lock unavailable",
         })
     }
 }

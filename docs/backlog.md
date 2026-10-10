@@ -26,8 +26,11 @@ is [S2a ownership and stress cases](plans/connection-ownership-foundation.md):
 distinct resolved resources, fail-closed fallback and bounded shared reservations.
 S2a is integrated at `2d0ee65`; [S2b incremental H2 state](plans/incremental-h2-state.md)
 separates lifecycle/diagnostics from bounded display history before concurrency.
-Native multi-device maps/resolution and S2's duplex owner remain open, then S3/S4's finite
-recorded/native guarded loop. Those steps remain planned, not delivered.
+The [S2 background duplex component](plans/background-duplex-owner.md) now
+implements autonomous supplied-port intake, a guarded bounded mailbox and
+passive views with scripted transport tests. Real H2 adapter/native binding and
+native multi-device maps/resolution remain open, then S3/S4's finite
+recorded/native guarded loop. Those integrations remain planned, not delivered.
 The current separate H1 recorder/H2 controls remain mutually exclusive; do not
 remove the lease or open a second reader. H1 recording UI-only work is deferred.
 Then deliver **M2a/R2L** before further visual polish: no preset duration/fact

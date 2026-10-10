@@ -30,7 +30,10 @@ S2a is integrated at `2d0ee65`. The implemented prerequisite is
 [S2b incremental H2 state](incremental-h2-state.md): share the existing guarded
 lifecycle and retain constant-size diagnostics outside evictable projections.
 This removes the finite-history dependency for the future worker, not the
-current native path or writer limits. S2's mailbox/scheduling remains separate.
+current native path or writer limits. S2's supplied-port
+[background duplex component](background-duplex-owner.md) now implements
+mailbox/scheduling and passive readers. Real H2 adapter binding remains the next
+checkpoint before S3/S4; the native finite path has not migrated.
 
 ## Why this work is needed
 
@@ -194,6 +197,8 @@ code acceptance.
 - [x] Planning Markdown/diff checks (137 Markdown files); local commit checkpoint.
 - [x] S1 passive live-feed implementation and focused TDD evidence.
 - [x] S2a ownership foundation and architecture stress checkpoint (software component only; native multi-adapter binding still open).
+- [x] S2b incremental H2 state and shared guarded reducer (PR #11).
+- [x] S2 background duplex component with scripted transport; real H2 adapter/native binding remains open.
 - [ ] S2 single duplex owner and guarded fault regressions.
 - [ ] S3 finite recorded guarded loop and persisted evidence contract.
 - [ ] S4 native shared session integration.

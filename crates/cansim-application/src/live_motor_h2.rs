@@ -14,6 +14,7 @@ use cansim_physical::{
     PhysicalTxTerminalResult,
 };
 use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 
 pub const MAX_LIVE_MOTOR_H2_RESPONSES: usize = 256;
 
@@ -74,10 +75,48 @@ pub struct LiveMotorH2Snapshot {
     pub responses: Vec<LiveMotorH2Response>,
     pub omitted_responses: u64,
 }
+/// Constant-size authority key. Raw/status updates and response history do not
+/// invalidate queued intent, but intermediate authority transitions must do so.
+#[derive(PartialEq, Eq)]
+pub(crate) struct LiveMotorH2Authority {
+    control: PhysicalMotorH2ControlState,
+    capability: Option<(PhysicalEventScope, u32, bool, bool)>,
+    faulted: bool,
+}
+impl LiveMotorH2Authority {
+    fn new(
+        control: PhysicalMotorH2ControlState,
+        capability: Option<PhysicalAdapterCapabilities>,
+        faulted: bool,
+    ) -> Self {
+        Self {
+            control,
+            capability: capability.map(|cap| {
+                (
+                    cap.metadata().scope(),
+                    cap.nominal_bitrate(),
+                    cap.supports_classic_can(),
+                    cap.supports_can_fd(),
+                )
+            }),
+            faulted,
+        }
+    }
+}
+impl LiveMotorH2Snapshot {
+    pub(crate) fn authority(&self) -> LiveMotorH2Authority {
+        LiveMotorH2Authority::new(
+            self.control_state,
+            self.capability.map(|(_, cap)| cap),
+            self.fault.is_some(),
+        )
+    }
+}
 /// Application state for one validated H2 source. Display eviction never clears
 /// authority, capabilities, or the first fault. This is not a recording writer.
 pub struct LiveMotorH2State {
-    feed: LivePhysicalFeed,
+    feed: Arc<Mutex<LivePhysicalFeed>>,
+    session: LivePhysicalFeedId,
     lifecycle: H2ControlLifecycle,
     response_capacity: usize,
     responses: VecDeque<LiveMotorH2Response>,
@@ -89,6 +128,13 @@ pub struct LiveMotorH2State {
     fault: Option<LiveMotorH2Fault>,
 }
 impl LiveMotorH2State {
+    pub(crate) fn authority(&self) -> LiveMotorH2Authority {
+        LiveMotorH2Authority::new(
+            self.lifecycle.control_state,
+            self.capability.map(|(_, cap)| cap),
+            self.fault.is_some(),
+        )
+    }
     pub fn new(
         source: PhysicalHistorySource,
         raw_capacity: usize,
@@ -97,9 +143,12 @@ impl LiveMotorH2State {
         if !(1..=MAX_LIVE_MOTOR_H2_RESPONSES).contains(&response_capacity) {
             return Err(LiveMotorH2StateError::InvalidResponseCapacity);
         }
+        let feed =
+            LivePhysicalFeed::new(source, raw_capacity).map_err(LiveMotorH2StateError::Feed)?;
+        let session = feed.id();
         Ok(Self {
-            feed: LivePhysicalFeed::new(source, raw_capacity)
-                .map_err(LiveMotorH2StateError::Feed)?,
+            feed: Arc::new(Mutex::new(feed)),
+            session,
             lifecycle: H2ControlLifecycle::new(),
             response_capacity,
             responses: VecDeque::with_capacity(response_capacity),
@@ -116,13 +165,18 @@ impl LiveMotorH2State {
         cursor: Option<LivePhysicalFeedCursor>,
         limit: usize,
     ) -> Result<LivePhysicalFeedPage, LivePhysicalFeedError> {
-        self.feed.page(cursor, limit)
+        self.reader().page(cursor, limit)
+    }
+    /// Passive raw reader, with no command or publication capability. Only the
+    /// bounded cache lock is shared, never transport or lifecycle ownership.
+    pub fn reader(&self) -> LiveMotorH2Reader {
+        LiveMotorH2Reader(self.feed.clone())
     }
     /// Passive bounded snapshot. Current means continuity-valid, not fresh by
     /// wall clock, measured servo feedback, or proof of command-caused motion.
     pub fn snapshot(&self) -> LiveMotorH2Snapshot {
         LiveMotorH2Snapshot {
-            session: self.feed.id(),
+            session: self.session,
             control_state: self.lifecycle.control_state,
             capability: self.capability,
             latest_status: self.latest_status,
@@ -179,7 +233,12 @@ impl LiveMotorH2State {
             || matches!(&event, PhysicalGatewayEvent::TxTerminalResult(result) if matches!(result.outcome(), PhysicalTxTerminalOutcome::Unknown | PhysicalTxTerminalOutcome::ControllerReportedFailure(PhysicalTxControllerFailure::BusOff)));
         // Admission first: a foreign source must never replace known capability
         // or status. Refusal still latches a concern rather than failing silently.
-        let reference = self.feed.publish(event).map_err(|error| {
+        let admitted = self
+            .feed
+            .lock()
+            .map_err(|_| LivePhysicalFeedError::Poisoned)
+            .and_then(|mut feed| feed.publish(event));
+        let reference = admitted.map_err(|error| {
             self.latch(LiveMotorH2Fault::Admission(error));
             LiveMotorH2StateError::Feed(error)
         })?;
@@ -299,6 +358,21 @@ impl LiveMotorH2State {
         if self.fault.is_none() {
             self.fault = Some(fault);
         }
+    }
+}
+
+#[derive(Clone)]
+pub struct LiveMotorH2Reader(Arc<Mutex<LivePhysicalFeed>>);
+impl LiveMotorH2Reader {
+    pub fn page(
+        &self,
+        cursor: Option<LivePhysicalFeedCursor>,
+        limit: usize,
+    ) -> Result<LivePhysicalFeedPage, LivePhysicalFeedError> {
+        self.0
+            .lock()
+            .map_err(|_| LivePhysicalFeedError::Poisoned)?
+            .page(cursor, limit)
     }
 }
 
