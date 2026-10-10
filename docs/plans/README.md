@@ -11,7 +11,8 @@ item index; do not read every historical plan before a bounded change.
 
 The active [shared-session track](shared-live-session.md) now includes the
 [connection ownership/stress checkpoint](connection-ownership-foundation.md)
-before duplex workers. It also records the user-selected recording size and
+before duplex workers, followed by the
+[incremental H2 state prerequisite](incremental-h2-state.md). It also records the user-selected recording size and
 rotation direction; neither a reservation nor a plan proves native multi-device
 or long-duration recording support.
 

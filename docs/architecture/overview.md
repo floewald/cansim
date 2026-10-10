@@ -457,6 +457,17 @@ This feed performs no decoding, capability negotiation, control, transport or
 storage I/O and is not yet wired into native H1/H2 or recording. Cache eviction
 neither reports physical CAN loss nor extends the current finite writer.
 
+S2b adds `LiveMotorH2State`: incremental capability, exact fixture status,
+correlated controller result and first-fault state beside S1's bounded raw
+cache and a bounded response display. Its Arm/Move/Disarm reducer is shared
+with the unchanged finite H2 session; display eviction never restores authority
+or stops intake. Accepted raw references precede lifecycle mutation. Full
+scope mismatch, loss, bus-off, faulted health, unknown TX or reported transport
+failure blocks new Arm/Move until a new state instance; protocol-valid explicit
+Disarm remains available, without claiming physical stop. These are supplied
+typed-fact tests, not an autonomous receiver, durable audit, native migration
+or long-running recording. See the [S2b checkpoint](../plans/incremental-h2-state.md).
+
 ## Automation API versus hardware adapter
 
 These are deliberately different boundaries:

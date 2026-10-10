@@ -41,6 +41,7 @@ mod connection_ownership;
 mod device_discovery;
 mod finite_recording_workspace;
 mod latest_message;
+mod live_motor_h2;
 mod live_physical_feed;
 mod motor_dbc_trace;
 mod motor_trace;
@@ -95,6 +96,12 @@ pub use live_physical_feed::{
     LivePhysicalFeed, LivePhysicalFeedCursor, LivePhysicalFeedError, LivePhysicalFeedId,
     LivePhysicalFeedOmission, LivePhysicalFeedPage, LivePhysicalFeedReference, LivePhysicalFeedRow,
     MAX_LIVE_PHYSICAL_FEED_FACTS, MAX_LIVE_PHYSICAL_FEED_PAGE,
+};
+
+pub use live_motor_h2::{
+    LiveMotorH2CommandError, LiveMotorH2Fault, LiveMotorH2Response, LiveMotorH2Snapshot,
+    LiveMotorH2State, LiveMotorH2StateError, LiveMotorH2Status, LiveMotorH2Terminal,
+    MAX_LIVE_MOTOR_H2_RESPONSES,
 };
 
 pub use cansim_physical::{PhysicalHistoryFact, PhysicalHistorySequence};

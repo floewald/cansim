@@ -1,6 +1,7 @@
 use cansim_application::{
-    PhysicalMotorH2AuditKind, PhysicalMotorH2CommandError, PhysicalMotorH2ControlPort,
-    PhysicalMotorH2ControlState, PhysicalMotorH2DiagnosticConcern,
+    LiveMotorH2CommandError, LiveMotorH2Fault, LiveMotorH2State, LiveMotorH2StateError,
+    MAX_LIVE_MOTOR_H2_RESPONSES, PhysicalMotorH2AuditKind, PhysicalMotorH2CommandError,
+    PhysicalMotorH2ControlPort, PhysicalMotorH2ControlState, PhysicalMotorH2DiagnosticConcern,
     PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session, PhysicalMotorH2SessionError,
     StagedMotorTarget,
 };
@@ -11,9 +12,9 @@ use cansim_physical::{
     GatewayPacketType, GatewayProtocolVersion, GatewayRequestId, GatewayStreamSequence,
     GatewayTxRejectionReason, GatewayTxResponse, GatewayTxSession, HostDataLoss,
     HostDataLossReason, HostEventMetadata, HostGatewayDisconnected, HostProtocolFault,
-    HostProtocolFaultKind, HostReceiptTimeUs, PhysicalCanFrameObserved, PhysicalChannelId,
-    PhysicalConfigEpoch, PhysicalDataLossQuantity, PhysicalEventMetadata, PhysicalGatewayEvent,
-    PhysicalTimeUs,
+    HostProtocolFaultKind, HostReceiptTimeUs, PhysicalAdapterCapabilities,
+    PhysicalCanFrameObserved, PhysicalChannelId, PhysicalConfigEpoch, PhysicalDataLossQuantity,
+    PhysicalEventMetadata, PhysicalGatewayEvent, PhysicalHistorySource, PhysicalTimeUs,
 };
 
 const ADAPTER: AdapterId = AdapterId::new(7);
@@ -518,4 +519,449 @@ fn metadata(stream_sequence: u64) -> PhysicalEventMetadata {
         ),
         HostReceiptTimeUs::new(50 + stream_sequence),
     )
+}
+
+fn live_state(raw: usize, responses: usize) -> LiveMotorH2State {
+    LiveMotorH2State::new(
+        PhysicalHistorySource::FakeGatewayTest {
+            adapter: ADAPTER,
+            channel: CHANNEL,
+        },
+        raw,
+        responses,
+    )
+    .unwrap()
+}
+
+#[test]
+fn live_h2_gateway_faults_and_unknown_terminal_survive_later_success() {
+    use cansim_core::CanTxId;
+    use cansim_physical::{
+        CanControllerState, GatewayHealthState, PhysicalControllerStateChanged,
+        PhysicalGatewayHealth, PhysicalTxTerminalOutcome, PhysicalTxTerminalResult,
+    };
+    for event in [
+        PhysicalGatewayEvent::Health(PhysicalGatewayHealth::new(
+            metadata(2),
+            GatewayHealthState::Faulted,
+        )),
+        PhysicalGatewayEvent::ControllerStateChanged(PhysicalControllerStateChanged::new(
+            metadata(2),
+            CanControllerState::BusOff,
+        )),
+        PhysicalGatewayEvent::TxTerminalResult(PhysicalTxTerminalResult::new(
+            metadata(2),
+            CanTxId::new(99),
+            PhysicalTxTerminalOutcome::Unknown,
+        )),
+    ] {
+        let mut state = live_state(1, 1);
+        state
+            .ingest_gateway_event(live_capability(500_000))
+            .unwrap();
+        state.ingest_gateway_event(live_status(1, false)).unwrap();
+        let mut port = RecordingPort::default();
+        state.request_arm(&mut port).unwrap();
+        state
+            .ingest_control_response(full_h2_responses(ADAPTER, CHANNEL)[0])
+            .unwrap();
+        state.ingest_gateway_event(event).unwrap();
+        state.ingest_gateway_event(live_status(3, false)).unwrap();
+        assert!(state.snapshot().fault.is_some());
+        assert_eq!(state.snapshot().current_status, None);
+        assert!(state.snapshot().latest_status.is_some());
+        assert_eq!(
+            state.request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap()),
+            Err(LiveMotorH2CommandError::FaultLatched)
+        );
+        state.request_disarm(&mut port).unwrap();
+    }
+    let mut state = live_state(1, 1);
+    let mut port = RecordingPort::default();
+    let responses = full_h2_responses(ADAPTER, CHANNEL);
+    state
+        .ingest_gateway_event(live_capability(500_000))
+        .unwrap();
+    state.request_arm(&mut port).unwrap();
+    state.ingest_control_response(responses[0]).unwrap();
+    state
+        .request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap())
+        .unwrap();
+    state.ingest_control_response(responses[1]).unwrap();
+    state
+        .ingest_control_response(GatewayTxResponse::Terminal(PhysicalTxTerminalResult::new(
+            metadata(3),
+            CanTxId::new(99),
+            PhysicalTxTerminalOutcome::Unknown,
+        )))
+        .unwrap();
+    state.ingest_gateway_event(live_status(4, false)).unwrap();
+    assert!(state.snapshot().fault.is_some());
+    assert_eq!(state.snapshot().current_status, None);
+    state.request_disarm(&mut port).unwrap();
+    state.ingest_control_response(responses[3]).unwrap();
+    assert_eq!(
+        state.request_arm(&mut port),
+        Err(LiveMotorH2CommandError::FaultLatched)
+    );
+}
+
+#[test]
+fn live_h2_healthy_reports_do_not_fabricate_a_fault() {
+    use cansim_physical::{
+        CanControllerState, GatewayHealthState, PhysicalControllerStateChanged,
+        PhysicalGatewayHealth,
+    };
+    let mut state = live_state(1, 1);
+    state
+        .ingest_gateway_event(live_capability(500_000))
+        .unwrap();
+    state
+        .ingest_gateway_event(PhysicalGatewayEvent::Health(PhysicalGatewayHealth::new(
+            metadata(1),
+            GatewayHealthState::Ready,
+        )))
+        .unwrap();
+    state
+        .ingest_gateway_event(PhysicalGatewayEvent::ControllerStateChanged(
+            PhysicalControllerStateChanged::new(metadata(2), CanControllerState::Running),
+        ))
+        .unwrap();
+    state.ingest_gateway_event(live_status(3, false)).unwrap();
+    assert_eq!(state.snapshot().fault, None);
+    assert!(state.snapshot().current_status.is_some());
+    state.request_arm(&mut RecordingPort::default()).unwrap();
+}
+
+#[test]
+fn finite_h2_exhaustion_does_not_partially_apply_response() {
+    for (raw_capacity, audit_capacity) in [(1, 8), (8, 1)] {
+        let mut state = PhysicalMotorH2Session::live_esp32_gateway(
+            ADAPTER,
+            CHANNEL,
+            raw_capacity,
+            audit_capacity,
+        )
+        .unwrap();
+        let mut port = RecordingPort::default();
+        let responses = full_h2_responses(ADAPTER, CHANNEL);
+        state
+            .ingest_gateway_event(live_capability(500_000))
+            .unwrap();
+        state.request_arm(&mut port).unwrap();
+        state.ingest_control_response(responses[0]).unwrap();
+        state
+            .request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap())
+            .unwrap();
+        let before = state.diagnostic_summary();
+        assert!(state.ingest_control_response(responses[1]).is_err());
+        assert_eq!(state.control_state(), before.control_state());
+        assert_eq!(state.audit().len(), 1);
+        assert_eq!(state.inspection().snapshot().facts().len(), 1);
+    }
+}
+
+#[test]
+fn live_h2_dispatch_failure_latches_without_retry_or_consuming_state() {
+    let mut state = live_state(1, 1);
+    state
+        .ingest_gateway_event(live_capability(500_000))
+        .unwrap();
+    let mut port = RecordingPort {
+        failure: Some("write uncertain"),
+        ..Default::default()
+    };
+    assert!(matches!(
+        state.request_arm(&mut port),
+        Err(LiveMotorH2CommandError::Command(
+            PhysicalMotorH2CommandError::Port(_)
+        ))
+    ));
+    assert_eq!(
+        state.snapshot().control_state,
+        PhysicalMotorH2ControlState::Disarmed
+    );
+    assert_eq!(
+        state.snapshot().fault,
+        Some(LiveMotorH2Fault::DispatchFailed)
+    );
+    port.failure = None;
+    assert_eq!(
+        state.request_arm(&mut port),
+        Err(LiveMotorH2CommandError::FaultLatched)
+    );
+    assert_eq!(port.calls.len(), 1);
+}
+
+#[test]
+fn live_h2_foreign_adapter_and_channel_refuse_without_replacing_state() {
+    for (adapter, channel) in [
+        (AdapterId::new(8), CHANNEL),
+        (ADAPTER, PhysicalChannelId::new(1)),
+    ] {
+        let mut state = live_state(1, 1);
+        state
+            .ingest_gateway_event(live_capability(500_000))
+            .unwrap();
+        let mut port = RecordingPort::default();
+        state.request_arm(&mut port).unwrap();
+        let grant = full_h2_responses(adapter, channel)[0];
+        assert_eq!(
+            state.ingest_control_response(grant),
+            Err(LiveMotorH2StateError::ScopeMismatch)
+        );
+        assert!(matches!(
+            state.snapshot().control_state,
+            PhysicalMotorH2ControlState::ArmPending { .. }
+        ));
+        assert!(state.snapshot().responses.is_empty());
+        assert_eq!(state.page(None, 1).unwrap().rows.len(), 1);
+    }
+}
+fn live_capability(bitrate: u32) -> PhysicalGatewayEvent {
+    PhysicalGatewayEvent::Capabilities(
+        PhysicalAdapterCapabilities::new(metadata(0), bitrate, true, false).unwrap(),
+    )
+}
+fn live_status(sequence: u64, extended: bool) -> PhysicalGatewayEvent {
+    let id = if extended {
+        CanIdentifier::extended(0x101).unwrap()
+    } else {
+        CanIdentifier::standard(0x101).unwrap()
+    };
+    PhysicalGatewayEvent::CanFrameObserved(
+        PhysicalCanFrameObserved::new(
+            metadata(sequence),
+            CanCapturePoint::AdapterBusCapture,
+            CanFrame::classic_data(id, &[10, 0, 0xd5, 0x02, 0x03, 0, 100, 0]).unwrap(),
+        )
+        .unwrap(),
+    )
+}
+
+#[test]
+fn live_h2_intake_outlives_cache_and_keeps_incremental_capability_and_status() {
+    let mut live = live_state(1, 1);
+    let capability = live.ingest_gateway_event(live_capability(500_000)).unwrap();
+    for sequence in 1..=10_000 {
+        live.ingest_gateway_event(live_status(sequence, false))
+            .unwrap();
+    }
+    let snapshot = live.snapshot();
+    assert_eq!(snapshot.capability.unwrap().0, capability);
+    assert_eq!(
+        snapshot
+            .current_status
+            .unwrap()
+            .reference
+            .sequence()
+            .value(),
+        10_001
+    );
+    assert!(snapshot.fault.is_none());
+    let page = live.page(None, 1).unwrap();
+    assert_eq!(page.rows.len(), 1);
+    assert_eq!(page.omitted.unwrap().count(), 10_000);
+    assert_eq!(
+        snapshot,
+        live.snapshot(),
+        "queries cannot mutate control or intake"
+    );
+    let mut port = RecordingPort::default();
+    assert_eq!(live.request_arm(&mut port).unwrap().value(), 1);
+}
+
+#[test]
+fn live_h2_response_eviction_keeps_stable_links_and_control_state() {
+    let mut live = live_state(1, 1);
+    live.ingest_gateway_event(live_capability(500_000)).unwrap();
+    let responses = full_h2_responses(ADAPTER, CHANNEL);
+    let mut port = RecordingPort::default();
+    live.request_arm(&mut port).unwrap();
+    let grant = live.ingest_control_response(responses[0]).unwrap();
+    live.request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap())
+        .unwrap();
+    let accepted = live.ingest_control_response(responses[1]).unwrap();
+    let terminal = live.ingest_control_response(responses[2]).unwrap();
+    assert_eq!(accepted.raw_reference.unwrap().sequence().value(), 2);
+    assert_eq!(terminal.raw_reference.unwrap().sequence().value(), 3);
+    assert!(
+        live.snapshot().latest_status.is_none(),
+        "controller success is not ECU status"
+    );
+    live.ingest_gateway_event(live_status(4, false)).unwrap();
+    assert_eq!(
+        live.snapshot().latest_terminal.unwrap().reference,
+        terminal.raw_reference.unwrap()
+    );
+    live.request_disarm(&mut port).unwrap();
+    live.ingest_control_response(responses[3]).unwrap();
+    let snapshot = live.snapshot();
+    assert_eq!(
+        snapshot.control_state,
+        PhysicalMotorH2ControlState::Disarmed
+    );
+    assert_eq!(snapshot.responses.len(), 1);
+    assert_eq!(snapshot.responses[0].sequence, 4);
+    assert_eq!(snapshot.omitted_responses, 3);
+    assert_eq!(grant.sequence, 1);
+    assert_eq!(port.calls, ["arm:1", "move:2:725", "disarm:3"]);
+}
+
+#[test]
+fn live_h2_fault_survives_successful_tail_blocks_move_but_not_valid_disarm() {
+    let mut live = live_state(1, 1);
+    live.ingest_gateway_event(live_capability(500_000)).unwrap();
+    let responses = full_h2_responses(ADAPTER, CHANNEL);
+    let mut port = RecordingPort::default();
+    live.request_arm(&mut port).unwrap();
+    live.ingest_control_response(responses[0]).unwrap();
+    live.ingest_gateway_event(live_status(2, false)).unwrap();
+    live.note_transport_failure("first fault");
+    live.note_transport_failure("second fault");
+    live.ingest_gateway_event(live_status(3, false)).unwrap();
+    assert_eq!(
+        live.snapshot().fault,
+        Some(LiveMotorH2Fault::Transport("first fault".into()))
+    );
+    assert!(live.snapshot().latest_status.is_some());
+    assert!(live.snapshot().current_status.is_none());
+    assert_eq!(
+        live.request_move_to(&mut port, StagedMotorTarget::move_to(725).unwrap()),
+        Err(LiveMotorH2CommandError::FaultLatched)
+    );
+    assert_eq!(port.calls, ["arm:1"]);
+    assert_eq!(live.request_disarm(&mut port).unwrap().value(), 2);
+    live.ingest_control_response(responses[3]).unwrap();
+    assert!(live.snapshot().fault.is_some());
+    assert_eq!(
+        live.request_arm(&mut port),
+        Err(LiveMotorH2CommandError::FaultLatched)
+    );
+}
+
+#[test]
+fn live_h2_full_scope_near_miss_does_not_apply_a_grant_or_create_audit() {
+    let mut live = live_state(1, 1);
+    // Capability has the same adapter/channel, but a different boot than the
+    // already validated fake grant: never transfer its authority across boots.
+    let cap = PhysicalEventMetadata::new(
+        ADAPTER,
+        CHANNEL,
+        GatewayBootId::new(22),
+        PhysicalConfigEpoch::new(12),
+        GatewayStreamSequence::new(0),
+        DeviceTimestamp::new(
+            PhysicalTimeUs::new(20),
+            DeviceTimestampProvenance::SoftwareReceive,
+        ),
+        HostReceiptTimeUs::new(50),
+    );
+    live.ingest_gateway_event(PhysicalGatewayEvent::Capabilities(
+        PhysicalAdapterCapabilities::new(cap, 500_000, true, false).unwrap(),
+    ))
+    .unwrap();
+    let mut port = RecordingPort::default();
+    live.request_arm(&mut port).unwrap();
+    assert_eq!(
+        live.ingest_control_response(full_h2_responses(ADAPTER, CHANNEL)[0]),
+        Err(LiveMotorH2StateError::ScopeMismatch)
+    );
+    let snapshot = live.snapshot();
+    assert!(matches!(
+        snapshot.control_state,
+        PhysicalMotorH2ControlState::ArmPending { .. }
+    ));
+    assert!(snapshot.responses.is_empty());
+    assert!(snapshot.fault.is_some());
+    assert_eq!(live.page(None, 1).unwrap().rows.len(), 1);
+}
+
+#[test]
+fn live_h2_capability_gate_status_near_miss_and_metadata_bounds() {
+    for response_capacity in [0, MAX_LIVE_MOTOR_H2_RESPONSES + 1] {
+        assert!(matches!(
+            LiveMotorH2State::new(
+                PhysicalHistorySource::FakeGatewayTest {
+                    adapter: ADAPTER,
+                    channel: CHANNEL
+                },
+                1,
+                response_capacity
+            ),
+            Err(LiveMotorH2StateError::InvalidResponseCapacity)
+        ));
+    }
+    let mut live = live_state(1, 1);
+    let mut port = RecordingPort::default();
+    assert_eq!(
+        live.request_arm(&mut port),
+        Err(LiveMotorH2CommandError::MissingCapability)
+    );
+    live.ingest_gateway_event(live_capability(250_000)).unwrap();
+    assert_eq!(
+        live.request_arm(&mut port),
+        Err(LiveMotorH2CommandError::UnsupportedCapability)
+    );
+    assert!(port.calls.is_empty());
+    live.ingest_gateway_event(live_status(1, true)).unwrap();
+    assert!(live.snapshot().latest_status.is_none());
+    assert!(matches!(
+        live.page(None, 1).unwrap().rows[0].event(),
+        PhysicalGatewayEvent::CanFrameObserved(_)
+    ));
+    live.note_transport_failure(&"é".repeat(1000));
+    let Some(LiveMotorH2Fault::Transport(detail)) = live.snapshot().fault else {
+        panic!("expected transport fault");
+    };
+    assert_eq!(detail.len(), 1024);
+}
+
+#[test]
+fn live_h2_scope_transition_and_explicit_loss_remain_latched_after_eviction() {
+    for changed_scope in [false, true] {
+        let mut live = live_state(1, 1);
+        live.ingest_gateway_event(live_capability(500_000)).unwrap();
+        if changed_scope {
+            let cap = PhysicalEventMetadata::new(
+                ADAPTER,
+                CHANNEL,
+                GatewayBootId::new(11),
+                PhysicalConfigEpoch::new(13),
+                GatewayStreamSequence::new(1),
+                DeviceTimestamp::new(
+                    PhysicalTimeUs::new(21),
+                    DeviceTimestampProvenance::SoftwareReceive,
+                ),
+                HostReceiptTimeUs::new(51),
+            );
+            live.ingest_gateway_event(PhysicalGatewayEvent::Capabilities(
+                PhysicalAdapterCapabilities::new(cap, 500_000, true, false).unwrap(),
+            ))
+            .unwrap();
+            assert_eq!(live.snapshot().fault, Some(LiveMotorH2Fault::ScopeChanged));
+        } else {
+            let host =
+                HostEventMetadata::new(Some(metadata(1).scope()), HostReceiptTimeUs::new(51));
+            live.ingest_gateway_event(PhysicalGatewayEvent::HostDataLoss(
+                HostDataLoss::new(
+                    host,
+                    PhysicalDataLossQuantity::Exact(2),
+                    HostDataLossReason::GatewaySequenceGap,
+                )
+                .unwrap(),
+            ))
+            .unwrap();
+            assert_eq!(
+                live.snapshot().fault,
+                Some(LiveMotorH2Fault::SourceDiscontinuity)
+            );
+        }
+        live.ingest_gateway_event(live_status(2, false)).unwrap();
+        assert_eq!(
+            live.request_arm(&mut RecordingPort::default()),
+            Err(LiveMotorH2CommandError::FaultLatched)
+        );
+        assert!(live.snapshot().current_status.is_none());
+    }
 }

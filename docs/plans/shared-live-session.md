@@ -26,6 +26,12 @@ duplex workers: distinct resolved connection resources can coexist, while
 unknown alias equivalence keeps exclusive fallback. Native migration remains
 S2/S4; one connection owner is not an application-wide one-adapter rule.
 
+S2a is integrated at `2d0ee65`. The implemented prerequisite is
+[S2b incremental H2 state](incremental-h2-state.md): share the existing guarded
+lifecycle and retain constant-size diagnostics outside evictable projections.
+This removes the finite-history dependency for the future worker, not the
+current native path or writer limits. S2's mailbox/scheduling remains separate.
+
 ## Why this work is needed
 
 The native H1 recorder and existing H2 controls intentionally share one exclusive
@@ -90,6 +96,7 @@ TDD during each checkpoint and one relevant final gate at its feature boundary.
 | --- | --- | --- |
 | S1 — passive live feed | Inward application-owned bounded feed of typed immutable physical facts with session-scoped cursors, stable raw references and explicit display omissions. Fake input and two readers prove equal ordering, passive queries, lag handling, stale-cursor refusal and continued publication beyond cache capacity. | Transport migration, controller authority, recorder, decoding and desktop DTOs. |
 | S2a — ownership foundation | Bounded inward connection reservations and two-source feed composition; different resolved resources coexist, aliases conflict and unresolved resources remain globally exclusive. Existing native wrapper delegates to conservative fallback. | Trusted OS/vendor identity resolver, native multi-adapter maps, duplex workers and protocol support. See the [stress plan](connection-ownership-foundation.md). |
+| S2b — incremental state prerequisite | Shared finite/live guarded reducer; bounded raw/response display with capability, status, terminal and first fault independent of cache eviction. See the [checkpoint](incremental-h2-state.md). | No background thread, mailbox, wire reader, native migration or durable recording. |
 | S2 — duplex connection owner | Adapt existing H2 control/ordered batch behavior to a single background transport owner with bounded command mailbox. Fake port proves continuous intake without UI polls, valid/error/valid preservation, serialized guarded requests, cancellation/close ordering and no stale queued command after a fault or session replacement. | Generic TX, changed firmware, durable audit and native integration. Existing finite H2 history must not remain an intake stop condition; use bounded incremental control/diagnostic state and S1 projections. |
 | S3 — finite guarded recording | Attach recording to S2 without another reader; preserve raw facts plus correlated command intent/results, authority and relevant failures in distinguishable evidence lanes. Scripted transport plus real files proves command -> controller outcome -> later ECU status -> Stop/drain/reopen, exact references and honest failed-prefix recovery. | Long-running container, native UI and hardware proof. Select/version the audit persistence contract before code; current physical-stream-v1 does not encode the complete H2 audit. |
 | S4 — native integration | Existing motor controls/chart query S2/S1; recording controls attach/detach S3. Fake native boundary/component tests prove chart pause/navigation does not stop intake, record Stop does not disconnect and an old response cannot replace a new session. | UI redesign/docking and native/HIL runtime proof. Retire replaced native owners only after their regressions remain covered; keep the conservative gateway lease. |
