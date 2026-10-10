@@ -1,6 +1,6 @@
 use cansim_application::*;
 use cansim_core::AdapterId;
-use cansim_esp32_serial::{Esp32H2Duplex, Esp32H2GatewaySerial};
+use cansim_esp32_serial::{Esp32H2Duplex, Esp32H2GatewaySerial, Esp32H2SerialError};
 use cansim_physical::*;
 use std::{
     collections::VecDeque,
@@ -153,6 +153,178 @@ fn duplex_maps_valid_error_valid_and_preserves_split_packet_tail() {
     assert!(poll(&mut port, 0).is_empty());
     assert_eq!(poll(&mut port, 500_000).len(), 1);
 }
+fn fragmented_binding(bytes: &[u8], width: usize) -> (Esp32H2Duplex<Stream>, usize) {
+    let chunks: VecDeque<_> = bytes
+        .chunks(width)
+        .map(|chunk| Ok(chunk.to_vec()))
+        .collect();
+    let reads = chunks.len();
+    (
+        binding(Stream {
+            reads: chunks,
+            ..Stream::default()
+        }),
+        reads,
+    )
+}
+fn consume_fragments(port: &mut Esp32H2Duplex<Stream>, reads: usize) -> Vec<MotorH2Intake> {
+    (0..reads)
+        .flat_map(|index| poll(port, index as u64 * 1_000))
+        .collect()
+}
+fn retained_capability_and_status(items: &[MotorH2Intake]) -> Vec<(&'static str, u64)> {
+    // Assert identity/order, not merely equal counts after a potentially
+    // reordered batch; the early seq=80 must not poison the accepted horizon.
+    items
+        .iter()
+        .filter_map(|item| match item {
+            MotorH2Intake::Observation(PhysicalGatewayEvent::Capabilities(capability)) => Some((
+                "capability",
+                capability.metadata().stream_sequence().value(),
+            )),
+            MotorH2Intake::Observation(PhysicalGatewayEvent::CanFrameObserved(frame)) => {
+                Some(("status", frame.metadata().stream_sequence().value()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn synthetic_startup_attachment_offsets_retain_tail_without_restoring_tx() {
+    // A fresh host can acquire any suffix of an already-transmitting packet.
+    // This is generated candidate input, NOT the missing original HIL bytes.
+    let ongoing = status(80);
+    let mut cobs_reproductions = 0;
+    for width in [1, 7, 256] {
+        for offset in 0..ongoing.len() {
+            let input = [ongoing[offset..].to_vec(), cap(1), status(1)].concat();
+            let (mut port, reads) = fragmented_binding(&input, width);
+            let items = consume_fragments(&mut port, reads);
+            assert_eq!(
+                retained_capability_and_status(&items),
+                vec![("capability", 0), ("status", 1)],
+                "offset={offset}, read width={width}"
+            );
+            if offset == 0 || offset == ongoing.len() - 1 {
+                // Full packet before capabilities, or just its delimiter:
+                // neither is malformed framing; early traffic is not admitted.
+                assert!(
+                    !items
+                        .iter()
+                        .any(|item| matches!(item, MotorH2Intake::Fault(_)))
+                );
+            }
+            let faulted = items
+                .iter()
+                .any(|item| matches!(item, MotorH2Intake::Fault(_)));
+            cobs_reproductions += items
+                .iter()
+                .filter(|item| {
+                    matches!(item,
+                MotorH2Intake::Fault(error) if error.contains("malformed COBS"))
+                })
+                .count();
+            if faulted {
+                let capability_position = items
+                    .iter()
+                    .position(|item| {
+                        matches!(
+                            item,
+                            MotorH2Intake::Observation(PhysicalGatewayEvent::Capabilities(_))
+                        )
+                    })
+                    .unwrap();
+                assert!(items.iter().enumerate().all(|(position, item)| !matches!(
+                    item,
+                    MotorH2Intake::Fault(_)
+                ) || position
+                    < capability_position));
+                assert!(matches!(
+                    port.begin_arm(GatewayRequestId::new(9)),
+                    Err(Esp32H2SerialError::ObservationFaultLatched)
+                ));
+            }
+            assert!(
+                requests(&port.into_inner().written)
+                    .iter()
+                    .all(|packet| packet.packet_type() == GatewayPacketType::CapabilityRequest)
+            );
+        }
+    }
+    assert!(
+        cobs_reproductions > 0,
+        "candidate mechanism must reproduce COBS rejection"
+    );
+}
+
+#[test]
+fn synthetic_attachment_clean_near_miss_and_post_handshake_damage_stay_distinct() {
+    let ongoing = status(80);
+    let offset = (1..ongoing.len() - 1)
+        .find(|offset| {
+            GatewayPacketStreamDecoder::new()
+                .push(&ongoing[*offset..])
+                .iter()
+                .any(|item| matches!(item, Err(GatewayPacketDecodeError::CobsMalformed)))
+        })
+        .unwrap();
+    for width in [1, 7, 256] {
+        let (mut clean, reads) = fragmented_binding(&[cap(1), status(1)].concat(), width);
+        let items = consume_fragments(&mut clean, reads);
+        assert_eq!(
+            retained_capability_and_status(&items),
+            vec![("capability", 0), ("status", 1)]
+        );
+        assert!(
+            !items
+                .iter()
+                .any(|item| matches!(item, MotorH2Intake::Fault(_)))
+        );
+        clean.begin_arm(GatewayRequestId::new(9)).unwrap();
+        let clean_requests = requests(&clean.into_inner().written);
+        assert_eq!(clean_requests.len(), 2);
+        assert_eq!(
+            clean_requests[1].packet_type(),
+            GatewayPacketType::TxRequest
+        );
+        assert_eq!(clean_requests[1].request_id(), GatewayRequestId::new(9));
+
+        // Damage AFTER a valid handshake must still block commands: startup
+        // investigations must never turn general parser damage into readiness.
+        let input = [cap(1), status(1), ongoing[offset..].to_vec(), status(2)].concat();
+        let (mut damaged, reads) = fragmented_binding(&input, width);
+        let items = consume_fragments(&mut damaged, reads);
+        assert_eq!(
+            retained_capability_and_status(&items),
+            vec![("capability", 0), ("status", 1), ("status", 2)]
+        );
+        let fault_position = items
+            .iter()
+            .position(|item| matches!(item, MotorH2Intake::Fault(_)))
+            .unwrap();
+        assert_eq!(
+            retained_capability_and_status(&items[..fault_position]),
+            vec![("capability", 0), ("status", 1)]
+        );
+        assert_eq!(
+            retained_capability_and_status(&items[fault_position + 1..]),
+            vec![("status", 2)]
+        );
+        assert!(items.iter().any(|item| matches!(item,
+            MotorH2Intake::Fault(error) if error.contains("malformed COBS"))));
+        assert!(matches!(
+            damaged.begin_arm(GatewayRequestId::new(9)),
+            Err(Esp32H2SerialError::ObservationFaultLatched)
+        ));
+        assert!(
+            requests(&damaged.into_inner().written)
+                .iter()
+                .all(|packet| packet.packet_type() == GatewayPacketType::CapabilityRequest)
+        );
+    }
+}
+
 #[test]
 fn duplex_retry_failure_precedes_read_and_opening_failure_does_not_succeed() {
     assert!(
