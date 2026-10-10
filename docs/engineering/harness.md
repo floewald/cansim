@@ -151,13 +151,22 @@ cargo xtask check
 ```
 
 `check` runs formatting, linting, the normal deterministic Rust-core test
-suite, and offline documentation validation. A coverage tool, hardware command,
-hook, and optional CI mirror are deliberately deferred; they must not be faked
-as passing commands. The low-rate Tauri probe has its own focused frontend
+suite, and offline documentation validation. Coverage tooling and hooks remain
+deferred; hardware commands remain opt-in. An optional CI mirror is prepared
+but disabled to preserve hosted minutes. It is not a passing hosted check.
+The low-rate Tauri probe has its own focused frontend
 build and Rust-adapter tests, but remains outside the ordinary gate while T4
 measures the stack. Hardware remains explicit and opt-in. Native
 desktop-window smoke tests will be a separate supported-platform milestone when
 they are too slow or environment-sensitive for the deterministic gate.
+
+For a completed frontend slice, use its verified Node/npm reference and run
+`npm ci`, `npm run build`, and `npm run test:frontend` in
+`apps/cansim-desktop`. Focused scripts remain the inner development loop;
+the aggregate is the final browserless frontend gate, not a second Rust gate.
+It must include every focused frontend regression and stop on failure. See the
+[runtime contract](../development/getting-started.md#frontend-runtime-and-validation)
+and [disabled CI mirror](../development/local-quality-gate.md#optional-ci-mirror-disabled).
 
 For H2 presentation/control changes, run
 `npm --prefix apps/cansim-desktop run test:h2` alongside the frontend build

@@ -3,7 +3,7 @@
 ## Principle
 
 Every contributor must be able to validate a change locally before committing.
-GitHub Actions are optional later mirrors of the local gate, not a requirement
+GitHub Actions are optional mirrors of the local gate, not a requirement
 for everyday development and not a source of truth that consumes the project's
 limited hosted minutes.
 
@@ -48,6 +48,38 @@ early Tauri desktop probe has focused Rust adapter tests and an explicit
 frontend build, but it is excluded from `cargo xtask` to keep the Rust-core
 gate independent of Node/native-window tooling. Hardware remains excluded from
 hooks, normal checks, and any default CI run.
+
+## Optional CI mirror (disabled)
+
+The prepared workflow is
+[pr-ci.yml.disabled](../../.github/workflows/pr-ci.yml.disabled). It is
+intentionally inactive: free GitHub Actions minutes are needed for another
+repository. To enable it, explicitly rename it to `pr-ci.yml` and review its
+pins, budget and current local evidence first. Do not create an empty or
+comment-only `.yml` that GitHub would report as an invalid workflow. No branch
+protection or required-check setting is changed here.
+
+When enabled, it handles PRs and pushes to main with read-only permissions,
+non-persisted checkout credentials, immutable action SHAs and cancellation of
+superseded runs. The Rust job reads `rust-toolchain.toml` and executes exactly
+`cargo xtask check`; its cache is keyed by OS/toolchain/Cargo lockfile. A small
+changed-path job gates frontend checks on desktop/frontend or CI-tooling edits,
+including removals and both sides of renames. Missing Git history fails visibly
+rather than silently skipping checks. Frontend uses the committed Node pin,
+lockfile-keyed npm cache, `npm ci`, `npm run build` and `npm run test:frontend`.
+It caches downloads, not `node_modules`.
+
+Local checks remain the source of truth. This is a statically validated dormant
+workflow, **not hosted-run evidence**. Even a future green run would not prove
+native desktop windows, Windows/Linux runtime, representative performance/load,
+firmware or physical hardware. It does not build/package Tauri or run HIL.
+Native Rust adapter tests remain separately required when that boundary changes.
+
+Dependabot, branch protection and required checks are separate user-controlled
+repository decisions, not configured here. Dependency security updates require
+their own focused review/verification; `npm ci` is reproducible installation,
+not a vulnerability-free assertion. See the
+[slice evidence](../plans/devops-local-gates.md).
 
 ## Cross-platform rule
 

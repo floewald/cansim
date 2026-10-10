@@ -11,10 +11,17 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 - [PR #2](https://github.com/floewald/cansim/pull/2) merged the Git workflow into
   `main` at `9f5f4a0`; local main was synchronized. The
   [procedure](../engineering/git-workflow.md) owns future integration rules.
-- Active branch: `codex/finite-recording-controls` from `9f5f4a0`.
-  [Native controls plan](native-finite-recording-controls.md) owns scope and
-  evidence. Its final gate and targeted review passed. Publish a ready PR and request approval;
-  prior merges do not authorize merging this branch. Versions remain deferred.
+- [PR #3](https://github.com/floewald/cansim/pull/3) merged native fake-source
+  recording controls into main at `3db7d40`; local main was synchronized with
+  identical tested product content. See the
+  [native controls plan](native-finite-recording-controls.md).
+- Active branch: `codex/devops-local-gates` from `3db7d40`, clean base.
+  [DevOps plan](devops-local-gates.md) owns aggregate frontend validation,
+  verified Node/npm contract and the deliberately disabled Actions mirror.
+  Its final checks and targeted review passed. Publish a ready PR; request separate approval
+  before merging. Focused resume: `npm --prefix apps/cansim-desktop run test:tooling`.
+  After integration return to recording intake, not another tooling expansion.
+  Product versions remain deferred.
 
 ## Product return point — R2/M2/H2d
 

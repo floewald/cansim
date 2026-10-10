@@ -11,8 +11,9 @@ Cansim currently includes a small, tested Rust CAN-domain library and a
 runnable virtual motor tracer: immutable Classic/FD frames, an explicitly
 clocked/scheduled virtual CAN session with typed transport facts, and a
 synthetic motor ECU that uses both Classic CAN and CAN FD. An experimental
-Tauri/React desktop tracer can display the same fixed virtual report. There is
-no durable recording/replay or hardware gateway yet.
+Tauri/React desktop tracer can display the same fixed virtual report. It also
+supports finite recording/reopen and an opt-in ESP gateway. General replay and
+long-running capture remain future work.
 
 1. Install Rustup; the pinned Rust toolchain is selected automatically from
    `rust-toolchain.toml`.
@@ -30,16 +31,18 @@ no durable recording/replay or hardware gateway yet.
    the built-in three-command virtual sequence.
 3. Run `cargo xtask check` to verify formatting, linting, deterministic tests,
    and local documentation links.
-4. Optionally open the experimental virtual-only desktop tracer:
+4. Optionally open the experimental desktop workbench (starts with virtual analysis):
 
    ```text
    cd apps/cansim-desktop
-   npm install
+   npm ci
    npm run tauri dev
    ```
 
-   It has no ESP32, physical-CAN, file, network, recording, replay, or
-   arbitrary-send capability.
+   Use the verified Node/npm versions from the
+   [developer guide](docs/development/getting-started.md#frontend-runtime-and-validation).
+   For recording and separately guarded ESP steps, see the
+   [demo guide](docs/user-guide/demo-getting-started.md). Hardware never connects automatically.
 5. Read the [virtual motor tracer tutorial](docs/user-guide/virtual-motor-tracer.md)
    and the [user guide](docs/user-guide/README.md).
 6. Keep experiments virtual by default. The ESP32 bench is isolated and
