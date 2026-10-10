@@ -5,28 +5,34 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Completed software outcome: **S2a connection ownership foundation**, branch
-`codex/connection-ownership-foundation` from synchronized main `7c30894`,
-[PR #10](https://github.com/floewald/cansim/pull/10). Tested code checkpoint
-`f68d0c9`; only Markdown receipts follow. Verify PR integration and actual Git
-state; if merged/synchronized, start a fresh S2 branch rather than recreating
-the registry or appending workers to the completed branch.
-[PR #9](https://github.com/floewald/cansim/pull/9) merged the reviewed S1 feed and
-shared-session plan; its tree matched the verified branch exactly. Do not
-rebuild S1. Follow the [S2a plan](connection-ownership-foundation.md) for
-multi-resource reservations, unresolved-identity exclusion, stress cases and
-recording size/rotation direction. Native H1/H2/recorder stay conservatively
-exclusive; this component is not native multi-adapter support or shared duplex
-intake. Next: integrate S2a, then [S2 workers](shared-live-session.md), S3/S4
-guarded recording/native binding and L1 storage. No hardware permissions.
-Resume focused test:
-`cargo test --locked -p cansim-application --test connection_ownership_contract`.
-Plan/code review PASS, no P1/P2. Six initial scaffold scenarios failed; eight
-contract and two private metadata/poison checks PASS. `cargo xtask check` PASS
-(138 Markdown files); affected desktop suite PASS (39 tests). Exact evidence
-and non-claims belong in the selected plan. Checkpoint subject:
-`Add bounded per-resource connection ownership`; integrate before S2 workers.
+Completed software outcome: **S2b incremental H2 state**, branch
+`codex/incremental-h2-state` from synchronized main `2d0ee655` after merged
+[PR #10](https://github.com/floewald/cansim/pull/10). Follow the
+[S2b plan](incremental-h2-state.md): shared finite/live guarded reducer,
+bounded raw/response projections and retained capability/status/terminal/first
+fault. Six scaffold tests failed red; targeted application checks are green.
+Review found missing adverse-value fault classification; a red-first regression
+reproduced it and closure review is PASS, no remaining P1/P2. Core gate PASS
+(139 Markdown files), desktop suite PASS (39), H2 contract PASS (18) and
+private counter checks PASS. Tested code `37ed5b2472e4215c17f0ef03872ee265fa306109`;
+following receipts are Markdown only. [PR #11](https://github.com/floewald/cansim/pull/11)
+is verified for integration; inspect its actual merge status and local Git.
+If merged/synchronized, start the next S2 worker slice from main rather than
+recreating this completed state or continuing its delivery branch. This is
+not a background transport, native migration or indefinite recorder.
+Resume focused check:
+`cargo test --locked -p cansim-application --test physical_motor_h2_contract`.
+Integrate this bounded outcome before S2's mailbox/autonomous duplex owner;
+then S3/S4 guarded recording/native binding and L1 storage. No hardware actions.
+Do not rebuild S1 feed or S2a reservations; native H1/H2/recorder remain
+conservatively exclusive and current recording limits still apply.
 
+- [PR #9](https://github.com/floewald/cansim/pull/9) integrated S1 and the
+  shared-session plan at `7c30894`.
+- [PR #10](https://github.com/floewald/cansim/pull/10) integrated S2a connection
+  ownership at `2d0ee65`, tested code `f68d0c9` with docs receipt `4d310bb`.
+  Registry, conservative native wrapper, stress/rotation direction are done;
+  trusted identity resolution and native multi-adapter maps are not.
 - [PR #1](https://github.com/floewald/cansim/pull/1) merged all accumulated work
   into `main` at `bbc80c5`; local `main` was synchronized. See the
   [integration verification](main-integration-2026-10-09.md).

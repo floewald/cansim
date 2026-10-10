@@ -21,9 +21,11 @@ or newly accepted architecture decisions.
 [shared live session](plans/shared-live-session.md): one connection owner for
 guarded commands, receive observations, passive chart queries and recording.
 S1's bounded passive live-feed component is now implemented with deterministic
-tests, not native integration; PR #9 integrated it. The next related foundation
+tests, not native integration; PR #9 integrated it. The integrated foundation
 is [S2a ownership and stress cases](plans/connection-ownership-foundation.md):
 distinct resolved resources, fail-closed fallback and bounded shared reservations.
+S2a is integrated at `2d0ee65`; [S2b incremental H2 state](plans/incremental-h2-state.md)
+separates lifecycle/diagnostics from bounded display history before concurrency.
 Native multi-device maps/resolution and S2's duplex owner remain open, then S3/S4's finite
 recorded/native guarded loop. Those steps remain planned, not delivered.
 The current separate H1 recorder/H2 controls remain mutually exclusive; do not

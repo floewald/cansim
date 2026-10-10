@@ -368,8 +368,7 @@ pub struct PhysicalMotorH2Session {
     inspection: PhysicalSessionInspection,
     audit_capacity: usize,
     audit: Vec<PhysicalMotorH2AuditFact>,
-    control_state: PhysicalMotorH2ControlState,
-    next_request_id: u32,
+    lifecycle: H2ControlLifecycle,
 }
 
 impl PhysicalMotorH2Session {
@@ -395,8 +394,7 @@ impl PhysicalMotorH2Session {
             .map_err(PhysicalMotorH2SessionError::Inspection)?,
             audit_capacity,
             audit: Vec::with_capacity(audit_capacity),
-            control_state: PhysicalMotorH2ControlState::Disarmed,
-            next_request_id: 1,
+            lifecycle: H2ControlLifecycle::new(),
         })
     }
 
@@ -409,7 +407,7 @@ impl PhysicalMotorH2Session {
     /// Returns the current presentation state derived from gateway evidence.
     #[must_use]
     pub const fn control_state(&self) -> PhysicalMotorH2ControlState {
-        self.control_state
+        self.lifecycle.control_state
     }
 
     /// Returns the retained, ordered H2 lifecycle audit prefix.
@@ -480,7 +478,7 @@ impl PhysicalMotorH2Session {
 
         PhysicalMotorH2DiagnosticSummary {
             source: snapshot.source(),
-            control_state: self.control_state,
+            control_state: self.lifecycle.control_state,
             capability,
             latest_status,
             current_status: self.inspection.current_values().and(latest_status),
@@ -490,63 +488,25 @@ impl PhysicalMotorH2Session {
         }
     }
 
-    /// Dispatches a correlated arm request only while the application is
-    /// disarmed. A port error leaves the state unchanged and is not retried.
+    /// Dispatches only through the shared guarded lifecycle; no automatic retry.
     pub fn request_arm<P: PhysicalMotorH2ControlPort>(
         &mut self,
         port: &mut P,
     ) -> Result<GatewayRequestId, PhysicalMotorH2CommandError<P::Error>> {
-        self.require_state(PhysicalMotorH2ControlState::Disarmed)
-            .map_err(PhysicalMotorH2CommandError::Session)?;
-        let request_id = self
-            .peek_next_request_id()
-            .map_err(PhysicalMotorH2CommandError::Session)?;
-        port.begin_arm(request_id)
-            .map_err(PhysicalMotorH2CommandError::Port)?;
-        self.consume_request_id();
-        self.control_state = PhysicalMotorH2ControlState::ArmPending { request_id };
-        Ok(request_id)
+        self.lifecycle.request_arm(port)
     }
-
-    /// Dispatches the one staged fixture target only after the gateway granted
-    /// authority. It cannot compose an arbitrary CAN frame.
     pub fn request_move_to<P: PhysicalMotorH2ControlPort>(
         &mut self,
         port: &mut P,
         target: StagedMotorTarget,
     ) -> Result<GatewayRequestId, PhysicalMotorH2CommandError<P::Error>> {
-        self.require_armed()
-            .map_err(PhysicalMotorH2CommandError::Session)?;
-        let request_id = self
-            .peek_next_request_id()
-            .map_err(PhysicalMotorH2CommandError::Session)?;
-        port.move_to(request_id, target)
-            .map_err(PhysicalMotorH2CommandError::Port)?;
-        self.consume_request_id();
-        self.control_state = PhysicalMotorH2ControlState::MovePending {
-            request_id,
-            target_ticks: target.target_ticks(),
-        };
-        Ok(request_id)
+        self.lifecycle.request_move_to(port, target)
     }
-
-    /// Dispatches explicit disarm after a grant has not yet sent a command or
-    /// after its single command is settled. It is never an implicit cleanup
-    /// following another port error.
     pub fn request_disarm<P: PhysicalMotorH2ControlPort>(
         &mut self,
         port: &mut P,
     ) -> Result<GatewayRequestId, PhysicalMotorH2CommandError<P::Error>> {
-        self.require_disarmable()
-            .map_err(PhysicalMotorH2CommandError::Session)?;
-        let request_id = self
-            .peek_next_request_id()
-            .map_err(PhysicalMotorH2CommandError::Session)?;
-        port.begin_disarm(request_id)
-            .map_err(PhysicalMotorH2CommandError::Port)?;
-        self.consume_request_id();
-        self.control_state = PhysicalMotorH2ControlState::DisarmPending { request_id };
-        Ok(request_id)
+        self.lifecycle.request_disarm(port)
     }
 
     /// Appends one ordinary physical observation or health fact from the selected
@@ -573,7 +533,120 @@ impl PhysicalMotorH2Session {
             return Err(PhysicalMotorH2SessionError::AuditCapacityExhausted);
         }
 
-        let (next_state, kind, controller_fact) = match response {
+        let (next_state, kind, controller_fact) = self.lifecycle.preview_response(response)?;
+        let physical_history_sequence = controller_fact
+            .map(|event| self.inspection.ingest(event))
+            .transpose()
+            .map_err(PhysicalMotorH2SessionError::Inspection)?;
+        let fact = PhysicalMotorH2AuditFact {
+            append_sequence: u64::try_from(self.audit.len()).expect("Vec length fits in u64") + 1,
+            metadata,
+            kind,
+            physical_history_sequence,
+        };
+        self.audit.push(fact);
+        self.lifecycle.control_state = next_state;
+        Ok(fact)
+    }
+
+    fn validate_scope(
+        &self,
+        metadata: PhysicalEventMetadata,
+    ) -> Result<(), PhysicalMotorH2SessionError> {
+        let scope = metadata.scope();
+        if scope.adapter() != self.selected_adapter || scope.channel() != self.selected_channel {
+            return Err(PhysicalMotorH2SessionError::ForeignGatewayScope { scope });
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct H2ControlLifecycle {
+    pub(crate) control_state: PhysicalMotorH2ControlState,
+    next_request_id: u32,
+}
+
+impl H2ControlLifecycle {
+    pub(crate) fn new() -> Self {
+        Self {
+            control_state: PhysicalMotorH2ControlState::Disarmed,
+            next_request_id: 1,
+        }
+    }
+
+    /// Dispatches a correlated arm request only while the application is
+    /// disarmed. A port error leaves the state unchanged and is not retried.
+    pub(crate) fn request_arm<P: PhysicalMotorH2ControlPort>(
+        &mut self,
+        port: &mut P,
+    ) -> Result<GatewayRequestId, PhysicalMotorH2CommandError<P::Error>> {
+        self.require_state(PhysicalMotorH2ControlState::Disarmed)
+            .map_err(PhysicalMotorH2CommandError::Session)?;
+        let request_id = self
+            .peek_next_request_id()
+            .map_err(PhysicalMotorH2CommandError::Session)?;
+        port.begin_arm(request_id)
+            .map_err(PhysicalMotorH2CommandError::Port)?;
+        self.consume_request_id();
+        self.control_state = PhysicalMotorH2ControlState::ArmPending { request_id };
+        Ok(request_id)
+    }
+
+    /// Dispatches the one staged fixture target only after the gateway granted
+    /// authority. It cannot compose an arbitrary CAN frame.
+    pub(crate) fn request_move_to<P: PhysicalMotorH2ControlPort>(
+        &mut self,
+        port: &mut P,
+        target: StagedMotorTarget,
+    ) -> Result<GatewayRequestId, PhysicalMotorH2CommandError<P::Error>> {
+        self.require_armed()
+            .map_err(PhysicalMotorH2CommandError::Session)?;
+        let request_id = self
+            .peek_next_request_id()
+            .map_err(PhysicalMotorH2CommandError::Session)?;
+        port.move_to(request_id, target)
+            .map_err(PhysicalMotorH2CommandError::Port)?;
+        self.consume_request_id();
+        self.control_state = PhysicalMotorH2ControlState::MovePending {
+            request_id,
+            target_ticks: target.target_ticks(),
+        };
+        Ok(request_id)
+    }
+
+    /// Dispatches explicit disarm after a grant has not yet sent a command or
+    /// after its single command is settled. It is never an implicit cleanup
+    /// following another port error.
+    pub(crate) fn request_disarm<P: PhysicalMotorH2ControlPort>(
+        &mut self,
+        port: &mut P,
+    ) -> Result<GatewayRequestId, PhysicalMotorH2CommandError<P::Error>> {
+        self.require_disarmable()
+            .map_err(PhysicalMotorH2CommandError::Session)?;
+        let request_id = self
+            .peek_next_request_id()
+            .map_err(PhysicalMotorH2CommandError::Session)?;
+        port.begin_disarm(request_id)
+            .map_err(PhysicalMotorH2CommandError::Port)?;
+        self.consume_request_id();
+        self.control_state = PhysicalMotorH2ControlState::DisarmPending { request_id };
+        Ok(request_id)
+    }
+
+    /// Preview first: evidence admission must succeed before applying state.
+    pub(crate) fn preview_response(
+        &self,
+        response: GatewayTxResponse,
+    ) -> Result<
+        (
+            PhysicalMotorH2ControlState,
+            PhysicalMotorH2AuditKind,
+            Option<PhysicalGatewayEvent>,
+        ),
+        PhysicalMotorH2SessionError,
+    > {
+        let result = match response {
             GatewayTxResponse::Armed(grant) => {
                 self.require_arm_pending()?;
                 (
@@ -629,30 +702,7 @@ impl PhysicalMotorH2Session {
             }
         };
 
-        let physical_history_sequence = controller_fact
-            .map(|event| self.inspection.ingest(event))
-            .transpose()
-            .map_err(PhysicalMotorH2SessionError::Inspection)?;
-        let fact = PhysicalMotorH2AuditFact {
-            append_sequence: u64::try_from(self.audit.len()).expect("Vec length fits in u64") + 1,
-            metadata,
-            kind,
-            physical_history_sequence,
-        };
-        self.audit.push(fact);
-        self.control_state = next_state;
-        Ok(fact)
-    }
-
-    fn validate_scope(
-        &self,
-        metadata: PhysicalEventMetadata,
-    ) -> Result<(), PhysicalMotorH2SessionError> {
-        let scope = metadata.scope();
-        if scope.adapter() != self.selected_adapter || scope.channel() != self.selected_channel {
-            return Err(PhysicalMotorH2SessionError::ForeignGatewayScope { scope });
-        }
-        Ok(())
+        Ok(result)
     }
 
     fn require_state(
@@ -760,7 +810,7 @@ impl PhysicalMotorH2Session {
     }
 }
 
-fn response_metadata(response: GatewayTxResponse) -> PhysicalEventMetadata {
+pub(crate) fn response_metadata(response: GatewayTxResponse) -> PhysicalEventMetadata {
     match response {
         GatewayTxResponse::Armed(grant) => grant.metadata(),
         GatewayTxResponse::Accepted(accepted) => accepted.metadata(),
@@ -811,5 +861,46 @@ fn diagnostic_concern(
         | PhysicalGatewayEvent::TxTerminalResult(_)
         | PhysicalGatewayEvent::ControllerStateChanged(_)
         | PhysicalGatewayEvent::Health(_) => None,
+    }
+}
+
+#[cfg(test)]
+mod lifecycle_tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct ArmPort(Vec<GatewayRequestId>);
+    impl PhysicalMotorH2ControlPort for ArmPort {
+        type Error = ();
+        fn begin_arm(&mut self, id: GatewayRequestId) -> Result<(), ()> {
+            self.0.push(id);
+            Ok(())
+        }
+        fn move_to(&mut self, _: GatewayRequestId, _: StagedMotorTarget) -> Result<(), ()> {
+            panic!("unexpected move")
+        }
+        fn begin_disarm(&mut self, _: GatewayRequestId) -> Result<(), ()> {
+            panic!("unexpected disarm")
+        }
+    }
+    #[test]
+    fn request_id_exhaustion_never_wraps_to_reused_id_or_dispatches() {
+        let mut lifecycle = H2ControlLifecycle::new();
+        lifecycle.next_request_id = u32::MAX;
+        let mut port = ArmPort::default();
+        assert_eq!(lifecycle.request_arm(&mut port).unwrap().value(), u32::MAX);
+        // Simulate the settled/disarmed cycle without billions of requests.
+        lifecycle.control_state = PhysicalMotorH2ControlState::Disarmed;
+        assert_eq!(
+            lifecycle.request_arm(&mut port),
+            Err(PhysicalMotorH2CommandError::Session(
+                PhysicalMotorH2SessionError::RequestIdExhausted
+            ))
+        );
+        assert_eq!(port.0.len(), 1);
+        assert_eq!(
+            lifecycle.control_state,
+            PhysicalMotorH2ControlState::Disarmed
+        );
     }
 }

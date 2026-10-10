@@ -24,6 +24,19 @@ could accidentally clear a latch. This is a software regression, not a claim
 about the cause of an old HIL incident or durable error export. See the
 [repair evidence](../plans/h2-read-batch-evidence.md).
 
+## 2026-10: A fault latch must inspect adverse values, not only event variants
+
+The incremental H2 review found that handling loss/protocol/disconnect variants
+alone missed `Health(Faulted)`, controller bus-off and a gateway unknown terminal
+outcome. Cache eviction and later valid status could then hide a reason to
+block new control. A red-first cache-one regression now covers those values,
+including the correlated terminal path, historical status and explicit Disarm.
+
+For incremental diagnostics, enumerate adverse values inside otherwise normal
+event variants, plus the healthy near miss. Successful tail input must not
+clear the first fault or make current status valid again. This software check
+does not establish actual bus-off, lost acknowledgement or actuator-stop behavior.
+
 ## 2026-10: Small commits need a bounded integration loop
 
 PR #1 eventually integrated 129 commits beyond GitHub `main`; local `main` was
