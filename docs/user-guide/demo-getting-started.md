@@ -426,7 +426,11 @@ capability requests, never CAN commands, and leaves the ECU's USB port unopened.
 Each accepted typed fact is written, read back and file-synced during intake.
 This low-rate tracer is bounded to 4096 facts; reaching the bound is an explicit
 failure, not silent truncation. Serial closes before successful finalization.
-On read/write failure or interruption, inspect the announced path: an unclean
+Open, capability-request write/retry and receive errors report their original
+detail plus the application's Failed state and first failure category. Earlier
+storage uncertainty is never relabeled as a source error. This health is
+process-local, not persisted in the recording; an abrupt process exit may bypass
+the error message. On failure or interruption, inspect the announced path: an unclean
 artifact can retain a verified historical prefix. Creation can also fail before
 any readable artifact exists. No power-loss or high-rate capture guarantee is
 implied by file sync.

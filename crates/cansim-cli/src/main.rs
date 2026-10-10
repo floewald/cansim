@@ -3,8 +3,8 @@
 use cansim_application::{
     LocalRecordingAnalysis, MAX_PHYSICAL_SNAPSHOT_FACTS, PhysicalRecordingAnalysis,
     PhysicalSessionError, PhysicalSessionInspection, PhysicalStreamCapture,
-    PhysicalStreamRecordingAnalysis, discover_devices, run_motor_demo_preset, run_recording_demo,
-    save_physical_history_snapshot,
+    PhysicalStreamRecordingAnalysis, PhysicalStreamSourceFailure, discover_devices,
+    run_motor_demo_preset, run_recording_demo, save_physical_history_snapshot,
 };
 use cansim_cli::{
     CliCommand, GatewaySnapshotOptions, HELP_TEXT, parse_arguments, render_device_inventory,
@@ -340,25 +340,36 @@ fn record_gateway_h1(
         options.output.display()
     );
     let result = (|| -> Result<(), String> {
-        let mut serial = open_explicit(port, adapter, channel, Duration::from_millis(50))
-            .map_err(|e| e.to_string())?;
+        let mut serial = recording_source_result(
+            &mut capture,
+            PhysicalStreamSourceFailure::Open,
+            open_explicit(port, adapter, channel, Duration::from_millis(50)),
+        )?;
         let started = Instant::now();
-        serial
-            .begin_capabilities(GatewayRequestId::new(1))
-            .map_err(|e| e.to_string())?;
+        recording_source_result(
+            &mut capture,
+            PhysicalStreamSourceFailure::Handshake,
+            serial.begin_capabilities(GatewayRequestId::new(1)),
+        )?;
         let mut capability_attempts = 1;
         let mut capability_seen = false;
         while started.elapsed() < Duration::from_millis(duration_ms) {
             if capability_retry_due(started.elapsed(), capability_attempts, capability_seen) {
-                serial
-                    .retry_capabilities(GatewayRequestId::new(1))
-                    .map_err(|e| e.to_string())?;
+                recording_source_result(
+                    &mut capture,
+                    PhysicalStreamSourceFailure::Handshake,
+                    serial.retry_capabilities(GatewayRequestId::new(1)),
+                )?;
                 capability_attempts += 1;
             }
             let host_time = HostReceiptTimeUs::new(
                 u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
             );
-            let events = serial.read_once(host_time).map_err(|e| e.to_string())?;
+            let events = recording_source_result(
+                &mut capture,
+                PhysicalStreamSourceFailure::Read,
+                serial.read_once(host_time),
+            )?;
             for event in events {
                 capability_seen |= matches!(event, PhysicalGatewayEvent::Capabilities(_));
                 capture.record(event).map_err(|e| e.to_string())?;
@@ -399,6 +410,23 @@ fn create_stream_capture(
 ) -> Result<PhysicalStreamCapture, String> {
     PhysicalStreamCapture::create(&options.output, context).map_err(|e| format!(
         "{e}; recording creation failed at {}; partial artifact may exist; no finalization performed", options.output.display()))
+}
+
+fn recording_source_result<T, E: std::fmt::Display>(
+    capture: &mut PhysicalStreamCapture,
+    stage: PhysicalStreamSourceFailure,
+    result: Result<T, E>,
+) -> Result<T, String> {
+    result.map_err(|error| {
+        // A refused transition must retain an earlier writer uncertainty or a
+        // closed receipt. Report actual health, never replace the first cause.
+        let _ = capture.fail_source(stage);
+        let health = capture.health();
+        format!(
+            "{error}; recording state: {:?}; first failure: {:?}",
+            health.state, health.failure
+        )
+    })
 }
 
 fn render_physical_fact(sequence: u64, event: &PhysicalGatewayEvent) -> String {
@@ -443,6 +471,110 @@ mod tests {
             )
             .unwrap(),
         )
+    }
+
+    fn source_test_capture() -> (std::path::PathBuf, PhysicalStreamCapture) {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "cansim-cli-source-failure-{}-{nonce}",
+            std::process::id()
+        ));
+        let capture = PhysicalStreamCapture::create(
+            &path,
+            PhysicalRecordingContext {
+                recording_id: RecordingId::new(1),
+                source: PhysicalHistorySource::FakeGatewayTest {
+                    adapter: AdapterId::new(1),
+                    channel: PhysicalChannelId::new(0),
+                },
+            },
+        )
+        .unwrap();
+        (path, capture)
+    }
+
+    #[test]
+    fn recording_source_failure_mapping_preserves_detail_stage_and_saved_prefix() {
+        for stage in [
+            PhysicalStreamSourceFailure::Open,
+            PhysicalStreamSourceFailure::Handshake,
+            PhysicalStreamSourceFailure::Read,
+        ] {
+            let (path, mut capture) = source_test_capture();
+            let raw = cansim_application::development_physical_motor_bench_events()[1].clone();
+            capture.record(raw.clone()).unwrap();
+            let source_error =
+                std::io::Error::new(std::io::ErrorKind::BrokenPipe, "synthetic source detail");
+            let result = recording_source_result::<(), _>(&mut capture, stage, Err(source_error));
+            let error = result.unwrap_err();
+            assert!(error.contains("synthetic source detail"));
+            assert!(error.contains("Failed"));
+            assert!(error.contains(&format!("Source({stage:?})")));
+            assert_eq!(
+                capture.health().state,
+                cansim_application::PhysicalStreamCaptureState::Failed
+            );
+            assert!(capture.finish().is_err());
+            let prefix = PhysicalStreamRecordingAnalysis::open(&path).unwrap();
+            assert_eq!(prefix.facts()[0].event(), &raw);
+            assert!(prefix.current_values().is_none());
+            assert!(!path.join("physical_stream_manifest.v1").exists());
+            std::fs::remove_dir_all(path).unwrap();
+        }
+    }
+
+    #[test]
+    fn recording_source_result_does_not_relabel_writer_failure_or_successful_completion() {
+        let (path, mut capture) = source_test_capture();
+        let initial = capture.health();
+        assert_eq!(
+            recording_source_result::<_, &str>(
+                &mut capture,
+                PhysicalStreamSourceFailure::Read,
+                Ok(73)
+            )
+            .unwrap(),
+            73
+        );
+        assert_eq!(capture.health(), initial);
+        capture.stop().unwrap();
+        capture.finish().unwrap();
+        assert_eq!(
+            capture.health().state,
+            cansim_application::PhysicalStreamCaptureState::Finalized
+        );
+        std::fs::remove_dir_all(path).unwrap();
+
+        let (path, mut capture) = source_test_capture();
+        std::fs::write(
+            path.join("physical_stream_chunks")
+                .join("00000000000000000001.chunk.v1"),
+            b"blocked",
+        )
+        .unwrap();
+        assert!(
+            capture
+                .record(cansim_application::development_physical_motor_bench_events()[1].clone())
+                .is_err()
+        );
+        let failed = capture.health();
+        assert_eq!(
+            failed.failure.unwrap().kind,
+            cansim_application::PhysicalStreamCaptureFailureKind::WriterIndeterminate
+        );
+        let error = recording_source_result::<(), _>(
+            &mut capture,
+            PhysicalStreamSourceFailure::Read,
+            Err("secondary source error"),
+        )
+        .unwrap_err();
+        assert!(error.contains("secondary source error"));
+        assert!(error.contains("WriterIndeterminate"));
+        assert_eq!(capture.health(), failed);
+        std::fs::remove_dir_all(path).unwrap();
     }
 
     #[test]

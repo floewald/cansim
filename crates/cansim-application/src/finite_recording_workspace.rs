@@ -13,7 +13,7 @@ use cansim_physical::{PhysicalGatewayEvent, PhysicalHistorySource};
 use crate::{
     PhysicalRecordingAnalysisError, PhysicalStreamCapture, PhysicalStreamCaptureError,
     PhysicalStreamCaptureHealth, PhysicalStreamCaptureState, PhysicalStreamRecordingAnalysis,
-    RecordingStorageSettings,
+    PhysicalStreamSourceFailure, RecordingStorageSettings,
 };
 
 /// Explicit metadata retention bound; reaching it never evicts evidence.
@@ -160,6 +160,16 @@ impl FinitePhysicalRecordingWorkspace {
         event: PhysicalGatewayEvent,
     ) -> Result<PhysicalRecordingAttemptSnapshot, FiniteRecordingWorkspaceError> {
         self.operate(id, |capture| capture.record(event))
+    }
+
+    /// The owning receive service reports its failure by attempt, never path.
+    /// It must close/join its source separately before replacing that source.
+    pub fn fail_source(
+        &mut self,
+        id: PhysicalRecordingAttemptId,
+        reason: PhysicalStreamSourceFailure,
+    ) -> Result<PhysicalRecordingAttemptSnapshot, FiniteRecordingWorkspaceError> {
+        self.operate(id, |capture| capture.fail_source(reason))
     }
 
     /// Close intake only; a Stopped attempt remains unfinished and retained.

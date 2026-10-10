@@ -126,7 +126,15 @@ Application refusal can report Failed even when the coordinator's non-mutating
 source guard leaves its own state Capturing. Closed-state calls cannot overwrite
 the first failure or turn a stopped attempt into a clean artifact. The existing
 CLI's finish-from-Capturing remains supported; no file bytes or hardware
-authority changed. Health is not persisted or a completeness guarantee. See
+authority changed. The outer source owner can now report Open/Handshake/Read
+failure through capture or an owned workspace attempt. This closes application
+intake without inventing a bus/loss fact, preserves the first failure and
+acknowledged prefix, and refuses finalization. Closed receipts cannot be changed
+by a late source failure. The passive CLI uses this boundary, retaining detailed
+transport errors and recovery paths. Source shutdown/join remains the outer
+owner's responsibility; this is not a background desktop receiver. See the
+[source-failure checkpoint](../plans/recording-source-failure.md).
+Health is not persisted or a completeness guarantee. See
 the [finite controls checkpoint](../plans/finite-recording-controls.md) and the
 [recording lifecycle plan](../plans/physical-recording-lifecycle.md) and
 [incremental writer plan](../plans/incremental-physical-recording.md), followed by
