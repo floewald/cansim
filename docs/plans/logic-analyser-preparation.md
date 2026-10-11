@@ -56,6 +56,9 @@ do not re-create the existing original capture or permanent regression slice.
 
 ## Verification receipt
 
+Tested code: `67be3af3e0d46d5dc33689f9b1658e462ea2de9a`; focused contract
+rerun PASS at that commit. Subsequent handoff receipts change Markdown only.
+
 - Initial contract failed with the absent helper (exit 127), then passed after
   implementation. Unknown actions/extra arguments refuse without launch;
   missing PulseView is unavailable, and absent CLI is optional.

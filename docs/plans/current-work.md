@@ -10,7 +10,8 @@ branch `codex/logic-analyser-preparation` from synchronized main `4d48a8b`.
 Parent `../pulseview` is clean at `af021987`; out-of-source configure failed
 at missing pkg-config/libsigrok C++ prerequisites, not a hardware issue.
 The no-scan helper and beginner guide are prepared; focused fake-executable
-contracts PASS. Dependency-install permission/native build remain pending.
+contracts PASS at `67be3af`; shell syntax/diff and Markdown gate (150 files)
+PASS. Dependency-install permission/native build remain pending.
 No device discovery, serial open, firmware or actuator action. Focused review
 is closed, including launcher exit failures and assertion sensitivity. Next
 finish integration, then dependency permission/build and operator/tool/probe
