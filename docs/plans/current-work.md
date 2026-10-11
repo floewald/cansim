@@ -5,8 +5,30 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [native Mac sigrok setup](sigrok-macos-build.md), branch
-`codex/sigrok-macos-build` from synchronized main `e09e7e2`. User authorized
+Active outcome: [UART capture learning note](uart-capture-learning.md), branch
+`codex/uart-capture-learning` from synchronized main `2179e22`. Documentation
+only: operator screenshot, offline byte comparison/code tour and unpowered
+pause guidance. No new hardware action, production repair or raw fixture
+promotion. See the [walkthrough](../learning/uart-capture-walkthrough.md).
+Screenshot/source inspection, both offline decoder commands, seven selected
+software tests, Markdown gate (154 files) and diff checks PASS. Local commit
+only; no new push/merge is implied by this handoff.
+
+Latest operator capture: local `hil/artifacts/logic-analyser/2026-10-11/post-reset-1Isxzl/`.
+Offline decoding found RX0 16 bytes / TX0 54 bytes, each exactly matching the
+successful host write / concatenated reads. Capability present, motor status
+absent; host exit 1, diagnostic truncation None. This establishes one UART
+exchange, not CAN acceptance or a repair of prior startup incidents. Earlier
+`paired-uaAYCA` retained three requests at RX0 without TX0 response; `paired-abc`
+retained five ROM outputs following five operator button presses. Originals
+remain ignored/local. Next: investigate missing ECU status with fresh operator
+preflight and specific authorization; do not silently reset/reflash/retry.
+Recommended overnight state is unpowered with servo disconnected; actual
+shutdown remains operator-confirmed, not assumed from this note.
+
+[PR #20](https://github.com/floewald/cansim/pull/20) integrated the
+[native Mac sigrok setup](sigrok-macos-build.md) at `2179e22`; main synchronized.
+Previous branch `codex/sigrok-macos-build` started from `e09e7e2`. User authorized
 software setup/dependency installation, not device discovery or ESP access.
 Parent `../pulseview` is clean at `af021987`, equal to freshly fetched upstream
 master. Native ARM64 PulseView/CLI/libraries and FX2 firmware files are built
@@ -14,11 +36,10 @@ under ignored `target/cansim/sigrok-prefix/`. Launcher fake contracts, native
 offline UART/.sr round trip, no-scan version and three-second offscreen demo
 startup PASS; focused review closed; tested code `bfe4255`. The
 [Mac setup receipt](../../hil/docs/sigrok-macos-setup.md) has versions/commands.
-Software complete: inspect actual GitHub integration state before resuming.
-Next operator probe/rating/identity preflight at home and separately authorized
-paired capture. No scan, serial open,
-firmware upload or actuator action; do not start capture merely because boards
-are attached. `cargo clean` removes this local tool install.
+Software complete and integrated; do not rebuild the completed tooling.
+Subsequent captures are recorded above. No new scan, serial open, firmware
+upload or actuator action is authorized by this handoff; do not start capture
+merely because boards are attached. `cargo clean` removes this local tool install.
 
 [PR #19](https://github.com/floewald/cansim/pull/19) integrated
 [analyser preparation](logic-analyser-preparation.md) at `e09e7e2`; main synced.

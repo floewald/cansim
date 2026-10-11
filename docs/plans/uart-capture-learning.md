@@ -1,0 +1,43 @@
+# UART capture learning note — 2026-10-11
+
+Base: synchronized `main` / `origin/main` at `2179e22` (PR #20).
+Branch: `codex/uart-capture-learning`.
+
+## Bounded outcome
+
+Explain the operator's saved PulseView capture using its screenshot, timing
+exercises, an exact source-code reading route and repeatable offline commands.
+Retain the actual UART success / missing ECU status distinction and safe pause
+guidance. Fast-lane documentation slice; no production code changes, new
+hardware access, reset/flash/control, automated decoder framework or raw trace
+promotion. User requested screenshot-based learning documentation; only the
+small supplied learning illustration is versioned.
+
+## Acceptance checks
+
+- Screenshot displays and its channel/direction/timing labels match the capture.
+- Source links and named functions exist; offline CLI commands use saved names
+  and skip device scanning.
+- The existing codec/fragmentation examples pass without opening hardware.
+- Claims distinguish pin bytes, host bytes, capabilities, absent motor status
+  and still-unknown startup cause; shutdown is a recommendation, not an action.
+- Markdown links and whitespace pass; original recordings stay ignored/local.
+
+## Evidence and resumption
+
+The prior offline comparison found 16 RX0 request bytes and 54 TX0 reply bytes
+matching original successful diagnostic I/O. The host accepted one capability
+but no motor status; run exit 1. This is not root-cause closure or CAN acceptance.
+Full original capture: local ignored
+`hil/artifacts/logic-analyser/2026-10-11/post-reset-1Isxzl/`.
+
+Validation: `cargo xtask docs` PASS (154 Markdown files), `git diff --check`
+PASS, six `gateway_packet_contract` checks PASS and the one selected serial
+fragmentation check PASS. Both documented offline decoder invocations returned
+the expected 16/54 bytes, without stderr warnings. Screenshot visually inspected;
+source names/links checked, originals confirmed ignored. No full Rust gate was
+needed for this documentation-only change. No serial port or device was opened.
+
+Next hardware topic: missing ECU status, with fresh isolated-bench/identity/
+ownership and actuator preflight; no retry until green. Product return point
+remains S3 shared recording, S4 native migration and L1/L2 long capture/soak.

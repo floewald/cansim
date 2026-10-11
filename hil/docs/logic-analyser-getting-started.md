@@ -192,6 +192,11 @@ Screenshots help discussion but cannot replace original data.
 
 ## 5. Read the result together
 
+For a real screenshot, bit-by-bit explanation, source-code tour and repeatable
+offline inspection, see the [UART capture learning walkthrough](../../docs/learning/uart-capture-walkthrough.md).
+Its single successful UART exchange does not close the startup investigation
+or prove ECU/CAN status acceptance.
+
 UART idle is normally high. At this baud one bit lasts about **8.68 µs**, and an
 8N1 byte occupies roughly **86.8 µs**. Zoom into a byte to see the falling start
 bit, eight data bits and high stop bit. A decoder framing warning concerns that
