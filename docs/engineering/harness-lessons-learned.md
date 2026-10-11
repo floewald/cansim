@@ -361,6 +361,17 @@ in-flight cancellation, observe the actual cancellation flag before releasing
 the batch. Timeouts are deadlock guards, not proof of event order. See the
 [background-owner regressions](../../crates/cansim-application/tests/background_recording_contract.rs).
 
+## 2026-10: Real-worker progress is not a deterministic handshake clock
+
+Startup-replay review found an exact one-request assertion around a real worker
+with scripted input. Descheduling before the capability reply is consumed can
+legitimately cross a retry deadline. The worker test now permits only the
+documented bounded, identical capability requests and still rejects any Arm/TX
+write. Exact retry timing and cessation remain checked in the supplied-clock
+adapter tests. Use wall-clock waits only as progress/deadlock guards; do not
+infer deterministic retry counts from an apparently fast fake-I/O sequence.
+This correction changes test expectations, not production policy or HIL proof.
+
 ## 2026-10: A failed worker and a released native lease are different facts
 
 The native H1 binding review found a no-worker failure edge: thread creation
