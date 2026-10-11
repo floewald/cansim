@@ -12,10 +12,11 @@ Parent `../pulseview` is clean at `af021987`, equal to freshly fetched upstream
 master. Native ARM64 PulseView/CLI/libraries and FX2 firmware files are built
 under ignored `target/cansim/sigrok-prefix/`. Launcher fake contracts, native
 offline UART/.sr round trip, no-scan version and three-second offscreen demo
-startup PASS; focused review closed. The
+startup PASS; focused review closed; tested code `bfe4255`. The
 [Mac setup receipt](../../hil/docs/sigrok-macos-setup.md) has versions/commands.
-Next integrate this software slice, then operator probe/rating/identity preflight
-at home and separately authorized paired capture. No scan, serial open,
+Software complete: inspect actual GitHub integration state before resuming.
+Next operator probe/rating/identity preflight at home and separately authorized
+paired capture. No scan, serial open,
 firmware upload or actuator action; do not start capture merely because boards
 are attached. `cargo clean` removes this local tool install.
 

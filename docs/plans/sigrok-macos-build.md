@@ -38,6 +38,9 @@ and logs rather than restarting completed components. See the
 
 ## Verification receipt
 
+Tested code: `bfe425501f0ce930cb8752cc80b026cd0b89de12`; both focused contracts
+rerun PASS at that commit. Subsequent verification receipts change Markdown only.
+
 - Installed missing Homebrew dependencies; libsigrok/C++ bindings,
   libsigrokdecode, CLI, PulseView and FX2 firmware build/install PASS under the
   ignored local prefix. Exact source/runtime versions are in the setup receipt.
