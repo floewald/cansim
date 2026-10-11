@@ -5,18 +5,32 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [startup fault tree](startup-capture-findings.md#fault-tree--what-failed-and-what-did-not),
-branch `codex/startup-fault-tree` from synchronized main `870882b`.
+Active outcome: [logic-analyser preparation](logic-analyser-preparation.md),
+branch `codex/logic-analyser-preparation` from synchronized main `4d48a8b`.
+Parent `../pulseview` is clean at `af021987`; out-of-source configure failed
+at missing pkg-config/libsigrok C++ prerequisites, not a hardware issue.
+The no-scan helper and beginner guide are prepared; focused fake-executable
+contracts PASS. Dependency-install permission/native build remain pending.
+No device discovery, serial open, firmware or actuator action. Focused review
+is closed, including launcher exit failures and assertion sensitivity. Next
+finish integration, then dependency permission/build and operator/tool/probe
+preflight at home. Do not
+silently start hardware capture because the boards remain attached.
+
+[PR #18](https://github.com/floewald/cansim/pull/18) integrated the
+[startup fault tree](startup-capture-findings.md#fault-tree--what-failed-and-what-did-not)
+and original-prefix tests at `4d48a8b`; local main synchronized before this
+preparation branch. Do not recreate or remerge that outcome.
 [PR #17](https://github.com/floewald/cansim/pull/17) integrated the original-byte
 findings at `870882b`; do not recreate that capture or documentation outcome.
-Current continuation: four-byte original-derived regression plus read-only
-serial-open/UART-write inspection, on the same bounded branch. Three permanent
+Completed PR #18 outcome: four-byte original-derived regression plus read-only
+serial-open/UART-write inspection. Three permanent
 regressions and the fixed-time retry check PASS; mutation check previously
 failed as intended and restored tests pass. Adversarial review PASS after
 closing its scheduling-sensitive request-count assertion (tests only).
 Final `cargo xtask check` PASS at tested code `0ad6ae5` (148 Markdown files).
-Software outcome complete; next verify GitHub integration state before doing
-anything else, then prepare the operator-gated measurement. Do not regenerate
+Software outcome complete and integrated; prepare the operator-gated
+measurement through the active analyser slice above. Do not regenerate
 these tests or inspection. See the selected plan's closure receipt for evidence.
 No production repair/settings/firmware or new hardware action. Approved tiny
 prefix is retained; full originals/replay remain local under
