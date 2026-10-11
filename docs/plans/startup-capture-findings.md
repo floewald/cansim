@@ -240,7 +240,11 @@ and diff check PASS. No production code, test fixture or hardware was changed.
 - [x] Read-only pinned source inspection and proposed paired measurement.
 - [x] One adversarial review: false confidence, recovery expectations and
   determinism; P2 scheduling-sensitive request count corrected and closure PASS.
-- [ ] Final core gate and GitHub integration receipt.
+- [x] Final core gate at tested code `0ad6ae5` (148 Markdown files).
+
+Integration target: GitHub merge commit to `main` under the agreed standing
+policy, then synchronized local `main`. Inspect actual PR/Git state on
+resumption; this receipt alone is not proof that integration has occurred.
 
 Focused verification:
 `cargo test --locked -p cansim-physical -p cansim-esp32-serial --offline captured_startup_prefix`
@@ -260,7 +264,11 @@ without another broad review. See the
 Production behavior, firmware and hardware remain unchanged. No new serial
 open/flash/reset or physical control in this checkpoint. Later operator presence
 and a lab supply do not themselves establish startup recovery or servo readiness.
-Resume final gate with `cargo xtask check`, then integrate this software-only
-outcome. Root-cause work next needs the paired-measurement tool/probe preflight
-and separately authorized run; do not re-create the original capture as a test
+Final `cargo xtask check` PASS at tested code `0ad6ae5`, based on unchanged
+`870882b` main; log remains local at
+`target/cansim/startup-regression-final-2026-10-11.log`. Later receipt edits are
+Markdown only and require docs/diff checks, not an unchanged-code suite repeat.
+Integrate this software-only outcome before unrelated implementation.
+Root-cause work next needs the paired-measurement tool/probe preflight and
+separately authorized run; do not re-create the original capture as a test
 substitute or claim a passing synthetic tail proves physical recovery.

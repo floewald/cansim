@@ -14,8 +14,10 @@ serial-open/UART-write inspection, on the same bounded branch. Three permanent
 regressions and the fixed-time retry check PASS; mutation check previously
 failed as intended and restored tests pass. Adversarial review PASS after
 closing its scheduling-sensitive request-count assertion (tests only).
-Next: final core gate/integration; do not regenerate these tests or inspection.
-See the selected plan's closure receipt for exact evidence and integration.
+Final `cargo xtask check` PASS at tested code `0ad6ae5` (148 Markdown files).
+Software outcome complete; next verify GitHub integration state before doing
+anything else, then prepare the operator-gated measurement. Do not regenerate
+these tests or inspection. See the selected plan's closure receipt for evidence.
 No production repair/settings/firmware or new hardware action. Approved tiny
 prefix is retained; full originals/replay remain local under
 `target/cansim/h2-startup-2026-10-10-rx-02*`. The failed clean HIL acceptance and
