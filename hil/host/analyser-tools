@@ -9,7 +9,7 @@ usage() {
         'demo: open PulseView with only its generated demo device.' \
         'empty: open PulseView without global discovery or session restoration.' \
         'No command authorizes a real-device scan or capture.' \
-        'CANSIM_PULSEVIEW / CANSIM_SIGROK_CLI may name an exact local executable.'
+        'CANSIM_PULSEVIEW / CANSIM_SIGROK_CLI override local-prefix/PATH lookup.'
 }
 
 if [[ $# -ne 1 ]]; then
@@ -22,8 +22,20 @@ case "$1" in
     *) usage >&2; exit 2 ;;
 esac
 
-pulseview_command=${CANSIM_PULSEVIEW:-pulseview}
-sigrok_command=${CANSIM_SIGROK_CLI:-sigrok-cli}
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+local_bin="$repo_root/target/cansim/sigrok-prefix/bin"
+# Prefer the reviewed local build without changing the user's shell startup.
+# An explicit override must never silently fall back to a different binary.
+pulseview_default=pulseview
+sigrok_default=sigrok-cli
+if [[ -x "$local_bin/pulseview" ]]; then
+    pulseview_default="$local_bin/pulseview"
+fi
+if [[ -x "$local_bin/sigrok-cli" ]]; then
+    sigrok_default="$local_bin/sigrok-cli"
+fi
+pulseview_command=${CANSIM_PULSEVIEW:-$pulseview_default}
+sigrok_command=${CANSIM_SIGROK_CLI:-$sigrok_default}
 if pulseview_path=$(command -v "$pulseview_command") && [[ -x "$pulseview_path" ]]; then
     pulseview_available=1
 else

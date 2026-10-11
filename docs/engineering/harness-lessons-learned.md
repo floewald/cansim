@@ -386,6 +386,12 @@ can hide a nonzero launcher exit when stdout matches. Check command success
 separately before comparing output; fake-frontend failure tests now cover both
 guarded launch modes.
 
+An offline-tool review additionally found a relative executable path could
+validate the current-directory file but run a different PATH binary after
+`Path('./tool')` stringification. Resolve explicit paths before validating and
+executing them; test a relative override with no same-named tool on PATH.
+This closes the helper identity gap, not physical device identity.
+
 ## 2026-10: A failed worker and a released native lease are different facts
 
 The native H1 binding review found a no-worker failure edge: thread creation

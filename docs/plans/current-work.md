@@ -5,18 +5,25 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [logic-analyser preparation](logic-analyser-preparation.md),
-branch `codex/logic-analyser-preparation` from synchronized main `4d48a8b`.
-Parent `../pulseview` is clean at `af021987`; out-of-source configure failed
-at missing pkg-config/libsigrok C++ prerequisites, not a hardware issue.
-The no-scan helper and beginner guide are prepared; focused fake-executable
-contracts PASS at `67be3af`; shell syntax/diff and Markdown gate (150 files)
-PASS. Dependency-install permission/native build remain pending.
-No device discovery, serial open, firmware or actuator action. Focused review
-is closed, including launcher exit failures and assertion sensitivity. Next
-finish integration, then dependency permission/build and operator/tool/probe
-preflight at home. Do not
-silently start hardware capture because the boards remain attached.
+Active outcome: [native Mac sigrok setup](sigrok-macos-build.md), branch
+`codex/sigrok-macos-build` from synchronized main `e09e7e2`. User authorized
+software setup/dependency installation, not device discovery or ESP access.
+Parent `../pulseview` is clean at `af021987`, equal to freshly fetched upstream
+master. Native ARM64 PulseView/CLI/libraries and FX2 firmware files are built
+under ignored `target/cansim/sigrok-prefix/`. Launcher fake contracts, native
+offline UART/.sr round trip, no-scan version and three-second offscreen demo
+startup PASS; focused review closed; tested code `bfe4255`. The
+[Mac setup receipt](../../hil/docs/sigrok-macos-setup.md) has versions/commands.
+Software complete: inspect actual GitHub integration state before resuming.
+Next operator probe/rating/identity preflight at home and separately authorized
+paired capture. No scan, serial open,
+firmware upload or actuator action; do not start capture merely because boards
+are attached. `cargo clean` removes this local tool install.
+
+[PR #19](https://github.com/floewald/cansim/pull/19) integrated
+[analyser preparation](logic-analyser-preparation.md) at `e09e7e2`; main synced.
+No-scan helper/fake contracts, focused review, shell syntax/diff and Markdown
+gate (150 files) PASS at code `67be3af`. Do not rebuild those foundations.
 
 [PR #18](https://github.com/floewald/cansim/pull/18) integrated the
 [startup fault tree](startup-capture-findings.md#fault-tree--what-failed-and-what-did-not)
