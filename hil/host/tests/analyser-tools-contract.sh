@@ -65,4 +65,25 @@ done
 output=$(CANSIM_SIGROK_CLI="$fixtures/absent" bash "$helper" check) || fail 'optional CLI blocked check'
 [[ "$output" == *"sigrok-cli: unavailable (optional)"* ]] || fail 'optional CLI not reported'
 bash "$helper" help >/dev/null
-printf 'PASS: no-execution check, no-scan argv, refusals, optional CLI\n'
+
+# Model a local installation in an isolated fake repository, never in the real
+# prefix where native tools may be building. PATH fallback is fake as well.
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/cansim-analyser-tools-XXXXXX")
+scratch=$(cd "$scratch" && pwd)
+trap 'rm -r "$scratch"' EXIT
+mkdir -p "$scratch/hil/host" "$scratch/target/cansim/sigrok-prefix/bin"
+cp "$helper" "$scratch/hil/host/analyser-tools"
+fake_helper="$scratch/hil/host/analyser-tools"
+output=$(env -u CANSIM_PULSEVIEW -u CANSIM_SIGROK_CLI PATH="$fixtures:/bin:/usr/bin" bash "$fake_helper" check) || fail 'PATH fallback failed'
+[[ "$output" == *"PulseView: located $fixtures/pulseview"* ]] || fail 'PATH fallback changed'
+cp "$fixtures/pulseview" "$scratch/target/cansim/sigrok-prefix/bin/pulseview"
+cp "$fixtures/sigrok-cli" "$scratch/target/cansim/sigrok-prefix/bin/sigrok-cli"
+output=$(env -u CANSIM_PULSEVIEW -u CANSIM_SIGROK_CLI PATH="$fixtures:/bin:/usr/bin" bash "$fake_helper" check) || fail 'local check failed'
+[[ "$output" == *"PulseView: located $scratch/target/cansim/sigrok-prefix/bin/pulseview"* ]] || fail 'local prefix not preferred'
+[[ "$output" == *"sigrok-cli: located $scratch/target/cansim/sigrok-prefix/bin/sigrok-cli"* ]] || fail 'local CLI not preferred'
+[[ "$output" != *"pulseview-arg:"* ]] || fail 'local check invoked frontend'
+expected=$(printf 'pulseview-arg:%s\n' -D -c -d demo)
+output=$(env -u CANSIM_PULSEVIEW -u CANSIM_SIGROK_CLI PATH="$fixtures:/bin:/usr/bin" bash "$fake_helper" demo) || fail 'local demo failed'
+[[ "$output" == "$expected" ]] || fail 'local demo lost guard flags'
+expect_failure 1 env CANSIM_PULSEVIEW="$fixtures/absent" bash "$fake_helper" demo
+printf 'PASS: no-execution check, no-scan argv, refusals, optional CLI, local prefix\n'

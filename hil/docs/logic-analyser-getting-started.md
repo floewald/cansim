@@ -25,11 +25,11 @@ startup, and neither is measured servo motion.
 
 ## 1. Prepare the Mac — no hardware needed
 
-The inspected checkout is the sibling `pulseview` repository at commit
-`af02198741b4e57c9f9b796bd5e6c0f2ae9f2f2b`. This ARM64 Mac has not yet built it:
-an out-of-source CMake check failed because pkg-config/libsigrok C++ bindings
-are missing. Qt, glibmm and decoder libraries also need preparation. See the
-[tooling receipt](../../docs/plans/logic-analyser-preparation.md).
+The sibling `pulseview` repository at commit
+`af02198741b4e57c9f9b796bd5e6c0f2ae9f2f2b` now builds natively on this ARM64
+Mac with sigrok-cli, decoder libraries and FX2 firmware files prepared locally.
+Generated UART decoding and `.sr` save/reopen pass; real analyser capture has
+not been tested. See the [installation and checks](sigrok-macos-setup.md).
 
 From the Cansim repository root, this command checks executable locations only:
 
@@ -37,7 +37,8 @@ From the Cansim repository root, this command checks executable locations only:
 bash hil/host/analyser-tools check
 ```
 
-Exit 1 with `PulseView: unavailable` is expected until the build is installed.
+It automatically finds this Mac's `target/cansim/sigrok-prefix/bin/` build.
+Exit 1 with `PulseView: unavailable` means that build/PATH tool is missing.
 A located executable is not proof of working UART decoding or real capture.
 `sigrok-cli` is useful for later offline automation but optional for this GUI
 walkthrough. For a local build not on PATH, point to the exact binary:
@@ -52,10 +53,12 @@ the source revision above; a different build requires checking its supported
 options before use. Do not bypass macOS security settings to run an unknown
 download. [Sigrok's Mac build page](https://sigrok.org/wiki/Mac_OS_X) gives
 upstream context, but its dependency names/recipes must be checked against the
-actual checkout. Native build/install and dependency permission remain pending;
-there is no claimed working download or completed build in this guide.
+actual checkout. The local source build is complete, not a verified download
+or portable app bundle. Native desktop rendering and physical capture still
+need operator checks. Do not delete the local prefix with `cargo clean` before
+the experiment.
 
-Once the binary is built, practice with generated input:
+Practice with generated input:
 
 ```sh
 bash hil/host/analyser-tools demo
