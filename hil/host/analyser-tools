@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Software-only helper. Never discover devices, flash, install or start capture.
+set -euo pipefail
+
+usage() {
+    printf '%s\n' \
+        'Usage: bash hil/host/analyser-tools {check|demo|empty|help}' \
+        'check: locate software only; do not execute either frontend.' \
+        'demo: open PulseView with only its generated demo device.' \
+        'empty: open PulseView without global discovery or session restoration.' \
+        'No command authorizes a real-device scan or capture.' \
+        'CANSIM_PULSEVIEW / CANSIM_SIGROK_CLI may name an exact local executable.'
+}
+
+if [[ $# -ne 1 ]]; then
+    usage >&2
+    exit 2
+fi
+case "$1" in
+    help|-h|--help) usage; exit 0 ;;
+    check|demo|empty) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+pulseview_command=${CANSIM_PULSEVIEW:-pulseview}
+sigrok_command=${CANSIM_SIGROK_CLI:-sigrok-cli}
+if pulseview_path=$(command -v "$pulseview_command") && [[ -x "$pulseview_path" ]]; then
+    pulseview_available=1
+else
+    pulseview_available=0
+fi
+
+if [[ "$1" == check ]]; then
+    # Even PulseView --version constructs its device manager before printing.
+    # Location checks intentionally avoid all frontend invocation.
+    if [[ "$pulseview_available" == 1 ]]; then
+        printf 'PulseView: located %s\n' "$pulseview_path"
+    else
+        printf 'PulseView: unavailable\n'
+    fi
+    if sigrok_path=$(command -v "$sigrok_command") && [[ -x "$sigrok_path" ]]; then
+        printf 'sigrok-cli: located %s\n' "$sigrok_path"
+    else
+        printf 'sigrok-cli: unavailable (optional)\n'
+    fi
+    printf '%s\n' 'Located is not verified: GUI, UART decoder, input ratings and device capture remain unchecked.'
+    if [[ "$pulseview_available" == 1 ]]; then
+        exit 0
+    fi
+    exit 1
+fi
+
+if [[ "$pulseview_available" != 1 ]]; then
+    printf 'PulseView unavailable; see hil/docs/logic-analyser-getting-started.md\n' >&2
+    exit 1
+fi
+
+# Inspected PulseView af021987: -D skips the global hardware scan, -c prevents
+# restoring prior sessions, and -d demo explicitly selects synthetic input.
+# Do not forward arbitrary arguments that could replace these guard options.
+if [[ "$1" == demo ]]; then
+    exec "$pulseview_path" -D -c -d demo
+fi
+exec "$pulseview_path" -D -c

@@ -5,6 +5,8 @@ changed/lost before the laptop serial reader. This is a proposed single bounded
 receive-only experiment, not permission to run it, flash or reset hardware.
 See the [fault tree](../../docs/plans/startup-capture-findings.md) and
 [H2 procedure](h2-duplex-verification.md).
+For probe-by-probe setup, PulseView settings and the paired commands, use the
+[beginner walkthrough](logic-analyser-getting-started.md).
 
 ## Why the logic analyser helps
 

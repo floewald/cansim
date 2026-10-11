@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A software check must locate this executable without invoking it.
+printf 'UNEXPECTED_SIGROK_EXECUTION\n'
+exit 99

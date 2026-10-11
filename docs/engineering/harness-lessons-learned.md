@@ -372,6 +372,20 @@ adapter tests. Use wall-clock waits only as progress/deadlock guards; do not
 infer deterministic retry counts from an apparently fast fake-I/O sequence.
 This correction changes test expectations, not production policy or HIL proof.
 
+## 2026-10: Shell assertion sensitivity must be checked on the supported shell
+
+The analyser launcher's mutation check removed its no-scan flag, but the first
+contract still printed PASS on macOS Bash 3.2: a bare failed `[[ ... ]]` did not
+stop the script under `set -e`. Explicit failure paths now make every assertion
+fatal. The same omitted flag then produced exit 1; restoring it passed.
+Do not treat `set -e` as a portable test assertion mechanism. Check a meaningful
+mutation on the actual supported shell, without invoking real hardware. This
+lesson does not claim a repository-wide shell audit or a physical scan test.
+Focused follow-up also found that command substitution inside a string assertion
+can hide a nonzero launcher exit when stdout matches. Check command success
+separately before comparing output; fake-frontend failure tests now cover both
+guarded launch modes.
+
 ## 2026-10: A failed worker and a released native lease are different facts
 
 The native H1 binding review found a no-worker failure edge: thread creation
