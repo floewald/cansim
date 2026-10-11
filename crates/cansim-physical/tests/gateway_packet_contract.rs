@@ -6,6 +6,68 @@ use cansim_physical::{
 const V1: GatewayProtocolVersion = GatewayProtocolVersion::V1;
 
 #[test]
+fn captured_startup_prefix_rejects_twice_and_preserves_fragmented_tail() {
+    // Only this prefix is original-derived. The valid envelopes below are
+    // generated test input, not a replacement claimed to be a full HIL trace.
+    let prefix: Vec<u8> = include_str!("../../../hil/fixtures/startup-2026-10-10-prefix.hex")
+        .split_whitespace()
+        .map(|byte| u8::from_str_radix(byte, 16).unwrap())
+        .collect();
+    assert_eq!(prefix.len(), 4);
+    let capability = GatewayPacket::new(
+        V1,
+        GatewayPacketType::Capabilities,
+        0,
+        GatewayRequestId::new(1),
+        vec![0x00, 0x01],
+    )
+    .unwrap();
+    let event = GatewayPacket::new(
+        V1,
+        GatewayPacketType::GatewayEvent,
+        0,
+        GatewayRequestId::new(0),
+        vec![0x02, 0x00],
+    )
+    .unwrap();
+    let tail = [
+        GatewayPacketCodec::encode(&capability),
+        GatewayPacketCodec::encode(&event),
+    ]
+    .concat();
+    for width in [1, 2, 4, 256] {
+        for split in 0..=tail.len() {
+            let mut decoder = GatewayPacketStreamDecoder::new();
+            let mut results: Vec<_> = prefix
+                .chunks(width)
+                .flat_map(|chunk| decoder.push(chunk))
+                .collect();
+            results.extend(decoder.push(&tail[..split]));
+            results.extend(decoder.push(&tail[split..]));
+            assert_eq!(
+                results,
+                vec![
+                    Err(GatewayPacketDecodeError::CobsMalformed),
+                    Err(GatewayPacketDecodeError::CobsMalformed),
+                    Ok(capability.clone()),
+                    Ok(event.clone()),
+                ],
+                "read width={width}, valid tail split={split}"
+            );
+            // Empty delimiters and arbitrary read splits are not themselves
+            // errors. This near miss prevents a blanket startup fault policy.
+            let mut clean = GatewayPacketStreamDecoder::new();
+            assert!(clean.push(&[0, 0]).is_empty());
+            let results: Vec<_> = tail
+                .chunks(width)
+                .flat_map(|chunk| clean.push(chunk))
+                .collect();
+            assert_eq!(results, vec![Ok(capability.clone()), Ok(event.clone())]);
+        }
+    }
+}
+
+#[test]
 fn v1_packet_round_trips_through_cobs_crc_and_delimiter() {
     let packet = GatewayPacket::new(
         V1,

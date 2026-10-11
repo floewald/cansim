@@ -7,6 +7,9 @@
 - [Bounded fault-bench evidence](fault-bench-2026-10-09.md): real serial
   damage/recovery, ECU status pause/heartbeat and restoration, with a small
   original-byte regression prefix. Startup causes remain open.
+- [Malformed startup prefix](startup-2026-10-10-prefix.md): four original-derived
+  host bytes for offline codec/adapter/worker lockout regressions, not a repair
+  or a complete hardware trace.
 
 Store small, non-confidential HIL scenarios and expected results here once the
 wire protocol is defined. Fixtures should state bitrate, topology, gateway/ECU

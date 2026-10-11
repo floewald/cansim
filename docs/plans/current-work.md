@@ -1,25 +1,33 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-10. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-11. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [original-byte findings](startup-capture-findings.md), branch
-`codex/startup-capture-findings` from synchronized main `4ed9432`.
-One fresh authorized receive-only attempt exported 1044 I/O records without
-truncation but failed clean acceptance (exit 1): two startup COBS rejections,
-then matching capability and 359 valid CAN observations. No retry, Arm/target,
-flash or deliberate reset. Ports released. Local originals/replay:
-`target/cansim/h2-startup-2026-10-10-rx-02*`. Offline real-decoder assertions and
-independent fresh-context analysis reproduce rejection/tail, not byte origin.
-One intact packet suffix alone cannot explain both candidates. No raw bytes
-committed; root cause open. Next: fixture approval/permanent regression and
-startup-readiness decision, then demonstrated repair and fresh HIL acceptance.
-Do not repeat until green or suppress evidence to regain authority.
-Documentation evidence gate: 146 Markdown files and diff PASS; only findings,
-plan/backlog and this pointer changed. Inspect actual Git/PR integration before
-resuming; original capture and replay scratch files remain ignored/local.
+Active outcome: [startup fault tree](startup-capture-findings.md#fault-tree--what-failed-and-what-did-not),
+branch `codex/startup-fault-tree` from synchronized main `870882b`.
+[PR #17](https://github.com/floewald/cansim/pull/17) integrated the original-byte
+findings at `870882b`; do not recreate that capture or documentation outcome.
+Current continuation: four-byte original-derived regression plus read-only
+serial-open/UART-write inspection, on the same bounded branch. Three permanent
+regressions and the fixed-time retry check PASS; mutation check previously
+failed as intended and restored tests pass. Adversarial review PASS after
+closing its scheduling-sensitive request-count assertion (tests only).
+Final `cargo xtask check` PASS at tested code `0ad6ae5` (148 Markdown files).
+Software outcome complete; next verify GitHub integration state before doing
+anything else, then prepare the operator-gated measurement. Do not regenerate
+these tests or inspection. See the selected plan's closure receipt for evidence.
+No production repair/settings/firmware or new hardware action. Approved tiny
+prefix is retained; full originals/replay remain local under
+`target/cansim/h2-startup-2026-10-10-rx-02*`. The failed clean HIL acceptance and
+unknown byte origin remain open, despite later valid capability/CAN traffic.
+Pinned macOS opener's temporary settings transition is a candidate, not proof.
+Next physical evidence needs operator probe/tool preflight and fresh permission
+for [paired UART capture](../../hil/docs/startup-uart-measurement.md). Keep the
+servo disconnected/unpowered for that investigation; no reset/retry until green
+or suppression of evidence to regain authority. Startup-policy decisions,
+demonstrated repair and fresh HIL acceptance precede powered servo control.
 
 [PR #16](https://github.com/floewald/cansim/pull/16) integrated
 [bounded diagnostics](bounded-serial-diagnostics.md) at `4ed9432`; main synced.
@@ -153,7 +161,7 @@ evidence, not current wiring/role or physical-action permission.
 
 ## Still open / not implied
 
-- H3b: original startup rejections reproduced from latest local capture;
+- H3b: original startup prefix now has permanent replay regressions;
   byte origin/historical missing-first-reply cause and repair remain open.
 - H2: mixed-valid/error read-batch evidence loss is repaired in software in PR #5.
   Native/HIL fault acceptance and durable error export
