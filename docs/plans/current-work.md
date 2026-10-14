@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Active software checkpoint: `codex/physical-latest-monitor`, based on synchronized
+`main` / `origin/main` at `84b6454` (PR #21 integrated learning/preset/evidence).
+The [physical monitor foundation](physical-latest-message-monitor.md) adds a
+passive query on the existing bounded application feed: complete scoped CAN
+identity, latest raw reference, retained-cache counts and explicit display
+evictions/exclusions. Six red-first contract tests and eight existing feed
+tests pass. Independent risk review PASS (no actionable P1/P2), final
+`cargo xtask check` PASS including 156 Markdown files. No native/UI/firmware
+change or hardware access; unrelated backlog edits preserved. Checkpoint is
+ready for integration before the next branch. Next boundary is
+desktop presentation through shared session ownership, not a second reader or
+frontend aggregation of loaded trace pages.
+
 Latest incremental recording checkpoint (2026-10-14): one authorized five-second
 receive-only run at `ce5bec2`, same operator-confirmed isolated gateway `0001` /
 ECU `6`, servo absent. CLI receive and independent offline reopen both exit 0.
@@ -22,7 +35,7 @@ is not malformed framing. Exact original event/older root causes remain unknown.
 All 14 parser/session tests and the selected application fault-latch test pass;
 later good status must not restore guarded control. No retry or speculative
 repair. See the [reasoning and evidence](uart-capture-learning.md#passive-recording-and-reconnect-check--2026-10-14).
-Next: integrate this related learning/evidence branch before UI implementation. Proposed
+PR #21 integrated this learning/evidence branch at `84b6454`. Proposed
 UI direction remains a scoped latest-message monitor, separate dockable chart,
 dark controls/light workspace and calm sage accents; not implemented here.
 

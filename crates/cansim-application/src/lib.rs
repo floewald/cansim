@@ -95,7 +95,9 @@ pub use latest_message::{
 pub use live_physical_feed::{
     LivePhysicalFeed, LivePhysicalFeedCursor, LivePhysicalFeedError, LivePhysicalFeedId,
     LivePhysicalFeedOmission, LivePhysicalFeedPage, LivePhysicalFeedReference, LivePhysicalFeedRow,
+    LivePhysicalLatestMessage, LivePhysicalLatestMessageKey, LivePhysicalLatestMessages,
     MAX_LIVE_PHYSICAL_FEED_FACTS, MAX_LIVE_PHYSICAL_FEED_PAGE,
+    MAX_LIVE_PHYSICAL_LATEST_MESSAGE_ROWS,
 };
 
 pub use live_motor_h2::{

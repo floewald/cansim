@@ -457,6 +457,15 @@ This feed performs no decoding, capability negotiation, control, transport or
 storage I/O and is not yet wired into native H1/H2 or recording. Cache eviction
 neither reports physical CAN loss nor extends the current finite writer.
 
+The same feed now exposes a bounded historical latest-message projection,
+grouped by gateway scope, capture point, typed CAN identifier and frame form.
+Its counts describe observations in the retained cache, not complete traffic
+or a whole-run total. Exact local evicted-fact and excluded-observation counts
+remain distinct; raw references and both original clocks are preserved. Queries
+do not consume trace cursors or change authority. Desktop wiring, live freshness
+and whole-run indexing remain separate work; see the
+[physical monitor checkpoint](../plans/physical-latest-message-monitor.md).
+
 S2b adds `LiveMotorH2State`: incremental capability, exact fixture status,
 correlated controller result and first-fault state beside S1's bounded raw
 cache and a bounded response display. Its Arm/Move/Disarm reducer is shared
