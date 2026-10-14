@@ -102,6 +102,13 @@ serial ownership afresh. Do not stop another app's serial owner forcibly.
 
 ## 3. Select the analyser and capture settings
 
+For a reusable four-channel UART/CAN configuration, use the
+[versioned preset and restore checklist](../config/pulseview/README.md).
+It targets a freshly selected device's numeric channels; a recording-derived
+setup may use incompatible internal names. The `.pvs` does not restore a USB
+connection, sample rate or sample count. Save current evidence before changing
+device, and do not repeatedly restore into a session with existing decoders.
+
 After that preflight and explicit approval to discover the analyser:
 
 ```sh

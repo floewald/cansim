@@ -1,6 +1,6 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-11. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-14. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
@@ -13,6 +13,17 @@ promotion. See the [walkthrough](../learning/uart-capture-walkthrough.md).
 Screenshot/source inspection, both offline decoder commands, seven selected
 software tests, Markdown gate (154 files) and diff checks PASS. Local commit
 only; no new push/merge is implied by this handoff.
+
+Related checkpoint: operator's saved UART/CAN setup restores decoders but not
+all channel mappings after rediscovery. Added a derived
+[fresh-device preset](../../hil/config/pulseview/README.md) with numeric 0..7
+channel identity and manual sampling/trigger checklist. Original ignored `.pvs`
+unchanged. Actual native/device restoration remains pending. The reported
+`LIBUSB_ERROR_NO_DEVICE` means the previous acquisition could not access its
+USB device; stale connection versus physical disconnect remains unresolved.
+No ESP firmware repair or new acquisition. Preserve unrelated backlog edits.
+Static preset check PASS and rejects the original mismatched keys as expected;
+Markdown gate (155 files) and diff check PASS. Native restore still unverified.
 
 Latest operator capture: local `hil/artifacts/logic-analyser/2026-10-11/post-reset-1Isxzl/`.
 Offline decoding found RX0 16 bytes / TX0 54 bytes, each exactly matching the

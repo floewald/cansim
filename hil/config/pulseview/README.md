@@ -1,0 +1,92 @@
+# PulseView UART + CAN preset
+
+[`setup-uart-can.pvs`](setup-uart-can.pvs) is a versioned **display/decoder
+preset**, not a recording, device connection or automatic acquisition command.
+Raw `.sr` captures and run-specific setups remain ignored in `hil/artifacts/`.
+Do not unignore that directory or overwrite the original operator evidence.
+
+## Why restoring the original only added decoders
+
+The operator's original local file is
+`hil/artifacts/logic-analyser/setup-uart-can.pvs` (saved 2026-10-14).
+It contains UART channel groups keyed by the old recording's internal names
+`TX0 / GPIO1` and `RX0 / GPIO3`, but CAN groups keyed by numeric `2` and `3`.
+After a fresh analyser selection the device has numeric internal channel names
+`0` through `7`. PulseView therefore cannot match the two UART groups.
+
+Inspected PulseView revision `af021987`: `Session::restore_setup` restores raw
+channels by **internal name**, then `DecodeSignal::restore_settings` resolves
+decoder inputs by **display name**. A mismatch can restore decoder rows without
+their channel assignments. This is a setup identity mismatch, not evidence
+that the ESP/CAN firmware changed. Restoring repeatedly also adds decoder rows;
+it is not an idempotent replace operation.
+
+The versioned preset is a derived copy: UART raw-channel keys and view keys are
+normalized to `0`/`1`, and the view starts at time zero with a broad time scale.
+The original stays untouched. Decoder defaults not explicitly saved remain
+version-dependent; this preset targets our inspected build, not all PulseView
+versions. It contains no capture bytes or USB serial/connection identity.
+
+## Restore after selecting a fresh analyser
+
+Save the current waveform/setup under a new local name **before** changing a
+device. Do not replace an unsaved capture just to restore a preset.
+
+1. In an empty/new session, select the actual eight-channel analyser after
+   operator authorization. A stale USB device must be rediscovered, not fixed
+   by loading a `.pvs`. Discovery may upload analyser runtime firmware.
+2. Before renaming any channels, verify their internal names are `0`..`7`
+   (often displayed as D0..D7). A different device naming scheme needs its own
+   preset; do not assume matching channel numbers from the display alone.
+3. Use **Restore Session Setup** once, choosing this directory's `.pvs`.
+   Do not open it as a waveform. If decoder rows already exist, save first,
+   then use a fresh empty session/device rather than stacking duplicate rows.
+4. Verify every mapping below. The preset does not prove physical clip placement.
+5. Set acquisition rate/count and trigger manually; those values are **not
+   stored by this Save Session Setup action**. Do not click Run yet if any
+   setting or mapping is uncertain.
+
+| Printed lead | Device channel | Display name | Physical gateway/ECU pin |
+| --- | --- | --- | --- |
+| CH1 | 0 / D0 | TX0 / GPIO1 | Gateway TX0 / GPIO1 |
+| CH2 | 1 / D1 | RX0 / GPIO3 | Gateway RX0 / GPIO3 |
+| CH3 | 2 / D2 | ECU D21 / CTX | ECU D21 / transceiver CTX |
+| CH4 | 3 / D3 | Gateway D22 / CRX | Gateway D22 / transceiver CRX |
+
+Channels 0..3 enabled; 4..7 disabled. One UART decoder: RX assigned gateway
+RX0, TX assigned gateway TX0, 115200 baud / 8 data / no parity / 1 stop,
+LSB-first, non-inverted. One CAN decoder: CAN RX assigned gateway CRX,
+nominal bitrate 500000, default sample point 70%; fast bitrate 2000000 is unused
+for this Classic-CAN bench. ECU CTX remains raw: it is not the complete bus,
+particularly when other nodes drive acknowledgements/errors.
+
+The installed UART decoder defaults to 115200/8N1/non-inverted; the preset
+explicitly saves its 1-stop-bit override. CAN nominal 500000 is explicitly
+saved. Verify the other defaults in the UI after a tool upgrade.
+
+Proposed bounded CAN startup observation: **8 MHz, 160 M samples = 20 seconds,
+no trigger**. This is a sampling proposal, not verified capture performance or
+permission to acquire. The earlier 2 MHz / 20 M setting gives only 10 seconds
+and four samples per 500-kbit/s CAN bit. Decoder bitrate and analyser sample
+rate are different settings. If a proposed rate/count is refused, pause rather
+than repeatedly pressing Run. Capture first, gateway startup, then ECU startup
+requires its own current bench confirmation and authorization.
+
+Keep shared ground, servo disconnected/unpowered, and verify input ratings
+before attaching probes with the ESPs unpowered. Do not connect analyser power
+outputs or probe CANH/CANL directly. Successful earlier decoding does not
+establish the clone's undocumented input ratings. See the
+[analyser guide](../../docs/logic-analyser-getting-started.md) and
+[HIL safety contract](../../../docs/safety/physical-bus-and-automation.md).
+
+## Check without hardware
+
+```sh
+python3 hil/host/tests/pulseview-preset-contract.py
+```
+
+The preset's numeric channel coverage, enabled flags, display-name bindings and
+serialized decoder values are checked offline during delivery. Source inspection
+establishes restore ordering; it does not establish native GUI/device acceptance.
+Restoration on the actual freshly selected analyser remains an operator check.
+No automated discovery, acquisition or ESP access is part of this preset.

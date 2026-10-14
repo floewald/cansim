@@ -41,3 +41,28 @@ needed for this documentation-only change. No serial port or device was opened.
 Next hardware topic: missing ECU status, with fresh isolated-bench/identity/
 ownership and actuator preflight; no retry until green. Product return point
 remains S3 shared recording, S4 native migration and L1/L2 long capture/soak.
+
+## Related restore checkpoint — 2026-10-14
+
+Operator supplied local `hil/artifacts/logic-analyser/setup-uart-can.pvs` and
+requested a reusable versioned setup. Same learning/setup outcome and branch;
+no separate stacked feature branch. Preserve unrelated `docs/backlog.md` edits.
+
+Source inspection found mixed raw-channel identities (old recording names for
+UART versus numeric 2/3 for CAN). PulseView restores raw channels by internal
+name, then decoder bindings by display name. Derived preset normalizes UART
+groups/view keys to 0/1 and resets the stale zoom origin. Original stays local
+unchanged. README separates preset from device selection and manual capture
+rate/count; no automatic USB identity, discovery, acquisition or ESP action.
+
+Acceptance: static fresh-device identities, four enabled channels, UART/CAN
+bindings and serialized CAN bitrate/stop-bit values; original mismatch must
+fail that check. Markdown/diff gates, focused source review and original-file
+preservation. Actual GUI/device restore remains pending, not a claimed HIL pass.
+
+Validation: `python3 hil/host/tests/pulseview-preset-contract.py` PASS; running
+the same check against the original fails at missing numeric channel `[0]`,
+as intended. `cargo xtask docs` PASS (155 Markdown files), `git diff --check`
+PASS. Source review checked save/restore ordering and installed decoder defaults.
+No production, PulseView-source or hardware changes; no full Rust gate required.
+The unrelated backlog modification is excluded from this checkpoint commit.
