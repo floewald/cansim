@@ -4,6 +4,20 @@ generated_signals=0
 meta_objs=0
 views=1
 
+[D0]
+color=4288937984
+conv_options=0
+conversion_type=0
+enabled=true
+name=TX0 / GPIO1
+
+[D1]
+color=4287584514
+conv_options=0
+conversion_type=0
+enabled=true
+name=RX0 / GPIO3
+
 [D2]
 color=4294764879
 conv_options=0
@@ -45,20 +59,6 @@ conv_options=0
 conversion_type=0
 enabled=false
 name=7
-
-[D1]
-color=4287584514
-conv_options=0
-conversion_type=0
-enabled=true
-name=RX0 / GPIO3
-
-[D0]
-color=4288937984
-conv_options=0
-conversion_type=0
-enabled=true
-name=TX0 / GPIO1
 
 [decode_signal0]
 channel0\assigned_signal_name=RX0 / GPIO3
@@ -110,7 +110,7 @@ decoder0\row9\visible=true
 decoder0\visible=true
 decoders=1
 enabled=true
-name=Gateway UART - preset v2
+name=Gateway UART
 
 [decode_signal1]
 channel0\assigned_signal_name=Gateway D22 / CRX
@@ -149,20 +149,20 @@ decoder0\row2\visible=true
 decoder0\visible=true
 decoders=1
 enabled=true
-name=Gateway CAN 500k - preset v2
+name=Gateway CAN 500k
 
 [view0]
+D0\trace_height=32
+D1\trace_height=32
 D2\trace_height=32
 D3\trace_height=32
 D4\trace_height=32
 D5\trace_height=32
 D6\trace_height=32
 D7\trace_height=32
-D1\trace_height=32
-D0\trace_height=32
-offset=22 serialization::archive 20 0 0 0 0 0 0 0 0 0 0 0 0 0 6
-scale=0.02
+offset=22 serialization::archive 20 0 0 0 0 1 19500000 3 53606033 34311235 81249267 0 1 0 6
+scale=0.03
 segment_display_mode=1
-splitter_state=@ByteArray(\0\0\0\xff\0\0\0\x1\0\0\0\x2\0\0\0\xa8\0\0\x2y\x1\0\0\0\x1\x1\0\0\0\x1\0)
-v_offset=0
+splitter_state=@ByteArray(\0\0\0\xff\0\0\0\x1\0\0\0\x2\0\0\0\xa8\0\0\x3\xcc\x1\0\0\0\x1\x1\0\0\0\x1\0)
+v_offset=-190
 zero_offset=22 serialization::archive 20 0 0 0 0 0 0 0 0 0 0 0 0 0 6

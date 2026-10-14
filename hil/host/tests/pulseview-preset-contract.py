@@ -48,8 +48,8 @@ def check(path):
             assert channel["name"] == expected[index], index
     assert settings["General"].getint("decode_signals") == 2
     uart, can = settings["decode_signal0"], settings["decode_signal1"]
-    assert uart["name"] == "Gateway UART - preset v2"
-    assert can["name"] == "Gateway CAN 500k - preset v2"
+    # Display labels are cosmetic; operator renaming must not break this check.
+    assert uart["name"].strip() and can["name"].strip()
     assert uart["decoder0\\id"] == "uart"
     assert uart["channel0\\assigned_signal_name"] == expected[1]
     assert uart["channel1\\assigned_signal_name"] == expected[0]
@@ -68,13 +68,13 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parents[3]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("preset", nargs="?", type=Path,
-                        default=root / "hil/config/pulseview/cansim-live-uart-can-v2.pvs")
+                        default=root / "hil/config/pulseview/current-working-uart-can.pvs")
     check(parser.parse_args().preset)
     # Closest invalid case: our previously shipped preset used 0..7 keys.
     # Verify that the check rejects that mistake instead of blessing itself.
     with tempfile.TemporaryDirectory(prefix="cansim-preset-contract-") as temporary:
         wrong = Path(temporary) / "numeric-keys.pvs"
-        correct = root / "hil/config/pulseview/cansim-live-uart-can-v2.pvs"
+        correct = root / "hil/config/pulseview/current-working-uart-can.pvs"
         wrong.write_text(re.sub(r"\[D([0-7])\]", r"[\1]", correct.read_text()))
         try:
             check(wrong)

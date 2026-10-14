@@ -96,3 +96,21 @@ operator or infer a PulseView restore defect from missing application alone.
 Renamed the versioned preset to `cansim-live-uart-can-v2.pvs` with visible
 `preset v2` decoder labels to discriminate file selection from restore failure.
 Static positive/negative check and Markdown/diff checks pass; hardware untouched.
+
+### Working operator export and cleanup
+
+User saved `hil/config/pulseview/current-working-uart-can.pvs` and authorized
+removal of superseded config attempts. Inspecting the native export and Qt
+reader confirms correct D0..D3 names/enabled flags, D4..D7 disabled, one UART
+decoder with RX0/TX0 assigned, one CAN decoder with gateway CRX and nominal
+500000. Decoder labels were renamed cosmetically; the check now validates
+bindings rather than requiring temporary `preset v2` display labels.
+
+Keep that exact unmodified operator export as the single active preset. Remove
+the provisional versioned v2 file (recoverable in Git). Archive only standalone
+local `setup-uart-can.pvs` and `current-devices.pvs` under ignored
+`hil/artifacts/logic-analyser/superseded-configs/2026-10-14/`; leave the older
+waveform and its companion setup together, and all diagnostic evidence intact.
+Static positive/negative check, Qt parsing, Markdown (155 files) and diff check
+PASS. Fresh automatic restoration, USB capture and CAN traffic remain unproved;
+no firmware, live session or hardware changes. Unrelated backlog edits excluded.

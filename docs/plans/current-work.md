@@ -33,6 +33,14 @@ which file was applied remains unknown. Preset now uniquely named
 `cansim-live-uart-can-v2.pvs` with visible `preset v2` row labels. Next is one
 verified-file restore after preserving data/removing duplicate decoder rows,
 not a rescan or hardware capture.
+Latest operator export is now the single active
+`hil/config/pulseview/current-working-uart-can.pvs`: D0..D3 enabled, correct
+UART RX/TX and CAN CRX inputs, one decoder each, CAN 500000. Qt read/static
+positive and numeric-key negative checks PASS. Operator manually repaired
+inputs, so automatic restore remains unproved. Provisional v2 preset removed
+recoverably in Git; standalone local attempts archived under ignored
+`hil/artifacts/logic-analyser/superseded-configs/2026-10-14/`. Recording companion
+setups and raw evidence retained. No new acquisition or firmware action.
 
 Latest operator capture: local `hil/artifacts/logic-analyser/2026-10-11/post-reset-1Isxzl/`.
 Offline decoding found RX0 16 bytes / TX0 54 bytes, each exactly matching the
