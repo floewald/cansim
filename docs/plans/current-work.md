@@ -5,6 +5,23 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Latest incremental recording checkpoint (2026-10-14): one authorized five-second
+receive-only run at `ce5bec2`, same operator-confirmed isolated gateway `0001` /
+ECU `6`, servo absent. CLI receive and independent offline reopen both exit 0.
+Local receipt, logs and private recording:
+`hil/artifacts/recordings/2026-10-14/run-RVJqSa/`. Finalized 61 facts: one
+`EventBeforeCapabilities` concern, one capability, 49 status / 10 heartbeat
+frames; gateway sequence 70051..70110 contiguous after capability. Concern is
+preserved, not a clean-startup pass or historical root-cause closure. Existing
+early-valid-event ordering regression passes (one executed test). No Arm, CAN
+command, deliberate reset/flash or analyser capture; serial owner absent after.
+This verifies low-rate incremental save/reopen, not UI recording, indefinite
+capture or complete bus retention. No retry or speculative repair. Next: review
+reconnect semantics offline before claiming startup fixed; integrate this
+related learning/evidence branch before unrelated UI implementation. Proposed
+UI direction remains a scoped latest-message monitor, separate dockable chart,
+dark controls/light workspace and calm sage accents; not implemented here.
+
 Latest bounded host RX acceptance (2026-10-14): operator confirmed gateway
 `0001`/ECU `6`, unchanged isolated wiring/shared GND and servo absent. One
 authorized five-second receive-only CLI run at `796a6b6` exited 0; capability +
