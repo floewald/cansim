@@ -5,6 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Latest bounded host RX acceptance (2026-10-14): operator confirmed gateway
+`0001`/ECU `6`, unchanged isolated wiring/shared GND and servo absent. One
+authorized five-second receive-only CLI run at `796a6b6` exited 0; capability +
+49 status `0x101` + 10 heartbeat `0x102` packets retained, sequence 0..59
+contiguous, CRC-32C valid, diagnostic truncation None, fault None / Disarmed
+shutdown. Local originals and run receipt:
+`hil/artifacts/logic-analyser/2026-10-14/host-rx-QX6fEL/`. Serial owner absent
+before/after. No Arm/target, reset/flash, ECU serial open or analyser capture.
+Short-run forwarding into the host is now verified, not native UI/durable
+recording, H2 TX-profile identity, servo motion or historical startup repair.
+Any next hardware action requires its own current authority/preflight.
+
 Newest operator evidence (2026-10-14): local
 `hil/artifacts/logic-analyser/2026-10-14/can-startup-01.sr` and companion setup.
 Offline analysis saved alongside as `can-startup-01.analysis.md`: 37,860,864
