@@ -5,6 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Newest operator evidence (2026-10-14): local
+`hil/artifacts/logic-analyser/2026-10-14/can-startup-01.sr` and companion setup.
+Offline analysis saved alongside as `can-startup-01.analysis.md`: 37,860,864
+samples at 8 MHz = 4.732608 s, shorter than planned. Three standard `0x101`
+DLC8 status frames at about 4.456/4.556/4.656 s on gateway CRX, counters 0/1/2,
+ACK observed, independent CRC-15 matches. ECU CAN transmission/bus delivery
+observed in this run; no host capability/intake command or forwarding proof.
+Early capture-stop cause remains unknown: inspect existing PulseView terminal
+messages, not a new hardware retry. No heartbeat conclusion from short window.
+Installed sigrok CAN CRC validator is a TODO; do not infer CRC correctness
+from absent warnings alone. No analyser/ESP access performed by offline analysis.
+
 Active outcome: [UART capture learning note](uart-capture-learning.md), branch
 `codex/uart-capture-learning` from synchronized main `2179e22`. Documentation
 only: operator screenshot, offline byte comparison/code tour and unpowered
