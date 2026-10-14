@@ -6,9 +6,11 @@ mod finite_recordings;
 mod gateway_lease;
 mod h1_recordings;
 mod latest_messages;
+mod physical_latest_messages;
 mod recording_settings;
 
 use latest_messages::{DesktopLatestMessages, desktop_latest_messages};
+use physical_latest_messages::{DesktopPhysicalLatestMessages, desktop_physical_latest_messages};
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -16,14 +18,15 @@ use std::time::{Duration, Instant};
 
 use cansim_application::{
     CanJournalPayload, DevelopmentRecordingInspectionId, DevelopmentRecordingInspectionStarted,
-    DevelopmentRecordingInspectionWorkspace, LocalRecordingAnalysisPage, LocalRecordingDisposition,
-    MotorDbcSignalCatalogEntry, MotorDbcTraceDecode, MotorDbcTraceObservation, MotorDbcTracePage,
-    MotorDemoPreset, MotorDemoSessionId, MotorDemoSessionStarted, MotorDemoSessionSummary,
-    MotorDemoWorkspace, MotorV1TraceDecode, PhysicalMotorBenchReport, PhysicalMotorH2AuditKind,
-    PhysicalMotorH2ControlState, PhysicalMotorH2DiagnosticConcern,
-    PhysicalMotorH2DiagnosticSummary, PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session,
-    PhysicalSessionInspection, RecordedCanJournalFact, SignalValidationWarning, StagedMotorTarget,
-    StructuralRejection, create_physical_motor_bench_fixture,
+    DevelopmentRecordingInspectionWorkspace, LivePhysicalFeed, LocalRecordingAnalysisPage,
+    LocalRecordingDisposition, MotorDbcSignalCatalogEntry, MotorDbcTraceDecode,
+    MotorDbcTraceObservation, MotorDbcTracePage, MotorDemoPreset, MotorDemoSessionId,
+    MotorDemoSessionStarted, MotorDemoSessionSummary, MotorDemoWorkspace, MotorV1TraceDecode,
+    PhysicalMotorBenchReport, PhysicalMotorH2AuditKind, PhysicalMotorH2ControlState,
+    PhysicalMotorH2DiagnosticConcern, PhysicalMotorH2DiagnosticSummary,
+    PhysicalMotorH2EcuEffectEvidence, PhysicalMotorH2Session, PhysicalSessionInspection,
+    RecordedCanJournalFact, SignalValidationWarning, StagedMotorTarget, StructuralRejection,
+    create_physical_motor_bench_fixture,
 };
 use cansim_core::AdapterId;
 use cansim_esp32_serial::{
@@ -59,6 +62,7 @@ struct DesktopState {
 struct LiveGatewayReceiver {
     serial: Esp32GatewaySerial<Box<dyn serialport::SerialPort>>,
     inspection: PhysicalSessionInspection,
+    display_feed: LivePhysicalFeed,
     started: Instant,
     // Fields close serial before releasing shared app-instance ownership.
     _gateway_lease: gateway_lease::GatewayLease,
@@ -255,6 +259,7 @@ struct DesktopLiveGatewayReport {
     adapter: String,
     channel: String,
     history_exhausted: bool,
+    latest_messages: DesktopPhysicalLatestMessages,
     facts: Vec<DesktopPhysicalMotorBenchFact>,
     samples: Vec<DesktopPhysicalMotorBenchSample>,
 }
@@ -466,21 +471,24 @@ fn start_live_h1_gateway_receive(
     if h2.is_some() {
         return Err("stop the guarded H2 session before opening receive-only H1".to_owned());
     }
-    let mut serial = open_explicit(&port, adapter, channel, Duration::from_millis(50))
-        .map_err(|error| error.to_string())?;
-    serial
-        .begin_capabilities(GatewayRequestId::new(1))
-        .map_err(|error| error.to_string())?;
     let inspection = PhysicalSessionInspection::live_esp32_gateway(
         adapter,
         channel,
         LIVE_PHYSICAL_HISTORY_CAPACITY,
     )
     .map_err(|error| error.to_string())?;
-    let report = desktop_live_gateway_report(&inspection)?;
+    let display_feed = LivePhysicalFeed::new(inspection.source(), LIVE_PHYSICAL_HISTORY_CAPACITY)
+        .map_err(|error| error.to_string())?;
+    let report = desktop_live_gateway_report(&inspection, &display_feed)?;
+    let mut serial = open_explicit(&port, adapter, channel, Duration::from_millis(50))
+        .map_err(|error| error.to_string())?;
+    serial
+        .begin_capabilities(GatewayRequestId::new(1))
+        .map_err(|error| error.to_string())?;
     *receiver = Some(LiveGatewayReceiver {
         serial,
         inspection,
+        display_feed,
         started: Instant::now(),
         _gateway_lease: gateway_lease,
     });
@@ -502,17 +510,41 @@ fn poll_live_h1_gateway_receive(
     let received_at = HostReceiptTimeUs::new(
         u64::try_from(receiver.started.elapsed().as_micros()).unwrap_or(u64::MAX),
     );
-    for event in receiver
+    let events = receiver
         .serial
         .read_once(received_at)
-        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    ingest_live_h1_events(&mut receiver.inspection, &mut receiver.display_feed, events)?;
+    desktop_live_gateway_report(&receiver.inspection, &receiver.display_feed)
+}
+
+/// The existing reader publishes only accepted evidence. Display references
+/// mirror finite inspection append order; the cache is not a second recorder.
+fn ingest_live_h1_events(
+    inspection: &mut PhysicalSessionInspection,
+    display_feed: &mut LivePhysicalFeed,
+    events: impl IntoIterator<Item = PhysicalGatewayEvent>,
+) -> Result<(), String> {
+    if inspection.source()
+        != display_feed
+            .page(None, 1)
+            .map_err(|error| error.to_string())?
+            .source
     {
-        receiver
-            .inspection
-            .ingest(event)
-            .map_err(|error| error.to_string())?;
+        return Err("physical display source does not match receive inspection".to_owned());
     }
-    desktop_live_gateway_report(&receiver.inspection)
+    for event in events {
+        let accepted = inspection
+            .ingest(event.clone())
+            .map_err(|error| error.to_string())?;
+        let reference = display_feed
+            .publish(event)
+            .map_err(|error| error.to_string())?;
+        if reference.sequence() != accepted {
+            return Err("physical display reference does not match accepted evidence".to_owned());
+        }
+    }
+    Ok(())
 }
 
 /// Drops the local serial handle. This has no gateway/CAN command side effect.
@@ -1177,6 +1209,7 @@ fn desktop_physical_motor_bench_report(
 
 fn desktop_live_gateway_report(
     inspection: &PhysicalSessionInspection,
+    display_feed: &LivePhysicalFeed,
 ) -> Result<DesktopLiveGatewayReport, String> {
     let page = inspection
         .page(None, 256)
@@ -1186,6 +1219,11 @@ fn desktop_live_gateway_report(
         adapter: page.source().adapter().value().to_string(),
         channel: page.source().channel().value().to_string(),
         history_exhausted: page.history_exhausted(),
+        latest_messages: desktop_physical_latest_messages(
+            display_feed
+                .latest_messages(128)
+                .map_err(|error| error.to_string())?,
+        ),
         facts: page
             .facts()
             .iter()
@@ -1642,6 +1680,72 @@ mod tests {
     }
 
     #[test]
+    fn live_gateway_monitor_uses_all_admitted_facts_beyond_the_first_trace_page() {
+        use cansim_core::{CanCapturePoint, CanFrame, CanIdentifier};
+        use cansim_physical::PhysicalCanFrameObserved;
+        let mut inspection = PhysicalSessionInspection::live_esp32_gateway(
+            AdapterId::new(9),
+            PhysicalChannelId::new(2),
+            512,
+        )
+        .unwrap();
+        let mut feed = LivePhysicalFeed::new(inspection.source(), 512).unwrap();
+        for sequence in 1..=300 {
+            let frame =
+                CanFrame::classic_data(CanIdentifier::standard(0x7ab).unwrap(), &[42]).unwrap();
+            let event = PhysicalGatewayEvent::CanFrameObserved(
+                PhysicalCanFrameObserved::new(
+                    physical_metadata(sequence),
+                    CanCapturePoint::AdapterBusCapture,
+                    frame,
+                )
+                .unwrap(),
+            );
+            ingest_live_h1_events(&mut inspection, &mut feed, [event]).unwrap();
+        }
+        let dto =
+            serde_json::to_value(desktop_live_gateway_report(&inspection, &feed).unwrap()).unwrap();
+        assert_eq!(dto["facts"].as_array().unwrap().len(), 256);
+        assert_eq!(dto["latestMessages"]["retainedObservations"], "300");
+        let row = &dto["latestMessages"]["rows"][0];
+        assert_eq!(row["rawSequence"], "300");
+        assert_eq!(row["retainedObservedCount"], "300");
+        assert_eq!(row["identifier"], "0x7ab");
+        assert_eq!(row["deviceTimeUs"], "3000");
+        assert!(
+            dto["samples"].as_array().unwrap().is_empty(),
+            "no motor decoder assumption"
+        );
+    }
+
+    #[test]
+    fn live_gateway_display_refuses_foreign_source_and_never_publishes_refused_intake() {
+        let mut inspection = PhysicalSessionInspection::live_esp32_gateway(
+            AdapterId::new(1),
+            PhysicalChannelId::new(0),
+            1,
+        )
+        .unwrap();
+        let mut foreign = LivePhysicalFeed::new(
+            cansim_physical::PhysicalHistorySource::FakeGatewayTest {
+                adapter: AdapterId::new(1),
+                channel: PhysicalChannelId::new(0),
+            },
+            4,
+        )
+        .unwrap();
+        let events = cansim_application::development_physical_motor_bench_events();
+        assert!(ingest_live_h1_events(&mut inspection, &mut foreign, [events[0].clone()]).is_err());
+        assert!(inspection.snapshot().facts().is_empty());
+        assert!(foreign.page(None, 1).unwrap().rows.is_empty());
+        let mut feed = LivePhysicalFeed::new(inspection.source(), 4).unwrap();
+        ingest_live_h1_events(&mut inspection, &mut feed, [events[0].clone()]).unwrap();
+        assert!(ingest_live_h1_events(&mut inspection, &mut feed, [events[1].clone()]).is_err());
+        assert_eq!(feed.latest_messages(1).unwrap().retained_facts, 1);
+        assert_eq!(inspection.snapshot().facts().len(), 1);
+    }
+
+    #[test]
     fn live_gateway_dto_is_explicitly_receive_only_and_not_a_fake_fixture() {
         let inspection = PhysicalSessionInspection::live_esp32_gateway(
             AdapterId::new(9),
@@ -1650,7 +1754,8 @@ mod tests {
         )
         .unwrap();
 
-        let dto = desktop_live_gateway_report(&inspection).unwrap();
+        let feed = LivePhysicalFeed::new(inspection.source(), 8).unwrap();
+        let dto = desktop_live_gateway_report(&inspection, &feed).unwrap();
 
         assert_eq!(
             dto.source_label,

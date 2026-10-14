@@ -1,5 +1,14 @@
 # Harness lessons learned
 
+## 2026-10: Async observation failure is not connection release
+
+The physical monitor's deferred component test caught duplicate Connect calls
+before the first promise settled. A synchronous pending guard now protects the
+native boundary, while generation guards refuse late poll success/failure after
+connection replacement. Keep the explicit Disconnect action available after a
+poll error: stopping UI polling does not release the native lease. Test with
+deferred responses and no hardware; serial runtime remains separate evidence.
+
 This is a compact, non-confidential log of reusable engineering lessons. It
 does not replace a slice's plan, evidence matrix, or final handoff. Add an
 entry only when an observed failure or review finding changes a general check;

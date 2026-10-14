@@ -46,6 +46,7 @@ const load = file => {
       if (name === "./WorkbenchShell") return shell;
       if (name === "./HardwareWorkspace") return hardware;
       if (name === "./LatestMessages") return latest;
+      if (name === "./PhysicalLatestMessages") return { PhysicalLatestMessages: () => null };
       if (name === "./RecordingStorageSettings") return recordingSettings;
       if (name === "./FiniteRecordingControls") return finiteRecordings;
       if (name.endsWith(".css")) return {};

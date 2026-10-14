@@ -466,6 +466,16 @@ do not consume trace cursors or change authority. Desktop wiring, live freshness
 and whole-run indexing remain separate work; see the
 [physical monitor checkpoint](../plans/physical-latest-message-monitor.md).
 
+The existing finite native H1 receiver now publishes its accepted events into
+that bounded display feed under the same serial owner. Its report includes an
+exact latest-message DTO beside the first ordered trace page and motor chart.
+The table keeps scoped identity rows stable, labels retained-cache counts and
+does not fetch an unloaded raw row on selection. Connection-generation guards
+refuse stale poll replies; poll failure does not hide explicit Disconnect.
+This interim binding preserves the finite inspection limit and does not migrate
+native ownership to S2/S4, enable H2/recording or add another reader. See the
+[desktop monitor slice](../plans/desktop-physical-message-monitor.md).
+
 S2b adds `LiveMotorH2State`: incremental capability, exact fixture status,
 correlated controller result and first-fault state beside S1's bounded raw
 cache and a bounded response display. Its Arm/Move/Disarm reducer is shared
