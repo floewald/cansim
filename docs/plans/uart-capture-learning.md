@@ -85,3 +85,14 @@ Corrected static check PASS, with a permanent numeric-key negative case;
 Markdown gate (155 files) and diff check PASS. Driver naming and PulseView
 restore ordering independently inspected, not inferred from the preset itself.
 This is still not a native GUI restore proof. No acquisition or hardware access.
+
+### Current-device export and unambiguous preset selection
+
+Operator export `current-devices.pvs` (local original) confirms D0..D7 while
+retaining default names, no decoder assignments and the old view offset. The
+corrected preset parses with expected labels/bindings using real Qt 5.15.19
+QSettings. This does not prove which file the GUI restored; do not blame the
+operator or infer a PulseView restore defect from missing application alone.
+Renamed the versioned preset to `cansim-live-uart-can-v2.pvs` with visible
+`preset v2` decoder labels to discriminate file selection from restore failure.
+Static positive/negative check and Markdown/diff checks pass; hardware untouched.

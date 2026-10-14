@@ -1,6 +1,6 @@
 # PulseView UART + CAN preset
 
-[`setup-uart-can.pvs`](setup-uart-can.pvs) is a versioned **display/decoder
+[`cansim-live-uart-can-v2.pvs`](cansim-live-uart-can-v2.pvs) is a versioned **display/decoder
 preset**, not a recording, device connection or automatic acquisition command.
 Raw `.sr` captures and run-specific setups remain ignored in `hil/artifacts/`.
 Do not unignore that directory or overwrite the original operator evidence.
@@ -30,6 +30,9 @@ actual driver's D-prefixed identities and rejects that numeric-key variant.
 
 The corrected preset is a derived copy: all raw-channel keys and view keys use
 `D0`..`D7`, and the view starts at time zero with a broad time scale.
+It now has a unique filename rather than sharing the original capture setup's
+name. Visible decoder labels contain `preset v2`, making wrong-file selection
+distinguishable from an actual restore failure; this is not a new wire version.
 The original stays untouched. Decoder defaults not explicitly saved remain
 version-dependent; this preset targets our inspected build, not all PulseView
 versions. It contains no capture bytes or USB serial/connection identity.
@@ -45,10 +48,14 @@ device. Do not replace an unsaved capture just to restore a preset.
 2. Before renaming any channels, verify their names are `D0`..`D7`.
    A different device naming scheme needs its own
    preset; do not assume matching channel numbers from the display alone.
-3. Use **Restore Session Setup** once, choosing this directory's `.pvs`.
+3. Use **Restore Session Setup** once, choosing `cansim-live-uart-can-v2.pvs`
+   in this directory, not any `.pvs` in `hil/artifacts/`.
    Do not open it as a waveform. If decoder rows already exist, save first,
    then use a fresh empty session/device rather than stacking duplicate rows.
 4. Verify every mapping below. The preset does not prove physical clip placement.
+   Exactly one row each named `Gateway UART - preset v2` and
+   `Gateway CAN 500k - preset v2` identifies this file. If those labels do not
+   appear, stop and export the current setup under a new name for comparison.
 5. Set acquisition rate/count and trigger manually; those values are **not
    stored by this Save Session Setup action**. Do not click Run yet if any
    setting or mapping is uncertain.
@@ -97,3 +104,11 @@ serialized decoder values are checked offline during delivery. Source inspection
 establishes restore ordering; it does not establish native GUI/device acceptance.
 Restoration on the actual freshly selected analyser remains an operator check.
 No automated discovery, acquisition or ESP access is part of this preset.
+
+Operator export `hil/artifacts/logic-analyser/current-devices.pvs` confirmed
+the actual D0..D7 internal names, but still had all default display names,
+unassigned decoder inputs and the old view offset. Qt 5.15.19's actual
+QSettings reader parses the corrected preset with the intended labels/bindings.
+That does not prove which file the live application restored or explain why
+the previous attempt did not apply. Unique filename/visible labels distinguish
+that next step without rescanning or rerunning acquisition.

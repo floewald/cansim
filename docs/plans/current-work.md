@@ -27,6 +27,12 @@ Source-backed regression fails on that preset; corrected keys and instructions
 supersede its earlier static PASS. Duplicate decoder rows came from additive
 restore attempts. Actual corrected live restore remains unverified; do not
 restore again into the duplicate-filled session or start capture yet.
+Operator export `current-devices.pvs` confirms D-prefixed identities but still
+default names/unassigned inputs. Corrected file parses with real Qt QSettings;
+which file was applied remains unknown. Preset now uniquely named
+`cansim-live-uart-can-v2.pvs` with visible `preset v2` row labels. Next is one
+verified-file restore after preserving data/removing duplicate decoder rows,
+not a rescan or hardware capture.
 
 Latest operator capture: local `hil/artifacts/logic-analyser/2026-10-11/post-reset-1Isxzl/`.
 Offline decoding found RX0 16 bytes / TX0 54 bytes, each exactly matching the

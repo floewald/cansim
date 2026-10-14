@@ -110,7 +110,7 @@ decoder0\row9\visible=true
 decoder0\visible=true
 decoders=1
 enabled=true
-name=UART
+name=Gateway UART - preset v2
 
 [decode_signal1]
 channel0\assigned_signal_name=Gateway D22 / CRX
@@ -149,7 +149,7 @@ decoder0\row2\visible=true
 decoder0\visible=true
 decoders=1
 enabled=true
-name=CAN
+name=Gateway CAN 500k - preset v2
 
 [view0]
 D2\trace_height=32
