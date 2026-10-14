@@ -114,3 +114,42 @@ waveform and its companion setup together, and all diagnostic evidence intact.
 Static positive/negative check, Qt parsing, Markdown (155 files) and diff check
 PASS. Fresh automatic restoration, USB capture and CAN traffic remain unproved;
 no firmware, live session or hardware changes. Unrelated backlog edits excluded.
+
+## Passive recording and reconnect check — 2026-10-14
+
+The later authorized five-second CLI recording at `ce5bec2` was finalized and
+reopened in a separate offline process: one capability, 49 status frames and
+10 heartbeats, plus one retained `EventBeforeCapabilities` concern before the
+capability report. Local originals and receipt remain ignored under
+`hil/artifacts/recordings/2026-10-14/run-RVJqSa/`. This proves save/reopen for
+that bounded run, not a clean startup or complete bus retention.
+
+Offline source inspection distinguishes host reconnect from gateway reboot:
+
+- `h1_gateway_session_init` starts disconnected, but a successful capability
+  write activates the gateway. Host port closure alone is not a protocol
+  disconnect message. The portable gateway stays active unless a write failure
+  or explicit reinitialization changes that state.
+- A new `GatewayReceiveSession` has no correlated scope. A payload-valid early
+  event produces `EventBeforeCapabilities`; it does not become a CAN
+  observation, establish scope or advance the sequence horizon. The subsequent
+  correlated capability can establish scope and later frames can be retained.
+- `LiveMotorH2State` separately latches every protocol fault as a source
+  discontinuity. Later good capability/status facts do not clear that latch or
+  make Arm/move safe. Offline historical receive-profile matching is not
+  equivalent to control authority.
+
+| Question | Evidence | Conclusion / remaining uncertainty |
+| --- | --- | --- |
+| Was the saved warning classified as corrupt framing? | `GatewayReceiveSession::metadata_rejection`, persisted concern #1. | No: the decoder classifies it as a valid event before correlated scope. Original ingress bytes were not retained by this recording. |
+| Can a still-active gateway and a fresh host produce this ordering? | Gateway session/runtime source; `startup_valid_event_is_distinct_from_bad_envelope_and_cannot_poison_horizon`. | Supported mechanism, not proof of which queued event caused this hardware warning. |
+| Do later frames erase the warning or restore guarded control? | Existing parser and live H2 fault-latch regressions. | No. Preserve the warning; do not weaken the guard. |
+| Does this explain all older missing-frame incidents? | Older captures lack the same complete evidence. | Unknown; those incidents remain open. |
+
+Focused offline verification: all 14 `gateway_device_payload::tests` pass,
+including fresh-scope/reset, split reply, corrupt envelope, semantic near miss
+and early-valid-event cases. The application regression
+`live_h2_fault_survives_successful_tail_blocks_move_but_not_valid_disarm` also
+passes. No new test framework, production repair, hardware retry or automatic
+reset was needed. Next product slice is a separately planned physical
+latest-message projection; integrate this learning/evidence branch first.

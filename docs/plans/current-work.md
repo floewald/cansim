@@ -16,9 +16,13 @@ preserved, not a clean-startup pass or historical root-cause closure. Existing
 early-valid-event ordering regression passes (one executed test). No Arm, CAN
 command, deliberate reset/flash or analyser capture; serial owner absent after.
 This verifies low-rate incremental save/reopen, not UI recording, indefinite
-capture or complete bus retention. No retry or speculative repair. Next: review
-reconnect semantics offline before claiming startup fixed; integrate this
-related learning/evidence branch before unrelated UI implementation. Proposed
+capture or complete bus retention. Offline reconnect check completed: gateway
+can remain active while a fresh host still lacks correlated scope; the warning
+is not malformed framing. Exact original event/older root causes remain unknown.
+All 14 parser/session tests and the selected application fault-latch test pass;
+later good status must not restore guarded control. No retry or speculative
+repair. See the [reasoning and evidence](uart-capture-learning.md#passive-recording-and-reconnect-check--2026-10-14).
+Next: integrate this related learning/evidence branch before UI implementation. Proposed
 UI direction remains a scoped latest-message monitor, separate dockable chart,
 dark controls/light workspace and calm sage accents; not implemented here.
 
