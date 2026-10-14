@@ -273,13 +273,33 @@ request, then prints retained typed facts such as observed CAN frames and the
 latest exact motor status when present. Do **not** run a serial monitor on the
 same gateway port while this command is running.
 
-Still required before a full receive-only live demo:
+### Updating message table in the desktop
 
-1. restore the ignored local H1 board configuration and build/flash the
-   physical gateway image;
-2. verify incoming observations on the isolated physical bus through the CLI
-   and the desktop's explicit-port live trace panel;
-3. add durable live recording and the linked live chart.
+After the normal isolated-bench and exclusive-port preflight, open **Operate →
+Live ESP32 gateway · receive-only**, enter the gateway port and adapter/channel,
+then choose **Connect receive-only**. This uses the H1 receive protocol, also
+supported by the current H2 gateway image; it does not request a reflash.
+
+**Latest CAN messages** updates one row per scoped CAN identity. Payload, retained
+observation count and last device timestamp update in place. Standard/extended
+IDs, frame forms, boot/configuration and bus capture/local echo stay separate.
+A CAN ID does not identify an ECU sender. Rows use stable identity sorting;
+there is no live-health or host-time-age interpretation yet.
+
+The table reads the application display cache, not the first raw trace page.
+It can therefore show new messages after that page's 256 rows. Selecting its
+raw reference links local selection to trace/chart; an unloaded raw row stays
+labelled unloaded and is not automatically fetched. Diagnostic/loss facts stay
+in the separate ordered trace. **Disconnect** releases the receive-only owner;
+it remains available after a polling error, when rows are historical evidence.
+
+This native receive path still refuses intake after its finite 8192-fact limit.
+It is not indefinite capture, a whole-run counter, a recording export, H2
+control or a docking implementation. The linked receive chart already exists;
+combined shared-session recording and long-running storage remain separate
+work. The CLI incremental recording commands below remain available, but must
+not compete with an open desktop reader. Native/HIL acceptance of the new
+message table requires a separately authorized operator check.
 
 ## 4. Run the guarded H2 motor bench
 

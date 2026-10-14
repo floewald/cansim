@@ -21,22 +21,25 @@ const gestures = load("chartGestures.ts");
 const chart = load("EngineeringChart.tsx", name => name === "./chartModel" ? model : name === "./chartViewport" ? viewport : name === "./chartGestures" ? gestures : require(name));
 const { PhysicalMotorChart } = load("PhysicalMotorChart.tsx", name => name === "./physicalChartModel" ? physicalModel
   : name === "./EngineeringChart" ? chart : require(name));
+const { PhysicalLatestMessages } = load("PhysicalLatestMessages.tsx");
 const source = fs.readFileSync(path.join(__dirname, "../src/main.tsx"), "utf8");
 const code = ts.transpileModule(source.slice(source.indexOf("function LiveEsp32Gateway()"), source.indexOf("function h2StateLabel(")), {
   compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const values = ["/dev/fake", "1", "0", null, null, false, null];
+const values = ["/dev/fake", "1", "0", null, null, false, null, false, false];
+const refs = []; let refCursor = 0;
 let cursor = 0; let effects = []; let poll; let fail = false;
 const calls = [];
-let report = { sourceLabel: "Fake H1 polling test — not hardware", adapter: "1", channel: "0", historyExhausted: false, facts: [], samples: [] };
+let report = { sourceLabel: "Fake H1 polling test — not hardware", adapter: "1", channel: "0", historyExhausted: false, facts: [], samples: [], latestMessages: { feedId: "1", sourceLabel: "Fake H1 test", retainedFacts: "0", retainedObservations: "0", excludedObservations: "0", evictedFacts: "0", rows: [] } };
 const component = vm.runInNewContext(code + "\nLiveEsp32Gateway", {
-  React, PhysicalMotorChart, payload: () => "",
+  React, PhysicalMotorChart, PhysicalLatestMessages, payload: () => "",
+  useRef: initial => refs[refCursor++] ??= { current: initial },
   useState: () => { const index = cursor++; return [values[index], value => { values[index] = value; }]; },
   useEffect: callback => effects.push(callback),
   window: { setInterval: callback => { poll = callback; return 1; }, clearInterval() {} },
   invoke: command => { calls.push(command); return fail ? Promise.reject(new Error("USB interrupted")) : Promise.resolve(report); },
 });
-const render = () => { cursor = 0; effects = []; const tree = component(); assert.equal(cursor, values.length); return tree; };
+const render = () => { cursor = 0; refCursor = 0; effects = []; const tree = component(); assert.equal(cursor, values.length); return tree; };
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve(); };
 (async () => {

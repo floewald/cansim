@@ -9,6 +9,8 @@ import { createRoot } from "react-dom/client";
 import { WorkbenchShell, BenchPlaceholder } from "./WorkbenchShell";
 import { HardwareWorkspace } from "./HardwareWorkspace";
 import { LatestMessages } from "./LatestMessages";
+import { PhysicalLatestMessages } from "./PhysicalLatestMessages";
+import type { PhysicalLatestMessageSnapshot } from "./PhysicalLatestMessages";
 import type { LatestMessageSnapshot } from "./LatestMessages";
 import type { Appearance, Workspace } from "./WorkbenchShell";
 import "./styles.css";
@@ -30,7 +32,7 @@ interface RecordingReport { inspectionId: string; page: RecordingPage; }
 interface PhysicalBenchFrame { identifier: string; identifierFormat: string; form: string; payload: number[]; hasPayload: boolean; }
 interface PhysicalBenchFact { appendSequence: string; deviceTimeUs: string | null; kind: string; detail: string; frame: PhysicalBenchFrame | null; }
 interface PhysicalBenchReport { sourceLabel: string; adapter: string; channel: string; nominalBitrate: number; finalized: boolean; sourceHistoryExhausted: boolean; facts: PhysicalBenchFact[]; samples: PhysicalBenchSample[]; }
-interface LiveGatewayReport { sourceLabel: string; adapter: string; channel: string; historyExhausted: boolean; facts: PhysicalBenchFact[]; samples: PhysicalBenchSample[]; }
+interface LiveGatewayReport { sourceLabel: string; adapter: string; channel: string; historyExhausted: boolean; facts: PhysicalBenchFact[]; samples: PhysicalBenchSample[]; latestMessages: PhysicalLatestMessageSnapshot; }
 type H2ControlState = { kind: "disarmed" } | { kind: "armPending"; requestId: string } | { kind: "armed"; expiresAtUs: string } | { kind: "movePending"; requestId: string; targetTicks: number } | { kind: "awaitingControllerResult"; txId: string } | { kind: "commandSettled" } | { kind: "disarmPending"; requestId: string };
 interface H2AuditFact { appendSequence: string; deviceTimeUs: string; kind: string; detail: string; physicalHistorySequence: string | null; }
 interface H2Diagnostic { capability: { nominalBitrate: number; supportsClassicCan: boolean; supportsCanFd: boolean } | null; currentStatus: { rawHistorySequence: string; actualPositionTicks: number; targetPositionTicks: number } | null; ecuEffect: string; detail: string; concerns: string[]; }
@@ -56,13 +58,49 @@ function PhysicalMotorBench() {
 }
 
 function LiveEsp32Gateway() {
-  const [port, setPort] = useState(""); const [adapter, setAdapter] = useState("1"); const [channel, setChannel] = useState("0"); const [report, setReport] = useState<LiveGatewayReport | null>(null); const [error, setError] = useState<string | null>(null); const [active, setActive] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  useEffect(() => () => { void invoke("stop_live_h1_gateway_receive"); }, []);
-  useEffect(() => { if (!active) return; let polling = false; const timer = window.setInterval(() => { if (polling) return; polling = true; invoke<LiveGatewayReport>("poll_live_h1_gateway_receive").then(setReport).catch((reason: unknown) => { setError(String(reason)); setActive(false); }).finally(() => { polling = false; }); }, 300); return () => window.clearInterval(timer); }, [active]);
-  const connect = () => { setError(null); invoke<LiveGatewayReport>("start_live_h1_gateway_receive", { port, adapter, channel }).then((value) => { setReport(value); setSelected(null); setActive(true); }).catch((reason: unknown) => setError(String(reason))); };
-  const stop = () => { invoke("stop_live_h1_gateway_receive").finally(() => { setActive(false); setReport(null); }); };
-  return <section className="card"><h2>Live ESP32 gateway · receive-only</h2><p className="subtitle">Enter a port yourself; Cansim does not discover ports. Connect sends only the binary capability handshake. No CAN transmit, arming, or recording control is available here.</p><section className="filters"><label>Serial port<input value={port} placeholder="/dev/cu.usbserial-0001" onChange={(event) => setPort(event.target.value)} disabled={active} /></label><label>Adapter<input value={adapter} inputMode="numeric" onChange={(event) => setAdapter(event.target.value)} disabled={active} /></label><label>Channel<input value={channel} inputMode="numeric" onChange={(event) => setChannel(event.target.value)} disabled={active} /></label><button onClick={connect} disabled={active || !port}>{active ? "Receiving…" : "Connect receive-only"}</button>{active && <button onClick={stop}>Disconnect</button>}</section>{error && <p className="error">Live gateway: {error}</p>}{!report && !error && <p className="subtitle">The current fake Motor Bench above remains the UI-development fixture. Use this panel only after flashing the H1 receive-only gateway image.</p>}{report && <><p><strong className="warning">{report.sourceLabel}</strong></p><section className="grid"><article className="card"><h2>Selected source</h2><strong>adapter {report.adapter} · channel {report.channel}</strong><p>Explicitly selected by the operator · 115,200 bit/s USB protocol</p></article><article className="card"><h2>Capture state</h2><strong>{active ? "Receiving" : "Stopped"}</strong><p>{report.facts.length} facts in the current UI page</p><p>{report.historyExhausted ? "Retention exhausted: the session refused later facts." : "No retained-history refusal reported."}</p></article><article className="card"><h2>Safety boundary</h2><strong className="warning">Observe only</strong><p>Transmission, controller configuration, and automated port discovery are unavailable.</p></article></section>{report.samples.length > 0 && <><section className="card"><h2>Latest decoded motor status</h2><strong>{report.samples.at(-1)?.actualPositionTicks} / {report.samples.at(-1)?.targetPositionTicks} ticks</strong><p>Derived only from an exact observed `motor-target-v1` status frame.</p></section><section className="card" data-view-pane="chart"><h2>Live target versus actual position</h2><PhysicalMotorChart samples={report.samples} sourceLabel={`${report.sourceLabel} · adapter ${report.adapter} / channel ${report.channel}`} selectedSequence={selected} onSelect={setSelected} interrupted={!active || error !== null} exhausted={report.historyExhausted}/></section></>}<section className="card" data-view-pane="trace"><h2>Live physical trace</h2><div className="table-wrap"><table><thead><tr><th>Append</th><th>Device time</th><th>Typed fact</th><th>Evidence</th><th>Raw frame</th></tr></thead><tbody>{report.facts.map((fact) => <tr key={fact.appendSequence} data-raw-row={fact.appendSequence} tabIndex={0} aria-current={selected === fact.appendSequence ? "true" : undefined} onClick={() => setSelected(fact.appendSequence)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(fact.appendSequence); } }} className={selected === fact.appendSequence ? "selected-row" : fact.kind.toLowerCase().includes("loss") ? "health-row" : ""}><td>#{fact.appendSequence}</td><td>{fact.deviceTimeUs ? `${fact.deviceTimeUs} µs` : "host-only"}</td><td>{fact.kind}</td><td>{fact.detail}</td><td>{fact.frame ? <code>{fact.frame.identifier} · {payload(fact.frame.payload)}</code> : "—"}</td></tr>)}</tbody></table></div></section></>}</section>;
+  const [port, setPort] = useState(""); const [adapter, setAdapter] = useState("1"); const [channel, setChannel] = useState("0");
+  const [report, setReport] = useState<LiveGatewayReport | null>(null); const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState(false); const [selected, setSelected] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false); const [connecting, setConnecting] = useState(false);
+  const generation = useRef(0); const connectPending = useRef(false);
+  useEffect(() => () => { generation.current++; void invoke("stop_live_h1_gateway_receive"); }, []);
+  useEffect(() => {
+    if (!active) return;
+    const epoch = generation.current; let polling = false; let cancelled = false;
+    const timer = window.setInterval(() => {
+      if (polling || cancelled) return;
+      polling = true;
+      invoke<LiveGatewayReport>("poll_live_h1_gateway_receive").then(value => {
+        if (!cancelled && generation.current === epoch) setReport(value);
+      }).catch((reason: unknown) => {
+        if (!cancelled && generation.current === epoch) { setError(String(reason)); setActive(false); }
+      }).finally(() => { polling = false; });
+    }, 300);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [active]);
+  const connect = () => {
+    if (connectPending.current || connected) return;
+    connectPending.current = true; setConnecting(true);
+    const epoch = ++generation.current;
+    setError(null); setReport(null); setSelected(null);
+    invoke<LiveGatewayReport>("start_live_h1_gateway_receive", { port, adapter, channel }).then(value => {
+      if (generation.current === epoch) { setReport(value); setConnected(true); setActive(true); }
+    }).catch((reason: unknown) => {
+      if (generation.current === epoch) setError(String(reason));
+    }).finally(() => {
+      if (generation.current === epoch) { connectPending.current = false; setConnecting(false); }
+    });
+  };
+  const stop = () => {
+    const epoch = ++generation.current;
+    setActive(false);
+    // A failed poll is not connection release. Keep Disconnect available until
+    // the native owner acknowledges closure; stale poll replies cannot revive it.
+    invoke("stop_live_h1_gateway_receive").then(() => {
+      if (generation.current === epoch) { setConnected(false); setReport(null); setSelected(null); setError(null); }
+    }).catch((reason: unknown) => { if (generation.current === epoch) setError(String(reason)); });
+  };
+  return <section className="card"><h2>Live ESP32 gateway · receive-only</h2><p className="subtitle">Enter a port yourself; Cansim does not discover ports. Connect sends only the binary capability handshake. No CAN transmit, arming, or recording control is available here.</p><section className="filters"><label>Serial port<input value={port} placeholder="/dev/cu.usbserial-0001" onChange={(event) => setPort(event.target.value)} disabled={connected || connecting} /></label><label>Adapter<input value={adapter} inputMode="numeric" onChange={(event) => setAdapter(event.target.value)} disabled={connected || connecting} /></label><label>Channel<input value={channel} inputMode="numeric" onChange={(event) => setChannel(event.target.value)} disabled={connected || connecting} /></label><button onClick={connect} disabled={connected || connecting || !port}>{connecting ? "Connecting…" : connected ? "Connection open" : "Connect receive-only"}</button>{connected && <button onClick={stop}>Disconnect</button>}</section>{error && <p className="error">Live gateway: {error}</p>}{!report && !error && <p className="subtitle">The current fake Motor Bench above remains the UI-development fixture. Use this panel only after flashing the H1 receive-only gateway image.</p>}{report && <><p><strong className="warning">{report.sourceLabel}</strong></p><section className="grid"><article className="card"><h2>Selected source</h2><strong>adapter {report.adapter} · channel {report.channel}</strong><p>Explicitly selected by the operator · 115,200 bit/s USB protocol</p></article><article className="card"><h2>Capture state</h2><strong>{active ? "Receiving" : "Stopped"}</strong><p>{report.facts.length} facts in the current UI page</p><p>{report.historyExhausted ? "Retention exhausted: the session refused later facts." : "No retained-history refusal reported."}</p></article><article className="card"><h2>Safety boundary</h2><strong className="warning">Observe only</strong><p>Transmission, controller configuration, and automated port discovery are unavailable.</p></article></section>{report.samples.length > 0 && <><section className="card"><h2>Latest decoded motor status</h2><strong>{report.samples.at(-1)?.actualPositionTicks} / {report.samples.at(-1)?.targetPositionTicks} ticks</strong><p>Derived only from an exact observed `motor-target-v1` status frame.</p></section><section className="card" data-view-pane="chart"><h2>Live target versus actual position</h2><PhysicalMotorChart samples={report.samples} sourceLabel={`${report.sourceLabel} · adapter ${report.adapter} / channel ${report.channel}`} selectedSequence={selected} onSelect={setSelected} interrupted={!active || error !== null} exhausted={report.historyExhausted}/></section></>}<PhysicalLatestMessages snapshot={report.latestMessages} selectedSequence={selected} loadedSequences={new Set(report.facts.map(fact => fact.appendSequence))} onSelect={setSelected} interrupted={!active || error !== null} exhausted={report.historyExhausted}/><section className="card" data-view-pane="trace"><h2>Live physical trace</h2><div className="table-wrap"><table><thead><tr><th>Append</th><th>Device time</th><th>Typed fact</th><th>Evidence</th><th>Raw frame</th></tr></thead><tbody>{report.facts.map((fact) => <tr key={fact.appendSequence} data-raw-row={fact.appendSequence} tabIndex={0} aria-current={selected === fact.appendSequence ? "true" : undefined} onClick={() => setSelected(fact.appendSequence)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(fact.appendSequence); } }} className={selected === fact.appendSequence ? "selected-row" : fact.kind.toLowerCase().includes("loss") ? "health-row" : ""}><td>#{fact.appendSequence}</td><td>{fact.deviceTimeUs ? `${fact.deviceTimeUs} µs` : "host-only"}</td><td>{fact.kind}</td><td>{fact.detail}</td><td>{fact.frame ? <code>{fact.frame.identifier} · {payload(fact.frame.payload)}</code> : "—"}</td></tr>)}</tbody></table></div></section></>}</section>;
 }
 
 function h2StateLabel(state: H2ControlState | null): string {

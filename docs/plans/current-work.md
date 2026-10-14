@@ -5,18 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active software checkpoint: `codex/physical-latest-monitor`, based on synchronized
-`main` / `origin/main` at `84b6454` (PR #21 integrated learning/preset/evidence).
-The [physical monitor foundation](physical-latest-message-monitor.md) adds a
-passive query on the existing bounded application feed: complete scoped CAN
-identity, latest raw reference, retained-cache counts and explicit display
-evictions/exclusions. Six red-first contract tests and eight existing feed
-tests pass. Independent risk review PASS (no actionable P1/P2), final
-`cargo xtask check` PASS including 156 Markdown files. No native/UI/firmware
-change or hardware access; unrelated backlog edits preserved. Checkpoint is
-ready for integration before the next branch. Next boundary is
-desktop presentation through shared session ownership, not a second reader or
-frontend aggregation of loaded trace pages.
+Active software checkpoint: `codex/desktop-physical-message-monitor`, based on
+synchronized main `fad8c83` (PR #22 integrated the application foundation).
+The [desktop monitor slice](desktop-physical-message-monitor.md) binds H1's
+existing finite serial owner to a bounded passive display feed and exact DTO.
+The new latest-message table sits beside trace/chart; counts do not come from
+the loaded page. Pending/generation guards block duplicate opens and stale
+poll replies; Disconnect remains available after a poll error. Native ownership
+has not migrated to S2/S4, intake is still finite, and H2 is unchanged.
+Independent review PASS, 42 desktop Rust tests/Clippy PASS; Node 24.21.0 /
+npm 11.19.0 clean install, build and full frontend aggregate PASS. Synthetic
+static visual QA screenshot: `output/playwright/physical-message-monitor.png`.
+No hardware action or native-window/HIL claim; unrelated backlog edits preserved.
+Next: integrate the verified software slice, then operator assessment of the
+receive-only table and separate agreed sage styling/docking work. A physical
+check still requires fresh preflight/authorization; no automatic reconnect.
 
 Latest incremental recording checkpoint (2026-10-14): one authorized five-second
 receive-only run at `ce5bec2`, same operator-confirmed isolated gateway `0001` /
