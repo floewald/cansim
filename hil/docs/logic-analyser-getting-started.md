@@ -102,6 +102,13 @@ serial ownership afresh. Do not stop another app's serial owner forcibly.
 
 ## 3. Select the analyser and capture settings
 
+For a reusable four-channel UART/CAN configuration, use the
+[versioned preset and restore checklist](../config/pulseview/README.md).
+It targets a freshly selected fx2lafw device's `D0`..`D7` channels; a recording-derived
+setup may use incompatible internal names. The `.pvs` does not restore a USB
+connection, sample rate or sample count. Save current evidence before changing
+device, and do not repeatedly restore into a session with existing decoders.
+
 After that preflight and explicit approval to discover the analyser:
 
 ```sh
@@ -191,6 +198,11 @@ firmware identities and original-byte run result in a small `notes.md` there.
 Screenshots help discussion but cannot replace original data.
 
 ## 5. Read the result together
+
+For a real screenshot, bit-by-bit explanation, source-code tour and repeatable
+offline inspection, see the [UART capture learning walkthrough](../../docs/learning/uart-capture-walkthrough.md).
+Its single successful UART exchange does not close the startup investigation
+or prove ECU/CAN status acceptance.
 
 UART idle is normally high. At this baud one bit lasts about **8.68 µs**, and an
 8N1 byte occupies roughly **86.8 µs**. Zoom into a byte to see the falling start

@@ -9,6 +9,18 @@ The harness can increasingly automate checks for known invariants. It cannot
 autonomously decide product scope, accept a safety model, or authorize physical
 bus transmission; those remain explicit human decisions.
 
+## 2026-10: Preset checks need the external application's actual identities
+
+The first PulseView preset and its static check both assumed numeric channel
+names, so the check passed while real restoration failed. The fx2lafw driver
+actually creates `D0`..`D7`; PulseView matches those internal names before
+resolving decoder inputs by display name. Correcting both against the driver
+source adds a negative case for the shipped numeric-key mistake. For external
+configuration, anchor identities/schema to the owning application or an actual
+export, not just agreement between our generator and validator. Static validity
+is still not native restore evidence. Save user data before changing device and
+avoid repeated additive restores. See the [preset guide](../../hil/config/pulseview/README.md).
+
 ## 2026-10: Diagnostic repairs do not resolve intermittent startup causes
 
 The first background-duplex HIL check received real motor status and heartbeat,

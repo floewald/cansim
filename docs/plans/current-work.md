@@ -1,12 +1,107 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-11. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-14. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active outcome: [native Mac sigrok setup](sigrok-macos-build.md), branch
-`codex/sigrok-macos-build` from synchronized main `e09e7e2`. User authorized
+Latest incremental recording checkpoint (2026-10-14): one authorized five-second
+receive-only run at `ce5bec2`, same operator-confirmed isolated gateway `0001` /
+ECU `6`, servo absent. CLI receive and independent offline reopen both exit 0.
+Local receipt, logs and private recording:
+`hil/artifacts/recordings/2026-10-14/run-RVJqSa/`. Finalized 61 facts: one
+`EventBeforeCapabilities` concern, one capability, 49 status / 10 heartbeat
+frames; gateway sequence 70051..70110 contiguous after capability. Concern is
+preserved, not a clean-startup pass or historical root-cause closure. Existing
+early-valid-event ordering regression passes (one executed test). No Arm, CAN
+command, deliberate reset/flash or analyser capture; serial owner absent after.
+This verifies low-rate incremental save/reopen, not UI recording, indefinite
+capture or complete bus retention. Offline reconnect check completed: gateway
+can remain active while a fresh host still lacks correlated scope; the warning
+is not malformed framing. Exact original event/older root causes remain unknown.
+All 14 parser/session tests and the selected application fault-latch test pass;
+later good status must not restore guarded control. No retry or speculative
+repair. See the [reasoning and evidence](uart-capture-learning.md#passive-recording-and-reconnect-check--2026-10-14).
+Next: integrate this related learning/evidence branch before UI implementation. Proposed
+UI direction remains a scoped latest-message monitor, separate dockable chart,
+dark controls/light workspace and calm sage accents; not implemented here.
+
+Latest bounded host RX acceptance (2026-10-14): operator confirmed gateway
+`0001`/ECU `6`, unchanged isolated wiring/shared GND and servo absent. One
+authorized five-second receive-only CLI run at `796a6b6` exited 0; capability +
+49 status `0x101` + 10 heartbeat `0x102` packets retained, sequence 0..59
+contiguous, CRC-32C valid, diagnostic truncation None, fault None / Disarmed
+shutdown. Local originals and run receipt:
+`hil/artifacts/logic-analyser/2026-10-14/host-rx-QX6fEL/`. Serial owner absent
+before/after. No Arm/target, reset/flash, ECU serial open or analyser capture.
+Short-run forwarding into the host is now verified, not native UI/durable
+recording, H2 TX-profile identity, servo motion or historical startup repair.
+Any next hardware action requires its own current authority/preflight.
+
+Newest operator evidence (2026-10-14): local
+`hil/artifacts/logic-analyser/2026-10-14/can-startup-01.sr` and companion setup.
+Offline analysis saved alongside as `can-startup-01.analysis.md`: 37,860,864
+samples at 8 MHz = 4.732608 s, shorter than planned. Three standard `0x101`
+DLC8 status frames at about 4.456/4.556/4.656 s on gateway CRX, counters 0/1/2,
+ACK observed, independent CRC-15 matches. ECU CAN transmission/bus delivery
+observed in this run; no host capability/intake command or forwarding proof.
+Early capture-stop cause remains unknown: inspect existing PulseView terminal
+messages, not a new hardware retry. No heartbeat conclusion from short window.
+Installed sigrok CAN CRC validator is a TODO; do not infer CRC correctness
+from absent warnings alone. No analyser/ESP access performed by offline analysis.
+
+Active outcome: [UART capture learning note](uart-capture-learning.md), branch
+`codex/uart-capture-learning` from synchronized main `2179e22`. Documentation
+only: operator screenshot, offline byte comparison/code tour and unpowered
+pause guidance. No new hardware action, production repair or raw fixture
+promotion. See the [walkthrough](../learning/uart-capture-walkthrough.md).
+Screenshot/source inspection, both offline decoder commands, seven selected
+software tests, Markdown gate (154 files) and diff checks PASS. Local commit
+only; no new push/merge is implied by this handoff.
+
+Related checkpoint: operator's saved UART/CAN setup restores decoders but not
+all channel mappings after rediscovery. Added a derived
+[fresh-device preset](../../hil/config/pulseview/README.md) with fx2lafw D0..D7
+channel identity and manual sampling/trigger checklist. Original ignored `.pvs`
+unchanged. Actual native/device restoration remains pending. The reported
+`LIBUSB_ERROR_NO_DEVICE` means the previous acquisition could not access its
+USB device; stale connection versus physical disconnect remains unresolved.
+No ESP firmware repair or new acquisition. Preserve unrelated backlog edits.
+Operator screenshot disproved the first numeric-key preset: driver uses D0..D7.
+Source-backed regression fails on that preset; corrected keys and instructions
+supersede its earlier static PASS. Duplicate decoder rows came from additive
+restore attempts. Actual corrected live restore remains unverified; do not
+restore again into the duplicate-filled session or start capture yet.
+Operator export `current-devices.pvs` confirms D-prefixed identities but still
+default names/unassigned inputs. Corrected file parses with real Qt QSettings;
+which file was applied remains unknown. Preset now uniquely named
+`cansim-live-uart-can-v2.pvs` with visible `preset v2` row labels. Next is one
+verified-file restore after preserving data/removing duplicate decoder rows,
+not a rescan or hardware capture.
+Latest operator export is now the single active
+`hil/config/pulseview/current-working-uart-can.pvs`: D0..D3 enabled, correct
+UART RX/TX and CAN CRX inputs, one decoder each, CAN 500000. Qt read/static
+positive and numeric-key negative checks PASS. Operator manually repaired
+inputs, so automatic restore remains unproved. Provisional v2 preset removed
+recoverably in Git; standalone local attempts archived under ignored
+`hil/artifacts/logic-analyser/superseded-configs/2026-10-14/`. Recording companion
+setups and raw evidence retained. No new acquisition or firmware action.
+
+Latest operator capture: local `hil/artifacts/logic-analyser/2026-10-11/post-reset-1Isxzl/`.
+Offline decoding found RX0 16 bytes / TX0 54 bytes, each exactly matching the
+successful host write / concatenated reads. Capability present, motor status
+absent; host exit 1, diagnostic truncation None. This establishes one UART
+exchange, not CAN acceptance or a repair of prior startup incidents. Earlier
+`paired-uaAYCA` retained three requests at RX0 without TX0 response; `paired-abc`
+retained five ROM outputs following five operator button presses. Originals
+remain ignored/local. Next: investigate missing ECU status with fresh operator
+preflight and specific authorization; do not silently reset/reflash/retry.
+Recommended overnight state is unpowered with servo disconnected; actual
+shutdown remains operator-confirmed, not assumed from this note.
+
+[PR #20](https://github.com/floewald/cansim/pull/20) integrated the
+[native Mac sigrok setup](sigrok-macos-build.md) at `2179e22`; main synchronized.
+Previous branch `codex/sigrok-macos-build` started from `e09e7e2`. User authorized
 software setup/dependency installation, not device discovery or ESP access.
 Parent `../pulseview` is clean at `af021987`, equal to freshly fetched upstream
 master. Native ARM64 PulseView/CLI/libraries and FX2 firmware files are built
@@ -14,11 +109,10 @@ under ignored `target/cansim/sigrok-prefix/`. Launcher fake contracts, native
 offline UART/.sr round trip, no-scan version and three-second offscreen demo
 startup PASS; focused review closed; tested code `bfe4255`. The
 [Mac setup receipt](../../hil/docs/sigrok-macos-setup.md) has versions/commands.
-Software complete: inspect actual GitHub integration state before resuming.
-Next operator probe/rating/identity preflight at home and separately authorized
-paired capture. No scan, serial open,
-firmware upload or actuator action; do not start capture merely because boards
-are attached. `cargo clean` removes this local tool install.
+Software complete and integrated; do not rebuild the completed tooling.
+Subsequent captures are recorded above. No new scan, serial open, firmware
+upload or actuator action is authorized by this handoff; do not start capture
+merely because boards are attached. `cargo clean` removes this local tool install.
 
 [PR #19](https://github.com/floewald/cansim/pull/19) integrated
 [analyser preparation](logic-analyser-preparation.md) at `e09e7e2`; main synced.
