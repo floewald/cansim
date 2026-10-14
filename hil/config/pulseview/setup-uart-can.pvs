@@ -4,56 +4,56 @@ generated_signals=0
 meta_objs=0
 views=1
 
-[2]
+[D2]
 color=4294764879
 conv_options=0
 conversion_type=0
 enabled=true
 name=ECU D21 / CTX
 
-[3]
+[D3]
 color=4294277376
 conv_options=0
 conversion_type=0
 enabled=true
 name=Gateway D22 / CRX
 
-[4]
+[D4]
 color=4293776384
 conv_options=0
 conversion_type=0
 enabled=false
 name=4
 
-[5]
+[D5]
 color=4285780502
 conv_options=0
 conversion_type=0
 enabled=false
 name=5
 
-[6]
+[D6]
 color=4281623972
 conv_options=0
 conversion_type=0
 enabled=false
 name=6
 
-[7]
+[D7]
 color=4285878395
 conv_options=0
 conversion_type=0
 enabled=false
 name=7
 
-[1]
+[D1]
 color=4287584514
 conv_options=0
 conversion_type=0
 enabled=true
 name=RX0 / GPIO3
 
-[0]
+[D0]
 color=4288937984
 conv_options=0
 conversion_type=0
@@ -152,14 +152,14 @@ enabled=true
 name=CAN
 
 [view0]
-2\trace_height=32
-3\trace_height=32
-4\trace_height=32
-5\trace_height=32
-6\trace_height=32
-7\trace_height=32
-1\trace_height=32
-0\trace_height=32
+D2\trace_height=32
+D3\trace_height=32
+D4\trace_height=32
+D5\trace_height=32
+D6\trace_height=32
+D7\trace_height=32
+D1\trace_height=32
+D0\trace_height=32
 offset=22 serialization::archive 20 0 0 0 0 0 0 0 0 0 0 0 0 0 6
 scale=0.02
 segment_display_mode=1

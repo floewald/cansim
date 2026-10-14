@@ -11,8 +11,10 @@ The operator's original local file is
 `hil/artifacts/logic-analyser/setup-uart-can.pvs` (saved 2026-10-14).
 It contains UART channel groups keyed by the old recording's internal names
 `TX0 / GPIO1` and `RX0 / GPIO3`, but CAN groups keyed by numeric `2` and `3`.
-After a fresh analyser selection the device has numeric internal channel names
-`0` through `7`. PulseView therefore cannot match the two UART groups.
+After a fresh fx2lafw analyser selection the device has internal channel names
+**`D0` through `D7`**, not numeric `0` through `7`. The local driver's
+`src/hardware/fx2lafw/api.c` declares these in `channel_names_logic` and passes
+them to `sr_channel_new`. PulseView cannot match the recording-derived groups.
 
 Inspected PulseView revision `af021987`: `Session::restore_setup` restores raw
 channels by **internal name**, then `DecodeSignal::restore_settings` resolves
@@ -21,8 +23,13 @@ their channel assignments. This is a setup identity mismatch, not evidence
 that the ESP/CAN firmware changed. Restoring repeatedly also adds decoder rows;
 it is not an idempotent replace operation.
 
-The versioned preset is a derived copy: UART raw-channel keys and view keys are
-normalized to `0`/`1`, and the view starts at time zero with a broad time scale.
+The first versioned preset incorrectly assumed numeric names and also failed
+on the real device. Its static self-consistency check repeated that assumption;
+it was not evidence of working restore. The corrected regression checks the
+actual driver's D-prefixed identities and rejects that numeric-key variant.
+
+The corrected preset is a derived copy: all raw-channel keys and view keys use
+`D0`..`D7`, and the view starts at time zero with a broad time scale.
 The original stays untouched. Decoder defaults not explicitly saved remain
 version-dependent; this preset targets our inspected build, not all PulseView
 versions. It contains no capture bytes or USB serial/connection identity.
@@ -35,8 +42,8 @@ device. Do not replace an unsaved capture just to restore a preset.
 1. In an empty/new session, select the actual eight-channel analyser after
    operator authorization. A stale USB device must be rediscovered, not fixed
    by loading a `.pvs`. Discovery may upload analyser runtime firmware.
-2. Before renaming any channels, verify their internal names are `0`..`7`
-   (often displayed as D0..D7). A different device naming scheme needs its own
+2. Before renaming any channels, verify their names are `D0`..`D7`.
+   A different device naming scheme needs its own
    preset; do not assume matching channel numbers from the display alone.
 3. Use **Restore Session Setup** once, choosing this directory's `.pvs`.
    Do not open it as a waveform. If decoder rows already exist, save first,
@@ -85,7 +92,7 @@ establish the clone's undocumented input ratings. See the
 python3 hil/host/tests/pulseview-preset-contract.py
 ```
 
-The preset's numeric channel coverage, enabled flags, display-name bindings and
+The preset's D-prefixed channel coverage, enabled flags, display-name bindings and
 serialized decoder values are checked offline during delivery. Source inspection
 establishes restore ordering; it does not establish native GUI/device acceptance.
 Restoration on the actual freshly selected analyser remains an operator check.

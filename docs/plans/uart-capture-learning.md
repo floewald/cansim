@@ -66,3 +66,22 @@ as intended. `cargo xtask docs` PASS (155 Markdown files), `git diff --check`
 PASS. Source review checked save/restore ordering and installed decoder defaults.
 No production, PulseView-source or hardware changes; no full Rust gate required.
 The unrelated backlog modification is excluded from this checkpoint commit.
+
+### Operator-found restore defect
+
+The first preset's numeric 0..7 keys were wrong. Operator screenshot showed
+actual D-prefixed raw channels and unassigned decoder duplicates. Inspected
+fx2lafw `api.c`: `channel_names_logic` supplies `D0`..`D7` to `sr_channel_new`;
+PulseView retains those as internal names. The original static test asserted
+our own mistaken model instead of that driver boundary.
+
+Corrected regression failed on the committed preset at missing `[D0]` before
+the correction. All eight raw groups and view keys now use D prefixes. This
+repairs the demonstrated preset identity defect, not USB acquisition or CAN
+reception. Live restore remains pending; preserve operator data, remove duplicate
+decoder rows before one restore or use a new empty session after saving.
+
+Corrected static check PASS, with a permanent numeric-key negative case;
+Markdown gate (155 files) and diff check PASS. Driver naming and PulseView
+restore ordering independently inspected, not inferred from the preset itself.
+This is still not a native GUI restore proof. No acquisition or hardware access.

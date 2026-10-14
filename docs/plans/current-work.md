@@ -16,14 +16,17 @@ only; no new push/merge is implied by this handoff.
 
 Related checkpoint: operator's saved UART/CAN setup restores decoders but not
 all channel mappings after rediscovery. Added a derived
-[fresh-device preset](../../hil/config/pulseview/README.md) with numeric 0..7
+[fresh-device preset](../../hil/config/pulseview/README.md) with fx2lafw D0..D7
 channel identity and manual sampling/trigger checklist. Original ignored `.pvs`
 unchanged. Actual native/device restoration remains pending. The reported
 `LIBUSB_ERROR_NO_DEVICE` means the previous acquisition could not access its
 USB device; stale connection versus physical disconnect remains unresolved.
 No ESP firmware repair or new acquisition. Preserve unrelated backlog edits.
-Static preset check PASS and rejects the original mismatched keys as expected;
-Markdown gate (155 files) and diff check PASS. Native restore still unverified.
+Operator screenshot disproved the first numeric-key preset: driver uses D0..D7.
+Source-backed regression fails on that preset; corrected keys and instructions
+supersede its earlier static PASS. Duplicate decoder rows came from additive
+restore attempts. Actual corrected live restore remains unverified; do not
+restore again into the duplicate-filled session or start capture yet.
 
 Latest operator capture: local `hil/artifacts/logic-analyser/2026-10-11/post-reset-1Isxzl/`.
 Offline decoding found RX0 16 bytes / TX0 54 bytes, each exactly matching the
