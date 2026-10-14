@@ -1,13 +1,18 @@
 //! Passive bounded display feed; never the canonical recording or TX owner.
 //! See docs/plans/shared-live-session.md for the staged integration boundary.
 
-use cansim_physical::{PhysicalGatewayEvent, PhysicalHistorySequence, PhysicalHistorySource};
+use cansim_core::{CanCapturePoint, CanFrameForm, CanIdentifier};
+use cansim_physical::{
+    PhysicalCanFrameObserved, PhysicalEventScope, PhysicalGatewayEvent, PhysicalHistorySequence,
+    PhysicalHistorySource,
+};
 use std::collections::VecDeque;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const MAX_LIVE_PHYSICAL_FEED_FACTS: usize = 8192;
 pub const MAX_LIVE_PHYSICAL_FEED_PAGE: usize = 256;
+pub const MAX_LIVE_PHYSICAL_LATEST_MESSAGE_ROWS: usize = 128;
 static NEXT_FEED_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Process-local display-session identity; never a gateway boot or saved ID.
@@ -91,10 +96,43 @@ pub struct LivePhysicalFeedPage {
     pub has_more: bool,
 }
 
+/// A CAN observation identity within one feed, never an inferred remote ECU.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LivePhysicalLatestMessageKey {
+    pub scope: PhysicalEventScope,
+    pub capture_point: CanCapturePoint,
+    pub identifier: CanIdentifier,
+    pub form: CanFrameForm,
+}
+
+/// Historical latest observation with a count in the current cache only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivePhysicalLatestMessage {
+    pub key: LivePhysicalLatestMessageKey,
+    pub reference: LivePhysicalFeedReference,
+    pub retained_observed_count: usize,
+    pub latest_observation: PhysicalCanFrameObserved,
+}
+
+/// Bounded passive snapshot, not a full-run count or a live-freshness claim.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivePhysicalLatestMessages {
+    pub feed: LivePhysicalFeedId,
+    pub source: PhysicalHistorySource,
+    pub rows: Vec<LivePhysicalLatestMessage>,
+    pub retained_facts: usize,
+    pub retained_observations: usize,
+    /// Retained observations whose identities are excluded by the row limit.
+    pub excluded_observations: usize,
+    /// All locally evicted facts, not just CAN frames and not physical loss.
+    pub evicted_facts: u64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LivePhysicalFeedError {
     InvalidCapacity,
     InvalidPageLimit,
+    InvalidLatestMessageLimit,
     ForeignCursor,
     ForeignScope,
     IdentityExhausted,
@@ -106,6 +144,7 @@ impl fmt::Display for LivePhysicalFeedError {
         formatter.write_str(match self {
             Self::InvalidCapacity => "live feed cache capacity is outside bounds",
             Self::InvalidPageLimit => "live feed page limit is outside bounds",
+            Self::InvalidLatestMessageLimit => "live latest-message row limit is outside bounds",
             Self::ForeignCursor => "live feed cursor belongs to another session",
             Self::ForeignScope => "live feed fact belongs to another adapter/channel",
             Self::IdentityExhausted => "live feed identity exhausted",
@@ -227,6 +266,56 @@ impl LivePhysicalFeed {
             omitted,
             has_more: next_sequence < self.next_sequence,
         })
+    }
+
+    /// Groups the entire retained cache, independently of any reader cursor.
+    /// Rows are historical observations; this query cannot establish freshness,
+    /// source continuity, capability or control authority.
+    pub fn latest_messages(
+        &self,
+        limit: usize,
+    ) -> Result<LivePhysicalLatestMessages, LivePhysicalFeedError> {
+        if !(1..=MAX_LIVE_PHYSICAL_LATEST_MESSAGE_ROWS).contains(&limit) {
+            return Err(LivePhysicalFeedError::InvalidLatestMessageLimit);
+        }
+        let mut snapshot = LivePhysicalLatestMessages {
+            feed: self.id,
+            source: self.source,
+            rows: Vec::with_capacity(limit),
+            retained_facts: self.rows.len(),
+            retained_observations: 0,
+            excluded_observations: 0,
+            evicted_facts: self.next_sequence - 1 - self.rows.len() as u64,
+        };
+        // Reverse append order selects the newest identities without an
+        // unbounded distinct-key set. Earlier occurrences of selected keys
+        // still count after the output bound is full; other observations are
+        // explicitly excluded, not mistaken for omitted unique identities.
+        for row in self.rows.iter().rev() {
+            let PhysicalGatewayEvent::CanFrameObserved(observed) = row.event() else {
+                continue;
+            };
+            snapshot.retained_observations += 1;
+            let key = LivePhysicalLatestMessageKey {
+                scope: observed.metadata().scope(),
+                capture_point: observed.capture_point(),
+                identifier: observed.frame().identifier(),
+                form: observed.frame().form(),
+            };
+            if let Some(existing) = snapshot.rows.iter_mut().find(|value| value.key == key) {
+                existing.retained_observed_count += 1;
+            } else if snapshot.rows.len() < limit {
+                snapshot.rows.push(LivePhysicalLatestMessage {
+                    key,
+                    reference: row.reference(),
+                    retained_observed_count: 1,
+                    latest_observation: observed.clone(),
+                });
+            } else {
+                snapshot.excluded_observations += 1;
+            }
+        }
+        Ok(snapshot)
     }
 
     fn reference(&self, sequence: u64) -> LivePhysicalFeedReference {
