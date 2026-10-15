@@ -481,8 +481,34 @@ hardware, claim current connectivity, validate FD settings, or enable Arm/TX.
 After a loss, scope change, disconnect or unclean tail, the last historical
 report remains visible but cannot supply continuous-tail evidence. Firmware
 build identity and the complete authority audit are explicitly unavailable in
-this private container. This read model is ready for a future UI/API; no
-external MCP service or JSON export is implemented yet.
+this private container. No external MCP service is implemented.
+
+### Export an offline diagnostic summary for remote analysis
+
+For a saved incremental recording, emit one machine-readable JSON document:
+
+```text
+cargo run --quiet --locked -p cansim-cli -- inspect physical-stream-v1 \
+  --input target/cansim/esp-stream-run-01 --summary-json
+```
+
+This only reads files: no ESP connection, serial enumeration or CAN transmission.
+The same command works after unplugging the bench. To save its stdout, redirect
+it to a **new filename**; ordinary shell redirection can overwrite existing files.
+Errors go to stderr and return a nonzero exit status without a success document.
+
+The private schema is `cansim.physical-stream-diagnostic-summary`, version `1`.
+Identifiers, times, counts and quantities are decimal strings to preserve exact
+integers. Unavailable evidence stays `null`. Counts cover the retained recording;
+at most 16 concerns are included, with explicit total/omitted counts. Do not
+combine `--summary-json` with `--limit`: this is a summary, not a raw-fact page.
+
+The export preserves startup warnings, loss units and historical capability
+evidence; it does not grant readiness or authority, prove complete bus capture,
+or equate controller TX success with ECU acknowledgement. Raw CAN payloads,
+UART bytes and local paths are omitted, but identifiers and derived values can
+still be sensitive. Nothing is uploaded automatically. See the
+[schema scope and evidence](../plans/offline-recording-summary-json.md).
 
 ### Verify the new background H2 path
 

@@ -427,3 +427,12 @@ When layering resource ownership, enumerate terminal-with-resource states,
 not only active-worker states. Test metadata deletion and read-only reopen as
 well as Start/Stop. The model regression does not prove actual OS thread-spawn
 failure behavior. See the [binding plan](../plans/native-h1-recording-binding.md).
+
+## 2026-10: Check numeric conventions across the whole JSON document
+
+Diagnostic-summary review found bitrate serialized as a JSON number although
+the projection documents all quantities as exact decimal strings. Large-clock
+tests alone did not catch this smaller quantity. A red-first regression now
+checks both capability projections and recursively permits numeric leaves only
+at the schema version. When a wire contract has a global scalar convention,
+test it over the whole document as well as representative field values.

@@ -1,25 +1,30 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-14. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-15. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active software checkpoint: `codex/desktop-physical-message-monitor`, based on
-synchronized main `fad8c83` (PR #22 integrated the application foundation).
-The [desktop monitor slice](desktop-physical-message-monitor.md) binds H1's
-existing finite serial owner to a bounded passive display feed and exact DTO.
-The new latest-message table sits beside trace/chart; counts do not come from
-the loaded page. Pending/generation guards block duplicate opens and stale
-poll replies; Disconnect remains available after a poll error. Native ownership
-has not migrated to S2/S4, intake is still finite, and H2 is unchanged.
-Independent review PASS, 42 desktop Rust tests/Clippy PASS; Node 24.21.0 /
-npm 11.19.0 clean install, build and full frontend aggregate PASS. Synthetic
-static visual QA screenshot: `output/playwright/physical-message-monitor.png`.
-No hardware action or native-window/HIL claim; unrelated backlog edits preserved.
-Next: integrate the verified software slice, then operator assessment of the
-receive-only table and separate agreed sage styling/docking work. A physical
-check still requires fresh preflight/authorization; no automatic reconnect.
+PR #23 integrated the [desktop monitor](desktop-physical-message-monitor.md)
+at `02fd8dd`. Operator assessment of its receive-only table remains pending;
+the user is remote. Native ownership is still finite/legacy, not S2/S4, and
+there is no native-window/HIL claim. Sage styling/docking is separate work.
+
+Verified software checkpoint: `codex/offline-recording-summary-json`, based on
+synchronized main `02fd8dd`. The [read-only summary slice](offline-recording-summary-json.md)
+adds `inspect physical-stream-v1 --input PATH --summary-json`: one versioned
+document for remote analysis, exact decimal quantities, bounded typed concerns,
+original clock provenance and explicit unknowns/non-claims. Six subprocess
+regressions PASS; independent review's bitrate-type finding is fixed red-first
+and closed. Saved recording `run-RVJqSa` exports 61 facts / 59 CAN frames and
+retains its startup concern; no hardware was opened. Final core gate PASS at
+`766c728`; documentation-only receipt checks PASS. See [PR #24](https://github.com/floewald/cansim/pull/24)
+and query its merge status before resuming; do not recreate this implementation.
+Unrelated backlog edits remain untouched.
+Next: confirm PR #24 integration/sync; shared guarded-session recording still
+needs its persisted audit/version and writer-failure policy decision before
+S3/S4 implementation. Operator UI/ESP verification and eventual servo setup
+remain separate pending steps; no automatic reconnect or control.
 
 Latest incremental recording checkpoint (2026-10-14): one authorized five-second
 receive-only run at `ce5bec2`, same operator-confirmed isolated gateway `0001` /

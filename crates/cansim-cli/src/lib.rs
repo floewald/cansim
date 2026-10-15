@@ -12,13 +12,15 @@ use cansim_application::{
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local commands:\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
+pub const HELP_TEXT: &str = "Cansim local commands:\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  inspect physical-stream-v1 --input PATH --summary-json\n    Emit one private v1 diagnostic JSON summary; no raw page, --limit, serial or TX\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
 
 mod device_listing;
 mod html;
+mod physical_summary_json;
 
 pub use device_listing::render_device_inventory;
 pub use html::render_motor_demo_html;
+pub use physical_summary_json::render_physical_stream_summary_json;
 
 /// Explicit identity and new directory for a bounded post-receive export.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +53,8 @@ pub enum CliCommand {
     InspectPhysicalSnapshotV1 { input: PathBuf, limit: usize },
     /// Inspect an incremental artifact or verified unclean prefix offline.
     InspectPhysicalStreamV1 { input: PathBuf, limit: usize },
+    /// Emit only the versioned offline diagnostic summary, never a raw page.
+    InspectPhysicalStreamSummaryJson { input: PathBuf },
     /// Receive already-observed physical facts from one explicitly selected
     /// H1 ESP32 gateway port. This command has no CAN-transmit capability.
     ReceiveGatewayH1 {
@@ -97,6 +101,8 @@ pub enum CliParseError {
     MissingRecordingInputPath,
     /// The inspection page limit is outside its fixed safe range.
     InvalidRecordingInspectionLimit { value: String },
+    /// Summary JSON is not a paged raw-fact renderer.
+    ConflictingInspectionOptions,
     /// The `--html` option was supplied without an output path.
     MissingHtmlOutputPath,
     /// The `--preset` option was supplied without a preset token.
@@ -128,7 +134,7 @@ impl std::fmt::Display for CliParseError {
             Self::MissingDemoName => write!(formatter, "the demo command requires a demo name"),
             Self::UnknownDemoName { value } => write!(formatter, "unknown Cansim demo: {value}"),
             Self::UnknownDemoOption { value } => {
-                write!(formatter, "unsupported option for demo motor-v1: {value}")
+                write!(formatter, "unsupported command option: {value}")
             }
             Self::MissingRecordingOutputPath => {
                 write!(formatter, "the recording-v1 demo requires --output PATH")
@@ -139,6 +145,10 @@ impl std::fmt::Display for CliParseError {
             Self::InvalidRecordingInspectionLimit { value } => write!(
                 formatter,
                 "recording inspection limit must be 1 through 256, got {value}"
+            ),
+            Self::ConflictingInspectionOptions => write!(
+                formatter,
+                "--summary-json cannot be combined with --limit; use text inspection for a raw page"
             ),
             Self::MissingHtmlOutputPath => {
                 write!(formatter, "the --html option requires an output path")
@@ -153,7 +163,7 @@ impl std::fmt::Display for CliParseError {
             Self::DuplicateDemoOption { value } => {
                 write!(
                     formatter,
-                    "demo motor-v1 option may only be supplied once: {value}"
+                    "command option may only be supplied once: {value}"
                 )
             }
             Self::UnknownReceiveName { value } => {
@@ -389,6 +399,7 @@ fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliPar
     let mut input = None;
     let mut limit = 32_usize;
     let mut has_limit = false;
+    let mut summary_json = false;
     let mut index = 2;
     while let Some(option) = arguments.get(index) {
         match option.as_str() {
@@ -401,7 +412,7 @@ fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliPar
                 let Some(path) = arguments.get(index + 1) else {
                     return Err(CliParseError::MissingRecordingInputPath);
                 };
-                if path.trim().is_empty() {
+                if path.trim().is_empty() || path.starts_with("--") {
                     return Err(CliParseError::MissingRecordingInputPath);
                 }
                 input = Some(PathBuf::from(path));
@@ -428,6 +439,15 @@ fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliPar
                     })?;
                 index += 2;
             }
+            "--summary-json" if stream => {
+                if summary_json {
+                    return Err(CliParseError::DuplicateDemoOption {
+                        value: option.clone(),
+                    });
+                }
+                summary_json = true;
+                index += 1;
+            }
             _ => {
                 return Err(CliParseError::UnknownDemoOption {
                     value: option.clone(),
@@ -436,7 +456,12 @@ fn parse_recording_inspection(arguments: &[String]) -> Result<CliCommand, CliPar
         }
     }
     let input = input.ok_or(CliParseError::MissingRecordingInputPath)?;
-    Ok(if physical {
+    if summary_json && has_limit {
+        return Err(CliParseError::ConflictingInspectionOptions);
+    }
+    Ok(if summary_json {
+        CliCommand::InspectPhysicalStreamSummaryJson { input }
+    } else if physical {
         CliCommand::InspectPhysicalSnapshotV1 { input, limit }
     } else if stream {
         CliCommand::InspectPhysicalStreamV1 { input, limit }
