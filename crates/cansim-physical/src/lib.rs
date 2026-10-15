@@ -26,6 +26,8 @@ pub mod gateway_tx_payload_v2;
 pub mod history;
 /// Bounded recording lifecycle and writer port; no filesystem or live I/O.
 pub mod recording;
+/// Finite historical RX-v2 evidence, distinct from live authority and v1 facts.
+pub mod session_v2_recording;
 
 pub use bench_lease::{
     BenchGrant, BenchGrantId, BenchGrantScope, BenchLease, BenchLeaseAdmission, BenchLeaseError,

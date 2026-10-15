@@ -38,7 +38,13 @@ pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDis
 
 mod background_recording;
 mod connection_ownership;
+mod session_v2_recording;
 mod session_v2_rx;
+pub use session_v2_recording::{
+    RxSessionV2Archive, RxSessionV2ArchiveOrigin, RxSessionV2ArchiveRecovery,
+    RxSessionV2ArchiveSource, RxSessionV2Summary, open_rx_session_v2_archive,
+    save_rx_session_v2_archive,
+};
 pub use session_v2_rx::{
     RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
     RxSessionV2State, RxSessionV2WriteOutcome,

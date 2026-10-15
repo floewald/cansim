@@ -11,13 +11,15 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-const USAGE: &str = "session-v2-rx-bench --demo\n  or: --port ENDPOINT --isolated-bench --servo-disconnected --diagnostics NEW_FILE [--seconds 1..30]\nExplicit session-v2 only, Classic CAN 500000 bit/s; no Arm or CAN command.\nRequires matching v2 RX gateway firmware. Existing v1 images will not work.\nDiagnostics are a bounded original-I/O prefix, NOT a canonical recording.";
+const USAGE: &str = "session-v2-rx-bench --demo [--archive NEW_FILE]\n  or: --inspect ARCHIVE_FILE (offline)\n  or: --port ENDPOINT --isolated-bench --servo-disconnected --diagnostics NEW_FILE [--seconds 1..30]\nExplicit session-v2 only, Classic CAN 500000 bit/s; no Arm or CAN command.\nRequires matching v2 RX gateway firmware. Existing v1 images will not work.\nDiagnostics are a bounded original-I/O prefix, NOT a canonical recording.\nArchive is a finite post-close RX receipt; hardware archive integration is not enabled here.";
 #[derive(Debug, PartialEq, Eq)]
 struct Options {
     demo: bool,
     port: Option<String>,
     diagnostics: Option<String>,
     seconds: u64,
+    archive: Option<String>,
+    inspect: Option<String>,
 }
 fn options(args: &[String]) -> Result<Options, String> {
     let mut seen = std::collections::BTreeSet::new();
@@ -27,6 +29,8 @@ fn options(args: &[String]) -> Result<Options, String> {
         port: None,
         diagnostics: None,
         seconds: 5,
+        archive: None,
+        inspect: None,
     };
     while let Some(arg) = args.next() {
         if !seen.insert(arg.as_str()) {
@@ -34,6 +38,12 @@ fn options(args: &[String]) -> Result<Options, String> {
         }
         match arg.as_str() {
             "--demo" => settings.demo = true,
+            "--archive" => {
+                settings.archive = Some(args.next().ok_or("missing archive path")?.clone())
+            }
+            "--inspect" => {
+                settings.inspect = Some(args.next().ok_or("missing inspection path")?.clone())
+            }
             "--port" => settings.port = Some(args.next().ok_or("missing endpoint")?.clone()),
             "--diagnostics" => {
                 settings.diagnostics = Some(args.next().ok_or("missing output path")?.clone())
@@ -50,11 +60,18 @@ fn options(args: &[String]) -> Result<Options, String> {
         }
     }
     let valid = |s: &str| max_string(s, 4096);
-    if settings.demo {
-        if seen.len() != 1 {
+    if let Some(path) = &settings.inspect {
+        if seen.len() != 1 || !valid(path) {
+            return Err("--inspect requires only one bounded archive path".into());
+        }
+    } else if settings.demo {
+        if seen.iter().any(|s| !matches!(*s, "--demo" | "--archive"))
+            || settings.archive.as_deref().is_some_and(|s| !valid(s))
+        {
             return Err("--demo cannot be combined with hardware options".into());
         }
-    } else if !seen.contains("--isolated-bench")
+    } else if settings.archive.is_some()
+        || !seen.contains("--isolated-bench")
         || !seen.contains("--servo-disconnected")
         || settings.port.as_deref().is_none_or(|p| !max_string(p, 256))
         || settings.diagnostics.as_deref().is_none_or(|p| !valid(p))
@@ -71,12 +88,18 @@ fn show(records: &[RxSessionV2Record], from: &mut usize) {
     for record in &records[*from..] {
         match record {
             RxSessionV2Record::Write { bytes, outcome, .. } => {
-                let p = GatewayPacketV2Codec::decode_framed(bytes).unwrap();
-                println!(
-                    "-> {:?} request={} {outcome:?}",
-                    p.packet_type(),
-                    p.request_id().value()
-                );
+                if let Ok(p) = GatewayPacketV2Codec::decode_framed(bytes) {
+                    println!(
+                        "-> {:?} request={} {outcome:?}",
+                        p.packet_type(),
+                        p.request_id().value()
+                    );
+                } else {
+                    println!(
+                        "-> opaque attempted write: {} bytes, {outcome:?}",
+                        bytes.len()
+                    );
+                }
             }
             RxSessionV2Record::Unadmitted { packet, .. } => {
                 if let Ok(SessionPayloadV2::DiscoveryReport(v)) = SessionPayloadV2::decode(packet) {
@@ -153,7 +176,7 @@ impl RxSessionV2Port for FixturePort {
         Ok(n)
     }
 }
-fn demo() -> Result<(), String> {
+fn demo(archive: Option<&str>) -> Result<(), String> {
     println!("SYNTHETIC DEMO — actual C runtime request/reply fixture; no device opened");
     let f = fixture();
     let port = FixturePort {
@@ -194,7 +217,40 @@ fn demo() -> Result<(), String> {
             break;
         }
     }
-    valid_receipt(&owner.close())
+    let receipt = owner.close();
+    if let Some(path) = archive {
+        save_rx_session_v2_archive(
+            path,
+            RxSessionV2ArchiveSource {
+                origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+                adapter: 1,
+                channel: 0,
+            },
+            &receipt,
+        )
+        .map_err(|e| e.to_string())?;
+        println!("Finite synthetic RX archive saved: {path} (not live/crash-durable capture)");
+    }
+    valid_receipt(&receipt)
+}
+fn inspect(path: &str) -> Result<(), String> {
+    let history = open_rx_session_v2_archive(path).map_err(|e| e.to_string())?;
+    println!(
+        "OFFLINE RX-v2 archive — {:?}, {:?}, {} records",
+        history.source,
+        history.recovery,
+        history.records.len()
+    );
+    println!(
+        "Capture receipt: {:?} (historical; no live authority)",
+        history.summary
+    );
+    let mut from = 0;
+    show(&history.records, &mut from);
+    if history.recovery != RxSessionV2ArchiveRecovery::Finalized {
+        return Err("unfinalized/damaged archive: verified prefix only".into());
+    }
+    Ok(())
 }
 fn nonce() -> [u8; 16] {
     // Two independently seeded standard-library hashers supply correlation,
@@ -286,8 +342,10 @@ fn main() {
         return;
     }
     let result = options(&args).and_then(|settings| {
-        if settings.demo {
-            demo()
+        if let Some(path) = settings.inspect {
+            inspect(&path)
+        } else if settings.demo {
+            demo(settings.archive.as_deref())
         } else {
             hardware(settings)
         }
@@ -308,6 +366,8 @@ mod tests {
             vec!["--demo", "--port", "/dev/nope"],
             vec!["--demo", "--demo"],
             vec!["--enable-control"],
+            vec!["--inspect", "x", "--demo"],
+            vec!["--archive", "x"],
         ] {
             assert!(options(&args.into_iter().map(String::from).collect::<Vec<_>>()).is_err());
         }
@@ -315,6 +375,6 @@ mod tests {
     }
     #[test]
     fn actual_c_fixture_demo_runs_the_real_owner() {
-        demo().unwrap();
+        demo(None).unwrap();
     }
 }

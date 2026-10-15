@@ -26,12 +26,14 @@ use cansim_core::{
 };
 
 mod physical_snapshot;
+mod session_v2_archive;
 pub use physical_snapshot::{
     MAX_PHYSICAL_SNAPSHOT_FACTS, MAX_PHYSICAL_STREAM_FACTS, PhysicalRecordingDisposition,
     PhysicalRecordingFinalization, PhysicalRecordingReadError, PhysicalRecordingReader,
     PhysicalRecordingRecovery, PhysicalSnapshotWriterError, PhysicalStreamRecordingReader,
     PhysicalStreamWriter, PhysicalStreamWriterError, save_physical_snapshot,
 };
+pub use session_v2_archive::{read_rx_v2_archive, save_rx_v2_archive};
 
 const HEADER_NAME: &str = "header.v1";
 const CHUNKS_DIRECTORY: &str = "chunks";

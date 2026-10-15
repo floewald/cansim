@@ -5,16 +5,15 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Verified software slice: [SDK-defaults packaging and roadmap](firmware-defaults-and-roadmap.md),
-branch `codex/firmware-defaults-and-roadmap` from synchronized `906f179` (PR #39).
-New regression reproduced ignored baseline inputs; exact filename exceptions
-now ship unchanged defaults for H0/gateway/ECU while keeping generated/operator
-configuration ignored. Shipping/index export + static guards, 25 focused
-recording tests and Markdown/diff checks pass; the roadmap/backlog header is
-aligned. No hardware access, firmware behavior or UI change in this slice.
-Preserve unrelated backlog/bench/inventory edits. Next V2.4 recording tracer;
-functional Hardware/Bench setup is brought forward as a separate bounded UI
-track, not a reason to delete deterministic example fixtures or bypass v2 ownership.
+Verified software slice: [V2.4a finite RX archive](session-v2-rx-recording.md),
+branch `codex/session-v2-rx-recording` from synchronized `2495323` (PR #40).
+Closed typed receipts save/reopen with bootstrap/raw ingress/write uncertainty,
+omissions and explicit damaged-prefix recovery. Actual-C owner composition and
+storage tests pass; focused review passes with no findings, full gate passes
+(500 Rust tests, format/lint/docs). Demo CLI save/inspect is software-only.
+No hardware/UI/firmware action. Preserve unrelated backlog/bench/inventory edits.
+Next: integrate this slice, then live v2 recording/shared background-owner wiring;
+functional Hardware/Bench setup remains a separate UI track needing discussion.
 
 [Same-boot fresh-host HIL PASS](../../hil/fixtures/session-v2-rx-2026-10-15.md#follow-up-same-boot-fresh-host-after-clean-stop),
 receipt branch `codex/session-v2-warm-hil-evidence` from synchronized `224c5d5`

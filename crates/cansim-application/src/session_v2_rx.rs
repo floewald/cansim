@@ -1,9 +1,7 @@
 //! Finite, single-owner receive CLI coordinator. Not the guarded background
 //! worker, a recorder, or an implicit v1→v2 protocol migration.
 use crate::{ConnectionReservation, ConnectionReservationRegistry, ConnectionReservationTarget};
-use cansim_physical::gateway_capture_admission_v2::{
-    CaptureAdmissionKindV2, CaptureAdmissionRecordV2, CaptureAdmissionV2,
-};
+use cansim_physical::gateway_capture_admission_v2::{CaptureAdmissionKindV2, CaptureAdmissionV2};
 use cansim_physical::gateway_evidence_payload_v2::EvidenceBodyV2;
 use cansim_physical::gateway_packet_v2::{
     GatewayPacketV2, GatewayPacketV2Codec, GatewayPacketV2StreamDecoder,
@@ -11,7 +9,10 @@ use cansim_physical::gateway_packet_v2::{
 use cansim_physical::gateway_session_payload_v2::{
     CaptureProposalV2, CaptureStateV2, DiscoveryReportV2, SessionPayloadV2,
 };
-use cansim_physical::{GatewayPacketDecodeError, GatewayRequestId, HostReceiptTimeUs};
+pub use cansim_physical::session_v2_recording::{
+    RxSessionV2Receipt, RxSessionV2Record, RxSessionV2State, RxSessionV2WriteOutcome,
+};
+use cansim_physical::{GatewayRequestId, HostReceiptTimeUs};
 
 /// This port offers only complete capture-control envelopes, never CAN TX.
 /// Zero read means bounded idle, not EOF; adapters must distinguish real close.
@@ -19,15 +20,6 @@ use cansim_physical::{GatewayPacketDecodeError, GatewayRequestId, HostReceiptTim
 pub trait RxSessionV2Port {
     fn write_frame(&mut self, bytes: &[u8]) -> Result<(), String>;
     fn read(&mut self, buffer: &mut [u8]) -> Result<usize, String>;
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RxSessionV2State {
-    Discovering,
-    AwaitingReady,
-    Capturing,
-    Stopping,
-    Stopped,
-    Failed,
 }
 #[derive(Debug, Clone, Copy)]
 pub struct RxSessionV2Limits {
@@ -49,45 +41,6 @@ impl RxSessionV2Limits {
         }
         Ok(Self { records, bytes })
     }
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RxSessionV2WriteOutcome {
-    Pending,
-    LocallyAccepted,
-    Uncertain(String),
-}
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RxSessionV2Record {
-    Write {
-        at: HostReceiptTimeUs,
-        finished_at: Option<HostReceiptTimeUs>,
-        bytes: Vec<u8>,
-        outcome: RxSessionV2WriteOutcome,
-    },
-    Read {
-        at: HostReceiptTimeUs,
-        bytes: Vec<u8>,
-    },
-    Unadmitted {
-        at: HostReceiptTimeUs,
-        packet: GatewayPacketV2,
-    },
-    Framing {
-        at: HostReceiptTimeUs,
-        error: GatewayPacketDecodeError,
-        bootstrap: bool,
-    },
-    Admission(CaptureAdmissionRecordV2),
-}
-#[derive(Debug)]
-pub struct RxSessionV2Receipt {
-    pub state: RxSessionV2State,
-    pub stop_confirmed: bool,
-    pub frames: u64,
-    pub records: Vec<RxSessionV2Record>,
-    pub first_fault: Option<String>,
-    pub omitted_records: usize,
-    pub omitted_bytes: usize,
 }
 pub struct RxSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     port: Option<P>,
