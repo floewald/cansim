@@ -11,6 +11,8 @@ pub mod fake_gateway;
 pub mod gateway_device_payload;
 /// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
 pub mod gateway_packet;
+/// Explicit v2 envelope codec only; no session, serial or transmit authority.
+pub mod gateway_packet_v2;
 pub mod gateway_tx_control;
 /// Source-aware immutable physical-history values, with no live adapter capability.
 pub mod history;

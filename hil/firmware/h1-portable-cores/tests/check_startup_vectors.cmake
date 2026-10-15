@@ -5,10 +5,10 @@ execute_process(COMMAND "${PRODUCER}"
     ERROR_VARIABLE detail
     RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
-    message(FATAL_ERROR "Gateway startup producer failed: ${detail}")
+    message(FATAL_ERROR "Gateway fixture producer failed: ${detail}")
 endif()
 file(READ "${FIXTURE}" expected)
 if(NOT "${actual}" STREQUAL "${expected}")
     message(FATAL_ERROR
-        "Gateway startup fixture differs from current producer. Regenerate and review it, then run the Rust composition contracts. Do not blindly update expected outcomes.")
+        "Gateway fixture differs from current producer. Regenerate and review it, then run the corresponding Rust contracts. Do not blindly update expected outcomes.")
 endif()

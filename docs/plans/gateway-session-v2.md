@@ -28,6 +28,8 @@ It does not fix the deployed v1 runtime or authorize physical access.
 - [ ] V2.1: Freeze exact v2 envelope/type/payload layout and implement pure
   Rust/C wire codecs with shared golden vectors. Both modes reject mixed versions;
   production v1 remains default/unchanged. No USB/CAN I/O.
+  - [x] Envelope-only checkpoint: [V2.1a codecs](gateway-v2-envelope-codecs.md).
+    Typed lifecycle payloads remain open; envelope support is not a live session.
 - [ ] V2.2: Implement the portable gateway lifecycle/fences and bounded replay
   receipts through its actual queue/writer/controller seams. Test source output
   against the real Rust consumer; do not introduce a separate mock runtime.

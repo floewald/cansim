@@ -178,7 +178,7 @@ impl fmt::Display for GatewayPacketValidationError {
             }
             Self::PayloadTooLarge { actual, max } => write!(
                 formatter,
-                "gateway packet payload is {actual} bytes but the v1 maximum is {max}"
+                "gateway packet payload is {actual} bytes but the maximum is {max}"
             ),
         }
     }
@@ -225,7 +225,7 @@ impl fmt::Display for GatewayPacketDecodeError {
             ),
             Self::EncodedPacketTooLarge { max } => write!(
                 formatter,
-                "encoded gateway packet exceeded the {max}-byte v1 maximum"
+                "encoded gateway packet exceeded the {max}-byte maximum"
             ),
             Self::PacketTooShort { actual, min } => write!(
                 formatter,
@@ -375,12 +375,44 @@ impl GatewayPacketCodec {
 /// packet it discards only until the next delimiter, then resumes scanning.
 #[derive(Debug, Default)]
 pub struct GatewayPacketStreamDecoder {
+    framing: GatewayFrameScanner,
+}
+
+impl GatewayPacketStreamDecoder {
+    /// Creates an empty legacy-v1 stream decoder. It never accepts v2.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            framing: GatewayFrameScanner::new(),
+        }
+    }
+
+    /// Drops partial bytes at an explicitly owned transport boundary.
+    pub fn reset(&mut self) {
+        self.framing.reset();
+    }
+
+    /// Returns ordered legacy envelopes or errors; no version fallback.
+    #[must_use]
+    pub fn push(&mut self, input: &[u8]) -> Vec<Result<GatewayPacket, GatewayPacketDecodeError>> {
+        self.framing
+            .push(input)
+            .into_iter()
+            .map(|item| item.and_then(|encoded| GatewayPacketCodec::decode_encoded(&encoded)))
+            .collect()
+    }
+}
+
+// Sharing byte collection does not share version admission: each public
+// decoder applies its own strict validator after the same bounded framing.
+#[derive(Debug, Default)]
+pub(crate) struct GatewayFrameScanner {
     encoded: Vec<u8>,
     discarding_until_delimiter: bool,
 }
 
-impl GatewayPacketStreamDecoder {
-    /// Creates an empty serial stream decoder.
+impl GatewayFrameScanner {
+    /// Creates an empty bounded encoded-frame collector.
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -397,10 +429,10 @@ impl GatewayPacketStreamDecoder {
         self.discarding_until_delimiter = false;
     }
 
-    /// Consumes one arbitrary serial chunk and yields completed packets/errors.
-    /// Empty delimiters are ignored so reconnect noise cannot create a packet.
+    /// Collects completed encoded frames or size errors in input order.
+    /// Empty delimiters are ignored; version/integrity admission happens later.
     #[must_use]
-    pub fn push(&mut self, input: &[u8]) -> Vec<Result<GatewayPacket, GatewayPacketDecodeError>> {
+    pub fn push(&mut self, input: &[u8]) -> Vec<Result<Vec<u8>, GatewayPacketDecodeError>> {
         let mut completed = Vec::new();
         for &byte in input {
             if self.discarding_until_delimiter {
@@ -412,9 +444,7 @@ impl GatewayPacketStreamDecoder {
 
             if byte == 0 {
                 if !self.encoded.is_empty() {
-                    completed.push(GatewayPacketCodec::decode_encoded(&std::mem::take(
-                        &mut self.encoded,
-                    )));
+                    completed.push(Ok(std::mem::take(&mut self.encoded)));
                 }
                 continue;
             }
@@ -453,7 +483,7 @@ fn validate_header(
     Ok(())
 }
 
-fn cobs_encode(input: &[u8]) -> Vec<u8> {
+pub(crate) fn cobs_encode(input: &[u8]) -> Vec<u8> {
     let mut output = Vec::with_capacity(input.len() + (input.len() / 254) + 1);
     let mut code_index = 0;
     let mut code = 1_u8;
@@ -480,7 +510,7 @@ fn cobs_encode(input: &[u8]) -> Vec<u8> {
     output
 }
 
-fn cobs_decode(input: &[u8]) -> Result<Vec<u8>, GatewayPacketDecodeError> {
+pub(crate) fn cobs_decode(input: &[u8]) -> Result<Vec<u8>, GatewayPacketDecodeError> {
     if input.is_empty() {
         return Err(GatewayPacketDecodeError::CobsMalformed);
     }
@@ -505,7 +535,7 @@ fn cobs_decode(input: &[u8]) -> Result<Vec<u8>, GatewayPacketDecodeError> {
     Ok(output)
 }
 
-fn crc32c(input: &[u8]) -> u32 {
+pub(crate) fn crc32c(input: &[u8]) -> u32 {
     let mut crc = !0_u32;
     for &byte in input {
         crc ^= u32::from(byte);

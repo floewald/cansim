@@ -5,21 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active checkpoint: [explicit gateway-session contract](gateway-session-v2.md),
-branch `codex/gateway-session-v2-contract` from synchronized main `76620d4`.
-PR #29 integrated the original-prefix regressions; PR #28 the actual-C
-reproducer. Seven startup composition tests already exist; do not rebuild them.
-The new ADR/target contract separates discovery, Start/Ready, Stop, boot/capture
-identity, old evidence and TX authority; it records retries and a staged code/HIL
-plan. Lessons learned extend the existing behavioural-dependency rule, not a
-new harness tier. Seven existing regressions, Markdown gate (167 files) and diff
-checks PASS; bounded lifecycle review's two P2 ambiguities corrected and closed.
-Docs-only: no full unchanged-code suite repeated. Check Git/PR integration
-before resuming this branch.
-Next code slice is V2.1 pure Rust/C codecs with explicit version rejection and
-shared vectors. No production fix, firmware change or hardware action yet.
-Historical malformed-byte cause remains unknown. Preserve unrelated
-backlog/bench-plan/inventory edits; no reply reordering or latch suppression.
+Active checkpoint: [V2.1a envelope codecs](gateway-v2-envelope-codecs.md),
+branch `codex/gateway-v2-envelope-codecs` from synchronized main `d6b606a`.
+PR #30 integrated the lifecycle contract; PRs #28/#29 the startup regressions.
+Standalone Rust/C 2.0 envelopes reserve operation types, retain opaque payloads,
+share COBS/CRC primitives and reject mixed versions. Twelve synthetic C vectors
+are checked by both implementations. Focused Rust/C and legacy startup checks
+PASS; bounded review, Release checks and final core gate (169 Markdown files)
+PASS. Check Git/PR integration before resuming this branch. Harness clarifies test
+scopes, requirements-in-contracts and existing explanatory comments, not four
+new mandatory suites or a duplicate requirements document.
+Next: V2.1 typed lifecycle payload codecs; then portable runtime composition,
+host/storage/platform migration and separately authorized HIL. No operational
+v2 connection, startup repair, firmware build/flash or hardware action yet.
+Preserve unrelated backlog/bench-plan/inventory edits. Historical malformed-byte
+cause remains unknown; never weaken the seven legacy startup regressions.
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four

@@ -5,6 +5,8 @@ not implemented. Current v1 parsers, authority guards and captures remain
 unchanged. This document settles lifecycle semantics; the first codec slice
 must freeze byte offsets/type tags and shared golden vectors before runtime
 integration. Do not describe semantic fields below as an existing wire codec.
+The standalone [v2 envelope codec](gateway-packet-v2.md) now fixes header/type
+bytes only; lifecycle payload grammar and all state transitions remain pending.
 
 ## Versions, identities and bounded state
 
