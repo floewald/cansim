@@ -30,7 +30,8 @@ It does not fix the deployed v1 runtime or authorize physical access.
   production v1 remains default/unchanged. No USB/CAN I/O.
   - [x] Envelope-only checkpoint: [V2.1a codecs](gateway-v2-envelope-codecs.md).
   - [x] [V2.1b session-control payloads](gateway-v2-session-payloads.md).
-    Session-tagged evidence/TX bodies remain open; codecs are not a live session.
+  - [x] [V2.1c receive-evidence payloads](gateway-v2-evidence-payloads.md).
+    TX request/result bodies remain open; codecs are not a live session.
 - [ ] V2.2: Implement the portable gateway lifecycle/fences and bounded replay
   receipts through its actual queue/writer/controller seams. Test source output
   against the real Rust consumer; do not introduce a separate mock runtime.

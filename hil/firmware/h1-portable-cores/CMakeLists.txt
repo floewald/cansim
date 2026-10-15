@@ -40,7 +40,7 @@ add_test(NAME h1_gateway_startup_vectors_consistency
 )
 
 # Opt-in host codec target, not added to the current ESP-IDF wrapper/runtime.
-add_library(h1_gateway_v2_codec STATIC src/gateway_packet_v2.c src/gateway_session_payload_v2.c)
+add_library(h1_gateway_v2_codec STATIC src/gateway_packet_v2.c src/gateway_session_payload_v2.c src/gateway_evidence_payload_v2.c)
 target_link_libraries(h1_gateway_v2_codec PUBLIC h1_gateway_core)
 target_compile_options(h1_gateway_v2_codec PRIVATE -Wall -Wextra -Werror -pedantic)
 add_executable(h1_gateway_v2_codec_tests tests/gateway_v2_codec_tests.c)
@@ -61,6 +61,17 @@ add_test(NAME h1_gateway_v2_payload_vectors_consistency
     COMMAND ${CMAKE_COMMAND}
         -DPRODUCER=$<TARGET_FILE:h1_gateway_v2_payload_tests>
         -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-session-payload-v2.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
+add_executable(h1_gateway_v2_evidence_tests tests/gateway_v2_evidence_tests.c)
+target_link_libraries(h1_gateway_v2_evidence_tests PRIVATE h1_gateway_v2_codec)
+target_compile_options(h1_gateway_v2_evidence_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v2_evidence_tests COMMAND h1_gateway_v2_evidence_tests)
+add_test(NAME h1_gateway_v2_evidence_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v2_evidence_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-evidence-payload-v2.hex
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )
 

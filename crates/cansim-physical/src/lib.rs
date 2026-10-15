@@ -9,6 +9,8 @@ pub mod events;
 pub mod fake_gateway;
 /// Strict H1.4a receive-side device payloads; no serial or transmit capability.
 pub mod gateway_device_payload;
+/// Pure v2 session-tagged receive grammar; no current-session admission.
+pub mod gateway_evidence_payload_v2;
 /// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
 pub mod gateway_packet;
 /// Explicit v2 envelope codec only; no session, serial or transmit authority.
