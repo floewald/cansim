@@ -5,19 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active checkpoint: [recording-derived startup regressions](gateway-host-startup-composition.md#recording-derived-regression-checkpoint),
-branch `codex/recorded-startup-regressions` from synchronized main `b2a4cce`.
-PR #28 integrated the actual-C reproducer and fault-latch regression; do not
-rebuild it. Added an operator-approved [194-byte original selection](../../hil/fixtures/warm-attach-2026-10-15-prefix.md)
-and two real-parser tests: successful original host-read boundaries/rechunking,
-and a separately labelled derived pre-request ordering fault. Seven focused
-composition tests, final core gate (164 Markdown files) and bounded independent
-provenance review PASS. Verify Git/PR integration before resuming this branch.
-No production repair, firmware change or new hardware action. The user accepted
-new versioned Start/Ready/Stop with explicit legacy mode and no silent fallback.
-Next: specify retries, old/in-flight bytes and outstanding authority together
-before runtime implementation; never reorder replies or suppress the latch.
-Unrelated backlog/bench-plan/inventory edits preserved.
+Active checkpoint: [explicit gateway-session contract](gateway-session-v2.md),
+branch `codex/gateway-session-v2-contract` from synchronized main `76620d4`.
+PR #29 integrated the original-prefix regressions; PR #28 the actual-C
+reproducer. Seven startup composition tests already exist; do not rebuild them.
+The new ADR/target contract separates discovery, Start/Ready, Stop, boot/capture
+identity, old evidence and TX authority; it records retries and a staged code/HIL
+plan. Lessons learned extend the existing behavioural-dependency rule, not a
+new harness tier. Seven existing regressions, Markdown gate (167 files) and diff
+checks PASS; bounded lifecycle review's two P2 ambiguities corrected and closed.
+Docs-only: no full unchanged-code suite repeated. Check Git/PR integration
+before resuming this branch.
+Next code slice is V2.1 pure Rust/C codecs with explicit version rejection and
+shared vectors. No production fix, firmware change or hardware action yet.
+Historical malformed-byte cause remains unknown. Preserve unrelated
+backlog/bench-plan/inventory edits; no reply reordering or latch suppression.
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four
