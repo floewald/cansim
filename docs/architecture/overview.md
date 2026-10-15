@@ -233,6 +233,19 @@ host-only receipts rather than invented device metadata. This is neither a
 serial/SDK binding nor canonical-fact/persistence integration. V1 is unchanged;
 the device startup repair and guarded TX fences remain pending deployment work.
 
+An opt-in [guarded v2 wrapper](../plans/gateway-v2-tx-fences.md) now owns that
+same outbox and the existing H2 one-use/expiry policy. Full session/configuration
+scope and final enqueue checks admit only the fixed motor target. Session fences
+cancel pre-controller intent before Ready/Stopped; accepted controller work
+instead blocks replacement and holds Stop pending until explicit known terminal
+evidence. Unknown never retires it. Capacity/write failure retains that work and
+faults closed, without an invented abort or retry. Explicitly selected Rust
+guarded-evidence admission retains typed TX results on the RX horizon, checks
+accepted/terminal correlation and Stop disposition, and latches Unknown. It
+does not grant application authority. Default admission stays RX-only. Actual
+C-output composition is software evidence, not an ESP/controller binding,
+serial owner, durable audit, physical effect or deployed startup repair.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents

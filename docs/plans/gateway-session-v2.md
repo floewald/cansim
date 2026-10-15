@@ -33,12 +33,14 @@ It does not fix the deployed v1 runtime or authorize physical access.
   - [x] [V2.1c receive-evidence payloads](gateway-v2-evidence-payloads.md).
   - [x] [V2.1d scoped guarded TX payloads](gateway-v2-tx-payloads.md).
     Pure grammar complete; codecs are not a live session or runtime repair.
-- [ ] V2.2: Implement the portable gateway lifecycle/fences and bounded replay
+- [x] V2.2: Implement the portable gateway lifecycle/fences and bounded replay
   receipts through its actual queue/writer/controller seams. Test source output
   against the real Rust consumer; do not introduce a separate mock runtime.
   - [x] [V2.2a RX-only runtime/admission tracer](gateway-v2-rx-runtime.md).
-    Guarded TX cancellation/admitted-controller disposition fences remain open;
-    receive-only success cannot verify them.
+    Receive-only success does not verify guarded controller behavior.
+  - [x] [V2.2b guarded runtime/controller fences](gateway-v2-tx-fences.md).
+    Actual C writer/enqueue seam and Rust guarded-evidence composition only;
+    no deployed controller binding, host owner or application TX authority.
 - [ ] V2.3: Integrate explicit host mode, passive discovery, Start/Ready admission,
   bounded retries, bootstrap retention and Stop in the single background owner.
   Preserve application reservation, fault latch and final enqueue policy.
@@ -84,7 +86,8 @@ It does not fix the deployed v1 runtime or authorize physical access.
 ## Return point
 
 V2.1 pure grammar is complete with the scoped TX checkpoint above. Next is
-V2.2 guarded TX fences after the RX-only runtime tracer, not
+V2.3 single host ownership/bootstrap/retries after the portable RX and guarded
+runtime tracers, not
 another unchanged HIL attempt. Reused COBS/CRC primitives do not broaden legacy
 acceptance. Keep the original seven startup tests as historical/legacy
 contracts; add new-mode cases rather than changing their expected faults to

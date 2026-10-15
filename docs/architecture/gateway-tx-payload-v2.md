@@ -35,8 +35,9 @@ Results begin with the same 57-byte metadata record as
 [receive evidence R1](gateway-evidence-payload-v2.md#r1--identity-and-exact-layout):
 identity, configuration, per-boot sequence, software observation time µs and
 provenance exactly zero. This describes the **evidence lane**, not necessarily
-the rejected request. All result kinds consume that one sequence in the future
-runtime. The codec only preserves its value, including MAX; no counters advance.
+the rejected request. All result kinds consume that one sequence in the opt-in
+[guarded runtime tracer](../plans/gateway-v2-tx-fences.md). The codec only
+preserves its value, including MAX; no counters advance in this grammar layer.
 
 | Result tag | Remaining fields / total payload bytes |
 | --- | --- |
@@ -53,6 +54,11 @@ is not a known terminal: Unknown is its own result and retains uncertainty.
 Accepted means controller admission, not host dispatch or ECU effect. Disarmed
 identifies grant invalidation, not capture Stop or actuator-stop proof. Unknown
 cannot release old controller work, permit replacement/Arm or become success.
+The guarded tracer allocates checked, increasing per-boot TX IDs; its explicit
+host mode rejects a reused/decreasing Accepted ID before horizon advancement.
+This prevents a delayed old terminal satisfying newer work. The wire codec
+itself validates positive IDs only; application pending-command/grant/audit
+correlation remains a separate host-owner responsibility.
 
 ## T3 — refusal without identity laundering
 

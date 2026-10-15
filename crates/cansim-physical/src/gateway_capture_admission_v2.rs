@@ -1,14 +1,15 @@
-//! Pure RX-only admission tracer for the actual portable v2 runtime.
+//! Pure v2 evidence admission; RX-only unless guarded evidence is selected.
 //! See docs/plans/gateway-v2-rx-runtime.md. No serial, retry, canonical physical
 //! mapping, storage or TX authority; caller must retain every returned record.
 use crate::gateway_evidence_payload_v2::{
-    EvidenceBodyV2, EvidenceControllerV2, EvidenceHealthV2, EvidencePayloadV2,
+    EvidenceBodyV2, EvidenceControllerV2, EvidenceHealthV2, EvidenceMetadataV2, EvidencePayloadV2,
 };
 use crate::gateway_packet_v2::{GatewayPacketV2, GatewayPacketV2Type as Kind};
 use crate::gateway_session_payload_v2::{
     CaptureIdentityV2, CaptureProposalV2, CaptureStateV2, ReadyV2, RefusalContextV2,
-    SessionPayloadV2, TxDispositionV2,
+    SessionPayloadV2, SessionTerminalV2, TxDispositionV2,
 };
+use crate::gateway_tx_payload_v2::{TxResultBodyV2, TxResultPayloadV2};
 use crate::{GatewayPacketDecodeError, GatewayRequestId, HostReceiptTimeUs};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +36,8 @@ pub enum CaptureAdmissionFaultV2 {
     SourceFault,
     ProfileChanged,
     StopBoundary,
+    TxBoundary,
+    ControllerUnknown,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CaptureAdmissionKindV2 {
@@ -48,6 +51,10 @@ pub enum CaptureAdmissionKindV2 {
     Control(SessionPayloadV2),
     Evidence {
         value: EvidencePayloadV2,
+        concern: Option<CaptureAdmissionFaultV2>,
+    },
+    TxEvidence {
+        value: TxResultPayloadV2,
         concern: Option<CaptureAdmissionFaultV2>,
     },
     Stopped {
@@ -89,6 +96,10 @@ pub struct CaptureAdmissionV2 {
     first_fault: Option<CaptureAdmissionFaultV2>,
     stop_request: Option<GatewayRequestId>,
     stopped: Option<SessionPayloadV2>,
+    guarded: bool,
+    controller: Option<(GatewayRequestId, u64)>,
+    terminal: Option<(u64, SessionTerminalV2)>,
+    last_tx_id: u64,
 }
 impl CaptureAdmissionV2 {
     pub fn new(
@@ -112,7 +123,22 @@ impl CaptureAdmissionV2 {
             first_fault: None,
             stop_request: None,
             stopped: None,
+            guarded: false,
+            controller: None,
+            terminal: None,
+            last_tx_id: 0,
         })
+    }
+    /// Select TX *evidence*, not transmit permission. The future application
+    /// owner must additionally correlate outbound intent/grants and audit it.
+    pub fn new_guarded(
+        request_id: GatewayRequestId,
+        proposal: CaptureProposalV2,
+        expected_bitrate: u32,
+    ) -> Result<Self, CaptureAdmissionErrorV2> {
+        let mut value = Self::new(request_id, proposal, expected_bitrate)?;
+        value.guarded = true;
+        Ok(value)
     }
     #[must_use]
     pub fn state(&self) -> CaptureAdmissionStateV2 {
@@ -221,7 +247,7 @@ impl CaptureAdmissionV2 {
         if self.stop_request != Some(packet.request_id())
             || identity != Self::identity(ready)
             || next_sequence != self.next
-            || disposition != TxDispositionV2::None
+            || !self.valid_disposition(disposition)
             || device_time_us < self.last_device_time
             || self.stopped.is_some_and(|old| old != payload)
         {
@@ -232,6 +258,89 @@ impl CaptureAdmissionV2 {
             next_sequence,
             clean: self.first_fault.is_none(),
         }
+    }
+    fn valid_disposition(&self, disposition: TxDispositionV2) -> bool {
+        if !self.guarded {
+            return disposition == TxDispositionV2::None;
+        }
+        self.controller.is_none()
+            && match disposition {
+                TxDispositionV2::None => self.terminal.is_none(),
+                TxDispositionV2::Terminal { tx_id, outcome } => {
+                    self.terminal == Some((tx_id, outcome))
+                }
+                TxDispositionV2::Unknown { .. } => false,
+            }
+    }
+    fn admit_metadata(
+        &mut self,
+        m: EvidenceMetadataV2,
+        ready: ReadyV2,
+    ) -> Result<(), CaptureAdmissionFaultV2> {
+        if m.identity != Self::identity(ready) || m.configuration != ready.configuration {
+            return Err(CaptureAdmissionFaultV2::ForeignScope);
+        }
+        if m.stream_sequence > self.next {
+            return Err(CaptureAdmissionFaultV2::SequenceGap {
+                expected: self.next,
+                observed: m.stream_sequence,
+            });
+        }
+        if m.stream_sequence < self.next {
+            return Err(CaptureAdmissionFaultV2::SequenceOrder {
+                expected: self.next,
+                observed: m.stream_sequence,
+            });
+        }
+        let next = self
+            .next
+            .checked_add(1)
+            .ok_or(CaptureAdmissionFaultV2::CounterExhausted)?;
+        if m.device_time_us < self.last_device_time {
+            return Err(CaptureAdmissionFaultV2::DeviceClock);
+        }
+        self.next = next;
+        self.last_device_time = m.device_time_us;
+        Ok(())
+    }
+    fn tx_evidence(&mut self, packet: &GatewayPacketV2, ready: ReadyV2) -> CaptureAdmissionKindV2 {
+        let Ok(value) = TxResultPayloadV2::decode(packet) else {
+            return self.fault(CaptureAdmissionFaultV2::InvalidPayload);
+        };
+        match value.body {
+            TxResultBodyV2::Accepted { tx_id }
+                if self.controller.is_some() || tx_id <= self.last_tx_id =>
+            {
+                return self.fault(CaptureAdmissionFaultV2::TxBoundary);
+            }
+            TxResultBodyV2::Terminal { tx_id, .. } | TxResultBodyV2::Unknown { tx_id }
+                if self.controller != Some((packet.request_id(), tx_id)) =>
+            {
+                return self.fault(CaptureAdmissionFaultV2::TxBoundary);
+            }
+            _ => (),
+        }
+        if let Err(fault) = self.admit_metadata(value.metadata, ready) {
+            return self.fault(fault);
+        }
+        let concern = match value.body {
+            TxResultBodyV2::Accepted { tx_id } => {
+                self.controller = Some((packet.request_id(), tx_id));
+                self.last_tx_id = tx_id;
+                None
+            }
+            TxResultBodyV2::Terminal { tx_id, outcome } => {
+                self.controller = None;
+                self.terminal = Some((tx_id, outcome));
+                None
+            }
+            TxResultBodyV2::Unknown { .. } => Some(CaptureAdmissionFaultV2::ControllerUnknown),
+            _ => None,
+        };
+        if let Some(fault) = concern {
+            self.first_fault = Some(fault);
+        }
+        CaptureAdmissionKindV2::TxEvidence { value, concern }
     }
     fn classify(&mut self, packet: &GatewayPacketV2) -> CaptureAdmissionKindV2 {
         // Stop can confirm a boundary even on a faulted attempt, never a clean
@@ -305,6 +414,8 @@ impl CaptureAdmissionV2 {
             }
             let valid = if packet.packet_type() == Kind::Evidence {
                 EvidencePayloadV2::decode(packet).is_ok()
+            } else if self.guarded && packet.packet_type() == Kind::TxResult {
+                TxResultPayloadV2::decode(packet).is_ok()
             } else {
                 SessionPayloadV2::decode(packet).is_ok()
             };
@@ -318,6 +429,23 @@ impl CaptureAdmissionV2 {
         };
         if self.stopped.is_some() {
             return self.fault(CaptureAdmissionFaultV2::UnexpectedPacket);
+        }
+        if self.guarded && packet.packet_type() == Kind::TxResult {
+            return self.tx_evidence(packet, ready);
+        }
+        if self.guarded
+            && packet.packet_type() == Kind::Refused
+            && let Ok(
+                p @ SessionPayloadV2::Refused {
+                    context: RefusalContextV2::Proposal(proposal),
+                    ..
+                },
+            ) = SessionPayloadV2::decode(packet)
+            && proposal != self.proposal
+        {
+            // A Busy reply for another proposed Start cannot replace this
+            // capture or satisfy its pending Stop. It consumes no position.
+            return CaptureAdmissionKindV2::Control(p);
         }
         if packet.packet_type() == Kind::DiscoveryReport {
             return match SessionPayloadV2::decode(packet) {
@@ -347,30 +475,9 @@ impl CaptureAdmissionV2 {
         let Ok(value) = EvidencePayloadV2::decode(packet) else {
             return self.fault(CaptureAdmissionFaultV2::InvalidPayload);
         };
-        let m = value.metadata;
-        if m.identity != Self::identity(ready) || m.configuration != ready.configuration {
-            return self.fault(CaptureAdmissionFaultV2::ForeignScope);
+        if let Err(fault) = self.admit_metadata(value.metadata, ready) {
+            return self.fault(fault);
         }
-        if m.stream_sequence > self.next {
-            return self.fault(CaptureAdmissionFaultV2::SequenceGap {
-                expected: self.next,
-                observed: m.stream_sequence,
-            });
-        }
-        if m.stream_sequence < self.next {
-            return self.fault(CaptureAdmissionFaultV2::SequenceOrder {
-                expected: self.next,
-                observed: m.stream_sequence,
-            });
-        }
-        let Some(next) = self.next.checked_add(1) else {
-            return self.fault(CaptureAdmissionFaultV2::CounterExhausted);
-        };
-        if m.device_time_us < self.last_device_time {
-            return self.fault(CaptureAdmissionFaultV2::DeviceClock);
-        }
-        self.next = next;
-        self.last_device_time = m.device_time_us;
         let concern = match value.body {
             EvidenceBodyV2::Loss { .. } => Some(CaptureAdmissionFaultV2::SourceLoss),
             EvidenceBodyV2::Health(EvidenceHealthV2::Faulted)

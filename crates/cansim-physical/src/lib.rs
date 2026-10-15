@@ -7,7 +7,7 @@ pub mod bench_lease;
 pub mod events;
 /// Deterministic in-memory gateway stream for physical-adapter contract tests.
 pub mod fake_gateway;
-/// Pure RX-only v2 Ready/evidence admission; no transport, storage or TX.
+/// Pure v2 evidence admission; explicit guarded-evidence mode grants no TX authority.
 pub mod gateway_capture_admission_v2;
 /// Strict H1.4a receive-side device payloads; no serial or transmit capability.
 pub mod gateway_device_payload;

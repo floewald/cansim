@@ -1,4 +1,5 @@
 #include "h1/gateway_rx_runtime_v2.h"
+#include "gateway_runtime_v2_internal.h"
 #include <string.h>
 
 static void fail(h1_v2_rx_runtime_t *r, h1_v2_rx_failure_t failure) {
@@ -55,6 +56,43 @@ static h1_v2_rx_receive_result_t refuse(h1_v2_rx_runtime_t *r,
     m.body.refused.value.identity = request->body.identity;
   }
   return prepare(r, m, 0U);
+}
+void h1_v2_runtime_fail(h1_v2_rx_runtime_t *r, h1_v2_rx_failure_t reason) {
+  fail(r, reason);
+}
+h1_v2_rx_receive_result_t h1_v2_runtime_prepare(h1_v2_rx_runtime_t *r,
+                                                h1_v2_session_message_t m,
+                                                uint8_t effect) {
+  if (r->reply_pending || r->writing || r->state == H1_V2_FAILED)
+    return H1_V2_RX_BUSY;
+  return prepare(r, m, effect);
+}
+h1_v2_rx_receive_result_t h1_v2_runtime_refuse(h1_v2_rx_runtime_t *r,
+                                               const h1_v2_session_message_t *m,
+                                               h1_v2_refusal_reason_t reason) {
+  if (r->reply_pending || r->writing || r->state == H1_V2_FAILED)
+    return H1_V2_RX_BUSY;
+  return refuse(r, m, reason);
+}
+bool h1_v2_runtime_append(h1_v2_rx_runtime_t *r,
+                          const h1_gateway_packet_v2_t *p, uint64_t now) {
+  size_t tail;
+  if (r->writing || (r->state != H1_V2_CAPTURING && r->state != H1_V2_STOPPING))
+    return false;
+  if (!advance_clock(r, now)) return false;
+  if (r->count == H1_V2_RX_QUEUE_CAPACITY) {
+    fail(r, H1_V2_RX_FAILURE_CAPACITY);
+    return false;
+  }
+  if (r->next_sequence == UINT64_MAX) {
+    fail(r, H1_V2_RX_FAILURE_SEQUENCE);
+    return false;
+  }
+  tail = (r->head + r->count) % H1_V2_RX_QUEUE_CAPACITY;
+  r->queue[tail] = *p;
+  ++r->count;
+  ++r->next_sequence;
+  return true;
 }
 bool h1_v2_rx_runtime_init(h1_v2_rx_runtime_t *r, uint64_t boot,
                            uint64_t configuration, uint32_t bitrate) {
@@ -205,7 +243,6 @@ bool h1_v2_rx_runtime_observe(h1_v2_rx_runtime_t *r,
                               const h1_can_frame_t *frame, uint64_t now) {
   h1_v2_evidence_t value = {0};
   h1_gateway_packet_v2_t p;
-  size_t tail;
   if (r == NULL || frame == NULL || r->writing || r->state != H1_V2_CAPTURING) {
     return false;
   }
@@ -219,24 +256,10 @@ bool h1_v2_rx_runtime_observe(h1_v2_rx_runtime_t *r,
   if (h1_gateway_v2_evidence_encode(&value, &p) != H1_V2_PAYLOAD_OK) {
     return false;
   }
-  if (!advance_clock(r, now)) {
+  if (!h1_v2_runtime_append(r, &p, now)) {
     r->omitted_observations = 1U;
     return false;
   }
-  if (r->count == H1_V2_RX_QUEUE_CAPACITY) {
-    r->omitted_observations = 1U;
-    fail(r, H1_V2_RX_FAILURE_CAPACITY);
-    return false;
-  }
-  if (r->next_sequence == UINT64_MAX) {
-    r->omitted_observations = 1U;
-    fail(r, H1_V2_RX_FAILURE_SEQUENCE);
-    return false;
-  }
-  tail = (r->head + r->count) % H1_V2_RX_QUEUE_CAPACITY;
-  r->queue[tail] = p;
-  ++r->count;
-  ++r->next_sequence;
   return true;
 }
 h1_v2_rx_write_result_t
