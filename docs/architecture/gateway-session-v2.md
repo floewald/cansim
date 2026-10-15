@@ -13,8 +13,10 @@ The [guarded TX codec](gateway-tx-payload-v2.md) now preserves scoped requests
 and truthful results. The first [RX-only runtime/admission tracer](../plans/gateway-v2-rx-runtime.md)
 now implements discovery and ordered Start/Stop through a real bounded C writer
 and pure Rust admission. It cannot admit TX and is not a deployed firmware or
-host owner. Guarded runtime fences, owner/bootstrap retention, storage and
-platform migration remain pending; the target below describes the full design.
+host owner. The [guarded runtime tracer](../plans/gateway-v2-tx-fences.md) adds
+software-only pending-intent cancellation and retained controller-work fences
+through that same writer. Owner/bootstrap retention, storage and platform
+migration remain pending; the target below describes the full design.
 
 ## Versions, identities and bounded state
 

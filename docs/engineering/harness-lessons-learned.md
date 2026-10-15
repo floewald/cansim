@@ -472,3 +472,16 @@ changed fields/identity, closed captures and first-fault latches stay protected.
 When testing idempotency, include an earlier reply arriving during the next
 pending phase, not only duplicates inside their original phase. This is a
 software composition guarantee, not serial scheduling or deployed HIL proof.
+
+## 2026-10: Preflight must include separately owned pending work
+
+Guarded-v2 review found two P2 gaps between the reused H2 policy and its owner.
+Expiry invalidated the policy but left the owner's pending request available
+for silent overwrite after re-arm. Fresh Start preflight also omitted the
+sequence/capacity consumed by canceling that request, so an Exhausted refusal
+could follow already-mutated intent/authority. Red-first C regressions now
+require a correlated Expired outcome for the original request and reserve
+cancellation plus the new Ready floor before mutation. Full-queue refusal is
+the capacity near miss. Review wrappers' separately owned pending state and
+all preparation costs, not only their delegated policy's return code. These
+are software guarantees, not deployed controller or hardware acceptance.

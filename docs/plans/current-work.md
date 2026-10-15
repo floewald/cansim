@@ -5,24 +5,23 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active checkpoint: [V2.2a RX runtime/admission](gateway-v2-rx-runtime.md), branch
-`codex/gateway-v2-rx-runtime` from synchronized main `a18e90e` (PR #34).
-PRs #31–#34 integrated pure v2 grammar; this slice adds the actual portable C
-RX-only outbox/writer and Rust Ready/evidence admission. Nine Rust regressions
-consume 24 actual C-produced synthetic packets. Cold/warm fences, immutable
-retries, Stop boundaries, sequence gaps, framing errors and failure latches are
-covered without devices. Bounded review PASS after one red-first P2 repair:
-an earlier Start retry's exact Ready can cross pending Stop without resetting
-the horizon or Stop; changed/closed/faulted cases remain protected.
-Focused Rust, 12 selected C, 10 Release checks and final `cargo xtask check`
-PASS (176 Markdown files). Exact commands/non-claims are in the plan.
-Inspect Git/PR state before resuming; do not recreate this implementation.
-V2.2 remains open: next guarded TX/controller fences, then V2.3 single host
-owner/retries/bootstrap retention and storage/platform migration, followed by
-separately authorized HIL. This is not deployed startup repair or a UI change.
-No serial opening, SDK/flash, CAN action or authority mutation occurred. Preserve
-unrelated backlog/bench/inventory edits; historical malformed-byte cause stays
-unknown and legacy behavior intact.
+Active slice: [V2.2b guarded runtime/controller fences](gateway-v2-tx-fences.md),
+branch `codex/gateway-v2-tx-fences` from synchronized `4881c7e`. Same C outbox and
+existing H2 final-enqueue policy; six new Rust tests / 41 actual C-produced
+synthetic packets. Pending intent is canceled before a session fence; accepted
+controller work blocks replacement and holds Stop pending until known terminal.
+Unknown cannot retire it or clear the host fault. Standalone RX mode unchanged.
+Bounded review PASS after two red-first P2 repairs: explicit old-intent expiry
+outcome, and cancellation capacity/sequence preflight before Start mutation.
+Focused Rust, 14 selected C, 12 Release and final `cargo xtask check` PASS
+(177 Markdown files). Exact evidence/non-claims are in the plan.
+Inspect Git/PR and the plan before resuming; do not recreate this implementation.
+Next V2.3 single host owner/retries/bootstrap retention, then storage/platform
+migration and separately authorized HIL. No serial opening, SDK/flash, physical
+CAN action or deployed startup repair. Preserve unrelated backlog/bench/inventory
+edits; historical malformed-byte cause stays unknown and legacy behavior intact.
+Earlier pure grammar is integrated through PR #34, and the
+[RX runtime/admission tracer](gateway-v2-rx-runtime.md) through PR #35 (`4881c7e`).
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four
