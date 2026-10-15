@@ -207,6 +207,11 @@ Standalone [Rust/C v2 envelope codecs](gateway-packet-v2.md) now share synthetic
 golden vectors, strict version rejection and bounded stream framing. Payloads
 remain opaque; they establish no session readiness or physical facts and are
 not wired to legacy serial/firmware runtime entrypoints.
+The separate [session-control payload codec](gateway-session-payload-v2.md)
+now validates discovery, Start/Ready, Stop/Stopped and typed refusals in Rust/C.
+Shared synthetic vectors preserve scalar values and uncertainty; these messages
+are not current-session admission or canonical TX/CAN facts. Session-tagged
+evidence/TX bodies and runtime/host/storage migration remain open.
 
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
