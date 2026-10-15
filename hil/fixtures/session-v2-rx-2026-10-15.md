@@ -1,6 +1,6 @@
 # Session-v2 first receive HIL — 2026-10-15
 
-Result: **PASS**, one gateway-only flash and one five-second receive attempt.
+First attempt: **PASS**, one gateway-only flash and one five-second receive attempt.
 No retries, ECU access, Arm/target or analyser acquisition. This is physical
 bench metadata; original bytes remain local, not a committed golden trace.
 
@@ -74,7 +74,8 @@ Original diagnostic SHA-256:
 
 Gateway remains on **session-v2-rx**. It cannot serve the existing v1 desktop
 or guarded H2 demo. ECU firmware/power and analyser are unchanged; no servo is
-attached. No automatic firmware restoration, extra reset or second capture ran.
+attached. No automatic firmware restoration, extra reset or second capture ran
+within that first attempt. A separately approved follow-up is recorded below.
 Restoration or another attempt needs its own approved procedure.
 
 This establishes one clean first receive session after flashing, with a reported
@@ -84,5 +85,47 @@ fault recovery, historical malformed-byte root cause, sustained load, guarded
 TX, motor/servo motion, native UI or canonical/indefinite recording.
 No new runtime failure was observed, so no speculative repair or new fake
 regression was added. Existing actual-C composition regressions remain the
-software baseline. Next: separately approved same-boot fresh-host test; v2
-recording and guarded desktop/control migration remain distinct later work.
+software baseline. The follow-up below covers one same-boot fresh-host test;
+v2 recording and guarded desktop/control migration remain distinct later work.
+
+## Follow-up: same-boot fresh host after clean Stop
+
+Result: **PASS**, one separately approved five-second attempt, no reflash or
+intentional reset. Operator approved "Then let's go" after the same-boot check
+was proposed. Same isolated gateway `0001`/ECU `6`, wiring and absent servo;
+ECU and analyser untouched. Both cu/tty aliases were unowned before and after
+the attempt. Gateway remains on the same RX-only image, not restored to v1.
+
+Host binary SHA-256 matches the first run above; firmware/source/image identity
+is unchanged. Receipt branch `codex/session-v2-warm-hil-evidence` starts from
+synchronized main `224c5d5` (PR #38), with no runtime code changes. Local
+originals: `hil/artifacts/session-v2-warm-KpozXf/host.log` and `host.diag`.
+
+| Acceptance | Observed comparison with the first attempt |
+| --- | --- |
+| Same device boot | `14535227576033845784` unchanged; no reboot inferred from serial opening. |
+| Prior closed capture retained | Report epoch 1 / Stopped, not epoch 0 / Idle. |
+| Deliberately new session | Ready predecessor 1 → epoch 2, configuration 1 unchanged; fresh nonce differs from the first host attempt. |
+| Horizon preserved | Ready floor 60 equals prior Stopped next 60; no reset to sequence zero. |
+| Current CAN and Stop | 60 frames, contiguous sequences 60–119; clean Stopped next 120. |
+| Frame identities | 50 standard Classic status `0x101`, 10 standard Classic heartbeat `0x102`. |
+| Device observation times | First 2897303237 µs, last 2902203237 µs; span 4900000 µs, software receive provenance. |
+| Host receipt | Exit 0, Stopped, Stop confirmed, first fault None, omitted records/bytes 0/0. |
+| Diagnostics | 462 original-I/O events, 5590 bytes, truncation None, export finished. |
+
+Exactly Discover 1, Start 99 and Stop 100 were written, all locally accepted;
+no retries. Offline assertions compared actual boot, configuration, predecessor,
+epoch, nonce, every frame sequence and the final Stop horizon with the earlier
+run. Passing the CLI exit check alone was not accepted as same-boot proof.
+
+Original log SHA-256:
+`891b43559a58c5aa6d283e54146e4e7deac5a31574c06d3562812ca6bddd746e`.
+Original diagnostic SHA-256:
+`177c956ea58b50da533d51d3bc668790dadc529445912011bfa29e7b89dc6547`.
+
+This verifies a fresh host **after a confirmed clean Stop** on the same boot.
+It does not verify takeover of an active capture, host-crash recovery, fault
+recovery, power-on timing or every USB/reset-line behavior. Original pin evidence
+was not acquired. No new runtime defect was observed and no speculative repair
+or raw physical fixture was committed. Full V2.6, guarded TX, native UI and
+canonical/indefinite recording remain open.

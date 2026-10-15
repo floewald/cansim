@@ -86,11 +86,16 @@ One approved gateway flash and five-second receive attempt now have
 [HIL evidence](../../hil/fixtures/session-v2-rx-2026-10-15.md): 60 frames,
 sequence0..59 and clean Stopped60 without current fault or omissions. Gateway
 remains on RX-v2; old desktop incompatible, ECU unchanged, serial released.
-This is one first-session pass, not same-boot replacement or full V2.6. The
+The separately approved same-boot follow-up also passes: boot unchanged,
+epoch 1 → 2, Ready floor 60, frame sequences 60–119, clean Stopped next 120,
+no fault/omissions or diagnostic truncation. It proves a new host after a
+clean Stop, not active takeover, fault recovery or full V2.6. The
 clean build required the existing ignored baseline SDK defaults; their exact
 values/hashes and the packaging gap are recorded, not silently fixed in source.
 
 Canonical recording, guarded TX/background/native migration, high-rate loading,
 USB/reset timing, original malformed-byte cause and deployed startup repair
 remain unproven beyond that measured attempt. Do not mark the whole V2.3/V2.5
-milestone done. Next hardware step requires separate fresh-host authorization.
+milestone done. Next software slice can address baseline-defaults packaging,
+then v2 recording/lifecycle storage. Further hardware actions need separate
+authorization; do not repeat these completed attempts.
