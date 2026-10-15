@@ -5,21 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active checkpoint: [V2.1a envelope codecs](gateway-v2-envelope-codecs.md),
-branch `codex/gateway-v2-envelope-codecs` from synchronized main `d6b606a`.
-PR #30 integrated the lifecycle contract; PRs #28/#29 the startup regressions.
-Standalone Rust/C 2.0 envelopes reserve operation types, retain opaque payloads,
-share COBS/CRC primitives and reject mixed versions. Twelve synthetic C vectors
-are checked by both implementations. Focused Rust/C and legacy startup checks
-PASS; bounded review, Release checks and final core gate (169 Markdown files)
-PASS. Check Git/PR integration before resuming this branch. Harness clarifies test
-scopes, requirements-in-contracts and existing explanatory comments, not four
-new mandatory suites or a duplicate requirements document.
-Next: V2.1 typed lifecycle payload codecs; then portable runtime composition,
-host/storage/platform migration and separately authorized HIL. No operational
-v2 connection, startup repair, firmware build/flash or hardware action yet.
-Preserve unrelated backlog/bench-plan/inventory edits. Historical malformed-byte
-cause remains unknown; never weaken the seven legacy startup regressions.
+Active checkpoint: [V2.1b session-control payloads](gateway-v2-session-payloads.md),
+branch `codex/gateway-v2-session-payloads` from synchronized main `7f0ab37`.
+PR #31 integrated the envelopes; PR #30 the lifecycle target and #28/#29 the
+startup regressions. Pure Rust/C grammar now validates seven control operations,
+distinct identities/epochs, capability/boundary fields, typed terminal/Unknown
+summaries and contextual refusals. Eighteen synthetic C vectors agree with Rust;
+focused tests, Release checks, both bounded reviews and final core gate
+(171 Markdown files) PASS. Check Git/PR integration before resuming this branch.
+Public mutable records are revalidated before encoding; no session/authority
+state changes occur. See P1–P5 and named tests, not another simulator.
+Next: session-tagged evidence/TX bodies, then actual portable runtime/consumer
+composition, host/storage/platform migration and separately authorized HIL.
+V2.1 stays open until its remaining grammar exists. No operational v2 connection,
+startup repair, SDK build/flash or hardware action. Preserve unrelated dirty docs;
+historical malformed-byte cause stays unknown and legacy regressions stay intact.
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four

@@ -28,7 +28,7 @@ pub enum GatewayPacketV2Type {
     Stop = 0x22,
     /// Capture-close receipt, not recording finalization.
     Stopped = 0x23,
-    /// Future typed operation refusal.
+    /// Correlated operation refusal; body validation remains separate.
     Refused = 0x24,
 }
 impl GatewayPacketV2Type {

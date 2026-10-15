@@ -33,9 +33,11 @@ other version and neither changes mode after a decode error.
 | `0x22` / `0x23` | Stop / Stopped. |
 | `0x24` | Refused operation. |
 
-Type names reserve the vocabulary. Do not send/interpret their payloads until
-V2.1's next typed grammar checkpoint exists. Recognizing `TxRequest` cannot
-authorize it; existing runtime parsers are not wired to this codec.
+Type names reserve the vocabulary. The separate
+[session-control payload codec](gateway-session-payload-v2.md) now validates
+seven control operations; evidence/TX bodies remain unsupported there.
+Recognizing `TxRequest` cannot authorize it; existing runtime parsers are not
+wired to either v2 codec.
 
 ## E2/E3 — rejection and stream recovery
 
