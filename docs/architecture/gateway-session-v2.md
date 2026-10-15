@@ -17,9 +17,13 @@ host owner. The [guarded runtime tracer](../plans/gateway-v2-tx-fences.md) adds
 software-only pending-intent cancellation and retained controller-work fences
 through that same writer. A separate finite [receive CLI tracer](../plans/session-v2-rx-cli.md)
 now owns bounded bootstrap retention, discovery/Start/Stop and diagnostics,
-with an opt-in RX-only ESP binding. It is not deployed or connected to canonical
-recording, native UI or guarded TX. Those migrations remain pending; the target
-below describes the full design.
+with an opt-in RX-only ESP binding. Two explicitly authorized
+[RX HIL runs](../../hil/fixtures/session-v2-rx-2026-10-15.md) verified first Start
+and fresh-host-after-clean-Stop on the selected bench gateway. Default native
+UI/guarded paths remain v1. A [finite RX archive](../plans/session-v2-rx-recording.md)
+now preserves closed receipts for offline inspection; live recording durability,
+native ownership and guarded audit migrations remain pending. The target below
+describes the full design.
 
 ## Versions, identities and bounded state
 

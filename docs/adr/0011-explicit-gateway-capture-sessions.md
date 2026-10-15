@@ -4,7 +4,9 @@
 
 Accepted target direction on 2026-10-15; partially implemented in opt-in
 codecs/runtime and the [finite RX CLI/profile](../plans/session-v2-rx-cli.md).
-Existing deployed gateway and default host entrypoints still use wire v1.
+The selected bench gateway has separate opt-in RX-v2 HIL evidence; default
+desktop/guarded host entrypoints still use wire v1. Finite post-close RX
+archives do not yet provide live recording or guarded audit persistence.
 Detailed lifecycle rules and delivery gates
 are in the [v2 session contract](../architecture/gateway-session-v2.md).
 

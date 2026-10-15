@@ -252,9 +252,17 @@ Start/Ready/Stop admission. Bounded original bytes, bootstrap, attempted writes
 and admission receipts remain diagnostics, not canonical facts. Partial packets
 begun before dispatch cannot establish scope later. An explicit RX-only ESP
 profile binds the same C runtime to UART/TWAI and separate image manifests;
-v1 defaults and desktop paths stay unchanged. The fixture demo and SDK compile
-are software evidence only. Deployment, guarded background migration, v2
-storage and hardware startup acceptance remain pending.
+v1 defaults and desktop paths stay unchanged. Two separately authorized
+[RX HIL runs](../../hil/fixtures/session-v2-rx-2026-10-15.md) prove first Start
+and fresh-host-after-clean-Stop, not active takeover, power-on timing or guarded TX.
+
+The [finite RX-v2 archive](../plans/session-v2-rx-recording.md) moves immutable
+owner receipts inward and adds a separate bounded private file schema. Original
+reads/writes, host clocks, bootstrap/framing/admission decisions and terminal
+capture state survive offline reopen. Indexed CRC chains recover only a verified
+prefix; file finalization is distinct from capture health/Stop. The actual-C demo
+supports CLI save/inspect without hardware. This is post-close export, not live
+durability, guarded audit, background/native migration or long-running storage.
 
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial

@@ -50,12 +50,15 @@ It does not fix the deployed v1 runtime or authorize physical access.
 - [ ] V2.4: Persist typed lifecycle/bootstrap/authority evidence with an explicit
   format revision and round-trip/recovery tests. Existing v1 artifacts stay readable;
   no discarded unknown facts or silent migration. Gate live recording on this.
+  - [x] [V2.4a finite RX archive](session-v2-rx-recording.md): closed typed receipt,
+    original ingress/write evidence, explicit omissions and bounded prefix recovery;
+    actual-C owner → save → offline reopen. Not live durability or guarded audit.
 - [ ] V2.5: Bind gateway firmware mode/build manifest and CLI selection. Add
   explicit receive/transition diagnostics; no speculative UI rewrite. Do not
   expose a partially implemented v2 path as ready for control.
   - [x] Opt-in `session-v2-rx` ESP profile and receive CLI prepared/compiled;
-    independent manifest guards, no TX, no deployed HIL claim. Recording and
-    guarded platform migration remain open.
+    independent manifest guards, no TX. Selected RX HIL receipts are below;
+    live recording and guarded platform migration remain open.
 - [ ] V2.6: Separately authorized HIL: same-boot new host and fresh boot, passive
   capture first, then independently authorized guarded TX if eligible. Preserve
   original pin/host evidence; create new regressions for any new fault.
@@ -97,10 +100,11 @@ It does not fix the deployed v1 runtime or authorize physical access.
 
 ## Return point
 
-V2.1 pure grammar is complete with the scoped TX checkpoint above. Next is
-The finite [RX CLI/profile checkpoint](session-v2-rx-cli.md) prepares one
-separately authorized gateway-only flash and receive attempt. Guarded background
-ownership, storage/schema and platform work remain open; do not mark whole
+V2.1 pure grammar is complete with the scoped TX checkpoint above. The finite
+[RX CLI/profile checkpoint](session-v2-rx-cli.md) and the two separately authorized
+RX HIL receipts are complete. The [V2.4a archive](session-v2-rx-recording.md) now
+preserves closed RX receipts. Guarded background ownership, live storage and
+platform work remain open; do not mark whole
 V2.3/V2.5 complete or expose control. Reused COBS/CRC primitives do not broaden legacy
 acceptance. Keep the original seven startup tests as historical/legacy
 contracts; add new-mode cases rather than changing their expected faults to
