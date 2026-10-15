@@ -5,19 +5,29 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active docs slice: [behavioural dependency checks](boundary-lifecycle-checks.md),
-`codex/boundary-lifecycle-checks` from synchronized main `19dd17b` (PR #25).
-Adds one affected-boundary row and real producer/consumer composition evidence
-to existing plans/gates, not another framework/review/full-suite loop. No
-runtime, firmware or authority policy changes; unrelated backlog edits preserved.
-Operator reconfirmed unchanged bench setup for one bounded receive-only paired
-warm-attach observation. Capture waits for PulseView closure and ownership
-verification; no device open, acquisition, reset or flashing performed here.
+Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
+at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four
+probes, servo absent. PulseView exited; analyser 20 s/8 MHz and host 5 s
+receive-only both exit 0.
+126 valid pin packets precede host request; host gets capability first, then
+57 complete CAN observations without fault/gap. All retained host bytes match
+pin bytes; one incomplete final host packet is explicit. Local originals and
+derivation: `hil/artifacts/logic-analyser/2026-10-15/warm-attach-kgE61P/`.
+No intentional reset/flash/Arm/target, no retry; serial/analyser released.
+This is one clean baseline, not historical root-cause closure. Next: choose
+fresh-session/refresh contract and add real producer/consumer regression, not
+another hardware attempt until failure. Receipt branch:
+`codex/warm-attach-cli-baseline` from synchronized main `f1a5895`.
+
+[Behavioural dependency harness checks](boundary-lifecycle-checks.md) integrated
+via PR #26 at `f1a5895`; no new framework/review/full-suite loop or runtime change.
+Unrelated backlog edits preserved.
 
 Latest agreed HIL investigation: [startup verification checklist](../../hil/docs/startup-verification-checklist.md),
 prepared in `codex/startup-verification-checklist` from synchronized main
 `81b61d5`. Case A is fresh host attachment to a powered gateway with no Reset;
-case B is a separately selected fresh-start intervention. Neither has run.
+case B is a separately selected fresh-start intervention. A has now run once
+as above; B remains pending.
 Pre-capture traffic is not promised retroactively; the early valid-event
 warning and older framing incidents still need distinct evidence. No code,
 firmware or Start/Stop policy changed. Wait for the operator and fresh physical
