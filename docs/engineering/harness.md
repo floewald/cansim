@@ -115,6 +115,37 @@ repair only the demonstrated defect. Record unknown causes as unknown.
 Coverage is a blind-spot detector, not a percentage game. Risky features and
 bug fixes must add tests at the lowest layer that proves the behavior.
 
+## Behavioural dependencies across boundaries
+
+Dependency direction alone does not prove that collaborating components agree
+on lifecycle or ordering. For a change to an interface's lifecycle, timing,
+buffering or failure semantics, add a short boundary row to the existing slice
+plan/evidence matrix; do not create another mandatory document:
+
+| Boundary | Producer guarantee / consumer assumption | Owner and failure rule | Composition evidence |
+| --- | --- | --- | --- |
+| Selected interface | Ready/start boundary, identity and ordering | Who starts/stops it; bounds, reconnect and uncertain completion | Actual producer output accepted or explicitly rejected by the real consumer |
+
+Check the affected assumptions, not every possible dependency: startup versus
+refresh, host replacement versus device reboot, queued/in-flight data, stop and
+unexpected peer disappearance where applicable. Distinguish local write
+acceptance, peer acknowledgement, application admission and persistence. Name
+what happens to old-session evidence and authority; do not silently discard it
+or reuse it in a new session.
+
+Use one focused composition regression for the changed interaction, including
+the closest meaningful valid/invalid ordering. Prefer actual producer output
+through the real consumer/parser, or a versioned producer-generated contract
+fixture, over independently handwritten fakes on both sides. Reuse existing
+codecs/test seams; preserve fixture provenance and corpus policy. Component
+tests remain useful but must not be the sole evidence for an end-to-end claim.
+
+Review that same lifecycle during the already-required review; no extra review
+round, dependency platform, universal protocol or routine whole-system suite
+is required. Run the selected composition check in the focused loop and the
+normal relevant final gate once. Hardware claims still need separately
+authorized HIL; a software composition test is not wire/timing proof.
+
 ## Recurring transport incidents
 
 For a recurring framing, handshake or reconnect incident, make sufficient

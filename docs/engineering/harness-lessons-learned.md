@@ -436,3 +436,13 @@ tests alone did not catch this smaller quantity. A red-first regression now
 checks both capability projections and recursively permits numeric leaves only
 at the schema version. When a wire contract has a global scalar convention,
 test it over the whole document as well as representative field values.
+
+## 2026-10: Producer and consumer lifecycle tests can disagree in combination
+
+Startup source analysis found gateway refresh intentionally drains older events
+before its capability reply, while a fresh host intentionally rejects events
+before correlated capabilities. Each side has passing tests; their composition
+still lacks a fresh-attachment boundary. Include producer guarantees and
+consumer assumptions in the existing evidence matrix, and exercise their real
+interaction, not only matching fakes. This identifies a supported software
+mechanism, not the exact historical HIL event or older malformed-byte cause.
