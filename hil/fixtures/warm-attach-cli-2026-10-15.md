@@ -8,7 +8,9 @@ or ECU serial open. Loaded firmware build identity remains unattested.
 
 Local originals, exact commands, hashes and derivation:
 `hil/artifacts/logic-analyser/2026-10-15/warm-attach-kgE61P/`.
-They remain ignored/private; no original bytes or waveform are promoted here.
+They remain ignored/private; no full diagnostic log or waveform is promoted.
+The later operator-approved [194-byte regression selection](warm-attach-2026-10-15-prefix.md)
+keeps the original successful host prefix separate from a derived fault scenario.
 
 ## Evidence
 

@@ -48,15 +48,18 @@ Acceptance checks:
   produced packets before generation; stale-fixture CTest fails before update.
 - [x] Portable C producer and generated v1 fixture; stale-fixture CTest check.
 - [x] Focused C/Rust tests and one final core gate.
-- [ ] Verified commit/PR integration receipt (query Git/PR before resuming).
+- [x] Integrated through [PR #28](https://github.com/floewald/cansim/pull/28)
+  at `b2a4cce`; tested implementation `0c62921`.
 - [x] One targeted independent plan review: first checkpoint approved;
   production repair is gated on the lifecycle decisions below.
 
-## Next repair contract — still a proposal
+## Next repair contract — direction accepted, details pending
 
-Recommend explicit fresh Start/Stop and a correlated session/Ready boundary,
+The operator accepted explicit fresh Start/Stop and a correlated session/Ready boundary,
 separate from capability refresh, recording and transmit permission. Preserve
 boot/configuration/per-boot sequence meanings. No per-frame acknowledgement.
+Use a new wire version with explicitly selected legacy operation and no silent
+fallback. This direction is agreed; it is not implemented by the regressions.
 
 Before implementation select: (1) explicit wire version/extension and legacy
 mode with no silent fallback; (2) idempotent retries and duplicate replies;
@@ -64,6 +67,33 @@ mode with no silent fallback; (2) idempotent retries and duplicate replies;
 (4) revocation of old grants/queued intent while retaining admitted-TX outcomes
 and existing fault latches. Do not reuse the transport-failure clear operation
 as a convenient session reset: it erases pending evidence and control state.
+
+## Recording-derived regression checkpoint
+
+Branch `codex/recorded-startup-regressions` from synchronized main `b2a4cce`.
+The operator authorized using the own-bench recording as regression input.
+Promote only a tiny exact byte prefix, not the private waveform/diagnostic log.
+No runtime, firmware, physical access or authority changes.
+
+| Acceptance / near miss | Focused evidence | Still unproven |
+| --- | --- | --- |
+| Original successful host-read chunks admit capability then first CAN observation without false loss. | Real Rust stream, original request ID and read fragmentation, plus rechunk widths 1/7/256; assert scope, sequences, identity and payload. | Full capture replay, original firmware identity and historical failure cause. |
+| An earlier pin-only packet before that prefix is rejected explicitly. | Derived concatenation of original bytes; `EventBeforeCapabilities` remains before later capability/frame. Existing actual-C tests retain the application fault-latch check. | This derived concatenation was not received by the host in the successful HIL run. |
+
+Plan: preserve exact bytes and source hashes/provenance; run focused composition
+tests red-first; one bounded provenance/claim review; final core gate once at
+the merge boundary, then integrate. No new C producer or duplicate simulator.
+
+Completed evidence: both new tests failed with the intentionally empty selection
+before the six original rows were populated; all seven composition tests then
+PASS. Offline comparison verified all 194 selected bytes, original call lengths,
+pin bounds and both source hashes. The single read-only review returned PASS
+with no actionable findings about provenance or clean/derived claims.
+Final `cargo xtask check` PASS (formatting, Clippy, deterministic core tests,
+164 Markdown files); log `/tmp/cansim-recorded-startup-final-gate.log`.
+Final receipt-only updates use Markdown/diff checks. Original hardware remains
+untouched; runtime repair and historical root-cause closure remain unclaimed.
+Next focused check: `cargo test --locked -p cansim-application --test gateway_startup_composition_contract --offline`.
 
 ## Evidence so far
 
@@ -83,7 +113,7 @@ uses Markdown/diff checks, not another unchanged-code full gate. Exact tested
 commit/base belong in the PR receipt after committing this verified tree.
 
 The plan review approves this first checkpoint, not an unspecified runtime
-protocol repair. Next decision proposal is a versioned opt-in fresh-session
-protocol, preserving explicit legacy operation and refusing silent fallback.
-Scope, retries, old-output admission and grant/pending-result handling must be
-reviewed together before implementing it; no hardware action is required now.
+protocol repair. The operator subsequently accepted the versioned-session
+direction above. Detailed retries, old-output admission and grant/pending-result
+handling still need review together before implementing it; no hardware action
+is required now.

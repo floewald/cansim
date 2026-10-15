@@ -1,10 +1,11 @@
-//! Synthetic actual-C producer vectors, not original HIL bytes or a repaired
-//! protocol. CTest checks regeneration; these tests need no C compiler.
+//! Actual-C synthetic vectors and a tiny original HIL prefix, kept distinct.
+//! Neither repairs the protocol. CTest checks synthetic regeneration; these
+//! tests need no C compiler or hardware.
 use cansim_application::{
     LiveMotorH2CommandError, LiveMotorH2Fault, LiveMotorH2State, PhysicalMotorH2ControlPort,
     StagedMotorTarget,
 };
-use cansim_core::AdapterId;
+use cansim_core::{AdapterId, CanCapturePoint, CanFrameForm, CanIdentifier};
 use cansim_physical::{
     GatewayPacketCodec, GatewayReceiveByteStream, GatewayRequestId, HostProtocolFaultKind,
     HostReceiptTimeUs, PhysicalChannelId, PhysicalDataLossQuantity, PhysicalGatewayEvent,
@@ -14,14 +15,12 @@ use std::collections::BTreeMap;
 
 const VECTORS: &str = include_str!("../../../hil/fixtures/gateway-startup-producer-v1.hex");
 const REQUEST: GatewayRequestId = GatewayRequestId::new(99);
+const RECORDED: &str = include_str!("../../../hil/fixtures/warm-attach-2026-10-15-prefix.hex");
 
-fn vectors() -> BTreeMap<&'static str, Vec<u8>> {
-    assert_eq!(
-        VECTORS.lines().next(),
-        Some("# cansim-gateway-startup-producer-v1")
-    );
+fn fixture_rows(source: &'static str, header: &str) -> BTreeMap<&'static str, Vec<u8>> {
+    assert_eq!(source.lines().next(), Some(header));
     let mut output = BTreeMap::new();
-    for line in VECTORS
+    for line in source
         .lines()
         .filter(|line| !line.starts_with('#') && !line.is_empty())
     {
@@ -32,8 +31,14 @@ fn vectors() -> BTreeMap<&'static str, Vec<u8>> {
             .chunks_exact(2)
             .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
             .collect();
-        assert!(GatewayPacketCodec::decode_framed(&bytes).is_ok());
         assert!(output.insert(name, bytes).is_none());
+    }
+    output
+}
+fn vectors() -> BTreeMap<&'static str, Vec<u8>> {
+    let output = fixture_rows(VECTORS, "# cansim-gateway-startup-producer-v1");
+    for bytes in output.values() {
+        assert!(GatewayPacketCodec::decode_framed(bytes).is_ok());
     }
     assert_eq!(
         output.len(),
@@ -237,4 +242,93 @@ fn moving_capability_ahead_of_old_evidence_is_not_a_valid_repair() {
         panic!("reordered old evidence must fail: {events:?}");
     };
     assert_eq!(fault.kind(), HostProtocolFaultKind::NonAdvancingSequence);
+}
+
+fn recorded_rows() -> BTreeMap<&'static str, Vec<u8>> {
+    let rows = fixture_rows(RECORDED, "# cansim-warm-attach-prefix-v1");
+    assert_eq!(rows.len(), 6, "retain the six original byte selections");
+    rows
+}
+fn recorded_stream(rows: &BTreeMap<&str, Vec<u8>>) -> GatewayReceiveByteStream {
+    let mut stream = GatewayReceiveByteStream::new(AdapterId::new(1), PhysicalChannelId::new(0));
+    assert_eq!(
+        stream.begin_capabilities(GatewayRequestId::new(1)).unwrap(),
+        rows["write.1"],
+        "the request must match the recorded correlation ID, not the C fixture"
+    );
+    stream
+}
+fn assert_recorded_prefix(events: &[PhysicalGatewayEvent]) {
+    let [
+        PhysicalGatewayEvent::Capabilities(_),
+        PhysicalGatewayEvent::CanFrameObserved(frame),
+    ] = events
+    else {
+        panic!("the original clean prefix must not invent a fault or loss: {events:?}");
+    };
+    assert_eq!(
+        events.iter().map(sequence).collect::<Vec<_>>(),
+        [422263, 422264]
+    );
+    for event in events {
+        let scope = event.gateway_metadata().unwrap().scope();
+        assert_eq!(scope.adapter(), AdapterId::new(1));
+        assert_eq!(scope.channel(), PhysicalChannelId::new(0));
+        assert_eq!(scope.boot().value(), 3833502257);
+        assert_eq!(scope.configuration().value(), 1);
+    }
+    assert_eq!(
+        frame.frame().identifier(),
+        CanIdentifier::standard(0x101).unwrap()
+    );
+    assert_eq!(frame.frame().form(), CanFrameForm::ClassicData);
+    assert_eq!(frame.capture_point(), CanCapturePoint::AdapterBusCapture);
+    assert_eq!(
+        frame.frame().payload(),
+        Some(&[0, 0, 0, 0, 4, 251, 100, 0][..])
+    );
+}
+
+#[test]
+fn recorded_clean_warm_attach_preserves_original_chunks_and_survives_rechunking() {
+    let rows = recorded_rows();
+    let reads = ["read.3", "read.4", "read.6", "read.7"].map(|key| rows[key].as_slice());
+    let mut host = recorded_stream(&rows);
+    // Keep original successful read boundaries. Supplied receipt clocks are
+    // synthetic: wrapper-call times are not canonical application receipt times.
+    let events: Vec<_> = reads
+        .iter()
+        .enumerate()
+        .flat_map(|(index, bytes)| {
+            host.receive_bytes(HostReceiptTimeUs::new(index as u64 + 1), bytes)
+        })
+        .collect();
+    assert_recorded_prefix(&events);
+    for width in [1, 7, 256] {
+        assert_recorded_prefix(&receive(
+            &mut recorded_stream(&rows),
+            &reads.concat(),
+            width,
+        ));
+    }
+}
+
+#[test]
+fn derived_pre_request_pin_packet_before_recorded_clean_prefix_exposes_ordering_fault() {
+    let rows = recorded_rows();
+    assert!(GatewayPacketCodec::decode_framed(&rows["pin.pre_request"]).is_ok());
+    // Derived scenario, NOT the original host intake: this earlier pin packet
+    // was absent from host reads. Never relabel the successful HIL as a failure.
+    let bytes = ["pin.pre_request", "read.3", "read.4", "read.6", "read.7"]
+        .map(|key| rows[key].as_slice())
+        .concat();
+    for width in [1, 7, 256] {
+        let events = receive(&mut recorded_stream(&rows), &bytes, width);
+        let [PhysicalGatewayEvent::HostProtocolFault(fault), tail @ ..] = events.as_slice() else {
+            panic!("pre-capability evidence must remain explicit: {events:?}");
+        };
+        assert_eq!(fault.kind(), HostProtocolFaultKind::EventBeforeCapabilities);
+        assert!(fault.metadata().last_known_scope().is_none());
+        assert_recorded_prefix(tail);
+    }
 }
