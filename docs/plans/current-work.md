@@ -5,24 +5,24 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active checkpoint: [V2.1d scoped TX payloads](gateway-v2-tx-payloads.md), branch
-`codex/gateway-v2-tx-payloads` from synchronized main `30bf180` (PR #33).
-PRs #31–#33 integrated envelope/control/receive grammar; #30 lifecycle target;
-#28/#29 startup regressions. Pure Rust/C TX grammar now binds H2 Arm/one target/
-Disarm to full capture/configuration scope; grant, controller acceptance,
-known terminal, Disarmed, rejection and Unknown remain distinct. Rejections
-preserve original request scope separately from the evidence lane. Shared R1
-metadata/cursor helpers preserve RX layout. Twenty-eight synthetic C vectors,
-six new Rust tests, earlier RX/control/envelope tests, seven startup regressions,
-ten selected C checks, eight Release checks and bounded review PASS. Final
-`cargo xtask check` PASS (175 Markdown files); exact receipt is in the plan.
-Check Git/PR integration before resuming; do not recreate this implementation.
-V2.1 pure grammar complete, not a live session. Next: V2.2 portable runtime/
-fences through actual producer/consumer composition; then host ownership,
-recording schema/platform migration and separately authorized HIL. No current-
-fact admission, authority mutation, sequence advancement, firmware/SDK build,
-serial opening, CAN action or deployed startup repair. Preserve unrelated dirty
-docs; historical malformed-byte cause stays unknown and legacy behavior intact.
+Active checkpoint: [V2.2a RX runtime/admission](gateway-v2-rx-runtime.md), branch
+`codex/gateway-v2-rx-runtime` from synchronized main `a18e90e` (PR #34).
+PRs #31–#34 integrated pure v2 grammar; this slice adds the actual portable C
+RX-only outbox/writer and Rust Ready/evidence admission. Nine Rust regressions
+consume 24 actual C-produced synthetic packets. Cold/warm fences, immutable
+retries, Stop boundaries, sequence gaps, framing errors and failure latches are
+covered without devices. Bounded review PASS after one red-first P2 repair:
+an earlier Start retry's exact Ready can cross pending Stop without resetting
+the horizon or Stop; changed/closed/faulted cases remain protected.
+Focused Rust, 12 selected C, 10 Release checks and final `cargo xtask check`
+PASS (176 Markdown files). Exact commands/non-claims are in the plan.
+Inspect Git/PR state before resuming; do not recreate this implementation.
+V2.2 remains open: next guarded TX/controller fences, then V2.3 single host
+owner/retries/bootstrap retention and storage/platform migration, followed by
+separately authorized HIL. This is not deployed startup repair or a UI change.
+No serial opening, SDK/flash, CAN action or authority mutation occurred. Preserve
+unrelated backlog/bench/inventory edits; historical malformed-byte cause stays
+unknown and legacy behavior intact.
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four

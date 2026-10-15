@@ -86,6 +86,21 @@ add_test(NAME h1_gateway_v2_tx_vectors_consistency
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )
 
+# Stateful RX component is separate from pure wire grammar and remains host-only.
+add_library(h1_gateway_v2_rx_runtime STATIC src/gateway_rx_runtime_v2.c)
+target_link_libraries(h1_gateway_v2_rx_runtime PUBLIC h1_gateway_v2_codec)
+target_compile_options(h1_gateway_v2_rx_runtime PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_gateway_v2_rx_runtime_tests tests/gateway_v2_rx_runtime_tests.c)
+target_link_libraries(h1_gateway_v2_rx_runtime_tests PRIVATE h1_gateway_v2_rx_runtime)
+target_compile_options(h1_gateway_v2_rx_runtime_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v2_rx_runtime_tests COMMAND h1_gateway_v2_rx_runtime_tests)
+add_test(NAME h1_gateway_v2_rx_runtime_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v2_rx_runtime_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-rx-runtime-v2.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
 add_executable(h1_servo_actuator_tests
     tests/h1_servo_actuator_tests.c
     ../h1-motor-ecu/main/h1_motor_servo_espidf.c

@@ -1,7 +1,7 @@
 # Gateway capture session v2 — target contract
 
 Status: architectural target under [ADR 0011](../adr/0011-explicit-gateway-capture-sessions.md),
-with runtime lifecycle not implemented. Current v1 parsers, authority guards
+with runtime migration incomplete. Current v1 parsers, authority guards
 and captures remain unchanged. This document settles lifecycle semantics;
 the separate codec contracts freeze byte offsets/type tags and shared golden
 vectors, not operational readiness.
@@ -10,7 +10,11 @@ The standalone [v2 envelope codec](gateway-packet-v2.md) and
 grammar only. The [receive-evidence codec](gateway-evidence-payload-v2.md)
 now preserves session-tagged CAN/capability/health/controller/loss bodies.
 The [guarded TX codec](gateway-tx-payload-v2.md) now preserves scoped requests
-and truthful results. All state transitions and live admission remain pending.
+and truthful results. The first [RX-only runtime/admission tracer](../plans/gateway-v2-rx-runtime.md)
+now implements discovery and ordered Start/Stop through a real bounded C writer
+and pure Rust admission. It cannot admit TX and is not a deployed firmware or
+host owner. Guarded runtime fences, owner/bootstrap retention, storage and
+platform migration remain pending; the target below describes the full design.
 
 ## Versions, identities and bounded state
 
@@ -120,8 +124,10 @@ be retained, the owner refuses readiness/control and reports exhaustion.
   replays the immutable Ready control reply without granting/renewing authority
   or restarting capture. Changed fields within the scoped deduplication key
   above are rejected, not request-ID reuse by a distinct fresh attempt.
-  A matching duplicate Ready in Capturing is a no-op, not a new scope. Unexpected
-  identity/fields is a fault. Retries consume no event positions.
+  A matching duplicate Ready in Capturing or Stopping is a no-op, not a new
+  scope: an earlier Start retry may reply after the host begins Stop. It never
+  changes the horizon or pending Stop, reopens a closed capture, or clears a
+  fault. Unexpected identity/fields is a fault. Retries consume no event positions.
 - Stop uses the same close/drain fence, but can encounter already-admitted TX.
   Keep accepted identity/outcome until its terminal result. If the host's bounded
   Stop wait expires first, retain an unconfirmed/failed Stop and the outstanding

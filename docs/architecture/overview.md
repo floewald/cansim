@@ -220,6 +220,19 @@ helpers keep RX and TX wire layouts aligned. Runtime/host/storage migration
 remains open; no wire value is admitted as a current canonical fact or grant
 by these codecs.
 
+The opt-in [v2 RX runtime tracer](../plans/gateway-v2-rx-runtime.md) now owns a
+four-entry production outbox and reserved control slot in portable C. It fences
+old RX admission, writes old identity-tagged evidence before Ready/Stopped,
+activates only after full local write, caches immutable scoped retries and
+latches short-write/queue/clock/counter failures without clearing retained data.
+TX/controller admission is unavailable. Actual C-produced bytes feed the pure
+Rust admission component: pre-Ready packets remain bootstrap, matching Ready
+sets a sequence floor, foreign/gapped/malformed current traffic faults closed,
+and later healthy traffic cannot restore admission. Framing errors retain
+host-only receipts rather than invented device metadata. This is neither a
+serial/SDK binding nor canonical-fact/persistence integration. V1 is unchanged;
+the device startup repair and guarded TX fences remain pending deployment work.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents
