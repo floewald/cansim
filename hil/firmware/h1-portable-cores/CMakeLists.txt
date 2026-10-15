@@ -39,6 +39,21 @@ add_test(NAME h1_gateway_startup_vectors_consistency
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )
 
+# Opt-in host codec target, not added to the current ESP-IDF wrapper/runtime.
+add_library(h1_gateway_v2_codec STATIC src/gateway_packet_v2.c)
+target_link_libraries(h1_gateway_v2_codec PUBLIC h1_gateway_core)
+target_compile_options(h1_gateway_v2_codec PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_gateway_v2_codec_tests tests/gateway_v2_codec_tests.c)
+target_link_libraries(h1_gateway_v2_codec_tests PRIVATE h1_gateway_v2_codec)
+target_compile_options(h1_gateway_v2_codec_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v2_codec_tests COMMAND h1_gateway_v2_codec_tests)
+add_test(NAME h1_gateway_v2_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v2_codec_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-envelope-v2.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
 add_executable(h1_servo_actuator_tests
     tests/h1_servo_actuator_tests.c
     ../h1-motor-ecu/main/h1_motor_servo_espidf.c

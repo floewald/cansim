@@ -203,6 +203,10 @@ dispositions. This is a [target contract](gateway-session-v2.md), not implemente
 behavior. Existing v1 remains unchanged; actual C/Rust composition regressions
 reproduce its fresh-host mismatch. See the [staged plan](../plans/gateway-session-v2.md)
 before changing wire, runtime, recording or platform ownership.
+Standalone [Rust/C v2 envelope codecs](gateway-packet-v2.md) now share synthetic
+golden vectors, strict version rejection and bounded stream framing. Payloads
+remain opaque; they establish no session readiness or physical facts and are
+not wired to legacy serial/firmware runtime entrypoints.
 
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial

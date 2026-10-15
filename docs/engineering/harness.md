@@ -115,6 +115,22 @@ repair only the demonstrated defect. Record unknown causes as unknown.
 Coverage is a blind-spot detector, not a percentage game. Risky features and
 bug fixes must add tests at the lowest layer that proves the behavior.
 
+### Names describe scope, not four mandatory suites
+
+| Scope | Example |
+| --- | --- |
+| Unit | CRC calculation, one validation rule or reducer transition. |
+| Module integration | Framing plus envelope validation; sometimes called unit integration. |
+| Component | Gateway runtime with its real queue, session and writer seams. |
+| Component integration / contract | Actual C-produced bytes through the Rust consumer, not independent matching fakes. |
+| System / HIL | Selected host/firmware/hardware loop; separate native/UI and physical claims. |
+
+A Rust integration-test file is a packaging choice, not automatically system
+evidence. One test may cover several scopes. Select the smallest checks for the
+changed risks; do not duplicate a scenario at every level or run all levels for
+every edit. Verification checks stated rules; validation checks whether those
+rules meet the intended engineering workflow. Both need explicit non-claims.
+
 ## Behavioural dependencies across boundaries
 
 Dependency direction alone does not prove that collaborating components agree
@@ -236,6 +252,17 @@ A meaningful slice is ready when scope, acceptance criteria, verification
 commands, risks, and non-goals are known. It is done when its criteria pass,
 tests exist at the appropriate layer, architecture remains intact, and any
 known trade-off is documented.
+
+### Requirements live with their owning contracts
+
+Docs-as-code is the storage/review method, not a substitute for requirements.
+Use product scope for user outcomes, ADRs for decisions, owning contracts for
+observable invariants, and slice acceptance/evidence for verification. Do not
+copy these into a separate monolithic requirements document. For a risky
+interface, stable local rule IDs can link a contract row to named tests and
+pending evidence; one test may verify several rules. Keep target/implemented/HIL
+status distinct. Formal safety/regulatory traceability would be a separately
+agreed process, not something this lightweight mapping claims to provide.
 
 ## Evidence matrix for non-trivial slices
 

@@ -1,4 +1,5 @@
 #include "h1/gateway_packet.h"
+#include "gateway_framing.h"
 
 #include <string.h>
 
@@ -36,7 +37,7 @@ uint32_t h1_gateway_crc32c(const uint8_t *bytes, size_t length) {
     return crc ^ UINT32_C(0xFFFFFFFF);
 }
 
-static h1_gateway_packet_result_t h1_cobs_encode(
+h1_gateway_packet_result_t h1_cobs_encode(
     const uint8_t *input,
     size_t input_length,
     uint8_t *output,
@@ -84,7 +85,7 @@ static h1_gateway_packet_result_t h1_cobs_encode(
     return H1_GATEWAY_PACKET_OK;
 }
 
-static h1_gateway_packet_result_t h1_cobs_decode(
+h1_gateway_packet_result_t h1_cobs_decode(
     const uint8_t *input,
     size_t input_length,
     uint8_t *output,
