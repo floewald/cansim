@@ -104,4 +104,6 @@ reset are different interventions; leave ECU state fixed for the comparison.
 
 Stop on unexpected wiring/controller/authority faults. Otherwise stop after
 the selected bounded capture and analyse it, rather than accumulating resets.
-Current result: **both new cases pending**.
+Result update, 2026-10-15: one [paired warm-attach baseline](../fixtures/warm-attach-cli-2026-10-15.md)
+completed cleanly, without reproducing the startup fault. Case B remains pending;
+do not repeat A until a preferred failure appears or call the old issue fixed.
