@@ -461,3 +461,14 @@ verified** as separate milestones. At this checkpoint only reproduction and
 the [new session direction](../adr/0011-explicit-gateway-capture-sessions.md)
 are established. Existing behavioural-dependency checks already cover this;
 no new review tier, mandatory document or blanket suite is added.
+
+## 2026-10: Idempotent replies can cross a pending lifecycle boundary
+
+RX runtime review found the host rejected an exact cached Ready while waiting
+for Stopped. An earlier Start retry can legitimately yield that reply before
+the device processes Stop. A red-first regression now consumes actual C runtime
+output in that order. Exact current Ready is a no-op in Capturing and Stopping;
+changed fields/identity, closed captures and first-fault latches stay protected.
+When testing idempotency, include an earlier reply arriving during the next
+pending phase, not only duplicates inside their original phase. This is a
+software composition guarantee, not serial scheduling or deployed HIL proof.

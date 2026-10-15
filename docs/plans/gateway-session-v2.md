@@ -36,6 +36,9 @@ It does not fix the deployed v1 runtime or authorize physical access.
 - [ ] V2.2: Implement the portable gateway lifecycle/fences and bounded replay
   receipts through its actual queue/writer/controller seams. Test source output
   against the real Rust consumer; do not introduce a separate mock runtime.
+  - [x] [V2.2a RX-only runtime/admission tracer](gateway-v2-rx-runtime.md).
+    Guarded TX cancellation/admitted-controller disposition fences remain open;
+    receive-only success cannot verify them.
 - [ ] V2.3: Integrate explicit host mode, passive discovery, Start/Ready admission,
   bounded retries, bootstrap retention and Stop in the single background owner.
   Preserve application reservation, fault latch and final enqueue policy.
@@ -81,7 +84,7 @@ It does not fix the deployed v1 runtime or authorize physical access.
 ## Return point
 
 V2.1 pure grammar is complete with the scoped TX checkpoint above. Next is
-V2.2 actual portable runtime/fences and producer/consumer composition, not
+V2.2 guarded TX fences after the RX-only runtime tracer, not
 another unchanged HIL attempt. Reused COBS/CRC primitives do not broaden legacy
 acceptance. Keep the original seven startup tests as historical/legacy
 contracts; add new-mode cases rather than changing their expected faults to
@@ -101,4 +104,5 @@ These are reviewed target rules and future test cases, not implemented v2
 tests or a fixed runtime. No full core gate repeated for documentation-only
 changes, no firmware compilation or hardware access. The implementation
 checklists remain open until code and its stated evidence exist. Check Git/PR
-integration before resuming this branch; next V2.1 begins from synchronized main.
+integration and current-work before resuming; later slices begin on synchronized
+main, not on the historical contract branch.
