@@ -9,7 +9,8 @@ use cansim_application::{
 use cansim_cli::{
     CliCommand, GatewaySnapshotOptions, HELP_TEXT, parse_arguments, render_device_inventory,
     render_motor_demo, render_physical_recording_inspection, render_physical_recording_summary,
-    render_physical_stream_inspection, render_recording_inspection, write_motor_demo_html,
+    render_physical_stream_inspection, render_physical_stream_summary_json,
+    render_recording_inspection, write_motor_demo_html,
 };
 use cansim_core::{AdapterId, RecordingId};
 use cansim_esp32_serial::{SerialDeviceDiscovery, open_explicit};
@@ -103,6 +104,15 @@ fn main() {
                 }
             }
         }
+        Ok(CliCommand::InspectPhysicalStreamSummaryJson { input }) => {
+            match PhysicalStreamRecordingAnalysis::open(input) {
+                Ok(analysis) => println!("{}", render_physical_stream_summary_json(&analysis)),
+                Err(error) => {
+                    eprintln!("Cansim physical stream summary failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Ok(CliCommand::ReceiveGatewayH1 {
             port,
             adapter,
@@ -124,7 +134,9 @@ fn main() {
         Ok(CliCommand::Help) => print_help(),
         Err(error) => {
             eprintln!("{error}");
-            print_help();
+            // Failed commands must not contaminate a redirected machine-output
+            // stream. Explicit help still belongs on stdout.
+            eprint!("{HELP_TEXT}");
             std::process::exit(2);
         }
     }

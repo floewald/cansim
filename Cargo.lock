@@ -259,6 +259,7 @@ dependencies = [
  "cansim-core",
  "cansim-esp32-serial",
  "cansim-physical",
+ "serde_json",
 ]
 
 [[package]]
