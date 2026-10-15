@@ -5,6 +5,15 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Active docs slice: [behavioural dependency checks](boundary-lifecycle-checks.md),
+`codex/boundary-lifecycle-checks` from synchronized main `19dd17b` (PR #25).
+Adds one affected-boundary row and real producer/consumer composition evidence
+to existing plans/gates, not another framework/review/full-suite loop. No
+runtime, firmware or authority policy changes; unrelated backlog edits preserved.
+Operator reconfirmed unchanged bench setup for one bounded receive-only paired
+warm-attach observation. Capture waits for PulseView closure and ownership
+verification; no device open, acquisition, reset or flashing performed here.
+
 Latest agreed HIL investigation: [startup verification checklist](../../hil/docs/startup-verification-checklist.md),
 prepared in `codex/startup-verification-checklist` from synchronized main
 `81b61d5`. Case A is fresh host attachment to a powered gateway with no Reset;
