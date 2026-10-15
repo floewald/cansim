@@ -1,0 +1,26 @@
+# Compile the actual profile guard with synthetic macros; no SDK or local board.
+function(check_profile name expected)
+    execute_process(COMMAND "${C_COMPILER}" -std=c11 -Wall -Wextra -Werror
+        -fsyntax-only "-I${PROFILE_DIRECTORY}" -DH1_BOARD_ROLE_GATEWAY=1
+        ${ARGN} "${PROBE}" RESULT_VARIABLE result ERROR_VARIABLE diagnostic)
+    if(expected STREQUAL "pass")
+        if(NOT result EQUAL 0)
+            message(FATAL_ERROR "${name}: ${diagnostic}")
+        endif()
+    elseif(result EQUAL 0 OR NOT diagnostic MATCHES "session.v2")
+        message(FATAL_ERROR "${name}: expected profile refusal, got ${result}: ${diagnostic}")
+    endif()
+endfunction()
+set(valid -DH1_EXPECT_SESSION_V2_RX_PROFILE=1 -DCONFIG_CANSIM_SESSION_V2_RX_PROFILE=1
+    -DCONFIG_CANSIM_H1_PHYSICAL_PROFILE=1 -DH1_BOARD_ROLE=1)
+check_profile(default pass)
+check_profile(v2 pass ${valid})
+check_profile(no_expected fail -DCONFIG_CANSIM_SESSION_V2_RX_PROFILE=1
+    -DCONFIG_CANSIM_H1_PHYSICAL_PROFILE=1 -DH1_BOARD_ROLE=1)
+check_profile(no_config fail -DH1_EXPECT_SESSION_V2_RX_PROFILE=1)
+check_profile(no_physical fail -DH1_EXPECT_SESSION_V2_RX_PROFILE=1
+    -DCONFIG_CANSIM_SESSION_V2_RX_PROFILE=1 -DH1_BOARD_ROLE=1)
+check_profile(wrong_role fail -DH1_EXPECT_SESSION_V2_RX_PROFILE=1
+    -DCONFIG_CANSIM_SESSION_V2_RX_PROFILE=1 -DCONFIG_CANSIM_H1_PHYSICAL_PROFILE=1 -DH1_BOARD_ROLE=2)
+check_profile(h2 fail ${valid} -DCONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE=1)
+check_profile(fault fail ${valid} -DCONFIG_CANSIM_H1_FAULT_BENCH_PROFILE=1)

@@ -5,23 +5,24 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active slice: [V2.2b guarded runtime/controller fences](gateway-v2-tx-fences.md),
-branch `codex/gateway-v2-tx-fences` from synchronized `4881c7e`. Same C outbox and
-existing H2 final-enqueue policy; six new Rust tests / 41 actual C-produced
-synthetic packets. Pending intent is canceled before a session fence; accepted
-controller work blocks replacement and holds Stop pending until known terminal.
-Unknown cannot retire it or clear the host fault. Standalone RX mode unchanged.
-Bounded review PASS after two red-first P2 repairs: explicit old-intent expiry
-outcome, and cancellation capacity/sequence preflight before Start mutation.
-Focused Rust, 14 selected C, 12 Release and final `cargo xtask check` PASS
-(177 Markdown files). Exact evidence/non-claims are in the plan.
-Inspect Git/PR and the plan before resuming; do not recreate this implementation.
-Next V2.3 single host owner/retries/bootstrap retention, then storage/platform
-migration and separately authorized HIL. No serial opening, SDK/flash, physical
-CAN action or deployed startup repair. Preserve unrelated backlog/bench/inventory
-edits; historical malformed-byte cause stays unknown and legacy behavior intact.
-Earlier pure grammar is integrated through PR #34, and the
-[RX runtime/admission tracer](gateway-v2-rx-runtime.md) through PR #35 (`4881c7e`).
+Software checkpoint: [finite session-v2 RX CLI/profile](session-v2-rx-cli.md), branch
+`codex/session-v2-rx-cli` from synchronized main `62dd711` (PR #36 guarded fences).
+Actual-C fixture demo completes Discover/Start/Ready/frame/Stop/Stopped. The
+application owns one port/reservation, retries, bounded raw/bootstrap retention
+and faults; adapter/CLI are explicitly v2-only. Opt-in RX firmware compiles
+with pinned ESP-IDF; source-bound flash still needs a clean reviewed checkout.
+One review found pre-dispatch partial Ready could establish scope; red-first
+regression/repair and same-review closure pass. Final `cargo xtask check` passes
+(179 Markdown files); focused/SDK/Release evidence is in the linked plan.
+Inspect Git/PR integration before resuming; do not recreate this checkpoint.
+No serial opening, reset, flash, CAN control or analyser operation this slice.
+Next: ask operator approval for the exact gateway-only image/flash and bounded
+receive attempt under the [procedure](../../hil/docs/session-v2-rx-cli.md).
+ECU unchanged, servo absent per operator. Existing v1 desktop is incompatible
+with the new profile; no automatic fallback/restoration. Guarded background
+migration, v2 canonical recording/schema, UI and indefinite capture stay open.
+Preserve unrelated backlog/bench/inventory edits. Historical malformed-byte
+cause stays unknown; deployed startup repair and HIL acceptance are not claimed.
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four

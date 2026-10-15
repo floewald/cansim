@@ -53,6 +53,7 @@ static size_t write_bytes(void *context, const uint8_t *bytes, size_t length) {
     h1_gateway_packet_v2_t p = {0};
     CHECK(!h1_v2_rx_runtime_observe(s->reenter, &f, 110U));
     CHECK(h1_v2_rx_runtime_receive(s->reenter, &p, 110U) == H1_V2_RX_BUSY);
+    CHECK(!h1_v2_rx_runtime_source_failed(s->reenter));
   }
   memcpy(s->frames[s->count], bytes, accepted);
   s->lengths[s->count++] = accepted;
@@ -363,6 +364,17 @@ static void failed_transition_writes(void) {
   }
 }
 int main(void) {
+  {
+    h1_v2_rx_runtime_t r;
+    sink_t s = {0};
+    init(&r);
+    CHECK(receive(&r, start(false), 100U) == H1_V2_RX_PREPARED);
+    CHECK(h1_v2_rx_runtime_source_failed(&r));
+    CHECK(r.state == H1_V2_FAILED && r.failure == H1_V2_RX_FAILURE_SOURCE);
+    CHECK(r.reply_pending && h1_v2_rx_runtime_write_next(&r, write_bytes, &s) ==
+                                 H1_V2_RX_WRITE_FAILED);
+    CHECK(s.count == 0U); /* A source fault cannot publish a clean Ready. */
+  }
   failed_transition_writes();
   failure_and_dedup_checks();
   puts("# cansim-gateway-rx-runtime-v2");

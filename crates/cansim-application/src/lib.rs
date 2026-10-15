@@ -38,6 +38,11 @@ pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDis
 
 mod background_recording;
 mod connection_ownership;
+mod session_v2_rx;
+pub use session_v2_rx::{
+    RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
+    RxSessionV2State, RxSessionV2WriteOutcome,
+};
 mod device_discovery;
 mod finite_recording_workspace;
 mod latest_message;

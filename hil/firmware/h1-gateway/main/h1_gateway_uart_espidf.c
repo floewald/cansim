@@ -55,6 +55,13 @@ esp_err_t h1_gateway_uart_start_protocol(void) {
 bool h1_gateway_uart_try_read_byte(uint8_t *out_byte, TickType_t wait) {
     return out_byte != NULL && uart_read_bytes(UART_NUM_0, out_byte, 1U, wait) == 1;
 }
+size_t h1_gateway_uart_write_bytes(const uint8_t *bytes, size_t length) {
+    if (bytes == NULL || length == 0U) {
+        return 0U;
+    }
+    const int n = uart_write_bytes(UART_NUM_0, (const char *)bytes, length);
+    return n > 0 && (size_t)n <= length ? (size_t)n : 0U;
+}
 
 bool h1_gateway_uart_write_packet(const h1_gateway_packet_t *packet) {
     uint8_t framed[H1_GATEWAY_MAX_FRAMED_BYTES];

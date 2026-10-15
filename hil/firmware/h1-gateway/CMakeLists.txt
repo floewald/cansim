@@ -2,9 +2,9 @@ cmake_minimum_required(VERSION 3.16)
 
 set(
     H1_BUILD_PROFILE "safe" CACHE STRING
-    "H1 profile: safe, physical receive-only, h2-tx, or fault-bench"
+    "H1 profile: safe, physical, h2-tx, fault-bench, or session-v2-rx"
 )
-set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx fault-bench)
+set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx fault-bench session-v2-rx)
 
 set(H1_COMMON_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../h1-common")
 set(H1_LOCAL_BOARD_CONFIG "${H1_COMMON_DIRECTORY}/h1_board_config.local.h")
@@ -26,6 +26,12 @@ elseif(H1_BUILD_PROFILE STREQUAL "physical")
     endif()
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/h1-physical.defaults")
     message(STATUS "Cansim H1 gateway profile: physical (isolated bench only)")
+elseif(H1_BUILD_PROFILE STREQUAL "session-v2-rx")
+    if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
+        message(FATAL_ERROR "session-v2-rx requires ${H1_LOCAL_BOARD_CONFIG}")
+    endif()
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/session-v2-rx.defaults")
+    message(STATUS "Cansim gateway profile: explicit session-v2 receive-only")
 elseif(H1_BUILD_PROFILE STREQUAL "h2-tx")
     if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
         message(FATAL_ERROR "H1 H2-TX profile requires ${H1_LOCAL_BOARD_CONFIG}")
@@ -39,7 +45,7 @@ elseif(H1_BUILD_PROFILE STREQUAL "fault-bench")
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/h1-fault-bench.defaults")
     message(STATUS "Cansim H1 gateway profile: bounded serial fault (isolated bench only)")
 else()
-    message(FATAL_ERROR "H1_BUILD_PROFILE must be 'safe', 'physical', 'h2-tx', or 'fault-bench'")
+    message(FATAL_ERROR "H1_BUILD_PROFILE must be safe, physical, h2-tx, fault-bench, or session-v2-rx")
 endif()
 
 if("$ENV{IDF_PATH}" STREQUAL "")

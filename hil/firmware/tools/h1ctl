@@ -42,8 +42,13 @@ H2 fixed-target gateway image (separate from receive-only physical):
   h2-flash --role gateway --port /dev/cu.<identified-device> --isolated-bench
   h2-monitor --role gateway --port /dev/cu.<identified-device> --isolated-bench
 
+Session-v2 receive-only gateway (not compatible with the legacy desktop):
+  v2-rx-build --role gateway
+  v2-rx-flash --role gateway --port /dev/cu.<identified-device> --isolated-bench
+
 `physical-flash` never builds: it requires a prior matching physical build and
 its verified manifest. `h2-flash` likewise consumes only a matching H2 build.
+`v2-rx-flash` consumes only a matching session-v2-rx build.
 `fault-flash` consumes only a matching fault-bench build. Fault injection is
 compile-time opt-in; use an isolated bench with actuator power disconnected.
 This helper never chooses a serial port or role automatically. The H2 image
@@ -105,6 +110,7 @@ build_directory_for_role() {
   local profile="${2:-physical}"
   case "${profile}" in
     physical|fault-bench) ;;
+    session-v2-rx) [[ "$1" == gateway ]] || die "session-v2-rx supports only gateway" ;;
     *) die "unsupported physical build profile ${profile}" ;;
   esac
   printf '%s/build-%s\n' "$(project_for_role "$1")" "${profile}"
@@ -266,6 +272,7 @@ verify_build_manifest() {
   local profile="${2:-physical}"
   local command_prefix=physical
   [[ "${profile}" != fault-bench ]] || command_prefix=fault
+  [[ "${profile}" != session-v2-rx ]] || command_prefix=v2-rx
   local project build_directory binary manifest current_idf
   project="$(project_for_role "${role}")"
   build_directory="$(build_directory_for_role "${role}" "${profile}")"
@@ -493,6 +500,26 @@ main() {
     require_physical_configuration "${role}"
     require_role_port_binding "${role}" "${port}"
     run_idf "${role}" -B build-physical -D H1_BUILD_PROFILE=physical -p "${port}" monitor
+    ;;
+  v2-rx-build)
+    [[ "$#" -eq 3 ]] || die "v2-rx-build requires exactly --role gateway"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == gateway ]] || die "session-v2-rx supports only gateway"
+    require_physical_configuration "${role}"
+    require_clean_tracked_source
+    run_idf "${role}" -B build-session-v2-rx -D H1_BUILD_PROFILE=session-v2-rx build
+    write_build_manifest "${role}" session-v2-rx
+    ;;
+  v2-rx-flash)
+    [[ "$#" -eq 6 ]] || die "v2-rx-flash requires --role gateway --port <device> --isolated-bench"
+    role="$(parse_role "${2:-}" "${3:-}")"
+    [[ "${role}" == gateway ]] || die "session-v2-rx supports only gateway"
+    port="$(parse_port "${4:-}" "${5:-}")"
+    require_isolated_bench_acknowledgement "${6:-}"
+    require_physical_configuration "${role}"
+    require_role_port_binding "${role}" "${port}"
+    verify_build_manifest "${role}" session-v2-rx
+    flash_verified_build "${role}" "${port}" session-v2-rx
     ;;
   h2-build)
     [[ "$#" -eq 3 ]] || die "h2-build requires exactly --role gateway"

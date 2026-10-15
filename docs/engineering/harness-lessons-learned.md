@@ -485,3 +485,16 @@ cancellation plus the new Ready floor before mutation. Full-queue refusal is
 the capacity near miss. Review wrappers' separately owned pending state and
 all preparation costs, not only their delegated policy's return code. These
 are software guarantees, not deployed controller or hardware acceptance.
+
+## 2026-10: Pre-dispatch provenance survives read fragmentation
+
+The v2 receive-owner review found that draining every complete packet before
+Start was insufficient: the same read could include only the prefix of an early
+Ready. Its remaining bytes later passed correlation and incorrectly established
+scope. An actual-C-byte regression withholds the real reply and tests every
+Ready prefix cut across dispatch; it failed before the repair. The owner now
+keeps that packet bootstrap through its delimiter without resetting away raw
+evidence. The positive near miss admits a genuinely post-dispatch reply.
+For request boundaries, test partial messages crossing dispatch as well as
+complete early/late messages. This is software ordering proof, not USB timing
+or historical HIL root-cause closure; no extra review tier is needed.

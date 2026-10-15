@@ -17,3 +17,9 @@ do not attach a text monitor concurrently. Host tests and compiled images are
 not a complete HIL command/status proof or durable recording.
 
 Use `../tools/h1ctl` from the repository root for all supported commands.
+
+The explicit `session-v2-rx` profile is a separate receive-only tracer using the
+portable v2 runtime. It is incompatible with the legacy desktop/CLI, offers no
+Arm/target API and keeps its own source-bound build/flash manifest. See the
+[receive CLI procedure](../../docs/session-v2-rx-cli.md). A compiled image is
+not a flashed or HIL-verified startup repair; default profiles stay unchanged.

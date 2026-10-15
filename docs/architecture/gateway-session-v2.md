@@ -15,8 +15,11 @@ now implements discovery and ordered Start/Stop through a real bounded C writer
 and pure Rust admission. It cannot admit TX and is not a deployed firmware or
 host owner. The [guarded runtime tracer](../plans/gateway-v2-tx-fences.md) adds
 software-only pending-intent cancellation and retained controller-work fences
-through that same writer. Owner/bootstrap retention, storage and platform
-migration remain pending; the target below describes the full design.
+through that same writer. A separate finite [receive CLI tracer](../plans/session-v2-rx-cli.md)
+now owns bounded bootstrap retention, discovery/Start/Stop and diagnostics,
+with an opt-in RX-only ESP binding. It is not deployed or connected to canonical
+recording, native UI or guarded TX. Those migrations remain pending; the target
+below describes the full design.
 
 ## Versions, identities and bounded state
 
@@ -100,7 +103,9 @@ Ready after activation never resets that expectation or the accepted horizon.
 
 Retain pre-Ready complete packets and partial/corrupt ingress as bounded,
 identified bootstrap evidence with explicit omissions/truncation and original
-clocks. Before Ready, valid foreign-session traffic is old evidence, not corrupt
+clocks. A packet already begun before Start dispatch remains bootstrap through
+its delimiter; completing it later cannot make it a response to that Start.
+Before Ready, valid foreign-session traffic is old evidence, not corrupt
 CAN. It is not silently discarded or relabelled as current observations. After
 matching Ready, a foreign-session event violates the single writer's fence:
 retain it as rejected evidence, do not advance the current horizon, and latch

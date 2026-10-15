@@ -16,7 +16,9 @@ pub use device_discovery::SerialDeviceDiscovery;
 mod recording_source;
 pub use recording_source::{Esp32RecordingSource, open_recording_explicit};
 mod duplex;
+mod session_v2_rx;
 pub use duplex::{Esp32H2Duplex, open_duplex_explicit};
+pub use session_v2_rx::{SessionV2RxSerial, open_session_v2_rx_explicit};
 mod diagnostics;
 pub use diagnostics::{
     CaptureLimits, CaptureSnapshot, CaptureTruncation, DiagnosticCapture, DiagnosticOperation,

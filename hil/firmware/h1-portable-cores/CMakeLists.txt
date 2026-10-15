@@ -39,7 +39,8 @@ add_test(NAME h1_gateway_startup_vectors_consistency
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )
 
-# Opt-in host codec target, not added to the current ESP-IDF wrapper/runtime.
+# Host codec target. The opt-in RX-v2 ESP profile separately selects its needed
+# sources; default/legacy firmware does not change protocol.
 add_library(h1_gateway_v2_codec STATIC src/gateway_packet_v2.c src/gateway_session_payload_v2.c src/gateway_evidence_payload_v2.c src/gateway_tx_payload_v2.c)
 target_link_libraries(h1_gateway_v2_codec PUBLIC h1_gateway_core)
 target_compile_options(h1_gateway_v2_codec PRIVATE -Wall -Wextra -Werror -pedantic)
@@ -86,7 +87,8 @@ add_test(NAME h1_gateway_v2_tx_vectors_consistency
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )
 
-# Stateful RX component is separate from pure wire grammar and remains host-only.
+# Stateful RX component is separate from grammar; the explicit RX-v2 profile
+# also compiles these sources, while legacy ESP profiles remain unchanged.
 add_library(h1_gateway_v2_rx_runtime STATIC src/gateway_rx_runtime_v2.c)
 target_link_libraries(h1_gateway_v2_rx_runtime PUBLIC h1_gateway_v2_codec)
 target_compile_options(h1_gateway_v2_rx_runtime PRIVATE -Wall -Wextra -Werror -pedantic)
@@ -113,6 +115,23 @@ add_test(NAME h1_gateway_v2_guarded_runtime_vectors_consistency
         -DPRODUCER=$<TARGET_FILE:h1_gateway_v2_guarded_runtime_tests>
         -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-guarded-runtime-v2.hex
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
+add_executable(h1_session_v2_rx_cli_vectors tests/session_v2_rx_cli_vectors.c)
+target_link_libraries(h1_session_v2_rx_cli_vectors PRIVATE h1_gateway_v2_rx_runtime)
+target_compile_options(h1_session_v2_rx_cli_vectors PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_session_v2_rx_cli_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_session_v2_rx_cli_vectors>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/session-v2-rx-cli.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+add_test(NAME h1_session_v2_profile_contract
+    COMMAND ${CMAKE_COMMAND}
+        -DC_COMPILER=${CMAKE_C_COMPILER}
+        -DPROFILE_DIRECTORY=${CMAKE_CURRENT_SOURCE_DIR}/../h1-gateway/main
+        -DPROBE=${CMAKE_CURRENT_SOURCE_DIR}/tests/session_v2_profile_probe.c
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/session_v2_profile_contract.cmake
 )
 
 add_executable(h1_servo_actuator_tests
