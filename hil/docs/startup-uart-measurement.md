@@ -7,6 +7,9 @@ See the [fault tree](../../docs/plans/startup-capture-findings.md) and
 [H2 procedure](h2-duplex-verification.md).
 For probe-by-probe setup, PulseView settings and the paired commands, use the
 [beginner walkthrough](logic-analyser-getting-started.md).
+For ordered warm-attach versus fresh-start cases and the distinction between
+simulation, reception and saving, use the
+[startup verification checklist](startup-verification-checklist.md).
 
 ## Why the logic analyser helps
 
