@@ -49,7 +49,7 @@ gate once; no UI redesign or unrelated cleanup. Preserve unrelated dirty docs.
 
 ## Checkpoint
 
-Implemented software checkpoint; no hardware action performed. The fixture demo
+At the implemented software checkpoint, no hardware action had run. The fixture demo
 uses seven-byte reads through the real application owner and validates every
 host request against actual portable-C output. Final `cargo xtask check` passes
 (format/lint/tests and 179 Markdown files), as does `git diff --check`. Do not
@@ -82,6 +82,15 @@ After verified software integration, obtain approval for a
 gateway-only source-bound flash and one five-second receive attempt using the
 [procedure](../../hil/docs/session-v2-rx-cli.md). Preserve unrelated dirty docs;
 the flash tooling's clean-source guard remains enabled. ECU stays unchanged.
+One approved gateway flash and five-second receive attempt now have
+[HIL evidence](../../hil/fixtures/session-v2-rx-2026-10-15.md): 60 frames,
+sequence0..59 and clean Stopped60 without current fault or omissions. Gateway
+remains on RX-v2; old desktop incompatible, ECU unchanged, serial released.
+This is one first-session pass, not same-boot replacement or full V2.6. The
+clean build required the existing ignored baseline SDK defaults; their exact
+values/hashes and the packaging gap are recorded, not silently fixed in source.
+
 Canonical recording, guarded TX/background/native migration, high-rate loading,
 USB/reset timing, original malformed-byte cause and deployed startup repair
-remain unproven. Do not mark the whole V2.3/V2.5 milestone done.
+remain unproven beyond that measured attempt. Do not mark the whole V2.3/V2.5
+milestone done. Next hardware step requires separate fresh-host authorization.

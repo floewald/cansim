@@ -59,6 +59,9 @@ It does not fix the deployed v1 runtime or authorize physical access.
 - [ ] V2.6: Separately authorized HIL: same-boot new host and fresh boot, passive
   capture first, then independently authorized guarded TX if eligible. Preserve
   original pin/host evidence; create new regressions for any new fault.
+  - [x] [First RX session after gateway flash](../../hil/fixtures/session-v2-rx-2026-10-15.md):
+    60 real Classic frames, explicit Ready floor and clean Stop. Same-boot
+    replacement, power-on timing and guarded TX remain unverified.
 
 ## Executable acceptance scenarios for V2.1–V2.3
 

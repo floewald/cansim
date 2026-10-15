@@ -6,6 +6,10 @@ motor target or arbitrary CAN command. The existing desktop and legacy CLI
 still use v1: they cannot operate the new profile. Do not flash it while another
 tool depends on the current gateway image.
 
+One approved gateway-only flash and five-second first session now have
+[HIL evidence](../fixtures/session-v2-rx-2026-10-15.md): 60 real frames and
+confirmed clean Stop. Same-boot replacement and guarded TX remain separate.
+
 ## Try without hardware
 
 From the repository root:
@@ -27,6 +31,12 @@ Preserve unrelated user edits; do not stash or bypass that guard to build an
 image. A compile-only developer build from a dirty checkout is not a verified
 flash manifest. Use a clean checkout of the selected reviewed revision for the
 source-bound image.
+
+Current preparation caveat: the repository's broad `sdkconfig*` ignore also
+hides baseline `sdkconfig.defaults`. A clean checkout needs the existing
+ESP32-target / FreeRTOS1000Hz defaults supplied explicitly; retain their hash
+with the manifest as in the run receipt. Do not invent new defaults or silently
+claim a self-contained clean-clone build. Fixing that packaging gap is separate.
 
 ```sh
 hil/firmware/tools/h1ctl v2-rx-build --role gateway
