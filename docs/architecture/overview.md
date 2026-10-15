@@ -213,8 +213,12 @@ Shared synthetic vectors preserve scalar values and uncertainty; these messages
 are not current-session admission or canonical TX/CAN facts. Session-tagged
 receive-evidence bodies now have a separate [pure codec](gateway-evidence-payload-v2.md)
 with explicit identity/form, source-loss knowledge and software-clock provenance.
-TX grammar and runtime/host/storage migration remain open; no wire value is
-admitted as a current canonical fact by these codecs.
+The [guarded TX grammar](gateway-tx-payload-v2.md) now binds H2 requests to
+capture/configuration scope, distinguishes known terminal from Unknown and
+keeps rejected request scope separate from the evidence lane. Shared metadata
+helpers keep RX and TX wire layouts aligned. Runtime/host/storage migration
+remains open; no wire value is admitted as a current canonical fact or grant
+by these codecs.
 
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial

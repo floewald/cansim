@@ -2,8 +2,8 @@
 
 Pure adapter-edge grammar inside the [2.0 envelope](gateway-packet-v2.md),
 separate from [session control](gateway-session-payload-v2.md) and live admission.
-This fixes the receive-evidence subset of V2.1; TX request/result grammar remains
-pending. No existing runtime selects these codecs.
+This fixes the receive-evidence subset of V2.1; [guarded TX grammar](gateway-tx-payload-v2.md)
+is separate. No existing runtime selects these codecs.
 
 ## R1 — identity and exact layout
 

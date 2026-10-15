@@ -25,13 +25,14 @@ It does not fix the deployed v1 runtime or authorize physical access.
 
 ## Delivery checkpoints
 
-- [ ] V2.1: Freeze exact v2 envelope/type/payload layout and implement pure
+- [x] V2.1: Freeze exact v2 envelope/type/payload layout and implement pure
   Rust/C wire codecs with shared golden vectors. Both modes reject mixed versions;
   production v1 remains default/unchanged. No USB/CAN I/O.
   - [x] Envelope-only checkpoint: [V2.1a codecs](gateway-v2-envelope-codecs.md).
   - [x] [V2.1b session-control payloads](gateway-v2-session-payloads.md).
   - [x] [V2.1c receive-evidence payloads](gateway-v2-evidence-payloads.md).
-    TX request/result bodies remain open; codecs are not a live session.
+  - [x] [V2.1d scoped guarded TX payloads](gateway-v2-tx-payloads.md).
+    Pure grammar complete; codecs are not a live session or runtime repair.
 - [ ] V2.2: Implement the portable gateway lifecycle/fences and bounded replay
   receipts through its actual queue/writer/controller seams. Test source output
   against the real Rust consumer; do not introduce a separate mock runtime.
@@ -79,10 +80,13 @@ It does not fix the deployed v1 runtime or authorize physical access.
 
 ## Return point
 
-Next is V2.1, not another unchanged HIL attempt. Reuse v1 COBS/CRC primitives
-without broadening legacy acceptance. Keep the original seven startup tests as
-historical/legacy contracts; add new-mode cases rather than changing their
-expected faults to make the architecture appear repaired.
+V2.1 pure grammar is complete with the scoped TX checkpoint above. Next is
+V2.2 actual portable runtime/fences and producer/consumer composition, not
+another unchanged HIL attempt. Reused COBS/CRC primitives do not broaden legacy
+acceptance. Keep the original seven startup tests as historical/legacy
+contracts; add new-mode cases rather than changing their expected faults to
+make the architecture appear repaired. The original contract-slice receipt
+below is historical; see individual checkpoint plans for implemented codecs.
 
 Verification: all seven existing startup composition tests PASS via
 `cargo test --locked -p cansim-application --test gateway_startup_composition_contract --offline`.

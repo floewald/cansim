@@ -86,13 +86,50 @@ impl fmt::Display for EvidencePayloadV2Error {
 impl std::error::Error for EvidencePayloadV2Error {}
 type Error = EvidencePayloadV2Error;
 
-impl EvidencePayloadV2 {
-    fn validate(&self) -> Result<(), Error> {
-        if self.metadata.identity.capture_epoch == 0
-            || self.metadata.identity.nonce.iter().all(|byte| *byte == 0)
-        {
+impl EvidenceMetadataV2 {
+    // Shared with the TX result codec: one R1 record, not divergent copies of
+    // session identity, clock provenance or byte order at the two lanes.
+    pub(crate) fn validate(&self) -> Result<(), Error> {
+        if self.identity.capture_epoch == 0 || self.identity.nonce.iter().all(|byte| *byte == 0) {
             return Err(Error::InvalidIdentity);
         }
+        Ok(())
+    }
+    pub(crate) fn write(&self, bytes: &mut Vec<u8>) {
+        for value in [self.identity.boot, self.identity.capture_epoch] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.extend_from_slice(&self.identity.nonce);
+        for value in [
+            self.configuration,
+            self.stream_sequence,
+            self.device_time_us,
+        ] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.push(0); // Software observation time only; not wire/hardware timing.
+    }
+    pub(crate) fn read(r: &mut Reader<'_>) -> Result<Self, Error> {
+        let value = Self {
+            identity: CaptureIdentityV2 {
+                boot: r.u64()?,
+                capture_epoch: r.u64()?,
+                nonce: r.array()?,
+            },
+            configuration: r.u64()?,
+            stream_sequence: r.u64()?,
+            device_time_us: r.u64()?,
+        };
+        if r.byte()? != 0 {
+            return Err(Error::InvalidProvenance);
+        }
+        value.validate()?;
+        Ok(value)
+    }
+}
+impl EvidencePayloadV2 {
+    fn validate(&self) -> Result<(), Error> {
+        self.metadata.validate()?;
         match &self.body {
             EvidenceBodyV2::Frame {
                 capture_point,
@@ -119,15 +156,7 @@ impl EvidencePayloadV2 {
     pub fn to_packet(&self) -> Result<GatewayPacketV2, Error> {
         self.validate()?;
         let mut bytes = Vec::with_capacity(73);
-        let m = self.metadata;
-        for value in [m.identity.boot, m.identity.capture_epoch] {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        bytes.extend_from_slice(&m.identity.nonce);
-        for value in [m.configuration, m.stream_sequence, m.device_time_us] {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        bytes.push(0); // Software observation time only; not wire/hardware timing.
+        self.metadata.write(&mut bytes);
         match &self.body {
             EvidenceBodyV2::Frame {
                 capture_point,
@@ -182,23 +211,8 @@ impl EvidencePayloadV2 {
         if packet.request_id().value() != 0 {
             return Err(Error::InvalidRequestId);
         }
-        let mut r = Reader {
-            bytes: packet.payload(),
-            position: 0,
-        };
-        let metadata = EvidenceMetadataV2 {
-            identity: CaptureIdentityV2 {
-                boot: r.u64()?,
-                capture_epoch: r.u64()?,
-                nonce: r.array()?,
-            },
-            configuration: r.u64()?,
-            stream_sequence: r.u64()?,
-            device_time_us: r.u64()?,
-        };
-        if r.byte()? != 0 {
-            return Err(Error::InvalidProvenance);
-        }
+        let mut r = Reader::new(packet.payload());
+        let metadata = EvidenceMetadataV2::read(&mut r)?;
         let body = match r.byte()? {
             1 => {
                 let capture_point = match r.byte()? {
@@ -278,12 +292,22 @@ impl EvidencePayloadV2 {
 }
 // A bounded cursor keeps truncation from becoming unchecked indexing. All
 // allocations remain limited by the envelope and the Classic DLC validation.
-struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     bytes: &'a [u8],
     position: usize,
 }
 impl<'a> Reader<'a> {
-    fn take(&mut self, length: usize) -> Result<&'a [u8], Error> {
+    pub(crate) fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, position: 0 }
+    }
+    pub(crate) fn finish(self) -> Result<(), Error> {
+        if self.position == self.bytes.len() {
+            Ok(())
+        } else {
+            Err(Error::InvalidShape)
+        }
+    }
+    pub(crate) fn take(&mut self, length: usize) -> Result<&'a [u8], Error> {
         let end = self
             .position
             .checked_add(length)
@@ -295,16 +319,16 @@ impl<'a> Reader<'a> {
         self.position = end;
         Ok(value)
     }
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], Error> {
+    pub(crate) fn array<const N: usize>(&mut self) -> Result<[u8; N], Error> {
         self.take(N)?.try_into().map_err(|_| Error::InvalidShape)
     }
-    fn byte(&mut self) -> Result<u8, Error> {
+    pub(crate) fn byte(&mut self) -> Result<u8, Error> {
         Ok(self.array::<1>()?[0])
     }
-    fn u32(&mut self) -> Result<u32, Error> {
+    pub(crate) fn u32(&mut self) -> Result<u32, Error> {
         Ok(u32::from_le_bytes(self.array()?))
     }
-    fn u64(&mut self) -> Result<u64, Error> {
+    pub(crate) fn u64(&mut self) -> Result<u64, Error> {
         Ok(u64::from_le_bytes(self.array()?))
     }
 }

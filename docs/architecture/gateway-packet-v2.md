@@ -24,7 +24,7 @@ other version and neither changes mode after a decode error.
 | 10 | 0–114 | Opaque payload; not a v1 payload with an inferred session. |
 | final | 4 | CRC-32C of header and payload. |
 
-| Type | Reserved operation meaning, not yet implemented payload semantics |
+| Type | Operation meaning; payload validation is separate |
 | --- | --- |
 | `0x01` / `0x02` | Passive Discover / DiscoveryReport. |
 | `0x03` | Session-tagged gateway evidence. |
@@ -36,10 +36,11 @@ other version and neither changes mode after a decode error.
 Type names reserve the vocabulary. The separate
 [session-control payload codec](gateway-session-payload-v2.md) now validates
 seven control operations. The separate [receive-evidence codec](gateway-evidence-payload-v2.md)
-validates unsolicited CAN/capability/health/controller/loss bodies; TX grammar
-remains pending. Neither payload codec accepts the other's operations.
+validates unsolicited CAN/capability/health/controller/loss bodies. The
+[guarded TX codec](gateway-tx-payload-v2.md) validates scoped H2 requests and
+results. These payload codecs do not accept each other's operations.
 Recognizing `TxRequest` cannot authorize it; existing runtime parsers are not
-wired to either v2 codec.
+wired to these v2 codecs.
 
 ## E2/E3 — rejection and stream recovery
 
