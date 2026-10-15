@@ -5,21 +5,23 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active checkpoint: [V2.1b session-control payloads](gateway-v2-session-payloads.md),
-branch `codex/gateway-v2-session-payloads` from synchronized main `7f0ab37`.
-PR #31 integrated the envelopes; PR #30 the lifecycle target and #28/#29 the
-startup regressions. Pure Rust/C grammar now validates seven control operations,
-distinct identities/epochs, capability/boundary fields, typed terminal/Unknown
-summaries and contextual refusals. Eighteen synthetic C vectors agree with Rust;
-focused tests, Release checks, both bounded reviews and final core gate
-(171 Markdown files) PASS. Check Git/PR integration before resuming this branch.
-Public mutable records are revalidated before encoding; no session/authority
-state changes occur. See P1–P5 and named tests, not another simulator.
-Next: session-tagged evidence/TX bodies, then actual portable runtime/consumer
-composition, host/storage/platform migration and separately authorized HIL.
-V2.1 stays open until its remaining grammar exists. No operational v2 connection,
-startup repair, SDK build/flash or hardware action. Preserve unrelated dirty docs;
-historical malformed-byte cause stays unknown and legacy regressions stay intact.
+Active checkpoint: [V2.1c receive-evidence payloads](gateway-v2-evidence-payloads.md),
+branch `codex/gateway-v2-evidence-payloads` from synchronized main `a37b67e`.
+PR #32 integrated seven control payloads; #31 envelopes; #30 lifecycle target;
+#28/#29 startup regressions. Pure Rust/C receive grammar now preserves session
+identity, Classic ID/form/raw bytes, software clocks, health/controller states
+and exact/unknown source loss. Nineteen synthetic C vectors agree with Rust;
+seven new Rust regressions, legacy/control checks, seven startup regressions,
+eight selected C checks, six Release checks and bounded review PASS. Final
+`cargo xtask check` PASS (173 Markdown files); exact evidence is in the plan.
+Check Git/PR integration before resuming; do not recreate this implementation.
+No canonical current-fact admission, grant, sequence advancement or I/O.
+Next: TX request/result grammar with scoped grants and explicit stale-request
+correlation, then portable runtime/consumer composition, host/storage/platform
+migration and separately authorized HIL. V2.1 stays open until TX grammar exists.
+No operational v2 connection, startup runtime repair, SDK build/flash or hardware
+action. Preserve unrelated dirty docs; historical malformed-byte cause remains
+unknown and legacy regressions stay intact.
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four

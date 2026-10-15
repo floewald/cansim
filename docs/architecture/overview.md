@@ -211,7 +211,10 @@ The separate [session-control payload codec](gateway-session-payload-v2.md)
 now validates discovery, Start/Ready, Stop/Stopped and typed refusals in Rust/C.
 Shared synthetic vectors preserve scalar values and uncertainty; these messages
 are not current-session admission or canonical TX/CAN facts. Session-tagged
-evidence/TX bodies and runtime/host/storage migration remain open.
+receive-evidence bodies now have a separate [pure codec](gateway-evidence-payload-v2.md)
+with explicit identity/form, source-loss knowledge and software-clock provenance.
+TX grammar and runtime/host/storage migration remain open; no wire value is
+admitted as a current canonical fact by these codecs.
 
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial

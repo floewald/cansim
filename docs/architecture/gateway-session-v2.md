@@ -7,7 +7,9 @@ must freeze byte offsets/type tags and shared golden vectors before runtime
 integration. Do not describe semantic fields below as an existing wire codec.
 The standalone [v2 envelope codec](gateway-packet-v2.md) and
 [session-control payload codec](gateway-session-payload-v2.md) now fix wire
-grammar only. All state transitions and evidence/TX payloads remain pending.
+grammar only. The [receive-evidence codec](gateway-evidence-payload-v2.md)
+now preserves session-tagged CAN/capability/health/controller/loss bodies.
+All state transitions, live admission and TX payloads remain pending.
 
 ## Versions, identities and bounded state
 

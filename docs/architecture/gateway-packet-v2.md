@@ -35,7 +35,9 @@ other version and neither changes mode after a decode error.
 
 Type names reserve the vocabulary. The separate
 [session-control payload codec](gateway-session-payload-v2.md) now validates
-seven control operations; evidence/TX bodies remain unsupported there.
+seven control operations. The separate [receive-evidence codec](gateway-evidence-payload-v2.md)
+validates unsolicited CAN/capability/health/controller/loss bodies; TX grammar
+remains pending. Neither payload codec accepts the other's operations.
 Recognizing `TxRequest` cannot authorize it; existing runtime parsers are not
 wired to either v2 codec.
 

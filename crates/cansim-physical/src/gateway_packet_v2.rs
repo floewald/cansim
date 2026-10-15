@@ -14,7 +14,7 @@ pub enum GatewayPacketV2Type {
     Discover = 0x01,
     /// Read-only discovery response, not current-session readiness.
     DiscoveryReport = 0x02,
-    /// Future session-tagged evidence payload.
+    /// Session-tagged receive grammar is validated by its separate payload codec.
     Evidence = 0x03,
     /// Future guarded control payload, not generic CAN transmission.
     TxRequest = 0x10,
