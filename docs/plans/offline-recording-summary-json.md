@@ -71,7 +71,7 @@ No frontend/firmware/HIL suite for unchanged surfaces.
 - [x] Red-first parser/binary regression.
 - [x] Outer JSON mapping, explicit schema and CLI dispatch.
 - [x] Review, focused/final gates and user documentation.
-- [ ] Verified commit/integration receipt.
+- [x] Verified commit and PR receipt; GitHub merge confirmation remains external.
 
 HIL/UI feedback on PR #23 remains pending. This work does not advance S3/S4
 audit persistence, change fault latches or fix historical startup causes.
@@ -103,3 +103,15 @@ audit persistence, change fault latches or fix historical startup causes.
   at `/tmp/cansim-summary-final-gate.log`; `git diff --check` PASS. Native UI,
   Windows/Linux runtime, performance/load, firmware and physical hardware
   remain unproven by this slice.
+
+## Delivery receipt
+
+Tested implementation commit: `766c7284d6680a8b16f8d58e7f7e42e0454ab320`,
+base `02fd8dd607aefca1319409e46e3a674836ff7bb1`.
+[PR #24](https://github.com/floewald/cansim/pull/24) contains only this slice.
+This receipt/current-work update is documentation-only; Markdown/diff checks
+apply, with no repeated core gate for unchanged code. Under the applicable
+standing approval, merge only this verified PR head after checking the base,
+then fast-forward local main. Query GitHub for actual merge status/hash rather
+than treating this pre-merge receipt as confirmation. Existing dirty backlog
+edits are excluded from both commits.

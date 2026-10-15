@@ -10,16 +10,18 @@ at `02fd8dd`. Operator assessment of its receive-only table remains pending;
 the user is remote. Native ownership is still finite/legacy, not S2/S4, and
 there is no native-window/HIL claim. Sage styling/docking is separate work.
 
-Active software checkpoint: `codex/offline-recording-summary-json`, based on
+Verified software checkpoint: `codex/offline-recording-summary-json`, based on
 synchronized main `02fd8dd`. The [read-only summary slice](offline-recording-summary-json.md)
 adds `inspect physical-stream-v1 --input PATH --summary-json`: one versioned
 document for remote analysis, exact decimal quantities, bounded typed concerns,
 original clock provenance and explicit unknowns/non-claims. Six subprocess
 regressions PASS; independent review's bitrate-type finding is fixed red-first
 and closed. Saved recording `run-RVJqSa` exports 61 facts / 59 CAN frames and
-retains its startup concern; no hardware was opened. Final core gate/integration
-receipt belongs in that slice plan. Unrelated backlog edits remain untouched.
-Next: finish this software integration; shared guarded-session recording still
+retains its startup concern; no hardware was opened. Final core gate PASS at
+`766c728`; documentation-only receipt checks PASS. See [PR #24](https://github.com/floewald/cansim/pull/24)
+and query its merge status before resuming; do not recreate this implementation.
+Unrelated backlog edits remain untouched.
+Next: confirm PR #24 integration/sync; shared guarded-session recording still
 needs its persisted audit/version and writer-failure policy decision before
 S3/S4 implementation. Operator UI/ESP verification and eventual servo setup
 remain separate pending steps; no automatic reconnect or control.
