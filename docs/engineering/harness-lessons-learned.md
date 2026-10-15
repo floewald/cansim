@@ -446,3 +446,18 @@ still lacks a fresh-attachment boundary. Include producer guarantees and
 consumer assumptions in the existing evidence matrix, and exercise their real
 interaction, not only matching fakes. This identifies a supported software
 mechanism, not the exact historical HIL event or older malformed-byte cause.
+
+The [actual-C composition regressions](../../crates/cansim-application/tests/gateway_startup_composition_contract.rs)
+now prove fresh-host rejection versus valid established-host refresh and the
+application's no-write fault latch. A tiny original
+[recording-derived prefix](../../hil/fixtures/warm-attach-2026-10-15-prefix.md)
+protects the successful near miss separately from a derived ordering fault.
+An architectural assumption is testable: assert the observable ordering,
+identity, state mutation and authority rules at the real boundary. More unit
+tests of either half alone would not establish their agreement.
+
+Treat **reproduced**, **contract decided**, **runtime repaired**, and **HIL
+verified** as separate milestones. At this checkpoint only reproduction and
+the [new session direction](../adr/0011-explicit-gateway-capture-sessions.md)
+are established. Existing behavioural-dependency checks already cover this;
+no new review tier, mandatory document or blanket suite is added.

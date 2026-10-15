@@ -14,3 +14,4 @@ revisit trigger.
 - [ADR 0008: Initial discrete virtual time](0008-initial-discrete-virtual-time.md)
 - [ADR 0009: Session-owned deterministic virtual scheduler](0009-session-owned-virtual-scheduler.md)
 - [ADR 0010: Recording truth and projection boundary](0010-recording-truth-and-projection-boundary.md)
+- [ADR 0011: Explicit gateway capture sessions](0011-explicit-gateway-capture-sessions.md)

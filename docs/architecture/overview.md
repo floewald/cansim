@@ -196,6 +196,14 @@ facts remain opaque. H2 envelope/control failures still use their existing
 error/latch path. See the [startup diagnostic checkpoint](../plans/gateway-startup-diagnostics.md)
 and [analysis workflow](../engineering/diagnostic-analysis.md).
 
+[ADR 0011](../adr/0011-explicit-gateway-capture-sessions.md) defines the next
+gateway capture-session direction: an explicitly selected v2 Start/Ready/Stop
+boundary, separate session identity and preserved old evidence/authority
+dispositions. This is a [target contract](gateway-session-v2.md), not implemented
+behavior. Existing v1 remains unchanged; actual C/Rust composition regressions
+reproduce its fresh-host mismatch. See the [staged plan](../plans/gateway-session-v2.md)
+before changing wire, runtime, recording or platform ownership.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents

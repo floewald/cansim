@@ -117,3 +117,8 @@ protocol repair. The operator subsequently accepted the versioned-session
 direction above. Detailed retries, old-output admission and grant/pending-result
 handling still need review together before implementing it; no hardware action
 is required now.
+
+Follow-on: the accepted direction is now specified in
+[ADR 0011](../adr/0011-explicit-gateway-capture-sessions.md) and the
+[staged v2 contract/implementation plan](gateway-session-v2.md). The old tests
+remain legacy reproductions, not proof of that unimplemented repair.
