@@ -5,19 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active repair checkpoint: [gateway/host startup composition](gateway-host-startup-composition.md),
-branch `codex/gateway-host-startup-contract-test` from synchronized main `9998966`
-(PR #27 integrated the clean paired baseline). Actual portable-C output now
-reproduces fresh-host pre-capability rejection and the H2 control latch; the
-same ordered refresh is valid for an established host. Five focused Rust
-contracts and selected C runtime/fixture checks PASS. No production repair,
-firmware image change, flash or new hardware attempt. Final core gate PASS
-(163 Markdown files), Release producer consistency PASS and bounded independent
-review PASS. Verify branch/PR integration status before resuming; do not recreate
-this reproducer. Next requires the versioned fresh-session versus
-legacy refresh contract, including retries, old bytes and outstanding authority;
-do not replace it with reply reordering or warning suppression. Unrelated
-backlog/bench-plan/inventory edits preserved.
+Active checkpoint: [recording-derived startup regressions](gateway-host-startup-composition.md#recording-derived-regression-checkpoint),
+branch `codex/recorded-startup-regressions` from synchronized main `b2a4cce`.
+PR #28 integrated the actual-C reproducer and fault-latch regression; do not
+rebuild it. Added an operator-approved [194-byte original selection](../../hil/fixtures/warm-attach-2026-10-15-prefix.md)
+and two real-parser tests: successful original host-read boundaries/rechunking,
+and a separately labelled derived pre-request ordering fault. Seven focused
+composition tests, final core gate (164 Markdown files) and bounded independent
+provenance review PASS. Verify Git/PR integration before resuming this branch.
+No production repair, firmware change or new hardware action. The user accepted
+new versioned Start/Ready/Stop with explicit legacy mode and no silent fallback.
+Next: specify retries, old/in-flight bytes and outstanding authority together
+before runtime implementation; never reorder replies or suppress the latch.
+Unrelated backlog/bench-plan/inventory edits preserved.
 
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four
@@ -28,10 +28,10 @@ receive-only both exit 0.
 pin bytes; one incomplete final host packet is explicit. Local originals and
 derivation: `hil/artifacts/logic-analyser/2026-10-15/warm-attach-kgE61P/`.
 No intentional reset/flash/Arm/target, no retry; serial/analyser released.
-This is one clean baseline, not historical root-cause closure. Next: choose
-fresh-session/refresh contract and add real producer/consumer regression, not
-another hardware attempt until failure. Receipt branch:
-`codex/warm-attach-cli-baseline` from synchronized main `f1a5895`.
+This is one clean baseline, not historical root-cause closure. The receipt and
+actual producer/consumer regressions are integrated through PRs #27/#28.
+Continue the versioned session contract above, not another hardware attempt
+until failure.
 
 [Behavioural dependency harness checks](boundary-lifecycle-checks.md) integrated
 via PR #26 at `f1a5895`; no new framework/review/full-suite loop or runtime change.
