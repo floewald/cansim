@@ -8,7 +8,9 @@ tool depends on the current gateway image.
 
 One approved gateway-only flash and five-second first session now have
 [HIL evidence](../fixtures/session-v2-rx-2026-10-15.md): 60 real frames and
-confirmed clean Stop. Same-boot replacement and guarded TX remain separate.
+confirmed clean Stop. Its separately approved same-boot follow-up also passes:
+epoch 1 → 2 with the preserved sequence floor 60 and clean Stop at 120.
+That covers fresh-host-after-clean-Stop, not active takeover or guarded TX.
 
 ## Try without hardware
 

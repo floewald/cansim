@@ -61,7 +61,10 @@ It does not fix the deployed v1 runtime or authorize physical access.
   original pin/host evidence; create new regressions for any new fault.
   - [x] [First RX session after gateway flash](../../hil/fixtures/session-v2-rx-2026-10-15.md):
     60 real Classic frames, explicit Ready floor and clean Stop. Same-boot
-    replacement, power-on timing and guarded TX remain unverified.
+    replacement, power-on timing and guarded TX were not verified by that run.
+  - [x] Same-boot fresh host after clean Stop, in the same receipt: unchanged
+    boot, epoch 1 → 2, Ready floor 60, sequences 60–119, clean Stopped next 120.
+    Active-capture takeover, fault recovery and power-on timing remain open.
 
 ## Executable acceptance scenarios for V2.1–V2.3
 

@@ -5,37 +5,30 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-[First session-v2 RX HIL PASS](../../hil/fixtures/session-v2-rx-2026-10-15.md),
-receipt branch `codex/session-v2-rx-hil-evidence` from synchronized `0d2d9c4`
-(PR #37). One approved gateway `0001` flash and one five-second RX attempt:
-60 real frames (50 status0x101 / 10 heartbeat0x102), sequence0..59, clean
-Stopped60, no current fault/omissions. Original diagnostics463 events/5590bytes,
-not truncated. ECU `6` untouched, servo absent, all serial aliases released.
-Gateway remains **session-v2-rx**, incompatible with existing v1 desktop/H2.
-No auto-restore or second run. Local logs/images: `hil/artifacts/session-v2-rx-grzU38/`.
-Clean-checkout preparation exposed ignored baseline SDK defaults; exact existing
-values/hashes were retained. Track that packaging gap, not a speculative runtime
-repair. Next smallest HIL: separately approved same-boot fresh-host attempt;
-this one pass does not close full V2.6, historical malformed bytes or storage.
+[Same-boot fresh-host HIL PASS](../../hil/fixtures/session-v2-rx-2026-10-15.md#follow-up-same-boot-fresh-host-after-clean-stop),
+receipt branch `codex/session-v2-warm-hil-evidence` from synchronized `224c5d5`
+(PR #38). One approved five-second receive run, no reflash/intentional reset:
+same boot, epoch 1 → 2, Ready floor 60, 60 frames at sequences 60–119 and clean
+Stopped next 120. No fault/omissions; diagnostics 462 events/5590 bytes without
+truncation. Port released; ECU untouched, servo absent. Logs:
+`hil/artifacts/session-v2-warm-KpozXf/`. No further attempt authorized by this
+receipt. Gateway still RX-v2, incompatible with old desktop/H2.
+This proves fresh-host-after-clean-Stop, not active takeover or fault recovery.
+Next software: address the known SDK-defaults packaging gap, then v2 lifecycle
+recording/storage. Active takeover, power-on timing and guarded TX need separate
+HIL authorization; no blanket V2.6 completion.
 
-Software checkpoint: [finite session-v2 RX CLI/profile](session-v2-rx-cli.md), branch
-`codex/session-v2-rx-cli` from synchronized main `62dd711` (PR #36 guarded fences).
-Actual-C fixture demo completes Discover/Start/Ready/frame/Stop/Stopped. The
-application owns one port/reservation, retries, bounded raw/bootstrap retention
-and faults; adapter/CLI are explicitly v2-only. Opt-in RX firmware compiles
-with pinned ESP-IDF; source-bound build/flash completed in the HIL receipt above.
-One review found pre-dispatch partial Ready could establish scope; red-first
-regression/repair and same-review closure pass. Final `cargo xtask check` passes
-(179 Markdown files); focused/SDK/Release evidence is in the linked plan.
-Inspect Git/PR integration before resuming; do not recreate this checkpoint.
-That software-only slice did no hardware action; the HIL receipt above is separate.
-First deployment/receive evidence is linked above; do not reflash or repeat it
-from this historical software checkpoint. Follow the [procedure](../../hil/docs/session-v2-rx-cli.md)
-for a separately approved attempt. Existing v1 desktop is incompatible with
-the new profile; no automatic fallback/restoration. Guarded background
-migration, v2 canonical recording/schema, UI and indefinite capture stay open.
-Preserve unrelated backlog/bench/inventory edits. Historical malformed-byte
-cause stays unknown; broader startup/HIL acceptance is not claimed.
+Software baseline is PR #37 (`0d2d9c4`), the
+[finite RX CLI/profile](session-v2-rx-cli.md); focused/full checks and the one
+review's partial-Ready repair are recorded there. PR #38 added the first flash/RX
+receipt, sequences 0–59, with exact image/input hashes and local originals in
+`hil/artifacts/session-v2-rx-grzU38/`. No automatic fallback/restoration.
+Use the [procedure](../../hil/docs/session-v2-rx-cli.md), not historical permission,
+for any new attempt. Preserve unrelated backlog/bench/inventory edits. Guarded
+background/native migration, v2 canonical recording and indefinite capture remain
+open. Historical malformed-byte cause stays unknown.
+
+## Earlier checkpoints — historical, not next actions
 
 Earlier baseline: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four
