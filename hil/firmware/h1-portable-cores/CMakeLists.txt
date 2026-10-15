@@ -29,6 +29,16 @@ target_compile_options(h1_portable_cores_tests PRIVATE -Wall -Wextra -Werror -pe
 enable_testing()
 add_test(NAME h1_portable_cores_tests COMMAND h1_portable_cores_tests)
 
+add_executable(h1_gateway_startup_vectors tests/gateway_startup_vectors.c)
+target_link_libraries(h1_gateway_startup_vectors PRIVATE h1_gateway_core)
+target_compile_options(h1_gateway_startup_vectors PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_startup_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_startup_vectors>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-startup-producer-v1.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
 add_executable(h1_servo_actuator_tests
     tests/h1_servo_actuator_tests.c
     ../h1-motor-ecu/main/h1_motor_servo_espidf.c
