@@ -11,7 +11,8 @@ typedef enum {
   H1_V2_RX_FAILURE_CAPACITY,
   H1_V2_RX_FAILURE_CLOCK,
   H1_V2_RX_FAILURE_SEQUENCE,
-  H1_V2_RX_FAILURE_CONFIG
+  H1_V2_RX_FAILURE_CONFIG,
+  H1_V2_RX_FAILURE_SOURCE
 } h1_v2_rx_failure_t;
 typedef enum {
   H1_V2_RX_WAITING = 0,
@@ -55,6 +56,10 @@ h1_v2_rx_runtime_receive_byte(h1_v2_rx_runtime_t *runtime, uint8_t byte,
 bool h1_v2_rx_runtime_observe(h1_v2_rx_runtime_t *runtime,
                               const h1_can_frame_t *frame,
                               uint64_t software_receive_us);
+/* Platform-detected source uncertainty closes admission/writes, retaining
+ * the prefix. No count or clean Stop is fabricated; host Stop times out.
+ * Like other mutators, rejects writer-callback reentry without mutation. */
+bool h1_v2_rx_runtime_source_failed(h1_v2_rx_runtime_t *runtime);
 
 /* Reports complete accepted bytes, not peer receipt or flush. Short/error
  * result permanently faults this instance and retains the unconfirmed packet.

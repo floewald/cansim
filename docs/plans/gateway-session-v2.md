@@ -44,12 +44,18 @@ It does not fix the deployed v1 runtime or authorize physical access.
 - [ ] V2.3: Integrate explicit host mode, passive discovery, Start/Ready admission,
   bounded retries, bootstrap retention and Stop in the single background owner.
   Preserve application reservation, fault latch and final enqueue policy.
+  - [x] Finite RX-only [CLI tracer](session-v2-rx-cli.md): one owned byte port,
+    bounded bootstrap/diagnostics, actual-C request/reply demo and control waits.
+    Guarded background-owner integration remains open.
 - [ ] V2.4: Persist typed lifecycle/bootstrap/authority evidence with an explicit
   format revision and round-trip/recovery tests. Existing v1 artifacts stay readable;
   no discarded unknown facts or silent migration. Gate live recording on this.
 - [ ] V2.5: Bind gateway firmware mode/build manifest and CLI selection. Add
   explicit receive/transition diagnostics; no speculative UI rewrite. Do not
   expose a partially implemented v2 path as ready for control.
+  - [x] Opt-in `session-v2-rx` ESP profile and receive CLI prepared/compiled;
+    independent manifest guards, no TX, no deployed HIL claim. Recording and
+    guarded platform migration remain open.
 - [ ] V2.6: Separately authorized HIL: same-boot new host and fresh boot, passive
   capture first, then independently authorized guarded TX if eligible. Preserve
   original pin/host evidence; create new regressions for any new fault.
@@ -86,9 +92,10 @@ It does not fix the deployed v1 runtime or authorize physical access.
 ## Return point
 
 V2.1 pure grammar is complete with the scoped TX checkpoint above. Next is
-V2.3 single host ownership/bootstrap/retries after the portable RX and guarded
-runtime tracers, not
-another unchanged HIL attempt. Reused COBS/CRC primitives do not broaden legacy
+The finite [RX CLI/profile checkpoint](session-v2-rx-cli.md) prepares one
+separately authorized gateway-only flash and receive attempt. Guarded background
+ownership, storage/schema and platform work remain open; do not mark whole
+V2.3/V2.5 complete or expose control. Reused COBS/CRC primitives do not broaden legacy
 acceptance. Keep the original seven startup tests as historical/legacy
 contracts; add new-mode cases rather than changing their expected faults to
 make the architecture appear repaired. The original contract-slice receipt

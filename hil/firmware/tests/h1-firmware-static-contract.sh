@@ -58,6 +58,18 @@ expect_match '^CONFIG_LOG_DEFAULT_LEVEL_NONE=y$' "${GATEWAY_PHYSICAL_DEFAULTS}"
 expect_match '^CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y$' "${GATEWAY_PHYSICAL_DEFAULTS}"
 expect_match 'H1_BOARD_ROLE_GATEWAY' "${GATEWAY_MAIN}"
 
+# The opt-in v2 binding shares the observation-only controller, not H2 enqueue.
+readonly GATEWAY_V2="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_session_v2_espidf.c"
+readonly GATEWAY_V2_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/session-v2-rx.defaults"
+expect_match 'h1_session_v2_profile.h' "${GATEWAY_V2}"
+expect_match 'h1_gateway_twai_start_observation' "${GATEWAY_V2}"
+expect_match 'h1_v2_rx_runtime_source_failed' "${GATEWAY_V2}"
+expect_no_match 'twai_transmit|h1_gateway_twai_h2|h1_gateway_v2_tx' "${GATEWAY_V2}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_RX_PROFILE=y$' "${GATEWAY_V2_DEFAULTS}"
+expect_match '^CONFIG_ESP_CONSOLE_NONE=y$' "${GATEWAY_V2_DEFAULTS}"
+expect_match '^CONFIG_LOG_DEFAULT_LEVEL_NONE=y$' "${GATEWAY_V2_DEFAULTS}"
+expect_match '^CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y$' "${GATEWAY_V2_DEFAULTS}"
+
 # The motor wrapper may publish only the two fixture-owned fixed output IDs.
 expect_match 'H1_MOTOR_STATUS_ID' "${MOTOR_TWAI}"
 expect_match 'H1_MOTOR_HEARTBEAT_ID' "${MOTOR_TWAI}"

@@ -22,3 +22,13 @@ idf_component_register(
 if(H1_BUILD_PROFILE STREQUAL "fault-bench")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE H1_EXPECT_FAULT_BENCH_PROFILE=1)
 endif()
+if(H1_BUILD_PROFILE STREQUAL "session-v2-rx")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE H1_EXPECT_SESSION_V2_RX_PROFILE=1)
+    target_sources(${COMPONENT_LIB} PRIVATE
+        h1_gateway_session_v2_espidf.c
+        ../../h1-portable-cores/src/gateway_packet_v2.c
+        ../../h1-portable-cores/src/gateway_session_payload_v2.c
+        ../../h1-portable-cores/src/gateway_evidence_payload_v2.c
+        ../../h1-portable-cores/src/gateway_rx_runtime_v2.c
+    )
+endif()

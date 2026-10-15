@@ -8,6 +8,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "h1/gateway_runtime.h"
+#include "h1_session_v2_profile.h"
 
 #if CONFIG_CANSIM_H1_PHYSICAL_PROFILE && H1_BOARD_ROLE != H1_BOARD_ROLE_GATEWAY
 #error "H1 gateway physical image requires H1_BOARD_ROLE_GATEWAY"
@@ -17,6 +18,7 @@
 #error "H1 H2 transmit profile requires the isolated physical profile"
 #endif
 
+#if !CONFIG_CANSIM_SESSION_V2_RX_PROFILE
 static bool write_uart_packet(void *context, const h1_gateway_packet_t *packet) {
     (void)context;
     return h1_gateway_uart_write_packet(packet);
@@ -170,9 +172,14 @@ static void run_verified_gateway(void) {
     }
 }
 
+#endif
 void app_main(void) {
     if (H1_BOARD_WIRING_VERIFIED && H1_BOARD_ROLE == H1_BOARD_ROLE_GATEWAY) {
+#if CONFIG_CANSIM_SESSION_V2_RX_PROFILE
+        h1_gateway_run_session_v2_rx();
+#else
         run_verified_gateway();
+#endif
         return;
     }
 

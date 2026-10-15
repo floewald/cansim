@@ -246,6 +246,16 @@ does not grant application authority. Default admission stays RX-only. Actual
 C-output composition is software evidence, not an ESP/controller binding,
 serial owner, durable audit, physical effect or deployed startup repair.
 
+The opt-in [receive CLI tracer](../plans/session-v2-rx-cli.md) now provides a
+finite application-owned v2 byte port/reservation, supplied-clock retries and
+Start/Ready/Stop admission. Bounded original bytes, bootstrap, attempted writes
+and admission receipts remain diagnostics, not canonical facts. Partial packets
+begun before dispatch cannot establish scope later. An explicit RX-only ESP
+profile binds the same C runtime to UART/TWAI and separate image manifests;
+v1 defaults and desktop paths stay unchanged. The fixture demo and SDK compile
+are software evidence only. Deployment, guarded background migration, v2
+storage and hardware startup acceptance remain pending.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents

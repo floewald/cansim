@@ -12,6 +12,11 @@ static bool identity_equal(h1_v2_identity_t a, h1_v2_identity_t b) {
   return a.boot == b.boot && a.capture_epoch == b.capture_epoch &&
          memcmp(a.nonce, b.nonce, 16U) == 0;
 }
+bool h1_v2_rx_runtime_source_failed(h1_v2_rx_runtime_t *r) {
+  if (r == NULL || r->writing) return false;
+  fail(r, H1_V2_RX_FAILURE_SOURCE);
+  return true;
+}
 static bool proposal_equal(h1_v2_proposal_t a, h1_v2_proposal_t b) {
   return a.boot == b.boot && a.predecessor_epoch == b.predecessor_epoch &&
          memcmp(a.nonce, b.nonce, 16U) == 0;

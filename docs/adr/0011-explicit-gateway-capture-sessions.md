@@ -2,8 +2,10 @@
 
 ## Status
 
-Accepted target direction on 2026-10-15; not implemented. Existing gateway and
-host entrypoints still use wire v1. Detailed lifecycle rules and delivery gates
+Accepted target direction on 2026-10-15; partially implemented in opt-in
+codecs/runtime and the [finite RX CLI/profile](../plans/session-v2-rx-cli.md).
+Existing deployed gateway and default host entrypoints still use wire v1.
+Detailed lifecycle rules and delivery gates
 are in the [v2 session contract](../architecture/gateway-session-v2.md).
 
 ## Context
