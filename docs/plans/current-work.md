@@ -5,6 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Active repair checkpoint: [gateway/host startup composition](gateway-host-startup-composition.md),
+branch `codex/gateway-host-startup-contract-test` from synchronized main `9998966`
+(PR #27 integrated the clean paired baseline). Actual portable-C output now
+reproduces fresh-host pre-capability rejection and the H2 control latch; the
+same ordered refresh is valid for an established host. Five focused Rust
+contracts and selected C runtime/fixture checks PASS. No production repair,
+firmware image change, flash or new hardware attempt. Final core gate PASS
+(163 Markdown files), Release producer consistency PASS and bounded independent
+review PASS. Verify branch/PR integration status before resuming; do not recreate
+this reproducer. Next requires the versioned fresh-session versus
+legacy refresh contract, including retries, old bytes and outstanding authority;
+do not replace it with reply reordering or warning suppression. Unrelated
+backlog/bench-plan/inventory edits preserved.
+
 Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four
 probes, servo absent. PulseView exited; analyser 20 s/8 MHz and host 5 s
