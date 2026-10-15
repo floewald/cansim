@@ -1,52 +1,8 @@
 #include "h1/gateway_evidence_payload_v2.h"
 
-/* Fixed cursors retain failure rather than reading/writing beyond a packet.
- * They deliberately know nothing about session ownership or event horizons. */
-typedef struct {
-  const uint8_t *bytes;
-  size_t length, position;
-  bool valid;
-} reader_t;
-typedef struct {
-  uint8_t *bytes;
-  size_t position;
-  bool valid;
-} writer_t;
-static uint8_t get_byte(reader_t *r) {
-  if (!r->valid || r->position >= r->length) {
-    r->valid = false;
-    return 0U;
-  }
-  return r->bytes[r->position++];
-}
-static uint64_t get_integer(reader_t *r, size_t width) {
-  uint64_t v = 0U;
-  size_t i;
-  for (i = 0U; i < width; ++i) {
-    v |= (uint64_t)get_byte(r) << (8U * i);
-  }
-  return v;
-}
-static void put_byte(writer_t *w, uint8_t byte) {
-  if (!w->valid || w->position >= H1_GATEWAY_MAX_PAYLOAD_BYTES) {
-    w->valid = false;
-    return;
-  }
-  w->bytes[w->position++] = byte;
-}
-static void put_integer(writer_t *w, uint64_t v, size_t width) {
-  size_t i;
-  for (i = 0U; i < width; ++i) {
-    put_byte(w, (uint8_t)(v >> (8U * i)));
-  }
-}
+#include "gateway_payload_io_v2.h"
 static bool valid(const h1_v2_evidence_t *v) {
-  size_t i;
-  bool nonzero_nonce = false;
-  for (i = 0U; i < 16U; ++i) {
-    nonzero_nonce = nonzero_nonce || v->metadata.identity.nonce[i] != 0U;
-  }
-  if (!nonzero_nonce || v->metadata.identity.capture_epoch == 0U) {
+  if (!valid_identity(v->metadata.identity)) {
     return false;
   }
   /* Validate enum width before narrowing: e.g. 0x100 must not become Bus. */
@@ -75,22 +31,12 @@ h1_gateway_v2_evidence_encode(const h1_v2_evidence_t *value,
                               h1_gateway_packet_v2_t *out_packet) {
   h1_gateway_packet_v2_t p = {0};
   writer_t w = {p.payload, 0U, true};
-  const h1_v2_evidence_metadata_t *m;
   size_t i;
   if (value == NULL || out_packet == NULL || !valid(value)) {
     return H1_V2_PAYLOAD_INVALID;
   }
   p.type = H1_GATEWAY_V2_EVIDENCE; /* Unsolicited request ID stays zero. */
-  m = &value->metadata;
-  put_integer(&w, m->identity.boot, 8U);
-  put_integer(&w, m->identity.capture_epoch, 8U);
-  for (i = 0U; i < 16U; ++i) {
-    put_byte(&w, m->identity.nonce[i]);
-  }
-  put_integer(&w, m->configuration, 8U);
-  put_integer(&w, m->stream_sequence, 8U);
-  put_integer(&w, m->device_time_us, 8U);
-  put_byte(&w, 0U);
+  put_metadata(&w, value->metadata);
   put_byte(&w, (uint8_t)value->kind);
   switch (value->kind) {
   case H1_V2_EVIDENCE_FRAME: {
@@ -137,7 +83,6 @@ h1_v2_payload_result_t
 h1_gateway_v2_evidence_decode(const h1_gateway_packet_v2_t *packet,
                               h1_v2_evidence_t *out_value) {
   h1_v2_evidence_t v = {0};
-  h1_v2_evidence_metadata_t *m = &v.metadata;
   reader_t r;
   size_t i;
   if (packet == NULL || out_value == NULL ||
@@ -151,17 +96,7 @@ h1_gateway_v2_evidence_decode(const h1_gateway_packet_v2_t *packet,
     return H1_V2_PAYLOAD_INVALID_REQUEST_ID;
   }
   r = (reader_t){packet->payload, packet->payload_length, 0U, true};
-  m->identity.boot = get_integer(&r, 8U);
-  m->identity.capture_epoch = get_integer(&r, 8U);
-  for (i = 0U; i < 16U; ++i) {
-    m->identity.nonce[i] = get_byte(&r);
-  }
-  m->configuration = get_integer(&r, 8U);
-  m->stream_sequence = get_integer(&r, 8U);
-  m->device_time_us = get_integer(&r, 8U);
-  if (get_byte(&r) != 0U) {
-    r.valid = false;
-  }
+  v.metadata = get_metadata(&r);
   v.kind = (h1_v2_evidence_kind_t)get_byte(&r);
   switch (v.kind) {
   case H1_V2_EVIDENCE_FRAME: {

@@ -1,15 +1,16 @@
 # Gateway capture session v2 — target contract
 
 Status: architectural target under [ADR 0011](../adr/0011-explicit-gateway-capture-sessions.md),
-not implemented. Current v1 parsers, authority guards and captures remain
-unchanged. This document settles lifecycle semantics; the first codec slice
-must freeze byte offsets/type tags and shared golden vectors before runtime
-integration. Do not describe semantic fields below as an existing wire codec.
+with runtime lifecycle not implemented. Current v1 parsers, authority guards
+and captures remain unchanged. This document settles lifecycle semantics;
+the separate codec contracts freeze byte offsets/type tags and shared golden
+vectors, not operational readiness.
 The standalone [v2 envelope codec](gateway-packet-v2.md) and
 [session-control payload codec](gateway-session-payload-v2.md) now fix wire
 grammar only. The [receive-evidence codec](gateway-evidence-payload-v2.md)
 now preserves session-tagged CAN/capability/health/controller/loss bodies.
-All state transitions, live admission and TX payloads remain pending.
+The [guarded TX codec](gateway-tx-payload-v2.md) now preserves scoped requests
+and truthful results. All state transitions and live admission remain pending.
 
 ## Versions, identities and bounded state
 

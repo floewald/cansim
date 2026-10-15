@@ -16,9 +16,9 @@ pub enum GatewayPacketV2Type {
     DiscoveryReport = 0x02,
     /// Session-tagged receive grammar is validated by its separate payload codec.
     Evidence = 0x03,
-    /// Future guarded control payload, not generic CAN transmission.
+    /// Scoped guarded control grammar; not generic CAN transmission or authority.
     TxRequest = 0x10,
-    /// Future correlated control evidence payload.
+    /// Correlated result grammar; current admission is separate.
     TxResult = 0x11,
     /// Fresh capture-session proposal, distinct from TX authority.
     Start = 0x20,
