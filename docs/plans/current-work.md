@@ -5,26 +5,39 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+[First session-v2 RX HIL PASS](../../hil/fixtures/session-v2-rx-2026-10-15.md),
+receipt branch `codex/session-v2-rx-hil-evidence` from synchronized `0d2d9c4`
+(PR #37). One approved gateway `0001` flash and one five-second RX attempt:
+60 real frames (50 status0x101 / 10 heartbeat0x102), sequence0..59, clean
+Stopped60, no current fault/omissions. Original diagnostics463 events/5590bytes,
+not truncated. ECU `6` untouched, servo absent, all serial aliases released.
+Gateway remains **session-v2-rx**, incompatible with existing v1 desktop/H2.
+No auto-restore or second run. Local logs/images: `hil/artifacts/session-v2-rx-grzU38/`.
+Clean-checkout preparation exposed ignored baseline SDK defaults; exact existing
+values/hashes were retained. Track that packaging gap, not a speculative runtime
+repair. Next smallest HIL: separately approved same-boot fresh-host attempt;
+this one pass does not close full V2.6, historical malformed bytes or storage.
+
 Software checkpoint: [finite session-v2 RX CLI/profile](session-v2-rx-cli.md), branch
 `codex/session-v2-rx-cli` from synchronized main `62dd711` (PR #36 guarded fences).
 Actual-C fixture demo completes Discover/Start/Ready/frame/Stop/Stopped. The
 application owns one port/reservation, retries, bounded raw/bootstrap retention
 and faults; adapter/CLI are explicitly v2-only. Opt-in RX firmware compiles
-with pinned ESP-IDF; source-bound flash still needs a clean reviewed checkout.
+with pinned ESP-IDF; source-bound build/flash completed in the HIL receipt above.
 One review found pre-dispatch partial Ready could establish scope; red-first
 regression/repair and same-review closure pass. Final `cargo xtask check` passes
 (179 Markdown files); focused/SDK/Release evidence is in the linked plan.
 Inspect Git/PR integration before resuming; do not recreate this checkpoint.
-No serial opening, reset, flash, CAN control or analyser operation this slice.
-Next: ask operator approval for the exact gateway-only image/flash and bounded
-receive attempt under the [procedure](../../hil/docs/session-v2-rx-cli.md).
-ECU unchanged, servo absent per operator. Existing v1 desktop is incompatible
-with the new profile; no automatic fallback/restoration. Guarded background
+That software-only slice did no hardware action; the HIL receipt above is separate.
+First deployment/receive evidence is linked above; do not reflash or repeat it
+from this historical software checkpoint. Follow the [procedure](../../hil/docs/session-v2-rx-cli.md)
+for a separately approved attempt. Existing v1 desktop is incompatible with
+the new profile; no automatic fallback/restoration. Guarded background
 migration, v2 canonical recording/schema, UI and indefinite capture stay open.
 Preserve unrelated backlog/bench/inventory edits. Historical malformed-byte
-cause stays unknown; deployed startup repair and HIL acceptance are not claimed.
+cause stays unknown; broader startup/HIL acceptance is not claimed.
 
-Latest HIL: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
+Earlier baseline: one [paired CLI warm attachment](../../hil/fixtures/warm-attach-cli-2026-10-15.md)
 at `f1a5895`, unchanged operator-confirmed isolated gateway `0001`/ECU `6`, four
 probes, servo absent. PulseView exited; analyser 20 s/8 MHz and host 5 s
 receive-only both exit 0.
