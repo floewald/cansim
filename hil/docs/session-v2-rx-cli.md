@@ -34,11 +34,11 @@ image. A compile-only developer build from a dirty checkout is not a verified
 flash manifest. Use a clean checkout of the selected reviewed revision for the
 source-bound image.
 
-Current preparation caveat: the repository's broad `sdkconfig*` ignore also
-hides baseline `sdkconfig.defaults`. A clean checkout needs the existing
-ESP32-target / FreeRTOS1000Hz defaults supplied explicitly; retain their hash
-with the manifest as in the run receipt. Do not invent new defaults or silently
-claim a self-contained clean-clone build. Fixing that packaging gap is separate.
+Baseline `sdkconfig.defaults` is now versioned for all three ESP projects:
+ESP32 target and FreeRTOS 1000 Hz. A clean checkout no longer needs the manual
+baseline copy recorded in the historical HIL receipt. Generated SDK files and
+operator board/port settings remain ignored. Check this shipping boundary with
+`bash hil/firmware/tests/sdk-defaults-contract.sh`; it never opens hardware.
 
 ```sh
 hil/firmware/tools/h1ctl v2-rx-build --role gateway

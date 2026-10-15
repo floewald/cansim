@@ -5,6 +5,17 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Verified software slice: [SDK-defaults packaging and roadmap](firmware-defaults-and-roadmap.md),
+branch `codex/firmware-defaults-and-roadmap` from synchronized `906f179` (PR #39).
+New regression reproduced ignored baseline inputs; exact filename exceptions
+now ship unchanged defaults for H0/gateway/ECU while keeping generated/operator
+configuration ignored. Shipping/index export + static guards, 25 focused
+recording tests and Markdown/diff checks pass; the roadmap/backlog header is
+aligned. No hardware access, firmware behavior or UI change in this slice.
+Preserve unrelated backlog/bench/inventory edits. Next V2.4 recording tracer;
+functional Hardware/Bench setup is brought forward as a separate bounded UI
+track, not a reason to delete deterministic example fixtures or bypass v2 ownership.
+
 [Same-boot fresh-host HIL PASS](../../hil/fixtures/session-v2-rx-2026-10-15.md#follow-up-same-boot-fresh-host-after-clean-stop),
 receipt branch `codex/session-v2-warm-hil-evidence` from synchronized `224c5d5`
 (PR #38). One approved five-second receive run, no reflash/intentional reset:
@@ -14,8 +25,8 @@ truncation. Port released; ECU untouched, servo absent. Logs:
 `hil/artifacts/session-v2-warm-KpozXf/`. No further attempt authorized by this
 receipt. Gateway still RX-v2, incompatible with old desktop/H2.
 This proves fresh-host-after-clean-Stop, not active takeover or fault recovery.
-Next software: address the known SDK-defaults packaging gap, then v2 lifecycle
-recording/storage. Active takeover, power-on timing and guarded TX need separate
+The SDK-defaults packaging gap is addressed in the active slice above; next is
+v2 lifecycle recording/storage. Active takeover, power-on timing and guarded TX need separate
 HIL authorization; no blanket V2.6 completion.
 
 Software baseline is PR #37 (`0d2d9c4`), the

@@ -2,6 +2,62 @@
 
 ## Status and purpose — 2026-10-03
 
+### Current delivery order — 2026-10-15
+
+This update supersedes the historical next-slice order below, not the existing
+R/W/H/S backlog identities. The latest [RX-v2 HIL evidence](../../hil/fixtures/session-v2-rx-2026-10-15.md)
+covers first attachment and a fresh host after clean Stop on the same boot:
+120 real frames over two bounded runs, no reported current fault or omissions.
+It does not complete active takeover, generic TX, native UI or v2 recording.
+
+| Order / existing anchors | User-visible milestone | Current status / next acceptance |
+| --- | --- | --- |
+| Foundation — V2.1/V2.2, RX subset of V2.3/V2.5 | A selected gateway can establish a trustworthy receive session. | RX CLI/profile and two bounded HIL checks pass. The old desktop still speaks v1; v2 native/guarded migration remains open. The baseline-SDK packaging repair is tracked in its [slice](firmware-defaults-and-roadmap.md). |
+| Next — V2.4, R2/S3 | Save/reopen v2 evidence without losing session or failure meaning. | First tracer: actual C producer → host owner → new typed recording revision → immutable reopen. Include lifecycle, bootstrap/raw faults, identity, clocks and explicit incomplete-prefix recovery. Existing v1 recording tests are a reusable baseline, not v2 persistence proof. |
+| Bring forward — W2, A2/A2a, F4/R3 setup subset | Hardware and Bench become useful setup views rather than example-specific screens. | Plan/build bounded project/setup contracts and forms; source/provider selection, supported settings and logical bus binding. Can be designed alongside V2.4; native connect/run depends on the shared v2 owner. No fake enabled Start or arbitrary bitrate application. |
+| Then — V2.3, S4, R1/R2 | One normal Operate workspace shows live monitor + chart + recording controls. | One background connection owner feeds all views and recorder. Start capture, start simulation, start/stop recording and physical Arm stay distinct. Stop/finalize/reopen are tested with fake ports and real files, then native/HIL. |
+| Then — guarded V2.5/V2.6, R0/H2 | Send a fixture target and observe the real ECU response in the same workspace/trace. | Bind tested guarded fences to firmware/host, retain command audit, then separately approved TX HIL. Servo follows verified supply/wiring; simulated position is not shaft feedback. Generic physical TX is still H2a/R4, not this fixed command. |
+| Next scale milestone — R2L/M2a, L1/L2 | Record until operator Stop or an explicit resource failure, with bounded memory. | Chunk/index growth, segment-size/rotation versus total disk budget, range reopen and interruption recovery; workload/load tests then real elapsed-time soak. Do not wait for cosmetic UI polish or merely raise a finite cap. |
+| Configurable workbench — R3/R4/R5 | User-defined virtual/rest-bus network, reusable panels and another real adapter. | Rust-owned periodic/receive-triggered behavior and named actions; separately scoped generic CAN TX and adapter acceptance. Vector needs exact SDK/device/OS support. No provider-specific UI/domain rewrite. |
+| Later — R6 | One further protocol/profile with useful simulation and HIL acceptance. | LIN/physical CAN FD first only when selected; Ethernet, CAN XL, FlexRay, SPI/I²C are not parallel universal-frame work. |
+
+#### Setup versus operation — agreed direction, not implemented controls
+
+- **Hardware:** provider/interface, explicit endpoint and channel, observed
+  capabilities and supported connection settings. USB metadata is not an ECU
+  role or ready bus. Desired settings stay distinct from observed/applied state;
+  a provider may advertise only the settings it can actually apply. V1/v2 mode
+  is explicit, never guessed after timeout. No configuration edit auto-arms.
+- **Bench:** Cansim-owned project, logical CAN buses, ECU/rest-bus definitions,
+  imported DBC references and bindings to hardware channels or virtual sources.
+  Configuration is validated inward, not held only in React state or imported
+  Vector artifacts. An observed CAN ID is not automatically an ECU identity.
+- **Operate:** run the selected project, monitor latest messages, inspect raw
+  trace/chart, record and use configured panels. Avoid fixture-specific gateway
+  labels in the normal workspace. Capability/connection/capture/recording/Arm
+  states must remain visibly distinct, including pending and failed states.
+- **Analysis:** immutable recordings, range queries and linked raw/signal views;
+  opening history cannot open a serial device or grant live command authority.
+
+Move the motor demonstration to an explicit **Examples / Motor bench** project,
+not the main product workflow. Keep its deterministic fixtures and simulator:
+they are valuable regression inputs and the hardware-free first-use route.
+Do not delete them to make the UI look generic. Chart/monitor/panel panes should
+consume source-aware application models, with later docking/detachment shared
+ownership; do not create another reader per window. Colours/ribbon polish remain
+a design checkpoint, not a prerequisite for the first functional setup views.
+
+#### Recording evidence now and required next
+
+Current software checks include real-file v1 append/reopen and damaged-prefix
+recovery, explicit writer failures, UI-independent background intake and small
+approved ESP-derived traces. The [packaging/alignment slice](firmware-defaults-and-roadmap.md)
+names focused suites and results. Recent RX-v2 `host.diag` captures retain
+original I/O and admission receipts; they are not the canonical recording format.
+V2.4 must preserve that distinction rather than laundering v2 into v1 CAN facts.
+Using a saved trace in tests is safe offline inspection, not transmission/replay
+onto the real bench. Promote only tiny approved physical samples under corpus policy.
+
 **2026-10-10 ordering update:** the user selected one
 [shared live session](shared-live-session.md) for guarded control, receive,
 passive views and recording. S1/S2 establish its foundation; S3/S4 deliver the
@@ -43,11 +99,11 @@ the original W2-first next-slice order is superseded. Layout names remain open.
 | Area | Implemented / evidenced | Important remaining gap |
 | --- | --- | --- |
 | CAN and virtual simulation | Classic/FD frame values, deterministic clock/scheduler/journal, virtual motor fixtures and tests. | No wire arbitration/timing model, general editable rest-bus network or live interactive project runtime. |
-| Workbench foundation | W1 fixed application-owned virtual project read model. | W2 shell and W3 linked selection; W1 describes a completed preset, not a running device. |
+| Workbench foundation | W1 fixed project read model, Hardware/Bench/Operate/Analysis shell, shared engineering chart and linked cursors, bounded latest-message views. | Saved/editable project and functional generic setup, shared native v2 operation and docking. Completed presets are not a live project runtime. |
 | Definitions | Restricted embedded DBC import/catalog and signal projection. | No general definition workspace, ARXML profile or DBC decode of the virtual fixture's FD position. |
-| Recording | Private durable virtual tracer, source-labelled physical snapshots, finite incremental ESP capture/reopen and bounded typed diagnostics. | Native start/stop, canonical recorder-health evidence and high-rate recording remain open. An artifact's structural completion is not source completeness. |
-| Receive settings | Pure Classic-CAN desired-profile versus observed-capability assessment with explicit mismatch reasons and raw/scope evidence. | No discovery, applied configuration, saved project binding, FD data-rate negotiation or TX authority. |
-| ESP hardware | Isolated Classic-CAN ping/pong, passive reception/reopen, guarded application → USB → CAN → ECU target/status → Disarm proof. | Updated native-window walkthrough, controlled recovery tests and saved complete run evidence. |
+| Recording | Private virtual/physical v1 snapshots and finite stream storage, reopen/diagnostics tests, background recorder and restricted native controls. | Canonical v2 lifecycle storage, combined shared native session and long-running capture. Structural completion is not source completeness. |
+| Receive settings | Desired/observed Classic-CAN assessment plus read-only serial discovery/Hardware candidate list. | Applied configuration, saved project/channel binding, FD data-rate negotiation or TX authority. |
+| ESP hardware | Earlier guarded v1 target/status/Disarm proof; current RX-v2 first-session and same-boot-after-Stop HIL passes. | Native v2, guarded v2 platform binding, active takeover/fault recovery and complete recorded v2 evidence. These are different profiles, not one combined acceptance. |
 | Servo | Optional default-disabled mapping/PWM software, host tests and SDK compilation. | Verified external supply/wiring and observed movement. Reported plant position is not measured shaft angle; gateway Disarm is not an actuator stop. |
 | Desktop / automation | Tauri/React tracer views and application services; H2 presentation regression tests. | Cohesive workbench, general panel authoring and external diagnostic/control API. |
 

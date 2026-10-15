@@ -1,5 +1,15 @@
 # Cansim backlog
 
+## Current ordering — 2026-10-15
+
+The [current roadmap](plans/mvp-milestone-roadmap.md#current-delivery-order--2026-10-15)
+supersedes the historical triage order below. RX-v2 has two bounded HIL passes;
+baseline SDK packaging is repaired; next is V2.4 typed recording/reopen and
+shared native v2 operation. Bring forward Hardware/Bench setup contracts and forms;
+move the motor demo into an explicit example project, retaining its fixtures
+for tests/offline use. Guarded TX, long-running recording, configurable rest
+bus and second adapters remain staged milestones, not completed UI features.
+
 This is the product backlog while the project is small. It is intentionally
 **decision-gated**: no item below implies that we have already chosen the
 underlying architecture. When an item is selected, turn it into a small plan or

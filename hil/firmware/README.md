@@ -2,6 +2,13 @@
 
 ESP32 firmware belongs here, isolated from desktop/simulator code.
 
+The three projects ship their baseline `sdkconfig.defaults` (ESP32 target,
+FreeRTOS 1000 Hz). Generated `sdkconfig*`, build output and local observed
+board/port files stay ignored; only the exact baseline filenames are exceptions.
+The firmware static gate includes `tests/sdk-defaults-contract.sh` to catch
+missing/untracked/ignored inputs and accidental physical baseline settings.
+No SDK activation or connected hardware is required for that shipping check.
+
 Planned first components:
 
 - `bringup-pingpong/`: pinned ESP-IDF C, disposable two-board Classic-CAN

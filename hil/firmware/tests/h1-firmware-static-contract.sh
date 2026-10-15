@@ -100,3 +100,7 @@ expect_match 'h2-build' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
 expect_match 'h2-flash' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
 expect_match 'verify_h2_build_manifest' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
 expect_match 'H1_BUILD_PROFILE=h2-tx' "${FIRMWARE_DIRECTORY}/tools/h1ctl"
+
+# Required CMake inputs must travel with a fresh checkout, not merely exist in
+# the maintainer's ignored local files. Generated/operator config stays local.
+bash "${TEST_DIRECTORY}/sdk-defaults-contract.sh"
