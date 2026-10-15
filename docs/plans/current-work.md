@@ -5,6 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Latest agreed HIL investigation: [startup verification checklist](../../hil/docs/startup-verification-checklist.md),
+prepared in `codex/startup-verification-checklist` from synchronized main
+`81b61d5`. Case A is fresh host attachment to a powered gateway with no Reset;
+case B is a separately selected fresh-start intervention. Neither has run.
+Pre-capture traffic is not promised retroactively; the early valid-event
+warning and older framing incidents still need distinct evidence. No code,
+firmware or Start/Stop policy changed. Wait for the operator and fresh physical
+preflight/authorization; no reset/retry by default.
+Documentation checks: separate cases, capture-boundary caveats and one-owner
+preflight inspected; Markdown gate (159 files) and diff check PASS. No runtime
+tests repeated for unchanged code, and no hardware acceptance claimed.
+
 PR #23 integrated the [desktop monitor](desktop-physical-message-monitor.md)
 at `02fd8dd`. Operator assessment of its receive-only table remains pending;
 the user is remote. Native ownership is still finite/legacy, not S2/S4, and
@@ -19,9 +31,10 @@ regressions PASS; independent review's bitrate-type finding is fixed red-first
 and closed. Saved recording `run-RVJqSa` exports 61 facts / 59 CAN frames and
 retains its startup concern; no hardware was opened. Final core gate PASS at
 `766c728`; documentation-only receipt checks PASS. See [PR #24](https://github.com/floewald/cansim/pull/24)
-and query its merge status before resuming; do not recreate this implementation.
+for delivery evidence; do not recreate this implementation.
 Unrelated backlog edits remain untouched.
-Next: confirm PR #24 integration/sync; shared guarded-session recording still
+PR #24 is merged at `81b61d5`, local main synchronized before the checklist
+branch. Next software topic: shared guarded-session recording still
 needs its persisted audit/version and writer-failure policy decision before
 S3/S4 implementation. Operator UI/ESP verification and eventual servo setup
 remain separate pending steps; no automatic reconnect or control.
