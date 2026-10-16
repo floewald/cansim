@@ -539,3 +539,15 @@ checks use link metadata: a dangling pending symlink is still a marker, not
 proof of completion. Red-first deleted/altered/dangling-marker regressions
 prevent a failed finish reopening as Finalized. This does not promise safety
 against hostile concurrent filesystem replacement.
+
+## 2026-10: An exact entry receipt needs content as well as identity
+
+The asynchronous audit regression initially accepted a real writer's ACK for
+the expected run/index even when that writer had appended different content.
+The test failed before adding exact canonical bounded content to the opaque
+receipt. Wrong-file, wrong-index and foreign-worker cases are separate near
+misses; none substitutes for this same-identity/different-content check. Use the
+real provider to produce a plausible but wrong receipt, rather than only a
+mock success boolean. File sync proves the selected local append boundary,
+not live permission or power-loss durability. This refines the existing
+provider–consumer verification rule, not a new mandatory review tier.

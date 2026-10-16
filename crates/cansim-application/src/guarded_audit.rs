@@ -1,10 +1,19 @@
 //! Application-owned facade; synchronous finite storage only, never dispatch.
 pub use cansim_physical::guarded_audit_v1::*;
-pub use cansim_recording_local::GuardedAuditAckV1;
+pub use cansim_recording_local::{GuardedAuditAckV1, GuardedAuditWriterIdV1};
 use std::{io, path::Path};
 
 pub struct GuardedAuditRecordingV1(cansim_recording_local::GuardedAuditWriterV1);
 impl GuardedAuditRecordingV1 {
+    pub fn context(&self) -> GuardedAuditContextV1 {
+        self.0.context()
+    }
+    pub fn writer_id(&self) -> GuardedAuditWriterIdV1 {
+        self.0.writer_id()
+    }
+    pub fn is_fresh(&self) -> bool {
+        self.0.is_fresh()
+    }
     /// Preflight storage before any future source/control readiness. This does
     /// not attach audit to a session or replace its permission/fault policy.
     pub fn create(path: impl AsRef<Path>, context: GuardedAuditContextV1) -> io::Result<Self> {

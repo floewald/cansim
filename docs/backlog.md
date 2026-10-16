@@ -27,15 +27,19 @@ dispatch API; pending intent/required audit and platform/native work remain.
 The [single-command correlator](plans/session-v2-command-correlation.md) now
 matches exact prepared/settled writes to scoped result evidence, with sticky
 uncertainty and no send method. It composes actual C results with the existing
-owner/archive consumers. Next specify persisted required-audit intent and the
-acknowledgement/revalidation barrier, then bind dispatch; no live permission
+owner/archive consumers. Next compose persisted intent and the
+acknowledgement/revalidation barrier inside the guarded owner, then bind dispatch; no live permission
 or complete guarded demo is implied. User-selected H2 UI vocabulary is
 Arm/Disarm, with permission help and unchanged one-use guards.
 The [required-audit storage proposal](plans/required-command-audit-contract.md)
 selects the user-approved compact companion (option A), independently of the
 optional full trace. The [finite audit writer/reader](plans/guarded-audit-companion.md)
 preserves intent, dispatch uncertainty, linked evidence and typed decisions;
-asynchronous exact ACK/revalidation and live attachment remain pending.
+the [asynchronous worker](plans/guarded-audit-worker.md) now supplies bounded
+FIFO admission and exact writer/run/index/content persistence ACKs. Real
+C-produced results survive worker → writer → reopen → historical correlation.
+Current owner-policy revalidation after ACK, in-flight capacity reservation
+and live attachment remain pending; a historical ACK never grants permission.
 User-facing Arm/Disarm wording is restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite
