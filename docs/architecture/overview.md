@@ -325,6 +325,16 @@ Discover/Start/Stop; observed grants/results are not host intent or TX authority
 Pending-command dispatch, mandatory audit barriers, firmware/native binding
 and physical control remain separate work.
 
+The application-owned [single-command correlation reducer](../plans/session-v2-command-correlation.md)
+now matches one codec-valid prepared intent to its exact settled write and
+scoped result, then Accepted to matching Terminal/Unknown. It retains original
+host/device times, uncertainty and the first fault without granting permission
+or sending bytes. Public result classifications are checked against their
+packet; context-free refusals cannot complete intent. Actual C results also
+pass through real owner intake, archive reopening and this consumer. Host
+intent/audit persistence, dispatch ownership and asynchronous audit barriers
+remain pending; an offline GrantObserved is never a live grant.
+
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry
 but retains only the requested 1..256 record range, preserving whole-prefix

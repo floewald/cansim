@@ -24,6 +24,13 @@ The [explicit guarded-result observer](plans/session-v2-guarded-observer.md)
 is the first host checkpoint: same v2 intake, typed RX/TX result evidence and
 immediate fault propagation, with RX-only defaults unchanged. It has no command
 dispatch API; pending intent/required audit and platform/native work remain.
+The [single-command correlator](plans/session-v2-command-correlation.md) now
+matches exact prepared/settled writes to scoped result evidence, with sticky
+uncertainty and no send method. It composes actual C results with the existing
+owner/archive consumers. Next specify persisted required-audit intent and the
+acknowledgement/revalidation barrier, then bind dispatch; no live permission
+or complete guarded demo is implied. H2 UI labels are Enable/Disable control,
+while wire Arm/Disarm names and one-use guards remain unchanged.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite
 scan, not a long-running disk index.

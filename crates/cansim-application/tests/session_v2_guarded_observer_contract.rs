@@ -1,8 +1,11 @@
 //! Real C result production through the real host intake, never host TX intent.
 use cansim_application::*;
+use cansim_physical::HostReceiptTimeUs;
 use cansim_physical::gateway_packet_v2::GatewayPacketV2Codec;
 use cansim_physical::gateway_session_payload_v2::SessionPayloadV2;
-use cansim_physical::gateway_tx_payload_v2::{TxResultBodyV2, TxResultPayloadV2};
+use cansim_physical::gateway_tx_payload_v2::{
+    TxControlV2, TxRequestPayloadV2, TxResultBodyV2, TxResultPayloadV2, TxScopeV2,
+};
 use cansim_physical::{GatewayRequestId, gateway_capture_admission_v2::CaptureAdmissionKindV2};
 use std::{
     cell::{Cell, RefCell},
@@ -183,10 +186,72 @@ fn actual_c_mixed_results_share_rx_horizon_and_round_trip_without_control_writes
                 .claim(ConnectionReservationTarget::ExclusiveFallback, "released")
                 .is_ok()
         );
-        assert_eq!(
-            persisted(&receipt).recovery,
-            RxSessionV2ArchiveRecovery::Finalized
-        );
+        let archive = persisted(&receipt);
+        assert_eq!(archive.recovery, RxSessionV2ArchiveRecovery::Finalized);
+        // Real owner intake → real writer/reader → command consumer. Host
+        // intents below are synthetic and are not persisted audit tickets.
+        let results: Vec<_> = archive
+            .records
+            .iter()
+            .filter_map(|r| match r {
+                RxSessionV2Record::Admission(a)
+                    if matches!(a.classification, CaptureAdmissionKindV2::TxEvidence { .. }) =>
+                {
+                    Some(a)
+                }
+                _ => None,
+            })
+            .collect();
+        let grant = TxResultPayloadV2::decode(&results[0].packet).unwrap();
+        let TxResultBodyV2::Grant { grant_id, .. } = grant.body else {
+            panic!()
+        };
+        for (control, indices) in [
+            (TxControlV2::Arm, vec![0]),
+            (
+                TxControlV2::MoveTo {
+                    grant_id,
+                    target_ticks: 725,
+                },
+                vec![1, 2],
+            ),
+            (TxControlV2::Disarm { grant_id }, vec![3]),
+        ] {
+            let packet = TxRequestPayloadV2 {
+                scope: TxScopeV2 {
+                    identity: grant.metadata.identity,
+                    configuration: grant.metadata.configuration,
+                },
+                control,
+            }
+            .to_packet(results[indices[0]].packet.request_id())
+            .unwrap();
+            let mut intent = RxSessionV2Record::Write {
+                at: HostReceiptTimeUs::new(1),
+                finished_at: None,
+                bytes: GatewayPacketV2Codec::encode(&packet),
+                outcome: RxSessionV2WriteOutcome::Pending,
+            };
+            let mut command = GuardedCommandCorrelationV2::prepare(&intent).unwrap();
+            if let RxSessionV2Record::Write {
+                finished_at,
+                outcome,
+                ..
+            } = &mut intent
+            {
+                *finished_at = Some(HostReceiptTimeUs::new(2));
+                *outcome = RxSessionV2WriteOutcome::LocallyAccepted;
+            }
+            command.settle_dispatch(&intent).unwrap();
+            for index in indices {
+                command.observe(results[index]).unwrap();
+            }
+            assert!(command.snapshot().first_fault.is_none());
+            assert_eq!(
+                command.snapshot().last_result.unwrap().received_at,
+                HostReceiptTimeUs::new(10)
+            );
+        }
     }
 }
 
