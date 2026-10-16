@@ -1,7 +1,8 @@
-//! Finite autonomous RX-v2 intake; no TX, native binding or recorder attachment.
+//! Finite autonomous RX-v2 intake with optional whole-attempt recording.
 use crate::{
     ConnectionReservation, ConnectionReservationRegistry, ConnectionReservationTarget,
     RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
+    RxSessionV2RecorderHandle, RxSessionV2RecorderSnapshot, RxSessionV2RecorderWorker,
     RxSessionV2State, RxSessionV2Summary,
 };
 use std::{
@@ -106,15 +107,55 @@ pub struct BackgroundRxSessionV2Owner {
     handle: RxSessionV2LiveHandle,
     cancel: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
-    join: Option<JoinHandle<Result<RxSessionV2Receipt, String>>>,
+    join: Option<JoinHandle<WorkerResult>>,
     reservation: Option<Arc<ConnectionReservation>>,
     result: Option<Result<RxSessionV2Receipt, String>>,
+    recording_handle: Option<RxSessionV2RecorderHandle>,
+    recording: Option<RxSessionV2RecorderWorker>,
+}
+struct WorkerResult {
+    source: Result<RxSessionV2Receipt, String>,
+    recording: Option<RxSessionV2RecorderWorker>,
 }
 impl BackgroundRxSessionV2Owner {
     pub fn start<P, C>(
         registry: &ConnectionReservationRegistry,
         target: ConnectionReservationTarget,
         settings: BackgroundRxSessionV2Settings,
+        factory: impl FnOnce() -> Result<P, String> + Send + 'static,
+        clock: C,
+    ) -> Result<Self, String>
+    where
+        P: RxSessionV2Port + Send + 'static,
+        C: FnMut() -> u64 + Send + 'static,
+    {
+        Self::start_inner(registry, target, settings, None, factory, clock)
+    }
+    /// Attach a preflighted fresh recorder before the sole source opens. This
+    /// records the whole finite attempt, not an arbitrary live interval.
+    pub fn start_recorded<P, C>(
+        registry: &ConnectionReservationRegistry,
+        target: ConnectionReservationTarget,
+        settings: BackgroundRxSessionV2Settings,
+        recorder: RxSessionV2RecorderWorker,
+        factory: impl FnOnce() -> Result<P, String> + Send + 'static,
+        clock: C,
+    ) -> Result<Self, String>
+    where
+        P: RxSessionV2Port + Send + 'static,
+        C: FnMut() -> u64 + Send + 'static,
+    {
+        let status = recorder.handle().snapshot()?;
+        if !status.accepting || status.submitted != 0 {
+            return Err("attachment requires a fresh accepting recorder".into());
+        }
+        Self::start_inner(registry, target, settings, Some(recorder), factory, clock)
+    }
+    fn start_inner<P, C>(
+        registry: &ConnectionReservationRegistry,
+        target: ConnectionReservationTarget,
+        settings: BackgroundRxSessionV2Settings,
+        mut recording: Option<RxSessionV2RecorderWorker>,
         factory: impl FnOnce() -> Result<P, String> + Send + 'static,
         clock: C,
     ) -> Result<Self, String>
@@ -153,6 +194,7 @@ impl BackgroundRxSessionV2Owner {
         let worker_cancel = cancel.clone();
         let worker_stop = stop.clone();
         let worker_lease = reservation.clone();
+        let recording_handle = recording.as_ref().map(RxSessionV2RecorderWorker::handle);
         let join = thread::Builder::new()
             .name("cansim-session-v2-rx".into())
             .spawn(move || {
@@ -161,8 +203,8 @@ impl BackgroundRxSessionV2Owner {
                         settings,
                         worker_lease,
                         &worker_view,
-                        &worker_cancel,
-                        &worker_stop,
+                        (&worker_cancel, &worker_stop),
+                        recording.as_mut(),
                         factory,
                         clock,
                     )
@@ -178,7 +220,12 @@ impl BackgroundRxSessionV2Owner {
                         view.snapshot.first_fault.get_or_insert_with(|| bounded(e));
                     }
                 }
-                result
+                // Return storage ownership without joining it. Source Stop and
+                // reservation release must not await a blocked filesystem call.
+                WorkerResult {
+                    source: result,
+                    recording,
+                }
             })
             .map_err(|e| bounded(&e.to_string()))?;
         Ok(Self {
@@ -188,10 +235,39 @@ impl BackgroundRxSessionV2Owner {
             join: Some(join),
             reservation: Some(reservation),
             result: None,
+            recording_handle,
+            recording: None,
         })
     }
     pub fn handle(&self) -> RxSessionV2LiveHandle {
         self.handle.clone()
+    }
+    pub fn recording_handle(&self) -> Option<RxSessionV2RecorderHandle> {
+        self.recording_handle.clone()
+    }
+    /// Finalization is deliberate and separate from capture Stop/resource
+    /// shutdown. Require a joined, closed source receipt; never seal on panic.
+    pub fn finish_recording(&mut self) -> Result<RxSessionV2RecorderSnapshot, String> {
+        if self.join.is_some() {
+            return Err("close/join source before recording finish".into());
+        }
+        let receipt = self
+            .receipt()
+            .ok_or("closed source receipt unavailable")?
+            .clone();
+        self.recording
+            .as_mut()
+            .ok_or("no attached recorder")?
+            .finish(receipt)
+    }
+    pub fn close_recording(&mut self) -> Result<RxSessionV2RecorderSnapshot, String> {
+        if self.join.is_some() {
+            return Err("close/join source before recording close".into());
+        }
+        self.recording
+            .as_mut()
+            .ok_or("no attached recorder")?
+            .close()
     }
     fn wake(&self) {
         if let Some(join) = &self.join {
@@ -211,10 +287,13 @@ impl BackgroundRxSessionV2Owner {
     }
     fn join_worker(&mut self) -> Result<Option<RxSessionV2Summary>, String> {
         if let Some(join) = self.join.take() {
-            self.result = Some(
-                join.join()
-                    .unwrap_or_else(|_| Err("RX-v2 worker unavailable".into())),
-            );
+            match join.join() {
+                Ok(result) => {
+                    self.result = Some(result.source);
+                    self.recording = result.recording;
+                }
+                Err(_) => self.result = Some(Err("RX-v2 worker unavailable".into())),
+            }
             // Source closes before result returns and before this release.
             self.reservation.take();
         }
@@ -255,15 +334,34 @@ fn bounded(text: &str) -> String {
 fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
     owner: &RxSessionV2Owner<P, C>,
     shared: &Mutex<View>,
+    mut recording: Option<&mut RxSessionV2RecorderWorker>,
 ) -> Result<(), String> {
     // Only settled owner records reach the projection. A write's pending→result
     // mutation occurs inside one owner operation, never after publication.
+    let start = shared
+        .lock()
+        .map_err(|_| "RX-v2 view poisoned")?
+        .snapshot
+        .total_records as usize;
+    let records: Vec<_> = owner.records()[start..]
+        .iter()
+        .map(|r| Arc::new(r.clone()))
+        .collect();
+    for record in &records {
+        if let Some(recorder) = recording.as_mut() {
+            // Recorder owns its first refusal. Observation must continue; this
+            // RX-only attachment changes no command authority or CAN loss fact.
+            let _ = recorder.submit(record.clone());
+        }
+    }
+    // Publish one coherent cache/count/phase snapshot, after nonblocking
+    // storage admission and without nesting recorder and view locks.
     let mut view = shared.lock().map_err(|_| "RX-v2 view poisoned")?;
-    for record in &owner.records()[view.snapshot.total_records as usize..] {
+    for record in records {
         if view.records.len() == view.capacity {
             view.records.pop_front();
         }
-        view.records.push_back(Arc::new(record.clone()));
+        view.records.push_back(record);
     }
     view.snapshot.total_records = owner.records().len() as u64;
     view.snapshot.retained_records = view.records.len();
@@ -280,8 +378,8 @@ fn run<P, C>(
     settings: BackgroundRxSessionV2Settings,
     reservation: Arc<ConnectionReservation>,
     view: &Mutex<View>,
-    cancel: &AtomicBool,
-    stop: &AtomicBool,
+    (cancel, stop): (&AtomicBool, &AtomicBool),
+    mut recording: Option<&mut RxSessionV2RecorderWorker>,
     factory: impl FnOnce() -> Result<P, String>,
     clock: C,
 ) -> Result<RxSessionV2Receipt, String>
@@ -300,17 +398,17 @@ where
         factory,
         clock,
     )?;
-    publish(&owner, view)?;
+    publish(&owner, view, recording.as_deref_mut())?;
     loop {
         if cancel.load(Ordering::Acquire) {
             break;
         }
         if stop.load(Ordering::Acquire) && owner.state() == RxSessionV2State::Capturing {
             owner.request_stop();
-            publish(&owner, view)?;
+            publish(&owner, view, recording.as_deref_mut())?;
         }
         owner.poll();
-        publish(&owner, view)?;
+        publish(&owner, view, recording.as_deref_mut())?;
         if matches!(
             owner.state(),
             RxSessionV2State::Stopped | RxSessionV2State::Failed

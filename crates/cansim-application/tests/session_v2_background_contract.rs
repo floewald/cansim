@@ -29,6 +29,7 @@ enum Action {
     Fail,
     Panic,
     Block(SyncSender<()>, Receiver<()>, Vec<u8>),
+    Narrow(SyncSender<()>, Receiver<()>, Vec<u8>),
     Bytes(Vec<u8>),
 }
 struct Port {
@@ -56,6 +57,12 @@ impl RxSessionV2Port for Port {
                 Ok(Action::Fail) => return Err("source read failed".into()),
                 Ok(Action::Panic) => panic!("synthetic port panic"),
                 Ok(Action::Block(entered, release, bytes)) => {
+                    entered.send(()).unwrap();
+                    release.recv_timeout(Duration::from_secs(3)).unwrap();
+                    self.ready.extend(bytes);
+                }
+                Ok(Action::Narrow(entered, release, bytes)) => {
+                    self.width = 1;
                     entered.send(()).unwrap();
                     release.recv_timeout(Duration::from_secs(3)).unwrap();
                     self.ready.extend(bytes);
@@ -165,6 +172,266 @@ fn actual_c_intake_is_autonomous_two_readers_are_passive_and_stop_is_explicit() 
             .claim(ConnectionReservationTarget::ExclusiveFallback, "after join")
             .is_ok()
     );
+}
+
+fn recording_path(label: &str) -> std::path::PathBuf {
+    static ATTEMPT: AtomicU64 = AtomicU64::new(0);
+    std::env::temp_dir().join(format!(
+        "cansim-v2-attachment-{label}-{}-{}.csrs",
+        std::process::id(),
+        ATTEMPT.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+fn recording_source() -> RxSessionV2ArchiveSource {
+    RxSessionV2ArchiveSource {
+        origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+        adapter: 1,
+        channel: 0,
+    }
+}
+struct GatedStorage {
+    entered: SyncSender<()>,
+    release: Receiver<()>,
+    first: bool,
+    source_closed: Arc<AtomicBool>,
+}
+impl RxSessionV2RecordingSink for GatedStorage {
+    fn append(&mut self, _: &RxSessionV2Record) -> Result<(), String> {
+        if self.first {
+            self.first = false;
+            self.entered.send(()).unwrap();
+            self.release.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        Ok(())
+    }
+    fn finish(&mut self, _: &RxSessionV2Receipt) -> Result<(), String> {
+        assert!(self.source_closed.load(Ordering::Acquire));
+        Ok(())
+    }
+}
+#[test]
+fn actual_c_background_recording_ignores_display_eviction_and_finishes_explicitly() {
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let (p, _actions, idle) = setup(&registry);
+    let path = recording_path("whole");
+    let sink = RxSessionV2Recording::create(&path, recording_source()).unwrap();
+    let recorder = RxSessionV2RecorderWorker::start(256, sink).unwrap();
+    let mut owner = BackgroundRxSessionV2Owner::start_recorded(
+        &registry,
+        ConnectionReservationTarget::ExclusiveFallback,
+        settings(4),
+        recorder,
+        || Ok(p),
+        clock(),
+    )
+    .unwrap();
+    let handle = owner.recording_handle().unwrap();
+    idle.recv_timeout(Duration::from_secs(3)).unwrap();
+    assert!(owner.finish_recording().is_err());
+    assert!(owner.handle().page(None, 256).unwrap().omitted_before_page > 0);
+    assert!(owner.stop().unwrap().unwrap().stop_confirmed);
+    assert!(!handle.snapshot().unwrap().finished);
+    assert_ne!(
+        open_rx_session_v2_archive(&path).unwrap().recovery,
+        RxSessionV2ArchiveRecovery::Finalized
+    );
+    owner.finish_recording().unwrap();
+    let history = open_rx_session_v2_archive(&path).unwrap();
+    assert_eq!(history.recovery, RxSessionV2ArchiveRecovery::Finalized);
+    assert_eq!(history.records, owner.receipt().unwrap().records);
+    assert!(history.summary.unwrap().stop_confirmed);
+    assert_eq!(
+        handle.snapshot().unwrap().acknowledged,
+        history.records.len()
+    );
+    assert!(
+        registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "after source join"
+            )
+            .is_ok()
+    );
+}
+#[test]
+fn blocked_or_overflowed_recorder_never_blocks_source_stop_or_invents_source_fault() {
+    for overflow in [false, true] {
+        let registry = ConnectionReservationRegistry::new(1).unwrap();
+        let (mut p, actions, idle) = setup(&registry);
+        p.width = 256;
+        let closed = p.closed.clone();
+        let writes = p.writes.clone();
+        let (entered, waiting) = mpsc::sync_channel(1);
+        let (release, rx) = mpsc::sync_channel(1);
+        let sink = GatedStorage {
+            entered,
+            release: rx,
+            first: true,
+            source_closed: closed.clone(),
+        };
+        let recorder = RxSessionV2RecorderWorker::start(256, sink).unwrap();
+        let mut owner = BackgroundRxSessionV2Owner::start_recorded(
+            &registry,
+            ConnectionReservationTarget::ExclusiveFallback,
+            settings(4),
+            recorder,
+            || Ok(p),
+            clock(),
+        )
+        .unwrap();
+        waiting.recv_timeout(Duration::from_secs(3)).unwrap();
+        idle.recv_timeout(Duration::from_secs(3)).unwrap();
+        if overflow {
+            // Empty delimiters change no CAN horizon, but original one-byte
+            // reads still fill the blocked recorder. Synchronize the actual
+            // source action, not a possibly stale idle notification.
+            let (entered, reading) = mpsc::sync_channel(1);
+            let (release, wait) = mpsc::sync_channel(1);
+            actions
+                .send(Action::Narrow(entered, wait, vec![0; 300]))
+                .unwrap();
+            reading.recv_timeout(Duration::from_secs(3)).unwrap();
+            while idle.try_recv().is_ok() {}
+            release.send(()).unwrap();
+            idle.recv_timeout(Duration::from_secs(3)).unwrap();
+        }
+        let h = owner.recording_handle().unwrap();
+        assert_eq!(owner.handle().snapshot().unwrap().frames, 1);
+        assert_eq!(h.snapshot().unwrap().acknowledged, 0);
+        assert_eq!(writes.lock().unwrap().len(), 2); // No storage-induced Stop.
+        assert!(owner.stop().unwrap().unwrap().stop_confirmed); // Must not await disk.
+        assert!(closed.load(Ordering::Acquire));
+        assert_eq!(h.snapshot().unwrap().acknowledged, 0);
+        assert!(owner.handle().snapshot().unwrap().first_fault.is_none());
+        release.send(()).unwrap();
+        assert_eq!(owner.finish_recording().is_ok(), !overflow);
+        assert_eq!(h.snapshot().unwrap().first_failure.is_some(), overflow);
+    }
+}
+#[test]
+fn attaching_nonfresh_recorder_is_refused_before_source_open() {
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let path = recording_path("closed");
+    let mut recorder = RxSessionV2RecorderWorker::start(
+        1,
+        RxSessionV2Recording::create(&path, recording_source()).unwrap(),
+    )
+    .unwrap();
+    recorder.close().unwrap();
+    let opened = Arc::new(AtomicBool::new(false));
+    let capture = opened.clone();
+    assert!(
+        BackgroundRxSessionV2Owner::start_recorded(
+            &registry,
+            ConnectionReservationTarget::ExclusiveFallback,
+            settings(4),
+            recorder,
+            move || -> Result<Port, String> {
+                capture.store(true, Ordering::Release);
+                Err("must not open".into())
+            },
+            clock()
+        )
+        .is_err()
+    );
+    assert!(!opened.load(Ordering::Acquire));
+}
+
+#[test]
+fn recorded_source_failure_or_panic_never_becomes_clean_source_stop() {
+    for panic in [false, true] {
+        let registry = ConnectionReservationRegistry::new(1).unwrap();
+        let (p, actions, idle) = setup(&registry);
+        let closed = p.closed.clone();
+        let path = recording_path(if panic { "panic" } else { "source-fault" });
+        let recorder = RxSessionV2RecorderWorker::start(
+            256,
+            RxSessionV2Recording::create(&path, recording_source()).unwrap(),
+        )
+        .unwrap();
+        let mut owner = BackgroundRxSessionV2Owner::start_recorded(
+            &registry,
+            ConnectionReservationTarget::ExclusiveFallback,
+            settings(4),
+            recorder,
+            || Ok(p),
+            clock(),
+        )
+        .unwrap();
+        idle.recv_timeout(Duration::from_secs(3)).unwrap();
+        actions
+            .send(if panic { Action::Panic } else { Action::Fail })
+            .unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while !closed.load(Ordering::Acquire) && std::time::Instant::now() < deadline {
+            std::thread::yield_now();
+        }
+        assert!(closed.load(Ordering::Acquire));
+        let result = owner.close();
+        if panic {
+            assert!(result.is_err());
+            assert!(owner.finish_recording().is_err());
+            owner.close_recording().unwrap();
+        } else {
+            let s = result.unwrap().unwrap();
+            assert_eq!(s.state, RxSessionV2State::Failed);
+            assert!(!s.stop_confirmed);
+            owner.finish_recording().unwrap();
+        }
+        let history = open_rx_session_v2_archive(&path).unwrap();
+        if panic {
+            assert_eq!(history.recovery, RxSessionV2ArchiveRecovery::Incomplete);
+            assert!(history.summary.is_none());
+        } else {
+            let s = history.summary.unwrap();
+            assert!(s.first_fault.is_some());
+            assert!(!s.stop_confirmed);
+        }
+        assert!(
+            registry
+                .claim(
+                    ConnectionReservationTarget::ExclusiveFallback,
+                    "after failed source join"
+                )
+                .is_ok()
+        );
+    }
+}
+
+#[test]
+fn recorded_open_failure_has_no_sealable_receipt_and_drop_leaves_pending_artifact() {
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let path = recording_path("open-failure");
+    let recorder = RxSessionV2RecorderWorker::start(
+        256,
+        RxSessionV2Recording::create(&path, recording_source()).unwrap(),
+    )
+    .unwrap();
+    let (entered, opening) = mpsc::sync_channel(1);
+    let mut owner = BackgroundRxSessionV2Owner::start_recorded(
+        &registry,
+        ConnectionReservationTarget::ExclusiveFallback,
+        settings(4),
+        recorder,
+        move || -> Result<Port, String> {
+            entered.send(()).unwrap();
+            Err("synthetic open failure".into())
+        },
+        clock(),
+    )
+    .unwrap();
+    let handle = owner.recording_handle().unwrap();
+    opening.recv_timeout(Duration::from_secs(3)).unwrap();
+    // Join waits for the actual open result; no wall-clock progress inference.
+    assert!(owner.close().is_err());
+    assert!(owner.finish_recording().is_err());
+    assert!(owner.receipt().is_none());
+    drop(owner);
+    assert!(handle.snapshot().unwrap().closed);
+    assert!(!handle.snapshot().unwrap().finished);
+    let history = open_rx_session_v2_archive(&path).unwrap();
+    assert_eq!(history.recovery, RxSessionV2ArchiveRecovery::Incomplete);
+    assert!(history.summary.is_none());
 }
 
 #[test]

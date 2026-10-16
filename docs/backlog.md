@@ -1,13 +1,16 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-15
+## Current ordering — 2026-10-16
 
 The [current roadmap](plans/mvp-milestone-roadmap.md#current-delivery-order--2026-10-15)
 supersedes the historical triage order below. RX-v2 has two bounded HIL passes;
-baseline SDK packaging is repaired; next is V2.4 typed recording/reopen and
-shared native v2 operation. Bring forward Hardware/Bench setup contracts and forms;
-move the motor demo into an explicit example project, retaining its fixtures
-for tests/offline use. Guarded TX, long-running recording, configurable rest
+baseline SDK packaging is repaired. Finite V2.4 archive/reopen and bounded
+storage are implemented; [whole-attempt background RX attachment](plans/session-v2-recorded-owner.md)
+now has software composition evidence, not HIL/native recording acceptance.
+Continue recording foundations and its CLI composition before shared native v2
+operation. Hardware/Bench setup and UI remain discussion gates, explicitly left
+open by the user; later move the motor demo into an explicit example project,
+retaining fixtures for tests/offline use. Guarded TX, long-running recording, configurable rest
 bus and second adapters remain staged milestones, not completed UI features.
 
 This is the product backlog while the project is small. It is intentionally

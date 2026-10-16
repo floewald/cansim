@@ -65,6 +65,11 @@ It does not fix the deployed v1 runtime or authorize physical access.
     finite FIFO, separate persistence acknowledgement, explicit drain/receipt
     finish and failure/close recovery. Background RX attachment is next; no
     native/hardware/guarded/indefinite recording claim.
+  - [x] [V2.4d recorded finite background RX](session-v2-recorded-owner.md):
+    fresh recorder before source creation, original settled prefix independent
+    of view eviction, storage failure independent of source Stop and explicit
+    receipt-bound finish after source join. No mid-session intervals or guarded
+    audit; native/hardware/long-running migration remains open.
 - [ ] V2.5: Bind gateway firmware mode/build manifest and CLI selection. Add
   explicit receive/transition diagnostics; no speculative UI rewrite. Do not
   expose a partially implemented v2 path as ready for control.
