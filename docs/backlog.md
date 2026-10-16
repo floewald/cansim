@@ -292,6 +292,7 @@ use are stable enough to reveal a concrete need.
 | L8 | Optional device-local instrument capabilities such as GPIO, analog I/O, SPI, I²C, or UART. Keep them separate from network protocol modules and do not model their transactions as CAN frames. | A bench/test-instrument use case and safety contract |
 | L9 | Optional mobile/browser remote companion, after the desktop workbench is stable. Responsive preview is not a mobile product. Start with read-only session health, live values and bounded trace inspection through application APIs; separately decide authentication, network exposure, subscriptions and remote control/audit policy. No implicit hardware authority or second frontend-owned engine. | Stable W2/W3, M5, explicit network/security decision; physical remote control needs its own safety/HIL acceptance |
 | L10 | Optional ECU internal-variable watch/debugging integration, inspired by winIDEA: import symbol/type/source-location metadata from the matching firmware build (for example ELF/DWARF), then inspect observed C-variable values alongside bus traces/charts. Build metadata describes code but does not record execution or live values. Begin with a small read-only fake-backend tracer bullet, then one supported physical target. Select debugger/probe access versus firmware-provided telemetry/measurement; do not assume ordinary CAN reception exposes target memory. Preserve symbol/build identity, observation time/provenance and unavailable/stale values; make bus/debug clock-correlation limits, sampling gaps and optimized-out variables explicit. Link runtime evidence to source where supported; do not infer full program execution or causality from symbols and CAN traffic alone. Call-stack/thread/source inspection is a later read-side extension; variable writes, halt/resume, breakpoints and stepping require separate scope, authority and HIL checks because they can change ECU timing/behavior. No full debugger replacement or winIDEA compatibility promise. | Stable CAN workbench, initial LIN slice, D8, W3, F5, selected backend/probe/target and symbol-access profile |
+| L11 | Later-phase CANoe comparison: validate a small Cansim CAN/DBC scenario against explicit expected results and CANoe, with optional independent sigrok measurements. See the [comparison acceptance scope](#l11--canoe-comparison-acceptance-scope). | Usable CAN workbench, M1–M3, F7; lawful CANoe/version/licence access and supported host. Physical comparison additionally needs a suitable interface and separately authorized isolated bench. Not a blocker for virtual development. |
 
 The current priority is **UI-independent foundations first**: passive trace
 capture/reopen and finite incremental capture (**M2/H2d**), then the bounded
@@ -320,3 +321,30 @@ bring-up exception after D4: it proves only the isolated bench wiring and must
 not grow into production gateway code. **L1 and later lanes are intentionally
 deferred** until the H2 demo and first usage reveal which additional protocol or
 hardware capability has the highest value.
+
+### L11 — CANoe comparison acceptance scope
+
+Deferred validation item, not a CANoe compatibility or feature-parity claim.
+Start with one Cansim-owned synthetic Classic-CAN scenario and a small DBC;
+no customer ECU project or proprietary CANoe configuration is required.
+
+- Record the selected CANoe version, licence/features, supported host and
+  available offline/virtual workflow before choosing the comparison method.
+  CANoe access is currently unavailable; no purchase, installation or macOS
+  support is implied. A physical follow-on additionally selects exact interface,
+  driver and firmware versions under the existing safety/HIL procedure.
+- Define expected frame identities, payloads, order and decoded values
+  independently of both tools. Include a meaningful near miss, such as standard
+  versus extended identifiers with the same numeric value, within the selected
+  supported profile. Use equivalent inputs and DBC definitions in both tools.
+- Compare raw frames and decoded signals separately. Define clock origin,
+  timestamp provenance and timing tolerances before comparing cyclic traffic or
+  replay; virtual time, wire time, device time and host receipt time are distinct.
+  Physical CAN or UART sigrok captures provide evidence only for the observed
+  layer; UART agreement alone does not prove CAN delivery or ECU action.
+- Retain a reproducible comparison report with inputs, configurations, original
+  outputs, expected-versus-observed results and explained or open discrepancies.
+  Keep imported Vector artifacts separate from Cansim-owned fixtures under the
+  corpus/privacy policy. Promote demonstrated Cansim defects to focused
+  regressions in separately scoped repairs. Completion covers only the selected
+  scenario and semantics, not general CANoe equivalence or HIL acceptance.
