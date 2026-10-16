@@ -8,16 +8,23 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 PR #53 integrated guarded-result observation at `6a8f7da`; do not recreate it.
 PR #54 integrated presentation-only H2 [control labels](control-permission-labels.md)
 at `da44452`: Enable/Disable control, unchanged backend guards and callbacks;
-reference frontend install/build/aggregate PASS. Now software-only
-[command correlation](session-v2-command-correlation.md), branch
-`codex/session-v2-command-correlation`: prepared/settled write evidence matched
-to scoped real C results. Eight new contracts plus actual owner/archive/reopen
-composition pass; targeted review closed. Final gate PASS: 554 Rust tests,
-format/lint/198 Markdown files, `/tmp/cansim-command-correlation-final.log`.
-Integrate this exact verified slice and sync main before the next branch.
-No sending API or mandatory-audit persistence claim.
-Then required-audit schema/acknowledgement barriers precede control dispatch.
-Continue until a real decision gate; no hardware access authorized.
+reference frontend install/build/aggregate PASS.
+PR #55 integrated [command correlation](session-v2-command-correlation.md) at
+`f7136a3`: exact prepared/settled writes matched to scoped C results. Eight new
+contracts plus actual owner/archive/reopen composition pass; targeted review
+closed. Final gate PASS: 554 Rust tests, format/lint/198 Markdown files,
+`/tmp/cansim-command-correlation-final.log`. Main synchronized; no sending API
+or mandatory-audit persistence claim.
+
+Current branch `codex/required-command-audit-contract` records the user's
+2026-10-16 approval of [option A](required-command-audit-contract.md): compact
+mandatory audit companion, independent of optional full trace. Review PASS
+(no blocking findings); docs/diff checks precede PR #56 integration and main
+sync. No runtime/schema implemented by this decision. The user also selected
+Arm/Disarm wording; next restore those UI labels and retain the explanations,
+then implement versioned audit records/writer, asynchronous exact ACK and
+revalidation barrier before guarded dispatch/native binding. UI design stays
+open. Continue the agreed software batch; no hardware access authorized.
 
 PR #49 generalized provider–consumer verification; PR #50 added bounded offline
 RX-v2 pages. Both are merged, main synchronized at `a98ab24`. Final software
