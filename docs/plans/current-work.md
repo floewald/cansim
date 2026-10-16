@@ -5,6 +5,24 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+PR #62 merged at `20a6911`, main synchronized. Active next slice is the
+[guarded v2 background owner](guarded-v2-background.md), branch
+`codex/guarded-v2-background` from that base. Consume the existing audited
+owner on one worker; passive views and explicitly selected bounded commands,
+not a second reader or new policy. No UI/firmware/hardware action in this
+slice. Next explicit adapter/setup/native composition, then fresh HIL.
+Nine focused background contracts and twelve prior owner contracts pass with
+real files/C-produced replies; focused clippy passes. Closure regressions
+repaired stale pending state and blocked-audit unwind publication. Targeted
+review PASS, no actionable P1/P2. Final `cargo xtask check` PASS at `b41a67d`:
+600 Rust tests, format/lint and 208 Markdown files; log
+`/tmp/cansim-guarded-v2-background-final.log`. Later receipts docs-only. No new source opener,
+native/firmware/UI/hardware action or optional trace attachment. Current source
+remains finite; background software does not finish the live demo.
+Inspect Git/PR integration before resuming. After synchronization, continue
+explicit setup/adapter and optional full-trace attachment, then native bindings
+and fresh HIL, not another background owner or repeat of unchanged gates.
+
 PR #61 is integrated at `f452343`; do not recreate the guarded owner. Active
 software-only continuation: [guarded v2 ESP profile](guarded-v2-esp-profile.md),
 branch `codex/guarded-v2-esp-profile` from synchronized `f452343`. Add the

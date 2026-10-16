@@ -44,8 +44,13 @@ Audit failure preserves original in-flight results and explicit valid Disarm
 with unsaved-gap reporting. Actual C/real writer/reopen contracts cover it;
 the separate [guarded ESP profile](plans/guarded-v2-esp-profile.md) now supplies
 the software-tested controller seam and isolated build/manifest identity.
-Explicit host deployment selection, background/native and fresh HIL attachment
+Explicit host deployment selection, native and fresh HIL attachment
 remain pending. A historical ACK never grants permission on a new connection.
+The [background guarded worker](plans/guarded-v2-background.md) now consumes
+that existing owner with passive views and a bounded revision-checked mailbox.
+It performs no setup/open/discovery itself and does not migrate native controls
+or attach optional full traces. Next is explicit setup/adapter/native binding
+and its fresh HIL acceptance, not another command-policy implementation.
 User-facing Arm/Disarm wording is restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite

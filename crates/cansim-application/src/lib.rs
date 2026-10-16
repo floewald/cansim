@@ -50,6 +50,13 @@ pub use guarded_audit_worker::{
 };
 mod connection_ownership;
 mod session_v2_background;
+mod session_v2_guarded_background;
+pub use session_v2_guarded_background::{
+    BackgroundGuardedMotorSessionV2Owner, GuardedMotorSessionV2Action,
+    GuardedMotorSessionV2ActionResult, GuardedMotorSessionV2Cursor, GuardedMotorSessionV2Handle,
+    GuardedMotorSessionV2LivePage, GuardedMotorSessionV2LiveSnapshot,
+    GuardedMotorSessionV2Selection,
+};
 mod session_v2_command_correlation;
 pub use session_v2_command_correlation::{
     GuardedCommandCorrelationV2, GuardedCommandFaultV2, GuardedCommandObservationV2,

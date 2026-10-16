@@ -387,6 +387,21 @@ substituted by RX-v2, legacy H2 or fault images. This is software platform
 composition; audited host selection/background/native and physical acceptance
 remain pending. Existing RX-only and v1 defaults are unchanged.
 
+The [guarded v2 background component](../plans/guarded-v2-background.md) now
+consumes an already established audited owner on one worker. Passive snapshots
+and bounded original-record pages never drive I/O; a one-slot, eight-admission
+mailbox accepts only current opaque session/revision selections. Intake runs
+before mailbox revalidation and the existing owner's final audit/expiry guards
+still control actual writes. Ordinary status/display eviction does not revoke
+a selection. Staged intent receipts are not persistence or controller outcomes.
+Capture Stop, resource close/join and audit finish remain distinct. Source
+closes before storage joins; the outer connection reservation lasts through
+explicit source join, including failure. Unwind publishes closed uncertainty
+before waiting on audit storage and never retries or fabricates Disarm.
+Cancellation is staged, not a preemption of an in-progress poll/write. Setup/
+deployment selection, adapter opener, native DTO/control composition, optional
+full-trace attachment and HIL remain separate; finite source bounds still apply.
+
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry
 but retains only the requested 1..256 record range, preserving whole-prefix
