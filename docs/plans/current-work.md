@@ -5,6 +5,25 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Current checkpoint:** software batch integrated and local main synchronized:
+PR #64 (`80f5b0a`) optional guarded trace; PR #65 (`e702f0c`) explicit guarded
+serial transport; PR #66 (`57f5535`) headless audited cycle and commands. Do not
+recreate these layers. Scope/gate receipts are in their linked plans below.
+
+Next: build-only preparation of the exact clean reviewed revision using
+`h1ctl v2-guarded-build --role gateway`, then request fresh named HIL approval.
+The source-bound manifest is an ignored local artifact; verify its revision
+and image hashes before any later flash, especially after another merge.
+No serial/analyser open, flash, reset or control has occurred in this batch.
+Historical gateway `0001`/ECU `6`/servo-absent state is not current permission.
+Freshly confirm roles/ports, isolated wiring/termination/shared ground, actuator
+state and serial ownership. Approve the exact gateway image and one target-725
+recorded cycle separately. First failure must be retained and analyzed, not
+retried until a pass. Then continue native setup/monitor/chart integration.
+UI/panel/CAPL design and indefinite recording remain open, not completed demos.
+
+The detailed entries below are completed checkpoints/history, not active branches.
+
 PR #65 merged at `e702f0c`; main synchronized to the reviewed tree. Active
 software-only slice: [headless guarded-v2 bench](guarded-v2-headless-bench.md),
 branch `codex/guarded-v2-headless-bench` from that base. Prepare one explicit
