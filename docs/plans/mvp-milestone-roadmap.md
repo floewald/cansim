@@ -18,6 +18,12 @@ passes: 61 real frames, 465 acknowledged/reopened records and clean Stop.
 UI/Hardware/Bench design remains open by the user's request. Long-running
 storage and guarded audit/native integration remain distinct next milestones.
 
+**Next execution checkpoint:** [remaining demo work and decisions](demo-delivery-checkpoint.md)
+records PRs #49/#50, the fixed bounded demo exit, planning effort ranges and the
+pending audit-failure/control policy. Bounded offline paging now exists, but
+does not complete long-running storage. Panels/rest-bus authoring remain a
+separate validated-schema/runtime design discussion, not a hidden demo blocker.
+
 | Order / existing anchors | User-visible milestone | Current status / next acceptance |
 | --- | --- | --- |
 | Foundation — V2.1/V2.2, RX subset of V2.3/V2.5 | A selected gateway can establish a trustworthy receive session. | RX CLI/profile and two bounded HIL checks pass; the [finite background RX component](session-v2-background-rx.md) adds autonomous software intake/passive views and optional whole-attempt recording. The old desktop still speaks v1; native/guarded migration remains open. |

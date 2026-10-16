@@ -12,6 +12,13 @@ demo and provides a finite receive/store/reopen command. One freshly authorized
 [HIL recording run](../hil/fixtures/session-v2-recording-2026-10-16.md) passes:
 61 real frames, 465 acknowledged/reopened records and clean Stop. Long-running
 storage contracts and guarded audit/native migration remain open.
+PRs #49/#50 generalize provider–consumer checks and add bounded offline RX-v2
+record pages (542-test software gate; no new HIL). The
+[demo delivery checkpoint](plans/demo-delivery-checkpoint.md) fixes the remaining
+bounded TX/RX/recording demo scope, effort ranges and next audit-failure decision.
+It keeps long-running recording and panel/rest-bus authoring separate rather
+than continually expanding the first demo. Paging is still a sequential finite
+scan, not a long-running disk index.
 Hardware/Bench setup and UI remain discussion gates, explicitly left
 open by the user; later move the motor demo into an explicit example project,
 retaining fixtures for tests/offline use. Guarded TX, long-running recording, configurable rest

@@ -52,7 +52,9 @@ hardware, firmware, authority or frontend changes.
 - [x] One targeted plan/diff review PASS, no actionable P1/P2. Full
   `cargo xtask check` PASS: 542 Rust tests, format/lint and 192 Markdown files.
   Log `/tmp/cansim-v2-pages-final-gate.log`; whitespace inspection passes.
-- [ ] Integration, then roadmap/remaining demo decision checkpoint.
+- [x] Integrated through PR #50 at `a98ab24`; main synchronized, identical
+  product tree. Next: [demo decision checkpoint](demo-delivery-checkpoint.md),
+  not reimplementation or another unchanged gate/HIL repeat.
 
 Manual offline smoke PASS: existing
 `hil/artifacts/session-v2-recording-Ta2LG0/receive.csrs`, offset 100/limit 3,
