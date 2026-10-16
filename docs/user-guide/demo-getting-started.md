@@ -350,15 +350,15 @@ Start the desktop using the command in section 1. In **Operate**, find the
 **Live ESP32 H2 gateway · guarded motor target** panel,
 enter the observed gateway port, adapter `1`, channel `0`, and Connect.
 
-The buttons now say **Enable control / Disable control**. Their wire/audit
-names remain `Arm` / `Disarm`; only presentation changed. This is still the
+The buttons say **Arm / Disarm**, matching their wire/audit names. Arm enables
+short-lived control permission; Disarm revokes it. This is still the
 restricted one-target H2 bench, not the future normal Start/Stop measurement
-workflow. Disable control revokes permission; it does not stop a motor or undo
+workflow. Disarm does not stop a motor or undo
 a target already sent. Current RX-v2 firmware cannot use this legacy H2 panel;
-do not connect it expecting the new wording to add protocol compatibility.
+do not connect it expecting the labels to add protocol compatibility.
 
 1. Wait for the **exact H2 capability report**. “Serial open” means the serial
-   port opened, not that the handshake or CAN bus has been proved. If Enable control stays
+   port opened, not that the handshake or CAN bus has been proved. If Arm stays
    disabled, inspect the capability diagnostic instead of bypassing the guard.
 2. Confirm raw `0x101`/`0x102` traffic and the status/chart. These are real
    CAN observations; position is the ECU's simulated fixture position.
@@ -367,18 +367,18 @@ do not connect it expecting the new wording to add protocol compatibility.
    as CAN frames. Unrelated IDs can prove reception without producing a motor
    chart. Retained frame count is not a live freshness or complete-capture
    guarantee; interruption/refusal warnings remain visible.
-3. On the isolated bench, **Enable control**, then **Apply target** within the displayed
+3. On the isolated bench, **Arm**, then **Apply target** within the displayed
    grant period (currently 30 s). Use one target per grant; no automatic retry.
 4. Inspect controller acceptance/terminal result and the later target echo /
    actual-position progression separately. Controller success alone is not ECU
    action proof, and later status is not a command-specific acknowledgement.
 
-5. **Disable control**, wait for gateway confirmation, then Disconnect. A serial/read
-   error blocks further Enable control/Apply and stays latched until a deliberate fresh
-   connection; Disable control stays available where a retained grant permits it. Do not
+5. **Disarm**, wait for gateway confirmation, then Disconnect. A serial/read
+   error blocks further Arm/Apply and stays latched until a deliberate fresh
+   connection; Disarm stays available where a retained grant permits it. Do not
    interpret a failed disable request or lost connection as a safe actuator stop.
 
-If observation fails, Enable control/Apply stays blocked even when later reads succeed.
+If observation fails, Arm/Apply stays blocked even when later reads succeed.
 Valid facts surrounding a malformed serial packet are retained, and a later
 poll can display them. Explicit Disarm still requires a valid protocol state
 and a gateway confirmation; failure or lost communication is not disarm proof.

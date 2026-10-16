@@ -3,6 +3,10 @@
 Base synchronized `6a8f7da`; branch `codex/control-permission-labels`.
 Presentation-only fast lane following the user's requested rename.
 
+Historical checkpoint: the user subsequently selected the established
+Arm/Disarm vocabulary. The [follow-up](restore-arm-disarm-labels.md) restores
+those labels while retaining plain-language permission help and all guards.
+
 ## Acceptance
 
 - [x] Current guarded H2 buttons read Enable control / Disable control; visible
