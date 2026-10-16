@@ -1,8 +1,9 @@
 # Physical bus and automation safety
 
 Virtual networks are the default target for simulations, scripts, UI demos, and
-AI-driven experiments. A physical adapter must be explicitly selected and armed
-before Cansim sends a frame.
+AI-driven experiments. A physical adapter must be explicitly selected and
+transmission deliberately authorized before Cansim sends application traffic.
+The current bench protocol calls this arming; its guards remain unchanged.
 
 ## Physical-bus guardrails
 
@@ -12,6 +13,22 @@ before Cansim sends a frame.
 - Record operator-triggered and automated outbound traffic in an audit log.
 - Add allowlists, rate limits, and extra confirmations as hardware support
   matures.
+
+The approved [measurement-run direction](../architecture/measurement-run-policy.md)
+allows an explicit **Start measurement** in a selected **Active simulation**
+mode to be the future arming action, with visible scope/outbound behavior and
+policy preflight. A separate Arm button is not mandatory for every product
+workflow. This is not implemented by renaming Connect or capture Start/Ready:
+neither grants TX, and existing one-use/expiry/fault rules stay in force. Virtual
+and Monitor only runs acquire no physical application-transmit permission.
+
+Optional trace recording and required command audit are separate. An optional
+trace writer failure must not silently stop a simulation or revoke otherwise
+valid permission. A selected mandatory-audit profile instead inhibits new
+control on audit failure and preserves protocol-valid Disarm plus diagnostics;
+it cannot cancel controller-admitted work or prove actuator stop. Full trace
+Stop cannot detach required audit. Future cyclic-output fault disposition needs
+a profile-specific decision, not a blanket assumption.
 
 ## Debugger and actuator guardrails
 

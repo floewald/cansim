@@ -20,7 +20,8 @@ storage and guarded audit/native integration remain distinct next milestones.
 
 **Next execution checkpoint:** [remaining demo work and decisions](demo-delivery-checkpoint.md)
 records PRs #49/#50, the fixed bounded demo exit, planning effort ranges and the
-pending audit-failure/control policy. Bounded offline paging now exists, but
+accepted [measurement/audit direction](../architecture/measurement-run-policy.md).
+Bounded offline paging now exists, but
 does not complete long-running storage. Panels/rest-bus authoring remain a
 separate validated-schema/runtime design discussion, not a hidden demo blocker.
 
