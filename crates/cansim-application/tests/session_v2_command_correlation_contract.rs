@@ -388,3 +388,71 @@ fn malformed_preparation_and_regressed_or_stopped_capture_fail_closed() {
         "settlement is once only"
     );
 }
+
+#[test]
+fn real_audit_companion_reopens_original_c_result_for_historical_correlation() {
+    let dir = std::env::temp_dir().join(format!("cansim-audit-correlation-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("commands.csga");
+    let context = GuardedAuditContextV1 {
+        run_id: [0x42; 16],
+        source: RxSessionV2ArchiveSource {
+            origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        scope: scope(),
+    };
+    let mut audit = GuardedAuditRecordingV1::create(&path, context).unwrap();
+    let pending = write(TxControlV2::Arm, 10);
+    let r = records("mixed", 2);
+    audit
+        .append(&GuardedAuditEntryV1::Intent {
+            write: pending.clone(),
+        })
+        .unwrap();
+    audit
+        .append(&GuardedAuditEntryV1::Dispatch {
+            intent: 0,
+            write: settled(pending),
+        })
+        .unwrap();
+    audit
+        .append(&GuardedAuditEntryV1::GatewayEvidence {
+            intent: Some(0),
+            record: r[1].clone(),
+        })
+        .unwrap();
+    let before_finish = open_guarded_audit_v1(&path).unwrap();
+    assert_eq!(before_finish.recovery, GuardedAuditRecoveryV1::Incomplete);
+    audit
+        .finish(GuardedAuditCloseV1 {
+            at: HostReceiptTimeUs::new(300),
+            reason: GuardedAuditClosureV1::SourceClosed,
+        })
+        .unwrap();
+    let archive = open_guarded_audit_v1(&path).unwrap();
+    assert_eq!(archive.entries, before_finish.entries);
+    assert_eq!(archive.recovery, GuardedAuditRecoveryV1::Finalized);
+    let GuardedAuditEntryV1::Intent { write } = &archive.entries[0] else {
+        panic!()
+    };
+    let mut correlation = GuardedCommandCorrelationV2::prepare(write).unwrap();
+    let GuardedAuditEntryV1::Dispatch { write, .. } = &archive.entries[1] else {
+        panic!()
+    };
+    correlation.settle_dispatch(write).unwrap();
+    let GuardedAuditEntryV1::GatewayEvidence { record, .. } = &archive.entries[2] else {
+        panic!()
+    };
+    correlation.observe(record).unwrap();
+    assert!(matches!(
+        correlation.snapshot().phase,
+        GuardedCommandPhaseV2::GrantObserved { .. }
+    ));
+    assert_eq!(
+        correlation.snapshot().last_result.unwrap().result,
+        TxResultPayloadV2::decode(&r[1].packet).unwrap()
+    );
+    // Neither the reader nor historical reducer owns a port or a live grant.
+}

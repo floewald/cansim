@@ -22,6 +22,8 @@ pub mod gateway_session_payload_v2;
 pub mod gateway_tx_control;
 /// Pure scoped v2 H2 request/result grammar; no grant or controller action.
 pub mod gateway_tx_payload_v2;
+/// Historical guarded-audit values; no persistence ACK or live authority.
+pub mod guarded_audit_v1;
 /// Source-aware immutable physical-history values, with no live adapter capability.
 pub mod history;
 /// Bounded recording lifecycle and writer port; no filesystem or live I/O.

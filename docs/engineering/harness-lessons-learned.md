@@ -531,3 +531,11 @@ Private seam regressions retain the marker and hide the terminal receipt after
 fully written footer/sync or seal uncertainty; subsequent append/finish refuses.
 Test failure after visible bytes, not only short writes. This proves the failure
 policy in software, not real disk-full, directory-sync or power-loss durability.
+
+The guarded-audit review extended this same rule: verify the owned pending
+header before publishing a footer, not only before unlinking it. Deleted or
+altered markers must refuse before footer bytes are written. Reader absence
+checks use link metadata: a dangling pending symlink is still a marker, not
+proof of completion. Red-first deleted/altered/dangling-marker regressions
+prevent a failed finish reopening as Finalized. This does not promise safety
+against hostile concurrent filesystem replacement.
