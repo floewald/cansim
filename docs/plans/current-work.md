@@ -7,12 +7,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 Learning-only follow-up: [From bits to Cansim](../learning/from-bits-to-cansim.md)
 connects UART/CAN basics, actual firmware/code and architecture replacement
-boundaries. Branch `codex/protocol-code-learning-guide` from `422d2a5`;
-source cross-check, both documented offline commands (14 tests), 204-file
-Markdown/link validation and diff check pass. No full suite or hardware run.
-It changes no runtime or delivery priority. PR #59 is integrated at
-`422d2a5`; return to the owner revalidation work below after this documentation
-slice, not another audit worker implementation.
+boundaries. PR #60 integrated at `dd84edb`; documented offline commands (14
+tests), 204-file Markdown/link validation and diff check pass. PR #59 integrated
+at `422d2a5`. Do not recreate either component or learning document.
+
+Active branch `codex/guarded-v2-owner` from synchronized `dd84edb` implements
+the [fixed guarded owner](guarded-v2-owner.md): exact audit ACK, intake-first
+post-ACK revalidation and private sole dispatch; one Arm/target/Disarm cycle.
+Twelve focused contracts pass, including real C → source → real storage
+and reopen, late/canceled/expired ACKs, independent audit failure, retained
+controller outcome, explicit Disarm audit gap and bounded compact evidence.
+Plan/diff review PASS after a red-first Discovery/Ready mismatch repair;
+focused clippy PASS. Final gate/integration pending. No
+serial, analyser, firmware/native change or hardware action. Next after this
+component is explicit matching guarded deployment/adapter binding, followed
+by background/native composition and separately authorized HIL.
 
 PR #53 integrated guarded-result observation at `6a8f7da`; do not recreate it.
 PR #54 integrated presentation-only H2 [control labels](control-permission-labels.md)

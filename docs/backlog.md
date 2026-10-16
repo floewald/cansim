@@ -38,8 +38,12 @@ preserves intent, dispatch uncertainty, linked evidence and typed decisions;
 the [asynchronous worker](plans/guarded-audit-worker.md) now supplies bounded
 FIFO admission and exact writer/run/index/content persistence ACKs. Real
 C-produced results survive worker → writer → reopen → historical correlation.
-Current owner-policy revalidation after ACK, in-flight capacity reservation
-and live attachment remain pending; a historical ACK never grants permission.
+The [fixed guarded owner](plans/guarded-v2-owner.md) composes exact ACK with
+intake-first, post-ACK policy revalidation and a reserved finite command cycle.
+Audit failure preserves original in-flight results and explicit valid Disarm
+with unsaved-gap reporting. Actual C/real writer/reopen contracts cover it;
+matching firmware/adapter, background/native and fresh HIL attachment remain
+pending. A historical ACK never grants permission on a new connection.
 User-facing Arm/Disarm wording is restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite

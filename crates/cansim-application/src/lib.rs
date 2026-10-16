@@ -72,8 +72,9 @@ pub use session_v2_recording::{
     open_rx_session_v2_archive, open_rx_session_v2_archive_page, save_rx_session_v2_archive,
 };
 pub use session_v2_rx::{
-    RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
-    RxSessionV2State, RxSessionV2WriteOutcome,
+    GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot, RxSessionV2Limits, RxSessionV2Owner,
+    RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record, RxSessionV2State,
+    RxSessionV2WriteOutcome,
 };
 mod device_discovery;
 mod finite_recording_workspace;

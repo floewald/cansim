@@ -357,6 +357,22 @@ queues and retained receipts remain finite. Owner-side post-ACK revalidation,
 in-flight capacity reservation, guarded dispatch and native/HIL remain pending;
 the worker itself owns no source, live grant or sending API.
 
+The separate [fixed guarded owner](../plans/guarded-v2-owner.md) now consumes
+one healthy scoped guarded observer plus a fresh >=32-slot audit worker. Its
+explicit one-shot Arm/target/Disarm methods stage exact intent; bounded intake
+continues while storage is delayed. Only the actual entry ACK, idle/complete
+parser boundary and fresh post-ACK scope/time/fault/audit/grant checks permit
+its private sole writer. Original preparation, local completion and controller
+results remain distinct. Audit faults inhibit new Arm/target without stopping
+healthy intake or hiding in-flight results; deliberate protocol-valid Disarm
+can retain an explicit unsaved gap. The compact <=32-entry cycle reserves
+first results by kind and reports coalesced repeated/unowned results; full
+bounded raw source receipts are separate. Stop/source close/audit finish remain
+distinct, and source closure precedes storage join, including refused attach.
+Default RX and observer paths remain no-TX. This is scripted-I/O/real-storage
+software composition, not a guarded-image capability certificate, ESP/native
+binding, representative load, indefinite capture or HIL control acceptance.
+
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry
 but retains only the requested 1..256 record range, preserving whole-prefix
