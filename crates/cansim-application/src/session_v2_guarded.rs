@@ -15,7 +15,7 @@ use cansim_physical::gateway_tx_payload_v2::{
 const AUDIT_RESERVE: usize = 32;
 const PENDING_US: u64 = 1_500_000;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardedMotorSessionV2Snapshot {
     pub source_state: Option<RxSessionV2State>,
     pub commands: Vec<GuardedCommandSnapshotV2>,
@@ -70,6 +70,11 @@ pub struct GuardedMotorSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     closed_at: Option<HostReceiptTimeUs>,
 }
 impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
+    /// Background ownership keeps this reservation until explicit worker join,
+    /// including after the inner source closes or unwinds. Not a second port.
+    pub(crate) fn reservation(&self) -> Option<Arc<ConnectionReservation>> {
+        self.rx.as_ref().map(|rx| rx._lease.clone())
+    }
     pub fn attach(rx: RxSessionV2Owner<P, C>, audit: GuardedAuditWorkerV1) -> Result<Self, String> {
         let (context, device_time) = match Self::validate_attachment(&rx, &audit) {
             Ok(value) => value,

@@ -51,7 +51,7 @@ complete tool → command → ECU → saved recording demonstration.
 | Virtual motor and charts | Deterministic motor fixture, decoded signals, chart/navigation and latest-message components. | Bind the current physical session to the intended native workspace; UI design remains open. |
 | Physical receive | Explicit v2 capture lifecycle, one background reader, finite storage worker, CLI recording/reopen and bounded offline pages. | Fresh native walkthrough and broader recovery/load evidence. |
 | Physical evidence | A five-second RX-v2 HIL run saved/reopened 61 real frames in 465 records with clean Stop. | This receive-only run did not exercise v2 control. |
-| Command protocol | Versioned guarded payloads, portable C runtime, host correlator and fixed one-cycle owner tested with actual C-produced bytes; separate guarded ESP platform/profile software tests. | Explicit host deployment selection and background/native binding; fresh physical acceptance. |
+| Command protocol | Versioned guarded payloads, portable C runtime, host correlator and fixed one-cycle owner tested with actual C-produced bytes; separate guarded ESP profile and passive-view background worker software tests. | Explicit host deployment/setup and native binding, optional full-trace attachment; fresh physical acceptance. |
 | Required command audit | Finite companion writer/reader, asynchronous worker and software owner with exact persistence receipts and post-wait policy checks. | Live/native attachment and hardware evidence; not indefinite storage. |
 | Servo example | Default-disabled PWM/mapping software. | Verified supply/pinout/GPIO configuration and separately authorized movement test. Not needed for the first combined demo. |
 

@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+PR #62 merged at `20a6911`, main synchronized. Active next slice is the
+[guarded v2 background owner](guarded-v2-background.md), branch
+`codex/guarded-v2-background` from that base. Consume the existing audited
+owner on one worker; passive views and explicitly selected bounded commands,
+not a second reader or new policy. No UI/firmware/hardware action in this
+slice. Next explicit adapter/setup/native composition, then fresh HIL.
+Nine focused background contracts and twelve prior owner contracts pass with
+real files/C-produced replies; focused clippy passes. Closure regressions
+repaired stale pending state and blocked-audit unwind publication. Final gate
+and same-risk completed-diff review are in progress. No new source opener,
+native/firmware/UI/hardware action or optional trace attachment. Current source
+remains finite; background software does not finish the live demo.
+
 PR #61 is integrated at `f452343`; do not recreate the guarded owner. Active
 software-only continuation: [guarded v2 ESP profile](guarded-v2-esp-profile.md),
 branch `codex/guarded-v2-esp-profile` from synchronized `f452343`. Add the
