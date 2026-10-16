@@ -52,8 +52,11 @@ It performs no setup/open/discovery itself and does not migrate native controls.
 Its [optional full trace](plans/guarded-v2-full-trace.md) now records original
 whole-attempt evidence independently of required audit and display eviction.
 Explicit trace admission close leaves an unfinalized prefix; interval recording
-and indefinite capture remain open. Next is explicit setup/adapter/native binding
-and its fresh HIL acceptance, not another command-policy implementation.
+and indefinite capture remain open. A separately named
+[guarded serial transport](plans/guarded-v2-serial-binding.md) now forwards only
+the existing typed capture/fixed-TX grammar; the RX adapter still refuses TX.
+Next is explicit application setup/native binding and its fresh HIL acceptance,
+not another command-policy implementation or implicit firmware negotiation.
 User-facing Arm/Disarm wording is restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite

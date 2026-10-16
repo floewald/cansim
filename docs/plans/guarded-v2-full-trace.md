@@ -38,7 +38,7 @@ integration; no fresh HIL authorization is implied.
 
 - [x] Focused contracts and implementation.
 - [x] Review and final gate.
-- [ ] Integration, main sync and exact next action.
+- [x] Integration, main sync and exact next action.
 
 Focused evidence: 18 guarded-background contracts and eight recorder-worker
 contracts pass. Actual C-produced peer replies and real audit/stream files
@@ -66,3 +66,7 @@ application all-target Clippy and format checks; production code is unchanged
 by that correction. Later receipts are docs-only. No frontend/firmware suite
 was rerun because those sources are unchanged. Native, Windows/Linux runtime,
 sustained load, flash and physical CAN/servo behavior remain unverified here.
+
+PR #64 integrated at `80f5b0a`; local main fast-forwarded and its tree matched
+reviewed `f4aaa94`. Continue explicit guarded serial binding, not another
+recording/command owner. Native setup/control/monitor and fresh HIL follow.
