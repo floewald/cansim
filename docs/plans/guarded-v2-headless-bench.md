@@ -46,7 +46,7 @@ audit, trace and controller evidence separately; none proves servo motion.
 
 - [x] Red-first contracts, implementation and software demo.
 - [x] Targeted diff review and final scoped gate.
-- [ ] Integration/main sync; request fresh named HIL action.
+- [x] Integration/main sync; request fresh named HIL action.
 
 After integration, fresh HIL is the next feedback gate for this new deployment;
 native setup/control/monitor integration remains open. Panel/CAPL design stays
@@ -71,3 +71,9 @@ fixture replay, not actual ECU status/servo, live firmware or sustained-load pro
 Markdown gate: 212 files; format/diff PASS. Subsequent verification receipts are
 docs-only. After merge, rebuild a clean source-bound guarded gateway image for
 the new revision; build is not flash/open/control authorization.
+
+PR #66 merged at `57f5535`; main synchronized with reviewed `c3216a7` tree.
+The post-batch handoff is docs-only: verify the three merged outcomes and
+Markdown/diff, then prepare the source-bound build from final clean main.
+No hardware is authorized or changed; the first physical cycle needs operator
+confirmation/approval. Native/UI and long-running recording remain open.
