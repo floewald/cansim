@@ -306,6 +306,15 @@ or open failure has no receipt and cannot finalize. Close/drop leaves incomplete
 data. This is software-only receive composition, not mid-session recording
 intervals, guarded audit, native/HIL or long-running capture.
 
+The [finite CLI composition](../plans/session-v2-recording-cli.md) now uses this
+owner for synthetic `--demo --record` and explicitly selected receive-only
+hardware recording. Storage preflight precedes the sole source factory. Capture
+receipts are exported before file finish so diagnostics retain source truth
+even if storage fails; create-new paths and pending recovery stay unchanged.
+Software demo/reopen is verified, but the new hardware recording path has no
+HIL receipt and requires fresh operator preflight/authorization. Existing v1
+desktop, unrecorded v2 CLI and post-close synthetic archive remain separate.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents

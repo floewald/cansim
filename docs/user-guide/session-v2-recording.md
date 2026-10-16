@@ -3,8 +3,9 @@
 The first RX-v2 archive saves a **closed, bounded receive receipt**, including
 original serial reads, attempted writes, bootstrap/rejected packets, framing
 errors, typed admission and final capture state. It is independent of the UI.
-This first CLI path uses the synthetic actual-C fixture; it opens no serial
-port and sends no physical CAN. Hardware export is not enabled by these commands.
+The demo commands below use the synthetic actual-C fixture; they open no serial
+port and send no physical CAN. Separately authorized receive-only hardware
+recording is prepared in the [HIL procedure](../../hil/docs/session-v2-rx-cli.md#finite-receive-recording--separately-authorized).
 Two modes are available: post-close `--archive` and incremental `--record`.
 
 From the repository root:
@@ -32,11 +33,15 @@ cargo run --locked -p cansim-esp32-serial --example session-v2-rx-bench --offlin
   --inspect "$recording_dir/demo.csrs"
 ```
 
-The demo appends settled original evidence after each owner operation, starting
-with Discover. Each acknowledged entry has passed read-back and file sync;
+The demo now uses one background RX owner and an independent bounded storage
+worker. Settled original evidence is submitted directly after each owner
+operation, starting with Discover, never from the display cache. Queue submission
+is not persistence. Each acknowledged entry has passed read-back and file sync;
 offline readers can open the verified prefix before capture Stop. Source close
-and explicit recording finish remain separate. `--archive` and `--record` cannot
-be combined. Neither is enabled with hardware options in this checkpoint.
+and explicit recording finish remain separate. Output reports submitted and
+acknowledged records plus file finalization independently from capture health.
+`--archive` and `--record` cannot be combined. Hardware accepts only `--record`
+with all the existing explicit receive preflight options, not `--archive`.
 
 The stream has a distinct private schema and a `demo.csrs.pending` sidecar until
 finish succeeds. Keep both files together while unfinished; do not delete the
@@ -62,13 +67,16 @@ integrity recovery alone cannot prove the original sync or application receipt.
   and device clocks keep their original meanings; they are not interchangeable.
 
 The `--archive` path provides no durability during capture. The incremental
-`--record` path acknowledges saved entries, but uses synchronous per-entry I/O
-and is only a low-rate software tracer, not a background high-rate worker.
+`--record` path acknowledges saved entries on an independent storage worker;
+the RX worker never waits for disk/queue space. A full queue latches recording
+failure, without inventing CAN loss or automatically stopping capture. Source
+Stop/join does not wait for storage; explicit finish/drop can wait for an external
+filesystem operation. This remains a low-rate finite tracer, not a high-rate claim.
 A writer success reports read-back and file-sync success only, not directory-entry or universal
 power-loss protection. Offline integrity checks cannot prove that a previous
 writer's sync succeeded. It retains at most 8192 records, bounds each entry to
 4096 bytes, detail strings to 256 bytes and the whole file to 4 MiB. It is not
-hardware-integrated recording, a complete guarded command audit, long-duration
+hardware-verified recording, a complete guarded command audit, long-duration
 capture, public export or UI integration. Legacy v1 recordings remain separate.
 See the [archive plan](../plans/session-v2-rx-recording.md) and the
 [incremental plan](../plans/session-v2-incremental-recording.md).

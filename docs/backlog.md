@@ -7,8 +7,10 @@ supersedes the historical triage order below. RX-v2 has two bounded HIL passes;
 baseline SDK packaging is repaired. Finite V2.4 archive/reopen and bounded
 storage are implemented; [whole-attempt background RX attachment](plans/session-v2-recorded-owner.md)
 now has software composition evidence, not HIL/native recording acceptance.
-Continue recording foundations and its CLI composition before shared native v2
-operation. Hardware/Bench setup and UI remain discussion gates, explicitly left
+Its [CLI composition](plans/session-v2-recording-cli.md) now records the synthetic
+demo and prepares a finite receive/store/reopen command; the next feedback gate
+is a freshly authorized HIL recording run before shared native v2 operation.
+Hardware/Bench setup and UI remain discussion gates, explicitly left
 open by the user; later move the motor demo into an explicit example project,
 retaining fixtures for tests/offline use. Guarded TX, long-running recording, configurable rest
 bus and second adapters remain staged milestones, not completed UI features.
