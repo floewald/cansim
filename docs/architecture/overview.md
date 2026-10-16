@@ -344,8 +344,18 @@ record codecs without changing existing formats. Verified append ACKs are
 opaque and process-writer-specific; reopen returns history only. Pending-marker
 and footer validation distinguish incomplete/damaged prefixes from structural
 closure, never motor stop or a complete command history. This synchronous
-finite facade is not attached to a source: asynchronous audit/revalidation,
-in-flight capacity reservation, guarded dispatch and native/HIL remain pending.
+finite facade is not attached to a source. The
+[bounded asynchronous worker](../plans/guarded-audit-worker.md) now hands off
+copied entries without waiting for disk and exposes passive status plus sealed
+submission tickets. Only an opaque ACK matching the actual writer, run, entry
+index and exact canonical content proves that append; queue admission is not
+persistence. First failure remains latched, including overflow or uncertain
+storage. A late successful append stays historical without restoring admission.
+Finish drains and seals; close/drop drains without inventing finalization. No
+state lock spans sink I/O/join, although a hung sink can delay close. Worker
+queues and retained receipts remain finite. Owner-side post-ACK revalidation,
+in-flight capacity reservation, guarded dispatch and native/HIL remain pending;
+the worker itself owns no source, live grant or sending API.
 
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry

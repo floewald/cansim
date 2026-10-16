@@ -28,7 +28,10 @@ use cansim_core::{
 mod guarded_audit;
 mod physical_snapshot;
 mod session_v2_archive;
-pub use guarded_audit::{GuardedAuditAckV1, GuardedAuditWriterV1, read_guarded_audit_v1};
+pub use guarded_audit::{
+    GuardedAuditAckV1, GuardedAuditWriterIdV1, GuardedAuditWriterV1, read_guarded_audit_v1,
+    validate_guarded_audit_entry_v1,
+};
 pub use physical_snapshot::{
     MAX_PHYSICAL_SNAPSHOT_FACTS, MAX_PHYSICAL_STREAM_FACTS, PhysicalRecordingDisposition,
     PhysicalRecordingFinalization, PhysicalRecordingReadError, PhysicalRecordingReader,

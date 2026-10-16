@@ -13,7 +13,10 @@ use std::{
     fs::{File, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 const MAGIC: &[u8; 8] = b"CSGAV001";
@@ -371,17 +374,28 @@ fn frame(index: u32, previous: u32, body: &[u8]) -> (Vec<u8>, u32) {
 /// counters from different writers comparing equal. It is not TX permission;
 /// the future application barrier must still revalidate current policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuardedAuditWriterIdV1(u64);
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardedAuditAckV1 {
     writer: u64,
     run: [u8; 16],
     index: u32,
+    // Exact canonical bounded body, not a probabilistic hash or a caller's
+    // allocation. Readers cannot mint this in-process verified-append proof.
+    body: Arc<[u8]>,
 }
 impl GuardedAuditAckV1 {
-    pub const fn run_id(self) -> [u8; 16] {
+    pub const fn writer_id(&self) -> GuardedAuditWriterIdV1 {
+        GuardedAuditWriterIdV1(self.writer)
+    }
+    pub const fn run_id(&self) -> [u8; 16] {
         self.run
     }
-    pub const fn entry(self) -> u32 {
+    pub const fn entry(&self) -> u32 {
         self.index
+    }
+    pub fn matches_entry(&self, entry: &GuardedAuditEntryV1) -> bool {
+        encode_entry(entry).is_ok_and(|body| self.body.as_ref() == body)
     }
 }
 pub struct GuardedAuditWriterV1 {
@@ -400,6 +414,15 @@ pub struct GuardedAuditWriterV1 {
     inject: Option<Injection>,
 }
 impl GuardedAuditWriterV1 {
+    pub const fn context(&self) -> GuardedAuditContextV1 {
+        self.context
+    }
+    pub const fn writer_id(&self) -> GuardedAuditWriterIdV1 {
+        GuardedAuditWriterIdV1(self.writer)
+    }
+    pub fn is_fresh(&self) -> bool {
+        self.count == 0 && self.first_failure.is_none() && !self.finished
+    }
     pub fn create(path: impl AsRef<Path>, context: GuardedAuditContextV1) -> io::Result<Self> {
         let header = context_bytes(context)?;
         let writer = NEXT_WRITER
@@ -478,6 +501,7 @@ impl GuardedAuditWriterV1 {
                 writer: self.writer,
                 run: self.context.run_id,
                 index: self.count as u32,
+                body: body.into(),
             };
             self.chain = next;
             self.offset += bytes.len();
@@ -543,6 +567,11 @@ fn complete_or_eof(file: &mut File, bytes: &mut [u8]) -> io::Result<bool> {
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(false),
         Err(e) => Err(e),
     }
+}
+/// Pure shape validation before a caller queues/copies an entry. Link identity
+/// and persistence are still checked by append, not granted by this function.
+pub fn validate_guarded_audit_entry_v1(entry: &GuardedAuditEntryV1) -> io::Result<()> {
+    encode_entry(entry).map(|_| ())
 }
 fn parse(file: &mut File) -> io::Result<Parsed> {
     let mut h = [0; HEADER];

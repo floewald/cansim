@@ -1,5 +1,6 @@
 //! Synthetic actual-C results, real codecs/admission and pure host intent.
-//! This never writes a port or claims audit persistence/ECU motion.
+//! This never writes a port or claims ECU motion. Companion tests separately
+//! prove local audit persistence, not live authority restored from a recording.
 use cansim_application::*;
 use cansim_physical::gateway_capture_admission_v2::*;
 use cansim_physical::gateway_packet_v2::GatewayPacketV2Codec;
@@ -455,4 +456,91 @@ fn real_audit_companion_reopens_original_c_result_for_historical_correlation() {
         TxResultPayloadV2::decode(&r[1].packet).unwrap()
     );
     // Neither the reader nor historical reducer owns a port or a live grant.
+}
+
+#[test]
+fn actual_c_result_survives_worker_receipt_reopen_and_historical_correlation() {
+    let dir = std::env::temp_dir().join(format!(
+        "cansim-audit-worker-correlation-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("commands.csga");
+    let context = GuardedAuditContextV1 {
+        run_id: [0x43; 16],
+        source: RxSessionV2ArchiveSource {
+            origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        scope: scope(),
+    };
+    let sink = GuardedAuditRecordingV1::create(&path, context).unwrap();
+    let mut worker = GuardedAuditWorkerV1::start(4, sink).unwrap();
+    let handle = worker.handle();
+    let pending = write(TxControlV2::Arm, 10);
+    let r = records("mixed", 2);
+    let entries = [
+        GuardedAuditEntryV1::Intent {
+            write: pending.clone(),
+        },
+        GuardedAuditEntryV1::Dispatch {
+            intent: 0,
+            write: settled(pending),
+        },
+        GuardedAuditEntryV1::GatewayEvidence {
+            intent: Some(0),
+            record: r[1].clone(),
+        },
+    ];
+    let tickets: Vec<_> = entries.iter().map(|e| worker.submit(e).unwrap()).collect();
+    let done = worker
+        .finish(GuardedAuditCloseV1 {
+            at: HostReceiptTimeUs::new(300),
+            reason: GuardedAuditClosureV1::SourceClosed,
+        })
+        .unwrap();
+    assert!(done.finished && done.closed && !done.accepting);
+    assert_eq!(done.acknowledged, 3);
+    for (index, ticket) in tickets.iter().enumerate() {
+        assert_eq!(ticket.record(), &entries[index]);
+        let ack = handle.acknowledgement(ticket).unwrap().unwrap();
+        assert_eq!(ack.entry() as usize, index);
+        assert_eq!(ack.run_id(), context.run_id);
+        assert!(ack.matches_entry(ticket.record()));
+    }
+    let archive = open_guarded_audit_v1(&path).unwrap();
+    assert_eq!(archive.recovery, GuardedAuditRecoveryV1::Finalized);
+    assert_eq!(archive.context, context);
+    assert_eq!(archive.entries, entries);
+    let GuardedAuditEntryV1::Intent { write } = &archive.entries[0] else {
+        panic!()
+    };
+    let mut correlation = GuardedCommandCorrelationV2::prepare(write).unwrap();
+    let GuardedAuditEntryV1::Dispatch { write, .. } = &archive.entries[1] else {
+        panic!()
+    };
+    correlation.settle_dispatch(write).unwrap();
+    let GuardedAuditEntryV1::GatewayEvidence { record, .. } = &archive.entries[2] else {
+        panic!()
+    };
+    correlation.observe(record).unwrap();
+    let snapshot = correlation.snapshot();
+    assert!(matches!(
+        snapshot.phase,
+        GuardedCommandPhaseV2::GrantObserved { .. }
+    ));
+    assert_eq!(snapshot.prepared_at, HostReceiptTimeUs::new(100));
+    assert_eq!(
+        snapshot.dispatch_finished_at,
+        Some(HostReceiptTimeUs::new(150))
+    );
+    let result = snapshot.last_result.unwrap();
+    assert_eq!(result.received_at, r[1].received_at);
+    assert_eq!(
+        result.result,
+        TxResultPayloadV2::decode(&r[1].packet).unwrap()
+    );
+    // These are historical receipts. Neither a finished file nor an observed
+    // grant can authorize a new command on a currently connected gateway.
 }

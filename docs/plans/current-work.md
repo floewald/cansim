@@ -22,17 +22,32 @@ trace. Review/docs PASS; no runtime/schema implemented by that decision.
 PR #57 integrated the user's [Arm/Disarm wording](restore-arm-disarm-labels.md)
 at `26e2ef7`, with permission/expiry help and unchanged callbacks/guards.
 Reference frontend install/build/aggregate and 200-file Markdown/diff PASS.
-Current branch `codex/guarded-audit-companion` implements
-[finite compact audit storage](guarded-audit-companion.md): immutable intent/
-dispatch/evidence/host decisions, exact run/intent links and verified-prefix
-readback. Review closed (including sidecar P2); full gate PASS: 572 Rust tests,
-format/lint/201 Markdown files, `/tmp/cansim-guarded-audit-final.log`.
-User reports the usage limit: no new slice started. Preserve/push this verified
-head; on resume inspect actual Git/PR status, integrate and sync main if still
-pending, without repeating completed implementation or unchanged tests.
-No audit worker or dispatch permission yet. Next after integration:
-asynchronous exact ACK/revalidation barrier, then guarded owner/native binding.
-UI design stays open; no hardware access authorized.
+PR #58 integrated [finite compact audit storage](guarded-audit-companion.md)
+at `35c58c0`: immutable intent/dispatch/evidence/host decisions, exact run/intent
+links and verified-prefix readback. Review closed (including sidecar P2);
+572-test format/lint/201-file Markdown gate PASS. Main synchronized before the
+next branch; do not recreate or rerun this completed storage checkpoint.
+
+[PR #59](https://github.com/floewald/cansim/pull/59), branch
+`codex/guarded-audit-worker` from `35c58c0`, implements the
+[bounded asynchronous audit worker](guarded-audit-worker.md). Six worker and
+ten correlator contracts pass; exact writer/run/index/content ACKs, wrong
+worker/file/body/index near misses, delayed real storage and actual-C → real
+file → historical reducer composition. Targeted review PASS, no P1/P2. Final
+`cargo xtask check` PASS: 579 Rust tests, format/lint and 203 Markdown files;
+log `/tmp/cansim-audit-worker-final.log`, tested implementation `8f43897`.
+Later receipts are documentation-only. Inspect PR/Git integration; if merged,
+sync main and continue rather than repeating these tests or implementation.
+Scope remains software-only, not live
+audit-before-dispatch permission. The user defers servo movement; see the new
+[plain-language demo map](../learning/current-demo-map.md) before reassessing
+the remaining work. UI design stays open; no hardware action authorized.
+
+Next after integration: compose persisted intent and post-ACK current-policy
+revalidation inside the sole guarded owner, reserve in-flight result capacity,
+and preserve protocol-valid explicit Disarm on audit fault. Then matching
+firmware/native binding and separately authorized HIL. No generic transmitter,
+servo movement or indefinite recording is implied by this component.
 
 ## Prior integration receipts — historical, not active branches
 

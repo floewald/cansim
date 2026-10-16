@@ -38,10 +38,15 @@ pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDis
 
 mod background_recording;
 mod guarded_audit;
+mod guarded_audit_worker;
 pub use guarded_audit::{
     GuardedAuditAckV1, GuardedAuditArchiveV1, GuardedAuditCloseV1, GuardedAuditClosureV1,
     GuardedAuditContextV1, GuardedAuditEntryV1, GuardedAuditReasonV1, GuardedAuditRecordingV1,
-    GuardedAuditRecoveryV1, open_guarded_audit_v1,
+    GuardedAuditRecoveryV1, GuardedAuditWriterIdV1, open_guarded_audit_v1,
+};
+pub use guarded_audit_worker::{
+    GuardedAuditSinkV1, GuardedAuditSubmissionV1, GuardedAuditWorkerHandleV1,
+    GuardedAuditWorkerSnapshotV1, GuardedAuditWorkerV1,
 };
 mod connection_ownership;
 mod session_v2_background;
