@@ -274,6 +274,16 @@ records while capture is active, then closes the source before explicit finish.
 This remains finite synchronous low-rate software evidence: no hardware/native
 recording, shared background worker, guarded audit or indefinite capture claim.
 
+The separate [finite RX-v2 background owner](../plans/session-v2-background-rx.md)
+now runs that same receive reducer on one application worker. Passive handles
+query bounded original-evidence pages with reusable process-session cursors and
+exact display omissions; they never poll a port. The outer owner retains its
+reservation after worker/source failure until explicit join, with source close
+first. Capture Stop is deliberate and distinct from resource shutdown; closed
+snapshots retain historical phase, not current readiness or actuator-stop proof.
+This receive-only software prerequisite does not attach the recorder, replace
+native/v1 guarded owners or lift the finite source-retention bound.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents

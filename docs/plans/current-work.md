@@ -5,16 +5,17 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Verified software slice: [V2.4b incremental RX sink](session-v2-incremental-recording.md),
-branch `codex/session-v2-incremental-recording` from synchronized `597048c`
-(PR #41 integrated V2.4a). Per-entry read-back/sync, pending-marker recovery and
-receipt-bound finish reuse the archive codec under a distinct stream schema.
-Actual-C software owner composition reopens records before Stop; CLI `--record`
-is demo-only. Focused review and full gate pass (509 Rust tests, format/lint/docs).
-No hardware/UI/firmware action. Preserve unrelated backlog/bench/inventory edits.
-Inspect Git for integration status; next after integration is shared v2
-background ownership/hardware recording integration;
-functional Hardware/Bench UI remains a separate discussion track.
+Verified software slice: [V2.3b background RX](session-v2-background-rx.md), branch
+`codex/session-v2-background-rx` from synchronized `d4ff00c` (PR #42 integrated
+the finite incremental sink). One finite worker reuses the real v2 owner with
+bounded passive receipt pages, explicit capture Stop versus resource shutdown,
+and reservation retained through source close/join. Six contract tests and
+focused review pass; full gate passes (517 Rust tests, format/lint/docs).
+No native/UI/firmware/hardware access,
+TX or recorder attachment. The user-approved CANoe/motor-bench notes are now
+committed separately at `c05bb48`, not left as unrelated dirty work. Inspect Git
+for integration status; next after this slice is bounded recorder attachment
+to this owner without a second reader. Hardware/Bench UI remains a discussion.
 
 [Same-boot fresh-host HIL PASS](../../hil/fixtures/session-v2-rx-2026-10-15.md#follow-up-same-boot-fresh-host-after-clean-stop),
 receipt branch `codex/session-v2-warm-hil-evidence` from synchronized `224c5d5`

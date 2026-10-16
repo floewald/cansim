@@ -23,8 +23,10 @@ and fresh-host-after-clean-Stop on the selected bench gateway. Default native
 UI/guarded paths remain v1. A [finite RX archive](../plans/session-v2-rx-recording.md)
 now preserves closed receipts for offline inspection. A separate
 [incremental sink](../plans/session-v2-incremental-recording.md) adds bounded
-per-entry saving during the actual-C software demo. Hardware/native recording,
-shared ownership and guarded audit migrations remain pending. The target below
+per-entry saving during the actual-C software demo. A finite
+[background RX owner](../plans/session-v2-background-rx.md) adds autonomous
+software intake and passive views. Hardware/native recording, recorder attachment
+and guarded ownership/audit migrations remain pending. The target below
 describes the full design.
 
 ## Versions, identities and bounded state

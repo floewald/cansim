@@ -41,6 +41,12 @@ postponed until indefinite recording or UI polish, and does not replace those go
 
 ## Why this work is needed
 
+**2026-10-16 v2 prerequisite:** the [finite background RX component](session-v2-background-rx.md)
+now reuses the explicit v2 session reducer with autonomous supplied-port intake,
+passive bounded receipt pages and close-before-release/join ownership tests.
+It is not the guarded S2 migration, S3 recorder attachment or S4 native binding;
+existing source-retention limits still apply. No v1 control owner is replaced.
+
 The native H1 recorder and existing H2 controls intentionally share one exclusive
 gateway lease. Two serial readers would consume competing parts of one stream;
 removing the lease is not a solution. The limitation is application ownership,
