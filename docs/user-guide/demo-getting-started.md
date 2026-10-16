@@ -1,5 +1,10 @@
 # Cansim demo: getting started
 
+**New guarded-v2 path:** the [headless fixed-cycle guide](../../hil/docs/session-v2-guarded-cli.md)
+has the software-demo, recording/reopen and separately authorized physical-run
+commands. It needs the separate guarded-v2 image; the legacy H2 UI below still
+uses v1. Do not flash the new image expecting that old screen to operate it.
+
 This guide gives you a short, honest demonstration route for Cansim today:
 
 1. run the deterministic virtual motor workbench;
