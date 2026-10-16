@@ -37,6 +37,12 @@ pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDisposition};
 
 mod background_recording;
+mod guarded_audit;
+pub use guarded_audit::{
+    GuardedAuditAckV1, GuardedAuditArchiveV1, GuardedAuditCloseV1, GuardedAuditClosureV1,
+    GuardedAuditContextV1, GuardedAuditEntryV1, GuardedAuditReasonV1, GuardedAuditRecordingV1,
+    GuardedAuditRecoveryV1, open_guarded_audit_v1,
+};
 mod connection_ownership;
 mod session_v2_background;
 mod session_v2_command_correlation;

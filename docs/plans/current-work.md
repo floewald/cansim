@@ -19,14 +19,22 @@ or mandatory-audit persistence claim.
 PR #56 integrated the user's approved [option A](required-command-audit-contract.md)
 at `74ba47b`: compact mandatory audit companion, independent of optional full
 trace. Review/docs PASS; no runtime/schema implemented by that decision.
-Current branch `codex/restore-arm-disarm-labels` restores the user's selected
-[Arm/Disarm wording](restore-arm-disarm-labels.md), retaining plain-language
-permission/expiry help and unchanged callbacks/guards. Red-first/focused H2
-checks pass; reference clean install/build/aggregate frontend and 200-file
-Markdown/diff checks PASS. Integrate and sync main, then implement
-versioned audit records/writer, asynchronous exact ACK and revalidation barrier
-before guarded dispatch/native binding. UI design stays open. Continue the
-agreed software batch; no hardware access authorized.
+PR #57 integrated the user's [Arm/Disarm wording](restore-arm-disarm-labels.md)
+at `26e2ef7`, with permission/expiry help and unchanged callbacks/guards.
+Reference frontend install/build/aggregate and 200-file Markdown/diff PASS.
+Current branch `codex/guarded-audit-companion` implements
+[finite compact audit storage](guarded-audit-companion.md): immutable intent/
+dispatch/evidence/host decisions, exact run/intent links and verified-prefix
+readback. Review closed (including sidecar P2); full gate PASS: 572 Rust tests,
+format/lint/201 Markdown files, `/tmp/cansim-guarded-audit-final.log`.
+User reports the usage limit: no new slice started. Preserve/push this verified
+head; on resume inspect actual Git/PR status, integrate and sync main if still
+pending, without repeating completed implementation or unchanged tests.
+No audit worker or dispatch permission yet. Next after integration:
+asynchronous exact ACK/revalidation barrier, then guarded owner/native binding.
+UI design stays open; no hardware access authorized.
+
+## Prior integration receipts — historical, not active branches
 
 PR #49 generalized provider–consumer verification; PR #50 added bounded offline
 RX-v2 pages. Both are merged, main synchronized at `a98ab24`. Final software

@@ -335,6 +335,18 @@ pass through real owner intake, archive reopening and this consumer. Host
 intent/audit persistence, dispatch ownership and asynchronous audit barriers
 remain pending; an offline GrantObserved is never a live grant.
 
+The approved [audit storage direction](../plans/required-command-audit-contract.md)
+uses a compact mandatory companion independently of optional full traces.
+The [finite writer/reader](../plans/guarded-audit-companion.md) now preserves
+versioned host intent, exact dispatch receipts, original gateway evidence and
+typed host decisions under audit-run/intent references. It reuses RX-v2 nested
+record codecs without changing existing formats. Verified append ACKs are
+opaque and process-writer-specific; reopen returns history only. Pending-marker
+and footer validation distinguish incomplete/damaged prefixes from structural
+closure, never motor stop or a complete command history. This synchronous
+finite facade is not attached to a source: asynchronous audit/revalidation,
+in-flight capacity reservation, guarded dispatch and native/HIL remain pending.
+
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry
 but retains only the requested 1..256 record range, preserving whole-prefix

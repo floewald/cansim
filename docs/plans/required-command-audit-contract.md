@@ -10,8 +10,8 @@ writer, dispatch method, native controls or physical permission is implemented.
 The accepted [measurement policy](../architecture/measurement-run-policy.md)
 requires command audit for the guarded demo, separately from optional full
 traffic recording. Stop/failure of an optional trace must not detach that audit.
-Required-audit failure inhibits new Enable/target work; protocol-valid explicit
-Disable remains available. Neither audit failure nor Disable stops a motor.
+Required-audit failure inhibits new Arm/target work; protocol-valid explicit
+Disarm remains available. Neither audit failure nor Disarm stops a motor.
 Already admitted controller work retains its identity and actual outcome.
 
 The [command correlator](session-v2-command-correlation.md) now matches an exact
@@ -84,7 +84,7 @@ history. Budget exhaustion is an explicit audit fault, not silent truncation.
 Read-back/file-sync acknowledgement is the defined local persistence evidence,
 not a universal directory/power-loss guarantee. Late/failed ACKs and fully
 written but unacknowledged prefixes need honest recovery. Audit failure must
-not erase in-flight TX identity or prevent protocol-valid explicit Disable;
+not erase in-flight TX identity or prevent protocol-valid explicit Disarm;
 if its audit cannot be written, report the audit gap rather than inventing a
 saved fact. No new implicit emergency transmit path is authorized by this plan.
 
@@ -101,7 +101,7 @@ architecture exercise:
   any scripted port write.
 - Combined actual-C request/result composition: audit failure before dispatch
   prevents new commands; failure after controller admission preserves identity;
-  optional trace Stop/failure leaves required audit attached. Explicit Disable
+  optional trace Stop/failure leaves required audit attached. Explicit Disarm
   remains protocol-guarded, not a fabricated stop.
 - Only then bind the guarded platform/native path and request a fresh, named
   HIL verification. Servo, UI redesign, generic TX, cyclic fault disposition,
@@ -110,8 +110,9 @@ architecture exercise:
 The storage feedback gate is resolved. Next implement versioned records and
 the finite companion writer/reader, then the asynchronous audit barrier before
 dispatch. Approval is not completion of the recorded-control demonstration or
-permission to access hardware. The user also selected Arm/Disarm UI vocabulary;
-restore those presentation labels separately without changing wire guards.
+permission to access hardware. The user-selected Arm/Disarm UI vocabulary is
+restored by the [presentation follow-up](restore-arm-disarm-labels.md), without
+changing wire guards.
 
 ## Preparation evidence
 

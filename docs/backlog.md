@@ -33,9 +33,10 @@ or complete guarded demo is implied. User-selected H2 UI vocabulary is
 Arm/Disarm, with permission help and unchanged one-use guards.
 The [required-audit storage proposal](plans/required-command-audit-contract.md)
 selects the user-approved compact companion (option A), independently of the
-optional full trace. The storage-choice gate is resolved; versioned records,
-writer/reader and exact ACK/revalidation still need implementation. User-facing
-Arm/Disarm wording is to be restored without changing permission semantics.
+optional full trace. The [finite audit writer/reader](plans/guarded-audit-companion.md)
+preserves intent, dispatch uncertainty, linked evidence and typed decisions;
+asynchronous exact ACK/revalidation and live attachment remain pending.
+User-facing Arm/Disarm wording is restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite
 scan, not a long-running disk index.

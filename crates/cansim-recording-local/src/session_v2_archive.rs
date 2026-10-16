@@ -233,7 +233,7 @@ fn error_in(c: &mut Cursor<'_>) -> io::Result<DecodeError> {
         _ => return Err(invalid()),
     })
 }
-fn record_out(record: &RxSessionV2Record) -> io::Result<Vec<u8>> {
+pub(crate) fn record_out(record: &RxSessionV2Record) -> io::Result<Vec<u8>> {
     let mut b = Vec::new();
     match record {
         RxSessionV2Record::Write {
@@ -319,7 +319,7 @@ fn record_out(record: &RxSessionV2Record) -> io::Result<Vec<u8>> {
     }
     Ok(b)
 }
-fn record_in(bytes: &[u8]) -> io::Result<RxSessionV2Record> {
+pub(crate) fn record_in(bytes: &[u8]) -> io::Result<RxSessionV2Record> {
     let mut c = Cursor::new(bytes);
     let tag = c.byte()?;
     let at = c.time()?;
