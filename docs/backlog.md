@@ -42,8 +42,10 @@ The [fixed guarded owner](plans/guarded-v2-owner.md) composes exact ACK with
 intake-first, post-ACK policy revalidation and a reserved finite command cycle.
 Audit failure preserves original in-flight results and explicit valid Disarm
 with unsaved-gap reporting. Actual C/real writer/reopen contracts cover it;
-matching firmware/adapter, background/native and fresh HIL attachment remain
-pending. A historical ACK never grants permission on a new connection.
+the separate [guarded ESP profile](plans/guarded-v2-esp-profile.md) now supplies
+the software-tested controller seam and isolated build/manifest identity.
+Explicit host deployment selection, background/native and fresh HIL attachment
+remain pending. A historical ACK never grants permission on a new connection.
 User-facing Arm/Disarm wording is restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite

@@ -14,6 +14,14 @@ static bool scope_matches(const h1_v2_guarded_runtime_t *r,
 static void invalidate(h1_v2_guarded_runtime_t *r) {
   h1_gateway_tx_session_invalidate(&r->authority);
 }
+bool h1_v2_guarded_source_failed(h1_v2_guarded_runtime_t *r) {
+  if (r == NULL || r->busy || r->rx.writing)
+    return false;
+  if (!h1_v2_rx_runtime_source_failed(&r->rx))
+    return false;
+  invalidate(r);
+  return true;
+}
 static h1_v2_rx_receive_result_t receive_rx(h1_v2_guarded_runtime_t *r,
                                             const h1_gateway_packet_v2_t *p,
                                             uint64_t now) {

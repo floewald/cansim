@@ -24,6 +24,7 @@ Choose the procedure for the claim being checked; do not run every profile.
 | Receive or control through the current Cansim demo | [Demo getting started](../docs/user-guide/demo-getting-started.md), selected H1/H2 profile. |
 | Verify the new background H2 path before UI/recording integration | [Early duplex verification](docs/h2-duplex-verification.md): receive first, then separately authorized guarded control. |
 | Prepare the explicit v2 receive-session tracer | [Session-v2 RX CLI](docs/session-v2-rx-cli.md): actual-C fixture demo and opt-in gateway-only profile; legacy UI stays v1. |
+| Prepare the explicit v2 guarded gateway image | [Guarded v2 profile](docs/session-v2-guarded-profile.md): separate build/manifest and single-shot controller seam; native/HIL control remain pending. |
 | Verify the bounded fault profiles | [Fault-bench procedure](docs/fault-bench-verification.md). |
 | Prepare the logic analyser and observe gateway UART startup | [Beginner analyser guide](docs/logic-analyser-getting-started.md), then the [paired measurement](docs/startup-uart-measurement.md). Tool preparation does not authorize discovery/capture. |
 | Add a powered servo or debugger | [Actuator preflight](docs/servo-actuator-preflight.md), including independent power-off. |

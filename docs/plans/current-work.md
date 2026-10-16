@@ -5,6 +5,14 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+PR #61 is integrated at `f452343`; do not recreate the guarded owner. Active
+software-only continuation: [guarded v2 ESP profile](guarded-v2-esp-profile.md),
+branch `codex/guarded-v2-esp-profile` from synchronized `f452343`. Add the
+separate matching gateway image/controller seam and source-bound tooling, then
+background/native attachment where decisions are settled. No physical action
+authorized. CAPL-style automation, panel creation/rest-bus design remain a
+later discussion; do not infer a scripting language/runtime from this batch.
+
 Learning-only follow-up: [From bits to Cansim](../learning/from-bits-to-cansim.md)
 connects UART/CAN basics, actual firmware/code and architecture replacement
 boundaries. PR #60 integrated at `dd84edb`; documented offline commands (14

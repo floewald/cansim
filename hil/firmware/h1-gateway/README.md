@@ -23,3 +23,11 @@ portable v2 runtime. It is incompatible with the legacy desktop/CLI, offers no
 Arm/target API and keeps its own source-bound build/flash manifest. See the
 [receive CLI procedure](../../docs/session-v2-rx-cli.md). A compiled image is
 not a flashed or HIL-verified startup repair; default profiles stay unchanged.
+
+The separate `session-v2-guarded` profile now binds the portable guarded runtime
+to one serialized UART/TWAI loop and single-shot fixed-target enqueue. It has
+its own source/hash-bound `v2-guarded-build`/`v2-guarded-flash` workflow; RX-v2
+and legacy H2 images cannot substitute. Software platform/manifest checks are
+not physical acceptance or native integration. See the
+[guarded profile procedure](../../docs/session-v2-guarded-profile.md) before
+building; no flash or new hardware run is implied.

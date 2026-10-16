@@ -1,0 +1,76 @@
+# Session-v2 guarded gateway profile
+
+This **software-tested, opt-in** image joins the existing portable v2 capture
+runtime and one-use motor-target policy to the ESP32 UART/TWAI adapters. It is
+not the deployed receive-only image, a generic CAN transmitter or a new default.
+The native desktop still uses the legacy H2 protocol; do not flash this profile
+to fix a disabled Arm button there. Audited v2 host/background/native integration
+and an approved physical acceptance run remain separate work.
+
+## Prepare without hardware
+
+```sh
+hil/firmware/tools/h1ctl host-test
+```
+
+This compiles the real guarded platform step and enqueue implementation with
+fake external SDK I/O, alongside the real portable runtime. It checks scoped
+Start/Arm/target/results/Disarm/Stop, expiry at dispatch, stale/conflicting
+alerts, source failure, enqueue refusal, exact payload and no implicit retry.
+It is not a physical CAN test. Profile-macro and stubbed manifest tests refuse
+mixed RX/v1-H2/fault images, wrong role and tampered/missing image evidence.
+
+For a source-bound build only, use a clean tracked checkout of the reviewed
+revision, the pinned ESP-IDF and the existing ignored **observed gateway**
+board configuration, following the [firmware guide](../firmware/README.md):
+
+```sh
+hil/firmware/tools/h1ctl v2-guarded-build --role gateway
+```
+
+This uses `build-session-v2-guarded`, with `profile=session-v2-guarded` in its
+own manifest. A physical/RX-v2/legacy-H2/fault manifest cannot substitute.
+Build does not flash or open serial. Changing source revisions invalidates an
+old manifest for flashing; do not silently rebuild or substitute an image.
+The separately named `v2-guarded-flash` command consumes only a verified matching
+manifest; it still requires a freshly confirmed role/port, isolated wiring,
+termination/shared ground, actuator-power state, serial ownership and explicit
+operator approval. **No new flash/control attempt is authorized by this guide.**
+
+## Controller semantics
+
+- Classic CAN 500000 bit/s; UART0 binary 115200 8N1. App/bootloader logs remain
+  disabled. No v1 fallback. Connect/capture Ready are not transmit permission.
+- The guarded runtime alone validates scoped Arm, a nonzero one-use grant,
+  expiry and an enabled standard Classic `0x100`, DLC3 target in 0–1000 ticks.
+  No raw CAN ID/payload or periodic sender is exposed.
+- The new profile uses **single-shot** controller transmission. The legacy H2
+  adapter still uses its original automatic retransmission behavior. Arbitration
+  loss or missing acknowledgement is not automatically retried by this tracer.
+- The software TX queue is disabled; only the immediate controller slot is
+  used. In pinned ESP-IDF `twai.c`, queue submission can return an error after
+  copying a frame during a bus-off race. Avoiding that queue preserves the
+  runtime callback rule: false means definitely not accepted. Zero software
+  queue slots alone does **not** make this profile receive-only.
+- Alerts are consumed before UART admission and again immediately before
+  dispatch. An old success cannot complete a newly queued target. Only one
+  live controller ID exists. Final expiry uses newly sampled device time.
+- Unambiguous TX_SUCCESS maps to controller-reported success; TX_FAILED maps
+  to controller error, not a guessed specific bus cause. Neither proves ECU
+  processing, observed position or measured shaft movement.
+- Timeout reading alerts means idle. Read failure, bus/reset/error/overflow or
+  contradictory terminals retain Unknown for live controller work if evidence
+  capacity permits, invalidate permission and latch source failure. Unsent
+  packets remain in device memory; the failed source closes UART evidence
+  writes, so **Unknown is not claimed delivered**. The host may see missing
+  evidence/Stop timeout. No automatic reset, recovery or clean Stop is invented.
+- Stop waits for explicit known terminal evidence while work is outstanding.
+  Disarm only revokes gateway permission; neither it nor resource closure
+  stops an actuator output or proves a safe physical state.
+
+The loop bounds each UART/RX/outbox pass; it does not establish high-load
+progress, losslessness, total UART/OS deadlines or power-loss durability. Its
+source-bound manifest is deployment evidence, not authenticated device identity
+or a capability certificate. See the [slice plan](../../docs/plans/guarded-v2-esp-profile.md)
+for actual checks and pending acceptance. Hardware actions always use the
+[safety contract](../../docs/safety/physical-bus-and-automation.md).

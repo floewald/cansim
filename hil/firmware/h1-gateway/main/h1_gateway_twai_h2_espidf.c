@@ -16,12 +16,18 @@ static bool h1_is_exact_motor_target(const h1_can_frame_t *frame) {
     return target_ticks <= H1_MOTOR_MAX_POSITION_TICKS;
 }
 
-esp_err_t h1_gateway_twai_start_h2_control(int tx_gpio, int rx_gpio) {
+static esp_err_t start_control(int tx_gpio, int rx_gpio, bool v2) {
     twai_general_config_t general =
         TWAI_GENERAL_CONFIG_DEFAULT(tx_gpio, rx_gpio, TWAI_MODE_NORMAL);
     const twai_timing_config_t timing = TWAI_TIMING_CONFIG_500KBITS();
     const twai_filter_config_t filter = TWAI_FILTER_CONFIG_ACCEPT_ALL();
     general.tx_queue_len = 1;
+    if (v2) {
+        /* Use only the hardware slot. In the pinned SDK, the software-queue
+         * path can return INVALID_STATE after copying a frame during bus-off.
+         * The v2 callback contract requires false = definitely not accepted. */
+        general.tx_queue_len = 0;
+    }
     general.rx_queue_len = 16;
     general.alerts_enabled = TWAI_ALERT_RX_DATA | TWAI_ALERT_TX_SUCCESS |
                              TWAI_ALERT_TX_FAILED | TWAI_ALERT_BUS_OFF |
@@ -40,12 +46,16 @@ esp_err_t h1_gateway_twai_start_h2_control(int tx_gpio, int rx_gpio) {
     return result;
 }
 
-bool h1_gateway_twai_h2_enqueue_motor_target(
-    void *context,
-    const h1_can_frame_t *frame
-) {
+esp_err_t h1_gateway_twai_start_h2_control(int tx_gpio, int rx_gpio) {
+    return start_control(tx_gpio, rx_gpio, false);
+}
+
+esp_err_t h1_gateway_twai_start_v2_control(int tx_gpio, int rx_gpio) {
+    return start_control(tx_gpio, rx_gpio, true);
+}
+
+static bool enqueue_motor_target(const h1_can_frame_t *frame, bool single_shot) {
     twai_message_t message = {0};
-    (void)context;
     if (!h1_is_exact_motor_target(frame)) {
         return false;
     }
@@ -53,6 +63,17 @@ bool h1_gateway_twai_h2_enqueue_motor_target(
     message.data_length_code = frame->dlc;
     message.extd = 0;
     message.rtr = 0;
+    message.ss = single_shot;
     memcpy(message.data, frame->data, frame->dlc);
     return twai_transmit(&message, 0) == ESP_OK;
+}
+
+bool h1_gateway_twai_h2_enqueue_motor_target(void *context, const h1_can_frame_t *frame) {
+    (void)context;
+    return enqueue_motor_target(frame, false);
+}
+
+bool h1_gateway_twai_v2_enqueue_motor_target(void *context, const h1_can_frame_t *frame) {
+    (void)context;
+    return enqueue_motor_target(frame, true);
 }
