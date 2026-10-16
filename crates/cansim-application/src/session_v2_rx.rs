@@ -65,6 +65,7 @@ pub struct RxSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     waiting: Option<GatewayPacketV2>,
     first_dispatch: Option<u64>,
     attempts: u8,
+    observe_guarded_results: bool,
 }
 fn detail(text: impl Into<String>) -> String {
     let mut text = text.into();
@@ -88,16 +89,53 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
         open: impl FnOnce() -> Result<P, String>,
         clock: C,
     ) -> Result<Self, String> {
+        Self::open_mode(registry, nonce, bitrate, limits, open, clock, false)
+    }
+    /// Explicit result observation only, not a guarded command owner. This
+    /// accepts the C runtime's scoped TX evidence but writes only capture
+    /// control. An observed grant is never permission to originate a command;
+    /// future dispatch also needs owned intent/correlation and required audit.
+    pub fn open_guarded_observer(
+        registry: &ConnectionReservationRegistry,
+        nonce: [u8; 16],
+        bitrate: u32,
+        limits: RxSessionV2Limits,
+        open: impl FnOnce() -> Result<P, String>,
+        clock: C,
+    ) -> Result<Self, String> {
+        Self::open_mode(registry, nonce, bitrate, limits, open, clock, true)
+    }
+    fn open_mode(
+        registry: &ConnectionReservationRegistry,
+        nonce: [u8; 16],
+        bitrate: u32,
+        limits: RxSessionV2Limits,
+        open: impl FnOnce() -> Result<P, String>,
+        clock: C,
+        observe_guarded_results: bool,
+    ) -> Result<Self, String> {
         if nonce == [0; 16] || bitrate == 0 {
             return Err("nonzero fresh nonce and bitrate required".into());
         }
         let lease = registry
             .claim(
                 ConnectionReservationTarget::ExclusiveFallback,
-                "session-v2 receive CLI",
+                if observe_guarded_results {
+                    "session-v2 guarded-evidence observer"
+                } else {
+                    "session-v2 receive CLI"
+                },
             )
             .map_err(|e| e.to_string())?;
-        Self::open_reserved(Arc::new(lease), nonce, bitrate, limits, open, clock)
+        Self::open_reserved_mode(
+            Arc::new(lease),
+            nonce,
+            bitrate,
+            limits,
+            open,
+            clock,
+            observe_guarded_results,
+        )
     }
     /// The background outer owner retains the same reservation through join.
     /// This is private lifetime sharing, not a clonable public lease/release API.
@@ -108,6 +146,19 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
         limits: RxSessionV2Limits,
         open: impl FnOnce() -> Result<P, String>,
         clock: C,
+    ) -> Result<Self, String> {
+        // Existing background/CLI users remain RX-only, including recorded
+        // sources. Result observation is never inferred from incoming bytes.
+        Self::open_reserved_mode(lease, nonce, bitrate, limits, open, clock, false)
+    }
+    fn open_reserved_mode(
+        lease: Arc<ConnectionReservation>,
+        nonce: [u8; 16],
+        bitrate: u32,
+        limits: RxSessionV2Limits,
+        open: impl FnOnce() -> Result<P, String>,
+        clock: C,
+        observe_guarded_results: bool,
     ) -> Result<Self, String> {
         if nonce == [0; 16] || bitrate == 0 {
             return Err("nonzero fresh nonce and bitrate required".into());
@@ -135,6 +186,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
             waiting: None,
             first_dispatch: None,
             attempts: 0,
+            observe_guarded_results,
         })
     }
     pub const fn state(&self) -> RxSessionV2State {
@@ -278,6 +330,9 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
                     self.first_dispatch = None;
                 }
                 CaptureAdmissionKindV2::Fault(f)
+                | CaptureAdmissionKindV2::TxEvidence {
+                    concern: Some(f), ..
+                }
                 | CaptureAdmissionKindV2::Evidence {
                     concern: Some(f), ..
                 } => self.fail(format!("current admission fault: {f:?}")),
@@ -450,8 +505,16 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
             if self.send(packet, now) {
                 self.pre_start_tail = bytes[..n].last().is_some_and(|b| *b != 0);
                 self.admission = Some(
-                    CaptureAdmissionV2::new(GatewayRequestId::new(99), proposal, self.bitrate)
-                        .unwrap(),
+                    if self.observe_guarded_results {
+                        CaptureAdmissionV2::new_guarded(
+                            GatewayRequestId::new(99),
+                            proposal,
+                            self.bitrate,
+                        )
+                    } else {
+                        CaptureAdmissionV2::new(GatewayRequestId::new(99), proposal, self.bitrate)
+                    }
+                    .unwrap(),
                 );
                 self.state = RxSessionV2State::AwaitingReady;
             }

@@ -316,6 +316,15 @@ are verified; each new physical action still requires fresh preflight/authorizat
 This low-rate run proves neither representative load nor indefinite capture. Existing v1
 desktop, unrecorded v2 CLI and post-close synthetic archive remain separate.
 
+An explicit [guarded-result observer](../plans/session-v2-guarded-observer.md)
+now selects the existing guarded admission through that same finite host owner.
+It retains scoped TX results alongside RX, propagates TX concerns into the
+owner's first fault and preserves them through existing archive/page readers.
+The default RX/background/CLI paths remain RX-only. This observer writes only
+Discover/Start/Stop; observed grants/results are not host intent or TX authority.
+Pending-command dispatch, mandatory audit barriers, firmware/native binding
+and physical control remain separate work.
+
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry
 but retains only the requested 1..256 record range, preserving whole-prefix

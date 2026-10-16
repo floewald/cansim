@@ -12,14 +12,22 @@ Offline page 100–102 of the unchanged saved HIL recording retains its
 465-record/61-frame clean receipt. No hardware opened.
 
 PR #51 integrated the [demo delivery checkpoint](demo-delivery-checkpoint.md).
-Current branch `codex/measurement-run-planning`, base synchronized `a0250db`:
-record the accepted [measurement-run/audit direction](../architecture/measurement-run-policy.md).
+PR #52 integrated the accepted
+[measurement-run/audit direction](../architecture/measurement-run-policy.md)
+at `fa678ad`; current software-only branch `codex/session-v2-guarded-observer`
+implements [explicit guarded-result observation](session-v2-guarded-observer.md).
 Normal Start/Stop measurement can orchestrate deliberate scoped permission;
 optional trace failure is separate from mandatory command-audit failure. The
 fixed recorded-control demo requires audit; current H2 one-use wire guards and
-native UI are unchanged. One policy-boundary review and docs checks precede
-integration. Then prepare the guarded-v2 host slice with real provider/consumer
-tests, not another vocabulary decision. UI/panels remain open. R2L still needs
+native UI are unchanged. Policy review/docs PASS (195 Markdown files). The
+observer now reuses the real RX owner/guarded admission, with no command-write
+methods. Four new actual-C owner/archive/page contracts and nine prior RX owner
+cases pass; targeted review PASS. Final gate PASS: 546 Rust tests, format/lint
+and 196 Markdown files, log `/tmp/cansim-v2-guarded-observer-final.log`. The
+Unknown-at-tail mutation check proves immediate outer fault propagation. No
+hardware accessed. After integration/sync, resume the plan's pending-command/
+required-audit contract before physical control, not another observer or suite.
+UI/panels remain open. R2L still needs
 streaming receipt/chunk/index/budget semantics. No new hardware run authorized.
 
 Latest HIL: [finite RX-v2 recording PASS](../../hil/fixtures/session-v2-recording-2026-10-16.md),

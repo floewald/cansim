@@ -20,6 +20,10 @@ bounded TX/RX/recording demo scope and effort ranges. The accepted
 normal Start/Stop measurement, explicit physical scope, optional trace recording
 and required command audit. Current wire/bench guards are unchanged; the next
 guarded host slice must apply this distinction, not a universal recorder fault.
+The [explicit guarded-result observer](plans/session-v2-guarded-observer.md)
+is the first host checkpoint: same v2 intake, typed RX/TX result evidence and
+immediate fault propagation, with RX-only defaults unchanged. It has no command
+dispatch API; pending intent/required audit and platform/native work remain.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite
 scan, not a long-running disk index.
