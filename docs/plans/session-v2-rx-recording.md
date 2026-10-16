@@ -60,7 +60,8 @@ CLI checks, then one `cargo xtask check` at the completed boundary. No hardware.
 - [x] Final `cargo xtask check`: PASS, 500 tests plus formatting, warnings-denied
   lint and validation of 183 Markdown files. Whitespace/diff check passes.
   No native rendering, firmware/HIL, load or power-loss claims.
-- [ ] Integrate the verified branch through GitHub and synchronize main.
+- [x] Integrated through PR #41 at `597048c`; local main synchronized before
+  starting the incremental recording follow-on.
 
 Focused commands:
 

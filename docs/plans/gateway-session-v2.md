@@ -53,6 +53,10 @@ It does not fix the deployed v1 runtime or authorize physical access.
   - [x] [V2.4a finite RX archive](session-v2-rx-recording.md): closed typed receipt,
     original ingress/write evidence, explicit omissions and bounded prefix recovery;
     actual-C owner → save → offline reopen. Not live durability or guarded audit.
+  - [x] [V2.4b incremental finite RX sink](session-v2-incremental-recording.md):
+    software owner → per-entry read-back/sync → reopen before capture Stop;
+    pending/uncertain recovery and explicit receipt-bound finish. No hardware/
+    background integration, complete guarded audit or indefinite capture.
 - [ ] V2.5: Bind gateway firmware mode/build manifest and CLI selection. Add
   explicit receive/transition diagnostics; no speculative UI rewrite. Do not
   expose a partially implemented v2 path as ready for control.

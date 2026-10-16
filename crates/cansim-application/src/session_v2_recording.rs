@@ -1,5 +1,5 @@
-//! Offline post-close RX evidence. A historical Ready cannot own a connection.
-use crate::RxSessionV2Receipt;
+//! Finite RX persistence and offline history. A recorded Ready owns no connection.
+use crate::{RxSessionV2Receipt, RxSessionV2Record};
 pub use cansim_physical::session_v2_recording::{
     RxSessionV2Archive, RxSessionV2ArchiveOrigin, RxSessionV2ArchiveRecovery,
     RxSessionV2ArchiveSource, RxSessionV2Summary,
@@ -18,4 +18,34 @@ pub fn save_rx_session_v2_archive(
 /// Returns immutable historical data, never a live session or authority token.
 pub fn open_rx_session_v2_archive(path: impl AsRef<Path>) -> io::Result<RxSessionV2Archive> {
     cansim_recording_local::read_rx_v2_archive(path)
+}
+
+/// Finite recording only; the caller still owns capture, polling and Stop.
+/// Create before opening a source, append settled evidence after each owner
+/// operation, and cease composition on the first storage refusal. This is a
+/// synchronous low-rate seam, not a background/long-running recording worker.
+#[derive(Debug)]
+pub struct RxSessionV2Recording {
+    writer: cansim_recording_local::RxSessionV2StreamWriter,
+}
+impl RxSessionV2Recording {
+    pub fn create(path: impl AsRef<Path>, source: RxSessionV2ArchiveSource) -> io::Result<Self> {
+        Ok(Self {
+            writer: cansim_recording_local::RxSessionV2StreamWriter::create(path, source)?,
+        })
+    }
+    pub fn append(&mut self, record: &RxSessionV2Record) -> io::Result<()> {
+        self.writer.append(record)
+    }
+    pub fn finish(&mut self, receipt: &RxSessionV2Receipt) -> io::Result<()> {
+        self.writer.finish(receipt)
+    }
+    #[must_use]
+    pub const fn acknowledged_records(&self) -> usize {
+        self.writer.acknowledged_records()
+    }
+    #[must_use]
+    pub fn first_failure(&self) -> Option<&str> {
+        self.writer.first_failure()
+    }
 }

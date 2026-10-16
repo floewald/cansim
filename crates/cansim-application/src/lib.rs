@@ -42,7 +42,7 @@ mod session_v2_recording;
 mod session_v2_rx;
 pub use session_v2_recording::{
     RxSessionV2Archive, RxSessionV2ArchiveOrigin, RxSessionV2ArchiveRecovery,
-    RxSessionV2ArchiveSource, RxSessionV2Summary, open_rx_session_v2_archive,
+    RxSessionV2ArchiveSource, RxSessionV2Recording, RxSessionV2Summary, open_rx_session_v2_archive,
     save_rx_session_v2_archive,
 };
 pub use session_v2_rx::{

@@ -498,3 +498,13 @@ evidence. The positive near miss admits a genuinely post-dispatch reply.
 For request boundaries, test partial messages crossing dispatch as well as
 complete early/late messages. This is software ordering proof, not USB timing
 or historical HIL root-cause closure; no extra review tier is needed.
+
+## 2026-10: Seal completion only after the last fallible write step
+
+Incremental-v2 plan review highlighted a preventive finalization risk: unlinking
+the pending marker before another fallible sync/check could leave a clean-looking
+footer after failed finish. The writer now makes unlink its last fallible step.
+Private seam regressions retain the marker and hide the terminal receipt after
+fully written footer/sync or seal uncertainty; subsequent append/finish refuses.
+Test failure after visible bytes, not only short writes. This proves the failure
+policy in software, not real disk-full, directory-sync or power-loss durability.

@@ -264,6 +264,16 @@ prefix; file finalization is distinct from capture health/Stop. The actual-C dem
 supports CLI save/inspect without hardware. This is post-close export, not live
 durability, guarded audit, background/native migration or long-running storage.
 
+The [incremental RX-v2 sink](../plans/session-v2-incremental-recording.md) now
+reuses that typed codec under a distinct private stream magic. An application
+recording facade appends settled owner records without owning a port or Stop.
+Read-back/file sync precedes each acknowledgement; a pending sidecar prevents
+finalization after uncertain footer/seal failures. Finish checks the byte-exact
+recorded prefix against the closed receipt. Actual-C demo composition reopens
+records while capture is active, then closes the source before explicit finish.
+This remains finite synchronous low-rate software evidence: no hardware/native
+recording, shared background worker, guarded audit or indefinite capture claim.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents
