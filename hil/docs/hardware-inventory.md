@@ -14,6 +14,8 @@ to add them deliberately.
 | 1 | SpringRC `SM-S2309S`, three-wire socket | Optional H2b visible actuator | Positional analog micro servo; external supply, connector and signal GPIO preflight not yet verified. |
 | 1 | `28BYJ-48` stepper with ULN2003 driver board, reported by the user | Later visible actuator experiment | Available; exact motor voltage/revision and power/wiring preflight still need confirmation. Not integrated into Cansim. |
 | 1 | Small two-wire DC motor from an Arduino starter kit | Later on/off or speed experiment | Available; motor ratings and a suitable switching driver/protection circuit are unverified. Never supply a motor directly from an ESP32 GPIO. |
+| 1 | Funduino voltage-sensor module, marked/rated to 25 V (user-reported) | Low-voltage bus-voltage observation | Candidate for traces on a rail at or below 25 V only. Its exact divider ratio, output range and board pinout remain unverified; do not connect it to an ESP32 ADC until its output has been measured and is known to stay within 3.3 V. It is not a 48 V measurement device. |
+| 1 | ACS712 30 A current-sensor module (user-reported) | Low-voltage motor-bus current observation | Candidate for qualitative startup/stall/PWM traces. The ACS712 IC is normally a 5 V, ratiometric analogue device; confirm this breakout's marking/pinout and scale its output to the ESP32's 3.3 V ADC input. It is measurement, not a protective cutoff, and its 30 A range is relatively coarse for small motors. |
 | 1 | [24 MHz / 8-channel USB logic analyser](https://www.roboter-bausatz.de/p/usb-logic-analyzer-24mhz-8ch) | Observe digital CAN-controller/UART/PWM signals | User-reported available; [native Mac tools/offline UART checks](sigrok-macos-setup.md) verified and [probe walkthrough](logic-analyser-getting-started.md) prepared. Actual input ratings/driver identity and physical sampling still unverified. USB 5 V supply is not a probe-input rating. Not a JTAG probe or an analogue differential-CAN measurement instrument. |
 | 1 set | [Test clips with leads](https://www.roboter-bausatz.de/p/10x-testclips-mit-anschlussleitung) | Logic-analyser connections | User-reported available; check lead mapping and permitted input voltage before probing. |
 | 1 | [DSO138 oscilloscope kit](https://www.roboter-bausatz.de/p/bausatz-digitales-oszilloskop-2.4-tft-dso138) | Later basic analogue measurements | User-reported available but not assembled/verified. Do not treat it as an available high-speed CAN measurement setup. |
@@ -27,9 +29,11 @@ test evidence belong to the selected bench profile.
 
 ## Ordered, proposed or uncertain equipment
 
-- A bench power supply was reported ordered/expected. Exact model, arrival,
-  connection leads and verified output/current limit remain open; do not enable
-  the servo merely because a supply is on order.
+- A Korad `KA3005P` bench power supply, USB-C-to-USB-B lead, banana plugs,
+  0.75-mm² wire and WAGO connectors were reported ordered. Delivery after
+  12 October 2026 was expected, but arrival, assembled leads and the actual
+  current-limit behaviour remain unverified; do not enable the servo merely
+  because the order was placed.
 - An [Espressif ESP-Prog-2](https://docs.espressif.com/projects/esp-dev-kits/en/latest/other/esp-prog-2/user_guide.html)
   is being considered, not recorded as purchased. It uses the ESP USB Bridge
   firmware rather than the original ESP-Prog's FTDI interface. Its JTAG and
@@ -37,8 +41,9 @@ test evidence belong to the selected bench profile.
   Use the appropriate [ESP USB Bridge/OpenOCD target configuration](https://github.com/espressif/esp-usb-bridge#jtag-bridge),
   verify firmware/tool versions and target wiring, and do not backfeed an
   already USB-powered target from the probe's power header.
-- Current/voltage measurement modules may be available; identify their model,
-  range, isolation and interface before planning feedback acquisition.
+- The user-reported Funduino 25 V voltage module and ACS712 30 A current module
+  are recorded above. Neither has yet been wired, calibrated or accepted as a
+  feedback source.
 
 ## Last operator-confirmed bench roles
 

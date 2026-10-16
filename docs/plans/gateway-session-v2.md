@@ -47,6 +47,10 @@ It does not fix the deployed v1 runtime or authorize physical access.
   - [x] Finite RX-only [CLI tracer](session-v2-rx-cli.md): one owned byte port,
     bounded bootstrap/diagnostics, actual-C request/reply demo and control waits.
     Guarded background-owner integration remains open.
+  - [x] [Finite background RX prerequisite](session-v2-background-rx.md):
+    autonomous intake through the real v2 reducer, passive bounded receipt
+    cache/cursors, explicit Stop/shutdown and retained reservation through join.
+    No guarded TX, recorder attachment, native binding or indefinite intake.
 - [ ] V2.4: Persist typed lifecycle/bootstrap/authority evidence with an explicit
   format revision and round-trip/recovery tests. Existing v1 artifacts stay readable;
   no discarded unknown facts or silent migration. Gate live recording on this.

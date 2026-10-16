@@ -13,6 +13,7 @@ pub use cansim_physical::session_v2_recording::{
     RxSessionV2Receipt, RxSessionV2Record, RxSessionV2State, RxSessionV2WriteOutcome,
 };
 use cansim_physical::{GatewayRequestId, HostReceiptTimeUs};
+use std::sync::Arc;
 
 /// This port offers only complete capture-control envelopes, never CAN TX.
 /// Zero read means bounded idle, not EOF; adapters must distinguish real close.
@@ -44,7 +45,7 @@ impl RxSessionV2Limits {
 }
 pub struct RxSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     port: Option<P>,
-    _lease: ConnectionReservation,
+    _lease: Arc<ConnectionReservation>,
     clock: C,
     last_clock: Option<u64>,
     state: RxSessionV2State,
@@ -96,6 +97,21 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
                 "session-v2 receive CLI",
             )
             .map_err(|e| e.to_string())?;
+        Self::open_reserved(Arc::new(lease), nonce, bitrate, limits, open, clock)
+    }
+    /// The background outer owner retains the same reservation through join.
+    /// This is private lifetime sharing, not a clonable public lease/release API.
+    pub(crate) fn open_reserved(
+        lease: Arc<ConnectionReservation>,
+        nonce: [u8; 16],
+        bitrate: u32,
+        limits: RxSessionV2Limits,
+        open: impl FnOnce() -> Result<P, String>,
+        clock: C,
+    ) -> Result<Self, String> {
+        if nonce == [0; 16] || bitrate == 0 {
+            return Err("nonzero fresh nonce and bitrate required".into());
+        }
         let port = open().map_err(detail)?;
         Ok(Self {
             port: Some(port),

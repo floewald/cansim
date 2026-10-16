@@ -252,7 +252,8 @@ fn actual_c_records_reopen_during_capture_then_finish_only_after_source_close() 
     )
     .unwrap();
     let mut observed_capturing = false;
-    // Initial Discover is already settled when open returns; don't lose it.
+    // Publish any settled records before polling; Discover arrives on the first
+    // poll and must be retained along with later source evidence.
     for record in owner.records() {
         recording.append(record).unwrap();
     }
