@@ -131,18 +131,22 @@ changed risks; do not duplicate a scenario at every level or run all levels for
 every edit. Verification checks stated rules; validation checks whether those
 rules meet the intended engineering workflow. Both need explicit non-claims.
 
-## Behavioural dependencies across boundaries
+## Provider–consumer integration across boundaries
 
-Dependency direction alone does not prove that collaborating components agree
-on lifecycle or ordering. For a change to an interface's lifecycle, timing,
-buffering or failure semantics, add a short boundary row to the existing slice
-plan/evidence matrix; do not create another mandatory document:
+Dependency direction and passing tests of each half do not prove that
+collaborating components agree. For a meaningful change to a provided/consumed
+contract, add a short boundary row to the existing slice plan/evidence matrix;
+do not create another mandatory document. This applies above transports too:
+writer → reader, decoder → application, application → desktop DTO, project
+validation → simulation runtime, and future panel/action bindings.
 
 | Boundary | Producer guarantee / consumer assumption | Owner and failure rule | Composition evidence |
 | --- | --- | --- | --- |
-| Selected interface | Ready/start boundary, identity and ordering | Who starts/stops it; bounds, reconnect and uncertain completion | Actual producer output accepted or explicitly rejected by the real consumer |
+| Selected interface | Shape/version, identity, units/clocks, ordering and meaning of success | Who owns mutation/lifetime; bounds, cancellation and uncertain completion | Actual producer output accepted or explicitly rejected by the real consumer |
 
-Check the affected assumptions, not every possible dependency: startup versus
+Check only affected assumptions, not every possible dependency. Include
+validation/defaults, unsupported versions/values, empty/partial results and
+error propagation where relevant. For lifecycle interfaces check startup versus
 refresh, host replacement versus device reboot, queued/in-flight data, stop and
 unexpected peer disappearance where applicable. Distinguish local write
 acceptance, peer acknowledgement, application admission and persistence. Name
@@ -150,11 +154,16 @@ what happens to old-session evidence and authority; do not silently discard it
 or reuse it in a new session.
 
 Use one focused composition regression for the changed interaction, including
-the closest meaningful valid/invalid ordering. Prefer actual producer output
-through the real consumer/parser, or a versioned producer-generated contract
-fixture, over independently handwritten fakes on both sides. Reuse existing
-codecs/test seams; preserve fixture provenance and corpus policy. Component
-tests remain useful but must not be the sole evidence for an end-to-end claim.
+the closest meaningful valid/invalid case. Prefer the real provider producing
+the value/bytes/DTO/file consumed by the real next layer, or a versioned
+producer-generated contract fixture, over independently handwritten fakes on
+both sides. At an upper application boundary, compose the real collaborators
+and fake only external I/O/time; do not replace the interaction being asserted.
+Assert the consumer's observable result/state as well as provider output.
+Reuse existing codecs/test seams; preserve fixture provenance and corpus policy.
+Component tests remain useful but must not be the sole evidence for an
+end-to-end claim. One representative composition test can cover several rules;
+do not repeat every unit case at the upper level or cross unrelated boundaries.
 
 Review that same lifecycle during the already-required review; no extra review
 round, dependency platform, universal protocol or routine whole-system suite

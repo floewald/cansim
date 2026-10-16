@@ -5,6 +5,13 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Active approved batch: generalize [provider–consumer verification](provider-consumer-verification.md)
+beyond lifecycle, then bounded offline RX-v2 paging using the existing format.
+UI/panels remain discussion gates. Base `fb0bda0`; workflow branch
+`codex/provider-consumer-verification`. No new hardware action authorized.
+Integrate each verified outcome before the next branch. Then return to the
+long-storage/guarded-native demo decisions, not another finite HIL repeat.
+
 Latest HIL: [finite RX-v2 recording PASS](../../hil/fixtures/session-v2-recording-2026-10-16.md),
 one freshly approved five-second run at clean PR #47 `b6a93ac`, receipt branch
 `codex/session-v2-recording-hil`. 61 real Classic frames (51 status/10 heartbeat),
