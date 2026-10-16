@@ -12,15 +12,16 @@ It does not complete active takeover, generic TX, native UI or v2 recording.
 
 **Recording update — 2026-10-16:** PRs #45/#46 add independent bounded storage
 and whole-attempt background RX attachment. The [CLI composition](session-v2-recording-cli.md)
-now records/reopens the actual-C software demo and prepares a separately
-authorized finite receive/store/reopen HIL run. No new physical result is
-claimed. UI/Hardware/Bench design remains open by the user's request; use this
-recording checkpoint for real bench feedback before expanding the foundation.
+now records/reopens the actual-C software demo and supports explicit finite
+receive recording. One freshly authorized [HIL recording run](../../hil/fixtures/session-v2-recording-2026-10-16.md)
+passes: 61 real frames, 465 acknowledged/reopened records and clean Stop.
+UI/Hardware/Bench design remains open by the user's request. Long-running
+storage and guarded audit/native integration remain distinct next milestones.
 
 | Order / existing anchors | User-visible milestone | Current status / next acceptance |
 | --- | --- | --- |
 | Foundation — V2.1/V2.2, RX subset of V2.3/V2.5 | A selected gateway can establish a trustworthy receive session. | RX CLI/profile and two bounded HIL checks pass; the [finite background RX component](session-v2-background-rx.md) adds autonomous software intake/passive views and optional whole-attempt recording. The old desktop still speaks v1; native/guarded migration remains open. |
-| Next — V2.4, R2/S3 | Save/reopen v2 evidence without losing session or failure meaning. | Finite archives/incremental stream, [bounded storage worker](session-v2-recorder-worker.md), [single-owner attachment](session-v2-recorded-owner.md) and [CLI composition](session-v2-recording-cli.md) are software-tested. Next is a freshly authorized finite receive/store/reopen HIL attempt; native controls, arbitrary record intervals and complete guarded audit remain open. |
+| Next — V2.4, R2/S3 | Save/reopen v2 evidence without losing session or failure meaning. | Finite archives/incremental stream, [bounded storage worker](session-v2-recorder-worker.md), [single-owner attachment](session-v2-recorded-owner.md) and [CLI composition](session-v2-recording-cli.md) have software evidence plus one finite receive/store/reopen HIL PASS. Native controls, arbitrary record intervals and complete guarded audit remain open; long-running storage needs its own container/queue/range contract. |
 | Bring forward — W2, A2/A2a, F4/R3 setup subset | Hardware and Bench become useful setup views rather than example-specific screens. | Plan/build bounded project/setup contracts and forms; source/provider selection, supported settings and logical bus binding. Can be designed alongside V2.4; native connect/run depends on the shared v2 owner. No fake enabled Start or arbitrary bitrate application. |
 | Then — V2.3, S4, R1/R2 | One normal Operate workspace shows live monitor + chart + recording controls. | One background connection owner feeds all views and recorder. Start capture, start simulation, start/stop recording and physical Arm stay distinct. Stop/finalize/reopen are tested with fake ports and real files, then native/HIL. |
 | Then — guarded V2.5/V2.6, R0/H2 | Send a fixture target and observe the real ECU response in the same workspace/trace. | Bind tested guarded fences to firmware/host, retain command audit, then separately approved TX HIL. Servo follows verified supply/wiring; simulated position is not shaft feedback. Generic physical TX is still H2a/R4, not this fixed command. |
