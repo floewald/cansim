@@ -51,6 +51,11 @@ It does not fix the deployed v1 runtime or authorize physical access.
     autonomous intake through the real v2 reducer, passive bounded receipt
     cache/cursors, explicit Stop/shutdown and retained reservation through join.
     No guarded TX, recorder attachment, native binding or indefinite intake.
+  - [x] [Explicit guarded-result observation](session-v2-guarded-observer.md):
+    same finite owner/handshake and typed RX/TX horizon; TX concerns latch the
+    outer owner and survive archive/page reopen. Default RX callers unchanged.
+    No host command-write methods, pending-intent correlation, command audit,
+    native/firmware or hardware-control claim.
 - [ ] V2.4: Persist typed lifecycle/bootstrap/authority evidence with an explicit
   format revision and round-trip/recovery tests. Existing v1 artifacts stay readable;
   no discarded unknown facts or silent migration. Gate live recording on this.

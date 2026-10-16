@@ -35,6 +35,13 @@ desktop controls. Earlier v1 guarded HIL is useful evidence, not proof that
 the combined v2 demo is ready. Optional servo PWM software exists; no movement
 or measured shaft position is claimed.
 
+The [guarded-result observer checkpoint](session-v2-guarded-observer.md) now
+composes the real C producer, host intake and archive/page readers without
+originating commands. It advances row 1 below, not the full guarded host or
+firmware/native acceptance. Effort ranges below are the original planning
+envelope; reassess after the pending-command vertical slice rather than
+counting this observation seam as a completed control demonstration.
+
 ## Next work and effort envelope
 
 These are planning estimates, not measured throughput or a calendar promise.

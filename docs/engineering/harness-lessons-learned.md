@@ -473,6 +473,18 @@ the [new session direction](../adr/0011-explicit-gateway-capture-sessions.md)
 are established. Existing behavioural-dependency checks already cover this;
 no new review tier, mandatory document or blanket suite is added.
 
+## 2026-10: Stop at the fault when checking propagation
+
+The guarded-result owner test initially fed Unknown followed by another packet.
+That later packet exposed the inner admission latch and could mask a missing
+immediate failure transition in the outer owner. The
+[composition regression](../../crates/cansim-application/tests/session_v2_guarded_observer_contract.rs)
+now also ends the producer exactly at Unknown. Removing TX-concern propagation
+fails that case; restored propagation passes. Test both the fault boundary and
+its healthy-tail neighbor when a consumer must react immediately, rather than
+asserting only a final state after further traffic. This is software evidence,
+not a new hardware incident or full guarded command/audit acceptance.
+
 ## 2026-10: Idempotent replies can cross a pending lifecycle boundary
 
 RX runtime review found the host rejected an exact cached Ready while waiting
