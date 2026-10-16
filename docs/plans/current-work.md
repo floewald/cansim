@@ -5,6 +5,23 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Latest HIL: [finite RX-v2 recording PASS](../../hil/fixtures/session-v2-recording-2026-10-16.md),
+one freshly approved five-second run at clean PR #47 `b6a93ac`, receipt branch
+`codex/session-v2-recording-hil`. 61 real Classic frames (51 status/10 heartbeat),
+sequences 120–180, same boot/epoch 3 and clean Stop at 181. All 465 recording
+records acknowledged and independently reopened Finalized; no fault, omissions
+or diagnostic truncation. Originals `hil/artifacts/session-v2-recording-Ta2LG0/`.
+Serial released, ECU/analyser untouched, servo absent. No flash/reset/Arm/TX or
+retry; no further physical run authorized. Next software topic: long-running
+chunk/index/rotation contract, with guarded audit/native and UI still separate.
+
+PRs #45–#47 are integrated; main was synchronized before this evidence branch.
+The software baseline is 535 passing Rust tests plus the stated focused reviews
+and gates. Details below are historical checkpoints, not instructions to
+recreate, reintegrate or rerun completed slices.
+
+## Recording-batch checkpoints — historical
+
 Active recording batch: PRs #45/#46 merged; now
 [background recording CLI](session-v2-recording-cli.md), branch
 `codex/session-v2-recording-cli` from synchronized `063598c`. Route synthetic

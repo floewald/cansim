@@ -311,8 +311,9 @@ owner for synthetic `--demo --record` and explicitly selected receive-only
 hardware recording. Storage preflight precedes the sole source factory. Capture
 receipts are exported before file finish so diagnostics retain source truth
 even if storage fails; create-new paths and pending recovery stay unchanged.
-Software demo/reopen is verified, but the new hardware recording path has no
-HIL receipt and requires fresh operator preflight/authorization. Existing v1
+Software demo/reopen and [one finite HIL receive/store/reopen run](../../hil/fixtures/session-v2-recording-2026-10-16.md)
+are verified; each new physical action still requires fresh preflight/authorization.
+This low-rate run proves neither representative load nor indefinite capture. Existing v1
 desktop, unrecorded v2 CLI and post-close synthetic archive remain separate.
 
 Separate opt-in fault-bench firmware now uses a portable finite policy at the

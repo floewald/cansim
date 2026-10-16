@@ -51,3 +51,9 @@ termination/shared ground, servo disconnected and ownership, then authorize
 one finite receive/store/reopen run. No reset, flash, TX or retry follows from
 this software receipt. UI remains deliberately open; guarded audit/native and
 long-running chunk/index/rotation work remain later independent milestones.
+
+Follow-up: a separately approved [2026-10-16 HIL run](../../hil/fixtures/session-v2-recording-2026-10-16.md)
+now verifies one finite receive/store/reopen attempt at PR #47: 61 real frames,
+465 acknowledged/reopened records and clean Stop. This extends acceptance only
+to that selected low-rate bench run, not native UI, guarded audit or indefinite
+storage. No runtime code changed for the evidence receipt.

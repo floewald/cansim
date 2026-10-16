@@ -6,10 +6,12 @@ The [current roadmap](plans/mvp-milestone-roadmap.md#current-delivery-order--202
 supersedes the historical triage order below. RX-v2 has two bounded HIL passes;
 baseline SDK packaging is repaired. Finite V2.4 archive/reopen and bounded
 storage are implemented; [whole-attempt background RX attachment](plans/session-v2-recorded-owner.md)
-now has software composition evidence, not HIL/native recording acceptance.
+has software composition evidence; native recording acceptance remains open.
 Its [CLI composition](plans/session-v2-recording-cli.md) now records the synthetic
-demo and prepares a finite receive/store/reopen command; the next feedback gate
-is a freshly authorized HIL recording run before shared native v2 operation.
+demo and provides a finite receive/store/reopen command. One freshly authorized
+[HIL recording run](../hil/fixtures/session-v2-recording-2026-10-16.md) passes:
+61 real frames, 465 acknowledged/reopened records and clean Stop. Long-running
+storage contracts and guarded audit/native migration remain open.
 Hardware/Bench setup and UI remain discussion gates, explicitly left
 open by the user; later move the motor demo into an explicit example project,
 retaining fixtures for tests/offline use. Guarded TX, long-running recording, configurable rest

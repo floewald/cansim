@@ -114,8 +114,11 @@ Source health and recording health are distinct: a finalized file can retain
 a failed/unconfirmed capture receipt. Storage failure retains that source
 receipt in diagnostics before finish, but may leave only an incomplete recording.
 
-This command is software-tested only, not a new HIL receipt. It remains finite
-and receive-only. UI, arbitrary record intervals, guarded audit, motor motion,
+One separately approved [HIL recording run](../fixtures/session-v2-recording-2026-10-16.md)
+now passes: 61 real frames, 465 acknowledged/reopened records, clean Stop and
+Finalized file. That receipt does not authorize another run or establish load
+or every startup case. The command remains finite and receive-only.
+UI, arbitrary record intervals, guarded audit, motor motion,
 sustained-load performance and indefinite storage are separate milestones.
 
 ## Evidence and bounds
