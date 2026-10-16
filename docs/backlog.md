@@ -31,6 +31,11 @@ owner/archive consumers. Next specify persisted required-audit intent and the
 acknowledgement/revalidation barrier, then bind dispatch; no live permission
 or complete guarded demo is implied. H2 UI labels are Enable/Disable control,
 while wire Arm/Disarm names and one-use guards remain unchanged.
+The [required-audit storage proposal](plans/required-command-audit-contract.md)
+is now the feedback gate: compact companion versus one multi-lane container.
+It does not reopen mandatory-audit policy, select a format or authorize runtime
+implementation before that decision. Both options preserve optional trace Stop
+independently of required audit.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite
 scan, not a long-running disk index.

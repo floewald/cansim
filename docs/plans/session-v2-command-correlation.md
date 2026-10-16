@@ -54,7 +54,9 @@ no unchanged frontend/firmware/HIL suites.
 - [x] Final workspace gate: 554 Rust tests, format/warnings-denied lint and
   198 Markdown files PASS; log `/tmp/cansim-command-correlation-final.log`.
   Initial lint found one collapsible conditional in a test, corrected without
-  changing behavior; the completed gate is green. GitHub integration follows.
+  changing behavior; the completed gate is green.
+- [x] Integrated via PR #55 at `f7136a3`; main synchronized and its tree matches
+  the verified head `5a5cda5` before the next branch.
 
 The reducer retains one bounded encoded packet, one typed result and a constant
 snapshot. All observation times must be nondecreasing on the supplied host

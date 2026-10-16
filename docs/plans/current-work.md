@@ -8,16 +8,25 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 PR #53 integrated guarded-result observation at `6a8f7da`; do not recreate it.
 PR #54 integrated presentation-only H2 [control labels](control-permission-labels.md)
 at `da44452`: Enable/Disable control, unchanged backend guards and callbacks;
-reference frontend install/build/aggregate PASS. Now software-only
-[command correlation](session-v2-command-correlation.md), branch
-`codex/session-v2-command-correlation`: prepared/settled write evidence matched
-to scoped real C results. Eight new contracts plus actual owner/archive/reopen
-composition pass; targeted review closed. Final gate PASS: 554 Rust tests,
-format/lint/198 Markdown files, `/tmp/cansim-command-correlation-final.log`.
-Integrate this exact verified slice and sync main before the next branch.
-No sending API or mandatory-audit persistence claim.
-Then required-audit schema/acknowledgement barriers precede control dispatch.
-Continue until a real decision gate; no hardware access authorized.
+reference frontend install/build/aggregate PASS.
+PR #55 integrated [command correlation](session-v2-command-correlation.md) at
+`f7136a3`: exact prepared/settled writes matched to scoped C results. Eight new
+contracts plus actual owner/archive/reopen composition pass; targeted review
+closed. Final gate PASS: 554 Rust tests, format/lint/198 Markdown files,
+`/tmp/cansim-command-correlation-final.log`. Main synchronized; no sending API
+or mandatory-audit persistence claim.
+
+Current branch `codex/required-command-audit-contract` prepares the
+[audit storage decision](required-command-audit-contract.md), documentation only.
+Feedback gate: recommended compact mandatory audit companion versus one
+multi-lane session container. Optional trace and required audit keep distinct
+lifetimes under either option; no audit schema/runtime chosen yet. Review/docs
+checks precede a draft proposal PR; do not merge or implement it before the
+decision. Next after selection: versioned records/writer, asynchronous exact
+ACK/revalidation barrier, then guarded dispatch/native binding. UI design stays
+open. Proposal review PASS (no blocking findings); 199-file Markdown/diff checks
+PASS. This documentation-only candidate may be pushed as a draft but remains
+unmerged pending feedback. No hardware access authorized.
 
 PR #49 generalized provider–consumer verification; PR #50 added bounded offline
 RX-v2 pages. Both are merged, main synchronized at `a98ab24`. Final software
