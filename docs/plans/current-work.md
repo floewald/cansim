@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Active recording batch: PRs #45/#46 merged; now
+[background recording CLI](session-v2-recording-cli.md), branch
+`codex/session-v2-recording-cli` from synchronized `063598c`. Route synthetic
+recording and prepare opt-in finite receive recording through the shared owner.
+No physical access, UI or new Goal. Six example tests/review pass; full gate
+passes (535 Rust tests, format/lint, 189 Markdown files). Synthetic manual record
+and independent inspect exit 0/0: 49 records, one frame, clean Stop, no fault or
+omissions. Local artifacts `/tmp/cansim-v2-batch.SYl1j1/`. Integrate this exact
+head and sync main; next is one finite receive/store/reopen HIL attempt only
+after fresh confirmation/authorization. No reset/flash/TX/retry implied. UI
+stays open; arbitrary recording intervals, guarded audit/native and indefinite
+chunk/index storage remain later work. Do not recreate these software slices.
+
 Active recording batch: PR #45 merged at `9adc2c9`; now
 [recorded background RX](session-v2-recorded-owner.md), branch
 `codex/session-v2-recorded-owner` from synchronized main. Attach a fresh finite

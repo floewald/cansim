@@ -70,6 +70,10 @@ It does not fix the deployed v1 runtime or authorize physical access.
     of view eviction, storage failure independent of source Stop and explicit
     receipt-bound finish after source join. No mid-session intervals or guarded
     audit; native/hardware/long-running migration remains open.
+  - [x] [V2.4e CLI composition](session-v2-recording-cli.md): synthetic background
+    recording/reopen and prepared explicit finite receive-record command.
+    Source receipt export precedes storage finish; new HIL acceptance remains
+    pending current operator confirmation/authorization, not old setup receipts.
 - [ ] V2.5: Bind gateway firmware mode/build manifest and CLI selection. Add
   explicit receive/transition diagnostics; no speculative UI rewrite. Do not
   expose a partially implemented v2 path as ready for control.

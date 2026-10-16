@@ -83,6 +83,41 @@ the first failed run; do not reset/reflash/retry until a pass. A failed attempt
 does not silently send Stop or restore the old image. Restoration, if needed,
 is another approved source-bound flash, never an implicit rebuild.
 
+## Finite receive recording — separately authorized
+
+Software preparation now allows `--record NEW_FILE` on the same explicit RX
+command. It uses one background source and independent bounded storage; it
+does not enable TX, change firmware or grant permission for a new run. Freshly
+confirm the preflight above and approve this distinct receive/store/reopen claim.
+No reflash follows merely from this laptop-side command change; verify the
+selected gateway is already running the compatible RX-v2 profile first.
+
+After that approval, from the repository root:
+
+```sh
+capture_dir=$(mktemp -d "$PWD/hil/artifacts/session-v2-recording-XXXXXX")
+cargo run --locked -p cansim-esp32-serial --example session-v2-rx-bench --offline -- \
+  --port /dev/cu.usbserial-0001 --isolated-bench --servo-disconnected \
+  --seconds 5 --diagnostics "$capture_dir/host.diag" \
+  --record "$capture_dir/receive.csrs" > "$capture_dir/host.log" 2>&1
+cargo run --locked -p cansim-esp32-serial --example session-v2-rx-bench --offline -- \
+  --inspect "$capture_dir/receive.csrs" > "$capture_dir/inspect.log" 2>&1
+```
+
+Only inspect an artifact that was actually created; a creation failure may
+leave partial files. Retain `receive.csrs.pending` beside an unfinished stream;
+never remove it to fabricate completion. The destination is announced before
+creation. Inspect the **first** run and exit codes, not repeated attempts until
+success. Require nonzero received frames, clean source Stop, submitted versus
+acknowledged counts, successful file finish and independent offline reopen.
+Source health and recording health are distinct: a finalized file can retain
+a failed/unconfirmed capture receipt. Storage failure retains that source
+receipt in diagnostics before finish, but may leave only an incomplete recording.
+
+This command is software-tested only, not a new HIL receipt. It remains finite
+and receive-only. UI, arbitrary record intervals, guarded audit, motor motion,
+sustained-load performance and indefinite storage are separate milestones.
+
 ## Evidence and bounds
 
 - One serial owner/reservation; raw reads are at most 256 bytes with a 50-ms
@@ -98,7 +133,13 @@ is another approved source-bound flash, never an implicit rebuild.
 - `host.diag` is a private, create-new post-close diagnostic artifact, including
   the existing bounded original-I/O capture. It is **not** a canonical v2 trace,
   `physical-stream-v1`, crash durability or indefinite recording. An interrupted
-  export stays pending/partial. UI/recording migration is separate work.
+  export stays pending/partial. Optional `receive.csrs` is a distinct private
+  finite stream with original RX-v2 receipts, not a renamed diagnostics file.
+  The stream limit is 4 MiB/8192 records; one storage queue holds at most 256
+  bounded records plus one in flight. Admission is not persistence. Queue/disk
+  failure stops recording without an automatic capture Stop or CAN command.
+  Recording finish occurs explicitly after source close; UI/native and
+  long-running recording migration remain separate work.
 - The small ESP binding has a four-packet runtime outbox. Controller uncertainty
   (bus errors, overflow, reset) latches the source failed without inventing an
   exact loss count or clean Stopped. Host Stop can time out; no automatic device
