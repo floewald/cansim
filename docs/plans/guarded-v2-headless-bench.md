@@ -60,7 +60,7 @@ review closed one P2 readiness-before-fault finding; focused failure-prefix
 and final repair checks PASS. Original setup evidence survives late audit
 failure as an Incomplete prefix, with no invented terminal summary.
 
-Scoped final evidence: 70 adapter/example tests, adapter all-target Clippy,
+Scoped final evidence at `7700154`: 70 adapter/example tests, adapter all-target Clippy,
 format/Markdown/diff checks; logs `/tmp/cansim-guarded-bench-{final,clippy}.log`.
 The base workspace gate remains 615 tests at `4181196`/merged `e702f0c`; no core,
 native/frontend or firmware source changed here, so those unchanged suites were
@@ -68,3 +68,6 @@ not repeated. A standalone `--demo` and independent `--inspect` both exited zero
 `/tmp/cansim-guarded-cli-proof.3sv46C`, 2 synthetic frames, 22 acknowledged source
 records, clean Stop, 10 acknowledged audit entries and Finalized trace. This is
 fixture replay, not actual ECU status/servo, live firmware or sustained-load proof.
+Markdown gate: 212 files; format/diff PASS. Subsequent verification receipts are
+docs-only. After merge, rebuild a clean source-bound guarded gateway image for
+the new revision; build is not flash/open/control authorization.
