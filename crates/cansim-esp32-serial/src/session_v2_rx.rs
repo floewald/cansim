@@ -31,28 +31,32 @@ impl<P: Read + Write> RxSessionV2Port for SessionV2RxSerial<P> {
         ) {
             return Err("receive-only v2 port refuses non-capture control".into());
         }
-        self.port
-            .write_all(bytes)
-            .and_then(|()| self.port.flush())
-            .map_err(|e| format!("uncertain write/flush: {e}"))
+        write_exact(&mut self.port, bytes)
     }
     fn read(&mut self, buffer: &mut [u8]) -> Result<usize, String> {
-        let n = buffer.len().min(256);
-        match self.port.read(&mut buffer[..n]) {
-            Ok(0) => Err("serial byte stream closed".into()),
-            Ok(n) => Ok(n),
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::TimedOut
-                        | io::ErrorKind::WouldBlock
-                        | io::ErrorKind::Interrupted
-                ) =>
-            {
-                Ok(0)
-            }
-            Err(e) => Err(e.to_string()),
+        read_bounded(&mut self.port, buffer)
+    }
+}
+// Private transport mechanics shared by explicit profiles; never public raw TX.
+pub(crate) fn write_exact(port: &mut impl Write, bytes: &[u8]) -> Result<(), String> {
+    port.write_all(bytes)
+        .and_then(|()| port.flush())
+        .map_err(|e| format!("uncertain write/flush: {e}"))
+}
+pub(crate) fn read_bounded(port: &mut impl Read, buffer: &mut [u8]) -> Result<usize, String> {
+    let n = buffer.len().min(256);
+    match port.read(&mut buffer[..n]) {
+        Ok(0) => Err("serial byte stream closed".into()),
+        Ok(n) => Ok(n),
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+            ) =>
+        {
+            Ok(0)
         }
+        Err(e) => Err(e.to_string()),
     }
 }
 /// Caller reserves the endpoint before opening. Opening a serial device can
@@ -60,6 +64,9 @@ impl<P: Read + Write> RxSessionV2Port for SessionV2RxSerial<P> {
 pub fn open_session_v2_rx_explicit(
     path: &str,
 ) -> Result<SessionV2RxSerial<Box<dyn serialport::SerialPort>>, String> {
+    open_serial_explicit(path).map(SessionV2RxSerial::new)
+}
+pub(crate) fn open_serial_explicit(path: &str) -> Result<Box<dyn serialport::SerialPort>, String> {
     if path.is_empty()
         || path.len() > 256
         || path.trim() != path
@@ -70,6 +77,5 @@ pub fn open_session_v2_rx_explicit(
     serialport::new(path, crate::H1_GATEWAY_BAUD_RATE)
         .timeout(Duration::from_millis(50))
         .open()
-        .map(SessionV2RxSerial::new)
         .map_err(|e| e.to_string())
 }

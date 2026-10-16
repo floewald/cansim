@@ -10,14 +10,19 @@
 //! receive-only. [`Esp32H2GatewaySerial`] is a narrowly scoped protocol bridge
 //! for the fixture-specific H2 lifecycle; a later application boundary must
 //! still make the selected physical target and deliberate arm action explicit.
+//! V2 also has separate [`SessionV2RxSerial`] and [`SessionV2GuardedSerial`]
+//! transports. Only the latter accepts fixed guarded request grammar; neither
+//! provides application authority or infers a compatible deployed image.
 
 mod device_discovery;
 pub use device_discovery::SerialDeviceDiscovery;
 mod recording_source;
 pub use recording_source::{Esp32RecordingSource, open_recording_explicit};
 mod duplex;
+mod session_v2_guarded;
 mod session_v2_rx;
 pub use duplex::{Esp32H2Duplex, open_duplex_explicit};
+pub use session_v2_guarded::{SessionV2GuardedSerial, open_session_v2_guarded_explicit};
 pub use session_v2_rx::{SessionV2RxSerial, open_session_v2_rx_explicit};
 mod diagnostics;
 pub use diagnostics::{

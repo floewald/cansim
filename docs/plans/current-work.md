@@ -5,6 +5,13 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+PR #64 merged at `80f5b0a`, main synchronized with the reviewed tree. Active
+software-only slice: [guarded v2 serial binding](guarded-v2-serial-binding.md),
+branch `codex/guarded-v2-serial-binding` from that base. Add a separately explicit
+guarded transport; RX remains RX-only. Then native setup/owner/storage binding,
+followed by freshly authorized HIL. UI/panel/CAPL design remains deferred.
+No serial, flash, analyser or actuator action is authorized by this handoff.
+
 PR #63 integrated at `206c717`; do not recreate its background owner. Active
 batch slice: [guarded v2 full trace](guarded-v2-full-trace.md), branch
 `codex/guarded-v2-full-trace` from synchronized main. Attach optional original

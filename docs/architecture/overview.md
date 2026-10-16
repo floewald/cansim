@@ -414,6 +414,15 @@ reservation release do not wait for optional storage, including source unwind;
 rejected attachment closes the source before storage destruction. Schema and
 finite limits are unchanged: no live reattachment or indefinite recording.
 
+The separately selected [guarded v2 serial transport](../plans/guarded-v2-serial-binding.md)
+accepts only typed capture controls and the existing fixed guarded request
+grammar, forwarding original bytes with bounded reads and explicit I/O
+uncertainty. Receive-only v2 still refuses every TX request; neither type
+negotiates/falls back to legacy or certifies firmware. Shared serial mechanics
+stay private to the adapter. Opening is explicit and follows ownership/storage
+preflight, never discovery or a view query. This supplies a transport seam,
+not native setup binding, an authority engine, a generic transmitter or HIL proof.
+
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry
 but retains only the requested 1..256 record range, preserving whole-prefix
