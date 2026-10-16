@@ -47,6 +47,12 @@ passive bounded receipt pages and close-before-release/join ownership tests.
 It is not the guarded S2 migration, S3 recorder attachment or S4 native binding;
 existing source-retention limits still apply. No v1 control owner is replaced.
 
+The subsequent [finite RX attachment](session-v2-recorded-owner.md) connects a
+preflighted storage worker directly to that original prefix. Capture Stop/join
+and explicit recording finish stay separate; storage faults do not invent
+source loss. This is receive-only whole-attempt composition, not S3's full
+guarded audit or independent live recording intervals, S4 or L1.
+
 The native H1 recorder and existing H2 controls intentionally share one exclusive
 gateway lease. Two serial readers would consume competing parts of one stream;
 removing the lease is not a solution. The limitation is application ownership,

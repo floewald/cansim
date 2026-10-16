@@ -281,8 +281,8 @@ exact display omissions; they never poll a port. The outer owner retains its
 reservation after worker/source failure until explicit join, with source close
 first. Capture Stop is deliberate and distinct from resource shutdown; closed
 snapshots retain historical phase, not current readiness or actuator-stop proof.
-This receive-only software prerequisite does not attach the recorder, replace
-native/v1 guarded owners or lift the finite source-retention bound.
+Its unrecorded start does not attach a recorder; neither path replaces native/v1
+guarded owners or lifts the finite source-retention bound.
 
 A separate [finite recorder worker](../plans/session-v2-recorder-worker.md)
 now accepts bounded original records through a nonblocking FIFO, never a display
@@ -292,8 +292,19 @@ retry or a fabricated finalization. Explicit finish closes submission, drains
 the accepted prefix and passes the exact whole-attempt receipt to the existing
 stream sink; close/drop without that receipt leaves recoverable incomplete data.
 No status lock spans sink I/O or join. This worker alone owns no serial reader,
-capture Stop or authority and is not yet attached to background RX. It preserves
+capture Stop or authority. It preserves
 the finite format/source bounds, not indefinite intake or throughput guarantees.
+
+The [recorded RX-v2 owner](../plans/session-v2-recorded-owner.md) now optionally
+attaches that fresh recorder before source creation. Settled whole-attempt
+records feed it directly; passive cache eviction cannot truncate the recording.
+Recording failure remains distinct from source health and never triggers an
+implicit capture Stop or fabricated CAN loss. Explicit source close/join releases
+the connection reservation without joining slow storage. Only a subsequent
+explicit recording finish can seal the matching closed receipt; source panic
+or open failure has no receipt and cannot finalize. Close/drop leaves incomplete
+data. This is software-only receive composition, not mid-session recording
+intervals, guarded audit, native/HIL or long-running capture.
 
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial

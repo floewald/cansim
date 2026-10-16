@@ -25,13 +25,16 @@ now preserves closed receipts for offline inspection. A separate
 [incremental sink](../plans/session-v2-incremental-recording.md) adds bounded
 per-entry saving during the actual-C software demo. A finite
 [background RX owner](../plans/session-v2-background-rx.md) adds autonomous
-software intake and passive views. Hardware/native recording, recorder attachment
-and guarded ownership/audit migrations remain pending. The target below
+software intake and passive views. Hardware/native recording and guarded
+ownership/audit migrations remain pending. The target below
 describes the full design.
 
 A separate [finite storage worker](../plans/session-v2-recorder-worker.md)
 provides bounded nonblocking handoff and receipt-bound finish for the existing
-stream sink. It does not yet connect itself to the RX owner or lift finite bounds.
+stream sink. [Finite whole-attempt attachment](../plans/session-v2-recorded-owner.md)
+now connects it to the one background RX reader, with explicit recording finish
+after source close/join. It does not lift finite bounds or support arbitrary
+record intervals/guarded audit.
 
 ## Versions, identities and bounded state
 

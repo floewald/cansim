@@ -5,6 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Active recording batch: PR #45 merged at `9adc2c9`; now
+[recorded background RX](session-v2-recorded-owner.md), branch
+`codex/session-v2-recorded-owner` from synchronized main. Attach a fresh finite
+storage worker before source creation; explicit finish only after source close.
+UI/hardware/guarded/indefinite work remains separate. Eleven owner contracts,
+eight worker contracts and one targeted review pass; 531-test workspace gate
+passes, then the strengthened open-failure barrier passes the focused suite.
+Integrate this head and sync main, then expose the path through the CLI. No
+hardware access or new Goal.
+
 Verified recording batch checkpoint: bounded [storage worker](session-v2-recorder-worker.md),
 branch `codex/session-v2-recorder-worker` from synchronized PR #44 `3e05f2b`.
 Then attach to the existing single background RX owner in a separate PR. UI,
