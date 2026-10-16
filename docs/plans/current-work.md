@@ -5,6 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+PR #63 integrated at `206c717`; do not recreate its background owner. Active
+batch slice: [guarded v2 full trace](guarded-v2-full-trace.md), branch
+`codex/guarded-v2-full-trace` from synchronized main. Attach optional original
+whole-attempt recording independently of required command audit. Then explicit
+setup/adapter and native binding. Panel/CAPL discussion deferred by the user;
+no hardware action authorized. Preserve finite/interval limitations.
+Implementation `026ab62` passes the 610-test format/lint/209-Markdown workspace
+gate, focused contracts and targeted review after three lifecycle P2 repairs.
+Inspect Git/PR integration before resuming; integrate/sync before next branch.
+
 PR #62 merged at `20a6911`, main synchronized. Active next slice is the
 [guarded v2 background owner](guarded-v2-background.md), branch
 `codex/guarded-v2-background` from that base. Consume the existing audited

@@ -110,6 +110,7 @@ struct Bench {
     closed: Arc<AtomicBool>,
     registry: ConnectionReservationRegistry,
     path: PathBuf,
+    clock_panic: Arc<AtomicBool>,
 }
 struct Sink {
     inner: GuardedAuditRecordingV1,
@@ -153,6 +154,8 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
     let (idle, observed) = mpsc::sync_channel(1);
     let writes = Arc::new(AtomicU64::new(0));
     let closed = Arc::new(AtomicBool::new(false));
+    let clock_panic = Arc::new(AtomicBool::new(false));
+    let clock_flag = clock_panic.clone();
     let port = Port {
         ready: VecDeque::new(),
         writes: writes.clone(),
@@ -167,7 +170,10 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
         500000,
         RxSessionV2Limits::default(),
         || Ok(port),
-        Box::new(|| 1000_u64) as Clock,
+        Box::new(move || {
+            assert!(!clock_flag.load(Ordering::SeqCst), "injected clock panic");
+            1000_u64
+        }) as Clock,
     )
     .unwrap();
     for _ in 0..8 {
@@ -204,6 +210,7 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
         closed,
         registry,
         path,
+        clock_panic,
     }
 }
 fn wait_state(
@@ -526,4 +533,404 @@ fn panic_publishes_closed_uncertainty_before_waiting_for_blocked_storage() {
     );
     assert!(snapshot.worker_failure.is_some());
     assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+}
+
+fn trace_worker(
+    b: &Bench,
+    source: RxSessionV2ArchiveSource,
+) -> (RxSessionV2RecorderWorker, PathBuf) {
+    let path = b.path.with_extension("csrs");
+    let sink = RxSessionV2Recording::create(&path, source).unwrap();
+    (RxSessionV2RecorderWorker::start(256, sink).unwrap(), path)
+}
+#[test]
+fn guarded_cycle_records_original_prefix_and_audit_independently_of_display() {
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let source = owner.audit_status().unwrap().context.source;
+    let (recorder, path) = trace_worker(&b, source);
+    let mut bg = Background::start_recorded(owner, 2, recorder).unwrap();
+    let h = bg.handle();
+    let recording = bg.recording_handle().unwrap();
+    submit(&h, GuardedMotorSessionV2Action::Arm);
+    wait_state(&h, |s| s.control.armed);
+    submit(&h, GuardedMotorSessionV2Action::Target(725));
+    wait_state(&h, |s| {
+        s.control
+            .commands
+            .iter()
+            .any(|c| matches!(c.phase, GuardedCommandPhaseV2::TerminalObserved { .. }))
+    });
+    submit(&h, GuardedMotorSessionV2Action::Disarm);
+    wait_state(&h, |s| s.control.disarm_confirmed);
+    assert!(bg.finish_recording().is_err());
+    h.request_capture_stop();
+    wait_state(&h, |s| s.closed);
+    bg.close().unwrap();
+    let saved = bg.finish_recording().unwrap();
+    assert!(saved.finished && saved.first_failure.is_none());
+    assert_eq!(saved.acknowledged, bg.receipt().unwrap().records.len());
+    let archive = open_rx_session_v2_archive(path).unwrap();
+    assert_eq!(archive.records, bg.receipt().unwrap().records);
+    assert_eq!(archive.summary, Some(bg.receipt().unwrap().summary()));
+    assert_eq!(archive.recovery, RxSessionV2ArchiveRecovery::Finalized);
+    assert_eq!(archive.source, source);
+    assert_eq!(h.snapshot().unwrap().retained_records, 2);
+    assert_eq!(recording.snapshot().unwrap().submitted, saved.acknowledged);
+    bg.finish_audit().unwrap();
+    assert_eq!(b.writes.load(Ordering::SeqCst), 3);
+    assert!(open_guarded_audit_v1(&b.path).unwrap().closed.is_some());
+}
+
+#[test]
+fn optional_trace_close_does_not_detach_required_audit_or_inhibit_control() {
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let (recorder, path) = trace_worker(&b, owner.audit_status().unwrap().context.source);
+    let mut bg = Background::start_recorded(owner, 4, recorder).unwrap();
+    let h = bg.handle();
+    h.request_recording_close();
+    submit(&h, GuardedMotorSessionV2Action::Arm);
+    wait_state(&h, |s| s.control.armed);
+    submit(&h, GuardedMotorSessionV2Action::Target(725));
+    wait_state(&h, |s| {
+        s.control
+            .commands
+            .iter()
+            .any(|c| matches!(c.phase, GuardedCommandPhaseV2::TerminalObserved { .. }))
+    });
+    submit(&h, GuardedMotorSessionV2Action::Disarm);
+    wait_state(&h, |s| s.control.disarm_confirmed);
+    h.request_capture_stop();
+    wait_state(&h, |s| s.closed);
+    bg.close().unwrap();
+    assert!(bg.finish_recording().is_err());
+    assert!(!bg.close_recording().unwrap().finished);
+    bg.finish_audit().unwrap();
+    assert!(open_guarded_audit_v1(&b.path).unwrap().closed.is_some());
+    assert!(
+        open_rx_session_v2_archive(path).unwrap().records.len()
+            < bg.receipt().unwrap().records.len()
+    );
+    assert_eq!(b.writes.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn mismatched_trace_source_refuses_before_background_and_closes_source() {
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let mut source = owner.audit_status().unwrap().context.source;
+    source.channel += 1;
+    let (recorder, _) = trace_worker(&b, source);
+    assert!(Background::start_recorded(owner, 4, recorder).is_err());
+    assert!(b.closed.load(Ordering::SeqCst));
+    assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+    assert!(
+        b.registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "refused trace"
+            )
+            .is_ok()
+    );
+}
+
+struct TraceSink {
+    inner: RxSessionV2Recording,
+    block: Option<(SyncSender<()>, Receiver<()>)>,
+    fail: bool,
+}
+impl RxSessionV2RecordingSink for TraceSink {
+    fn source(&self) -> Option<RxSessionV2ArchiveSource> {
+        Some(self.inner.source())
+    }
+    fn is_fresh(&self) -> bool {
+        self.inner.is_fresh()
+    }
+    fn append(&mut self, record: &RxSessionV2Record) -> Result<(), String> {
+        if let Some((entered, release)) = self.block.take() {
+            entered.send(()).unwrap();
+            release.recv_timeout(Duration::from_secs(30)).unwrap();
+        }
+        if self.fail {
+            return Err("injected trace storage failure".into());
+        }
+        self.inner.append(record).map_err(|e| e.to_string())
+    }
+    fn finish(&mut self, receipt: &RxSessionV2Receipt) -> Result<(), String> {
+        self.inner.finish(receipt).map_err(|e| e.to_string())
+    }
+}
+struct ReleaseTrace(SyncSender<()>);
+impl Drop for ReleaseTrace {
+    fn drop(&mut self) {
+        let _ = self.0.try_send(());
+    }
+}
+
+#[test]
+fn blocked_failed_or_overflowed_trace_never_gates_audited_control_or_source_join() {
+    for (capacity, fail) in [(256, false), (256, true), (16, false)] {
+        let mut b = setup();
+        let owner = b.source.take().unwrap();
+        let path = b.path.with_extension("csrs");
+        let inner =
+            RxSessionV2Recording::create(&path, owner.audit_status().unwrap().context.source)
+                .unwrap();
+        let (entered, observed) = mpsc::sync_channel(1);
+        let (release, wait) = mpsc::sync_channel(1);
+        let recorder = RxSessionV2RecorderWorker::start(
+            capacity,
+            TraceSink {
+                inner,
+                block: Some((entered, wait)),
+                fail,
+            },
+        )
+        .unwrap();
+        let mut bg = Background::start_recorded(owner, 2, recorder).unwrap();
+        let release = ReleaseTrace(release);
+        let h = bg.handle();
+        observed.recv_timeout(Duration::from_secs(5)).unwrap();
+        submit(&h, GuardedMotorSessionV2Action::Arm);
+        wait_state(&h, |s| s.control.armed);
+        submit(&h, GuardedMotorSessionV2Action::Target(725));
+        wait_state(&h, |s| {
+            s.control
+                .commands
+                .iter()
+                .any(|c| matches!(c.phase, GuardedCommandPhaseV2::TerminalObserved { .. }))
+        });
+        submit(&h, GuardedMotorSessionV2Action::Disarm);
+        wait_state(&h, |s| s.control.disarm_confirmed);
+        h.request_capture_stop();
+        wait_state(&h, |s| s.closed);
+        bg.close().unwrap();
+        assert!(b.closed.load(Ordering::SeqCst));
+        assert!(
+            b.registry
+                .claim(
+                    ConnectionReservationTarget::ExclusiveFallback,
+                    "source already joined"
+                )
+                .is_ok()
+        );
+        // Required audit can finish while optional trace storage remains blocked.
+        bg.finish_audit().unwrap();
+        assert_eq!(b.writes.load(Ordering::SeqCst), 3);
+        let before = bg.recording_handle().unwrap().snapshot().unwrap();
+        assert!(!before.closed);
+        if capacity == 16 {
+            assert!(before.first_failure.is_some());
+        }
+        drop(release);
+        if capacity == 256 && !fail {
+            assert!(bg.finish_recording().unwrap().finished);
+            assert_eq!(
+                open_rx_session_v2_archive(&path).unwrap().records,
+                bg.receipt().unwrap().records
+            );
+        } else {
+            assert!(bg.finish_recording().is_err());
+            assert_ne!(
+                open_rx_session_v2_archive(&path).unwrap().recovery,
+                RxSessionV2ArchiveRecovery::Finalized
+            );
+        }
+    }
+}
+
+#[test]
+fn source_panic_keeps_trace_incomplete_and_joins_before_blocked_optional_storage() {
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let path = b.path.with_extension("csrs");
+    let inner =
+        RxSessionV2Recording::create(&path, owner.audit_status().unwrap().context.source).unwrap();
+    let (entered, observed) = mpsc::sync_channel(1);
+    let (release, wait) = mpsc::sync_channel(1);
+    let recorder = RxSessionV2RecorderWorker::start(
+        256,
+        TraceSink {
+            inner,
+            block: Some((entered, wait)),
+            fail: false,
+        },
+    )
+    .unwrap();
+    let mut bg = Background::start_recorded(owner, 2, recorder).unwrap();
+    let release = ReleaseTrace(release);
+    let h = bg.handle();
+    observed.recv_timeout(Duration::from_secs(5)).unwrap();
+    b.actions.send(Action::Panic).unwrap();
+    wait_state(&h, |s| s.closed && s.worker_failure.is_some());
+    assert!(bg.close().is_err());
+    assert!(b.closed.load(Ordering::SeqCst));
+    assert!(
+        b.registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "panic joined"
+            )
+            .is_ok()
+    );
+    assert!(bg.finish_recording().is_err());
+    drop(release);
+    bg.close_recording().unwrap();
+    assert_ne!(
+        open_rx_session_v2_archive(path).unwrap().recovery,
+        RxSessionV2ArchiveRecovery::Finalized
+    );
+}
+
+#[test]
+fn trace_attachment_rejects_unknown_used_closed_or_post_command_inputs() {
+    for scenario in 0..5 {
+        let mut b = setup();
+        let mut owner = b.source.take().unwrap();
+        let source = owner.audit_status().unwrap().context.source;
+        let path = b.path.with_extension("csrs");
+        let mut sink = RxSessionV2Recording::create(&path, source).unwrap();
+        if scenario == 0 {
+            sink.append(&owner.source_records()[0]).unwrap();
+        }
+        if scenario == 4 {
+            sink.finish(&RxSessionV2Receipt {
+                state: RxSessionV2State::Stopped,
+                stop_confirmed: true,
+                frames: 0,
+                records: vec![],
+                first_fault: None,
+                omitted_records: 0,
+                omitted_bytes: 0,
+            })
+            .unwrap();
+        }
+        if scenario == 3 {
+            owner.request_arm().unwrap();
+        }
+        struct Unknown(RxSessionV2Recording);
+        impl RxSessionV2RecordingSink for Unknown {
+            fn append(&mut self, r: &RxSessionV2Record) -> Result<(), String> {
+                self.0.append(r).map_err(|e| e.to_string())
+            }
+            fn finish(&mut self, r: &RxSessionV2Receipt) -> Result<(), String> {
+                self.0.finish(r).map_err(|e| e.to_string())
+            }
+        }
+        let mut recorder = if scenario == 1 {
+            RxSessionV2RecorderWorker::start(256, Unknown(sink)).unwrap()
+        } else {
+            RxSessionV2RecorderWorker::start(256, sink).unwrap()
+        };
+        if scenario == 2 {
+            recorder.close_submission().unwrap();
+        }
+        assert!(Background::start_recorded(owner, 2, recorder).is_err());
+        assert!(b.closed.load(Ordering::SeqCst));
+        assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+    }
+}
+
+#[test]
+fn rejected_attachment_closes_source_before_joining_blocked_trace_destructor() {
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let path = b.path.with_extension("csrs");
+    let inner =
+        RxSessionV2Recording::create(path, owner.audit_status().unwrap().context.source).unwrap();
+    let (entered, observed) = mpsc::sync_channel(1);
+    let (release, wait) = mpsc::sync_channel(1);
+    let mut recorder = RxSessionV2RecorderWorker::start(
+        256,
+        TraceSink {
+            inner,
+            block: Some((entered, wait)),
+            fail: false,
+        },
+    )
+    .unwrap();
+    recorder
+        .submit(Arc::new(owner.source_records()[0].clone()))
+        .unwrap();
+    observed.recv_timeout(Duration::from_secs(5)).unwrap();
+    let join = std::thread::spawn(move || Background::start_recorded(owner, 2, recorder).is_err());
+    let release = ReleaseTrace(release);
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    while !b.closed.load(Ordering::SeqCst) && std::time::Instant::now() < until {
+        std::thread::yield_now();
+    }
+    assert!(b.closed.load(Ordering::SeqCst));
+    // Port Drop is before outer-lease release, not an acknowledgement of it.
+    // Wait for reclaim while the deliberately blocked storage join cannot end.
+    let released = loop {
+        if let Ok(lease) = b.registry.claim(
+            ConnectionReservationTarget::ExclusiveFallback,
+            "rejected source closed",
+        ) {
+            break Some(lease);
+        }
+        if std::time::Instant::now() >= until {
+            break None;
+        }
+        std::thread::yield_now();
+    };
+    assert!(released.is_some());
+    assert!(!join.is_finished(), "blocked storage still owns its join");
+    drop(release);
+    assert!(join.join().unwrap());
+}
+
+#[test]
+fn optional_close_requested_after_source_join_cannot_be_falsely_finalized() {
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let (recorder, path) = trace_worker(&b, owner.audit_status().unwrap().context.source);
+    let mut bg = Background::start_recorded(owner, 2, recorder).unwrap();
+    let h = bg.handle();
+    h.request_capture_stop();
+    wait_state(&h, |s| s.closed);
+    bg.close().unwrap();
+    h.request_recording_close();
+    assert!(bg.finish_recording().is_err());
+    bg.close_recording().unwrap();
+    assert_ne!(
+        open_rx_session_v2_archive(path).unwrap().recovery,
+        RxSessionV2ArchiveRecovery::Finalized
+    );
+}
+
+#[test]
+fn close_clock_panic_releases_source_even_while_background_object_survives() {
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let (recorder, path) = trace_worker(&b, owner.audit_status().unwrap().context.source);
+    let mut bg = Background::start_recorded(owner, 2, recorder).unwrap();
+    let h = bg.handle();
+    // Hold an intake operation, then make both the next poll and closure clock
+    // callback panic. Catching that panic must not retain the port in the result.
+    let (entered, observed) = mpsc::sync_channel(1);
+    let (release, wait) = mpsc::sync_channel(1);
+    b.actions.send(Action::Block(entered, wait, false)).unwrap();
+    observed.recv_timeout(Duration::from_secs(5)).unwrap();
+    b.clock_panic.store(true, Ordering::SeqCst);
+    h.request_shutdown();
+    release.send(()).unwrap();
+    wait_state(&h, |s| s.closed);
+    assert!(bg.close().is_err());
+    assert!(b.closed.load(Ordering::SeqCst));
+    assert!(
+        b.registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "clock panic closed"
+            )
+            .is_ok()
+    );
+    assert!(bg.finish_recording().is_err());
+    bg.close_recording().unwrap();
+    assert_ne!(
+        open_rx_session_v2_archive(path).unwrap().recovery,
+        RxSessionV2ArchiveRecovery::Finalized
+    );
 }

@@ -48,8 +48,11 @@ Explicit host deployment selection, native and fresh HIL attachment
 remain pending. A historical ACK never grants permission on a new connection.
 The [background guarded worker](plans/guarded-v2-background.md) now consumes
 that existing owner with passive views and a bounded revision-checked mailbox.
-It performs no setup/open/discovery itself and does not migrate native controls
-or attach optional full traces. Next is explicit setup/adapter/native binding
+It performs no setup/open/discovery itself and does not migrate native controls.
+Its [optional full trace](plans/guarded-v2-full-trace.md) now records original
+whole-attempt evidence independently of required audit and display eviction.
+Explicit trace admission close leaves an unfinalized prefix; interval recording
+and indefinite capture remain open. Next is explicit setup/adapter/native binding
 and its fresh HIL acceptance, not another command-policy implementation.
 User-facing Arm/Disarm wording is restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather

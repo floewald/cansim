@@ -1,5 +1,8 @@
 //! Bounded finite recording handoff. No source, capture Stop or UI ownership.
-use crate::{RxSessionV2Receipt, RxSessionV2Record, RxSessionV2Recording, RxSessionV2WriteOutcome};
+use crate::{
+    RxSessionV2ArchiveSource, RxSessionV2Receipt, RxSessionV2Record, RxSessionV2Recording,
+    RxSessionV2WriteOutcome,
+};
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
@@ -12,10 +15,24 @@ use std::{
 /// Successful append means the sink's persistence acknowledgement, not merely
 /// local queue admission. Implementations must latch uncertain writes, not retry.
 pub trait RxSessionV2RecordingSink: Send + 'static {
+    /// Declared provenance, not inferred from a display or connected port name.
+    fn source(&self) -> Option<RxSessionV2ArchiveSource> {
+        None
+    }
+    /// A guarded attachment must not inherit an already populated/failed sink.
+    fn is_fresh(&self) -> bool {
+        false
+    }
     fn append(&mut self, record: &RxSessionV2Record) -> Result<(), String>;
     fn finish(&mut self, receipt: &RxSessionV2Receipt) -> Result<(), String>;
 }
 impl RxSessionV2RecordingSink for RxSessionV2Recording {
+    fn source(&self) -> Option<RxSessionV2ArchiveSource> {
+        Some(self.source())
+    }
+    fn is_fresh(&self) -> bool {
+        self.is_fresh()
+    }
     fn append(&mut self, record: &RxSessionV2Record) -> Result<(), String> {
         self.append(record).map_err(|e| e.to_string())
     }
@@ -49,6 +66,8 @@ impl RxSessionV2RecorderHandle {
     }
 }
 pub struct RxSessionV2RecorderWorker {
+    source: Option<RxSessionV2ArchiveSource>,
+    fresh_at_start: bool,
     sender: Option<SyncSender<Arc<RxSessionV2Record>>>,
     handle: RxSessionV2RecorderHandle,
     join: Option<JoinHandle<()>>,
@@ -79,6 +98,8 @@ impl RxSessionV2RecorderWorker {
             return Err("recorder capacity must be 1..256".into());
         }
         let (sender, receiver) = mpsc::sync_channel(capacity);
+        let source = sink.source();
+        let fresh_at_start = sink.is_fresh();
         let handle = RxSessionV2RecorderHandle(Arc::new(Mutex::new(State {
             snapshot: RxSessionV2RecorderSnapshot {
                 submitted: 0,
@@ -108,6 +129,8 @@ impl RxSessionV2RecorderWorker {
             })
             .map_err(|e| e.to_string())?;
         Ok(Self {
+            source,
+            fresh_at_start,
             sender: Some(sender),
             handle,
             join: Some(join),
@@ -115,6 +138,19 @@ impl RxSessionV2RecorderWorker {
     }
     pub fn handle(&self) -> RxSessionV2RecorderHandle {
         self.handle.clone()
+    }
+    pub fn source(&self) -> Option<RxSessionV2ArchiveSource> {
+        self.source
+    }
+    pub fn is_fresh(&self) -> Result<bool, String> {
+        let s = self.handle.snapshot()?;
+        Ok(self.fresh_at_start
+            && s.accepting
+            && s.submitted == 0
+            && s.acknowledged == 0
+            && !s.closed
+            && !s.finished
+            && s.first_failure.is_none())
     }
     /// Never waits for disk or queue space. A refusal permanently inhibits this
     /// recording, not capture or other passive readers. In-flight I/O may finish.
@@ -185,19 +221,23 @@ impl RxSessionV2RecorderWorker {
         drop(receipt);
         self.close()
     }
+    /// Close admission without waiting for storage. Accepted writes may drain;
+    /// this intentionally incomplete prefix can no longer be whole-attempt sealed.
+    pub fn close_submission(&mut self) -> Result<(), String> {
+        self.sender.take();
+        self.handle
+            .0
+            .lock()
+            .map_err(|_| "recorder state poisoned")?
+            .snapshot
+            .accepting = false;
+        Ok(())
+    }
     /// Drain and join, without finalization unless finish supplied a receipt.
     /// Call only outside all source/view/reservation locks. A blocked external
     /// sink bounds shutdown latency; there is no forced termination/retry.
     pub fn close(&mut self) -> Result<RxSessionV2RecorderSnapshot, String> {
-        {
-            let mut s = self
-                .handle
-                .0
-                .lock()
-                .map_err(|_| "recorder state poisoned")?;
-            s.snapshot.accepting = false;
-        }
-        self.sender.take();
+        self.close_submission()?;
         if let Some(join) = self.join.take() {
             join.join().map_err(|_| "recording worker unavailable")?;
         }
