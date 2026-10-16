@@ -6,10 +6,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 ## Integration and active work
 
 PR #53 integrated guarded-result observation at `6a8f7da`; do not recreate it.
-Active batch: presentation-only H2 [control labels](control-permission-labels.md),
-branch `codex/control-permission-labels`, followed by the guarded pending-command/
-required-audit contract and software work until a real decision gate. UI labels
-change, not wire guards or physical permission. No hardware access authorized.
+PR #54 integrated presentation-only H2 [control labels](control-permission-labels.md)
+at `da44452`: Enable/Disable control, unchanged backend guards and callbacks;
+reference frontend install/build/aggregate PASS. Now software-only
+[command correlation](session-v2-command-correlation.md), branch
+`codex/session-v2-command-correlation`: prepared/settled write evidence matched
+to scoped real C results. Eight new contracts plus actual owner/archive/reopen
+composition pass; targeted review closed. Final gate PASS: 554 Rust tests,
+format/lint/198 Markdown files, `/tmp/cansim-command-correlation-final.log`.
+Integrate this exact verified slice and sync main before the next branch.
+No sending API or mandatory-audit persistence claim.
+Then required-audit schema/acknowledgement barriers precede control dispatch.
+Continue until a real decision gate; no hardware access authorized.
 
 PR #49 generalized provider–consumer verification; PR #50 added bounded offline
 RX-v2 pages. Both are merged, main synchronized at `a98ab24`. Final software

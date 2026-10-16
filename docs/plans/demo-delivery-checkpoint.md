@@ -42,6 +42,12 @@ firmware/native acceptance. Effort ranges below are the original planning
 envelope; reassess after the pending-command vertical slice rather than
 counting this observation seam as a completed control demonstration.
 
+The [command-correlation checkpoint](session-v2-command-correlation.md) adds
+the pure prepared/settled intent consumer and actual-C/owner/archive composition.
+It does not yet dispatch commands or persist required audit. Next is the
+persisted audit/acknowledgement contract before binding the guarded host owner;
+the table below remains a planning envelope, not a decrement per plumbing PR.
+
 ## Next work and effort envelope
 
 These are planning estimates, not measured throughput or a calendar promise.

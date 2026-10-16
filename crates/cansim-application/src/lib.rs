@@ -39,6 +39,11 @@ pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDis
 mod background_recording;
 mod connection_ownership;
 mod session_v2_background;
+mod session_v2_command_correlation;
+pub use session_v2_command_correlation::{
+    GuardedCommandCorrelationV2, GuardedCommandFaultV2, GuardedCommandObservationV2,
+    GuardedCommandPhaseV2, GuardedCommandSnapshotV2,
+};
 mod session_v2_recorder_worker;
 mod session_v2_recording;
 pub use session_v2_recorder_worker::{
