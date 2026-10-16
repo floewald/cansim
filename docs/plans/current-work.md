@@ -1,6 +1,6 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-16. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-17. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
@@ -11,6 +11,13 @@ branch `codex/guarded-v2-serial-binding` from that base. Add a separately explic
 guarded transport; RX remains RX-only. Then native setup/owner/storage binding,
 followed by freshly authorized HIL. UI/panel/CAPL design remains deferred.
 No serial, flash, analyser or actuator action is authorized by this handoff.
+Serial implementation `4181196` passes the 615-test/210-Markdown workspace gate,
+63 adapter tests and targeted review. Integrate/sync before the next branch.
+Next software proof: a headless fixed guarded-cycle entrypoint using this
+transport, existing owner and actual-C fixture replies. Prepare explicit
+hardware flags and evidence output without performing hardware actions; then
+request fresh named HIL permission before native UI migration. This early HIL
+checkpoint does not replace native integration or long-running recording.
 
 PR #63 integrated at `206c717`; do not recreate its background owner. Active
 batch slice: [guarded v2 full trace](guarded-v2-full-trace.md), branch

@@ -41,7 +41,7 @@ application boundary without redesigning the panels. Fresh HIL remains opt-in.
 ## Checkpoint
 
 - [x] Focused contracts and transport.
-- [ ] Review and final evidence.
+- [x] Review and final evidence.
 - [ ] PR integration/main sync; next native composition boundary.
 
 Focused evidence: API contract failed before implementation; five new guarded
@@ -49,4 +49,10 @@ transport contracts and both existing RX contracts pass. The complete adapter
 all-target suite and its Clippy check pass. Actual C vectors are forwarded
 exactly; CRC-correct semantic near misses and legacy/incoming-only packets cause
 zero writes/flushes. Read-only targeted plan/diff review PASS, no actionable
-finding. No production opener or hardware was invoked. Final gate pending.
+finding. No production opener or hardware was invoked.
+
+Final gate at `4181196`: `cargo xtask check` PASS, 615 Rust tests, format/lint
+and 210 Markdown files, `/tmp/cansim-guarded-serial-final.log`. Adapter all-target
+suite: 63 tests PASS, `/tmp/cansim-guarded-serial-focused.log`; adapter Clippy
+PASS. Later evidence receipts are docs-only. Native runtime, other platforms,
+serial/reset behavior, firmware deployment and physical CAN remain unverified.
