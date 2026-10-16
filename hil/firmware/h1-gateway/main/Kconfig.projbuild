@@ -17,6 +17,15 @@ config CANSIM_SESSION_V2_RX_PROFILE
         Requires the matching session-v2 receive CLI. No legacy fallback,
         Arm, motor target, or CAN command path. Isolated bench only.
 
+config CANSIM_SESSION_V2_GUARDED_PROFILE
+    bool "Enable explicit session-v2 guarded motor-target protocol"
+    depends on CANSIM_H1_PHYSICAL_PROFILE && !CANSIM_SESSION_V2_RX_PROFILE && !CANSIM_H2_PHYSICAL_TX_PROFILE && !CANSIM_H1_FAULT_BENCH_PROFILE
+    default n
+    help
+        Separate image for the audited v2 host owner. Connect/Start grant no
+        transmission; explicit Arm permits one fixed target before expiry.
+        Not compatible with legacy desktop control. Isolated bench only.
+
 config CANSIM_H2_PHYSICAL_TX_PROFILE
     bool "Enable the H2 isolated motor-target transmit profile"
     depends on CANSIM_H1_PHYSICAL_PROFILE

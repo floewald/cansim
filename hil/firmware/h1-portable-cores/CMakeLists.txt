@@ -110,6 +110,15 @@ add_executable(h1_gateway_v2_guarded_runtime_tests tests/gateway_v2_guarded_runt
 target_link_libraries(h1_gateway_v2_guarded_runtime_tests PRIVATE h1_gateway_v2_guarded_runtime)
 target_compile_options(h1_gateway_v2_guarded_runtime_tests PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME h1_gateway_v2_guarded_runtime_tests COMMAND h1_gateway_v2_guarded_runtime_tests)
+add_executable(h1_guarded_v2_platform_tests
+    tests/gateway_guarded_v2_platform_tests.c
+    ../h1-gateway/main/h1_gateway_guarded_v2_espidf.c
+    ../h1-gateway/main/h1_gateway_twai_h2_espidf.c
+)
+target_include_directories(h1_guarded_v2_platform_tests PRIVATE tests/fakes ../h1-gateway/main)
+target_link_libraries(h1_guarded_v2_platform_tests PRIVATE h1_gateway_v2_guarded_runtime)
+target_compile_options(h1_guarded_v2_platform_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_guarded_v2_platform_tests COMMAND h1_guarded_v2_platform_tests)
 add_test(NAME h1_gateway_v2_guarded_runtime_vectors_consistency
     COMMAND ${CMAKE_COMMAND}
         -DPRODUCER=$<TARGET_FILE:h1_gateway_v2_guarded_runtime_tests>

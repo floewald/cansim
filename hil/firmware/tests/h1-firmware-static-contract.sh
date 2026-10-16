@@ -70,6 +70,23 @@ expect_match '^CONFIG_ESP_CONSOLE_NONE=y$' "${GATEWAY_V2_DEFAULTS}"
 expect_match '^CONFIG_LOG_DEFAULT_LEVEL_NONE=y$' "${GATEWAY_V2_DEFAULTS}"
 expect_match '^CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y$' "${GATEWAY_V2_DEFAULTS}"
 
+# Guarded v2 is selected separately; it must not grow an arbitrary CAN path
+# inside app_main or bypass the portable runtime's final enqueue check.
+readonly GUARDED_V2="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_guarded_v2_espidf.c"
+readonly GUARDED_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/session-v2-guarded.defaults"
+expect_match 'h1_v2_guarded_dispatch' "${GUARDED_V2}"
+expect_match 'h1_v2_guarded_source_failed' "${GUARDED_V2}"
+expect_match 'h1_gateway_twai_start_v2_control' "${GUARDED_V2}"
+expect_no_match 'twai_transmit|h1_v2_rx_runtime_' "${GUARDED_V2}"
+expect_match 'h1_gateway_guarded_v2_step' "${GATEWAY_MAIN}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE=y$' "${GUARDED_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_RX_PROFILE=n$' "${GUARDED_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE=n$' "${GUARDED_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_H1_FAULT_BENCH_PROFILE=n$' "${GUARDED_DEFAULTS}"
+for setting in ESP_CONSOLE_NONE LOG_DEFAULT_LEVEL_NONE BOOTLOADER_LOG_LEVEL_NONE; do
+  expect_match "^CONFIG_${setting}=y$" "${GUARDED_DEFAULTS}"
+done
+
 # The motor wrapper may publish only the two fixture-owned fixed output IDs.
 expect_match 'H1_MOTOR_STATUS_ID' "${MOTOR_TWAI}"
 expect_match 'H1_MOTOR_HEARTBEAT_ID' "${MOTOR_TWAI}"

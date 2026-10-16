@@ -75,6 +75,12 @@ expect_failure_containing "requires --role gateway --port <device> --isolated-be
   "${H1CTL}" v2-rx-flash --role gateway --port /dev/cu.usbserial-not-used
 expect_failure_containing "refusing port" \
   "${H1CTL}" v2-rx-flash --role gateway --port /dev/cu.Bluetooth-Incoming-Port --isolated-bench
+expect_failure_containing "supports only gateway" \
+  "${H1CTL}" v2-guarded-build --role motor-ecu
+expect_failure_containing "requires --role gateway --port <device> --isolated-bench" \
+  "${H1CTL}" v2-guarded-flash --role gateway --port /dev/cu.usbserial-not-used
+expect_failure_containing "refusing port" \
+  "${H1CTL}" v2-guarded-flash --role gateway --port /dev/cu.Bluetooth-Incoming-Port --isolated-bench
 
 # Source the command only for a no-hardware contract fixture.  The production
 # dispatch remains unchanged; stubs prove that failed manifest validation never
@@ -90,6 +96,8 @@ for role in gateway motor-ecu; do
 done
 [[ "$(build_directory_for_role gateway session-v2-rx)" == "$(project_for_role gateway)/build-session-v2-rx" ]] || \
   fail "session-v2 profile shares another image directory"
+[[ "$(build_directory_for_role gateway session-v2-guarded)" == "$(project_for_role gateway)/build-session-v2-guarded" ]] || \
+  fail "guarded session-v2 profile shares another image directory"
 
 readonly TEST_BUILD_DIRECTORY="${TEST_WORK_DIRECTORY}/build-physical"
 readonly TEST_IDF_DIRECTORY="${TEST_WORK_DIRECTORY}/idf"
@@ -119,8 +127,8 @@ build_directory_for_role() {
     gateway:physical) printf '%s\n' "${TEST_BUILD_DIRECTORY}" ;;
     gateway:fault-bench|motor-ecu:fault-bench)
       printf '%s/%s/build-fault-bench\n' "${TEST_WORK_DIRECTORY}" "$1" ;;
-    gateway:session-v2-rx)
-      printf '%s/gateway/build-session-v2-rx\n' "${TEST_WORK_DIRECTORY}" ;;
+    gateway:session-v2-rx|gateway:session-v2-guarded)
+      printf '%s/gateway/build-%s\n' "${TEST_WORK_DIRECTORY}" "$2" ;;
     *) fail "unexpected test role/profile $*" ;;
   esac
 }
@@ -179,7 +187,7 @@ run_idf() {
   local role="$1"
   shift
   case "$*" in
-    '-B build-fault-bench -D H1_BUILD_PROFILE=fault-bench build'|'-B build-session-v2-rx -D H1_BUILD_PROFILE=session-v2-rx build') ;;
+    '-B build-fault-bench -D H1_BUILD_PROFILE=fault-bench build'|'-B build-session-v2-rx -D H1_BUILD_PROFILE=session-v2-rx build'|'-B build-session-v2-guarded -D H1_BUILD_PROFILE=session-v2-guarded build') ;;
     *) fail "build used unexpected SDK arguments: $*" ;;
   esac
   printf '%s\n' "${role}:$*" >"${TEST_BUILD_MARKER}"
@@ -235,31 +243,35 @@ for role in gateway motor-ecu; do
     main fault-flash --role "${role}" --port /dev/cu.usbserial-contract --isolated-bench
 done
 
-# RX-v2 shares the guarded manifest machinery, never another profile's image.
-v2_directory="$(build_directory_for_role gateway session-v2-rx)"
+# Both v2 profiles use the same verified machinery, never each other's image.
+for v2_kind in rx guarded; do
+v2_profile="session-v2-${v2_kind}"
+v2_directory="$(build_directory_for_role gateway "${v2_profile}")"
 mkdir -p "${v2_directory}"
 cp -R "${TEST_BUILD_DIRECTORY}/bootloader" "${TEST_BUILD_DIRECTORY}/partition_table" "${v2_directory}/"
 cp "${TEST_BUILD_DIRECTORY}/cansim_h1_gateway.bin" "${TEST_BUILD_DIRECTORY}/flash_args" "${v2_directory}/"
-expect_success main v2-rx-build --role gateway
+expect_success main "v2-${v2_kind}-build" --role gateway
 v2_manifest="${v2_directory}/cansim-h1-build-manifest.txt"
-grep -Fxq 'profile=session-v2-rx' "${v2_manifest}" || fail "v2 profile not stamped"
+grep -Fxq "profile=${v2_profile}" "${v2_manifest}" || fail "v2 profile not stamped"
 rm -f "${TEST_FLASH_MARKER}"
-expect_success main v2-rx-flash --role gateway --port /dev/cu.usbserial-contract --isolated-bench
-grep -Fxq 'gateway:/dev/cu.usbserial-contract:session-v2-rx' "${TEST_FLASH_MARKER}" || fail "wrong v2 flash target"
-for wrong_profile in physical h2-tx fault-bench; do
-  write_build_manifest gateway session-v2-rx
-  sed "s/^profile=session-v2-rx$/profile=${wrong_profile}/" "${v2_manifest}" >"${OUTPUT_FILE}"
+expect_success main "v2-${v2_kind}-flash" --role gateway --port /dev/cu.usbserial-contract --isolated-bench
+grep -Fxq "gateway:/dev/cu.usbserial-contract:${v2_profile}" "${TEST_FLASH_MARKER}" || fail "wrong v2 flash target"
+for wrong_profile in safe physical h2-tx fault-bench session-v2-rx session-v2-guarded; do
+  [[ "${wrong_profile}" != "${v2_profile}" ]] || continue
+  write_build_manifest gateway "${v2_profile}"
+  sed "s/^profile=${v2_profile}$/profile=${wrong_profile}/" "${v2_manifest}" >"${OUTPUT_FILE}"
   cp "${OUTPUT_FILE}" "${v2_manifest}"
   rm -f "${TEST_FLASH_MARKER}"
   expect_sourced_failure_containing 'current profile' \
-    main v2-rx-flash --role gateway --port /dev/cu.usbserial-contract --isolated-bench
+    main "v2-${v2_kind}-flash" --role gateway --port /dev/cu.usbserial-contract --isolated-bench
   [[ ! -e "${TEST_FLASH_MARKER}" ]] || fail "wrong v2 manifest reached flash"
 done
-write_build_manifest gateway session-v2-rx
+write_build_manifest gateway "${v2_profile}"
 printf 'tampered-v2-app\n' >"${v2_directory}/cansim_h1_gateway.bin"
 expect_sourced_failure_containing 'app_binary_sha256' \
-  main v2-rx-flash --role gateway --port /dev/cu.usbserial-contract --isolated-bench
+  main "v2-${v2_kind}-flash" --role gateway --port /dev/cu.usbserial-contract --isolated-bench
 [[ ! -e "${TEST_FLASH_MARKER}" ]] || fail "mutated v2 image reached flash"
 rm -f "${v2_manifest}"
-expect_sourced_failure_containing 'prior verified v2-rx-build' \
-  main v2-rx-flash --role gateway --port /dev/cu.usbserial-contract --isolated-bench
+expect_sourced_failure_containing "prior verified v2-${v2_kind}-build" \
+  main "v2-${v2_kind}-flash" --role gateway --port /dev/cu.usbserial-contract --isolated-bench
+done

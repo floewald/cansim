@@ -5,6 +5,22 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+PR #61 is integrated at `f452343`; do not recreate the guarded owner. Active
+software-only continuation: [guarded v2 ESP profile](guarded-v2-esp-profile.md),
+branch `codex/guarded-v2-esp-profile` from synchronized `f452343`. Add the
+separate matching gateway image/controller seam and source-bound tooling, then
+background/native attachment where decisions are settled. No physical action
+authorized. CAPL-style automation, panel creation/rest-bus design remain a
+later discussion; do not infer a scripting language/runtime from this batch.
+The profile implementation `ffcbcb0` now passes 20 C/profile/fixture tests,
+tooling/static guards, targeted review (no actionable P1/P2), pinned ESP-IDF
+compile-only build and `cargo xtask check` (591 tests/207 Markdown). Logs
+`/tmp/cansim-guarded-v2-profile-{host,idf,final}.log`. No flash/serial/analyser
+access; last deployed image remains RX-only v2. Inspect Git/PR integration;
+after sync continue explicit host/background binding, not another firmware
+profile or repeated completed gates. Build manifest is bound to `ffcbcb0`, not
+arbitrary later HEADs; native controls are still v1.
+
 Learning-only follow-up: [From bits to Cansim](../learning/from-bits-to-cansim.md)
 connects UART/CAN basics, actual firmware/code and architecture replacement
 boundaries. PR #60 integrated at `dd84edb`; documented offline commands (14

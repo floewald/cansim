@@ -24,9 +24,13 @@ bool h1_gateway_twai_try_receive(h1_gateway_twai_observation_t *out_observation)
  * runtime's exact fixed command frame rather than arbitrary CAN fields.
  */
 esp_err_t h1_gateway_twai_start_h2_control(int tx_gpio, int rx_gpio);
+esp_err_t h1_gateway_twai_start_v2_control(int tx_gpio, int rx_gpio);
 bool h1_gateway_twai_h2_enqueue_motor_target(
     void *context,
     const h1_can_frame_t *frame
 );
+/* Same fixed payload checks, but one controller attempt without automatic CAN
+ * retransmission for the explicit v2 profile. Legacy H2 stays unchanged. */
+bool h1_gateway_twai_v2_enqueue_motor_target(void *context, const h1_can_frame_t *frame);
 
 #endif

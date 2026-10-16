@@ -374,6 +374,19 @@ Default RX and observer paths remain no-TX. This is scripted-I/O/real-storage
 software composition, not a guarded-image capability certificate, ESP/native
 binding, representative load, indefinite capture or HIL control acceptance.
 
+The separate [guarded ESP profile](../plans/guarded-v2-esp-profile.md) now binds
+that same portable guarded runtime to one serialized UART/TWAI loop, with
+pre-dispatch alert draining, fresh enqueue time and single-shot fixed-target
+submission. It uses only the immediate hardware slot, avoiding the pinned SDK's
+ambiguous error-after-software-queue-copy path. Known controller outcomes stay
+distinct from source uncertainty; source failure invalidates permission without
+erasing controller identity or inventing clean Stop. Unsent Unknown evidence
+is retained in memory, not claimed delivered after failure closes UART writes.
+Its explicit profile/configuration and source/hash-bound manifest cannot be
+substituted by RX-v2, legacy H2 or fault images. This is software platform
+composition; audited host selection/background/native and physical acceptance
+remain pending. Existing RX-only and v1 defaults are unchanged.
+
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry
 but retains only the requested 1..256 record range, preserving whole-prefix

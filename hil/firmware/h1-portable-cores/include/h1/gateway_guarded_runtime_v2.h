@@ -5,7 +5,8 @@
 #include "h1/gateway_tx_session.h"
 /* One serialized owner of RX, policy and controller ordering. All operations
  * must use this wrapper, not its embedded fields or raw RX entrypoints.
- * Init once per boot. Host-only target; no ESP binding/physical authority. */
+ * Init once per boot. The opt-in ESP profile binds these same operations;
+ * selecting this core alone supplies no physical authority. */
 typedef struct {
   h1_v2_rx_runtime_t rx;
   h1_gateway_tx_session_t authority;
@@ -25,6 +26,9 @@ h1_v2_rx_receive_result_t h1_v2_guarded_receive_byte(h1_v2_guarded_runtime_t *r,
                                                      uint64_t now);
 bool h1_v2_guarded_observe(h1_v2_guarded_runtime_t *r,
                            const h1_can_frame_t *frame, uint64_t now);
+/* Platform failure invalidates permission, retaining intent/controller IDs.
+ * No reinitialization, implicit abort, delivered outcome or clean Stop. */
+bool h1_v2_guarded_source_failed(h1_v2_guarded_runtime_t *r);
 h1_v2_rx_write_result_t h1_v2_guarded_write_next(h1_v2_guarded_runtime_t *r,
                                                  h1_v2_rx_write_fn write,
                                                  void *context);
