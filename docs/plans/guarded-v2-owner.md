@@ -87,7 +87,19 @@ frontend or firmware suites, no serial/analyser access.
   failed before comparing retained discovery boot/epoch/config/bitrate. Consumed
   one-use permission is distinct from the retained revoke token and historical
   Disarm confirmation. Focused tests and targeted closure PASS.
-- [ ] Review closure, final gate and GitHub integration.
+- [x] Final `cargo xtask check` PASS at implementation `7f3a387`: 591 Rust
+  tests, format/lint and 205 Markdown files. Log
+  `/tmp/cansim-guarded-v2-owner-final.log`. Later changes only clarify docs and
+  strengthen test-only ACK waits; all twelve affected contracts and focused
+  clippy pass again. No production change after that full gate.
+- [ ] GitHub integration and synchronization from the exact verified head.
+
+No hardware/native/firmware or representative-load result. The existing
+source-fault stop policy remains unchanged; only audit failure is kept
+independent of intake. The conservative idle/complete-packet dispatch gate
+may defer control on a continuously busy stream: this finite low-rate tracer
+does not establish high-load progress or bounded OS/source/sink deadlines.
+Optional trace interval/lifetime composition is not introduced by this owner.
 
 Next after this outcome: explicit matching guarded firmware/adapter binding,
 background/native attachment and then separately authorized HIL. The one-shot

@@ -27,9 +27,9 @@ dispatch API; pending intent/required audit and platform/native work remain.
 The [single-command correlator](plans/session-v2-command-correlation.md) now
 matches exact prepared/settled writes to scoped result evidence, with sticky
 uncertainty and no send method. It composes actual C results with the existing
-owner/archive consumers. Next compose persisted intent and the
-acknowledgement/revalidation barrier inside the guarded owner, then bind dispatch; no live permission
-or complete guarded demo is implied. User-selected H2 UI vocabulary is
+owner/archive consumers. The separate fixed owner below composes persisted
+intent and the acknowledgement/revalidation barrier with dispatch; no complete
+native/physical guarded demo is implied. User-selected H2 UI vocabulary is
 Arm/Disarm, with permission help and unchanged one-use guards.
 The [required-audit storage proposal](plans/required-command-audit-contract.md)
 selects the user-approved compact companion (option A), independently of the

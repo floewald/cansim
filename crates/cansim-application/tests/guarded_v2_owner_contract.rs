@@ -311,6 +311,20 @@ fn tx_count(io: &Io) -> usize {
         })
         .count()
 }
+fn wait_for_audit(owner: &Owner) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let status = owner.audit_status().unwrap();
+        if status.acknowledged == status.submitted {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < end,
+            "audit ACK watchdog: {status:?}"
+        );
+        std::thread::yield_now();
+    }
+}
 
 #[test]
 fn actual_c_cycle_is_audited_before_each_write_and_reopens_exact_results() {
@@ -392,6 +406,7 @@ fn blocked_real_storage_does_not_dispatch_and_canceled_ack_never_revives() {
     assert!(owner.finish_audit().is_err());
     owner.cancel_pending().unwrap();
     release.send(()).unwrap();
+    wait_for_audit(&owner);
     for _ in 0..30 {
         owner.poll();
         std::thread::yield_now();
@@ -429,6 +444,7 @@ fn pending_intent_deadline_is_rechecked_after_disk_delay() {
     time.set(owner.snapshot().grant_host_deadline_us.unwrap());
     owner.poll();
     release.send(()).unwrap();
+    wait_for_audit(&owner);
     owner.poll();
     assert_eq!(tx_count(&io), 1);
     assert!(owner.snapshot().first_fault.is_some());
@@ -445,6 +461,7 @@ fn partial_early_reply_cannot_cross_dispatch_and_become_a_grant() {
     io.incoming.borrow_mut().extend(reply[..8].iter().copied());
     owner.poll();
     release.send(()).unwrap();
+    wait_for_audit(&owner);
     owner.poll();
     assert_eq!(tx_count(&io), 0);
     io.incoming.borrow_mut().extend(reply[8..].iter().copied());

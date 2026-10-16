@@ -17,8 +17,11 @@ post-ACK revalidation and private sole dispatch; one Arm/target/Disarm cycle.
 Twelve focused contracts pass, including real C → source → real storage
 and reopen, late/canceled/expired ACKs, independent audit failure, retained
 controller outcome, explicit Disarm audit gap and bounded compact evidence.
-Plan/diff review PASS after a red-first Discovery/Ready mismatch repair;
-focused clippy PASS. Final gate/integration pending. No
+Plan/diff review PASS after a red-first Discovery/Ready mismatch repair.
+Full gate PASS at implementation `7f3a387`: 591 Rust tests, format/lint and
+205 Markdown files, `/tmp/cansim-guarded-v2-owner-final.log`. Subsequent docs
+and test-only ACK-wait strengthening have focused twelve-test/clippy PASS;
+production is unchanged. GitHub integration pending. No
 serial, analyser, firmware/native change or hardware action. Next after this
 component is explicit matching guarded deployment/adapter binding, followed
 by background/native composition and separately authorized HIL.
@@ -61,11 +64,11 @@ audit-before-dispatch permission. The user defers servo movement; see the new
 [plain-language demo map](../learning/current-demo-map.md) before reassessing
 the remaining work. UI design stays open; no hardware action authorized.
 
-Next after integration: compose persisted intent and post-ACK current-policy
-revalidation inside the sole guarded owner, reserve in-flight result capacity,
-and preserve protocol-valid explicit Disarm on audit fault. Then matching
-firmware/native binding and separately authorized HIL. No generic transmitter,
-servo movement or indefinite recording is implied by this component.
+The active owner above supersedes this worker-only return point: it now
+composes persisted intent, post-ACK revalidation and reserved result capacity,
+preserving valid explicit Disarm on audit fault. Next is matching deployment/
+adapter and background/native binding, then separately authorized HIL. No
+generic transmitter, servo movement or indefinite recording is implied.
 
 ## Prior integration receipts — historical, not active branches
 

@@ -333,7 +333,8 @@ or sending bytes. Public result classifications are checked against their
 packet; context-free refusals cannot complete intent. Actual C results also
 pass through real owner intake, archive reopening and this consumer. Host
 intent/audit persistence, dispatch ownership and asynchronous audit barriers
-remain pending; an offline GrantObserved is never a live grant.
+are separate from this pure reducer and composed in the checkpoints below;
+an offline GrantObserved is never a live grant.
 
 The approved [audit storage direction](../plans/required-command-audit-contract.md)
 uses a compact mandatory companion independently of optional full traces.
@@ -353,9 +354,9 @@ persistence. First failure remains latched, including overflow or uncertain
 storage. A late successful append stays historical without restoring admission.
 Finish drains and seals; close/drop drains without inventing finalization. No
 state lock spans sink I/O/join, although a hung sink can delay close. Worker
-queues and retained receipts remain finite. Owner-side post-ACK revalidation,
-in-flight capacity reservation, guarded dispatch and native/HIL remain pending;
-the worker itself owns no source, live grant or sending API.
+queues and retained receipts remain finite. The worker itself owns no source,
+live grant, revalidation policy or sending API; the separate owner below adds
+that composition. Native binding and HIL remain pending.
 
 The separate [fixed guarded owner](../plans/guarded-v2-owner.md) now consumes
 one healthy scoped guarded observer plus a fresh >=32-slot audit worker. Its
