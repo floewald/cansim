@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Queue byte limits must bound retained allocations
+
+The finite-v2 recorder review found that a short byte vector could have large
+spare capacity. Queuing its Arc preserved that allocation despite a valid length
+check; finish receipts could retain the same excess during a blocked join.
+A red-first short-content/excess-capacity regression now checks release of the
+original Arc. Handoff clones bounded contents (including nested packet payloads),
+and finish rebuilds its receipt then drops the original before joining. Check
+owned allocation lifetime, not only content lengths, at bounded queue boundaries.
+This establishes bounded software handoff, not representative-load performance.
+
 ## 2026-10: Async observation failure is not connection release
 
 The physical monitor's deferred component test caught duplicate Connect calls

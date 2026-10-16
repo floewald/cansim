@@ -284,6 +284,17 @@ snapshots retain historical phase, not current readiness or actuator-stop proof.
 This receive-only software prerequisite does not attach the recorder, replace
 native/v1 guarded owners or lift the finite source-retention bound.
 
+A separate [finite recorder worker](../plans/session-v2-recorder-worker.md)
+now accepts bounded original records through a nonblocking FIFO, never a display
+cache. Queue admission and sink acknowledgement have separate counts. Full
+queues, oversized input, sink failure or panic latch recording failure without
+retry or a fabricated finalization. Explicit finish closes submission, drains
+the accepted prefix and passes the exact whole-attempt receipt to the existing
+stream sink; close/drop without that receipt leaves recoverable incomplete data.
+No status lock spans sink I/O or join. This worker alone owns no serial reader,
+capture Stop or authority and is not yet attached to background RX. It preserves
+the finite format/source bounds, not indefinite intake or throughput guarantees.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents
