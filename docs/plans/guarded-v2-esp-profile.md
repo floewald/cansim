@@ -59,5 +59,14 @@ after a clean source checkpoint; no serial open/analyser/flash/reset/control.
 - [x] Targeted completed-diff review PASS, no actionable P1/P2. Named risks:
   stale terminal association, false completion, permission failure and profile
   mixing; pinned SDK immediate/queued submission paths inspected.
-- [ ] Final Rust/docs gate and compile-only ESP-IDF build if available.
+- [x] `cargo xtask check` PASS: 591 Rust tests, format/lint and 207 Markdown
+  files. Log `/tmp/cansim-guarded-v2-profile-final.log`; production/test code
+  checkpoint `ffcbcb0`. Subsequent receipts are docs-only.
+- [x] Pinned ESP-IDF compile-only build PASS at `ffcbcb0`; app SHA256
+  `05aa2310831019a1f78eee800ed9e69e2e3b5074c33afef93b69eb23af7c34f8`.
+  Separate `build-session-v2-guarded/cansim-h1-build-manifest.txt` binds source,
+  board config, SDK and every flash image. Log
+  `/tmp/cansim-guarded-v2-profile-idf.log`. Initial sandbox process-inspection
+  restriction was resolved by an approved build-only execution, not code/SDK
+  changes. Nothing flashed/opened; the manifest is not for later revised HEADs.
 - [ ] Integrated and main synchronized; exact next batch step recorded.
