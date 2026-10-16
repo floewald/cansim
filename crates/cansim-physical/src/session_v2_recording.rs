@@ -103,3 +103,16 @@ pub struct RxSessionV2Archive {
     pub summary: Option<RxSessionV2Summary>,
     pub recovery: RxSessionV2ArchiveRecovery,
 }
+
+/// Historical record offsets, not CAN-frame numbers, device time or live cursors.
+/// Metadata describes the whole verified prefix, not just the returned page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RxSessionV2ArchivePage {
+    pub source: RxSessionV2ArchiveSource,
+    pub start_record: usize,
+    pub records: Vec<RxSessionV2Record>,
+    pub verified_records: usize,
+    pub next_record: Option<usize>,
+    pub summary: Option<RxSessionV2Summary>,
+    pub recovery: RxSessionV2ArchiveRecovery,
+}

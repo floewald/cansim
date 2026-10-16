@@ -51,9 +51,9 @@ pub use session_v2_background::{
     RxSessionV2LiveHandle, RxSessionV2LivePage, RxSessionV2LiveSnapshot,
 };
 pub use session_v2_recording::{
-    RxSessionV2Archive, RxSessionV2ArchiveOrigin, RxSessionV2ArchiveRecovery,
-    RxSessionV2ArchiveSource, RxSessionV2Recording, RxSessionV2Summary, open_rx_session_v2_archive,
-    save_rx_session_v2_archive,
+    RxSessionV2Archive, RxSessionV2ArchiveOrigin, RxSessionV2ArchivePage,
+    RxSessionV2ArchiveRecovery, RxSessionV2ArchiveSource, RxSessionV2Recording, RxSessionV2Summary,
+    open_rx_session_v2_archive, open_rx_session_v2_archive_page, save_rx_session_v2_archive,
 };
 pub use session_v2_rx::{
     RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,

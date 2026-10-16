@@ -316,6 +316,15 @@ are verified; each new physical action still requires fresh preflight/authorizat
 This low-rate run proves neither representative load nor indefinite capture. Existing v1
 desktop, unrecorded v2 CLI and post-close synthetic archive remain separate.
 
+The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
+one sequential integrity parser with full finite reads. It decodes every entry
+but retains only the requested 1..256 record range, preserving whole-prefix
+recovery and pending-footer semantics even when damage lies outside that page.
+Application/CLI consumers use historical record offsets, not CAN-frame counts,
+live cursors or device time. Memory is bounded by the page plus fixed entry
+buffers; scan cost remains O(file). Existing finite formats/caps stay unchanged:
+this is neither an on-disk time index nor long-running capture.
+
 Separate opt-in fault-bench firmware now uses a portable finite policy at the
 actual UART egress and motor status-publication seams. It damages one serial
 observation envelope after capability and suppresses 20 ECU status intents

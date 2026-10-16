@@ -11,7 +11,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-const USAGE: &str = "session-v2-rx-bench --demo [--archive NEW_FILE | --record NEW_FILE]\n  or: --inspect FILE (offline archive/stream)\n  or: --port ENDPOINT --isolated-bench --servo-disconnected --diagnostics NEW_FILE [--seconds 1..30] [--record NEW_FILE]\nExplicit session-v2 only, Classic CAN 500000 bit/s; no Arm or CAN command.\nRequires matching v2 RX gateway firmware. Existing v1 images will not work.\nDiagnostics are a bounded original-I/O prefix, NOT the recording.\n--archive exports the synthetic demo after close; --record uses independent bounded storage and explicit finish after source close. All capture/storage remains finite; hardware acceptance requires a separately approved run.";
+const USAGE: &str = "session-v2-rx-bench --demo [--archive NEW_FILE | --record NEW_FILE]\n  or: --inspect FILE [--from-record N --limit-records 1..256] (offline archive/stream)\n  or: --port ENDPOINT --isolated-bench --servo-disconnected --diagnostics NEW_FILE [--seconds 1..30] [--record NEW_FILE]\nExplicit session-v2 only, Classic CAN 500000 bit/s; no Arm or CAN command.\nRequires matching v2 RX gateway firmware. Existing v1 images will not work.\nDiagnostics are a bounded original-I/O prefix, NOT the recording.\n--archive exports the synthetic demo after close; --record uses independent bounded storage and explicit finish after source close. All capture/storage remains finite; hardware acceptance requires a separately approved run.";
 #[derive(Debug, PartialEq, Eq)]
 struct Options {
     demo: bool,
@@ -21,6 +21,8 @@ struct Options {
     archive: Option<String>,
     record: Option<String>,
     inspect: Option<String>,
+    from_record: Option<usize>,
+    limit_records: Option<usize>,
 }
 fn options(args: &[String]) -> Result<Options, String> {
     let mut seen = std::collections::BTreeSet::new();
@@ -33,6 +35,8 @@ fn options(args: &[String]) -> Result<Options, String> {
         archive: None,
         record: None,
         inspect: None,
+        from_record: None,
+        limit_records: None,
     };
     while let Some(arg) = args.next() {
         if !seen.insert(arg.as_str()) {
@@ -48,6 +52,22 @@ fn options(args: &[String]) -> Result<Options, String> {
             }
             "--inspect" => {
                 settings.inspect = Some(args.next().ok_or("missing inspection path")?.clone())
+            }
+            "--from-record" => {
+                settings.from_record = Some(
+                    args.next()
+                        .ok_or("missing record offset")?
+                        .parse()
+                        .map_err(|_| "invalid record offset")?,
+                )
+            }
+            "--limit-records" => {
+                settings.limit_records = Some(
+                    args.next()
+                        .ok_or("missing record limit")?
+                        .parse()
+                        .map_err(|_| "invalid record limit")?,
+                )
             }
             "--port" => settings.port = Some(args.next().ok_or("missing endpoint")?.clone()),
             "--diagnostics" => {
@@ -66,8 +86,16 @@ fn options(args: &[String]) -> Result<Options, String> {
     }
     let valid = |s: &str| max_string(s, 4096);
     if let Some(path) = &settings.inspect {
-        if seen.len() != 1 || !valid(path) {
-            return Err("--inspect requires only one bounded archive path".into());
+        if seen
+            .iter()
+            .any(|s| !matches!(*s, "--inspect" | "--from-record" | "--limit-records"))
+            || !valid(path)
+            || !matches!(
+                (settings.from_record, settings.limit_records),
+                (None, None) | (Some(_), Some(1..=256))
+            )
+        {
+            return Err("--inspect accepts only a bounded path and an optional --from-record N --limit-records 1..256 pair".into());
         }
     } else if settings.demo {
         if seen
@@ -80,6 +108,8 @@ fn options(args: &[String]) -> Result<Options, String> {
             return Err("--demo cannot be combined with hardware options".into());
         }
     } else if settings.archive.is_some()
+        || settings.from_record.is_some()
+        || settings.limit_records.is_some()
         || settings.record.as_deref().is_some_and(|p| !valid(p))
         || !seen.contains("--isolated-bench")
         || !seen.contains("--servo-disconnected")
@@ -367,6 +397,25 @@ fn inspect(path: &str) -> Result<(), String> {
     }
     Ok(())
 }
+
+fn inspect_page(
+    path: &str,
+    start: usize,
+    limit: usize,
+    output: &mut impl Write,
+) -> Result<(), String> {
+    let page = open_rx_session_v2_archive_page(path, start, limit).map_err(|e| e.to_string())?;
+    writeln!(output, "OFFLINE RX-v2 page — {:?}, {:?}; selected={} from record={}, verified records={}, next={:?}", page.source, page.recovery, page.records.len(), page.start_record, page.verified_records, page.next_record).map_err(|e| e.to_string())?;
+    writeln!(output, "Capture receipt: {:?} (historical; no live authority). Record offsets are not CAN-frame numbers. Sequential whole-file verification; not an indexed time query.", page.summary).map_err(|e| e.to_string())?;
+    for (i, record) in page.records.iter().enumerate() {
+        writeln!(output, "Record #{}: {record:?}", page.start_record + i)
+            .map_err(|e| e.to_string())?;
+    }
+    if page.recovery != RxSessionV2ArchiveRecovery::Finalized {
+        return Err("unfinalized/damaged archive: verified prefix only".into());
+    }
+    Ok(())
+}
 fn nonce() -> [u8; 16] {
     // Two independently seeded standard-library hashers supply correlation,
     // not authentication. This is never a persisted/reused attempt token.
@@ -481,7 +530,11 @@ fn main() {
     }
     let result = options(&args).and_then(|settings| {
         if let Some(path) = settings.inspect {
-            inspect(&path)
+            if let (Some(start), Some(limit)) = (settings.from_record, settings.limit_records) {
+                inspect_page(&path, start, limit, &mut std::io::stdout().lock())
+            } else {
+                inspect(&path)
+            }
         } else if settings.demo {
             demo(settings.archive.as_deref(), settings.record.as_deref())
         } else {
@@ -525,6 +578,100 @@ mod tests {
             assert!(options(&args.into_iter().map(String::from).collect::<Vec<_>>()).is_err());
         }
         assert!(options(&["--demo".into()]).unwrap().demo);
+    }
+
+    #[test]
+    fn page_options_are_bounded_paired_and_offline_only() {
+        for args in [
+            vec!["--inspect", "x", "--from-record", "0"],
+            vec!["--inspect", "x", "--limit-records", "1"],
+            vec![
+                "--inspect",
+                "x",
+                "--from-record",
+                "0",
+                "--limit-records",
+                "0",
+            ],
+            vec![
+                "--inspect",
+                "x",
+                "--from-record",
+                "0",
+                "--limit-records",
+                "257",
+            ],
+            vec![
+                "--inspect",
+                "x",
+                "--from-record",
+                "-1",
+                "--limit-records",
+                "1",
+            ],
+            vec!["--demo", "--from-record", "0", "--limit-records", "1"],
+            vec![
+                "--port",
+                "/dev/not-opened",
+                "--isolated-bench",
+                "--servo-disconnected",
+                "--diagnostics",
+                "x",
+                "--from-record",
+                "0",
+                "--limit-records",
+                "1",
+            ],
+        ] {
+            assert!(options(&args.into_iter().map(String::from).collect::<Vec<_>>()).is_err());
+        }
+        let args = [
+            "--inspect",
+            "x",
+            "--from-record",
+            "0",
+            "--limit-records",
+            "256",
+        ]
+        .map(String::from);
+        let parsed = options(&args).unwrap();
+        assert_eq!(parsed.from_record, Some(0));
+        assert_eq!(parsed.limit_records, Some(256));
+        assert!(USAGE.contains("--from-record"));
+    }
+
+    #[test]
+    fn real_demo_writer_to_application_page_to_cli_preserves_range_and_tail_failure() {
+        let path = output_path();
+        demo(None, Some(&path)).unwrap();
+        let full = open_rx_session_v2_archive(&path).unwrap();
+        assert!(full.records.len() > 3);
+        let mut output = Vec::new();
+        inspect_page(&path, 1, 2, &mut output).unwrap();
+        let text = String::from_utf8(output).unwrap();
+        assert!(text.contains("SyntheticCFixture"));
+        assert!(text.contains("Finalized; selected=2 from record=1"));
+        assert!(text.contains(&format!("verified records={}", full.records.len())));
+        assert!(text.contains("next=Some(3)"));
+        for i in [1, 2] {
+            assert!(text.contains(&format!("Record #{i}: {:?}", full.records[i])));
+        }
+        assert!(!text.contains("Record #0:"));
+        assert!(!text.contains("Record #3:"));
+        // Damage beyond this same page must change the CLI outcome, even
+        // though all selected records remain intact and available to inspect.
+        OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(&[1])
+            .unwrap();
+        let mut output = Vec::new();
+        assert!(inspect_page(&path, 1, 2, &mut output).is_err());
+        let text = String::from_utf8(output).unwrap();
+        assert!(text.contains("Damaged; selected=2"));
+        assert!(text.contains("Capture receipt: None"));
+        assert!(text.contains("Record #1:"));
     }
     #[test]
     fn actual_c_fixture_demo_runs_the_real_owner() {
