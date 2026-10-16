@@ -220,6 +220,79 @@ fn actual_c_owner_receipt_survives_offline_archive_with_bootstrap_and_faults() {
         std::fs::remove_dir(root).unwrap();
     }
 }
+
+#[test]
+fn actual_c_records_reopen_during_capture_then_finish_only_after_source_close() {
+    let root = std::env::temp_dir().join(format!("cansim-v2-live-record-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let path = root.join("stream.csrs");
+    let mut recording = RxSessionV2Recording::create(
+        &path,
+        RxSessionV2ArchiveSource {
+            origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+    )
+    .unwrap();
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let p = port(&registry, 7, true);
+    let closed = p.closed.clone();
+    let mut now = 0;
+    let mut owner = RxSessionV2Owner::open(
+        &registry,
+        [0x11; 16],
+        500000,
+        RxSessionV2Limits::default(),
+        || Ok(p),
+        move || {
+            now += 1000;
+            now
+        },
+    )
+    .unwrap();
+    let mut observed_capturing = false;
+    // Initial Discover is already settled when open returns; don't lose it.
+    for record in owner.records() {
+        recording.append(record).unwrap();
+    }
+    for _ in 0..512 {
+        owner.poll();
+        for record in &owner.records()[recording.acknowledged_records()..] {
+            recording.append(record).unwrap();
+        }
+        let history = open_rx_session_v2_archive(&path).unwrap();
+        assert_eq!(history.records, owner.records());
+        assert_eq!(history.recovery, RxSessionV2ArchiveRecovery::Incomplete);
+        assert!(history.summary.is_none());
+        if owner.frames() > 0 && owner.state() == RxSessionV2State::Capturing {
+            observed_capturing = true;
+            assert!(!closed.get());
+            owner.request_stop();
+            for record in &owner.records()[recording.acknowledged_records()..] {
+                recording.append(record).unwrap();
+            }
+        }
+        if matches!(
+            owner.state(),
+            RxSessionV2State::Stopped | RxSessionV2State::Failed
+        ) {
+            break;
+        }
+    }
+    assert!(observed_capturing);
+    let receipt = owner.close();
+    assert!(closed.get());
+    assert!(receipt.stop_confirmed);
+    recording.finish(&receipt).unwrap();
+    let history = open_rx_session_v2_archive(&path).unwrap();
+    assert_eq!(history.records, receipt.records);
+    assert_eq!(history.summary, Some(receipt.summary()));
+    assert_eq!(history.recovery, RxSessionV2ArchiveRecovery::Finalized);
+    drop(recording);
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_dir(root).unwrap();
+}
 #[test]
 fn ready_started_before_dispatch_cannot_seed_scope_after_fragment_completion() {
     // The report-completing read includes only the prefix of an early Ready.

@@ -1,4 +1,4 @@
-//! Private finite post-close archive; never opens a source or restores authority.
+//! Private finite RX archive/stream codec; never opens a source or restores authority.
 //! See docs/plans/session-v2-rx-recording.md. V1 storage stays independent.
 use cansim_physical::gateway_capture_admission_v2::{
     CaptureAdmissionFaultV2 as Fault, CaptureAdmissionKindV2 as Kind, CaptureAdmissionRecordV2,
@@ -18,6 +18,10 @@ use std::{
 };
 
 const MAGIC: &[u8; 8] = b"CSRXV201";
+const STREAM_MAGIC: &[u8; 8] = b"CSRXVS01";
+#[path = "session_v2_stream.rs"]
+mod stream;
+pub use stream::RxSessionV2StreamWriter;
 const HEADER: usize = 20;
 const MAX_RECORDS: usize = 8192;
 const MAX_ENTRY: usize = 4096;
@@ -459,6 +463,19 @@ fn append(
     }
     Ok(())
 }
+fn header(source: RxSessionV2ArchiveSource, magic: &[u8; 8]) -> (Vec<u8>, u32) {
+    let mut bytes = magic.to_vec();
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.push(match source.origin {
+        RxSessionV2ArchiveOrigin::SyntheticCFixture => 0,
+        RxSessionV2ArchiveOrigin::LiveEsp32Gateway => 1,
+    });
+    bytes.extend_from_slice(&source.adapter.to_le_bytes());
+    bytes.push(source.channel);
+    let chain = crc(0, &bytes);
+    bytes.extend_from_slice(&chain.to_le_bytes());
+    (bytes, chain)
+}
 /// Saves a closed finite owner receipt to a new private file. Success means
 /// read-back and file sync succeeded, not live or universal crash durability.
 pub fn save_rx_v2_archive(
@@ -469,16 +486,7 @@ pub fn save_rx_v2_archive(
     if receipt.records.len() > MAX_RECORDS {
         return Err(invalid());
     }
-    let mut bytes = MAGIC.to_vec();
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.push(match source.origin {
-        RxSessionV2ArchiveOrigin::SyntheticCFixture => 0,
-        RxSessionV2ArchiveOrigin::LiveEsp32Gateway => 1,
-    });
-    bytes.extend_from_slice(&source.adapter.to_le_bytes());
-    bytes.push(source.channel);
-    let mut chain = crc(0, &bytes);
-    bytes.extend_from_slice(&chain.to_le_bytes());
+    let (mut bytes, mut chain) = header(source, MAGIC);
     for (i, r) in receipt.records.iter().enumerate() {
         append(&mut bytes, i as u32, false, &record_out(r)?, &mut chain)?;
     }
@@ -513,12 +521,25 @@ pub fn save_rx_v2_archive(
 /// Immutable, bounded prefix recovery. No serial owner, state reducer or live
 /// authority is constructed from recorded Ready/Stopped values.
 pub fn read_rx_v2_archive(path: impl AsRef<Path>) -> io::Result<RxSessionV2Archive> {
+    let path = path.as_ref();
     let file = File::open(path)?;
     let mut bytes = Vec::new();
     file.take((MAX_FILE + 1) as u64).read_to_end(&mut bytes)?;
-    if bytes.len() > MAX_FILE || bytes.len() < HEADER || &bytes[..8] != MAGIC {
+    if bytes.len() > MAX_FILE
+        || bytes.len() < HEADER
+        || (&bytes[..8] != MAGIC && &bytes[..8] != STREAM_MAGIC)
+    {
         return Err(invalid());
     }
+    let pending = if &bytes[..8] == STREAM_MAGIC {
+        match std::fs::symlink_metadata(stream::pending_path(path)) {
+            Ok(_) => true,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+            Err(e) => return Err(e),
+        }
+    } else {
+        false
+    };
     let mut c = Cursor::new(&bytes[8..HEADER]);
     if c.take(2)? != 1u16.to_le_bytes() {
         return Err(invalid());
@@ -576,6 +597,9 @@ pub fn read_rx_v2_archive(path: impl AsRef<Path>) -> io::Result<RxSessionV2Archi
             if end == bytes.len()
                 && let Ok(summary) = summary_in(&payload)
             {
+                if pending {
+                    return Ok(h);
+                }
                 h.summary = Some(summary);
                 h.recovery = RxSessionV2ArchiveRecovery::Finalized;
                 return Ok(h);

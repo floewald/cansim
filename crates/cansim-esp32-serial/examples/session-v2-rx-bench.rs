@@ -11,7 +11,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-const USAGE: &str = "session-v2-rx-bench --demo [--archive NEW_FILE]\n  or: --inspect ARCHIVE_FILE (offline)\n  or: --port ENDPOINT --isolated-bench --servo-disconnected --diagnostics NEW_FILE [--seconds 1..30]\nExplicit session-v2 only, Classic CAN 500000 bit/s; no Arm or CAN command.\nRequires matching v2 RX gateway firmware. Existing v1 images will not work.\nDiagnostics are a bounded original-I/O prefix, NOT a canonical recording.\nArchive is a finite post-close RX receipt; hardware archive integration is not enabled here.";
+const USAGE: &str = "session-v2-rx-bench --demo [--archive NEW_FILE | --record NEW_FILE]\n  or: --inspect FILE (offline archive/stream)\n  or: --port ENDPOINT --isolated-bench --servo-disconnected --diagnostics NEW_FILE [--seconds 1..30]\nExplicit session-v2 only, Classic CAN 500000 bit/s; no Arm or CAN command.\nRequires matching v2 RX gateway firmware. Existing v1 images will not work.\nDiagnostics are a bounded original-I/O prefix, NOT a canonical recording.\n--archive exports after close; --record appends during the synthetic demo. Both are finite; hardware recording integration is not enabled here.";
 #[derive(Debug, PartialEq, Eq)]
 struct Options {
     demo: bool,
@@ -19,6 +19,7 @@ struct Options {
     diagnostics: Option<String>,
     seconds: u64,
     archive: Option<String>,
+    record: Option<String>,
     inspect: Option<String>,
 }
 fn options(args: &[String]) -> Result<Options, String> {
@@ -30,6 +31,7 @@ fn options(args: &[String]) -> Result<Options, String> {
         diagnostics: None,
         seconds: 5,
         archive: None,
+        record: None,
         inspect: None,
     };
     while let Some(arg) = args.next() {
@@ -40,6 +42,9 @@ fn options(args: &[String]) -> Result<Options, String> {
             "--demo" => settings.demo = true,
             "--archive" => {
                 settings.archive = Some(args.next().ok_or("missing archive path")?.clone())
+            }
+            "--record" => {
+                settings.record = Some(args.next().ok_or("missing recording path")?.clone())
             }
             "--inspect" => {
                 settings.inspect = Some(args.next().ok_or("missing inspection path")?.clone())
@@ -65,12 +70,17 @@ fn options(args: &[String]) -> Result<Options, String> {
             return Err("--inspect requires only one bounded archive path".into());
         }
     } else if settings.demo {
-        if seen.iter().any(|s| !matches!(*s, "--demo" | "--archive"))
+        if seen
+            .iter()
+            .any(|s| !matches!(*s, "--demo" | "--archive" | "--record"))
             || settings.archive.as_deref().is_some_and(|s| !valid(s))
+            || settings.record.as_deref().is_some_and(|s| !valid(s))
+            || (settings.archive.is_some() && settings.record.is_some())
         {
             return Err("--demo cannot be combined with hardware options".into());
         }
     } else if settings.archive.is_some()
+        || settings.record.is_some()
         || !seen.contains("--isolated-bench")
         || !seen.contains("--servo-disconnected")
         || settings.port.as_deref().is_none_or(|p| !max_string(p, 256))
@@ -176,8 +186,23 @@ impl RxSessionV2Port for FixturePort {
         Ok(n)
     }
 }
-fn demo(archive: Option<&str>) -> Result<(), String> {
+fn demo(archive: Option<&str>, record: Option<&str>) -> Result<(), String> {
     println!("SYNTHETIC DEMO — actual C runtime request/reply fixture; no device opened");
+    // Storage preflight precedes owner creation. A refused append returns at
+    // once: dropping the owner releases its port, without an invented Stop.
+    let mut recording = record
+        .map(|path| {
+            RxSessionV2Recording::create(
+                path,
+                RxSessionV2ArchiveSource {
+                    origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+                    adapter: 1,
+                    channel: 0,
+                },
+            )
+        })
+        .transpose()
+        .map_err(|e| e.to_string())?;
     let f = fixture();
     let port = FixturePort {
         script: VecDeque::from([
@@ -204,11 +229,14 @@ fn demo(archive: Option<&str>) -> Result<(), String> {
         },
     )?;
     let mut shown = 0;
+    record_new(&mut recording, owner.records())?;
     for _ in 0..100 {
         owner.poll();
+        record_new(&mut recording, owner.records())?;
         show(owner.records(), &mut shown);
         if owner.state() == RxSessionV2State::Capturing && owner.frames() > 0 {
             owner.request_stop();
+            record_new(&mut recording, owner.records())?;
         }
         if matches!(
             owner.state(),
@@ -218,6 +246,13 @@ fn demo(archive: Option<&str>) -> Result<(), String> {
         }
     }
     let receipt = owner.close();
+    if let Some(recording) = &mut recording {
+        recording.finish(&receipt).map_err(|e| e.to_string())?;
+        println!(
+            "Finite synthetic stream recorded: {} entries (no hardware/throughput claim)",
+            recording.acknowledged_records()
+        );
+    }
     if let Some(path) = archive {
         save_rx_session_v2_archive(
             path,
@@ -232,6 +267,17 @@ fn demo(archive: Option<&str>) -> Result<(), String> {
         println!("Finite synthetic RX archive saved: {path} (not live/crash-durable capture)");
     }
     valid_receipt(&receipt)
+}
+fn record_new(
+    recording: &mut Option<RxSessionV2Recording>,
+    records: &[RxSessionV2Record],
+) -> Result<(), String> {
+    if let Some(recording) = recording {
+        for record in &records[recording.acknowledged_records()..] {
+            recording.append(record).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 fn inspect(path: &str) -> Result<(), String> {
     let history = open_rx_session_v2_archive(path).map_err(|e| e.to_string())?;
@@ -345,7 +391,7 @@ fn main() {
         if let Some(path) = settings.inspect {
             inspect(&path)
         } else if settings.demo {
-            demo(settings.archive.as_deref())
+            demo(settings.archive.as_deref(), settings.record.as_deref())
         } else {
             hardware(settings)
         }
@@ -368,6 +414,9 @@ mod tests {
             vec!["--enable-control"],
             vec!["--inspect", "x", "--demo"],
             vec!["--archive", "x"],
+            vec!["--record", "x"],
+            vec!["--demo", "--record", "x", "--archive", "y"],
+            vec!["--inspect", "x", "--record", "y"],
         ] {
             assert!(options(&args.into_iter().map(String::from).collect::<Vec<_>>()).is_err());
         }
@@ -375,6 +424,6 @@ mod tests {
     }
     #[test]
     fn actual_c_fixture_demo_runs_the_real_owner() {
-        demo(None).unwrap();
+        demo(None, None).unwrap();
     }
 }
