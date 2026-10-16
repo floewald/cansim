@@ -37,7 +37,7 @@ integration; no fresh HIL authorization is implied.
 ## Checkpoint
 
 - [x] Focused contracts and implementation.
-- [ ] Review and final gate.
+- [x] Review and final gate.
 - [ ] Integration, main sync and exact next action.
 
 Focused evidence: 18 guarded-background contracts and eight recorder-worker
@@ -56,4 +56,13 @@ guard closes raw resources and releases its lease before storage destruction.
 The returned worker result retains the outer lease until explicit source join.
 Final review PASS, no remaining actionable finding. A test race was corrected
 by waiting for actual lease reclaim, rather than assuming Port Drop acknowledged
-the later reservation release. Final workspace gate is pending.
+the later reservation release.
+
+Implementation checkpoint `026ab62`: `cargo xtask check` PASS (610 Rust tests,
+format/lint and 209 Markdown files), log
+`/tmp/cansim-guarded-trace-final.log`. The final test-barrier-only correction has
+38 focused owner/background/recorder contracts, the injected-spawn unit check,
+application all-target Clippy and format checks; production code is unchanged
+by that correction. Later receipts are docs-only. No frontend/firmware suite
+was rerun because those sources are unchanged. Native, Windows/Linux runtime,
+sustained load, flash and physical CAN/servo behavior remain unverified here.
