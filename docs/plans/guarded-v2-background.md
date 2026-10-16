@@ -66,5 +66,14 @@ then separately authorized HIL. Authoring/UI design discussion stays later.
   selection, view-lock/I/O, reservation lifetime and closure uncertainty risks.
   Read-panic tests exercise unwind; taken-action sender disconnection is
   supported by stack/ownership inspection, not a dedicated injected stage panic.
-- [ ] Final workspace gate (log `/tmp/cansim-guarded-v2-background-final.log`).
+- [x] Final `cargo xtask check` PASS at implementation `b41a67d`: 600 Rust
+  tests, format/lint and 208 Markdown files. Log
+  `/tmp/cansim-guarded-v2-background-final.log`. Subsequent receipts docs-only.
 - [ ] Integration/sync and next-action receipt.
+
+Next: explicit setup/adapter binding and optional full-trace composition, then
+native controls/monitor/chart and a freshly authorized HIL cycle. The old
+native H2 screen still uses v1; no current UI/physical demo readiness follows
+from this background component. Do not recreate the owner/audit/profile layers.
+CAPL-style authoring, reusable panel schema and rest-bus rules stay the later
+design discussion, not an implicit new scripting runtime in this batch.
