@@ -29,8 +29,8 @@ matches exact prepared/settled writes to scoped result evidence, with sticky
 uncertainty and no send method. It composes actual C results with the existing
 owner/archive consumers. Next specify persisted required-audit intent and the
 acknowledgement/revalidation barrier, then bind dispatch; no live permission
-or complete guarded demo is implied. H2 UI labels are Enable/Disable control,
-while wire Arm/Disarm names and one-use guards remain unchanged.
+or complete guarded demo is implied. User-selected H2 UI vocabulary is
+Arm/Disarm, with permission help and unchanged one-use guards.
 The [required-audit storage proposal](plans/required-command-audit-contract.md)
 selects the user-approved compact companion (option A), independently of the
 optional full trace. The storage-choice gate is resolved; versioned records,

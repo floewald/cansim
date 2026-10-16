@@ -29,7 +29,9 @@ the applicable audit/bench policy. Refuse missing/contradictory settings or
 unsupported capabilities; do not hide permission behind a generic Connect.
 An operator should not need to confirm each frame of an approved cyclic run.
 Interactive actuator/debug/AI policies may require an additional explicit
-**Enable control / Disable control** step, without imposing it on all workflows.
+**Arm / Disarm** step, without imposing it on all workflows. These are the
+user-selected UI labels, with plain-language help explaining permission and
+the fact that Disarm does not stop an actuator.
 
 ## Application intent is not the wire capture Start
 

@@ -16,15 +16,17 @@ closed. Final gate PASS: 554 Rust tests, format/lint/198 Markdown files,
 `/tmp/cansim-command-correlation-final.log`. Main synchronized; no sending API
 or mandatory-audit persistence claim.
 
-Current branch `codex/required-command-audit-contract` records the user's
-2026-10-16 approval of [option A](required-command-audit-contract.md): compact
-mandatory audit companion, independent of optional full trace. Review PASS
-(no blocking findings); docs/diff checks precede PR #56 integration and main
-sync. No runtime/schema implemented by this decision. The user also selected
-Arm/Disarm wording; next restore those UI labels and retain the explanations,
-then implement versioned audit records/writer, asynchronous exact ACK and
-revalidation barrier before guarded dispatch/native binding. UI design stays
-open. Continue the agreed software batch; no hardware access authorized.
+PR #56 integrated the user's approved [option A](required-command-audit-contract.md)
+at `74ba47b`: compact mandatory audit companion, independent of optional full
+trace. Review/docs PASS; no runtime/schema implemented by that decision.
+Current branch `codex/restore-arm-disarm-labels` restores the user's selected
+[Arm/Disarm wording](restore-arm-disarm-labels.md), retaining plain-language
+permission/expiry help and unchanged callbacks/guards. Red-first/focused H2
+checks pass; reference clean install/build/aggregate frontend and 200-file
+Markdown/diff checks PASS. Integrate and sync main, then implement
+versioned audit records/writer, asynchronous exact ACK and revalidation barrier
+before guarded dispatch/native binding. UI design stays open. Continue the
+agreed software batch; no hardware access authorized.
 
 PR #49 generalized provider–consumer verification; PR #50 added bounded offline
 RX-v2 pages. Both are merged, main synchronized at `a98ab24`. Final software
