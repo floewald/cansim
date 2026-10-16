@@ -1,5 +1,9 @@
 # What we have, what is missing, and why
 
+For the technical learning path—bits, payloads, ESP pins, code and architecture—
+start with [From bits to Cansim](from-bits-to-cansim.md). This page is the
+separate project-status explanation.
+
 Status walkthrough: 2026-10-16. This explains the current bounded demo, not
 every future CANoe-style feature. Exact resumption evidence belongs in
 [current work](../plans/current-work.md); priorities belong in the
