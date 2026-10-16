@@ -90,9 +90,10 @@ cargo test -p cansim-application --test virtual_workbench_project_contract
 
 Reference environment: **Node 24.21.0 / npm 11.19.0**, verified with a clean
 lockfile install, build and all browserless regressions on macOS. Select the
-version in `apps/cansim-desktop/.node-version` using your preferred Node manager;
-its official distribution bundles the reference npm. `packageManager` records
-npm's exact reference, while `engines` warns outside Node 24 / npm 11 at the
+version in `apps/cansim-desktop/.node-version` using your preferred Node manager,
+and select the reference npm separately if needed; do not assume the npm bundled
+with an existing Node installation matches it. `packageManager` records npm's
+exact reference, while `engines` warns outside Node 24 / npm 11 at the
 specified minimums. No global install, automatic switch or mandatory hook is
 introduced. Check `node --version` and `npm --version` before validation.
 

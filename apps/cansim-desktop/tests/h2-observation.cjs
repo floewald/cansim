@@ -100,12 +100,13 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   let tree = render();
   effects.forEach(effect => effect());
   assert.equal(button(tree, "Serial open").props.disabled, true);
-  assert.equal(button(tree, "Arm").props.disabled, true);
+  assert.equal(button(tree, "Enable control").props.disabled, true);
   assert.match(renderToStaticMarkup(tree), /No CAN frames retained/);
   assert.match(renderToStaticMarkup(tree), /Unavailable — waiting for report/);
   nextReport = { ...waiting, facts: report.facts, diagnostic: { ...waiting.diagnostic, capability: report.diagnostic.capability } };
   poll(); await flush(); tree = render();
-  assert.equal(button(tree, "Arm").props.disabled, false);
+  assert.equal(button(tree, "Enable control").props.disabled, false);
+  assert.match(renderToStaticMarkup(tree), /does not stop the motor/);
   assert.match(renderToStaticMarkup(tree), /No CAN frames retained/, "capability is not a CAN frame");
 
   const rawFrame = { identifier: "0x333", identifierFormat: "Standard", form: "ClassicData", payload: [42], hasPayload: true };
@@ -170,7 +171,7 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   tree = render();
   assert.equal(button(tree, "Apply target").props.disabled, true, "fault blocks applying retained authority");
   assert.equal(target(tree).props.disabled, true, "fault blocks editing target");
-  assert.equal(button(tree, "Disarm").props.disabled, false, "fault preserves Disarm");
+  assert.equal(button(tree, "Disable control").props.disabled, false, "fault preserves disabling control");
   const historical = renderToStaticMarkup(tree);
   assert.match(historical, /Historical only/);
   assert.match(historical, /fresh session/);
@@ -187,7 +188,7 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   assert.equal(target(tree).props.disabled, true);
   assert.match(renderToStaticMarkup(tree), /Historical only/);
 
-  button(tree, "Disarm").props.onClick();
+  button(tree, "Disable control").props.onClick();
   await flush();
   assert.equal(calls.at(-1), "disarm_live_h2_gateway", "Disarm remains dispatchable");
   tree = render();
@@ -195,7 +196,7 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
 
   values[4] = { ...report, controlState: { kind: "disarmed" } };
   tree = render();
-  assert.equal(button(tree, "Arm").props.disabled, true, "fault blocks Arm");
+  assert.equal(button(tree, "Enable control").props.disabled, true, "fault blocks enabling control");
   assert.equal(button(tree, "Disconnect").props.disabled, false);
   button(tree, "Disconnect").props.onClick();
   await flush();
@@ -215,5 +216,25 @@ const flush = async () => { for (let n = 0; n < 6; n++) await Promise.resolve();
   assert.equal(button(tree, "Apply target").props.disabled, false);
   assert.equal(target(tree).props.disabled, false);
   assert.match(renderToStaticMarkup(tree), /Latest retained observation in an uninterrupted segment/);
+  // The rename is presentation-only: the existing protocol/backend command
+  // remains Arm, and simply rendering the label must not invoke it.
+  values[4] = { ...report, controlState: { kind: "disarmed" } };
+  tree = render();
+  const beforeEnable = calls.length;
+  assert.equal(button(tree, "Enable control").props.disabled, false);
+  assert.equal(calls.length, beforeEnable);
+  button(tree, "Enable control").props.onClick();
+  await flush();
+  assert.equal(calls.at(-1), "arm_live_h2_gateway");
+  for (const [controlState, expected] of [
+    [{ kind: "disarmed" }, /Control disabled/],
+    [{ kind: "armPending", requestId: "1" }, /Enabling control/],
+    [{ kind: "armed", expiresAtUs: "99" }, /Control enabled until 99/],
+    [{ kind: "disarmPending", requestId: "2" }, /Disabling control/],
+    [{ kind: "commandSettled" }, /disable control required/],
+  ]) {
+    values[4] = { ...report, controlState };
+    assert.match(renderToStaticMarkup(render()), expected);
+  }
   console.log("H2 observation regression passed: receive evidence, poll-updated chart, fault guards, empty-poll latch, Disarm, historical evidence, deliberate fresh-session recovery.");
 })().catch(error => { console.error(error); process.exitCode = 1; });
