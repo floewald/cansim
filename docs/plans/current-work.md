@@ -11,7 +11,8 @@ boundaries. PR #60 integrated at `dd84edb`; documented offline commands (14
 tests), 204-file Markdown/link validation and diff check pass. PR #59 integrated
 at `422d2a5`. Do not recreate either component or learning document.
 
-Active branch `codex/guarded-v2-owner` from synchronized `dd84edb` implements
+[PR #61](https://github.com/floewald/cansim/pull/61), branch
+`codex/guarded-v2-owner` from synchronized `dd84edb`, implements
 the [fixed guarded owner](guarded-v2-owner.md): exact audit ACK, intake-first
 post-ACK revalidation and private sole dispatch; one Arm/target/Disarm cycle.
 Twelve focused contracts pass, including real C → source → real storage
@@ -21,7 +22,9 @@ Plan/diff review PASS after a red-first Discovery/Ready mismatch repair.
 Full gate PASS at implementation `7f3a387`: 591 Rust tests, format/lint and
 205 Markdown files, `/tmp/cansim-guarded-v2-owner-final.log`. Subsequent docs
 and test-only ACK-wait strengthening have focused twelve-test/clippy PASS;
-production is unchanged. GitHub integration pending. No
+production is unchanged. Verified head `0d450ea`; later receipts docs-only.
+Inspect GitHub/Git; if merged, sync main and move to binding, not another owner
+or repeat of the completed gate. No
 serial, analyser, firmware/native change or hardware action. Next after this
 component is explicit matching guarded deployment/adapter binding, followed
 by background/native composition and separately authorized HIL.

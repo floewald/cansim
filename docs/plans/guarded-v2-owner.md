@@ -92,7 +92,10 @@ frontend or firmware suites, no serial/analyser access.
   `/tmp/cansim-guarded-v2-owner-final.log`. Later changes only clarify docs and
   strengthen test-only ACK waits; all twelve affected contracts and focused
   clippy pass again. No production change after that full gate.
-- [ ] GitHub integration and synchronization from the exact verified head.
+- Integration: [PR #61](https://github.com/floewald/cansim/pull/61), verified
+  head `0d450ea` (implementation `7f3a387` plus focused-tested test strengthening
+  and docs). Later receipts are docs-only. Inspect actual Git/merge status;
+  if integrated, sync main and move to binding rather than rebuilding this owner.
 
 No hardware/native/firmware or representative-load result. The existing
 source-fault stop policy remains unchanged; only audit failure is kept
