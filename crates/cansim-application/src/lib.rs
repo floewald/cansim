@@ -39,7 +39,12 @@ pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDis
 mod background_recording;
 mod connection_ownership;
 mod session_v2_background;
+mod session_v2_recorder_worker;
 mod session_v2_recording;
+pub use session_v2_recorder_worker::{
+    RxSessionV2RecorderHandle, RxSessionV2RecorderSnapshot, RxSessionV2RecorderWorker,
+    RxSessionV2RecordingSink,
+};
 mod session_v2_rx;
 pub use session_v2_background::{
     BackgroundRxSessionV2Owner, BackgroundRxSessionV2Settings, RxSessionV2LiveCursor,

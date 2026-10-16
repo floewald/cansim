@@ -490,10 +490,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "cansim-cli-source-failure-{}-{nonce}",
-            std::process::id()
-        ));
+        let path = source_test_path(nonce);
         let capture = PhysicalStreamCapture::create(
             &path,
             PhysicalRecordingContext {
@@ -506,6 +503,21 @@ mod tests {
         )
         .unwrap();
         (path, capture)
+    }
+
+    fn source_test_path(nonce: u128) -> std::path::PathBuf {
+        static ATTEMPT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let attempt = ATTEMPT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        std::env::temp_dir().join(format!(
+            "cansim-cli-source-failure-{}-{nonce}-{attempt}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn same_clock_tick_cannot_reuse_source_test_directory() {
+        // Full recording gate exposed parallel tests sharing one clock tick.
+        assert_ne!(source_test_path(42), source_test_path(42));
     }
 
     #[test]

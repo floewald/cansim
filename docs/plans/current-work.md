@@ -5,6 +5,14 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Verified recording batch checkpoint: bounded [storage worker](session-v2-recorder-worker.md),
+branch `codex/session-v2-recorder-worker` from synchronized PR #44 `3e05f2b`.
+Then attach to the existing single background RX owner in a separate PR. UI,
+hardware, guarded TX and long-running storage are separate gates. Eight worker
+tests and seven CLI unit tests pass; allocation finding closed. Full workspace
+gate passes (format/lint/Rust/docs), including a deterministic CLI temp-path
+collision repair. Integrate this exact head, sync main, then start attachment.
+
 Verified workflow slice: [continuous delivery skill](continuous-delivery-workflow.md),
 branch `codex/continuous-delivery-skill` from synchronized `8a47c61` (PR #43).
 Adds an agreed-batch continuation route across sequential verified PRs, without

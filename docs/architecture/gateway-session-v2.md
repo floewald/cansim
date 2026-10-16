@@ -29,6 +29,10 @@ software intake and passive views. Hardware/native recording, recorder attachmen
 and guarded ownership/audit migrations remain pending. The target below
 describes the full design.
 
+A separate [finite storage worker](../plans/session-v2-recorder-worker.md)
+provides bounded nonblocking handoff and receipt-bound finish for the existing
+stream sink. It does not yet connect itself to the RX owner or lift finite bounds.
+
 ## Versions, identities and bounded state
 
 - Select `LegacyV1` or `SessionV2` explicitly before opening an endpoint. V2

@@ -61,6 +61,10 @@ It does not fix the deployed v1 runtime or authorize physical access.
     software owner → per-entry read-back/sync → reopen before capture Stop;
     pending/uncertain recovery and explicit receipt-bound finish. No hardware/
     background integration, complete guarded audit or indefinite capture.
+  - [x] [V2.4c bounded storage worker](session-v2-recorder-worker.md): nonblocking
+    finite FIFO, separate persistence acknowledgement, explicit drain/receipt
+    finish and failure/close recovery. Background RX attachment is next; no
+    native/hardware/guarded/indefinite recording claim.
 - [ ] V2.5: Bind gateway firmware mode/build manifest and CLI selection. Add
   explicit receive/transition diagnostics; no speculative UI rewrite. Do not
   expose a partially implemented v2 path as ready for control.
