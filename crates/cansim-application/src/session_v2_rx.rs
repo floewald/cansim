@@ -15,7 +15,12 @@ pub use cansim_physical::session_v2_recording::{
 use cansim_physical::{GatewayRequestId, HostReceiptTimeUs};
 use std::sync::Arc;
 
-/// This port offers only complete capture-control envelopes, never CAN TX.
+#[path = "session_v2_guarded.rs"]
+mod guarded;
+pub use guarded::{GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot};
+
+/// Complete gateway envelopes; RX-only owners expose only capture control.
+/// The explicitly attached guarded owner alone adds the fixed motor controls.
 /// Zero read means bounded idle, not EOF; adapters must distinguish real close.
 /// Any write/flush error means uncertain dispatch, never permission to retry.
 pub trait RxSessionV2Port {
@@ -61,6 +66,8 @@ pub struct RxSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     report: Option<DiscoveryReportV2>,
     decoder: GatewayPacketV2StreamDecoder,
     pre_start_tail: bool,
+    at_packet_boundary: bool,
+    last_read_idle: bool,
     admission: Option<CaptureAdmissionV2>,
     waiting: Option<GatewayPacketV2>,
     first_dispatch: Option<u64>,
@@ -182,6 +189,8 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
             report: None,
             decoder: GatewayPacketV2StreamDecoder::new(),
             pre_start_tail: false,
+            at_packet_boundary: true,
+            last_read_idle: false,
             admission: None,
             waiting: None,
             first_dispatch: None,
@@ -411,6 +420,10 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
                 return;
             }
         };
+        self.last_read_idle = n == 0;
+        if n > 0 {
+            self.at_packet_boundary = bytes[n - 1] == 0;
+        }
         if n > 0
             && !self.retain(
                 RxSessionV2Record::Read {

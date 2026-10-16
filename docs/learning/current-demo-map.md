@@ -51,8 +51,8 @@ complete tool → command → ECU → saved recording demonstration.
 | Virtual motor and charts | Deterministic motor fixture, decoded signals, chart/navigation and latest-message components. | Bind the current physical session to the intended native workspace; UI design remains open. |
 | Physical receive | Explicit v2 capture lifecycle, one background reader, finite storage worker, CLI recording/reopen and bounded offline pages. | Fresh native walkthrough and broader recovery/load evidence. |
 | Physical evidence | A five-second RX-v2 HIL run saved/reopened 61 real frames in 465 records with clean Stop. | This receive-only run did not exercise v2 control. |
-| Command protocol | Versioned guarded payloads, portable C runtime and host correlation tests with actual C-produced bytes. | Sole host owner must dispatch after current-policy checks; then bind matching firmware/native controls. |
-| Required command audit | Finite companion writer/reader and bounded asynchronous worker with exact persistence receipts. | Attach audit to that owner, recheck policy after waiting, reserve space for in-flight outcomes. |
+| Command protocol | Versioned guarded payloads, portable C runtime, host correlator and fixed one-cycle owner tested with actual C-produced bytes. | Matching guarded firmware/adapter and background/native binding; fresh physical acceptance. |
+| Required command audit | Finite companion writer/reader, asynchronous worker and software owner with exact persistence receipts and post-wait policy checks. | Live/native attachment and hardware evidence; not indefinite storage. |
 | Servo example | Default-disabled PWM/mapping software. | Verified supply/pinout/GPIO configuration and separately authorized movement test. Not needed for the first combined demo. |
 
 **Important:** the gateway's last verified deployed profile is receive-only v2.
@@ -73,16 +73,18 @@ fault stays visible; a late successful write cannot silently make control
 healthy again. These checks are tested with real local files and synthetic
 C-produced protocol evidence, not fresh hardware traffic.
 
-The next owner must keep receiving while an intent is being saved, then check
+The new fixed owner keeps receiving while an intent is being saved, then checks
 the current connection, fault state, expiry and permission **again** before
-sending. Conditions can change during a slow disk operation. A saved intent
+sending. This is tested with scripted transport and real files, not fresh
+hardware control. Conditions can change during a slow disk operation. A saved intent
 alone is not permission. Arm grants narrowly scoped permission; Disarm removes
 it. Neither is a physical motor-stop guarantee.
 
 ## Remaining route, without adding more to the demo
 
-1. Join audit, pending intent and current-policy revalidation to the single
-   command/source owner. Test fault/cancel/expiry while storage is delayed.
+1. The fixed one-cycle owner now joins audit, pending intent and revalidation
+   in software, including fault/cancel/expiry during delayed storage. Bind it
+   to an explicitly matched guarded deployment/adapter next.
 2. Bind matching guarded firmware and native controls; reuse existing monitor,
    chart and recording components rather than build a second reader/engine.
 3. Perform a freshly authorized bounded HIL run: Arm → target → controller

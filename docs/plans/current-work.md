@@ -7,12 +7,27 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 Learning-only follow-up: [From bits to Cansim](../learning/from-bits-to-cansim.md)
 connects UART/CAN basics, actual firmware/code and architecture replacement
-boundaries. Branch `codex/protocol-code-learning-guide` from `422d2a5`;
-source cross-check, both documented offline commands (14 tests), 204-file
-Markdown/link validation and diff check pass. No full suite or hardware run.
-It changes no runtime or delivery priority. PR #59 is integrated at
-`422d2a5`; return to the owner revalidation work below after this documentation
-slice, not another audit worker implementation.
+boundaries. PR #60 integrated at `dd84edb`; documented offline commands (14
+tests), 204-file Markdown/link validation and diff check pass. PR #59 integrated
+at `422d2a5`. Do not recreate either component or learning document.
+
+[PR #61](https://github.com/floewald/cansim/pull/61), branch
+`codex/guarded-v2-owner` from synchronized `dd84edb`, implements
+the [fixed guarded owner](guarded-v2-owner.md): exact audit ACK, intake-first
+post-ACK revalidation and private sole dispatch; one Arm/target/Disarm cycle.
+Twelve focused contracts pass, including real C → source → real storage
+and reopen, late/canceled/expired ACKs, independent audit failure, retained
+controller outcome, explicit Disarm audit gap and bounded compact evidence.
+Plan/diff review PASS after a red-first Discovery/Ready mismatch repair.
+Full gate PASS at implementation `7f3a387`: 591 Rust tests, format/lint and
+205 Markdown files, `/tmp/cansim-guarded-v2-owner-final.log`. Subsequent docs
+and test-only ACK-wait strengthening have focused twelve-test/clippy PASS;
+production is unchanged. Verified head `0d450ea`; later receipts docs-only.
+Inspect GitHub/Git; if merged, sync main and move to binding, not another owner
+or repeat of the completed gate. No
+serial, analyser, firmware/native change or hardware action. Next after this
+component is explicit matching guarded deployment/adapter binding, followed
+by background/native composition and separately authorized HIL.
 
 PR #53 integrated guarded-result observation at `6a8f7da`; do not recreate it.
 PR #54 integrated presentation-only H2 [control labels](control-permission-labels.md)
@@ -52,11 +67,11 @@ audit-before-dispatch permission. The user defers servo movement; see the new
 [plain-language demo map](../learning/current-demo-map.md) before reassessing
 the remaining work. UI design stays open; no hardware action authorized.
 
-Next after integration: compose persisted intent and post-ACK current-policy
-revalidation inside the sole guarded owner, reserve in-flight result capacity,
-and preserve protocol-valid explicit Disarm on audit fault. Then matching
-firmware/native binding and separately authorized HIL. No generic transmitter,
-servo movement or indefinite recording is implied by this component.
+The active owner above supersedes this worker-only return point: it now
+composes persisted intent, post-ACK revalidation and reserved result capacity,
+preserving valid explicit Disarm on audit fault. Next is matching deployment/
+adapter and background/native binding, then separately authorized HIL. No
+generic transmitter, servo movement or indefinite recording is implied.
 
 ## Prior integration receipts — historical, not active branches
 

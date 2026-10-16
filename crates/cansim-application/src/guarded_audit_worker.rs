@@ -106,6 +106,7 @@ struct Work {
     record: Arc<GuardedAuditEntryV1>,
 }
 pub struct GuardedAuditWorkerV1 {
+    capacity: usize,
     sender: Option<SyncSender<Work>>,
     handle: GuardedAuditWorkerHandleV1,
     join: Option<JoinHandle<()>>,
@@ -151,6 +152,7 @@ impl GuardedAuditWorkerV1 {
             })
             .map_err(|e| e.to_string())?;
         Ok(Self {
+            capacity,
             sender: Some(sender),
             handle: GuardedAuditWorkerHandleV1(shared),
             join: Some(join),
@@ -158,6 +160,10 @@ impl GuardedAuditWorkerV1 {
     }
     pub fn handle(&self) -> GuardedAuditWorkerHandleV1 {
         self.handle.clone()
+    }
+    /// Admission capacity, used to reserve a complete finite control cycle.
+    pub const fn capacity(&self) -> usize {
+        self.capacity
     }
     /// Nonblocking queue admission. Validate before copying caller allocations;
     /// copy contents rather than retaining arbitrary Vec/String spare capacity.

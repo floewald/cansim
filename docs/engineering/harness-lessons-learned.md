@@ -551,3 +551,18 @@ real provider to produce a plausible but wrong receipt, rather than only a
 mock success boolean. File sync proves the selected local append boundary,
 not live permission or power-loss durability. This refines the existing
 provider–consumer verification rule, not a new mandatory review tier.
+
+## 2026-10: Revalidation time belongs after the persistence barrier
+
+The guarded-owner test moves the clock across expiry immediately after its
+pre-ACK sample. The initial implementation sent the command; a final fresh
+sample after receipt lookup prevents that write. A second red-first case keeps
+clean capture Stop distinct from source failure. Test the exact transition,
+not only an already-expired input or final closed state. These are software
+ordering regressions, not hardware timing or actuator-stop evidence.
+
+That review also found a pairwise-agreement trap: Ready and audit both agreed
+on configuration B while discovery still reported A. The new regression changes
+both downstream values together; attachment now compares all retained discovery
+and Ready scope/profile fields before control readiness. Matching two consumers
+of the same changed value is not independent agreement with its provider.
