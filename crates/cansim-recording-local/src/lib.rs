@@ -33,7 +33,9 @@ pub use physical_snapshot::{
     PhysicalRecordingRecovery, PhysicalSnapshotWriterError, PhysicalStreamRecordingReader,
     PhysicalStreamWriter, PhysicalStreamWriterError, save_physical_snapshot,
 };
-pub use session_v2_archive::{RxSessionV2StreamWriter, read_rx_v2_archive, save_rx_v2_archive};
+pub use session_v2_archive::{
+    RxSessionV2StreamWriter, read_rx_v2_archive, read_rx_v2_archive_page, save_rx_v2_archive,
+};
 
 const HEADER_NAME: &str = "header.v1";
 const CHUNKS_DIRECTORY: &str = "chunks";

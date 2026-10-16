@@ -22,6 +22,9 @@ const STREAM_MAGIC: &[u8; 8] = b"CSRXVS01";
 #[path = "session_v2_stream.rs"]
 mod stream;
 pub use stream::RxSessionV2StreamWriter;
+#[path = "session_v2_pages.rs"]
+mod pages;
+pub use pages::read_rx_v2_archive_page;
 const HEADER: usize = 20;
 const MAX_RECORDS: usize = 8192;
 const MAX_ENTRY: usize = 4096;
@@ -521,103 +524,11 @@ pub fn save_rx_v2_archive(
 /// Immutable, bounded prefix recovery. No serial owner, state reducer or live
 /// authority is constructed from recorded Ready/Stopped values.
 pub fn read_rx_v2_archive(path: impl AsRef<Path>) -> io::Result<RxSessionV2Archive> {
-    let path = path.as_ref();
-    let file = File::open(path)?;
-    let mut bytes = Vec::new();
-    file.take((MAX_FILE + 1) as u64).read_to_end(&mut bytes)?;
-    if bytes.len() > MAX_FILE
-        || bytes.len() < HEADER
-        || (&bytes[..8] != MAGIC && &bytes[..8] != STREAM_MAGIC)
-    {
-        return Err(invalid());
-    }
-    let pending = if &bytes[..8] == STREAM_MAGIC {
-        match std::fs::symlink_metadata(stream::pending_path(path)) {
-            Ok(_) => true,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => false,
-            Err(e) => return Err(e),
-        }
-    } else {
-        false
-    };
-    let mut c = Cursor::new(&bytes[8..HEADER]);
-    if c.take(2)? != 1u16.to_le_bytes() {
-        return Err(invalid());
-    }
-    let origin = match c.byte()? {
-        0 => RxSessionV2ArchiveOrigin::SyntheticCFixture,
-        1 => RxSessionV2ArchiveOrigin::LiveEsp32Gateway,
-        _ => return Err(invalid()),
-    };
-    let source = RxSessionV2ArchiveSource {
-        origin,
-        adapter: c.u32()?,
-        channel: c.byte()?,
-    };
-    let mut chain = c.u32()?;
-    if chain != crc(0, &bytes[..HEADER - 4]) {
-        return Err(invalid());
-    }
-    let mut h = RxSessionV2Archive {
-        source,
-        records: Vec::new(),
-        summary: None,
-        recovery: RxSessionV2ArchiveRecovery::Incomplete,
-    };
-    let mut at = HEADER;
-    while at < bytes.len() {
-        let attempt = (|| -> io::Result<(usize, u32, bool, Vec<u8>)> {
-            let mut c = Cursor::new(&bytes[at..]);
-            let n = c.u32()? as usize;
-            if !(5..=MAX_ENTRY).contains(&n) {
-                return Err(invalid());
-            }
-            let body = c.take(n)?;
-            let checksum = c.u32()?;
-            if checksum != crc(chain, &bytes[at..at + 4 + n]) {
-                return Err(invalid());
-            }
-            let mut body = Cursor::new(body);
-            if body.u32()? as usize != h.records.len() {
-                return Err(invalid());
-            }
-            let terminal = body.bool()?;
-            Ok((
-                at + 4 + n + 4,
-                checksum,
-                terminal,
-                body.bytes[body.at..].to_vec(),
-            ))
-        })();
-        let Ok((end, checksum, terminal, payload)) = attempt else {
-            h.recovery = RxSessionV2ArchiveRecovery::Damaged;
-            break;
-        };
-        if terminal {
-            if end == bytes.len()
-                && let Ok(summary) = summary_in(&payload)
-            {
-                if pending {
-                    return Ok(h);
-                }
-                h.summary = Some(summary);
-                h.recovery = RxSessionV2ArchiveRecovery::Finalized;
-                return Ok(h);
-            }
-            h.recovery = RxSessionV2ArchiveRecovery::Damaged;
-            break;
-        }
-        if h.records.len() == MAX_RECORDS {
-            h.recovery = RxSessionV2ArchiveRecovery::Damaged;
-            break;
-        }
-        let Ok(record) = record_in(&payload) else {
-            h.recovery = RxSessionV2ArchiveRecovery::Damaged;
-            break;
-        };
-        h.records.push(record);
-        chain = checksum;
-        at = end;
-    }
-    Ok(h)
+    let page = pages::scan(path.as_ref(), 0, MAX_RECORDS)?;
+    Ok(RxSessionV2Archive {
+        source: page.source,
+        records: page.records,
+        summary: page.summary,
+        recovery: page.recovery,
+    })
 }

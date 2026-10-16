@@ -1,8 +1,8 @@
 //! Finite RX persistence and offline history. A recorded Ready owns no connection.
 use crate::{RxSessionV2Receipt, RxSessionV2Record};
 pub use cansim_physical::session_v2_recording::{
-    RxSessionV2Archive, RxSessionV2ArchiveOrigin, RxSessionV2ArchiveRecovery,
-    RxSessionV2ArchiveSource, RxSessionV2Summary,
+    RxSessionV2Archive, RxSessionV2ArchiveOrigin, RxSessionV2ArchivePage,
+    RxSessionV2ArchiveRecovery, RxSessionV2ArchiveSource, RxSessionV2Summary,
 };
 use std::{io, path::Path};
 
@@ -18,6 +18,16 @@ pub fn save_rx_session_v2_archive(
 /// Returns immutable historical data, never a live session or authority token.
 pub fn open_rx_session_v2_archive(path: impl AsRef<Path>) -> io::Result<RxSessionV2Archive> {
     cansim_recording_local::read_rx_v2_archive(path)
+}
+
+/// Bounded offline records with full-prefix integrity metadata. This scans the
+/// finite file; it neither opens a source nor provides an indexed time query.
+pub fn open_rx_session_v2_archive_page(
+    path: impl AsRef<Path>,
+    start_record: usize,
+    limit: usize,
+) -> io::Result<RxSessionV2ArchivePage> {
+    cansim_recording_local::read_rx_v2_archive_page(path, start_record, limit)
 }
 
 /// Finite recording only; the caller still owns capture, polling and Stop.

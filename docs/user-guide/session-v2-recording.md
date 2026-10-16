@@ -53,6 +53,29 @@ integrity recovery alone cannot prove the original sync or application receipt.
 
 ## Interpreting the result
 
+### Inspect a bounded record page remotely
+
+```sh
+cargo run --locked -p cansim-esp32-serial --example session-v2-rx-bench --offline -- \
+  --inspect "$recording_dir/demo.csrs" --from-record 0 --limit-records 20
+```
+
+Both range flags must be supplied together; page size is 1..256. Follow the
+reported `next` offset for the next page. Offsets are zero-based **record**
+positions, not CAN-frame numbers: reads, writes, bootstrap and admission are
+separate records. An offset beyond the verified prefix returns an empty page.
+Each page reports the whole verified-prefix count, source, recovery and original
+terminal receipt. Damage after the selected range still prevents Finalized.
+No file is modified, and no serial port is opened.
+
+This reader keeps only the selected page plus bounded parsing buffers. It still
+scans the entire finite file on every call; it is not an indexed time-range
+query or the future long-running recording container. Use stable files; atomic
+snapshots against concurrent filesystem changes are not promised. Inspection
+without range flags retains the existing complete finite output.
+
+### Completion and capture health
+
 - `Finalized` means this private archive's complete indexed integrity chain and
   terminal receipt verified. It does **not** mean the capture was healthy.
   Inspect `state`, `stop_confirmed`, `first_fault` and omission counts separately.
@@ -76,7 +99,9 @@ A writer success reports read-back and file-sync success only, not directory-ent
 power-loss protection. Offline integrity checks cannot prove that a previous
 writer's sync succeeded. It retains at most 8192 records, bounds each entry to
 4096 bytes, detail strings to 256 bytes and the whole file to 4 MiB. It is not
-hardware-verified recording, a complete guarded command audit, long-duration
+representative-load-verified recording, a complete guarded command audit, long-duration
 capture, public export or UI integration. Legacy v1 recordings remain separate.
+One separately authorized [finite hardware run](../../hil/fixtures/session-v2-recording-2026-10-16.md)
+has verified receive/store/reopen; it does not establish those broader claims.
 See the [archive plan](../plans/session-v2-rx-recording.md) and the
 [incremental plan](../plans/session-v2-incremental-recording.md).
