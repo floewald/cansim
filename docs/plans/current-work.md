@@ -5,6 +5,15 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Learning-only follow-up: [From bits to Cansim](../learning/from-bits-to-cansim.md)
+connects UART/CAN basics, actual firmware/code and architecture replacement
+boundaries. Branch `codex/protocol-code-learning-guide` from `422d2a5`;
+source cross-check, both documented offline commands (14 tests), 204-file
+Markdown/link validation and diff check pass. No full suite or hardware run.
+It changes no runtime or delivery priority. PR #59 is integrated at
+`422d2a5`; return to the owner revalidation work below after this documentation
+slice, not another audit worker implementation.
+
 PR #53 integrated guarded-result observation at `6a8f7da`; do not recreate it.
 PR #54 integrated presentation-only H2 [control labels](control-permission-labels.md)
 at `da44452`: Enable/Disable control, unchanged backend guards and callbacks;
