@@ -42,7 +42,7 @@ application boundary without redesigning the panels. Fresh HIL remains opt-in.
 
 - [x] Focused contracts and transport.
 - [x] Review and final evidence.
-- [ ] PR integration/main sync; next native composition boundary.
+- [x] PR integration/main sync; next native composition boundary.
 
 Focused evidence: API contract failed before implementation; five new guarded
 transport contracts and both existing RX contracts pass. The complete adapter
@@ -56,3 +56,7 @@ and 210 Markdown files, `/tmp/cansim-guarded-serial-final.log`. Adapter all-targ
 suite: 63 tests PASS, `/tmp/cansim-guarded-serial-focused.log`; adapter Clippy
 PASS. Later evidence receipts are docs-only. Native runtime, other platforms,
 serial/reset behavior, firmware deployment and physical CAN remain unverified.
+
+PR #65 integrated at `e702f0c`; local main synchronized and its tree matched
+reviewed `36c6ccf`. Next prepare the headless cycle to obtain early fresh HIL
+feedback on the new profile, then native composition without a UI redesign.

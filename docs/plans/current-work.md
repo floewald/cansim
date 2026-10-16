@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+PR #65 merged at `e702f0c`; main synchronized to the reviewed tree. Active
+software-only slice: [headless guarded-v2 bench](guarded-v2-headless-bench.md),
+branch `codex/guarded-v2-headless-bench` from that base. Prepare one explicit
+fixed-cycle CLI and synthetic adapter/owner/file/reopen proof, then request
+fresh named HIL permission before any hardware action. Native integration and
+panel/CAPL design remain open; do not claim demo completion from this CLI.
+Headless software checkpoint is ready: seven example contracts, all 70 scoped
+adapter/example tests, adapter all-target Clippy and the standalone synthetic
+cycle/reopen pass; targeted review P2 closed with a simultaneous-fault regression.
+Guide: [guarded CLI](../../hil/docs/session-v2-guarded-cli.md). Integrate/sync,
+then prepare a source-bound guarded gateway build without hardware access and
+request fresh role/wiring/owner/servo confirmation and exact flash/run approval.
+
 PR #64 merged at `80f5b0a`, main synchronized with the reviewed tree. Active
 software-only slice: [guarded v2 serial binding](guarded-v2-serial-binding.md),
 branch `codex/guarded-v2-serial-binding` from that base. Add a separately explicit

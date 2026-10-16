@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Success and failure may coexist in one async snapshot
+
+The headless guarded-cycle review found that a ready predicate could hide a
+simultaneous required-audit fault, allowing the CLI to sequence another action.
+A red-first simultaneous-success/audit-failure regression now checks faults
+before accepting readiness; action staging checks a fresh snapshot too. Expected
+healthy closure after capture Stop remains distinct from an unexpected close.
+Test both facts in one snapshot, not only a later fault-only state. Already
+queued/in-progress operations remain governed by the owner; this is no preemption
+or new actuator-stop guarantee.
+
 ## 2026-10: Closure callbacks and finalized-empty sinks are lifecycle states
 
 The optional guarded-trace review found three near misses: a clock panic could
