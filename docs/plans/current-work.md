@@ -28,13 +28,17 @@ links and verified-prefix readback. Review closed (including sidecar P2);
 572-test format/lint/201-file Markdown gate PASS. Main synchronized before the
 next branch; do not recreate or rerun this completed storage checkpoint.
 
-Current branch `codex/guarded-audit-worker` from `35c58c0` implements the
+[PR #59](https://github.com/floewald/cansim/pull/59), branch
+`codex/guarded-audit-worker` from `35c58c0`, implements the
 [bounded asynchronous audit worker](guarded-audit-worker.md). Six worker and
 ten correlator contracts pass; exact writer/run/index/content ACKs, wrong
 worker/file/body/index near misses, delayed real storage and actual-C → real
 file → historical reducer composition. Targeted review PASS, no P1/P2. Final
 `cargo xtask check` PASS: 579 Rust tests, format/lint and 203 Markdown files;
-log `/tmp/cansim-audit-worker-final.log`. GitHub integration pending. Scope remains software-only, not live
+log `/tmp/cansim-audit-worker-final.log`, tested implementation `8f43897`.
+Later receipts are documentation-only. Inspect PR/Git integration; if merged,
+sync main and continue rather than repeating these tests or implementation.
+Scope remains software-only, not live
 audit-before-dispatch permission. The user defers servo movement; see the new
 [plain-language demo map](../learning/current-demo-map.md) before reassessing
 the remaining work. UI design stays open; no hardware action authorized.

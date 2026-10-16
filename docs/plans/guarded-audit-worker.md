@@ -54,7 +54,10 @@ and pending physical evidence. Servo remains optional/deferred.
   tests have an assertion watchdog/release guard, not a performance guarantee.
 - [x] Final gate: `cargo xtask check` PASS, 579 Rust tests, format/lint and
   203 Markdown files. Log `/tmp/cansim-audit-worker-final.log`.
-- [ ] Integrate this verified head through GitHub and synchronize main.
+- Integration: [PR #59](https://github.com/floewald/cansim/pull/59), tested
+  implementation `8f438970e975cef2cec13ab057f9995216d319eb`. Later receipts are
+  documentation-only. Inspect actual merge/Git status; if integrated, sync main
+  and move to the owner barrier rather than recreating this component.
 
 No unchanged frontend/native/firmware suites repeated. No port, analyser,
 flashing, reset, CAN command or actuator action performed. This proves finite
