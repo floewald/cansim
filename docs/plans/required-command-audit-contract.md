@@ -1,6 +1,6 @@
 # Required guarded command audit — storage decision
 
-Status: **proposed**, awaiting the storage-lifetime decision below. Base
+Status: **approved direction**, option A accepted by the user on 2026-10-16. Base
 synchronized `f7136a3` (PR #55); branch
 `codex/required-command-audit-contract`. Documentation only: no new schema,
 writer, dispatch method, native controls or physical permission is implemented.
@@ -33,7 +33,12 @@ two permission engines or a second source owner; choosing B must not make trace
 Record/Stop control the audit lifetime. The recommendation is a staged storage
 choice, not a different safety policy or an indefinitely growing MVP promise.
 
-## Proposed contract after that choice
+Option A is selected: compact mandatory audit companion, independently of
+optional full traces. The targeted review's ACK/revalidation, uncertainty and
+independent-lifetime requirements below remain part of that decision. The
+alternative is retained for rationale, not an open implementation choice.
+
+## Contract for the selected direction
 
 One application connection owner supplies ordered facts. Storage remains behind
 an inward-owned bounded handoff, never under a source/presentation lock. A
@@ -85,7 +90,7 @@ saved fact. No new implicit emergency transmit path is authorized by this plan.
 
 ## Verification and next slices
 
-After selection, use the existing deep-lane workflow rather than another broad
+Use the existing deep-lane workflow rather than another broad
 architecture exercise:
 
 - Versioned records and real writer → reader equality, including exact original
@@ -102,9 +107,11 @@ architecture exercise:
   HIL verification. Servo, UI redesign, generic TX, cyclic fault disposition,
   LIN/FD and indefinite recording remain separate milestones.
 
-No further audit implementation or merge of this proposal until the storage
-decision is accepted. This is the batch's feedback gate, not completion of the
-recorded-control demonstration.
+The storage feedback gate is resolved. Next implement versioned records and
+the finite companion writer/reader, then the asynchronous audit barrier before
+dispatch. Approval is not completion of the recorded-control demonstration or
+permission to access hardware. The user also selected Arm/Disarm UI vocabulary;
+restore those presentation labels separately without changing wire guards.
 
 ## Preparation evidence
 

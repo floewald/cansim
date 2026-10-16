@@ -32,10 +32,10 @@ acknowledgement/revalidation barrier, then bind dispatch; no live permission
 or complete guarded demo is implied. H2 UI labels are Enable/Disable control,
 while wire Arm/Disarm names and one-use guards remain unchanged.
 The [required-audit storage proposal](plans/required-command-audit-contract.md)
-is now the feedback gate: compact companion versus one multi-lane container.
-It does not reopen mandatory-audit policy, select a format or authorize runtime
-implementation before that decision. Both options preserve optional trace Stop
-independently of required audit.
+selects the user-approved compact companion (option A), independently of the
+optional full trace. The storage-choice gate is resolved; versioned records,
+writer/reader and exact ACK/revalidation still need implementation. User-facing
+Arm/Disarm wording is to be restored without changing permission semantics.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite
 scan, not a long-running disk index.
