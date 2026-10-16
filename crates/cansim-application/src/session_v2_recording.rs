@@ -37,18 +37,31 @@ pub fn open_rx_session_v2_archive_page(
 #[derive(Debug)]
 pub struct RxSessionV2Recording {
     writer: cansim_recording_local::RxSessionV2StreamWriter,
+    source: RxSessionV2ArchiveSource,
+    finished: bool,
 }
 impl RxSessionV2Recording {
     pub fn create(path: impl AsRef<Path>, source: RxSessionV2ArchiveSource) -> io::Result<Self> {
         Ok(Self {
             writer: cansim_recording_local::RxSessionV2StreamWriter::create(path, source)?,
+            source,
+            finished: false,
         })
+    }
+    #[must_use]
+    pub const fn source(&self) -> RxSessionV2ArchiveSource {
+        self.source
+    }
+    pub fn is_fresh(&self) -> bool {
+        !self.finished && self.acknowledged_records() == 0 && self.first_failure().is_none()
     }
     pub fn append(&mut self, record: &RxSessionV2Record) -> io::Result<()> {
         self.writer.append(record)
     }
     pub fn finish(&mut self, receipt: &RxSessionV2Receipt) -> io::Result<()> {
-        self.writer.finish(receipt)
+        self.writer.finish(receipt)?;
+        self.finished = true;
+        Ok(())
     }
     #[must_use]
     pub const fn acknowledged_records(&self) -> usize {

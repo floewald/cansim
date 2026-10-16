@@ -2,6 +2,7 @@
 use crate::{
     ConnectionReservation, GuardedAuditWorkerSnapshotV1, GuardedMotorSessionV2Owner,
     GuardedMotorSessionV2Snapshot, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
+    RxSessionV2RecorderHandle, RxSessionV2RecorderSnapshot, RxSessionV2RecorderWorker,
     RxSessionV2State,
 };
 use cansim_physical::GatewayRequestId;
@@ -78,6 +79,7 @@ struct Shared {
     view: Mutex<View>,
     shutdown: AtomicBool,
     stop: AtomicBool,
+    recording_close: AtomicBool,
 }
 #[derive(Clone)]
 pub struct GuardedMotorSessionV2Handle {
@@ -171,17 +173,46 @@ impl GuardedMotorSessionV2Handle {
         self.shared.shutdown.store(true, Ordering::Release);
         self.wake.unpark();
     }
+    /// Optional trace admission only: not capture Stop, Disarm or audit detach.
+    /// Leaves a recoverable, unsealed prefix rather than a finalized interval.
+    pub fn request_recording_close(&self) {
+        self.shared.recording_close.store(true, Ordering::Release);
+        self.wake.unpark();
+    }
+}
+// Field order is intentional, including rejected attachment and failed spawn:
+// close the source before dropping either potentially blocking storage owner.
+struct Inputs<P: RxSessionV2Port, C: FnMut() -> u64> {
+    owner: Option<GuardedMotorSessionV2Owner<P, C>>,
+    reservation: Option<Arc<ConnectionReservation>>,
+    recording: Option<RxSessionV2RecorderWorker>,
+}
+impl<P: RxSessionV2Port, C: FnMut() -> u64> Drop for Inputs<P, C> {
+    fn drop(&mut self) {
+        // This guard is also captured as a whole by spawn. On spawn failure,
+        // release source AND outer lease before either storage destructor joins.
+        if let Some(owner) = self.owner.as_mut() {
+            owner.release_source_resources();
+        }
+        self.reservation.take();
+    }
 }
 struct WorkerResult<P: RxSessionV2Port, C: FnMut() -> u64> {
     owner: GuardedMotorSessionV2Owner<P, C>,
-    receipt: RxSessionV2Receipt,
+    receipt: Option<RxSessionV2Receipt>,
+    recording: Option<RxSessionV2RecorderWorker>,
+    failure: Option<String>,
+    reservation: Option<Arc<ConnectionReservation>>,
 }
+type WorkerOutcome<P, C> = Result<WorkerResult<P, C>, String>;
+type WorkerJob<P, C> = Box<dyn FnOnce() -> WorkerOutcome<P, C> + Send>;
+type WorkerJoin<P, C> = JoinHandle<WorkerOutcome<P, C>>;
 pub struct BackgroundGuardedMotorSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     handle: GuardedMotorSessionV2Handle,
     join: Option<JoinHandle<Result<WorkerResult<P, C>, String>>>,
-    reservation: Option<Arc<ConnectionReservation>>,
     result: Option<WorkerResult<P, C>>,
     failure: Option<String>,
+    recording_handle: Option<RxSessionV2RecorderHandle>,
 }
 impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
     BackgroundGuardedMotorSessionV2Owner<P, C>
@@ -190,15 +221,70 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
         owner: GuardedMotorSessionV2Owner<P, C>,
         display_capacity: usize,
     ) -> Result<Self, String> {
+        Self::start_inputs(
+            Inputs {
+                owner: Some(owner),
+                reservation: None,
+                recording: None,
+            },
+            display_capacity,
+        )
+    }
+    /// Caller must preflight storage before opening the source. Attachment is
+    /// whole-attempt only, before any command, with matching declared provenance.
+    pub fn start_recorded(
+        owner: GuardedMotorSessionV2Owner<P, C>,
+        display_capacity: usize,
+        recording: RxSessionV2RecorderWorker,
+    ) -> Result<Self, String> {
+        Self::start_inputs(
+            Inputs {
+                owner: Some(owner),
+                reservation: None,
+                recording: Some(recording),
+            },
+            display_capacity,
+        )
+    }
+    fn start_inputs(inputs: Inputs<P, C>, display_capacity: usize) -> Result<Self, String> {
+        Self::start_with_spawn(inputs, display_capacity, |job| {
+            thread::Builder::new()
+                .name("guarded-v2-owner".into())
+                .spawn(job)
+        })
+    }
+    fn start_with_spawn(
+        mut inputs: Inputs<P, C>,
+        display_capacity: usize,
+        spawn: impl FnOnce(WorkerJob<P, C>) -> std::io::Result<WorkerJoin<P, C>>,
+    ) -> Result<Self, String> {
+        let owner = inputs.owner.as_ref().expect("start owns source");
         if !(1..=8192).contains(&display_capacity) {
             return Err("display capacity must be 1..8192".into());
         }
-        let reservation = owner
-            .reservation()
-            .ok_or("guarded source is already closed")?;
+        inputs.reservation = Some(
+            owner
+                .reservation()
+                .ok_or("guarded source is already closed")?,
+        );
         if owner.snapshot().source_state != Some(RxSessionV2State::Capturing) {
             return Err("guarded background requires Capturing source".into());
         }
+        if let Some(recording) = &inputs.recording {
+            if !recording.is_fresh()?
+                || !owner.snapshot().commands.is_empty()
+                || owner.snapshot().pending.is_some()
+            {
+                return Err("guarded trace requires fresh storage before any command".into());
+            }
+            if recording.source() != Some(owner.audit_status()?.context.source) {
+                return Err("guarded trace provenance does not match required audit".into());
+            }
+        }
+        let recording_handle = inputs
+            .recording
+            .as_ref()
+            .map(RxSessionV2RecorderWorker::handle);
         let session = NEXT_SESSION
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| "guarded session IDs exhausted")?;
@@ -224,47 +310,68 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             }),
             shutdown: AtomicBool::new(false),
             stop: AtomicBool::new(false),
+            recording_close: AtomicBool::new(false),
         });
-        publish(&owner, &shared)?;
+        publish(
+            inputs.owner.as_ref().expect("start owns source"),
+            &shared,
+            inputs.recording.as_mut(),
+        )?;
         let worker = shared.clone();
-        let join = thread::Builder::new()
-            .name("guarded-v2-owner".into())
-            .spawn(move || {
-                // Borrow across the unwind boundary: do not let run's stack
-                // destructor join slow audit storage before Closed is published.
-                // A taken request's sender disconnects: outcome is uncertain, not
-                // a fabricated refusal that could make the caller retry it.
-                let mut owner = owner;
-                let mut failure = match catch_unwind(AssertUnwindSafe(|| run(&mut owner, &worker)))
-                {
-                    Ok(Ok(())) => None,
-                    Ok(Err(e)) => Some(e),
-                    Err(_) => {
-                        Some("guarded v2 worker panicked; command completion uncertain".into())
-                    }
-                };
-                let receipt = match catch_unwind(AssertUnwindSafe(|| owner.close_source())) {
-                    Ok(receipt) => receipt,
-                    Err(_) => {
-                        failure.get_or_insert(
-                            "guarded source closure panicked; completion uncertain".into(),
-                        );
-                        None
-                    }
-                };
-                if let Ok(mut v) = worker.view.lock() {
-                    v.snapshot.control = owner.snapshot();
+        let join = spawn(Box::new(move || {
+            // Borrow across the unwind boundary: do not let run's stack
+            // destructor join slow audit storage before Closed is published.
+            // A taken request's sender disconnects: outcome is uncertain, not
+            // a fabricated refusal that could make the caller retry it.
+            let mut inputs = inputs;
+            let mut failure = match catch_unwind(AssertUnwindSafe(|| {
+                run(
+                    inputs.owner.as_mut().expect("worker owns source"),
+                    &worker,
+                    &mut inputs.recording,
+                )
+            })) {
+                Ok(Ok(())) => None,
+                Ok(Err(e)) => Some(e),
+                Err(_) => Some("guarded v2 worker panicked; command completion uncertain".into()),
+            };
+            let receipt = match catch_unwind(AssertUnwindSafe(|| {
+                inputs
+                    .owner
+                    .as_mut()
+                    .expect("worker owns source")
+                    .close_source()
+            })) {
+                Ok(receipt) => receipt,
+                Err(_) => {
+                    failure.get_or_insert(
+                        "guarded source closure panicked; completion uncertain".into(),
+                    );
+                    None
                 }
-                close_view(&worker, failure.as_deref());
-                if let Some(e) = failure {
-                    return Err(e);
-                }
-                match receipt {
-                    Some(receipt) => Ok(WorkerResult { owner, receipt }),
-                    None => Err("guarded source receipt unavailable".into()),
-                }
+            };
+            if let Ok(mut v) = worker.view.lock() {
+                v.snapshot.control = inputs
+                    .owner
+                    .as_ref()
+                    .expect("worker owns source")
+                    .snapshot();
+            }
+            if receipt.is_none() {
+                failure.get_or_insert("guarded source receipt unavailable".into());
+            }
+            close_view(&worker, failure.as_deref());
+            // Return storage ownership even after a source fault. Source
+            // join/release must never wait for optional storage to finish.
+            Ok(WorkerResult {
+                owner: inputs.owner.take().expect("worker owns source"),
+                receipt,
+                recording: inputs.recording.take(),
+                failure,
+                reservation: inputs.reservation.take(),
             })
-            .map_err(|e| format!("guarded worker spawn failed: {e}"))?;
+        }))
+        .map_err(|e| format!("guarded worker spawn failed: {e}"))?;
         let handle = GuardedMotorSessionV2Handle {
             shared,
             wake: join.thread().clone(),
@@ -272,9 +379,9 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
         Ok(Self {
             handle,
             join: Some(join),
-            reservation: Some(reservation),
             result: None,
             failure: None,
+            recording_handle,
         })
     }
 }
@@ -287,19 +394,57 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> BackgroundGuardedMotorSessionV2Owner
         self.handle.request_shutdown();
         if let Some(join) = self.join.take() {
             match join.join() {
-                Ok(Ok(result)) => self.result = Some(result),
+                Ok(Ok(mut result)) => {
+                    result.reservation.take();
+                    self.failure = result.failure.clone();
+                    self.result = Some(result);
+                }
                 Ok(Err(e)) => self.failure = Some(e),
                 Err(_) => {
                     self.failure = Some("guarded worker unavailable; completion uncertain".into())
                 }
             }
             // Source closed on worker return/unwind; only now release outer lease.
-            self.reservation.take();
         }
         self.failure.clone().map_or(Ok(()), Err)
     }
     pub fn receipt(&self) -> Option<&RxSessionV2Receipt> {
-        self.result.as_ref().map(|r| &r.receipt)
+        self.result.as_ref().and_then(|r| r.receipt.as_ref())
+    }
+    pub fn recording_handle(&self) -> Option<RxSessionV2RecorderHandle> {
+        self.recording_handle.clone()
+    }
+    pub fn finish_recording(&mut self) -> Result<RxSessionV2RecorderSnapshot, String> {
+        if self.join.is_some() || self.failure.is_some() {
+            return Err("join a successful guarded source before recording finish".into());
+        }
+        let result = self
+            .result
+            .as_mut()
+            .ok_or("closed guarded owner unavailable")?;
+        if self.handle.shared.recording_close.load(Ordering::Acquire) {
+            if let Some(recording) = result.recording.as_mut() {
+                recording.close_submission()?;
+            }
+            return Err("optional trace admission was explicitly closed".into());
+        }
+        result
+            .recording
+            .as_mut()
+            .ok_or("no optional recording")?
+            .finish(result.receipt.clone().ok_or("source receipt unavailable")?)
+    }
+    pub fn close_recording(&mut self) -> Result<RxSessionV2RecorderSnapshot, String> {
+        if self.join.is_some() {
+            return Err("join guarded source before storage join".into());
+        }
+        self.result
+            .as_mut()
+            .ok_or("closed guarded owner unavailable")?
+            .recording
+            .as_mut()
+            .ok_or("no optional recording")?
+            .close()
     }
     pub fn finish_audit(&mut self) -> Result<GuardedAuditWorkerSnapshotV1, String> {
         if self.join.is_some() {
@@ -332,6 +477,7 @@ fn semantic(mut value: GuardedMotorSessionV2Snapshot) -> GuardedMotorSessionV2Sn
 fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
     owner: &GuardedMotorSessionV2Owner<P, C>,
     shared: &Shared,
+    recording: Option<&mut RxSessionV2RecorderWorker>,
 ) -> Result<(), String> {
     let control = owner.snapshot();
     let start = shared
@@ -345,6 +491,16 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
         .cloned()
         .map(Arc::new)
         .collect();
+    if let Some(recording) = recording {
+        if shared.recording_close.load(Ordering::Acquire) {
+            let _ = recording.close_submission();
+        }
+        // Original settled prefix, before cache eviction. Optional storage
+        // refusal stays in its own health; required audit remains authoritative.
+        for record in &records {
+            let _ = recording.submit(Arc::clone(record));
+        }
+    }
     let mut v = shared.view.lock().map_err(|_| "guarded v2 view poisoned")?;
     if semantic(control.clone()) != semantic(v.snapshot.control.clone()) {
         v.revision = v
@@ -388,6 +544,7 @@ fn close_view(shared: &Shared, error: Option<&str>) {
 fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
     owner: &mut GuardedMotorSessionV2Owner<P, C>,
     shared: &Shared,
+    recording: &mut Option<RxSessionV2RecorderWorker>,
 ) -> Result<(), String> {
     loop {
         if shared.shutdown.load(Ordering::Acquire) {
@@ -397,7 +554,7 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
             owner.request_stop();
         }
         owner.poll();
-        publish(owner, shared)?;
+        publish(owner, shared, recording.as_mut())?;
         if shared.shutdown.load(Ordering::Acquire)
             || matches!(
                 owner.snapshot().source_state,
@@ -436,10 +593,190 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
                     },
                 })
             };
-            publish(owner, shared)?;
+            publish(owner, shared, recording.as_mut())?;
             let _ = q.result.try_send(result);
         }
         thread::park_timeout(Duration::from_millis(1));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod startup_tests {
+    use super::*;
+    use crate::*;
+    use cansim_physical::{
+        gateway_packet_v2::GatewayPacketV2Codec, gateway_session_payload_v2::SessionPayloadV2,
+    };
+
+    fn vector(text: &str, key: &str) -> Vec<u8> {
+        let hex = text
+            .lines()
+            .find_map(|l| l.strip_prefix(&format!("{key} ")))
+            .unwrap();
+        hex.as_bytes()
+            .chunks_exact(2)
+            .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap())
+            .collect()
+    }
+    struct Port {
+        ready: VecDeque<u8>,
+        closed: Arc<AtomicBool>,
+    }
+    impl Drop for Port {
+        fn drop(&mut self) {
+            self.closed.store(true, Ordering::SeqCst);
+        }
+    }
+    impl RxSessionV2Port for Port {
+        fn write_frame(&mut self, b: &[u8]) -> Result<(), String> {
+            let packet = GatewayPacketV2Codec::decode_framed(b).unwrap();
+            let bytes = match SessionPayloadV2::decode(&packet).unwrap() {
+                SessionPayloadV2::Discover => vector(
+                    include_str!("../../../hil/fixtures/session-v2-rx-cli.hex"),
+                    "read.0",
+                ),
+                SessionPayloadV2::Start(_) => vector(
+                    include_str!("../../../hil/fixtures/gateway-guarded-runtime-v2.hex"),
+                    "mixed.0",
+                ),
+                _ => panic!("startup test never commands"),
+            };
+            self.ready.extend(bytes);
+            Ok(())
+        }
+        fn read(&mut self, b: &mut [u8]) -> Result<usize, String> {
+            let n = b.len().min(self.ready.len());
+            for byte in &mut b[..n] {
+                *byte = self.ready.pop_front().unwrap();
+            }
+            Ok(n)
+        }
+    }
+    struct BlockedTrace {
+        inner: RxSessionV2Recording,
+        entered: SyncSender<()>,
+        release: Receiver<()>,
+    }
+    impl RxSessionV2RecordingSink for BlockedTrace {
+        fn source(&self) -> Option<RxSessionV2ArchiveSource> {
+            Some(self.inner.source())
+        }
+        fn is_fresh(&self) -> bool {
+            self.inner.is_fresh()
+        }
+        fn append(&mut self, r: &RxSessionV2Record) -> Result<(), String> {
+            self.entered.try_send(()).ok();
+            self.release.recv_timeout(Duration::from_secs(30)).ok();
+            self.inner.append(r).map_err(|e| e.to_string())
+        }
+        fn finish(&mut self, r: &RxSessionV2Receipt) -> Result<(), String> {
+            self.inner.finish(r).map_err(|e| e.to_string())
+        }
+    }
+    #[test]
+    fn failed_spawn_releases_port_and_outer_lease_before_blocked_trace_drop() {
+        let registry = ConnectionReservationRegistry::new(1).unwrap();
+        let closed = Arc::new(AtomicBool::new(false));
+        let mut rx = RxSessionV2Owner::open_guarded_observer(
+            &registry,
+            [0x11; 16],
+            500000,
+            RxSessionV2Limits::default(),
+            || {
+                Ok(Port {
+                    ready: VecDeque::new(),
+                    closed: closed.clone(),
+                })
+            },
+            (|| 1000u64) as fn() -> u64,
+        )
+        .unwrap();
+        for _ in 0..8 {
+            rx.poll();
+            if rx.state() == RxSessionV2State::Capturing {
+                break;
+            }
+        }
+        let ready=rx.records().iter().find_map(|r|match r {
+            RxSessionV2Record::Admission(a)=>match a.classification {
+                cansim_physical::gateway_capture_admission_v2::CaptureAdmissionKindV2::Ready{value,..}=>Some(value),_=>None},_=>None}).unwrap();
+        let context = GuardedAuditContextV1 {
+            run_id: [0x42; 16],
+            source: RxSessionV2ArchiveSource {
+                origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+                adapter: 1,
+                channel: 0,
+            },
+            scope: cansim_physical::gateway_tx_payload_v2::TxScopeV2 {
+                identity: cansim_physical::gateway_session_payload_v2::CaptureIdentityV2 {
+                    boot: ready.proposal.boot,
+                    capture_epoch: ready.capture_epoch,
+                    nonce: ready.proposal.nonce,
+                },
+                configuration: ready.configuration,
+            },
+        };
+        let path = std::env::temp_dir().join(format!(
+            "cansim-failed-guarded-spawn-{}.audit",
+            std::process::id()
+        ));
+        let audit = GuardedAuditWorkerV1::start(
+            32,
+            GuardedAuditRecordingV1::create(&path, context).unwrap(),
+        )
+        .unwrap();
+        let owner = GuardedMotorSessionV2Owner::attach(rx, audit).unwrap();
+        let (entered, observed) = mpsc::sync_channel(1);
+        let (release, wait) = mpsc::sync_channel(1);
+        let trace = RxSessionV2RecorderWorker::start(
+            256,
+            BlockedTrace {
+                inner: RxSessionV2Recording::create(path.with_extension("csrs"), context.source)
+                    .unwrap(),
+                entered,
+                release: wait,
+            },
+        )
+        .unwrap();
+        let join = thread::spawn(move || {
+            BackgroundGuardedMotorSessionV2Owner::start_with_spawn(
+                Inputs {
+                    owner: Some(owner),
+                    reservation: None,
+                    recording: Some(trace),
+                },
+                2,
+                |job| {
+                    drop(job);
+                    Err(std::io::Error::other("injected OS spawn failure"))
+                },
+            )
+            .is_err()
+        });
+        // Drop the sender on unwind too: release all drain waits, not just one.
+        observed.recv_timeout(Duration::from_secs(5)).unwrap();
+        let until = std::time::Instant::now() + Duration::from_secs(5);
+        while !closed.load(Ordering::SeqCst) && std::time::Instant::now() < until {
+            thread::yield_now();
+        }
+        let released = loop {
+            if let Ok(lease) = registry.claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "failed spawn closed",
+            ) {
+                break Some(lease);
+            }
+            if std::time::Instant::now() >= until {
+                break None;
+            }
+            thread::yield_now();
+        };
+        let source_closed = closed.load(Ordering::SeqCst);
+        let still_blocked = !join.is_finished();
+        drop(release);
+        assert!(join.join().unwrap());
+        assert!(source_closed && still_blocked);
+        assert!(released.is_some());
+    }
 }

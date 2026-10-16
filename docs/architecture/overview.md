@@ -399,8 +399,20 @@ closes before storage joins; the outer connection reservation lasts through
 explicit source join, including failure. Unwind publishes closed uncertainty
 before waiting on audit storage and never retries or fabricates Disarm.
 Cancellation is staged, not a preemption of an in-progress poll/write. Setup/
-deployment selection, adapter opener, native DTO/control composition, optional
-full-trace attachment and HIL remain separate; finite source bounds still apply.
+deployment selection, adapter opener, native DTO/control composition and HIL
+remain separate; finite source bounds still apply.
+
+Its optional [whole-attempt trace attachment](../plans/guarded-v2-full-trace.md)
+feeds original settled records, including the retained handshake prefix, before
+display eviction. A fresh recorder must declare the same source/origin as the
+required audit; storage is preflighted by the caller before source creation.
+Optional storage health never substitutes for mandatory command audit health.
+Trace admission close is nonblocking and leaves an unsealed recoverable prefix,
+not a finalized mid-session interval. Successful finish needs the joined source's
+exact whole receipt; worker uncertainty prevents that finish. Source join and
+reservation release do not wait for optional storage, including source unwind;
+rejected attachment closes the source before storage destruction. Schema and
+finite limits are unchanged: no live reattachment or indefinite recording.
 
 The [bounded offline page reader](../plans/session-v2-record-pages.md) now shares
 one sequential integrity parser with full finite reads. It decodes every entry

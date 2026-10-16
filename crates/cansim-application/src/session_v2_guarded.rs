@@ -597,12 +597,10 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     }
     /// Resource closure, never implicit Disarm or confirmed capture Stop.
     pub fn close_source(&mut self) -> Option<RxSessionV2Receipt> {
-        let now = self
-            .rx
-            .as_mut()?
-            .now()
-            .or_else(|| self.rx.as_ref().and_then(|r| r.last_clock))
-            .unwrap_or(0);
+        // Take ownership before invoking the supplied clock. Unwind must drop
+        // the port, not retain a live source inside a closed background result.
+        let mut rx = self.rx.take()?;
+        let now = rx.now().or(rx.last_clock).unwrap_or(0);
         self.cancel(GuardedAuditReasonV1::ConnectionClosed, now);
         if self.coalesced_audit_evidence > 0 {
             self.record(GuardedAuditEntryV1::HostDecision {intent:None,at:HostReceiptTimeUs::new(now),
@@ -610,7 +608,12 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                 detail:format!("compact audit coalesced {} repeated/unowned TX results; raw source receipt retains originals",self.coalesced_audit_evidence)});
         }
         self.closed_at = Some(HostReceiptTimeUs::new(now));
-        self.rx.take().map(RxSessionV2Owner::close)
+        Some(rx.close())
+    }
+    /// Resource-only fallback for failed construction/unwind. No clock, wire
+    /// command, receipt, Disarm or audit-finalization claim is manufactured.
+    pub(crate) fn release_source_resources(&mut self) {
+        drop(self.rx.take());
     }
     pub fn finish_audit(&mut self) -> Result<GuardedAuditWorkerSnapshotV1, String> {
         let at = self

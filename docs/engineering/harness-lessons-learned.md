@@ -1,5 +1,17 @@
 # Harness lessons learned
 
+## 2026-10: Closure callbacks and finalized-empty sinks are lifecycle states
+
+The optional guarded-trace review found three near misses: a clock panic could
+retain the source inside a returned closed owner; a finalized empty sink looked
+fresh by count alone; and failed thread creation could retain an outer lease
+while a storage destructor waited. Take source ownership before fallible closure
+callbacks, validate sink lifecycle as well as counters, and keep startup cleanup
+and reservations in the closure's owned guard. Clock/finalized-sink regressions
+failed before repair; an injected spawn failure checks port and lease release
+while optional storage remains blocked. These checks do not prove hung OS-call,
+process-abort or physical actuator behavior.
+
 ## 2026-10: Queue byte limits must bound retained allocations
 
 The finite-v2 recorder review found that a short byte vector could have large
