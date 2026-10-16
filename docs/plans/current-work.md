@@ -5,16 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-Active approved batch: [general provider–consumer verification](provider-consumer-verification.md)
-merged in PR #49; main synchronized at `c1402f2`. Now
-[bounded offline RX-v2 paging](session-v2-record-pages.md), branch
-`codex/session-v2-record-pages`, using the existing finite format. Four new
-page contracts, bounded-read check, eight CLI tests and targeted review PASS;
-final gate 542 tests/format/lint/192 Markdown PASS. Offline page 100–102 of the
-unchanged saved HIL recording retains its 465-record/61-frame clean receipt.
-No hardware opened. Integrate this verified head, then document the long-storage
-and guarded/native demo decision checkpoint; UI/panels remain discussion gates.
-No new physical run authorized and no indefinite/indexed-query claim.
+PR #49 generalized provider–consumer verification; PR #50 added bounded offline
+RX-v2 pages. Both are merged, main synchronized at `a98ab24`. Final software
+gate: 542 Rust tests/format/lint/192 Markdown PASS, targeted code review PASS.
+Offline page 100–102 of the unchanged saved HIL recording retains its
+465-record/61-frame clean receipt. No hardware opened.
+
+Final [demo delivery checkpoint](demo-delivery-checkpoint.md), branch
+`codex/demo-next-steps`: remaining fixed demo/long-storage work, effort ranges
+and panel/rest-bus design inputs. **Next decision:** attached audit failure
+blocks new Arm/Move while RX/diagnostics and protocol-valid Disarm remain
+available (recommended, not implemented/accepted yet). Resolve before guarded
+recorded control; do not silently choose unaudited TX. UI/panels remain open.
+R2L also needs reviewed streaming receipt/chunk/index/budget semantics, not a
+finite-cap increase. No new physical run authorized. After verified GitHub
+integration/sync, resume the selected guarded v2 ready contract after feedback.
 
 Latest HIL: [finite RX-v2 recording PASS](../../hil/fixtures/session-v2-recording-2026-10-16.md),
 one freshly approved five-second run at clean PR #47 `b6a93ac`, receipt branch
@@ -23,12 +28,12 @@ sequences 120–180, same boot/epoch 3 and clean Stop at 181. All 465 recording
 records acknowledged and independently reopened Finalized; no fault, omissions
 or diagnostic truncation. Originals `hil/artifacts/session-v2-recording-Ta2LG0/`.
 Serial released, ECU/analyser untouched, servo absent. No flash/reset/Arm/TX or
-retry; no further physical run authorized. Next software topic: long-running
-chunk/index/rotation contract, with guarded audit/native and UI still separate.
+retry; no further physical run authorized. Long-running chunk/index/rotation
+and guarded audit/native work are separate, as prioritized above.
 
 PRs #45–#47 are integrated; main was synchronized before this evidence branch.
-The software baseline is 535 passing Rust tests plus the stated focused reviews
-and gates. Details below are historical checkpoints, not instructions to
+That historical software baseline was 535 tests; the current page-reader gate
+above is 542. Details below are historical checkpoints, not instructions to
 recreate, reintegrate or rerun completed slices.
 
 ## Recording-batch checkpoints — historical

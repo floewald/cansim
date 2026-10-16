@@ -18,6 +18,11 @@ before duplex workers, followed by the
 rotation direction; neither a reservation nor a plan proves native multi-device
 or long-duration recording support.
 
+The [demo delivery checkpoint](demo-delivery-checkpoint.md) separates the fixed
+TX/RX/recording demo from long-running recording and later panels/rest-bus
+authoring, with effort ranges and the next audit-failure decision. Inspect
+current-work/Git before treating its implementation estimates as ready work.
+
 The [startup evidence-readiness checkpoint](startup-evidence-readiness.md)
 records the current HIL finding, harness correction and return to that track.
 Diagnostic repairs and synthetic containment checks do not close its root cause.
