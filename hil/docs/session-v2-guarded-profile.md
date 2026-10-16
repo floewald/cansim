@@ -1,11 +1,12 @@
 # Session-v2 guarded gateway profile
 
-This **software-tested, opt-in** image joins the existing portable v2 capture
+This **opt-in** image joins the existing portable v2 capture
 runtime and one-use motor-target policy to the ESP32 UART/TWAI adapters. It is
-not the deployed receive-only image, a generic CAN transmitter or a new default.
+not a receive-only image, a generic CAN transmitter or a new default.
 The native desktop still uses the legacy H2 protocol; do not flash this profile
-to fix a disabled Arm button there. Audited v2 host/background/native integration
-and an approved physical acceptance run remain separate work.
+to fix a disabled Arm button there. The headless audited host/background path
+has one [physical acceptance receipt](../fixtures/session-v2-guarded-2026-10-17.md).
+Native integration and its acceptance remain open; this is not servo proof.
 
 ## Prepare without hardware
 

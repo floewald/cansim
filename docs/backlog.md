@@ -1,6 +1,15 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-16
+## Current ordering — 2026-10-17
+
+Headless guarded-v2 now has one freshly approved
+[physical recorded-cycle pass](../hil/fixtures/session-v2-guarded-2026-10-17.md):
+gateway-only flash, target 725, controller success and later ECU status target
+725/actual 13, clean Stop, independently reopened 11-entry audit and 90-record
+trace with 5 CAN frames. Gateway remains guarded-v2; ECU unchanged, servo
+absent. This supersedes earlier pending headless/deployment wording below, not
+native/UI acceptance or servo-motion proof. Next is explicit application setup/
+native binding and passive monitor/chart; no additional physical action implied.
 
 The [current roadmap](plans/mvp-milestone-roadmap.md#current-delivery-order--2026-10-15)
 supersedes the historical triage order below. RX-v2 has two bounded HIL passes;

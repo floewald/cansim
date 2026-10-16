@@ -75,5 +75,16 @@ the new revision; build is not flash/open/control authorization.
 PR #66 merged at `57f5535`; main synchronized with reviewed `c3216a7` tree.
 The post-batch handoff is docs-only: verify the three merged outcomes and
 Markdown/diff, then prepare the source-bound build from final clean main.
-No hardware is authorized or changed; the first physical cycle needs operator
+At that checkpoint no hardware was authorized or changed; the first physical cycle needed operator
 confirmation/approval. Native/UI and long-running recording remain open.
+
+## Physical checkpoint — 2026-10-17
+
+Freshly approved gateway-only flash and exactly one target-725 cycle at clean
+`c5c4d27` passed; see the [measured receipt](../../hil/fixtures/session-v2-guarded-2026-10-17.md).
+11 audit entries and 90 trace records/5 CAN frames independently reopen
+Finalized; controller success precedes received ECU status target 725 and
+actual progression 0 → 3 → 13. Confirmed Disarm/clean Stop are not motor-stop
+proof. ECU unchanged, no servo/analyser action or retry. Gateway remains
+guarded-v2 and incompatible with legacy native H2/v1. Next is native binding,
+not another physical cycle or implicit firmware restore.

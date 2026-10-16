@@ -36,8 +36,10 @@ has no invented terminal summary and the original setup error still fails the ru
 
 The gateway needs the separate `session-v2-guarded` image, not RX-v2 or legacy
 H2. Existing native H2 controls still speak v1 and cannot use this image. The
-last recorded deployment was RX-only v2; do not assume it has changed. The ECU
-fixture does not need changing solely for this gateway protocol.
+[2026-10-17 recorded deployment](../fixtures/session-v2-guarded-2026-10-17.md)
+is guarded-v2 with one successful audited CAN cycle. That historical receipt
+does not replace fresh preflight. The ECU fixture does not need changing solely
+for this gateway protocol.
 
 For an agreed source-bound build, use a clean selected checkout and the existing
 [firmware procedure](../firmware/README.md):

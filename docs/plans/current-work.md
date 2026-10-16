@@ -5,22 +5,29 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Current checkpoint:** software batch integrated and local main synchronized:
+**Current checkpoint:** guarded-v2 physical cycle passed on 2026-10-17;
+[measured receipt](../../hil/fixtures/session-v2-guarded-2026-10-17.md).
+Exactly one freshly approved gateway-only flash and target-725 cycle at clean
+`c5c4d27`: controller success, later ECU status target 725/actual 13, confirmed
+Disarm/clean Stop, 11 acknowledged audit entries and 90 trace records/5 frames.
+Both files independently reopen Finalized; audit records match the full trace.
+Raw artifacts stay local in `hil/artifacts/session-v2-guarded-wDPio3/`.
+ECU `6` unchanged, servo absent; gateway `0001` now guarded-v2. Native H2/v1
+controls cannot use this image. No restore, second run or further control
+authorized. Disarm is not ECU-motion stop; actual 13 is not arrival at 725 or
+physical shaft feedback. Next: explicit application setup/native binding of
+existing guarded owner/monitor/chart, not another owner or repeated HIL proof.
+UI/panel/rest-bus design, indefinite recording and servo remain separate gates.
+
+Software batch already integrated:
 PR #64 (`80f5b0a`) optional guarded trace; PR #65 (`e702f0c`) explicit guarded
 serial transport; PR #66 (`57f5535`) headless audited cycle and commands. Do not
 recreate these layers. Scope/gate receipts are in their linked plans below.
 
-Next: build-only preparation of the exact clean reviewed revision using
-`h1ctl v2-guarded-build --role gateway`, then request fresh named HIL approval.
-The source-bound manifest is an ignored local artifact; verify its revision
-and image hashes before any later flash, especially after another merge.
-No serial/analyser open, flash, reset or control has occurred in this batch.
-Historical gateway `0001`/ECU `6`/servo-absent state is not current permission.
-Freshly confirm roles/ports, isolated wiring/termination/shared ground, actuator
-state and serial ownership. Approve the exact gateway image and one target-725
-recorded cycle separately. First failure must be retained and analyzed, not
-retried until a pass. Then continue native setup/monitor/chart integration.
-UI/panel/CAPL design and indefinite recording remain open, not completed demos.
+The source-bound build/manifest was verified for that exact physical run;
+it is historical evidence, not a flash manifest for arbitrary later HEADs.
+Do not repeat the completed cycle. Future physical work needs fresh roles,
+wiring/actuator/ownership checks and explicit named authorization.
 
 The detailed entries below are completed checkpoints/history, not active branches.
 
