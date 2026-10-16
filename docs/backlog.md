@@ -15,7 +15,11 @@ storage contracts and guarded audit/native migration remain open.
 PRs #49/#50 generalize provider–consumer checks and add bounded offline RX-v2
 record pages (542-test software gate; no new HIL). The
 [demo delivery checkpoint](plans/demo-delivery-checkpoint.md) fixes the remaining
-bounded TX/RX/recording demo scope, effort ranges and next audit-failure decision.
+bounded TX/RX/recording demo scope and effort ranges. The accepted
+[measurement-run direction](architecture/measurement-run-policy.md) distinguishes
+normal Start/Stop measurement, explicit physical scope, optional trace recording
+and required command audit. Current wire/bench guards are unchanged; the next
+guarded host slice must apply this distinction, not a universal recorder fault.
 It keeps long-running recording and panel/rest-bus authoring separate rather
 than continually expanding the first demo. Paging is still a sequential finite
 scan, not a long-running disk index.

@@ -68,6 +68,13 @@ limits as a long-duration solution, or silently evict canonical evidence.
 
 ## Target boundaries
 
+The [measurement-run policy](../architecture/measurement-run-policy.md) now
+separates normal Start/Stop measurement from optional trace recording and
+required command audit. Active physical Start will be the deliberate scoped
+arming action in the normal product, not a per-frame confirmation. Current
+H2 wire grants/bench controls stay unchanged until migration. S3 must not treat
+an optional trace failure/Stop as loss of required audit or automatic run Stop.
+
 ```text
 explicit selected adapter connection, owned by one application worker
   -> ordered typed intake and existing guarded command state
@@ -181,11 +188,13 @@ serial, filesystem, decoding, authority or new dependencies are introduced.
   Rotation preserves run/source identity and exact boundaries and never implies
   free disk space or automatic deletion. Accounting/finalization overhead,
   schema and fault tests are L1 gates; see the [approved direction](connection-ownership-foundation.md#recording-limits-and-rotation--approved-direction-not-implemented).
-- Decide how loss of audit persistence inhibits new guarded commands. Proposed
-  conservative behavior: latch new Arm/Move off when an attached recorder/audit
-  sink fails; continue bounded observation/diagnostics and preserve explicit
-  protocol-valid Disarm. No automatic recovery/retry or actuator-stop claim.
-  This authority interaction needs review before S3, not a silent policy change.
+- Apply the accepted required-audit policy for the fixed guarded demo: latch
+  new Arm/Move off when its mandatory audit sink fails; continue bounded
+  observation/diagnostics and preserve explicit protocol-valid Disarm. Optional
+  full trace failure/Stop alone does not inhibit the run or detach that audit.
+  No automatic recovery/retry or actuator-stop claim. Review the schema and
+  actual admission/acknowledgement barriers before S3 code; the current runtime
+  has not acquired this behavior from the planning decision.
 - Session shutdown and recorder detachment need separate barriers. A slow/hung
   writer must not be joined under the transport lock or block observation and
   guarded Disarm dispatch. Bound shutdown behavior and expose uncertainty; no

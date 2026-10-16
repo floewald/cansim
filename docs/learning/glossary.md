@@ -60,6 +60,10 @@ not claim the physical bench's 500-kbit/s wire timing.
 | **Adapter capability** | A report of what a particular interface/channel can actually do, such as Classic CAN support and nominal bitrate. It does not carry project signal meaning. |
 | **Profile** | A deliberately bounded, compatible configuration. The present physical profile is Classic CAN, 500 kbit/s, on one isolated channel. |
 | **Arm** | An explicit, temporary permission for a narrowly defined physical action. Connecting a port or receiving frames does not arm anything. |
+| **Measurement** | An operator-started run that observes the selected setup and may run configured simulation. Start/Stop measurement is familiar tool vocabulary; it is separate from saving a trace. The normal Cansim run controls remain a target, not implemented by this glossary. |
+| **Monitor only / Active simulation** | Cansim mode labels: observe physical channels without application TX, or deliberately run approved physical traffic/actions. These are descriptive labels, not CANoe's exact mode names. Virtual mode uses no physical permission. |
+| **Enable control / Disable control** | Plain-language labels for a stricter interactive bench policy where a separate permission step is appropriate. Current wire/debug terminology remains Arm/Disarm; disabling permission is not a motor-stop command. |
+| **Command audit** | Evidence of outbound intent, permission/dispatch and outcomes, distinct from a full traffic recording. Required durable audit is a selected run policy; stopping an optional trace cannot detach it. |
 | **Command lifecycle** | The evidence chain for a requested physical action: arm, request, controller acceptance/rejection, terminal result, later observed ECU response, and disarm. |
 | **Panel** | A saved visual control/visualization bound to named signals or safe application actions. A panel is not a simulation engine and should not bypass command policy. |
 | **Workbench** | The project-level UI bringing together network setup, simulation, trace, graphics, panels, recordings, and later hardware sessions. |

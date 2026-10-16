@@ -662,6 +662,13 @@ startup repair. See the [bounded diagnostic slice](../plans/bounded-serial-diagn
 
 ## Automation API versus hardware adapter
 
+The approved [measurement-run policy](measurement-run-policy.md) uses normal
+Start/Stop measurement with virtual, monitor-only and active-simulation modes.
+An explicitly scoped active Start is the future deliberate arming action, not
+Connect, capture Ready or permission per frame. Optional trace recording stays
+separate from mandatory command audit. This is a target: current H2 one-use
+Arm/Disarm wire/bench behavior and default v1/native paths remain unchanged.
+
 These are deliberately different boundaries:
 
 ```text

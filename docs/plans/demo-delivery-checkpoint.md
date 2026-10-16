@@ -1,8 +1,9 @@
 # Demo delivery checkpoint and next decisions
 
 Updated 2026-10-16. Base synchronized `a98ab24` (PR #50); branch
-`codex/demo-next-steps`. This is a bounded planning checkpoint, not approval of
-new policy, an implementation receipt or hardware permission. The
+`codex/demo-next-steps`. This is a bounded planning checkpoint, not an
+implementation receipt or hardware permission. The 2026-10-16 follow-up accepts
+the run/recording distinction in the [measurement-run contract](../architecture/measurement-run-policy.md). The
 [backlog](../backlog.md) owns item identities; this document does not create a
 second queue. UI design remains open.
 
@@ -56,9 +57,10 @@ slices**, plus optional servo work and operator availability. It does not need
 all later authoring/platform work below. The current page reader uses O(file)
 scan time and the existing finite format; it does not complete R2L.
 
-## Decision gate before guarded recorded control
+## Accepted direction before guarded recorded control
 
-Recommended policy: when an attached command-audit recorder refuses/fails,
+For the fixed recorded-control demo, select required command audit. When that
+audit recorder refuses/fails,
 latch **new Arm/Move off**, retain bounded receive/diagnostic evidence and
 preserve protocol-valid explicit Disarm. Do not retry storage/control, silently
 detach audit, clear the latch after healthy traffic or claim actuator stop.
@@ -66,10 +68,15 @@ Already controller-admitted work retains its real terminal/Unknown outcome;
 writer failure cannot cancel physical work. RX-only capture keeps its current
 independent source/storage failure behavior.
 
-**Pending user selection:** accept that policy, or explicitly choose continued
-unaudited control with its consequences. Then select the persisted audit schema
-and host/firmware slice acceptance before changing authority. This document
-does not silently make the recommendation runtime policy.
+The user accepted the distinction: optional full trace recording is not required
+command audit. Optional trace failure/Stop does not automatically stop the run
+or disable otherwise-valid control; independent source faults still apply.
+Required audit must not detach when a trace stops. This resolves the earlier
+overbroad "attached recorder" gate, not every profile's cyclic-output failure
+policy. Select the persisted audit schema and host/firmware acceptance before
+changing runtime authority. Current H2 Arm/Disarm and one-use grants remain;
+normal product Start/Stop measurement will orchestrate scoped permission only
+after its separately verified implementation, not by a UI-only rename.
 
 Before R2L code, review the run/container and summary model: the current source
 retains a whole finite receipt, so merely rotating files or increasing a cap is
@@ -127,6 +134,6 @@ Planning gate PASS: `cargo xtask docs` validates 193 Markdown files;
 plans and PR #50 confirms implemented versus proposed versus pending HIL are
 separate. No runtime change or additional code review/suite is required here.
 
-Resume: resolve audit-failure policy, then write the guarded v2 vertical-slice
-ready contract using the actual provider/consumer seams. UI/panel product
+Resume: write the guarded v2 vertical-slice ready contract using the actual
+provider/consumer seams and accepted required-audit policy. UI/panel product
 choices stay open. No hardware action is authorized by this checkpoint.

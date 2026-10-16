@@ -11,15 +11,16 @@ gate: 542 Rust tests/format/lint/192 Markdown PASS, targeted code review PASS.
 Offline page 100–102 of the unchanged saved HIL recording retains its
 465-record/61-frame clean receipt. No hardware opened.
 
-Final [demo delivery checkpoint](demo-delivery-checkpoint.md), branch
-`codex/demo-next-steps`: remaining fixed demo/long-storage work, effort ranges
-and panel/rest-bus design inputs. **Next decision:** attached audit failure
-blocks new Arm/Move while RX/diagnostics and protocol-valid Disarm remain
-available (recommended, not implemented/accepted yet). Resolve before guarded
-recorded control; do not silently choose unaudited TX. UI/panels remain open.
-R2L also needs reviewed streaming receipt/chunk/index/budget semantics, not a
-finite-cap increase. No new physical run authorized. After verified GitHub
-integration/sync, resume the selected guarded v2 ready contract after feedback.
+PR #51 integrated the [demo delivery checkpoint](demo-delivery-checkpoint.md).
+Current branch `codex/measurement-run-planning`, base synchronized `a0250db`:
+record the accepted [measurement-run/audit direction](../architecture/measurement-run-policy.md).
+Normal Start/Stop measurement can orchestrate deliberate scoped permission;
+optional trace failure is separate from mandatory command-audit failure. The
+fixed recorded-control demo requires audit; current H2 one-use wire guards and
+native UI are unchanged. One policy-boundary review and docs checks precede
+integration. Then prepare the guarded-v2 host slice with real provider/consumer
+tests, not another vocabulary decision. UI/panels remain open. R2L still needs
+streaming receipt/chunk/index/budget semantics. No new hardware run authorized.
 
 Latest HIL: [finite RX-v2 recording PASS](../../hil/fixtures/session-v2-recording-2026-10-16.md),
 one freshly approved five-second run at clean PR #47 `b6a93ac`, receipt branch
