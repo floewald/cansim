@@ -35,3 +35,6 @@ affected contracts only; expand when ownership, semantics or authority changes.
 Hand off changed artifacts, actual test/review results, intentional non-claims,
 remaining items and the next smallest step. Report blocked checks accurately;
 a compiled UI is not native-rendering proof, and fake/virtual tests are not HIL.
+For an authorized multi-slice batch, record this as a progress checkpoint and
+continue through [continue-delivery](../cansim-continue-delivery/SKILL.md);
+finishing one PR does not itself end that batch.

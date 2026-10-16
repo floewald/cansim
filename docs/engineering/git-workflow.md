@@ -93,8 +93,9 @@ material scope changes require renewed approval, not reuse of the old request.
 
 **Current standing approval (2026-10-10):** the user permits GitHub merges of
 verified, agreed-scope slices once the readiness checks above pass. Wait when
-product choices or discussions remain open (for example UI direction), or scope
-has materially changed. This removes the repeated merge question, not testing,
+open product choices or discussions (for example UI direction) affect that
+slice's scope, acceptance, dependencies or integration, or its scope has
+materially changed. This removes the repeated merge question, not testing,
 review, hardware preflight or explicit physical-action authorization. It does
 not authorize branch deletion, history rewriting or bypassing protections.
 
@@ -118,6 +119,29 @@ the integration instead of claiming it was covered by the old result.
 
 Hand off the PR/merge commit, checks, non-claims and next slice. This closes the
 branch's delivery loop; the next behavior begins from synchronized `main`.
+
+## Authorized multi-slice batches
+
+When the user asks to continue across slices, complete the agreed ready work
+without asking for another routine "go on" after each PR. The
+[continuation skill](../../.agents/skills/cansim-continue-delivery/SKILL.md)
+routes this loop; the rules above still apply separately to each slice.
+Each PR must finish its verified integration and local `main` synchronization
+before the next branch begins. Existing standing approval applies only within
+its stated scope; a batch request does not create missing push/merge authority.
+
+Keep the batch target, completed PRs, next action and decision gates in the
+existing plan/handoff. Give progress updates at checkpoints; finish the turn
+at the agreed outcome or a real stopping condition, not merely at a PR boundary.
+Continue independent approved work around an open decision only when its
+dependencies are satisfied. Do not broaden the batch to the whole backlog.
+
+A skill cannot guarantee continuation across idle turns or session/resource
+limits. An explicitly requested persistent Goal can carry the same outcome
+across turns where supported; it does not change permissions. No recurring
+automation or self-prompting workaround is needed. On interruption, preserve
+the exact phase, head/base, checks and next action; reconcile them on resume
+instead of repeating completed work. A budget stop is not outcome completion.
 
 ## 5. Cleanup and rollback
 

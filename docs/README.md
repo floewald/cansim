@@ -48,6 +48,7 @@ These repository skills are short routing instructions, not parallel harnesses:
 | Diagnose an unexpected result | [cansim-diagnose](../.agents/skills/cansim-diagnose/SKILL.md) | [Diagnostic analysis](engineering/diagnostic-analysis.md); affected contract and original evidence. |
 | Prepare or perform an authorized hardware verification | [cansim-hil-verify](../.agents/skills/cansim-hil-verify/SKILL.md) | [Safety](safety/physical-bus-and-automation.md), [HIL entry point](../hil/README.md), selected procedure. |
 | Implement and hand off one bounded slice | [cansim-deliver-slice](../.agents/skills/cansim-deliver-slice/SKILL.md) | [Harness](engineering/harness.md), selected plan and boundary contracts. |
+| Continue an agreed batch across sequential PRs | [cansim-continue-delivery](../.agents/skills/cansim-continue-delivery/SKILL.md) | [Batch integration](engineering/git-workflow.md#authorized-multi-slice-batches); same per-slice harness and authority. |
 
 The skill frontmatter supports discovery; ordinary Markdown headings do not
 automatically load related documents. Source files need clear local comments

@@ -293,6 +293,12 @@ synchronized `main`, one PR; integrate before unrelated work. Related verified
 checkpoint commits stay on that branch, not on a stack of dependent branches.
 Push permission is not merge permission. Preserve shared history.
 
+For explicitly authorized runs covering several slices, use the
+[batch continuation loop](git-workflow.md#authorized-multi-slice-batches).
+The existing per-slice checks/review remain unchanged; integration is a
+progress checkpoint while eligible agreed work remains, not a mandatory
+handoff asking the user to repeat "go on".
+
 1. State the outcome, non-goals, and evidence matrix in the plan or issue.
 2. For a deep-lane slice, obtain one targeted read-only review before the final
    gate. A second reviewer needs an independent named risk—for example,

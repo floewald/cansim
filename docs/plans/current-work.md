@@ -5,6 +5,15 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+Verified workflow slice: [continuous delivery skill](continuous-delivery-workflow.md),
+branch `codex/continuous-delivery-skill` from synchronized `8a47c61` (PR #43).
+Adds an agreed-batch continuation route across sequential verified PRs, without
+new hardware or integration authority. Both skill validators, links, Markdown
+and seven fresh-context routing scenarios pass; the review's policy wording
+finding is corrected. No runtime/HIL test or automatic skill-discovery claim.
+Inspect Git for integration status. Application return point remains bounded
+recorder attachment to the merged background RX owner; no active batch Goal.
+
 Verified software slice: [V2.3b background RX](session-v2-background-rx.md), branch
 `codex/session-v2-background-rx` from synchronized `d4ff00c` (PR #42 integrated
 the finite incremental sink). One finite worker reuses the real v2 owner with
