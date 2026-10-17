@@ -381,7 +381,11 @@ submission. It uses only the immediate hardware slot, avoiding the pinned SDK's
 ambiguous error-after-software-queue-copy path. Known controller outcomes stay
 distinct from source uncertainty; source failure invalidates permission without
 erasing controller identity or inventing clean Stop. Unsent Unknown evidence
-is retained in memory, not claimed delivered after failure closes UART writes.
+is retained in memory, not claimed delivered after failure closes ordinary
+evidence writes. The [bounded source-fault diagnostic lane](gateway-session-v2.md#guarded-source-fault-visibility)
+can report Failed without draining that evidence or restoring control; an
+uncertain UART write still closes output. This repair has software evidence,
+not deployed HIL acceptance or proof of the original live fault.
 Its explicit profile/configuration and source/hash-bound manifest cannot be
 substituted by RX-v2, legacy H2 or fault images. This is software platform
 composition; audited host selection/background/native and physical acceptance

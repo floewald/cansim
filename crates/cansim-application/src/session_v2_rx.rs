@@ -355,12 +355,14 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
         {
             match SessionPayloadV2::decode(&packet) {
                 Ok(SessionPayloadV2::DiscoveryReport(report)) => {
-                    if report.nominal_bitrate_bps != self.bitrate
+                    if report.state == CaptureStateV2::Failed {
+                        // Passive fault visibility is not recovery/readiness.
+                        // Retain the original packet below; no Start follows.
+                        self.fail("gateway reports Failed; capture/control unavailable; cause not reported");
+                    } else if report.nominal_bitrate_bps != self.bitrate
                         || matches!(
                             report.state,
-                            CaptureStateV2::Starting
-                                | CaptureStateV2::Stopping
-                                | CaptureStateV2::Failed
+                            CaptureStateV2::Starting | CaptureStateV2::Stopping
                         )
                         || report.capture_epoch == u64::MAX
                         || self.report.is_some_and(|old| old != report)

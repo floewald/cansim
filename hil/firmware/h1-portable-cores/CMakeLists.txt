@@ -119,6 +119,15 @@ target_include_directories(h1_guarded_v2_platform_tests PRIVATE tests/fakes ../h
 target_link_libraries(h1_guarded_v2_platform_tests PRIVATE h1_gateway_v2_guarded_runtime)
 target_compile_options(h1_guarded_v2_platform_tests PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME h1_guarded_v2_platform_tests COMMAND h1_guarded_v2_platform_tests)
+add_test(NAME h1_failed_discovery_regression
+    COMMAND h1_guarded_v2_platform_tests --failed-discovery-regression)
+add_test(NAME h1_failed_discovery_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_guarded_v2_platform_tests>
+        -DPRODUCER_ARG=--diagnostic-vectors
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/guarded-discovery-diagnostic-v2.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
 add_test(NAME h1_gateway_v2_guarded_runtime_vectors_consistency
     COMMAND ${CMAKE_COMMAND}
         -DPRODUCER=$<TARGET_FILE:h1_gateway_v2_guarded_runtime_tests>
