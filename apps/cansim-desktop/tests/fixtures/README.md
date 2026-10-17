@@ -25,3 +25,11 @@ template, then pass through real admission/application projection/native DTO.
 The Rust test compares the fixture without normalization; the frontend test
 renders it through the actual shared SVG chart. This proves the software seam
 and rolling-page origin, not hardware, measured position or throughput.
+
+`guarded-v2-diagnostics.json` comes from the actual native diagnostic receipt
+before and after three scripted original I/O operations. Only the private
+temporary destination is normalized. Rust compares the serialized reports;
+the actual monitor consumes this same fixture. Counts describe diagnostic
+calls/bytes, not frames, complete capture, persisted command audit or authority.
+Silent-peer native composition separately checks the real guarded adapter and
+session failure using fake external I/O; neither fixture is hardware proof.

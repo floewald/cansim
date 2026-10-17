@@ -5,6 +5,22 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Completed software / next diagnostic gate:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
+branch `codex/native-guarded-v2-diagnostics` from synchronized `aa28dbf`.
+User authorized diagnostics-only attachment/offline proof. Backend checkpoint
+`a405a34` and UI/shared report fixture `d2e5936` are verified. Scoped native
+18/18, full desktop 60/60, adapter diagnostics 6/6, all-target desktop Clippy,
+reference frontend install/build/aggregate, format/220-file Markdown/diff and
+targeted review PASS. Later receipt edits are docs-only.
+Delivery receipt: [PR #75](https://github.com/floewald/cansim/pull/75).
+Inspect actual integration and sync main before requesting one fresh named
+diagnostic Connect/UART capture. The open native app predates this feature: rebuild/relaunch
+before that run, with ownership/preflight checked again.
+No unchanged core/firmware suite or physical retry. Observer is default-off on
+the existing raw stream; export follows source closure, independent of required
+audit/optional trace. No deadline change; request a named diagnostic run after
+software integration. Historical failure remains unresolved below.
+
 **Current HIL finding — do not retry:** after PR #73 merged at `c1e2010`,
 one approved native receive/recording Connect failed discovery. The
 [run receipt](../../hil/fixtures/native-guarded-v2-startup-2026-10-17.md) records
@@ -12,9 +28,9 @@ three locally accepted Discover writes, no positive reads/Ready/CAN, a closed
 source and an independently verified incomplete prefix. No Arm/target, flash,
 reset or repeat Connect. Ports are released; app remains on historical failure.
 Fresh-context analysis found no native/headless serial-setting divergence;
-cause is unknown. Next proposed small software slice: attach existing bounded
-native I/O diagnostics and prove silent-peer retention offline. Then request
-one fresh diagnostic Connect/UART capture, not another routine HIL retry.
+cause is unknown. Bounded native I/O diagnostics and silent-peer retention
+are now verified in software above, not a root-cause repair. Request one fresh
+diagnostic Connect/UART capture, not another routine HIL retry.
 Raw evidence stays ignored in `hil/artifacts/native-guarded-v2-startup-k46Ohi/`.
 
 **Software batch complete, integration receipt:** PR #72 merged at `1218988`;

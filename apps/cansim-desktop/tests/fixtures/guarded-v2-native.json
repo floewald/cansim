@@ -15,6 +15,7 @@
   "recording": null,
   "captureOriginDeviceUs": "100",
   "motorSamples": [],
+  "serialDiagnostics": null,
   "captureStopConfirmed": null,
   "connected": true,
   "destination": "/test-owned/guarded-v2-attempt",

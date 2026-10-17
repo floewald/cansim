@@ -1,6 +1,7 @@
 //! Explicit native binding of the existing audited worker and optional trace.
 
 use crate::gateway_lease::GatewayLeases;
+use crate::guarded_diagnostics::{DiagnosticReport, NativeDiagnostics};
 use cansim_application::*;
 use cansim_physical::{
     gateway_capture_admission_v2::CaptureAdmissionKindV2,
@@ -12,7 +13,7 @@ use std::{
     hash::{BuildHasher, Hasher},
     io::Write,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 use tauri::Manager;
@@ -27,6 +28,15 @@ impl RxSessionV2Port for NativePort {
     }
 }
 type Clock = Box<dyn FnMut() -> u64 + Send>;
+fn observed_port<P: std::io::Read + Write + Send + 'static>(
+    port: cansim_esp32_serial::SessionV2GuardedSerial<P>,
+    capture: Option<cansim_esp32_serial::DiagnosticCapture>,
+) -> NativePort {
+    match capture {
+        Some(c) => NativePort(Box::new(port.with_diagnostics(c))),
+        None => NativePort(Box::new(port)),
+    }
+}
 type Worker = BackgroundGuardedMotorSessionV2Owner<NativePort, Clock>;
 struct PreparedSession {
     worker: Worker,
@@ -42,6 +52,8 @@ pub struct NativeGuardedRequest {
     servo_disconnected: bool,
     #[serde(default)]
     record_traffic: bool,
+    #[serde(default)]
+    serial_diagnostics: bool,
 }
 impl NativeGuardedRequest {
     fn validate(&self) -> Result<(), String> {
@@ -95,6 +107,7 @@ pub struct NativeGuardedSnapshot {
     can_cancel: bool,
     capture_origin_device_us: Option<String>,
     motor_samples: Vec<NativeMotorSample>,
+    serial_diagnostics: Option<DiagnosticReport>,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -255,6 +268,7 @@ struct Attempt {
     command_uncertain: Option<String>,
     last_staging: Option<NativeStaging>,
     origin_device_us: Option<u64>,
+    diagnostics: Option<Arc<NativeDiagnostics>>,
     error: Option<String>,
 }
 #[derive(Default)]
@@ -408,6 +422,7 @@ impl Attempt {
             observations,
             motor_samples,
             capture_origin_device_us: self.origin_device_us.map(|t| t.to_string()),
+            serial_diagnostics: self.diagnostics.as_ref().map(|d| d.view()),
             audit_finish_attempted: self.audit_finish_attempted,
             selection_token: self.selection.as_ref().map(|(t, _)| t.clone()),
             command_waiting: self.command_waiting,
@@ -505,8 +520,9 @@ fn setup(
     registry: &ConnectionReservationRegistry,
     destination: &Path,
     nonce: [u8; 16],
-    record_traffic: bool,
-    opener: impl FnOnce() -> Result<NativePort, String>,
+    request: &NativeGuardedRequest,
+    diagnostics: &mut Option<Arc<NativeDiagnostics>>,
+    opener: impl FnOnce(Option<cansim_esp32_serial::DiagnosticCapture>) -> Result<NativePort, String>,
 ) -> Result<PreparedSession, SetupFailure> {
     // Preflight actual create-new storage BEFORE opening serial; successful
     // preflight is not a guarantee against later disk failure. Leave evidence.
@@ -523,12 +539,17 @@ fn setup(
         .and_then(|_| probe.sync_all())
         .map_err(|e| e.to_string())?;
     drop(probe);
+    // Keep this handle outside consuming owner/worker constructors so every
+    // setup error can export after those constructors have released the source.
+    if request.serial_diagnostics {
+        *diagnostics = Some(Arc::new(NativeDiagnostics::create(destination)?));
+    }
     let source = RxSessionV2ArchiveSource {
         origin: RxSessionV2ArchiveOrigin::LiveEsp32Gateway,
         adapter: 1,
         channel: 0,
     };
-    let recording = if record_traffic {
+    let recording = if request.record_traffic {
         Some(RxSessionV2RecorderWorker::start(
             256,
             RxSessionV2Recording::create(destination.join("capture.csrs"), source)
@@ -545,7 +566,7 @@ fn setup(
         nonce,
         500000,
         RxSessionV2Limits::default(),
-        opener,
+        || opener(diagnostics.as_ref().map(|d| d.capture())),
         clock,
     ) {
         Ok(rx) => rx,
@@ -646,12 +667,14 @@ impl NativeGuardedV2 {
             .lock()
             .map_err(|_| "native guarded workspace poisoned".into())
     }
-    fn start_with(
+    fn start_observed(
         &self,
         leases: &GatewayLeases,
         settings: &RecordingStorageSettings,
         request: NativeGuardedRequest,
-        opener: impl FnOnce() -> Result<NativePort, String>,
+        opener: impl FnOnce(
+            Option<cansim_esp32_serial::DiagnosticCapture>,
+        ) -> Result<NativePort, String>,
         nonce: [u8; 16],
     ) -> Result<NativeGuardedSnapshot, String> {
         request.validate()?;
@@ -670,7 +693,7 @@ impl NativeGuardedV2 {
             rows.insert(
                 id.clone(),
                 Attempt {
-                    port: request.port,
+                    port: request.port.clone(),
                     destination: destination.clone(),
                     operation: "starting",
                     worker: None,
@@ -690,20 +713,31 @@ impl NativeGuardedV2 {
                     command_uncertain: None,
                     last_staging: None,
                     origin_device_us: None,
+                    diagnostics: None,
                     error: None,
                 },
             );
         }
         // The slot remains visibly Starting, but no workspace lock spans I/O.
+        let mut diagnostics = None;
         let opened = setup(
             &leases.registry(),
             &destination,
             nonce,
-            request.record_traffic,
+            &request,
+            &mut diagnostics,
             opener,
         );
+        // An error consumes/closes the source before this observational export.
+        // Never hold the workspace lock during disk I/O or replace its error.
+        if opened.is_err()
+            && let Some(d) = &diagnostics
+        {
+            d.finish();
+        }
         let mut rows = self.lock()?;
         let row = rows.get_mut(&id).ok_or("native attempt missing")?;
+        row.diagnostics = diagnostics;
         match opened {
             Ok(PreparedSession {
                 worker,
@@ -725,6 +759,20 @@ impl NativeGuardedV2 {
             }
         }
         row.snapshot(&id)
+    }
+    #[cfg(test)]
+    fn start_with(
+        &self,
+        leases: &GatewayLeases,
+        settings: &RecordingStorageSettings,
+        request: NativeGuardedRequest,
+        opener: impl FnOnce() -> Result<NativePort, String>,
+        nonce: [u8; 16],
+    ) -> Result<NativeGuardedSnapshot, String> {
+        // Existing tests deliberately leave the raw observer disabled. New
+        // observer composition tests supply the real raw seam to start_observed.
+        assert!(!request.serial_diagnostics);
+        self.start_observed(leases, settings, request, |_| opener(), nonce)
     }
     fn status(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
         self.lock()?
@@ -774,8 +822,19 @@ impl NativeGuardedV2 {
         Ok(w)
     }
     fn close(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
+        self.close_with_export(id, |d| d.finish())
+    }
+    fn close_with_export(
+        &self,
+        id: &str,
+        export: impl FnOnce(&NativeDiagnostics),
+    ) -> Result<NativeGuardedSnapshot, String> {
         let mut worker = self.take_worker(id, "joining", false)?;
         let result = worker.close(); // Resource release only: never hidden Stop/Disarm.
+        let diagnostic = self.lock()?.get(id).and_then(|r| r.diagnostics.clone());
+        if let Some(d) = diagnostic {
+            export(&d);
+        }
         let mut rows = self.lock()?;
         let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
         r.joined = true;
@@ -901,13 +960,13 @@ pub async fn start_guarded_v2_monitor(
         request.validate()?;
         let settings = crate::recording_settings::resolve_for_start(&app)?;
         let port = request.port.clone();
-        app.state::<NativeGuardedV2>().start_with(
+        app.state::<NativeGuardedV2>().start_observed(
             &app.state::<crate::DesktopState>().gateway_leases,
             &settings,
             request,
-            || {
+            |capture| {
                 cansim_esp32_serial::open_session_v2_guarded_explicit(&port)
-                    .map(|p| NativePort(Box::new(p)))
+                    .map(|p| observed_port(p, capture))
             },
             nonce(),
         )
@@ -1015,6 +1074,7 @@ mod tests {
         closed: bool,
         incoming: VecDeque<u8>,
         fail_read: bool,
+        silent: bool,
         allow_control: bool,
         controls: Vec<cansim_physical::gateway_tx_payload_v2::TxControlV2>,
         audit: Option<PathBuf>,
@@ -1091,6 +1151,13 @@ mod tests {
             // This peer deliberately cannot answer Arm/target/Disarm. Any such
             // write makes the native observation-only composition test fail.
             let control = SessionPayloadV2::decode(&packet).expect("capture control only");
+            {
+                let mut peer = self.peer.lock().unwrap();
+                if peer.silent {
+                    peer.writes.push(control);
+                    return Ok(());
+                }
+            }
             let reply = match control {
                 SessionPayloadV2::Discover => vector(
                     include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
@@ -1125,6 +1192,7 @@ mod tests {
             isolated_bench: true,
             servo_disconnected: true,
             record_traffic: false,
+            serial_diagnostics: false,
         }
     }
     fn fixture() -> (std::path::PathBuf, RecordingStorageSettings) {
@@ -1133,12 +1201,141 @@ mod tests {
         (dir, settings)
     }
     fn open(peer: Arc<Mutex<Peer>>) -> NativePort {
-        NativePort(Box::new(SessionV2GuardedSerial::new(Wire {
-            peer,
-            queued: VecDeque::new(),
-            output: vec![],
-        })))
+        open_observed(peer, None)
     }
+    fn open_observed(
+        peer: Arc<Mutex<Peer>>,
+        capture: Option<cansim_esp32_serial::DiagnosticCapture>,
+    ) -> NativePort {
+        observed_port(
+            SessionV2GuardedSerial::new(Wire {
+                peer,
+                queued: VecDeque::new(),
+                output: vec![],
+            }),
+            capture,
+        )
+    }
+    #[test]
+    fn guarded_v2_silent_peer_preserves_original_idle_io_without_opening_control() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer {
+            silent: true,
+            ..Peer::default()
+        }));
+        let mut req = request();
+        req.serial_diagnostics = true;
+        req.record_traffic = true;
+        let failed = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |c| Ok(open_observed(peer.clone(), c)),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert!(failed.joined && failed.error.as_ref().unwrap().contains("reply deadline"));
+        assert!(!failed.armed && !failed.can_arm && failed.commands.is_empty());
+        assert!(failed.capture_origin_device_us.is_none());
+        assert!(
+            !Path::new(&failed.destination)
+                .join("commands.audit")
+                .exists()
+        );
+        assert_eq!(failed.serial_diagnostics.unwrap().status, "exported");
+        let text =
+            std::fs::read_to_string(Path::new(&failed.destination).join("serial.diag")).unwrap();
+        assert_eq!(
+            text.lines().filter(|l| l.contains("write ok:16 ")).count(),
+            3
+        );
+        assert_eq!(
+            text.lines().filter(|l| l.contains("flush ok:0 -")).count(),
+            3
+        );
+        assert!(text.contains("read error:TimedOut:None -"));
+        assert!(!text.contains("truncation=Some"));
+        let recording =
+            open_rx_session_v2_archive(Path::new(&failed.destination).join("capture.csrs"))
+                .unwrap();
+        assert_eq!(recording.records.len(), 3);
+        assert!(recording.summary.is_none());
+        assert_eq!(recording.recovery, RxSessionV2ArchiveRecovery::Incomplete);
+        assert!(peer.lock().unwrap().closed);
+        assert_eq!(
+            peer.lock().unwrap().writes,
+            vec![SessionPayloadV2::Discover; 3]
+        );
+        assert!(leases.claim("diagnostic setup released").is_ok());
+        assert!(dir.exists());
+    }
+
+    #[test]
+    fn guarded_v2_diagnostic_export_cannot_hold_workspace_or_change_source_result() {
+        let state = Arc::new(NativeGuardedV2::default());
+        let leases = GatewayLeases::default();
+        let (_dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let mut req = request();
+        req.serial_diagnostics = true;
+        let live = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |c| Ok(open_observed(peer.clone(), c)),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert_eq!(
+            live.serial_diagnostics.as_ref().unwrap().status,
+            "collecting"
+        );
+        let (entered_tx, entered_rx) = std::sync::mpsc::sync_channel(0);
+        let (release_tx, release_rx) = std::sync::mpsc::sync_channel(0);
+        let cloned = state.clone();
+        let id = live.attempt_id.clone();
+        let join = std::thread::spawn(move || {
+            cloned
+                .close_with_export(&id, |d| {
+                    d.finish_with(|_, _| {
+                        entered_tx.send(()).unwrap();
+                        release_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+                        Err(io::Error::from(io::ErrorKind::StorageFull))
+                    })
+                })
+                .unwrap()
+        });
+        entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(
+            peer.lock().unwrap().closed,
+            "port must close before diagnostic disk work"
+        );
+        assert!(
+            leases
+                .claim("diagnostic export does not own serial")
+                .is_ok()
+        );
+        let pending = state.status(&live.attempt_id).unwrap();
+        assert_eq!(pending.serial_diagnostics.unwrap().status, "exporting");
+        assert!(!pending.connected && !pending.can_arm);
+        release_tx.send(()).unwrap();
+        let closed = join.join().unwrap();
+        assert!(
+            closed.joined && closed.error.is_none(),
+            "optional diagnostic failure cannot replace source result"
+        );
+        assert_eq!(closed.serial_diagnostics.unwrap().status, "exportFailed");
+        assert_eq!(
+            peer.lock().unwrap().writes.len(),
+            2,
+            "resource close/export sends no Stop/control"
+        );
+    }
+
     #[test]
     fn guarded_v2_preflight_and_shared_lease_refuse_before_opener() {
         let state = NativeGuardedV2::default();
@@ -1175,6 +1372,67 @@ mod tests {
         assert!(!rows[0].connected);
         drop(lease);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_diagnostics_wait_for_resource_join_not_capture_stop() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (_dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let mut req = request();
+        req.serial_diagnostics = true;
+        let live = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |c| Ok(open_observed(peer.clone(), c)),
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().incoming.extend(vector(
+            include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+            "read.2",
+        ));
+        wait_view(&state, &live.attempt_id, |s| !s.observations.is_empty());
+        state.stop(&live.attempt_id).unwrap();
+        let stopped = wait_view(&state, &live.attempt_id, |s| !s.connected);
+        assert_eq!(stopped.serial_diagnostics.unwrap().status, "collecting");
+        let path = Path::new(&live.destination).join("serial.diag");
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert!(closed.error.is_none() && closed.capture_stop_confirmed == Some(true));
+        assert_eq!(closed.serial_diagnostics.unwrap().status, "exported");
+        let text = std::fs::read_to_string(path).unwrap();
+        assert!(
+            text.contains("read ok:")
+                && text.contains("write ok:")
+                && text.contains("flush ok:0 -")
+        );
+        assert!(peer.lock().unwrap().closed);
+    }
+
+    #[test]
+    fn guarded_v2_diagnostic_storage_preflight_fails_before_opener() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (root, settings) = fixture();
+        std::fs::write(&root, b"occupied storage root").unwrap();
+        let mut req = request();
+        req.serial_diagnostics = true;
+        let failed = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |_| panic!("storage failure cannot open serial"),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert!(failed.joined && failed.error.is_some() && failed.serial_diagnostics.is_none());
+        assert_eq!(std::fs::read(&root).unwrap(), b"occupied storage root");
+        assert!(leases.claim("preflight did not reserve serial").is_ok());
     }
     #[test]
     fn guarded_v2_real_transport_owner_and_audit_lifecycle_without_tx() {
@@ -1838,12 +2096,13 @@ mod tests {
         let peer = Arc::new(Mutex::new(Peer::default()));
         let mut req = request();
         req.record_traffic = true;
+        req.serial_diagnostics = true;
         let failed = state
-            .start_with(
+            .start_observed(
                 &leases,
                 &settings,
                 req,
-                || {
+                |capture| {
                     let attempt = std::fs::read_dir(&dir)
                         .unwrap()
                         .next()
@@ -1851,12 +2110,22 @@ mod tests {
                         .unwrap()
                         .path();
                     std::fs::write(attempt.join("commands.audit"), b"already exists").unwrap();
-                    Ok(open(peer.clone()))
+                    Ok(open_observed(peer.clone(), capture))
                 },
                 [0x11; 16],
             )
             .unwrap();
         assert!(failed.joined && !failed.connected && failed.error.is_some());
+        assert_eq!(
+            failed.serial_diagnostics.as_ref().unwrap().status,
+            "exported"
+        );
+        let diagnostic =
+            std::fs::read_to_string(Path::new(&failed.destination).join("serial.diag")).unwrap();
+        assert!(
+            diagnostic.contains("read ok:"),
+            "post-Ready failure retains original response bytes too"
+        );
         assert!(peer.lock().unwrap().closed);
         assert!(leases.claim("failed setup released").is_ok());
         let trace = open_rx_session_v2_archive(Path::new(&failed.destination).join("capture.csrs"))

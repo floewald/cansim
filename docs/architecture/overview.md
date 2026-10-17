@@ -568,6 +568,16 @@ the shared marker/step chart. Raw-row/point selection is local, with explicit
 unloaded selection. No second source, chart-driven recording, live freshness or
 measured actuator feedback is introduced; native HIL acceptance remains open.
 
+An [opt-in native I/O diagnostic attachment](../plans/native-guarded-v2-diagnostics.md)
+wraps that same raw guarded stream with the existing bounded `DiagnosticSerial`.
+Create-new output preflight precedes serial. Capture remains memory-only during
+I/O; failed setup or explicit resource join exports its original prefix after
+source release, outside workspace/report/file locks. Passive DTO polls clone
+only the small receipt, not captured bytes. Observer/export errors and visible
+truncation stay separate from source health, optional trace, required audit and
+permission. It adds no reader, protocol retry, deadline change or root-cause
+claim; a new diagnostic physical attempt is separately authorized.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text

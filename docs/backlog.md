@@ -2,6 +2,13 @@
 
 ## Current ordering — 2026-10-17
 
+The [first native receive attempt](../hil/fixtures/native-guarded-v2-startup-2026-10-17.md)
+failed before Ready, with three locally accepted Discover writes and no positive
+reads. Cause remains unknown. The [small native diagnostics slice](plans/native-guarded-v2-diagnostics.md)
+adds opt-in bounded original I/O capture/export without changing handshake or
+permission. Next physical gate is one explicitly approved diagnostic Connect
+with paired UART evidence, not a timeout workaround or another routine retry.
+
 The approved prototype is integrated (PR #69); the
 [actual Tauri entry composition](plans/native-workbench-composition.md) now
 uses existing Rust virtual data for chart/messages/selected frame/example
