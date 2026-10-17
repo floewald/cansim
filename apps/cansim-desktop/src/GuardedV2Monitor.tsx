@@ -23,6 +23,8 @@ interface Snapshot {
   recording: {submitted: string; acknowledged: string; accepting: boolean; finished: boolean;
     closed: boolean; failure: string | null; admissionClosed: boolean; finishAttempted: boolean} | null;
   captureOriginDeviceUs: string | null; motorSamples: PhysicalBenchSample[];
+  serialDiagnostics: {path: string; status: string; maxEvents: number; maxBytes: number; maxUs: number;
+    retainedEvents: number | null; retainedBytes: number | null; truncation: string | null; error: string | null} | null;
 }
 
 // Native ownership outlives this view. Mount, navigation and polling never
@@ -32,6 +34,7 @@ export function GuardedV2Monitor() {
   const [isolated, setIsolated] = useState(false);
   const [servoAbsent, setServoAbsent] = useState(false);
   const [recordTraffic, setRecordTraffic] = useState(false);
+  const [serialDiagnostics, setSerialDiagnostics] = useState(false);
   const [target, setTarget] = useState("725");
   const [controlBlocked, setControlBlocked] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -82,7 +85,7 @@ export function GuardedV2Monitor() {
     setBusy(true); setError(null);
     try {
       const value = await invoke<Snapshot | Snapshot[]>(command, starting ? { request: {
-        port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic,
+        port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic, serialDiagnostics,
       } } : listing ? undefined : controlling ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken,
         action: action === "target" ? {kind: action, targetTicks: Number(target)} : {kind: action}} : { attemptId: report!.attemptId });
       if (!mounted.current || request !== epoch.current) return;
@@ -113,11 +116,21 @@ export function GuardedV2Monitor() {
     <p><label><input type="checkbox" aria-label="Isolated Classic CAN bench confirmed" checked={isolated} onChange={e => setIsolated(e.target.checked)} /> Isolated Classic CAN bench confirmed</label></p>
     <p><label><input type="checkbox" aria-label="Servo disconnected and unpowered confirmed" checked={servoAbsent} onChange={e => setServoAbsent(e.target.checked)} /> Servo disconnected and unpowered confirmed</label></p>
     <p><label><input type="checkbox" aria-label="Record traffic from Connect" checked={recordTraffic} onChange={e => setRecordTraffic(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Record traffic from Connect (optional, finite)</label></p>
+    <p><label><input type="checkbox" aria-label="Capture serial I/O diagnostics" checked={serialDiagnostics} onChange={e => setSerialDiagnostics(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Capture serial I/O diagnostics (optional, bounded)</label></p>
     {error && <p role="alert" className="error">{error}</p>}
     {busy && <p role="status">Waiting for native operation… No completion assumed.</p>}
     {report && <>
       <p role="status">{statusUnavailable ? "Status unavailable — last snapshot only" : report.joined ? "Resource closed — historical snapshot" : report.connected ? report.sourceState : "Source closed — explicit resource join still required"}</p>
       {report.error && <p role="alert" className="error">{report.error}</p>}
+      {report.serialDiagnostics && <section aria-label="Serial I/O diagnostic receipt">
+        <h3>Serial I/O diagnostics · bounded prefix</h3>
+        <p>Status: {report.serialDiagnostics.status} · <code>{report.serialDiagnostics.path}</code></p>
+        <p>Limits: {report.serialDiagnostics.maxEvents} events / {report.serialDiagnostics.maxBytes} bytes / {report.serialDiagnostics.maxUs / 1000000} s from observer creation. Saved after failed setup or resource closure, not capture Stop. No export on polling or app exit.</p>
+        <p>Retained events: {report.serialDiagnostics.retainedEvents ?? "not exported yet"} · bytes: {report.serialDiagnostics.retainedBytes ?? "unknown until export"}</p>
+        {report.serialDiagnostics.truncation && <p className="warning">Diagnostic prefix truncated: {report.serialDiagnostics.truncation}</p>}
+        {report.serialDiagnostics.error && <p className="error" role="alert">Diagnostics only: {report.serialDiagnostics.error}</p>}
+        <p className="signal-source">Original host I/O outcomes, not device receipt, CAN trace completion or command audit. Bounds/truncation are reported after export.</p>
+      </section>}
       <dl><div><dt>Attempt / endpoint</dt><dd>{report.attemptId} · {report.port}</dd></div>
         <div><dt>Command audit directory</dt><dd>{report.destination}</dd></div>
         <div><dt>Audit</dt><dd>{report.auditFinished ? "Audit finalized" : "Not finalized"} · commands.audit, independent of optional traffic recording</dd></div>

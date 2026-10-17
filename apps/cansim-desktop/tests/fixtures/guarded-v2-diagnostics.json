@@ -1,0 +1,24 @@
+{
+  "collecting": {
+    "path": "<private-attempt>/serial.diag",
+    "status": "collecting",
+    "maxEvents": 4096,
+    "maxBytes": 65536,
+    "maxUs": 30000000,
+    "retainedEvents": null,
+    "retainedBytes": null,
+    "truncation": null,
+    "error": null
+  },
+  "exported": {
+    "path": "<private-attempt>/serial.diag",
+    "status": "exported",
+    "maxEvents": 4096,
+    "maxBytes": 65536,
+    "maxUs": 30000000,
+    "retainedEvents": 3,
+    "retainedBytes": 2,
+    "truncation": null,
+    "error": null
+  }
+}

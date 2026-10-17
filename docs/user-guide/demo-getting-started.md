@@ -77,6 +77,22 @@ intake. CAN rows replace a snapshot within the last 128 original records,
 not an indefinitely appended frame list or inferred ECU inventory. Failed
 status queries label the last snapshot and leave **Close resources** available.
 
+For an explicitly authorized diagnostic attempt, select **Capture serial I/O
+diagnostics** before Connect (default off). The same port/reader observes a
+prefix of original read/write/flush outcomes, including idle read errors and
+partial-write acceptance. Limits are 4096 events, 65536 retained bytes and
+30 seconds from observer creation; hitting a bound does not stop the source.
+After failed setup, or after explicit **Close resources**, `serial.diag` is
+exported beside the other attempt files. Capture Stop alone does not export it.
+The diagnostic receipt shows collecting/exported/exportFailed, final counts,
+truncation and errors separately from capture, optional trace and required audit.
+While collecting, counts/truncation are not queried; they are reported at export.
+Polling/app exit does not export or retry. A precreated empty file is not saved
+evidence. Diagnostic disk errors cannot replace the source result or turn
+missing capability into readiness. Keep the private file local; its clock is
+host-monotonic microseconds relative to wrapper creation, not CAN wire/device
+time. This adds evidence, not a repair for the silent gateway attempt.
+
 **Stop capture** requests protocol Stop, **Close resources** joins/releases the
 USB owner, and **Finish command audit** separately seals the required companion
 after that join. No hidden Stop/Disarm or cleanup control is sent by resource

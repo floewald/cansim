@@ -7,11 +7,14 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 **Active small software slice:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
 branch `codex/native-guarded-v2-diagnostics` from synchronized `aa28dbf`.
-User authorized diagnostics-only attachment/offline proof. Default-off bounded
-observer on the existing raw stream; export after source closure, independent
-of required audit/optional trace. Backend checkpoint first, then minimal UI,
-one review/final relevant gates/integration. No hardware action or deadline
-change; retain the failure below and request a named diagnostic run afterward.
+User authorized diagnostics-only attachment/offline proof. Backend checkpoint
+`a405a34` plus minimal UI/shared report fixture is implemented. Scoped native
+18/18, adapter diagnostics 6/6, actual monitor script and targeted review PASS.
+Next: final desktop/UI/reference frontend/docs gate, commit/PR/integrate/sync.
+No unchanged core/firmware suite or physical retry. Observer is default-off on
+the existing raw stream; export follows source closure, independent of required
+audit/optional trace. No deadline change; request a named diagnostic run after
+software integration. Historical failure remains unresolved below.
 
 **Current HIL finding — do not retry:** after PR #73 merged at `c1e2010`,
 one approved native receive/recording Connect failed discovery. The

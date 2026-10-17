@@ -133,6 +133,7 @@ mod tests {
     fn original_io_is_bounded_and_exported_only_once() {
         let dir = directory();
         let d = NativeDiagnostics::create(&dir).unwrap();
+        let collecting = d.view();
         let mut io = cansim_esp32_serial::DiagnosticSerial::new(
             std::io::Cursor::new(vec![7, 8]),
             d.capture(),
@@ -151,6 +152,16 @@ mod tests {
         assert!(text.contains("flush ok:0 -"));
         assert_eq!(d.view().status, "exported");
         assert_eq!(d.view().retained_events, Some(3));
+        let mut contract = serde_json::json!({"collecting":collecting, "exported":d.view()});
+        contract["collecting"]["path"] = serde_json::json!("<private-attempt>/serial.diag");
+        contract["exported"]["path"] = serde_json::json!("<private-attempt>/serial.diag");
+        assert_eq!(
+            contract,
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/guarded-v2-diagnostics.json"
+            ))
+            .unwrap()
+        );
         d.finish();
         assert_eq!(
             std::fs::read_to_string(dir.join("serial.diag")).unwrap(),

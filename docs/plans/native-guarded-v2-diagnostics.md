@@ -58,3 +58,22 @@ Initial missing-observer red is saved in `/tmp/cansim-native-diag-red.log`;
 focused green in `/tmp/cansim-native-diag-backend-checkpoint.log`.
 Default-off DTO fixture remains producer-checked. No hardware opened.
 Next checkpoint: opt-in UI and a shared exported diagnostic report fixture.
+
+## UI checkpoint
+
+Default-off pre-Connect checkbox and factual diagnostic receipt implemented.
+The module's exact serialized collecting/exported reports (only destination
+normalized) are consumed by the actual monitor regression. It checks opt-in
+request binding, no export from display/polling, explicit unknown counts,
+truncation/errors and diagnostics-only failure preserving native control hints.
+Eighteen scoped native/module tests and six existing adapter diagnostics
+contracts PASS; the latter cover original partial writes, flush uncertainty,
+limits, exact hex and observer clock near misses without another framework.
+This remains software proof; no serial/analyser/device has been opened.
+Same-review completed-diff closure PASS for original I/O, source release/export
+ordering, all consuming setup failures, lock scope and evidence independence.
+Final gate is scoped to the changed desktop adapter/UI: all desktop tests and
+all-target Clippy, existing adapter diagnostics contracts, reference frontend
+install/build/aggregate, formatting and Markdown/diff. No core/application,
+protocol/format or firmware implementation changed; do not repeat their whole
+unchanged suites or any hardware attempt. Integration remains pending.

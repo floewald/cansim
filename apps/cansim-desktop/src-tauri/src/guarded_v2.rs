@@ -1412,6 +1412,28 @@ mod tests {
         );
         assert!(peer.lock().unwrap().closed);
     }
+
+    #[test]
+    fn guarded_v2_diagnostic_storage_preflight_fails_before_opener() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (root, settings) = fixture();
+        std::fs::write(&root, b"occupied storage root").unwrap();
+        let mut req = request();
+        req.serial_diagnostics = true;
+        let failed = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |_| panic!("storage failure cannot open serial"),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert!(failed.joined && failed.error.is_some() && failed.serial_diagnostics.is_none());
+        assert_eq!(std::fs::read(&root).unwrap(), b"occupied storage root");
+        assert!(leases.claim("preflight did not reserve serial").is_ok());
+    }
     #[test]
     fn guarded_v2_real_transport_owner_and_audit_lifecycle_without_tx() {
         let state = NativeGuardedV2::default();
