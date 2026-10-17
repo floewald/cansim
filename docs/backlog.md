@@ -2,6 +2,15 @@
 
 ## Current ordering — 2026-10-17
 
+The approved prototype is integrated (PR #69); the
+[actual Tauri entry composition](plans/native-workbench-composition.md) now
+uses existing Rust virtual data for chart/messages/selected frame/example
+summary, with a left searchable signal table and compact chart tools. Native
+window walkthrough remains pending; docking/floating, trace overview navigator,
+layered charts and configured node grouping are follow-ups, not implemented
+by this layout. Guarded-v2 native setup/control/audit/recording binding remains
+the next technical step before the combined hardware UI acceptance.
+
 Headless guarded-v2 now has one freshly approved
 [physical recorded-cycle pass](../hil/fixtures/session-v2-guarded-2026-10-17.md):
 gateway-only flash, target 725, controller success and later ECU status target

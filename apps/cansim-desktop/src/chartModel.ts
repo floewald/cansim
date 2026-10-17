@@ -3,7 +3,7 @@ import type { ChartWindow } from "./chartViewport";
 export interface ChartSample { timeMs: number; value: number; rawSequence: string; segment: string; evidenceLabel?: string; }
 export interface ChartSeries {
   id: string; label: string; unit: string; colour: string; minimum: number; maximum: number;
-  interpolation: "step" | "linear"; samples: ChartSample[]; defaultVisible?: boolean;
+  interpolation: "step" | "linear"; samples: ChartSample[]; defaultVisible?: boolean; group?: string;
 }
 export interface ChartPoint extends ChartSample { x: number; y: number; outOfRange: boolean; }
 export function buildLane(series: ChartSeries, width: number, endMs?: number, window?: ChartWindow) {

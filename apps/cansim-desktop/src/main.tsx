@@ -214,6 +214,16 @@ export function App() {
   useEffect(() => { let active = true; motorSession.current = null; motorPageRequest.current = null; setHasMore(false); setMotorError(null); setMotor(null); setRows([]); setCatalog([]); setSelectedTrace(null); invoke<MotorReport>("run_motor_preset", { preset }).then((report) => { if (!active) return; motorSession.current = report.sessionId; setMotor(report); setRows(report.tracePage.rows); setCatalog(report.tracePage.signalCatalog); setSelectedTrace(report.tracePage.rows[0]?.sequence ?? null); setHasMore(report.tracePage.hasMore); }).catch((reason: unknown) => active && setMotorError(String(reason))); return () => { active = false; motorSession.current = null; }; }, [preset, run]);
 
   const selectedRow = rows.find((row) => row.sequence === selectedTrace) ?? null;
+  // The monitor can reference an immutable observation whose trace page is not
+  // loaded. Show that exact raw snapshot, never fall back to another frame or
+  // fetch a page as a side effect of inspecting it.
+  const selectedLatest = motor?.latestMessages.rows.find(row => row.latestSequence === selectedTrace) ?? null;
+  const selectedRaw = selectedRow ? { sequence: selectedRow.sequence, atNanos: selectedRow.atNanos,
+    identifier: selectedRow.identifier, identifierFormat: selectedRow.identifierFormat, form: selectedRow.form,
+    payload: selectedRow.payload, hasPayload: selectedRow.hasPayload }
+    : selectedLatest ? { sequence: selectedLatest.latestSequence, atNanos: selectedLatest.observedAtNanos,
+      identifier: selectedLatest.identifier, identifierFormat: selectedLatest.identifierFormat, form: selectedLatest.form,
+      payload: selectedLatest.payload, hasPayload: selectedLatest.hasPayload } : null;
   const chartSeries = useMemo<ChartSeries[]>(() => {
     const segment = motor?.sessionId ?? "unloaded";
     const at = (row: TraceRow) => Number(BigInt(row.atNanos)) / 1_000_000;
@@ -222,6 +232,7 @@ export function App() {
     }));
     return [{
       id: "fixture-position", label: "Position · fixture", unit: "ticks", colour: "var(--wb-signal-actual)",
+      group: "Fixture decoder",
       minimum: 0, maximum: Math.max(1, ...positions.map(sample => sample.value)),
       interpolation: "step" as const, samples: positions,
     }, ...catalog.map((entry, index) => {
@@ -230,7 +241,7 @@ export function App() {
           .map(sample => ({ timeMs: at(row), value: Number(sample.rawValue), rawSequence: row.sequence, segment })) : []);
       const finite = samples.filter(sample => Number.isFinite(sample.value));
       return {
-        id: signalKey(entry), label: entry.signalName, unit: entry.unit,
+        id: signalKey(entry), label: entry.signalName, unit: entry.unit, group: entry.messageName,
         colour: ["var(--wb-signal-target)", "var(--chart-direction)", "var(--chart-speed)"][index % 3],
         minimum: Math.min(0, ...finite.map(sample => sample.value)), maximum: Math.max(1, ...finite.map(sample => sample.value)),
         interpolation: "step" as const, samples, defaultVisible: entry.signalName === "SpeedPercent",
@@ -279,23 +290,24 @@ export function App() {
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /></section>
     <section data-workspace="bench" hidden={workspace !== "bench"}><BenchPlaceholder /></section>
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
-    <h1>{mode === "motor" ? "Virtual motor analysis" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
+    <h1>{mode === "motor" ? "Virtual workbench" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
     {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}
     <div hidden={mode !== "finite"}><FiniteRecordingControls /></div>
     {mode === "motor" && <>
-      <p className="subtitle">{browserPreview ? "Read-only browser preview of completed Rust virtual sessions. Preset buttons select cached results; they do not run live simulation." : "Included DBC profile v0 over a deterministic virtual session. No physical adapter is selected."}</p>
+      <p className="subtitle">{browserPreview ? "Completed Rust snapshots · read-only browser mode · no hardware" : "Completed virtual session · motor-v1 / included DBC v0 · no hardware selected"}</p>
       <section className="toolbar">
         <button className={preset === "forward" ? "selected" : ""} onClick={() => { setPreset("forward"); setRun(value => value + 1); }}>{browserPreview ? "View forward" : "Run forward"}</button>
         <button className={preset === "forward-stop-reverse" ? "selected" : ""} onClick={() => { setPreset("forward-stop-reverse"); setRun(value => value + 1); }}>{browserPreview ? "View forward / stop / reverse" : "Run forward / stop / reverse"}</button>
       </section>
       {motorError && <p className="error">Virtual tracer failed: {motorError}</p>}
       {motor && <>
-        <div className="analysis-session-strip"><span>Controller → virtual CAN → Motor ECU</span><span>Command 0x100 · FD status 0x101</span><span>Final position: {motor.finalState.positionTicks} ticks</span><span>{rows.length} loaded frames {hasMore ? "· partial view" : "· all fixture frames loaded"}</span></div>
-        <LatestMessages snapshot={motor.latestMessages} selectedSequence={selectedTrace} loadedSequences={new Set(rows.map(row => row.sequence))} onSelect={setSelectedTrace}/>
+        <div className="analysis-session-strip"><span>Controller → virtual CAN → Motor ECU</span><span>Command 0x100 · FD status 0x101</span><span>{rows.length} loaded frames {hasMore ? "· partial view" : "· all fixture frames loaded"}</span></div>
+        <div className="virtual-workbench" aria-label="Virtual workbench panes"><div className="virtual-workbench-observations">
         <section className="card" data-view-pane="chart"><h2>Signal chart</h2>
           <EngineeringChart series={chartSeries} selectedSequence={selectedTrace} onSelect={setSelectedTrace}
             sourceLabel={`Completed virtual session · position: fixture decoder · command: DBC ${motor.tracePage.definitionRevision}`}/>
         </section>
+        <LatestMessages snapshot={motor.latestMessages} selectedSequence={selectedTrace} loadedSequences={new Set(rows.map(row => row.sequence))} onSelect={setSelectedTrace}/>
         <section className="card" data-view-pane="trace"><h2>Trace · raw observed frames</h2>
           <div className="table-wrap"><table><thead><tr><th>Sequence</th><th>Time</th><th>ID</th><th>Payload</th><th>Included DBC outcome</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.sequence} className={selectedRow?.sequence === row.sequence ? "selected-row" : ""} onClick={() => setSelectedTrace(row.sequence)}>
@@ -303,11 +315,31 @@ export function App() {
             </tr>)}</tbody></table></div>
           {hasMore && <button className="load-more" onClick={loadMotor}>Load next virtual trace page</button>}
         </section>
+        </div><aside className="virtual-workbench-details">
+          <section className="card" aria-label="Virtual example summary"><h2>Motor example · virtual</h2>
+            <p className="signal-source">Final simulated state, not the selected chart point</p>
+            <div className="virtual-position">{motor.finalState.positionTicks} <small>ticks</small></div>
+            <p className="signal-source">Virtual only · Classic commands / FD status</p>
+            <details className="example-context"><summary>About this example</summary><p>Completed motor-v1 fixture, not the ESP motor-target-v1 profile or physical shaft feedback. Presets run through the existing Rust application; target/servo controls require the separate guarded-v2 native binding.</p></details>
+          </section>
+          <section className="card inspector" aria-label="Selected frame" data-selected-sequence={selectedRaw?.sequence ?? selectedTrace ?? ""}><h2>Selected frame {selectedRaw ? `#${selectedRaw.sequence}` : ""}</h2>
+            <p className="signal-source">Select a chart marker, message reference or raw row.</p>
+            {selectedRaw ? <><dl><div><dt>Source</dt><dd>Virtual session {motor.sessionId}</dd></div>
+              <div><dt>Virtual time</dt><dd>{time(selectedRaw.atNanos)}</dd></div>
+              <div><dt>CAN identity</dt><dd>{selectedRaw.identifier} · {selectedRaw.identifierFormat} · {selectedRaw.form}</dd></div>
+              <div><dt>Raw payload</dt><dd><code>{selectedRaw.hasPayload ? payload(selectedRaw.payload) : "Payloadless frame"}</code></dd></div>
+              {selectedRow?.fixturePositionTicks != null && <div><dt>Fixture-decoded position</dt><dd>{selectedRow.fixturePositionTicks} ticks</dd></div>}
+            </dl>{selectedRow ? <p>{decodeText(selectedRow.definitionDecode)}</p>
+              : <p className="signal-source">Trace page not loaded. Exact raw snapshot from latest-message monitor; no page fetched and no decoding inferred.</p>}</>
+              : <p>No loaded raw observation for this selection.</p>}
+          </section>
+        </aside></div>
       </>}
     </>}
     {mode === "recording" && <><p className="subtitle">Private v1, virtual historical evidence, read-only. This development hook opens one fixed pre-created fixture; it has no file picker, replay, decoder, or physical-bus action.</p><section className="toolbar"><button onClick={openFixture} disabled={recordingLoading}>{recordingLoading ? "Opening fixture…" : "Open development recording fixture"}</button></section>{recordingError && <p className="error">Recording inspector: {recordingError}</p>}{!recording && !recordingError && <p className="subtitle">Prepare the fixed fixture with the documented recording-v1 CLI demo, then open it here.</p>}{recording && <><section className="grid"><article className="card"><h2>Artifact status</h2>{recording.page.disposition.kind === "finalized" ? <><strong>Finalized private snapshot</strong><p>Final sequence #{recording.page.disposition.finalSequence} · {recording.page.disposition.factCount} facts</p><p className="signal-source">Writer finalization/integrity status only; not a physical-capture completeness claim.</p></> : <><strong className="warning">Unclean verified prefix</strong><p>Verified through {recording.page.disposition.verifiedThrough ? `#${recording.page.disposition.verifiedThrough}` : "no facts"} · {recording.page.disposition.factCount} facts</p><p className="warning">No missing-tail facts or synthetic gap are inferred.</p></>}</article><article className="card"><h2>Recording identity</h2><strong>#{recording.page.recordingId}</strong><p>Virtual logical capture · private v1 · read-only</p><p>{recordingFacts.length} loaded historical facts · {healthCount} health rows on loaded pages</p></article><article className="card"><h2>Non-claims</h2><p>No replay, simulation re-run, DBC/ARXML decode, file write/repair, hardware capture, or transmission.</p></article></section><section className="card"><h2>Historical fact table</h2><p className="subtitle">Facts remain in persisted journal order. Health rows are ordinary evidence, not a hidden status channel.</p><div className="table-wrap"><table><thead><tr><th>Sequence</th><th>Virtual time</th><th>Typed fact</th><th>Evidence</th><th>Frame</th></tr></thead><tbody>{recordingFacts.map((fact) => <tr key={fact.sequence} className={selectedRecordingFact?.sequence === fact.sequence ? "selected-row" : fact.health ? "health-row" : ""} onClick={() => setSelectedFact(fact.sequence)}><td>#{fact.sequence}</td><td>{time(fact.atNanos)}</td><td>{fact.factType}</td><td>{fact.detail}</td><td>{fact.frame ? <code>{fact.frame.identifier} · {fact.frame.form} · {fact.frame.hasPayload ? payload(fact.frame.payload) : "payloadless"}</code> : "—"}</td></tr>)}</tbody></table></div>{recording.page.hasMore && <button className="load-more" onClick={loadRecording} disabled={recordingLoading}>{recordingLoading ? "Loading historical page…" : "Load next historical page"}</button>}</section>{selectedRecordingFact && <section className="card inspector"><h2>Selected historical fact #{selectedRecordingFact.sequence}</h2><dl><div><dt>Type</dt><dd>{selectedRecordingFact.factType}</dd></div><div><dt>Virtual timestamp</dt><dd>{time(selectedRecordingFact.atNanos)}</dd></div><div><dt>Typed evidence</dt><dd>{selectedRecordingFact.detail}</dd></div>{selectedRecordingFact.frame && <><div><dt>CAN identity</dt><dd><code>{selectedRecordingFact.frame.identifier}</code> · {selectedRecordingFact.frame.identifierFormat}</dd></div><div><dt>Raw payload</dt><dd><code>{selectedRecordingFact.frame.hasPayload ? payload(selectedRecordingFact.frame.payload) : "payloadless frame"}</code></dd></div></>}</dl></section>}</>}</>}
     </section>
     <section data-workspace="operate" hidden={workspace !== "operate"}>
+      <p className="error">Guarded-v2 hardware UI is not connected yet. The developer tools below use legacy v1 and cannot operate the currently deployed guarded-v2 gateway.</p>
       {browserPreview ? <p className="subtitle">Hardware operation is unavailable in browser preview. Use the native desktop app for explicit connection and guarded controls.</p> : physicalToolsVisited && <><PhysicalMotorBench/><LiveEsp32Gateway/><LiveH2Gateway/></>}
     </section>
   </WorkbenchShell>;

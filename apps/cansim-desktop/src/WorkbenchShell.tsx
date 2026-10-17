@@ -71,7 +71,7 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
           </div>
         </details>
       </nav>
-      <span className="wb-project">Development fixtures</span>
+      <span className="wb-project">Cansim workbench / example project</span>
     </header>
     <div className="wb-body">
       <nav className="wb-activity-bar" aria-label="Workspaces">

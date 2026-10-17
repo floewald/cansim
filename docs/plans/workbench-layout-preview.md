@@ -1,8 +1,10 @@
 # Combined workbench layout proposal
 
 Base `36b04d4`; branch `codex/workbench-layout-preview`. Fast-lane visual
-proposal, approved 2026-10-17. Await user visual feedback before native binding
-or merging a design direction. This is not the running hardware UI.
+proposal, approved 2026-10-17. Integrated as PR #69 at `0ab842c` after user
+feedback and request to bring the layout into Tauri. The separate prototype
+itself is not the running hardware UI; continue in the
+[native-entry composition plan](native-workbench-composition.md).
 
 ## Outcome and checks
 
@@ -84,3 +86,9 @@ frontend aggregate; 214-file Markdown/diff gate. Browser Settings → Dark/Light
 → Back retains selected frame #21; header has no Appearance control. Updated
 local workbench screenshots plus `output/playwright/workbench-settings.png`.
 Existing draft PR #69 stays unmerged for later hands-on feedback.
+
+Later feedback accepts the direction and asks to move to the actual app.
+PR #69 is now integrated; its earlier draft/review-gate notes above describe
+historical checkpoints, not a request to recreate the prototype or keep it
+unmerged. Signal-list/toolbar and actual-entry changes belong to the linked
+native composition slice, not another disconnected mock.

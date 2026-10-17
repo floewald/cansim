@@ -523,6 +523,15 @@ remain open. Future windows must share inward session ownership and label
 their own live/historical sources; the shell's status strip is not a recording
 health or transmit-authority read model.
 
+The [native-entry composition](../plans/native-workbench-composition.md) now
+combines the existing virtual report's chart, latest-message projection,
+example summary and exact raw-frame inspector in the normal desktop entry.
+It imports no prototype samples and changes no session/transport ownership.
+Signal-list search/collapse is local presentation, separate from explicit
+plotted visibility; 30-series readability is not high-load rendering proof.
+Legacy native v1 and the deployed guarded-v2 gateway remain incompatible;
+this visual integration does not bind the new hardware owner or recorder.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text

@@ -5,17 +5,22 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**UI proposal available for hands-on feedback:** branch `codex/workbench-layout-preview`
-from `36b04d4`, [preview plan](workbench-layout-preview.md). Separate browser
-entry `http://127.0.0.1:1421/workbench-preview.html`: shared chart, bounded
-synthetic latest-message monitor, example panel and linked inspector; dark
-chrome/light-or-dark workspace. This is not native migration, live data,
-docking or working recording/control. Browser screenshots are local under
-`output/playwright/`; reference frontend install/build/aggregate pass. Ask
-about hierarchy/proportions. The operator finds the overall direction okay;
-Appearance now belongs in Settings rather than the header. Keep the draft
-available for later hands-on refinement, not native/docking acceptance or a
-request to start binding. Hardware was not opened or changed by this slice.
+**Actual UI composition:** proposal PR #69 merged at `0ab842c`; branch
+`codex/native-workbench-composition` implements the approved first
+[native-entry layout](native-workbench-composition.md). Normal Tauri launch,
+Analysis: existing Rust virtual report → shared chart/latest messages/selected
+frame/example summary. No proposal data imported. Left searchable/grouped
+signal table, magnifier icons and contextual help; 30-series contract keeps
+all samples and readable scrollable lanes. Appearance stays in Settings.
+Reference frontend gate and focused producer tests pass; actual App browser
+render uses freshly exported Rust data. Native launch succeeds, but native
+window interaction is not accessible to the UI tool. Guarded-v2 native hardware
+binding, live recording/controls, docking, overview navigator and servo remain
+open. Legacy Operate tools are explicitly labelled v1-incompatible with the
+deployed gateway. Implementation `c02b9e4` is verified in PR #70; later receipt
+edits are docs-only. Inspect actual Git/PR integration, then synchronize main
+and continue v2 setup/binding, not another mock or repeated layout/CLI work.
+No hardware was opened or changed; no repeat HIL cycle is authorized.
 
 **Current checkpoint:** guarded-v2 physical cycle passed on 2026-10-17;
 [measured receipt](../../hil/fixtures/session-v2-guarded-2026-10-17.md).
