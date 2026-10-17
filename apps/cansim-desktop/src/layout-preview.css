@@ -65,7 +65,7 @@
 .lp-pane-heading > span { font-size: 10px; color: var(--wb-muted); }
 .lp-pane-heading .lp-detach { margin-left: auto; border: 0; padding: 0 3px; background: none; font-size: 16px; }
 .lp-chart-content { padding: 12px; }
-.layout-preview .engineering-chart { grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; }
+.layout-preview .engineering-chart { grid-template-columns: 185px minmax(0, 1fr); gap: 12px; }
 .layout-preview .engineering-chart .signal-source { color: var(--wb-muted); font-size: 10px; margin-bottom: 9px; }
 .layout-preview .chart-controls { gap: 5px 8px; }
 .layout-preview .chart-controls button, .layout-preview .chart-controls select { padding: 4px 7px; font-size: 10px; }
@@ -77,7 +77,7 @@
    changing the shared chart's data geometry or clipping its path segments. */
 .layout-preview .chart-scroll svg { min-width: 590px; overflow: visible; }
 .layout-preview .chart-grid { stroke: var(--wb-border); }
-.layout-preview .chart-legend { padding-left: 12px; }
+.layout-preview .chart-legend { padding-right: 12px; }
 .layout-preview .chart-legend h3 { font-size: 12px; }
 .layout-preview .chart-legend p, .layout-preview .chart-legend-row { font-size: 10px; }
 .layout-preview .chart-legend-row { gap: 6px; padding: 13px 0; }

@@ -48,7 +48,7 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .signal-browser { display: grid; align-content: start; gap: 6px; }
 .signal-source { margin: 0 0 4px; font-size: 12px; }
 .analysis-session-strip { display: flex; gap: 18px; flex-wrap: wrap; border-block: 1px solid var(--wb-border); padding: 8px 0; color: var(--wb-muted); font-size: 12px; }
-.engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: minmax(0, 1fr) 215px; gap: 14px; }
+.engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 14px; }
 .engineering-plot { min-width: 0; }
 .chart-scroll { max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }
 /* Keep lane/label geometry readable in narrow panes. Extra signals add height,
@@ -59,21 +59,37 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .engineering-plot svg:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
 .chart-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .chart-controls + .chart-controls { margin-top: 6px; }
-.chart-help { margin-top: 6px; font-size: 12px; color: var(--wb-muted); }
+.chart-help { position: relative; font-size: 12px; color: var(--wb-muted); }
+.chart-help summary { cursor: pointer; padding: 2px 8px; border: 1px solid var(--wb-border); border-radius: 3px; list-style: none; color: var(--wb-text); background: var(--wb-control); }
+.chart-help summary::-webkit-details-marker { display: none; }
+.chart-help > div { position: absolute; bottom: 100%; right: 0; z-index: 10; width: min(420px, 70vw); max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--wb-border); background: var(--wb-surface); box-shadow: 0 4px 12px #0002; }
+.chart-help p { margin: 0 0 10px; }
+.chart-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--wb-border); color: var(--wb-muted); font-size: 11px; }
+.chart-controls .chart-tool-icon { width: 18px; height: 18px; display: block; background: none; }
 .chart-controls label { display: flex; align-items: center; gap: 6px; }
 .chart-controls span { font-size: 12px; color: var(--wb-muted); }
 .chart-label, .chart-axis { fill: var(--wb-text); font-size: 11px; }
 svg line.chart-grid { stroke: var(--wb-border); stroke-dasharray: 2 4; }
 svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-events: none; }
-.chart-legend { border-left: 1px solid var(--wb-border); padding-left: 14px; max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }
+.chart-legend { border-right: 1px solid var(--wb-border); padding-right: 14px; max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }
 .chart-legend h3 { font-size: 13px; margin: 4px 0 10px; }
 .chart-legend p { font-size: 12px; }
+.chart-legend > input { width: 100%; min-width: 0; font-size: 12px; padding: 5px; }
+.chart-signal-table { font-size: 12px; }
+.chart-signal-table th, .chart-signal-table td { padding: 5px 3px; vertical-align: middle; }
+.chart-signal-table th { font-size: 10px; }
+.chart-signal-table td:first-child { width: 26px; }
+.chart-signal-table td:last-child { text-align: right; }
+.chart-signal-table input { margin: 0; accent-color: var(--wb-focus); }
+.chart-signal-table small { display: block; color: var(--wb-muted); font-size: 10px; }
+.chart-signal-table .chart-signal-name { font-weight: 600; overflow-wrap: anywhere; }
+.chart-signal-group button { border: 0; padding: 3px 0; background: none; text-align: left; font-size: 11px; width: 100%; }
 .chart-legend-row { display: flex; gap: 8px; align-items: start; font-size: 13px; padding: 10px 0; cursor: pointer; }
 .chart-legend-row input { margin: 2px 0 0; accent-color: var(--wb-focus); }
 .chart-legend-row small { display: block; color: var(--wb-muted); margin-top: 4px; }
 .chart-swatch { width: 12px; height: 3px; flex-shrink: 0; margin-top: 8px; }
 .trace-select { border: none; padding: 0; background: none; color: var(--wb-text); }
-@media(max-width:700px){.engineering-chart{grid-template-columns:minmax(0,1fr)}.chart-legend{border-left:0;border-top:1px solid var(--wb-border);padding:8px 0}}
+@media(max-width:700px){.engineering-chart{grid-template-columns:minmax(0,1fr)}.chart-legend{border-right:0;border-bottom:1px solid var(--wb-border);padding:8px 0;max-height:220px}}
 .signal-item { display: flex; justify-content: space-between; padding: 6px; text-align: left; width: 100%; }
 .signal-item small { color: var(--wb-muted); }
 .signal-item.selected { background: var(--wb-selection); border-color: var(--wb-focus); }
@@ -81,3 +97,16 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .sample-list { margin: 18px 0 0; padding: 12px 0 0 18px; border-top: 1px solid var(--wb-border); color: var(--wb-text); }
 .sample-list li { margin: 7px 0; }
 @media(max-width:900px){.grid{grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));}}
+.virtual-workbench { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
+.virtual-workbench-observations, .virtual-workbench-details { min-width: 0; }
+.virtual-workbench .card { margin: 12px 0; }
+.virtual-workbench-details .inspector dl { grid-template-columns: minmax(0, 1fr); font-size: 12px; }
+.virtual-workbench-details p { font-size: 12px; }
+.virtual-workbench-details dd { overflow-wrap: anywhere; }
+.virtual-workbench-details code { white-space: normal; }
+.virtual-position { font-size: 34px; font-variant-numeric: tabular-nums; }
+.virtual-position small { font-size: 12px; color: var(--wb-muted); }
+.example-context { font-size: 12px; color: var(--wb-muted); margin-top: 12px; }
+.example-context summary { cursor: pointer; }
+@media(max-width:1250px){.virtual-workbench{grid-template-columns:minmax(0,1fr)}.virtual-workbench-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
+@media(max-width:700px){.virtual-workbench-details{display:block}}

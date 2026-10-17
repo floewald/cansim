@@ -309,4 +309,12 @@ for (const theme of [0, 1]) {
   for (const surface of ["--wb-chrome", "--wb-toolbar"]) assert.ok(contrast(tokens[surface][theme], tokens["--wb-accent"][theme]) >= 4.5);
   for (const text of ["--wb-warning", "--wb-error"]) assert.ok(contrast(tokens["--wb-surface"][theme], tokens[text][theme]) >= 4.5);
 }
+// Native chrome is deliberately dark in either working-surface theme. Check
+// its own ink rather than the older neutral-surface token pairs above.
+for (const surface of ["#202a2d", "#2e393d", "#3a474c", "#435158"]) {
+  assert.ok(contrast(surface, "#e4e9e9") >= 4.5);
+}
+for (const [theme, surface] of ["#dbe1e4", "#30383d"].entries()) {
+  assert.ok(contrast(surface, tokens["--wb-text"][theme]) >= 4.5);
+}
 console.log("Workbench shell passed: navigation/toolbar, theme controls, opt-in physical mounting, retained tool identity, and no command side effects.");

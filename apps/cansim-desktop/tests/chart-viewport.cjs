@@ -82,7 +82,7 @@ let currentSeries = [signal];
 const render = (defaultFollowing = true) => { cursor = 0; return chart.EngineeringChart({ series: currentSeries, defaultFollowing,
   sourceLabel: "Retained test observations", selectedSequence: "1", onSelect: id => { selected = id; } }); };
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
-const button = (tree, text) => all(tree).find(n => n.type === "button" && n.props.children === text);
+const button = (tree, text) => all(tree).find(n => n.type === "button" && (n.props.children === text || n.props["aria-label"] === text));
 const markers = tree => all(tree).filter(n => n.type === "circle");
 let tree = render();
 assert.equal(markers(tree).length, 3);
@@ -110,7 +110,7 @@ const frozen = JSON.stringify(viewport.chartWindow(slots[1], 25000));
 currentSeries = [{ ...signal, samples: [...currentSeries[0].samples, point(35000, "6")] }];
 tree = render();
 assert.equal(JSON.stringify(viewport.chartWindow(slots[1], 35000)), frozen);
-const plot = () => all(render()).find(n => n.type === "svg");
+const plot = () => all(render()).find(n => n.type === "svg" && n.props.role === "group");
 let navigationPrevented = false;
 const keyboard = (key, extra = {}) => {
   const target = {};
@@ -146,7 +146,7 @@ assert.ok(markers(tree).every(n => {
   const sample = currentSeries[0].samples.find(p => p.rawSequence === n.props["data-raw-sequence"]);
   return sample.timeMs >= view.startMs && sample.timeMs <= view.endMs;
 }), "navigation never creates synthetic markers");
-all(tree).find(n => n.type === "input").props.onChange({ target: { checked: false } });
+all(tree).find(n => n.type === "input" && n.props.type === "checkbox").props.onChange({ target: { checked: false } });
 button(render(false), "Reset time").props.onClick(); tree = render(false);
 assert.equal(slots[1].mode, "fit");
 assert.equal(markers(tree).length, 0, "Reset time does not change signal visibility or raw selection");

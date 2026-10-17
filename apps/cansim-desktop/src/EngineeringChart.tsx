@@ -19,6 +19,12 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   const gestureState = useRef({ viewport, latest });
   gestureState.current = { viewport, latest };
   const [plot, setPlot] = useState<SVGSVGElement | null>(null);
+  const [filter, setFilter] = useState("");
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Catalog search/collapse changes the list only. Checkbox visibility is the
+  // deliberate plot action; filtering must not silently remove observations.
+  const catalog = series.filter(signal => `${signal.group ?? "Signals"} ${signal.label}`.toLowerCase().includes(filter.toLowerCase()));
+  const groups = [...new Set(catalog.map(signal => signal.group ?? "Signals"))];
   useEffect(() => {
     if (!plot) return;
     return bindChartGestures(plot, {
@@ -35,8 +41,21 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   const pan = (fraction: number) => setViewport(current => panChart(current, latest, fraction));
   const zoom = (factor: number) => setViewport(current => zoomChart(current, latest, factor));
   return <div className="engineering-chart">
+    <aside className="chart-legend" aria-label="Signal legend" tabIndex={0}>
+      <h3>Signals</h3><input type="search" aria-label="Find signals" placeholder="Find signal…" value={filter} onChange={event => setFilter(event.target.value)}/>
+      <p>{legendLabel}</p>
+      <table className="chart-signal-table" aria-label="Signal visibility"><thead><tr><th>Show</th><th>Signal</th><th>Last</th></tr></thead>
+        {groups.map(group => <tbody key={group}><tr className="chart-signal-group"><th colSpan={3}><button aria-expanded={!collapsed[group]} onClick={() => setCollapsed(current => ({ ...current, [group]: !current[group] }))}>{collapsed[group] ? "▸" : "▾"} {group}</button></th></tr>
+          {!collapsed[group] && catalog.filter(signal => (signal.group ?? "Signals") === group).map(signal => <tr key={signal.id}>
+            <td><input type="checkbox" aria-label={`Show ${signal.label}`} checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/></td>
+            <td><span className="chart-signal-name" style={{ color: signal.colour }}>{signal.label}</span><small>{signal.unit || "raw"}</small></td>
+            <td>{signal.samples.at(-1)?.value ?? "—"}</td>
+          </tr>)}
+        </tbody>)}
+      </table>{catalog.length === 0 && <p>No matching signals. Plotted visibility is unchanged.</p>}
+    </aside>
     <div className="engineering-plot">
-      <p className="signal-source">{sourceLabel} · markers are received observations; dashed connectors are step/linear display assumptions.</p>
+      <p className="signal-source">{sourceLabel}</p>
       <div className="chart-controls" role="group" aria-label="Chart time window">
         {viewport.mode === "follow" ? <button onClick={() => setViewport(current => pauseChart(current, latest))}>Pause following</button>
           : <button onClick={follow}>{viewport.mode === "paused" ? "Resume following" : "Follow latest"}</button>}
@@ -45,23 +64,15 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
           onChange={event => { const windowMs = Number(event.target.value); if ([1000, 5000, 10000, 30000].includes(windowMs)) setViewport(current => ({ ...current, windowMs })); }}>
           {[1000, 5000, 10000, 30000].map(duration => <option key={duration} value={duration}>{duration / 1000} s</option>)}
         </select></label>
-        <span>{viewport.mode === "paused" ? "View paused" : viewport.mode === "follow" ? "Following latest sample time" : "Fitting loaded history"}</span>
+        <span>{viewport.mode === "paused" ? "View paused" : viewport.mode === "follow" ? "Following samples" : "Loaded history"}</span>
       </div>
       <div className="chart-controls" role="group" aria-label="Chart time navigation">
         <button onClick={() => pan(-0.25)} title="Pan one quarter-window earlier">Earlier</button>
         <button onClick={() => pan(0.25)} title="Pan one quarter-window later">Later</button>
-        <button onClick={() => zoom(0.5)}>Zoom in</button>
-        <button onClick={() => zoom(2)}>Zoom out</button>
+        <button onClick={() => zoom(0.5)} aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" className="chart-tool-icon" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M6 10h8m-4-4v8"/></svg></button>
+        <button onClick={() => zoom(2)} aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" className="chart-tool-icon" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M6 10h8"/></svg></button>
         <button onClick={() => setViewport(initialChartViewport(defaultFollowing))}>Reset time</button>
       </div>
-      <details className="chart-help" id={`${clipId}-help`}><summary>Chart controls</summary>
-        <p>Focus the plot to navigate. Arrow keys: earlier/later by a quarter-window. +/−: midpoint time zoom. Home: fit loaded history.
-          Manual navigation pauses following; Resume following catches up. Reset time restores this chart’s initial view.
-          Drag a lane background to pan time; wheel inside a lane zooms around the pointer. Modified gestures and touch remain with the browser.
-          For more lanes, use the scrollbars or focus the scroll area and press PageUp/PageDown. The time axis is below the last lane.
-          Marker click or Enter/Space selects its raw frame. Value-axis editing is not enabled yet.</p>
-      </details>
-      <p className="signal-source">Pausing the view does not stop reception or recording. No new sample means no automatic time advance.</p>
       {shown.length === 0 ? <p>Select a signal from the legend.</p> : <div className="chart-scroll" role="region" aria-label="Scrollable signal lanes" tabIndex={0} aria-describedby={`${clipId}-help`}><svg ref={setPlot} viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
         tabIndex={0} role="group" aria-describedby={`${clipId}-help`} aria-keyshortcuts="ArrowLeft ArrowRight + - Home"
         onKeyDown={event => {
@@ -92,7 +103,21 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
         {ticks.map(tick => <text key={tick} className="chart-axis" x={x(tick)} y={shown.length * 138 + 4} textAnchor="middle">{Number(tick.toFixed(3))}</text>)}
         <text className="chart-label" x={width / 2} y={shown.length * 138 + 26} textAnchor="middle">{timeLabel}</text>
       </svg></div>}
+      <footer className="chart-footer"><span>● observed sample · ┄ display assumption</span>
+        <details className="chart-help" id={`${clipId}-help`}><summary aria-label="Chart help" title="Chart help">?</summary>
+          <div><p>Markers are received observations; dashed connectors are step/linear display assumptions, not continuous measurements.</p>
+            <p>Focus the plot to navigate. Arrow keys: earlier/later by a quarter-window. +/−: midpoint time zoom. Home: fit loaded history.
+              Manual navigation pauses following; Resume following catches up. Reset time restores this chart’s initial view.</p>
+            <p>Drag a lane background to pan time after zooming in; at Fit history there may be no room to pan.
+              Starting on a marker selects evidence instead. Wheel inside a lane zooms around the pointer.
+              Modified gestures and touch remain with the browser.</p>
+            <p>For more lanes, use the scrollbars or focus the scroll area and press PageUp/PageDown. The time axis is below the last lane.
+              Search/collapse filters the signal list only; checkboxes control plotted visibility.
+              Marker click or Enter/Space selects its raw frame. Value-axis editing is not enabled yet.</p>
+            <p>Pausing the view does not stop reception or recording. No new sample means no automatic time advance.</p>
+          </div>
+        </details>
+      </footer>
     </div>
-    <aside className="chart-legend" aria-label="Signal legend" tabIndex={0}><h3>Signals</h3><p>{legendLabel}</p>{series.map(signal => <label key={signal.id} className="chart-legend-row"><input type="checkbox" checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/><span className="chart-swatch" style={{ background: signal.colour }}/><span>{signal.label}<small>{signal.samples.at(-1)?.value ?? "—"} {signal.unit}</small></span></label>)}<p>Click a marker or trace row to inspect its raw frame.</p></aside>
   </div>;
 }

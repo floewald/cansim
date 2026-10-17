@@ -27,13 +27,15 @@ cargo run --quiet --locked -p cansim-cli -- demo motor-v1 \
 
 Open `target/cansim/motor-v1-demo.html` in a browser. It shows the virtual
 motor's trace, decoded position/target values, and the deterministic command
-sequence. This is the best current UI demonstration: no hardware, wall-clock
-waiting, or hidden setup is involved.
+sequence. This is a standalone offline demonstration; the native workbench
+below is the normal interactive app entry. Neither needs hardware.
 
 ### Start the native desktop workbench
 
 The native desktop window contains the early **Motor Bench** and guarded H2
-panel. From a VS Code terminal, run:
+panel. Its normal entry now also composes the approved virtual workbench
+layout; you do not need `workbench-preview.html` for that. From a VS Code
+terminal, run:
 
 ```text
 cd /Users/florianewald/Documents/01_git_projects/cansim/apps/cansim-desktop
@@ -41,7 +43,9 @@ npm run tauri -- dev
 ```
 
 Choose **Operate** in the window's navigation to find the existing Motor Bench
-and H1/H2 panels. **Analysis** opens the virtual fixture by default; its
+and legacy H1/H2 panels. Those still speak v1 and **cannot operate a guarded-v2
+gateway**; the separately recorded CLI cycle does not complete native hardware
+binding. **Analysis** opens the virtual fixture by default; its
 toolbar also selects the development recording inspector. The narrow left
 activity bar switches workspaces. Open **Settings** at its bottom and use
 Appearance for System, Dark or Light. It opens a full-width settings view
@@ -57,16 +61,23 @@ open; use their explicit Disconnect/Disarm lifecycle controls. Before reloading
 the development UI, Disarm and Disconnect any physical session.
 
 Analysis now has a working stacked chart with a time grid, received-sample
-markers and a right-side multi-signal legend. Clicking a marker selects its raw
-frame; selecting a raw row moves the chart cursor. Position uses the fixture
+markers and a left-side searchable signal table. Checkbox, coloured name and
+last loaded value are separate columns; groups can collapse. Searching or
+collapsing the list does not hide plotted signals; checkboxes do that explicitly.
+Clicking a marker selects its raw frame; selecting a raw row moves the chart cursor. Position uses the fixture
 decoder; command signals use the included DBC. Load further trace pages to see
 the rest of the completed session. Analysis initially fits its time axis to
 loaded samples and extends it as pages load; legend values are last-loaded historical values, not
 live readings. The live H1/H2 Operate tools now use the shared chart too, with
 separate continuity segments and original device timestamps in marker evidence;
-the fixed fake Motor Bench still uses its older plot. Docking,
-detached windows, configurable signal scales/colours and the combined
-live-chart/frames/motor-panel layout are not implemented.
+the fixed fake Motor Bench still uses its older plot. The virtual Analysis
+layout now shows chart/messages beside a virtual example summary and
+**Selected frame** inspector (below them in narrower windows). Summary values
+are final simulation state, not cursor values or measured shaft feedback.
+The inspector follows markers/message references/raw rows and labels an
+unloaded latest-frame snapshot without fetching a page. Docking, detached
+windows, configurable signal scales/colours and the combined live guarded-v2
+hardware layout remain unimplemented.
 
 The shared chart has **Follow latest**, **Pause following / Resume following**,
 **Fit history**, and a 1/5/10/30-second window selector. Virtual Analysis starts
@@ -79,13 +90,13 @@ window does not advance or assert device freshness. Chart controls do not remove
 the finite recorder limits; [long-running recording](../backlog.md) is a separate
 milestone.
 
-Use **Earlier / Later** to pan a quarter-window and **Zoom in / Zoom out** to
+Use **Earlier / Later** to pan a quarter-window and the **magnifier + / −** buttons to
 zoom around its midpoint. Either action pauses following while reception keeps
 running. **Reset time** restores the initial view (fit for virtual Analysis,
 10-second follow for physical charts); it does not reset signals, frames or
 authority. Focus the plot itself for **Left/Right**, **+ / −**, and **Home**
 (fit loaded history). Marker Enter/Space still selects raw evidence; modified
-host/browser shortcuts are not intercepted. **Chart controls** opens the help.
+host/browser shortcuts are not intercepted. The bottom-right **?** opens chart help.
 Navigation stays within loaded history or the selected follow width, with a
 minimum 1 ms window. Blank startup space is not a received sample.
 

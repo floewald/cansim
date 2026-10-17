@@ -27,16 +27,23 @@ const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Chi
 function render() { cursor = 0; pendingEffects = []; const tree = result.App(); pendingEffects.forEach(effect => effect()); return tree; }
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 const page = sequences => ({ rows: sequences.map(sequence => ({ sequence, atNanos: "0", identifier: "0x101", payload: [], hasPayload: true, definitionDecode: { kind: "noMatchingMessage" }, fixturePositionTicks: null })), hasMore: true, definitionRevision: "test", signalCatalog: [] });
-const report = (sessionId, count) => ({ sessionId, tracePage: page(["3", "7", "11", "15"]), latestMessages: { rows: [{ latestSequence: "43", observedCount: count }], totalObservations: count }, finalState: { positionTicks: 100 } });
+const report = (sessionId, count) => ({ sessionId, tracePage: page(["3", "7", "11", "15"]), latestMessages: { rows: [{ latestSequence: "43", observedCount: count,
+  identifier: "0x101", identifierFormat: "Standard", form: "FdData", observedAtNanos: "1000000", hasPayload: true, payload: [1, 2] }], totalObservations: count }, finalState: { positionTicks: 100 } });
 const table = tree => all(tree).find(node => node.type === LatestMessages);
 const button = (tree, label) => all(tree).find(node => node.type === "button" && node.props.children === label);
 (async () => {
   render(); assert.equal(calls.length, 1);
   calls[0].resolve(report("1", "11")); await flush(); let tree = render();
+  assert.ok(all(tree).some(n => n.props["aria-label"] === "Virtual workbench panes"), "normal App must compose real report panes, not the isolated mock entry");
+  assert.ok(all(tree).some(n => n.props["aria-label"] === "Virtual example summary"));
+  const inspector = t => all(t).find(n => n.props["aria-label"] === "Selected frame");
+  assert.equal(inspector(tree).props["data-selected-sequence"], "3");
   assert.equal(table(tree).props.snapshot.totalObservations, "11");
   assert.equal(table(tree).props.loadedSequences.size, 4, "partial trace does not change the full snapshot");
   table(tree).props.onSelect("43"); tree = render();
   assert.equal(table(tree).props.selectedSequence, "43"); assert.equal(calls.length, 1, "selection does not load a page");
+  assert.equal(inspector(tree).props["data-selected-sequence"], "43");
+  assert.ok(all(inspector(tree)).some(n => n.type === "p" && String(n.props.children).includes("not loaded")), "latest-only selection must not substitute a loaded frame");
   button(tree, "Load next virtual trace page").props.onClick();
   button(tree, "Load next virtual trace page").props.onClick();
   assert.equal(calls.length, 2, "duplicate clicks cannot consume two cursors");
