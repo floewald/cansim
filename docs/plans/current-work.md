@@ -5,7 +5,25 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Batch continuation:** PR #71 merged at `9e5905e`, main synchronized before
+**Software batch complete, integration receipt:** PR #72 merged at `1218988`;
+[PR #73](https://github.com/floewald/cansim/pull/73), branch
+`codex/native-guarded-v2-chart`, adds the [same-source chart](native-guarded-v2-chart.md)
+at `bfd87cb` and small test-only allocator repair `f1ad144`. Strict projection,
+stable Ready origin and raw-linked markers are software-bound. Application
+3/3, scoped native 12/12, full desktop 54/54, core gate, all-target desktop
+Clippy, reference frontend install/build/aggregate and two narrowly scoped
+review closures PASS. Five original gate failures were stale test-name
+collisions, reproduced/green without deleting evidence or changing the writer.
+Later receipt edits are docs-only. Inspect actual PR integration and sync main;
+if main contains `f1ad144`, do not reimplement or repeat unchanged full gates.
+
+**Next feedback gate:** native UI walkthrough and one freshly named HIL
+receive/chart/short-recording/fixed-control acceptance. No more software batch
+scope is implied. Do not repeat CLI proof or expand into servo/docking/panels/
+LIN. User deferred servo and reports bench restored after analyser removal;
+this is not fresh roles/wiring/ownership confirmation or hardware permission.
+
+**Completed recorded-command checkpoint:** PR #71 merged at `9e5905e`, main synchronized before
 `codex/native-guarded-v2-control-recording`. [Recorded command binding](native-guarded-v2-control-recording.md):
 explicit exact displayed-selection actions, staged/uncertain/controller DTOs,
 optional pre-created whole-attempt trace, independent trace/audit finalizers.
@@ -13,13 +31,10 @@ Eleven focused native contracts + actual component/shared producer fixtures
 pass; single review's poll-failure latch finding closed with red/green regression.
 Final Rust gate, desktop 53/53/all-target Clippy, reference frontend gate,
 docs/format/diff PASS at `bd5c048` in [PR #72](https://github.com/floewald/cansim/pull/72)
-(later receipts docs-only). Inspect actual integration, then sync and continue the existing
-owner's application motor projection/shared chart; do not stop at PR completion
-while this agreed software work is eligible. No hardware action authorized.
-Operator deferred servo and reports HIL back in place after removing analyser;
-this does not establish fresh ports/wiring or authorize a physical command.
+(later receipts docs-only); merged and synchronized at `1218988`. Do not
+recreate this owner/recording/control checkpoint. No hardware action authorized.
 
-**Active native connection slice:** `codex/native-guarded-v2-monitor` from
+**Completed native connection slice:** `codex/native-guarded-v2-monitor` from
 synchronized `10ae8b5` (PR #70 merged). The [first v2 binding](native-guarded-v2-monitor.md)
 connects actual Operate to the existing audited background owner: explicit
 guarded profile/endpoint/preflight, shared reservation registry, settings-bound

@@ -28,6 +28,10 @@ impl RxSessionV2Port for NativePort {
 }
 type Clock = Box<dyn FnMut() -> u64 + Send>;
 type Worker = BackgroundGuardedMotorSessionV2Owner<NativePort, Clock>;
+struct PreparedSession {
+    worker: Worker,
+    origin_device_us: u64,
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -89,6 +93,26 @@ pub struct NativeGuardedSnapshot {
     can_target: bool,
     can_disarm: bool,
     can_cancel: bool,
+    capture_origin_device_us: Option<String>,
+    motor_samples: Vec<NativeMotorSample>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeMotorSample {
+    raw_sequence: String,
+    segment: String,
+    device_time_us: String,
+    actual_position_ticks: u16,
+    target_position_ticks: u16,
+}
+fn motor_sample(s: SessionV2MotorSample) -> NativeMotorSample {
+    NativeMotorSample {
+        raw_sequence: s.raw_record_index.to_string(),
+        segment: s.segment,
+        device_time_us: s.device_time_us.to_string(),
+        actual_position_ticks: s.actual_position_ticks,
+        target_position_ticks: s.target_position_ticks,
+    }
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -230,6 +254,7 @@ struct Attempt {
     command_waiting: bool,
     command_uncertain: Option<String>,
     last_staging: Option<NativeStaging>,
+    origin_device_us: Option<u64>,
     error: Option<String>,
 }
 #[derive(Default)]
@@ -308,7 +333,8 @@ impl Attempt {
         let setup_records = receipt
             .map(|r| r.records.as_slice())
             .unwrap_or(&self.setup_records);
-        let (total, omitted, observations) = if let Some(p) = page {
+        let (total, omitted, observations, motor_samples) = if let Some(p) = page {
+            let samples = project_session_v2_motor_samples(p.omitted_before_page, &p.records)?;
             (
                 view.as_ref().unwrap().total_records,
                 p.omitted_before_page,
@@ -317,6 +343,7 @@ impl Attempt {
                     .enumerate()
                     .filter_map(|(i, r)| frame(r, p.omitted_before_page + i as u64))
                     .collect(),
+                samples.into_iter().map(motor_sample).collect(),
             )
         } else {
             let n = setup_records.len().saturating_sub(128);
@@ -329,6 +356,18 @@ impl Attempt {
                     .skip(n)
                     .filter_map(|(i, r)| frame(r, i as u64))
                     .collect(),
+                project_session_v2_motor_samples(
+                    n as u64,
+                    &setup_records
+                        .iter()
+                        .skip(n)
+                        .cloned()
+                        .map(std::sync::Arc::new)
+                        .collect::<Vec<_>>(),
+                )?
+                .into_iter()
+                .map(motor_sample)
+                .collect(),
             )
         };
         Ok(NativeGuardedSnapshot {
@@ -367,6 +406,8 @@ impl Attempt {
             total_records: total.to_string(),
             display_omitted: omitted.to_string(),
             observations,
+            motor_samples,
+            capture_origin_device_us: self.origin_device_us.map(|t| t.to_string()),
             audit_finish_attempted: self.audit_finish_attempted,
             selection_token: self.selection.as_ref().map(|(t, _)| t.clone()),
             command_waiting: self.command_waiting,
@@ -466,7 +507,7 @@ fn setup(
     nonce: [u8; 16],
     record_traffic: bool,
     opener: impl FnOnce() -> Result<NativePort, String>,
-) -> Result<Worker, SetupFailure> {
+) -> Result<PreparedSession, SetupFailure> {
     // Preflight actual create-new storage BEFORE opening serial; successful
     // preflight is not a guarantee against later disk failure. Leave evidence.
     std::fs::create_dir_all(destination.parent().ok_or("missing parent".to_owned())?)
@@ -587,12 +628,17 @@ fn setup(
     } else {
         BackgroundGuardedMotorSessionV2Owner::start(owner, 128)
     };
-    started.map_err(|message| SetupFailure {
-        message,
-        records: prefix,
-        receipt: None,
-        recording: recording_handle.and_then(|h| h.snapshot().ok()),
-    })
+    started
+        .map(|worker| PreparedSession {
+            worker,
+            origin_device_us: ready.device_time_us,
+        })
+        .map_err(|message| SetupFailure {
+            message,
+            records: prefix,
+            receipt: None,
+            recording: recording_handle.and_then(|h| h.snapshot().ok()),
+        })
 }
 impl NativeGuardedV2 {
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, BTreeMap<String, Attempt>>, String> {
@@ -643,6 +689,7 @@ impl NativeGuardedV2 {
                     command_waiting: false,
                     command_uncertain: None,
                     last_staging: None,
+                    origin_device_us: None,
                     error: None,
                 },
             );
@@ -658,7 +705,11 @@ impl NativeGuardedV2 {
         let mut rows = self.lock()?;
         let row = rows.get_mut(&id).ok_or("native attempt missing")?;
         match opened {
-            Ok(worker) => {
+            Ok(PreparedSession {
+                worker,
+                origin_device_us,
+            }) => {
+                row.origin_device_us = Some(origin_device_us);
                 row.handle = Some(worker.handle());
                 row.recording = worker.recording_handle();
                 row.worker = Some(worker);
@@ -1706,6 +1757,77 @@ mod tests {
             serde_json::from_str::<NativeAction>(r#"{"kind":"target","targetTicks":1001}"#)
                 .unwrap();
         assert!(too_far.action().is_err());
+    }
+
+    #[test]
+    fn guarded_v2_chart_uses_real_admission_and_retains_ready_origin_after_eviction() {
+        use cansim_core::{CanCapturePoint, CanFrame, CanIdentifier};
+        use cansim_physical::gateway_evidence_payload_v2::{EvidenceBodyV2, EvidencePayloadV2};
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                request(),
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert_eq!(live.capture_origin_device_us.as_deref(), Some("100"));
+        let seed = GatewayPacketV2Codec::decode_framed(&vector(
+            include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+            "read.2",
+        ))
+        .unwrap();
+        let mut value = EvidencePayloadV2::decode(&seed).unwrap();
+        let mut incoming = Vec::new();
+        for n in 0..200u16 {
+            // Real Rust envelope/evidence producer, C-produced scope template;
+            // synthetic exact fixture payload, not hardware measurement.
+            let [lo, hi] = (n + 1).to_le_bytes();
+            value.metadata.stream_sequence = u64::from(n);
+            value.metadata.device_time_us = 100 + u64::from(n + 1) * 100_000;
+            value.body = EvidenceBodyV2::Frame {
+                capture_point: CanCapturePoint::AdapterBusCapture,
+                frame: CanFrame::classic_data(
+                    CanIdentifier::standard(0x101).unwrap(),
+                    &[lo, hi, 0xd5, 2, 3, n as u8, 100, 0],
+                )
+                .unwrap(),
+            };
+            incoming.extend(GatewayPacketV2Codec::encode(&value.to_packet().unwrap()));
+        }
+        peer.lock().unwrap().incoming.extend(incoming);
+        let tail = wait_view(&state, &live.attempt_id, |s| {
+            s.motor_samples
+                .last()
+                .is_some_and(|p| p.actual_position_ticks == 200)
+        });
+        assert!(tail.display_omitted.parse::<u64>().unwrap() > 0);
+        assert_eq!(tail.capture_origin_device_us.as_deref(), Some("100"));
+        assert!(tail.motor_samples.len() <= 128);
+        for sample in &tail.motor_samples {
+            assert!(
+                tail.observations
+                    .iter()
+                    .any(|r| r.record_index == sample.raw_sequence)
+            );
+        }
+        let last = tail.motor_samples.last().unwrap();
+        let contract =
+            serde_json::json!({"originUs":tail.capture_origin_device_us,"samples":[last]});
+        assert_eq!(
+            contract,
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/guarded-v2-chart.json"
+            ))
+            .unwrap()
+        );
+        state.close(&live.attempt_id).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

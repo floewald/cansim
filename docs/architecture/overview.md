@@ -558,6 +558,16 @@ close/finish do not substitute for required command audit; source join precedes
 either storage finish. No generic sender, new permission model or physical
 acceptance follows from the native offline composition tests.
 
+The [guarded-v2 chart binding](../plans/native-guarded-v2-chart.md) projects only
+concern-free AdapterBusCapture records whose original packet and strict existing
+motor-target-v1 codec agree. Loss/fault/ingress, scope and backwards-time
+boundaries split historical connectors. The same bounded passive raw page feeds
+the DTO; matching Ready's device origin is retained outside that page. Frontend
+subtracts decimal-string clocks before numeric display conversion and reuses
+the shared marker/step chart. Raw-row/point selection is local, with explicit
+unloaded selection. No second source, chart-driven recording, live freshness or
+measured actuator feedback is introduced; native HIL acceptance remains open.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text

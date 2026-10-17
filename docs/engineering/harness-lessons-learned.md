@@ -1,5 +1,15 @@
 # Harness lessons learned
 
+## 2026-10: Process-local test names are not globally unique
+
+Five stream tests failed before reaching storage because leftover temporary
+directories collided with PID/counter names. A deterministic occupied-name
+regression reproduces the shared helper failure. Test setup now atomically
+claims a fresh directory with bounded collision handling; existing bytes stay
+untouched and other filesystem errors still fail. Do not erase old evidence or
+weaken production create-new guards to make a test pass. See the
+[repair receipt](../plans/native-guarded-v2-chart.md#gate-blocking-repair-checkpoint--2026-10-17).
+
 ## 2026-10: Failure prefixes are not complete source receipts
 
 Native setup review found that retaining original records alone discarded the

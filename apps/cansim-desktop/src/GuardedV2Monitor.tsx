@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
+import { GuardedV2Chart } from "./GuardedV2Chart";
+import type { PhysicalBenchSample } from "./physicalChartModel";
 
 interface Observation {
   recordIndex: string; identifier: string; extended: boolean; frameForm: string;
@@ -20,6 +22,7 @@ interface Snapshot {
   lastStaging: {outcome: string; requestId: string | null} | null;
   recording: {submitted: string; acknowledged: string; accepting: boolean; finished: boolean;
     closed: boolean; failure: string | null; admissionClosed: boolean; finishAttempted: boolean} | null;
+  captureOriginDeviceUs: string | null; motorSamples: PhysicalBenchSample[];
 }
 
 // Native ownership outlives this view. Mount, navigation and polling never
@@ -31,6 +34,7 @@ export function GuardedV2Monitor() {
   const [recordTraffic, setRecordTraffic] = useState(false);
   const [target, setTarget] = useState("725");
   const [controlBlocked, setControlBlocked] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
   const [report, setReport] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,9 +89,9 @@ export function GuardedV2Monitor() {
       if (listing) {
         const rows = value as Snapshot[];
         if (!Array.isArray(rows) || rows.length > 8) throw new Error("Invalid attempt inventory");
-        if (rows.length) { if (rows.at(-1)!.attemptId !== report?.attemptId) setControlBlocked(false); accept(rows.at(-1)!); }
+        if (rows.length) { if (rows.at(-1)!.attemptId !== report?.attemptId) {setControlBlocked(false);setSelected(null);} accept(rows.at(-1)!); }
       } else accept(value as Snapshot, starting ? undefined : report!.attemptId);
-      if (starting) { setIsolated(false); setServoAbsent(false); setControlBlocked(false); }
+      if (starting) { setIsolated(false); setServoAbsent(false); setControlBlocked(false); setSelected(null); }
     } catch (reason: unknown) {
       if (mounted.current && request === epoch.current) { setError(String(reason)); if (controlling) setControlBlocked(true); }
     } finally {
@@ -95,6 +99,7 @@ export function GuardedV2Monitor() {
     }
   };
   const idle = report?.operation === "idle";
+  const selectedFrame = report?.observations.find(f => f.recordIndex === selected);
   return <section className="card" aria-label="Guarded-v2 gateway monitor">
     <h2>Gateway connection · guarded v2</h2>
     <p className="signal-source">Adapter 1 · channel 0 · Classic CAN 500,000 bit/s · session-v2-guarded firmware required</p>
@@ -145,10 +150,15 @@ export function GuardedV2Monitor() {
       </div>
       <p className="signal-source">Capture Stop is not Disarm. Resource closure and Disarm do not prove actuator stop. No automatic recovery or retry.</p>
       <p>{report.totalRecords} original records observed; {report.displayOmitted} older records outside this display. Table replaces its bounded snapshot; it does not append indefinitely.</p>
-      <div className="table-wrap"><table><caption>CAN observations within the latest 128 original records — not a full trace or node inventory</caption>
+      <GuardedV2Chart key={report.attemptId} samples={report.motorSamples} originUs={report.captureOriginDeviceUs} selectedSequence={selected} onSelect={setSelected}
+        interrupted={statusUnavailable || !report.connected || !!report.error}/>
+      <div className="table-wrap" data-view-pane="trace"><table><caption>CAN observations within the latest 128 original records — not a full trace or node inventory</caption>
         <thead><tr><th>Record</th><th>Device time / µs</th><th>CAN identity</th><th>Form</th><th>Payload</th></tr></thead>
-        <tbody>{report.observations.map(f => <tr key={f.recordIndex}><td>{f.recordIndex}</td><td>{f.deviceTimeUs}</td><td>{f.identifier} · {f.extended ? "Extended" : "Standard"}</td><td>{f.frameForm}</td><td><code>{f.payload?.map(b=>b.toString(16).padStart(2,"0")).join(" ") ?? "payloadless"}</code></td></tr>)}</tbody>
+        <tbody>{report.observations.map(f => <tr key={f.recordIndex} aria-label={`CAN record ${f.recordIndex}`} className={selected === f.recordIndex ? "selected-row" : ""} tabIndex={0} onClick={() => setSelected(f.recordIndex)} onKeyDown={e => {if(e.key === "Enter" || e.key === " "){e.preventDefault();setSelected(f.recordIndex);}}}><td>{f.recordIndex}</td><td>{f.deviceTimeUs}</td><td>{f.identifier} · {f.extended ? "Extended" : "Standard"}</td><td>{f.frameForm}</td><td><code>{f.payload?.map(b=>b.toString(16).padStart(2,"0")).join(" ") ?? "payloadless"}</code></td></tr>)}</tbody>
       </table></div>
+      <section aria-label="Selected guarded frame"><h3>Selected frame</h3>{selected === null ? <p>Select a received marker or CAN row.</p> : selectedFrame
+        ? <p>Record {selectedFrame.recordIndex} · {selectedFrame.identifier} · device {selectedFrame.deviceTimeUs} µs · <code>{selectedFrame.payload?.map(b=>b.toString(16).padStart(2,"0")).join(" ") ?? "payloadless"}</code></p>
+        : <p>Selected record {selected} is outside this retained display page. No substitute or extra page was fetched.</p>}</section>
     </>}
   </section>;
 }

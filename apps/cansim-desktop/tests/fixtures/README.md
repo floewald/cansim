@@ -17,3 +17,11 @@ serialization. Its supplied monotonic host timestamps are normalized to `"0"`;
 device times, request/controller identities, phases and outcome are unchanged.
 Rust compares the producer output and React renders this same file. Neither
 fixture grants permission or claims a physical/controller measurement.
+
+`guarded-v2-chart.json` is the final sample/original Ready origin serialized by
+`guarded_v2_chart_uses_real_admission_and_retains_ready_origin_after_eviction`.
+Two hundred exact Rust-produced motor-status packets use a C-produced scope
+template, then pass through real admission/application projection/native DTO.
+The Rust test compares the fixture without normalization; the frontend test
+renders it through the actual shared SVG chart. This proves the software seam
+and rolling-page origin, not hardware, measured position or throughput.

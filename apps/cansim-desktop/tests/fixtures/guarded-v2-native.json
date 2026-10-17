@@ -13,6 +13,8 @@
   "lastStaging": null,
   "selectionToken": "fixture-selection-not-live",
   "recording": null,
+  "captureOriginDeviceUs": "100",
+  "motorSamples": [],
   "captureStopConfirmed": null,
   "connected": true,
   "destination": "/test-owned/guarded-v2-attempt",
