@@ -5,22 +5,23 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Active batch checkpoint:** PR #72 merged at `1218988`; synchronized main is
-the base of `codex/native-guarded-v2-chart`. [Chart binding](native-guarded-v2-chart.md)
-uses the existing admitted source, pure strict motor projection, fixed Ready
-origin and linked received-marker/raw selection. Application 3/3, native scoped
-12/12 and actual frontend chart/monitor contracts pass. Code committed `bfd87cb`;
-targeted completed-diff review and reference frontend final gate PASS. Full
-Rust gate failed five tests at unchanged `session_v2_rx_stream` test-directory
-creation (`AlreadyExists`); desktop final checks did not run after that failure.
-Small repair reproduced/green: bounded test-only allocator preserves old
-artifacts and other errors; eight stream tests PASS. Commit this checkpoint
-after targeted closure, then resume remaining Rust/desktop final gates.
-No chart reimplementation or repeated frontend gate. After this final
-software slice, stop at native walkthrough/fresh named HIL acceptance; do not
-repeat CLI proof or expand into servo/docking/panels/LIN. Operator deferred
-servo and reports bench restored after analyser removal; this is not fresh
-role/wiring/ownership confirmation or hardware permission.
+**Software batch complete, integration receipt:** PR #72 merged at `1218988`;
+[PR #73](https://github.com/floewald/cansim/pull/73), branch
+`codex/native-guarded-v2-chart`, adds the [same-source chart](native-guarded-v2-chart.md)
+at `bfd87cb` and small test-only allocator repair `f1ad144`. Strict projection,
+stable Ready origin and raw-linked markers are software-bound. Application
+3/3, scoped native 12/12, full desktop 54/54, core gate, all-target desktop
+Clippy, reference frontend install/build/aggregate and two narrowly scoped
+review closures PASS. Five original gate failures were stale test-name
+collisions, reproduced/green without deleting evidence or changing the writer.
+Later receipt edits are docs-only. Inspect actual PR integration and sync main;
+if main contains `f1ad144`, do not reimplement or repeat unchanged full gates.
+
+**Next feedback gate:** native UI walkthrough and one freshly named HIL
+receive/chart/short-recording/fixed-control acceptance. No more software batch
+scope is implied. Do not repeat CLI proof or expand into servo/docking/panels/
+LIN. User deferred servo and reports bench restored after analyser removal;
+this is not fresh roles/wiring/ownership confirmation or hardware permission.
 
 **Completed recorded-command checkpoint:** PR #71 merged at `9e5905e`, main synchronized before
 `codex/native-guarded-v2-control-recording`. [Recorded command binding](native-guarded-v2-control-recording.md):

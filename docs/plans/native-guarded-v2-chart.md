@@ -34,7 +34,8 @@ frontend gate. No unchanged firmware or physical attempt. Finite limits remain.
 
 - [x] Application projection and native DTO/origin binding.
 - [x] Shared chart / raw selection and composition regressions.
-- [ ] Review, final evidence and integration.
+- [x] Review and final relevant evidence.
+- [x] Integration handoff to PR #73; inspect actual merge/sync state in Git.
 
 ## Evidence boundary
 
@@ -47,7 +48,20 @@ frontend gate. No unchanged firmware or physical attempt. Finite limits remain.
 Focused evidence: application projection 3/3; native guarded contracts 12/12;
 actual shared chart and monitor scripts PASS. Targeted completed-diff review
 PASS for decoding/provenance, continuity, origin and composition; no blockers.
-Final gates/integration pending.
+Final software gates PASS at `f1ad144` (chart code `bfd87cb`, test-only repair
+below), base `1218988`: `cargo xtask check` including 218 Markdown files;
+desktop 54/54 tests and all-target Clippy; format/diff checks. Reference Node
+24.21.0/npm 11.19.0 offline `npm ci`, build and complete `test:frontend` PASS
+at `bfd87cb`. No frontend/application source changed in the test-only repair;
+the exact unchanged-tree comparison passes, so those gates were not repeated.
+Both targeted chart review and narrow repair closure PASS. Integration:
+[PR #73](https://github.com/floewald/cansim/pull/73). Later receipt edits are
+docs-only; validate Markdown/diff, not another unchanged full suite.
+
+Local logs: `/tmp/cansim-native-chart-{core,desktop,clippy}-repaired.log` and
+`/tmp/cansim-native-chart-{npm-ci,build,frontend}-final.log`.
+No native-window, Windows/Linux runtime, representative-load, indefinite
+recording, firmware or physical behavior is proved by these gates.
 
 ## Gate-blocking repair checkpoint — 2026-10-17
 
@@ -74,7 +88,8 @@ same `AlreadyExists`. Bounded (128 attempts), create-new test allocation repairs
 it; all eight stream tests PASS, including preservation, non-collision error
 propagation and exhaustion. Logs `/tmp/cansim-test-dir-{red,green}.log`. Existing
 writer create-new refusal tests are unchanged. Other helpers are not migrated
-by this checkpoint. Final chart acceptance still requires the Rust/desktop gate.
+by this checkpoint. Narrow review PASS; committed `f1ad144`. The resumed
+Rust/desktop final gates above now pass. No old temporary artifacts were deleted.
 
 Batch return point after integration: native UI walkthrough and freshly named
 HIL receive/record/control acceptance. Request current roles/ports, isolated
