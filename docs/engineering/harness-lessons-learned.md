@@ -1,5 +1,24 @@
 # Harness lessons learned
 
+## 2026-10: A control/source fault must not silently define diagnostic policy
+
+The guarded gateway's source-failure tests correctly asserted revoked permission,
+retained controller uncertainty and no ordinary output. Healthy discovery tests
+also passed. Neither requested diagnostics **after** a source fault, so they
+never tested whether fail-closed control also made the device uninspectable.
+The paired HIL capture narrowed silence to the gateway UART path; it did not
+observe the gateway's internal fault reason. A synthetic source-fault regression
+then demonstrated this code mechanism, not the original physical trigger.
+
+The [repair](../plans/failed-discovery-regression.md) separates one bounded
+read-only Failed report from frozen evidence/control. Partial-write faults still
+close output, repeated failure cannot reopen it, and actual C report bytes through
+the real Rust adapter/owner must yield explicit failure, not Start/readiness.
+A small original host trace independently protects the silent-peer deadline.
+Do not replace original evidence with the injected scenario or call software
+verification historical root-cause closure. Add this check to the existing
+boundary review; no new suite tier, framework or mandatory review round is needed.
+
 ## 2026-10: Process-local test names are not globally unique
 
 Five stream tests failed before reaching storage because leftover temporary

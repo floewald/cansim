@@ -20,7 +20,8 @@ static void flush(h1_v2_guarded_runtime_t *r) {
 static void fail_source(h1_v2_guarded_runtime_t *r) {
     /* Retain the outstanding controller identity; never infer retirement from
      * reset, silence or Disarm. The failed RX runtime preserves this prefix
-     * in memory but closes writes: Unknown here is not a delivered receipt. */
+     * in memory but closes ordinary evidence writes: Unknown here is not a
+     * delivered receipt. A separate passive Failed report cannot retire it. */
     if (r->controller_live && !r->uncertain) {
         (void)h1_v2_guarded_complete(r, r->controller_tx_id, true, 0U,
                                      (uint64_t)esp_timer_get_time());
@@ -58,17 +59,20 @@ bool h1_gateway_guarded_v2_start(h1_v2_guarded_runtime_t *r, int tx_gpio, int rx
 }
 
 void h1_gateway_guarded_v2_step(h1_v2_guarded_runtime_t *r) {
-    if (r == NULL || r->rx.state == H1_V2_FAILED) return;
+    if (r == NULL || r->busy || r->rx.writing) return;
     /* Handle old terminal evidence before UART can stage new controller work.
      * Never carry a pre-enqueue alert snapshot across dispatch. */
-    check_alerts(r);
-    if (r->rx.state == H1_V2_FAILED) return;
+    if (r->rx.state != H1_V2_FAILED) check_alerts(r);
+    if (r->rx.state == H1_V2_FAILED && !r->diagnostic_enabled) return;
     for (unsigned i = 0; i < 256U; ++i) {
         uint8_t byte;
         if (!h1_gateway_uart_try_read_byte(&byte, i == 0U ? pdMS_TO_TICKS(10) : 0)) break;
         (void)h1_v2_guarded_receive_byte(r, byte, (uint64_t)esp_timer_get_time());
     }
     flush(r);
+    /* Failed is not recovery: service only the bounded read-only diagnostic
+     * lane above, never CAN admission, old evidence drain or controller work. */
+    if (r->rx.state == H1_V2_FAILED) return;
     for (unsigned i = 0; i < 32U && r->rx.state != H1_V2_FAILED; ++i) {
         h1_gateway_twai_observation_t observation;
         if (!h1_gateway_twai_try_receive(&observation)) break;

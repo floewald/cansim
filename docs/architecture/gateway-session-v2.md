@@ -84,6 +84,26 @@ Only one owner handles UART, transitions and controller-enqueue ordering.
 Application reservations still own endpoint exclusion. UI/recorder subscribers
 do not send their own Start or open another serial reader.
 
+### Guarded source-fault visibility
+
+The guarded-v2 wrapper implements a bounded exception to failed-source UART
+silence: only an initial **Source** failure enables passive Discover replies
+with DiscoveryReport/Failed, preserving boot/configuration/capture epoch. One
+separate fixed reply slot uses the same serialized UART owner and codec. It
+does not drain or overwrite frozen ordinary evidence/replies, consume event
+positions, admit Start/Stop/TX, clear any latch or retire controller work.
+An incomplete pre-fault request remains discarded through its delimiter.
+
+Non-source failures, including an uncertain ordinary write, enable no such
+path. A failed/partial diagnostic write permanently closes diagnostic output
+for that instance, preserving the original Source reason and unconfirmed reply;
+another source-failure notification cannot reopen it. This is not recovery,
+retransmission or a clean Stop. A Failed report contains state, not a detailed
+fault reason, authenticated image identity or delivered queued outcomes. The
+host retains it and fails discovery without Start/control. The RX-only runtime
+and v1 behavior are unchanged. See the [repair evidence](../plans/failed-discovery-regression.md);
+deployed HIL behaviour and the original live cause remain unverified.
+
 ## Fresh Start and old evidence
 
 1. Validate the exact request, identity, capacity and controller disposition

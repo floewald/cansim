@@ -188,6 +188,11 @@ Test fresh host/same device boot and attachment at relevant encoded packet
 offsets, with fragmentation, valid near misses and post-handshake faults. Reuse
 existing transport/fixture tests; do not create a new simulation framework or
 weaken physical authority. Original captures stay local under the corpus policy.
+When a source/control fault closes a shared transport path, also check whether
+passive diagnostics must survive: name the failure domains that permit a reply
+and those (such as uncertain writes) that must stop output. Test fault then
+diagnostic request, preserved pending evidence/work and the real consumer's
+reaction; a report must never imply recovery or readiness.
 On a new HIL finding, update the current-work pointer before switching tasks.
 This adds focused evidence, not routine extra reviewers or full-suite gates.
 

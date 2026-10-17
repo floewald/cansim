@@ -17,10 +17,43 @@ static void invalidate(h1_v2_guarded_runtime_t *r) {
 bool h1_v2_guarded_source_failed(h1_v2_guarded_runtime_t *r) {
   if (r == NULL || r->busy || r->rx.writing)
     return false;
+  const bool first_failure = r->rx.state != H1_V2_FAILED &&
+                             r->rx.failure == H1_V2_RX_FAILURE_NONE;
   if (!h1_v2_rx_runtime_source_failed(&r->rx))
     return false;
   invalidate(r);
+  if (first_failure) {
+    h1_gateway_v2_stream_init(&r->diagnostic_stream);
+    /* Never complete a request that began before the failure boundary. An
+     * empty parser must still accept the first complete post-fault Discover. */
+    r->diagnostic_stream.discarding_until_delimiter =
+        r->rx.stream.encoded_length != 0U || r->rx.stream.discarding_until_delimiter;
+    r->diagnostic_enabled = true;
+  }
   return true;
+}
+static h1_v2_rx_receive_result_t failed_discover(h1_v2_guarded_runtime_t *r,
+                                                const h1_gateway_packet_v2_t *p) {
+  h1_v2_session_message_t q, m = {0};
+  if (!r->diagnostic_enabled || r->rx.failure != H1_V2_RX_FAILURE_SOURCE ||
+      h1_gateway_v2_payload_decode(p, &q) != H1_V2_PAYLOAD_OK ||
+      q.type != H1_GATEWAY_V2_DISCOVER)
+    return H1_V2_RX_INVALID;
+  if (r->diagnostic_pending)
+    return H1_V2_RX_BUSY;
+  m.type = H1_GATEWAY_V2_DISCOVERY_REPORT;
+  m.request_id = q.request_id;
+  m.body.report.boot = r->rx.boot;
+  m.body.report.configuration = r->rx.configuration;
+  m.body.report.capture_epoch = r->rx.capture_epoch;
+  m.body.report.state = H1_V2_FAILED;
+  m.body.report.nominal_bitrate_bps = r->rx.nominal_bitrate_bps;
+  if (h1_gateway_v2_payload_encode(&m, &r->diagnostic_reply) != H1_V2_PAYLOAD_OK) {
+    r->diagnostic_enabled = false;
+    return H1_V2_RX_INVALID;
+  }
+  r->diagnostic_pending = true;
+  return H1_V2_RX_PREPARED;
 }
 static h1_v2_rx_receive_result_t receive_rx(h1_v2_guarded_runtime_t *r,
                                             const h1_gateway_packet_v2_t *p,
@@ -226,10 +259,12 @@ h1_v2_rx_receive_result_t h1_v2_guarded_receive(h1_v2_guarded_runtime_t *r,
   h1_v2_session_message_t q;
   h1_v2_rx_runtime_t staged;
   h1_v2_rx_receive_result_t code;
-  if (r == NULL || p == NULL || r->rx.state == H1_V2_FAILED)
+  if (r == NULL || p == NULL)
     return H1_V2_RX_INVALID;
   if (r->busy || r->rx.writing)
     return H1_V2_RX_BUSY;
+  if (r->rx.state == H1_V2_FAILED)
+    return failed_discover(r, p);
   if (r->stop_pending) {
     if (h1_gateway_v2_payload_decode(p, &q) == H1_V2_PAYLOAD_OK &&
         q.type == H1_GATEWAY_V2_STOP &&
@@ -300,11 +335,15 @@ h1_v2_rx_receive_result_t h1_v2_guarded_receive_byte(h1_v2_guarded_runtime_t *r,
   h1_gateway_packet_v2_t p;
   h1_gateway_packet_result_t error;
   h1_gateway_packet_stream_result_t code;
-  if (r == NULL || r->rx.state == H1_V2_FAILED)
+  if (r == NULL)
     return H1_V2_RX_INVALID;
   if (r->busy || r->rx.writing)
     return H1_V2_RX_BUSY;
-  code = h1_gateway_v2_stream_push(&r->rx.stream, byte, &p, &error);
+  if (r->rx.state == H1_V2_FAILED && !r->diagnostic_enabled)
+    return H1_V2_RX_INVALID;
+  code = h1_gateway_v2_stream_push(r->rx.state == H1_V2_FAILED
+                                     ? &r->diagnostic_stream : &r->rx.stream,
+                                  byte, &p, &error);
   if (code == H1_GATEWAY_STREAM_NO_PACKET)
     return H1_V2_RX_WAITING;
   return code == H1_GATEWAY_STREAM_PACKET ? h1_v2_guarded_receive(r, &p, now)
@@ -396,8 +435,32 @@ h1_v2_rx_write_result_t h1_v2_guarded_write_next(h1_v2_guarded_runtime_t *r,
   h1_v2_rx_write_result_t code;
   if (r == NULL)
     return H1_V2_RX_WRITE_FAILED;
-  if (r->busy)
+  if (r->busy || r->rx.writing)
     return H1_V2_RX_WRITE_BUSY;
+  if (r->rx.state == H1_V2_FAILED) {
+    uint8_t bytes[H1_GATEWAY_MAX_FRAMED_BYTES];
+    size_t length;
+    if (!r->diagnostic_enabled || r->rx.failure != H1_V2_RX_FAILURE_SOURCE)
+      return H1_V2_RX_WRITE_FAILED;
+    if (!r->diagnostic_pending)
+      return H1_V2_RX_WRITE_IDLE;
+    if (write == NULL || h1_gateway_v2_encode(&r->diagnostic_reply, bytes,
+            sizeof(bytes), &length) != H1_GATEWAY_PACKET_OK) {
+      r->diagnostic_enabled = false;
+      return H1_V2_RX_WRITE_FAILED;
+    }
+    r->busy = true;
+    const size_t accepted = write(context, bytes, length);
+    r->busy = false;
+    if (accepted != length) {
+      /* Keep the original Source reason and unconfirmed reply. Never append
+       * another frame after an uncertain write or retry this packet. */
+      r->diagnostic_enabled = false;
+      return H1_V2_RX_WRITE_FAILED;
+    }
+    r->diagnostic_pending = false;
+    return H1_V2_RX_WRITE_COMPLETE;
+  }
   code = h1_v2_rx_runtime_write_next(&r->rx, write, context);
   if (r->rx.state == H1_V2_FAILED)
     invalidate(r);

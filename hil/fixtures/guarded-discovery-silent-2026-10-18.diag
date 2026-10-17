@@ -1,0 +1,39 @@
+cansim-serial-diagnostic-v1
+clock=host-monotonic-us-from-wrapper-creation device-receipt=unknown
+limits events=4096 bytes=65536 us=30000000
+retained events=35 bytes=48 truncation=None
+1 32 75 write ok:16 0202020102010101010105ee6791d600
+2 83 2365 flush ok:0 -
+3 2375 52521 read error:TimedOut:None -
+4 53854 104126 read error:TimedOut:None -
+5 105446 155644 read error:TimedOut:None -
+6 156991 207238 read error:TimedOut:None -
+7 208523 259552 read error:TimedOut:None -
+8 260830 311857 read error:TimedOut:None -
+9 313134 364175 read error:TimedOut:None -
+10 365476 416538 read error:TimedOut:None -
+11 417819 468266 read error:TimedOut:None -
+12 469376 520271 read error:TimedOut:None -
+13 521650 521716 write ok:16 0202020102010101010105ee6791d600
+14 521721 524018 flush ok:0 -
+15 524027 575118 read error:TimedOut:None -
+16 576487 627547 read error:TimedOut:None -
+17 628857 679915 read error:TimedOut:None -
+18 681231 731767 read error:TimedOut:None -
+19 733100 784161 read error:TimedOut:None -
+20 785442 836517 read error:TimedOut:None -
+21 837840 888908 read error:TimedOut:None -
+22 890236 941295 read error:TimedOut:None -
+23 942606 993659 read error:TimedOut:None -
+24 994957 1046012 read error:TimedOut:None -
+25 1047328 1047353 write ok:16 0202020102010101010105ee6791d600
+26 1047355 1049632 flush ok:0 -
+27 1049638 1100697 read error:TimedOut:None -
+28 1102018 1153086 read error:TimedOut:None -
+29 1154408 1205418 read error:TimedOut:None -
+30 1206757 1257853 read error:TimedOut:None -
+31 1259196 1310247 read error:TimedOut:None -
+32 1311554 1362610 read error:TimedOut:None -
+33 1363916 1414989 read error:TimedOut:None -
+34 1416297 1467348 read error:TimedOut:None -
+35 1468651 1518911 read error:TimedOut:None -

@@ -13,6 +13,11 @@ typedef struct {
   h1_v2_tx_request_t intent, accepted;
   h1_v2_session_message_t pending_stop;
   h1_v2_stopped_t disposition;
+  /* Source-fault diagnostics never drain/reuse the frozen evidence outbox.
+   * One slot, same serialized writer; an uncertain diagnostic write closes it. */
+  h1_gateway_v2_stream_t diagnostic_stream;
+  h1_gateway_packet_v2_t diagnostic_reply;
+  bool diagnostic_enabled, diagnostic_pending;
   uint64_t next_grant, next_tx_id, controller_tx_id;
   bool intent_pending, controller_live, uncertain, stop_pending, busy;
 } h1_v2_guarded_runtime_t;
@@ -27,7 +32,9 @@ h1_v2_rx_receive_result_t h1_v2_guarded_receive_byte(h1_v2_guarded_runtime_t *r,
 bool h1_v2_guarded_observe(h1_v2_guarded_runtime_t *r,
                            const h1_can_frame_t *frame, uint64_t now);
 /* Platform failure invalidates permission, retaining intent/controller IDs.
- * No reinitialization, implicit abort, delivered outcome or clean Stop. */
+ * No reinitialization, implicit abort, delivered outcome or clean Stop.
+ * Only the initial Source failure enables passive Discover/Failed reporting;
+ * transport/other failures cannot enable or reopen that diagnostic writer. */
 bool h1_v2_guarded_source_failed(h1_v2_guarded_runtime_t *r);
 h1_v2_rx_write_result_t h1_v2_guarded_write_next(h1_v2_guarded_runtime_t *r,
                                                  h1_v2_rx_write_fn write,

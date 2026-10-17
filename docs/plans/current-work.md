@@ -5,6 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Active software repair:** [faulted-discovery diagnostic repair](failed-discovery-regression.md),
+branch `codex/failed-discovery-regression` from synchronized `e6c3581`.
+User authorized repair, small original fixture promotion and missed-coverage
+lesson. Initial real-ESP-step RED reproduced 0/16 UART bytes consumed after a
+source fault. Guarded Source-only diagnostics now reply Failed through one
+separate bounded slot; original fault/evidence/controller state stay frozen,
+non-Discover and uncertain-write recovery stay blocked. Host explicitly faults
+without Start. Original 35-event diagnostic replay and actual-C report → real
+serial/owner composition pass; C host gate 22/22 and targeted independent review
+PASS. Workspace final gate PASS: 630 Rust tests, format/lint and 224 Markdown
+files. Local software checkpoint, not pushed/merged. Next integrate the verified
+slice, prepare a source-bound gateway build and request fresh named HIL
+preflight/authorization. No hardware open/reset/flash/control occurred;
+the original live fault/state/cause remain unknown. Large waveform stays local.
+
 **Latest diagnosis — requests reach probed RX0, no reply:** after complete
 rewiring, passive CAN observations returned. One separately approved
 [paired run](../../hil/fixtures/rewired-discovery-analysis-2026-10-18.md) at clean
@@ -14,8 +29,8 @@ activity continues. No Ready/control; diagnostics untruncated, optional 3-record
 prefix independently Incomplete. Code/reviewer found a supported mechanism:
 guarded source Failed stops UART/discovery entirely without stopping the CAN
 controller. Existing focused C tests 3/3 PASS; live latch/cause/identity remain
-unproved. Next discussion: bounded read-only fault visibility while preserving
-the control/source latch; no speculative bypass, timeout tuning, reset, flash
+unproved. The software-only diagnostic repair above supersedes the proposed
+visibility discussion; no speculative bypass, timeout tuning, reset, flash
 or additional Connect authorized. Ports/analyser released, servo untouched,
 app retains failure. Originals ignored in
 `hil/artifacts/native-guarded-v2-rewired-paired-Tpwgjr/`; prior captures preserved.
