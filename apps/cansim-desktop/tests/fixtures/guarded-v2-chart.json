@@ -1,0 +1,12 @@
+{
+  "originUs": "100",
+  "samples": [
+    {
+      "actualPositionTicks": 200,
+      "deviceTimeUs": "20000100",
+      "rawSequence": "275",
+      "segment": "7:1:11111111111111111111111111111111:11:None",
+      "targetPositionTicks": 725
+    }
+  ]
+}

@@ -62,8 +62,10 @@ pub use session_v2_command_correlation::{
     GuardedCommandCorrelationV2, GuardedCommandFaultV2, GuardedCommandObservationV2,
     GuardedCommandPhaseV2, GuardedCommandSnapshotV2,
 };
+mod session_v2_motor_projection;
 mod session_v2_recorder_worker;
 mod session_v2_recording;
+pub use session_v2_motor_projection::{SessionV2MotorSample, project_session_v2_motor_samples};
 pub use session_v2_recorder_worker::{
     RxSessionV2RecorderHandle, RxSessionV2RecorderSnapshot, RxSessionV2RecorderWorker,
     RxSessionV2RecordingSink,

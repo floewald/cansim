@@ -117,8 +117,19 @@ cargo run --locked -p cansim-esp32-serial --example session-v2-rx-bench --offlin
   --inspect /absolute/path/from/the/monitor/capture.csrs
 ```
 
-Live chart binding follows next. This native path is software-tested, not yet
-HIL accepted. Finite source bounds remain 8192 records/256 KiB, stream 4 MiB,
+The same source now feeds **Received motor observations**: only exact
+motor-target-v1 status frames become position/target samples. Received markers
+and dashed assumed-hold steps remain distinct. Time is relative to the original
+matching Ready, so rolling the display page does not reset the x axis. Use the
+shared chart's Follow, pan/zoom, grid and signal visibility tools; the View menu
+can hide chart or raw rows without changing capture or authority. Selecting a
+marker or CAN row opens **Selected frame**. If that record leaves the retained
+page, the inspector says so rather than showing a different frame. Source/query
+failure or closure labels retained observations historical, not live readings.
+These model-status values are not measured servo position or command ACK.
+
+This native path is software-tested, not yet HIL accepted. Finite source bounds
+remain 8192 records/256 KiB, stream 4 MiB,
 display 128 records, eight retained attempts per app process. No indefinite
 capture, powered servo or generic TX is implied.
 

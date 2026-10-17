@@ -12,8 +12,10 @@ by this layout. The [first guarded-v2 native binding](plans/native-guarded-v2-mo
 adds explicit setup, passive bounded observations and separate capture Stop,
 resource join and command-audit finish. The [recorded command binding](plans/native-guarded-v2-control-recording.md)
 adds explicit selection-bound Arm/target/Disarm/cancel, optional whole-attempt
-trace and independent finalizers. Live chart on this owner remains next, before combined native HIL
-acceptance. No new physical attempt is implied.
+trace and independent finalizers. The [same-source chart binding](plans/native-guarded-v2-chart.md)
+adds strict motor-status projection, stable capture-relative time and linked
+received markers/raw rows. Combined native HIL acceptance is next; no new
+physical attempt is implied.
 
 Headless guarded-v2 now has one freshly approved
 [physical recorded-cycle pass](../hil/fixtures/session-v2-guarded-2026-10-17.md):
@@ -22,7 +24,8 @@ gateway-only flash, target 725, controller success and later ECU status target
 trace with 5 CAN frames. Gateway remains guarded-v2; ECU unchanged, servo
 absent. This supersedes earlier pending headless/deployment wording below, not
 native/UI acceptance or servo-motion proof. Native monitor setup is now
-software-bound, including controls/optional trace; chart composition remains next.
+software-bound, including controls/optional trace and same-source chart. Native
+visual/physical acceptance remains separate.
 
 The [current roadmap](plans/mvp-milestone-roadmap.md#current-delivery-order--2026-10-15)
 supersedes the historical triage order below. RX-v2 has two bounded HIL passes;

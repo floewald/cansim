@@ -23,7 +23,7 @@
     "test:chart": "node tests/engineering-chart.cjs",
     "test:chart-viewport": "node tests/chart-viewport.cjs",
     "test:chart-gestures": "node tests/chart-gestures.cjs",
-    "test:physical-chart": "node tests/physical-chart.cjs",
+    "test:physical-chart": "node tests/physical-chart.cjs && node tests/guarded-v2-chart.cjs",
     "test:bridge": "node tests/desktop-bridge.cjs",
     "test:latest": "node tests/latest-messages.cjs && node tests/latest-message-app.cjs",
     "preview:data": "cargo run --offline -p cansim-desktop -- --export-browser-preview",

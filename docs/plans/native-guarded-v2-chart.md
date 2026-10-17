@@ -1,0 +1,56 @@
+# Guarded-v2 chart from the existing source
+
+Base synchronized `1218988` (PR #72), branch `codex/native-guarded-v2-chart`.
+Second and final software slice in the current binding batch. No serial/flash/
+CAN action, servo, new source owner, scripting/panel editor or layout redesign.
+
+## Acceptance / boundary
+
+- A pure bounded application projection consumes admitted v2 original records,
+  retaining exact global record references and device clocks. Only strict
+  standard Classic `0x101`, 8-byte motor-target-v1 status at AdapterBusCapture
+  decodes; extended/FD/remote/invalid payload/local echo stays raw, not a sample.
+  Concern/loss/fault/scope/backwards-time boundaries cannot gain connectors.
+- Native queries use the same <=128-record passive page as the frame display,
+  never another reader or recording path. Retain matching Ready's device time
+  once at setup as a stable chart origin, not a new origin on every cache shift.
+  Decimal-string clock/reference DTOs; subtraction precedes display conversion.
+- The shared chart shows received actual/target observations with markers and
+  step-hold connectors, stable capture-relative time, existing pan/zoom/follow,
+  grid and left signal table. Point/row selection is local and source-bound;
+  unloaded selection is labelled, never silently substituted or fetched.
+- Cache omissions, source/query failure and closure remain visible. Values are
+  retained fixture observations, not command ACK, measured shaft or live-freshness
+  proof. View toggles/navigation cannot change source, recording or authority.
+- Tests: exact codec near misses, real admitted record -> application -> native
+  DTO -> actual component/chart, >2^53 clock subtraction and rolling cache with
+  fixed origin. Existing command/recording guards remain passing.
+
+One targeted read-only deep-lane review checks protocol identity, provenance,
+continuity and rolling origin. Focused TDD, then one final Rust/desktop/reference
+frontend gate. No unchanged firmware or physical attempt. Finite limits remain.
+
+## Progress
+
+- [x] Application projection and native DTO/origin binding.
+- [x] Shared chart / raw selection and composition regressions.
+- [ ] Review, final evidence and integration.
+
+## Evidence boundary
+
+| Boundary | Guarantee / assumption, owner and failure | Composition evidence |
+| --- | --- | --- |
+| Admitted raw records → application samples | Exact packet anchor, concern-free bus capture and existing motor codec; <=128 records. Loss/concern/scope/time changes split connectors. No source mutation. | Three projection contracts: protocol/payload near misses, original anchor, fault/ingress/loss/scope/backwards-time boundaries and bounds. Concerned bootstrap initially failed its connector test, then passed with the boundary guard. |
+| Existing source → native DTO | Matching Ready origin retained once outside page retention; decimal clocks and global raw references, no second reader. | 200 Rust-produced status packets through real transport/admission/owner; page eviction keeps Ready origin, and every sample resolves to a raw row. Scripted external I/O, C-produced scope template, not hardware. |
+| Native DTO → chart / selection | Fixed-origin subtraction before Number conversion; received markers, step hold, no unloaded-row substitution. | Same native-produced fixture rendered through actual shared SVG; >2^53 clocks, rolling page and continuity tests. Real monitor tests row selection/eviction without additional calls. |
+
+Focused evidence: application projection 3/3; native guarded contracts 12/12;
+actual shared chart and monitor scripts PASS. Targeted completed-diff review
+PASS for decoding/provenance, continuity, origin and composition; no blockers.
+Final gates/integration pending.
+
+Batch return point after integration: native UI walkthrough and freshly named
+HIL receive/record/control acceptance. Request current roles/ports, isolated
+wiring/termination/shared ground, actuator absence, ownership and exact action.
+User deferred servo; analyser was removed. Do not repeat old CLI proof or infer
+permission from attached hardware.

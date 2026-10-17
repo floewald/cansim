@@ -5,7 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Batch continuation:** PR #71 merged at `9e5905e`, main synchronized before
+**Active batch checkpoint:** PR #72 merged at `1218988`; synchronized main is
+the base of `codex/native-guarded-v2-chart`. [Chart binding](native-guarded-v2-chart.md)
+uses the existing admitted source, pure strict motor projection, fixed Ready
+origin and linked received-marker/raw selection. Application 3/3, native scoped
+12/12 and actual frontend chart/monitor contracts pass. Targeted completed-diff
+review PASS; final gates are next, then commit/PR/integrate/sync. After this final
+software slice, stop at native walkthrough/fresh named HIL acceptance; do not
+repeat CLI proof or expand into servo/docking/panels/LIN. Operator deferred
+servo and reports bench restored after analyser removal; this is not fresh
+role/wiring/ownership confirmation or hardware permission.
+
+**Completed recorded-command checkpoint:** PR #71 merged at `9e5905e`, main synchronized before
 `codex/native-guarded-v2-control-recording`. [Recorded command binding](native-guarded-v2-control-recording.md):
 explicit exact displayed-selection actions, staged/uncertain/controller DTOs,
 optional pre-created whole-attempt trace, independent trace/audit finalizers.
@@ -13,13 +24,10 @@ Eleven focused native contracts + actual component/shared producer fixtures
 pass; single review's poll-failure latch finding closed with red/green regression.
 Final Rust gate, desktop 53/53/all-target Clippy, reference frontend gate,
 docs/format/diff PASS at `bd5c048` in [PR #72](https://github.com/floewald/cansim/pull/72)
-(later receipts docs-only). Inspect actual integration, then sync and continue the existing
-owner's application motor projection/shared chart; do not stop at PR completion
-while this agreed software work is eligible. No hardware action authorized.
-Operator deferred servo and reports HIL back in place after removing analyser;
-this does not establish fresh ports/wiring or authorize a physical command.
+(later receipts docs-only); merged and synchronized at `1218988`. Do not
+recreate this owner/recording/control checkpoint. No hardware action authorized.
 
-**Active native connection slice:** `codex/native-guarded-v2-monitor` from
+**Completed native connection slice:** `codex/native-guarded-v2-monitor` from
 synchronized `10ae8b5` (PR #70 merged). The [first v2 binding](native-guarded-v2-monitor.md)
 connects actual Operate to the existing audited background owner: explicit
 guarded profile/endpoint/preflight, shared reservation registry, settings-bound
