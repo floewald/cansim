@@ -45,6 +45,7 @@ const load = file => {
       if (name === "./PhysicalMotorChart") return physicalChart;
       if (name === "./WorkbenchShell") return shell;
       if (name === "./HardwareWorkspace") return hardware;
+      if (name === "./GuardedV2Monitor") return { GuardedV2Monitor: () => null };
       if (name === "./LatestMessages") return latest;
       if (name === "./PhysicalLatestMessages") return { PhysicalLatestMessages: () => null };
       if (name === "./RecordingStorageSettings") return recordingSettings;
@@ -113,7 +114,7 @@ assert.equal(calls.length, 0);
 workspaceButton(tree, "Operate").props.onClick();
 tree = renderApp();
 const tools = all(physicalSection(tree)).filter(node => typeof node.type === "function").map(node => node.type);
-assert.equal(tools.length, 3, "existing fake, H1 and H2 tools remain reachable");
+assert.equal(tools.length, 4, "guarded-v2 monitor and existing fake/H1/H2 tools remain reachable");
 assert.equal(physicalSection(tree).props.hidden, false);
 
 const paneControl = (tree, label) => all(renderShell(tree)).find(node => node.type === "input" && node.props["aria-label"] === label);

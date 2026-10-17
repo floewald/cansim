@@ -1,5 +1,14 @@
 # Harness lessons learned
 
+## 2026-10: Failure prefixes are not complete source receipts
+
+Native setup review found that retaining original records alone discarded the
+available closed receipt's terminal state, Stop confirmation and exact omission
+counts. Keep the whole receipt when the owner returns it; distinguish that from
+a handshake-prefix backup at consuming attachment/spawn APIs that return only
+an error. A failed-handshake regression fails when receipt retention is removed.
+Status and finalization must not manufacture the missing terminal diagnostics.
+
 ## 2026-10: Success and failure may coexist in one async snapshot
 
 The headless guarded-cycle review found that a ready predicate could hide a

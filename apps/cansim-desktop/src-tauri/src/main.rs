@@ -4,6 +4,7 @@ mod browser_preview;
 mod device_inventory;
 mod finite_recordings;
 mod gateway_lease;
+mod guarded_v2;
 mod h1_recordings;
 mod latest_messages;
 mod physical_latest_messages;
@@ -1548,6 +1549,7 @@ fn main() {
         .manage(recording_settings::RecordingSettingsIo::default())
         .manage(finite_recordings::NativeFiniteRecordings::default())
         .manage(h1_recordings::NativeH1Recordings::default())
+        .manage(guarded_v2::NativeGuardedV2::default())
         .manage(DesktopState {
             gateway_leases: gateway_lease::GatewayLeases::default(),
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
@@ -1559,6 +1561,12 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            guarded_v2::start_guarded_v2_monitor,
+            guarded_v2::list_guarded_v2_monitors,
+            guarded_v2::get_guarded_v2_monitor,
+            guarded_v2::stop_guarded_v2_capture,
+            guarded_v2::close_guarded_v2_monitor,
+            guarded_v2::finish_guarded_v2_audit,
             h1_recordings::start_h1_recording,
             h1_recordings::list_h1_recordings,
             h1_recordings::get_h1_recording_health,

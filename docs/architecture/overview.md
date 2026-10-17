@@ -532,6 +532,19 @@ plotted visibility; 30-series readability is not high-load rendering proof.
 Legacy native v1 and the deployed guarded-v2 gateway remain incompatible;
 this visual integration does not bind the new hardware owner or recorder.
 
+The subsequent [native guarded-v2 monitor](../plans/native-guarded-v2-monitor.md)
+now explicitly binds that same audited background owner to a selected endpoint
+and fixed Classic profile. It shares the app's reservation registry with legacy
+H1/H2/recording, preflights a unique settings-bound directory before serial,
+then creates scoped audit after Ready. Passive bounded DTO snapshots never
+drive intake. Attempt tokens isolate lifecycle actions; native locks do not
+span setup I/O, source join or audit finish. Failed handshake retains its whole
+receipt; consuming attachment/spawn failure retains only the available prefix.
+Capture Stop, resource close/join and audit finish remain separate deliberate
+actions. No Arm/target/Disarm command API, optional full trace, live chart or new
+physical acceptance is introduced by this first native binding. V1 tools stay
+separately labelled, not automatically negotiated or substituted.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text

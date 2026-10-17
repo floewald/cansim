@@ -5,6 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Active native connection slice:** `codex/native-guarded-v2-monitor` from
+synchronized `10ae8b5` (PR #70 merged). The [first v2 binding](native-guarded-v2-monitor.md)
+connects actual Operate to the existing audited background owner: explicit
+guarded profile/endpoint/preflight, shared reservation registry, settings-bound
+audit storage, passive bounded observations, separate Stop/resource join/audit
+finish. No command API/buttons, optional full trace or chart binding yet.
+Five offline Rust contracts and the shared producer-DTO/frontend contract pass;
+review receipt-retention finding repaired with a failing mutation regression.
+Final core gate, desktop 47/47/all-target Clippy, reference frontend build/full
+aggregate, docs/format/diff PASS; integration pending. No serial/analyser, reset, flash, CAN command
+or servo action occurred. Next complete gates/integration, then guarded command/
+optional trace/chart composition and a freshly authorized native HIL attempt.
+Do not recreate the CLI/worker or repeat prior hardware proof.
+
 **Actual UI composition:** proposal PR #69 merged at `0ab842c`; branch
 `codex/native-workbench-composition` implements the approved first
 [native-entry layout](native-workbench-composition.md). Normal Tauri launch,
