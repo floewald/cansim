@@ -71,7 +71,8 @@ operator approval. **No new flash/control attempt is authorized by this guide.**
   request. Non-source faults and any uncertain diagnostic write remain silent;
   repeated faults never reopen the writer. The host explicitly reports Failed,
   retains the reply and sends no Start. See the [contract](../../docs/architecture/gateway-session-v2.md#guarded-source-fault-visibility).
-  This is not yet flashed/HIL-verified or a diagnosis of the earlier live cause.
+  Its [newly flashed image passes healthy receive/store acceptance](../fixtures/guarded-discovery-repair-2026-10-18.md),
+  not an on-device source-fault exercise or diagnosis of the earlier live cause.
 - Stop waits for explicit known terminal evidence while work is outstanding.
   Disarm only revokes gateway permission; neither it nor resource closure
   stops an actuator output or proves a safe physical state.

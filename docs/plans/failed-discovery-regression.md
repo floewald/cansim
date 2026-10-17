@@ -166,3 +166,12 @@ main and prepare the guarded gateway build only. Inspect the resulting manifest
 against the actual merged source revision; old images are not interchangeable.
 Build outputs/logs are ignored and may be inspected on resumption. No flash,
 CAN command or new physical fault exercise is authorized by this integration.
+
+## Healthy deployment acceptance
+
+[The single newly approved HIL run](../../hil/fixtures/guarded-discovery-repair-2026-10-18.md)
+now verifies the merged guarded image builds/flashes and supports healthy
+discovery, five-second RX-only intake (60 frames), clean Stop and independent
+521-record finalized reopen. No Arm/motor command or source fault occurred.
+The diagnostic fault-path guarantee remains software-verified only; the reset
+historical runtime/cause cannot be inferred from this successful healthy run.
