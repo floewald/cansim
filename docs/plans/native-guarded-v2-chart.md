@@ -96,3 +96,11 @@ HIL receive/record/control acceptance. Request current roles/ports, isolated
 wiring/termination/shared ground, actuator absence, ownership and exact action.
 User deferred servo; analyser was removed. Do not repeat old CLI proof or infer
 permission from attached hardware.
+
+PR #73 merged at `c1e2010`; local main matched the verified tree. The first
+[native HIL attempt](../../hil/fixtures/native-guarded-v2-startup-2026-10-17.md)
+accessed the actual window but failed discovery before Ready: three locally
+accepted Discover writes, no positive serial reads. Software gates above remain
+valid; this is neither live-chart acceptance nor proof of a chart defect.
+No repeat Connect/control was performed. Preserve the incomplete prefix and
+add bounded native I/O diagnostics before requesting the next diagnostic run.
