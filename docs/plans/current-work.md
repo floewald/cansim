@@ -9,8 +9,14 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 the base of `codex/native-guarded-v2-chart`. [Chart binding](native-guarded-v2-chart.md)
 uses the existing admitted source, pure strict motor projection, fixed Ready
 origin and linked received-marker/raw selection. Application 3/3, native scoped
-12/12 and actual frontend chart/monitor contracts pass. Targeted completed-diff
-review PASS; final gates are next, then commit/PR/integrate/sync. After this final
+12/12 and actual frontend chart/monitor contracts pass. Code committed `bfd87cb`;
+targeted completed-diff review and reference frontend final gate PASS. Full
+Rust gate failed five tests at unchanged `session_v2_rx_stream` test-directory
+creation (`AlreadyExists`); desktop final checks did not run after that failure.
+Small repair reproduced/green: bounded test-only allocator preserves old
+artifacts and other errors; eight stream tests PASS. Commit this checkpoint
+after targeted closure, then resume remaining Rust/desktop final gates.
+No chart reimplementation or repeated frontend gate. After this final
 software slice, stop at native walkthrough/fresh named HIL acceptance; do not
 repeat CLI proof or expand into servo/docking/panels/LIN. Operator deferred
 servo and reports bench restored after analyser removal; this is not fresh

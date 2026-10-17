@@ -49,6 +49,33 @@ actual shared chart and monitor scripts PASS. Targeted completed-diff review
 PASS for decoding/provenance, continuity, origin and composition; no blockers.
 Final gates/integration pending.
 
+## Gate-blocking repair checkpoint — 2026-10-17
+
+At `bfd87cb`, frontend reference install/build/aggregate passed. The full Rust
+gate failed five `session_v2_rx_stream` tests at their shared test-directory
+creation (`AlreadyExists`), before any recording operation. Desktop final
+tests/Clippy did not run after that fail-fast exit. Original log:
+`/tmp/cansim-native-chart-core-final.log` (local, not a fixture).
+
+| Hypothesis | Evidence / discriminating check |
+| --- | --- |
+| Recording/chart behavior regression | Failures precede the writer in unchanged test setup; not supported by these failures. |
+| A prior run's directory collides with reused PID/counter names | Helper uses only PID and process-local counter; old directories remain. Force an occupied candidate to reproduce deterministically, without deleting it. |
+| Other filesystem failure | Preserve and propagate non-collision errors; do not retry them or clear artifacts. |
+
+Small repair scope: only this test allocator, with bounded create-new collision
+handling, existing bytes preserved, and non-collision errors surfaced. No
+production storage/format/authority change or broad test-helper migration.
+Focused red/green first, checkpoint commit, then resume the remaining final
+chart gates. Reuse the already-passing unchanged frontend evidence.
+
+The occupied directory/file regression fails on the original helper with the
+same `AlreadyExists`. Bounded (128 attempts), create-new test allocation repairs
+it; all eight stream tests PASS, including preservation, non-collision error
+propagation and exhaustion. Logs `/tmp/cansim-test-dir-{red,green}.log`. Existing
+writer create-new refusal tests are unchanged. Other helpers are not migrated
+by this checkpoint. Final chart acceptance still requires the Rust/desktop gate.
+
 Batch return point after integration: native UI walkthrough and freshly named
 HIL receive/record/control acceptance. Request current roles/ports, isolated
 wiring/termination/shared ground, actuator absence, ownership and exact action.

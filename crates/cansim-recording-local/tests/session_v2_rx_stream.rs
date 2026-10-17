@@ -2,19 +2,82 @@ use cansim_physical::HostReceiptTimeUs;
 use cansim_physical::session_v2_recording::*;
 use cansim_recording_local::{RxSessionV2StreamWriter, read_rx_v2_archive};
 use std::{
-    fs,
-    path::PathBuf,
+    fs, io,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 fn path() -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "cansim-v2-stream-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir(&dir).unwrap();
-    dir.join("capture.csrs")
+    path_in(&std::env::temp_dir(), std::process::id(), &NEXT).unwrap()
+}
+fn path_in(root: &Path, pid: u32, next: &AtomicU64) -> io::Result<PathBuf> {
+    // PIDs can be reused while old test artifacts remain. Atomically claim a
+    // fresh directory; never delete/reuse an occupied candidate to pass a test.
+    for _ in 0..128 {
+        let dir = root.join(format!(
+            "cansim-v2-stream-{}-{}",
+            pid,
+            next.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&dir) {
+            Ok(()) => return Ok(dir.join("capture.csrs")),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "128 occupied test-directory candidates",
+    ))
+}
+
+#[test]
+fn occupied_test_directory_names_do_not_reuse_or_modify_old_artifacts() {
+    // Model PID reuse deterministically; this is test setup, not writer retry.
+    let parent = path().parent().unwrap().to_path_buf();
+    let old = parent.join("cansim-v2-stream-7-0");
+    fs::create_dir(&old).unwrap();
+    fs::write(old.join("capture.csrs"), b"preserved old evidence").unwrap();
+    // A same-name file must also be skipped without replacing its contents.
+    fs::write(parent.join("cansim-v2-stream-7-1"), b"occupied file").unwrap();
+    let next = AtomicU64::new(0);
+    let fresh = path_in(&parent, 7, &next).unwrap();
+    assert_eq!(fresh, parent.join("cansim-v2-stream-7-2/capture.csrs"));
+    assert!(!fresh.exists());
+    assert_eq!(
+        fs::read(old.join("capture.csrs")).unwrap(),
+        b"preserved old evidence"
+    );
+    assert_eq!(
+        fs::read(parent.join("cansim-v2-stream-7-1")).unwrap(),
+        b"occupied file"
+    );
+}
+
+#[test]
+fn non_collision_test_directory_error_is_not_retried() {
+    let parent = path().parent().unwrap().to_path_buf();
+    let file = parent.join("not-a-directory");
+    fs::write(&file, b"keep me").unwrap();
+    let next = AtomicU64::new(0);
+    assert!(path_in(&file, 7, &next).is_err());
+    assert_eq!(next.load(Ordering::Relaxed), 1);
+    assert_eq!(fs::read(&file).unwrap(), b"keep me");
+}
+
+#[test]
+fn test_directory_collision_search_is_bounded() {
+    let parent = path().parent().unwrap().to_path_buf();
+    for i in 0..128 {
+        fs::create_dir(parent.join(format!("cansim-v2-stream-7-{i}"))).unwrap();
+    }
+    let next = AtomicU64::new(0);
+    assert_eq!(
+        path_in(&parent, 7, &next).unwrap_err().kind(),
+        io::ErrorKind::AlreadyExists
+    );
+    assert_eq!(next.load(Ordering::Relaxed), 128);
+    assert!(!parent.join("cansim-v2-stream-7-128").exists());
 }
 fn source() -> RxSessionV2ArchiveSource {
     RxSessionV2ArchiveSource {
