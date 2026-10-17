@@ -2,8 +2,9 @@
 
 **New guarded-v2 path:** the [headless fixed-cycle guide](../../hil/docs/session-v2-guarded-cli.md)
 has the software-demo, recording/reopen and separately authorized physical-run
-commands. It needs the separate guarded-v2 image; the legacy H2 UI below still
-uses v1. Do not flash the new image expecting that old screen to operate it.
+commands. It needs the separate guarded-v2 image. The native v2 monitor below
+can now connect for observation; target control remains headless. Legacy H2
+controls still use v1: do not expect that old screen to operate the new image.
 
 This guide gives you a short, honest demonstration route for Cansim today:
 
@@ -42,10 +43,10 @@ cd /Users/florianewald/Documents/01_git_projects/cansim/apps/cansim-desktop
 npm run tauri -- dev
 ```
 
-Choose **Operate** in the window's navigation to find the existing Motor Bench
-and legacy H1/H2 panels. Those still speak v1 and **cannot operate a guarded-v2
-gateway**; the separately recorded CLI cycle does not complete native hardware
-binding. **Analysis** opens the virtual fixture by default; its
+Choose **Operate** for the new **Gateway connection · guarded v2** monitor.
+It binds the existing audited background owner; it has no transmit controls yet.
+Legacy Motor Bench/H1/H2 tools are under a separate disclosure and still speak
+v1: **do not use them with the guarded-v2 gateway**. **Analysis** opens the virtual fixture by default; its
 toolbar also selects the development recording inspector. The narrow left
 activity bar switches workspaces. Open **Settings** at its bottom and use
 Appearance for System, Dark or Light. It opens a full-width settings view
@@ -59,6 +60,36 @@ Hardware offers manual read-only candidate discovery/inspection; Bench remains
 a placeholder. Neither is a working configuration editor. Switching workspaces keeps visited ESP tools
 open; use their explicit Disconnect/Disarm lifecycle controls. Before reloading
 the development UI, Disarm and Disconnect any physical session.
+
+### Guarded-v2 native monitor — first connection binding
+
+After fresh role/port, shared-ground/termination, isolated Classic 500000-bit/s
+bench and serial-ownership checks, with servo disconnected/unpowered and the
+guarded-v2 image already verified, enter the gateway endpoint and confirm the
+two preflight checkboxes. **Connect capture** opens that selected endpoint and
+performs Discover/Start/Ready; it does not Arm or send a target. No explicit
+reset/flash command is issued, but opening serial can affect board reset lines.
+Selecting a port/profile is not authenticated device identity. Do not connect
+until the exact physical attempt is authorized.
+
+The monitor queries the existing worker every 500 ms; queries never drive
+intake. CAN rows replace a snapshot within the last 128 original records,
+not an indefinitely appended frame list or inferred ECU inventory. Failed
+status queries label the last snapshot and leave **Close resources** available.
+
+**Stop capture** requests protocol Stop, **Close resources** joins/releases the
+USB owner, and **Finish command audit** separately seals the required companion
+after that join. No hidden Stop/Disarm or cleanup control is sent by resource
+closure. Check the closed receipt's actual Stop confirmation; audit finalization
+is not clean-source or actuator-stop proof. Failed setup retains a complete
+source receipt when available, otherwise explicitly only its handshake prefix.
+
+The audit is `commands.audit` in the displayed unique attempt directory, bound
+to Settings' recording destination at Connect. It is not a full traffic trace;
+optional full-trace attachment, chart integration and guarded target buttons
+are the next binding slice. This native path is software-tested, not yet HIL
+accepted. Finite source bounds remain 8192 records/256 KiB, display 128 records,
+eight retained attempts per app process. No indefinite capture is implied.
 
 Analysis now has a working stacked chart with a time grid, received-sample
 markers and a left-side searchable signal table. Checkbox, coloured name and

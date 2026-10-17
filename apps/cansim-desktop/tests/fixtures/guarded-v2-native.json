@@ -1,0 +1,29 @@
+{
+  "armed": false,
+  "attemptId": "guarded-v2-1",
+  "auditFinished": false,
+  "captureStopConfirmed": null,
+  "connected": true,
+  "destination": "/test-owned/guarded-v2-attempt",
+  "disarmConfirmed": false,
+  "displayOmitted": "0",
+  "error": null,
+  "joined": false,
+  "observations": [
+    {
+      "deviceTimeUs": "110",
+      "extended": false,
+      "frameForm": "ClassicData",
+      "identifier": "0x101",
+      "payload": [85, 170],
+      "recordIndex": "7"
+    }
+  ],
+  "operation": "idle",
+  "port": "fake-endpoint",
+  "receiptKind": "backgroundView",
+  "sourceOmittedBytes": null,
+  "sourceOmittedRecords": null,
+  "sourceState": "Capturing",
+  "totalRecords": "8"
+}

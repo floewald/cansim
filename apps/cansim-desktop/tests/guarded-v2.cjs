@@ -1,0 +1,51 @@
+// Real native DTO -> actual component; only desktop I/O and timers are faked.
+const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const assert = require("node:assert/strict"), ts = require("typescript"), React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const source = fs.readFileSync(path.join(__dirname,"../src/GuardedV2Monitor.tsx"),"utf8");
+const compiled = ts.transpileModule(source,{ compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+function harness(preview=false) {
+  let cursor=0; const hooks=[], effects=[], calls=[], pending=[], exports={}, timers=new Set();
+  vm.runInNewContext(compiled,{exports,window:{setInterval:f=>{timers.add(f);return f;},clearInterval:f=>timers.delete(f)}, require(name){
+    if(name==="react") return {...React,
+      useState(initial){const i=cursor++;if(!(i in hooks))hooks[i]=initial;return[hooks[i],v=>{hooks[i]=typeof v==="function"?v(hooks[i]):v;}];},
+      useRef(initial){const i=cursor++;return hooks[i]??={current:initial};},
+      useEffect(callback,deps){const i=cursor++,old=hooks[i];if(!old||deps.some((v,j)=>v!==old.deps[j])){old?.cleanup?.();const e={deps,callback};hooks[i]=e;effects.push(()=>e.cleanup=callback());}},
+    };
+    if(name==="./desktopBridge")return{browserPreview:preview,invoke(command,args){calls.push({command,args});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
+    return require(name);
+  }});
+  const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(t.props?.children).flatMap(all)];
+  const render=()=>{cursor=0;const t=exports.GuardedV2Monitor();while(effects.length)effects.shift()();return t;};
+  return{calls,pending,render,html:()=>renderToStaticMarkup(render()),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
+}
+const click=(h,label)=>h.node("button",label).props.onClick();
+(async()=>{
+  const h=harness(); h.render(); assert.equal(h.calls.length,0,"mount cannot open or enumerate");
+  await click(h,"Connect capture"); assert.equal(h.calls.length,0,"handler enforces fresh explicit preflight");
+  h.node("input","Gateway endpoint").props.onChange({target:{value:"fake-endpoint"}});
+  for(const label of ["Isolated Classic CAN bench confirmed","Servo disconnected and unpowered confirmed"])h.node("input",label).props.onChange({target:{checked:true}});
+  const start=click(h,"Connect capture"), duplicate=click(h,"Connect capture");assert.equal(h.calls.length,1);
+  assert.equal(h.calls[0].args.request.profile,"session-v2-guarded");
+  const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-native.json"),"utf8"));
+  h.pending.shift().resolve(fixture);await start;await duplicate;
+  assert.match(h.html(),/Capturing/); assert.match(h.html(),/No transmit controls in this slice/);
+  assert.equal(h.node("button","Finish command audit").props.disabled,true);
+  const oldPoll=h.tick()[0], oldReply=h.pending.shift();
+  const close=click(h,"Close resources");assert.equal(h.calls.at(-1).args.attemptId,fixture.attemptId);
+  const closed={...fixture,connected:false,joined:true};h.pending.shift().resolve(closed);await close;
+  oldReply.resolve(fixture);await oldPoll;
+  assert.match(h.html(),/Resource closed/);assert.equal(h.node("button","Finish command audit").props.disabled,false);
+  await click(h,"Stop capture");assert.equal(h.calls.at(-1).command,"close_guarded_v2_monitor","stale handler cannot Stop after join");
+  const finish=click(h,"Finish command audit");h.pending.shift().resolve({...closed,auditFinished:true});await finish;
+  assert.match(h.html(),/Audit finalized/);
+  const restore=click(h,"Refresh owned attempts");h.pending.shift().resolve([fixture]);await restore;
+  h.render();const failedPoll=h.tick()[0];h.pending.shift().reject("connection query failed");await failedPoll;
+  assert.match(h.html(),/Status unavailable/);assert.equal(h.node("button","Close resources").props.disabled,false,"poll failure must not hide resource release");
+  const wrong=click(h,"Close resources");h.pending.shift().resolve({...closed,attemptId:"foreign"});await wrong;
+  assert.match(h.html(),/different guarded attempt/);
+  const gone=h.tick()[0], late=h.pending.shift(); h.unmount();const before=h.html();late.resolve(fixture);await gone;assert.equal(h.html(),before);
+  assert.ok(h.calls.every(c=>!/(arm|target|disarm)/i.test(c.command)),"no hidden command controls");
+  const p=harness(true);assert.match(p.html(),/unavailable in browser preview/);await click(p,"Connect capture");assert.equal(p.calls.length,0);
+  console.log("Guarded-v2 monitor: explicit connection, native DTO, passive bounded polls, stale replies and separate closure/audit.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

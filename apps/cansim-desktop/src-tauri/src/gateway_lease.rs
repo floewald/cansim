@@ -18,6 +18,11 @@ impl Default for GatewayLeases {
 }
 
 impl GatewayLeases {
+    /// New inward-owned workers reserve through the very same app registry;
+    /// creating a separate registry here would bypass legacy H1/H2 exclusion.
+    pub(crate) fn registry(&self) -> ConnectionReservationRegistry {
+        self.0.clone()
+    }
     pub fn claim(&self, owner: &'static str) -> Result<GatewayLease, String> {
         // Entered paths/USB serial metadata cannot prove distinct resources.
         // Keep the old exclusion until S2/S4 supply a trusted identity resolver.
