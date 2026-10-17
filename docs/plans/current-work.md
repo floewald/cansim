@@ -5,6 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**UI proposal awaiting feedback:** branch `codex/workbench-layout-preview`
+from `36b04d4`, [preview plan](workbench-layout-preview.md). Separate browser
+entry `http://127.0.0.1:1421/workbench-preview.html`: shared chart, bounded
+synthetic latest-message monitor, example panel and linked inspector; dark
+chrome/light-or-dark workspace. This is not native migration, live data,
+docking or working recording/control. Browser screenshots are local under
+`output/playwright/`; reference frontend install/build/aggregate pass. Ask
+about hierarchy/proportions; do not merge this design or start native binding
+before that feedback. Hardware was not opened or changed by this slice.
+
 **Current checkpoint:** guarded-v2 physical cycle passed on 2026-10-17;
 [measured receipt](../../hil/fixtures/session-v2-guarded-2026-10-17.md).
 Exactly one freshly approved gateway-only flash and target-725 cycle at clean
