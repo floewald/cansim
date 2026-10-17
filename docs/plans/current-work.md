@@ -5,19 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Latest HIL finding — probe check before another run:** the single approved
-[paired native diagnostic](../../hil/fixtures/native-guarded-v2-paired-2026-10-17.md)
-at clean `1651579` reproduced discovery timeout: 3 accepted writes/flushes,
-29 idle timeouts, no positive reads; bounded diagnostics exported successfully.
-The analyser saved 30 s/2 MHz, but assigned UART D0 stayed low and D1 high;
-other raw bits transition. No UART bytes/request alignment, so physical probe
-contact/board/channel mapping must be checked before blaming the bridge or
-gateway. Root cause remains unknown; no speculative code repair or repeat
-Connect/reset/flash. Ports/analyser released, servo untouched, app shows the
-historical failure. Originals ignored in
-`hil/artifacts/native-guarded-v2-paired-evQpfO/`. Next: operator probe/label
-inspection, then a freshly named experiment if needed. No new runtime tests
-or whole-suite rerun is implied by this metadata receipt.
+**Latest HIL finding — physical identity/probe check:** after the operator
+reseated a loose ECU CTX cable, one separately approved
+[paired follow-up](../../hil/fixtures/native-guarded-v2-paired-2026-10-17.md#separately-approved-follow-up-after-ecu-ctx-reseat)
+at clean `0621f8a` received repetitive non-protocol text, not the earlier silence.
+No Ready/control: evidence retention exhausted; optional recording queue full.
+Diagnostics retain 65280 read bytes (repeated ECU-log suffix, not proven device
+identity), explicitly byte-truncated. The new 30 s/2 MHz waveform is all high;
+no UART/CAN alignment. No root cause, current bus-off state or replay bug is
+established. Next: physical board/USB mapping and analyser contact/reference
+inspection before another named run. No reset to clear a latch, retry, flash or
+speculative repair. Ports/analyser released, servo untouched, UI retains failure.
+Originals ignored in `hil/artifacts/native-guarded-v2-ctx-reseat-3WyvJ9/`;
+prior run preserved separately. No new runtime tests/full-suite rerun implied.
 
 **Completed software / next diagnostic gate:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
 branch `codex/native-guarded-v2-diagnostics` from synchronized `aa28dbf`.
