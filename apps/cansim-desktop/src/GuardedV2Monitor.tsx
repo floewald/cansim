@@ -12,6 +12,14 @@ interface Snapshot {
   captureStopConfirmed: boolean | null; sourceOmittedRecords: string | null;
   sourceOmittedBytes: string | null; receiptKind: string;
   error: string | null; totalRecords: string; displayOmitted: string; observations: Observation[];
+  auditFinishAttempted: boolean; selectionToken: string | null; commandWaiting: boolean; commandUncertain: string | null;
+  canArm: boolean; canTarget: boolean; canDisarm: boolean; canCancel: boolean;
+  commands: {requestId: string; action: string; phase: string; preparedAtUs: string;
+    dispatchFinishedAtUs: string | null; controllerTxId: string | null; controllerOutcome: string | null;
+    lastDeviceTimeUs: string | null; lastHostReceiptUs: string | null; fault: string | null}[];
+  lastStaging: {outcome: string; requestId: string | null} | null;
+  recording: {submitted: string; acknowledged: string; accepting: boolean; finished: boolean;
+    closed: boolean; failure: string | null; admissionClosed: boolean; finishAttempted: boolean} | null;
 }
 
 // Native ownership outlives this view. Mount, navigation and polling never
@@ -20,6 +28,9 @@ export function GuardedV2Monitor() {
   const [port, setPort] = useState("");
   const [isolated, setIsolated] = useState(false);
   const [servoAbsent, setServoAbsent] = useState(false);
+  const [recordTraffic, setRecordTraffic] = useState(false);
+  const [target, setTarget] = useState("725");
+  const [controlBlocked, setControlBlocked] = useState(false);
   const [report, setReport] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,34 +53,43 @@ export function GuardedV2Monitor() {
         const value = await invoke<Snapshot>("get_guarded_v2_monitor", { attemptId: id });
         if (!canceled && mounted.current && request === epoch.current) accept(value, id);
       } catch (reason: unknown) {
-        if (!canceled && mounted.current && request === epoch.current) { setError(String(reason)); setStatusUnavailable(true); }
+        if (!canceled && mounted.current && request === epoch.current) { setError(String(reason)); setStatusUnavailable(true); setControlBlocked(true); }
       } finally { polling = false; }
     }, 500);
     return () => { canceled = true; window.clearInterval(timer); };
   }, [report?.attemptId, report?.joined]);
-  const run = async (command: string) => {
+  const validTarget = /^(0|[1-9]\d*)$/.test(target) && Number(target) <= 1000;
+  const run = async (command: string, action?: "arm" | "target" | "disarm" | "cancelPending") => {
     if (browserPreview || inFlight.current) return;
     const starting = command === "start_guarded_v2_monitor", listing = command === "list_guarded_v2_monitors";
+    const controlling = command === "command_guarded_v2";
     if (starting && (!port.trim() || port !== port.trim() || !isolated || !servoAbsent || (report && !report.joined))) return;
     if (!starting && !listing && (!report || report.operation !== "idle")) return;
     if (command === "stop_guarded_v2_capture" && (!report?.connected || report.joined || statusUnavailable)) return;
     if (command === "close_guarded_v2_monitor" && report?.joined) return;
-    if (command === "finish_guarded_v2_audit" && (!report?.joined || report.auditFinished)) return;
+    if (command === "finish_guarded_v2_audit" && (!report?.joined || report.auditFinishAttempted)) return;
+    if (command === "close_guarded_v2_trace_admission" && (!report?.recording || report.joined || report.recording.admissionClosed)) return;
+    if (command === "finish_guarded_v2_trace" && (!report?.joined || !report.recording || report.recording.admissionClosed || report.recording.finishAttempted)) return;
+    if (controlling && (!report?.selectionToken || !action || !report.connected || report.joined || report.commandWaiting
+      || (action === "arm" && (!report.canArm || statusUnavailable || controlBlocked))
+      || (action === "target" && (!report.canTarget || !validTarget || statusUnavailable || controlBlocked))
+      || (action === "disarm" && !report.canDisarm) || (action === "cancelPending" && !report.canCancel))) return;
     inFlight.current = true; const request = ++epoch.current;
     setBusy(true); setError(null);
     try {
       const value = await invoke<Snapshot | Snapshot[]>(command, starting ? { request: {
-        port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent,
-      } } : listing ? undefined : { attemptId: report!.attemptId });
+        port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic,
+      } } : listing ? undefined : controlling ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken,
+        action: action === "target" ? {kind: action, targetTicks: Number(target)} : {kind: action}} : { attemptId: report!.attemptId });
       if (!mounted.current || request !== epoch.current) return;
       if (listing) {
         const rows = value as Snapshot[];
         if (!Array.isArray(rows) || rows.length > 8) throw new Error("Invalid attempt inventory");
-        if (rows.length) accept(rows.at(-1)!);
+        if (rows.length) { if (rows.at(-1)!.attemptId !== report?.attemptId) setControlBlocked(false); accept(rows.at(-1)!); }
       } else accept(value as Snapshot, starting ? undefined : report!.attemptId);
-      if (starting) { setIsolated(false); setServoAbsent(false); }
+      if (starting) { setIsolated(false); setServoAbsent(false); setControlBlocked(false); }
     } catch (reason: unknown) {
-      if (mounted.current && request === epoch.current) setError(String(reason));
+      if (mounted.current && request === epoch.current) { setError(String(reason)); if (controlling) setControlBlocked(true); }
     } finally {
       if (mounted.current && request === epoch.current) { inFlight.current = false; setBusy(false); }
     }
@@ -78,7 +98,7 @@ export function GuardedV2Monitor() {
   return <section className="card" aria-label="Guarded-v2 gateway monitor">
     <h2>Gateway connection · guarded v2</h2>
     <p className="signal-source">Adapter 1 · channel 0 · Classic CAN 500,000 bit/s · session-v2-guarded firmware required</p>
-    <p>Connect starts capture, not transmit permission. No transmit controls in this slice.</p>
+    <p>Connect starts capture, not transmit permission. Arm authorizes one fixed motor-target command.</p>
     {browserPreview && <p>Hardware connection is unavailable in browser preview.</p>}
     <div className="toolbar">
       <label>Gateway endpoint <input aria-label="Gateway endpoint" value={port} onChange={e => setPort(e.target.value)} disabled={busy || !!(report && !report.joined)} placeholder="/dev/cu.…" /></label>
@@ -87,6 +107,7 @@ export function GuardedV2Monitor() {
     </div>
     <p><label><input type="checkbox" aria-label="Isolated Classic CAN bench confirmed" checked={isolated} onChange={e => setIsolated(e.target.checked)} /> Isolated Classic CAN bench confirmed</label></p>
     <p><label><input type="checkbox" aria-label="Servo disconnected and unpowered confirmed" checked={servoAbsent} onChange={e => setServoAbsent(e.target.checked)} /> Servo disconnected and unpowered confirmed</label></p>
+    <p><label><input type="checkbox" aria-label="Record traffic from Connect" checked={recordTraffic} onChange={e => setRecordTraffic(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Record traffic from Connect (optional, finite)</label></p>
     {error && <p role="alert" className="error">{error}</p>}
     {busy && <p role="status">Waiting for native operation… No completion assumed.</p>}
     {report && <>
@@ -94,13 +115,33 @@ export function GuardedV2Monitor() {
       {report.error && <p role="alert" className="error">{report.error}</p>}
       <dl><div><dt>Attempt / endpoint</dt><dd>{report.attemptId} · {report.port}</dd></div>
         <div><dt>Command audit directory</dt><dd>{report.destination}</dd></div>
-        <div><dt>Audit</dt><dd>{report.auditFinished ? "Audit finalized" : "Not finalized"} · separate from optional full trace (not attached here)</dd></div>
+        <div><dt>Audit</dt><dd>{report.auditFinished ? "Audit finalized" : "Not finalized"} · commands.audit, independent of optional traffic recording</dd></div>
         <div><dt>Source closure evidence</dt><dd>{report.receiptKind} · Capture Stop: {report.captureStopConfirmed === null ? "not confirmed by a closed receipt" : report.captureStopConfirmed ? "confirmed" : "not confirmed"} · omitted records/bytes: {report.sourceOmittedRecords ?? "unknown"}/{report.sourceOmittedBytes ?? "unknown"}</dd></div>
         <div><dt>Authority</dt><dd>{report.armed && !statusUnavailable ? "Last observed armed" : "No live transmit permission shown"} · Disarm confirmation: {report.disarmConfirmed ? "observed, historical after close" : "not observed"}</dd></div></dl>
       <div className="toolbar">
+        <button onClick={() => run("command_guarded_v2", "arm")} disabled={busy || !report.canArm || statusUnavailable || controlBlocked}>Arm</button>
+        <label>Motor target / ticks <input aria-label="Motor target ticks" inputMode="numeric" value={target} onChange={e => setTarget(e.target.value)} disabled={busy || !report.canTarget || statusUnavailable || controlBlocked} /></label>
+        <button onClick={() => run("command_guarded_v2", "target")} disabled={busy || !report.canTarget || !validTarget || statusUnavailable || controlBlocked}>Apply target</button>
+        <button onClick={() => run("command_guarded_v2", "disarm")} disabled={busy || !report.canDisarm}>Disarm</button>
+        <button onClick={() => run("command_guarded_v2", "cancelPending")} disabled={busy || !report.canCancel}>Cancel pending</button>
+      </div>
+      {report.commandUncertain && <p role="alert" className="error">{report.commandUncertain}</p>}
+      {controlBlocked && <p className="error">New Arm/target blocked after an observation or command-call failure. A healthy poll does not clear this latch; deliberate Disarm and resource close remain available under the gateway policy.</p>}
+      {report.lastStaging && <p role="status">{report.lastStaging.outcome === "intentStaged" ? `Intent staged · request ${report.lastStaging.requestId} — not persistence or controller success` : "Pending cancellation processed — not an emergency stop"}</p>}
+      <div className="table-wrap"><table><caption>Correlated command progress — controller outcome is not ECU acknowledgement or motor motion</caption>
+        <thead><tr><th>Request</th><th>Action</th><th>Phase</th><th>Controller</th><th>Prepared / host µs</th><th>Dispatch completed / host µs</th><th>Last result / device µs</th></tr></thead>
+        <tbody>{report.commands.map(c => <tr key={c.requestId}><td>{c.requestId}</td><td>{c.action}</td><td>{c.phase}{c.fault && ` · ${c.fault}`}</td><td>{c.controllerTxId ?? "—"} · {c.controllerOutcome ?? "not observed"}</td><td>{c.preparedAtUs}</td><td>{c.dispatchFinishedAtUs ?? "not observed"}</td><td>{c.lastDeviceTimeUs ?? "not observed"}</td></tr>)}</tbody>
+      </table></div>
+      {report.recording && <section aria-label="Traffic recording health">
+        <h3>Traffic recording · capture.csrs</h3><p>Submitted {report.recording.submitted} · Acknowledged {report.recording.acknowledged} · {report.recording.finished ? "Finalized" : report.recording.admissionClosed ? "Unfinalized prefix — admission close requested" : "Not finalized"}</p>
+        {report.recording.failure && <p className="error" role="alert">Traffic recording: {report.recording.failure}. Required command audit remains separate.</p>}
+        <button onClick={() => run("close_guarded_v2_trace_admission")} disabled={busy || !idle || report.joined || report.recording.admissionClosed}>Stop traffic recording</button>
+        <button onClick={() => run("finish_guarded_v2_trace")} disabled={busy || !idle || !report.joined || report.recording.admissionClosed || report.recording.finishAttempted}>Finish traffic recording</button>
+      </section>}
+      <div className="toolbar">
         <button onClick={() => run("stop_guarded_v2_capture")} disabled={busy || !idle || !report.connected || report.joined || statusUnavailable}>Stop capture</button>
         <button onClick={() => run("close_guarded_v2_monitor")} disabled={busy || !idle || report.joined}>Close resources</button>
-        <button onClick={() => run("finish_guarded_v2_audit")} disabled={busy || !idle || !report.joined || report.auditFinished}>Finish command audit</button>
+        <button onClick={() => run("finish_guarded_v2_audit")} disabled={busy || !idle || !report.joined || report.auditFinishAttempted}>Finish command audit</button>
       </div>
       <p className="signal-source">Capture Stop is not Disarm. Resource closure and Disarm do not prove actuator stop. No automatic recovery or retry.</p>
       <p>{report.totalRecords} original records observed; {report.displayOmitted} older records outside this display. Table replaces its bounded snapshot; it does not append indefinitely.</p>

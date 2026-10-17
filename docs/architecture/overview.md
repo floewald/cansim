@@ -545,6 +545,19 @@ actions. No Arm/target/Disarm command API, optional full trace, live chart or ne
 physical acceptance is introduced by this first native binding. V1 tools stay
 separately labelled, not automatically negotiated or substituted.
 
+The [recorded command binding](../plans/native-guarded-v2-control-recording.md)
+now maps an opaque displayed native selection to that worker's exact selection,
+without refreshing authority at dispatch. Explicit actions return staging only;
+correlated request/controller phases and both clocks remain separate DTO fields.
+Native staging timeout latches uncertainty, retaining deliberate protocol-valid
+Disarm. A view query/command failure latches new UI Arm/target for that attempt;
+healthy polling does not silently restore those controls. Optional whole-attempt
+storage is created before serial and attaches to the same source before any
+command. Original failure prefixes remain unfinalized. Its health/admission
+close/finish do not substitute for required command audit; source join precedes
+either storage finish. No generic sender, new permission model or physical
+acceptance follows from the native offline composition tests.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text

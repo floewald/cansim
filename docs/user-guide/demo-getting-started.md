@@ -3,7 +3,7 @@
 **New guarded-v2 path:** the [headless fixed-cycle guide](../../hil/docs/session-v2-guarded-cli.md)
 has the software-demo, recording/reopen and separately authorized physical-run
 commands. It needs the separate guarded-v2 image. The native v2 monitor below
-can now connect for observation; target control remains headless. Legacy H2
+now supports the explicit fixed guarded cycle and optional finite trace. Legacy H2
 controls still use v1: do not expect that old screen to operate the new image.
 
 This guide gives you a short, honest demonstration route for Cansim today:
@@ -44,7 +44,7 @@ npm run tauri -- dev
 ```
 
 Choose **Operate** for the new **Gateway connection · guarded v2** monitor.
-It binds the existing audited background owner; it has no transmit controls yet.
+It binds the existing audited background owner, with explicit one-use controls.
 Legacy Motor Bench/H1/H2 tools are under a separate disclosure and still speak
 v1: **do not use them with the guarded-v2 gateway**. **Analysis** opens the virtual fixture by default; its
 toolbar also selects the development recording inspector. The narrow left
@@ -61,7 +61,7 @@ a placeholder. Neither is a working configuration editor. Switching workspaces k
 open; use their explicit Disconnect/Disarm lifecycle controls. Before reloading
 the development UI, Disarm and Disconnect any physical session.
 
-### Guarded-v2 native monitor — first connection binding
+### Guarded-v2 native monitor and recorded command cycle
 
 After fresh role/port, shared-ground/termination, isolated Classic 500000-bit/s
 bench and serial-ownership checks, with servo disconnected/unpowered and the
@@ -85,11 +85,42 @@ is not clean-source or actuator-stop proof. Failed setup retains a complete
 source receipt when available, otherwise explicitly only its handshake prefix.
 
 The audit is `commands.audit` in the displayed unique attempt directory, bound
-to Settings' recording destination at Connect. It is not a full traffic trace;
-optional full-trace attachment, chart integration and guarded target buttons
-are the next binding slice. This native path is software-tested, not yet HIL
-accepted. Finite source bounds remain 8192 records/256 KiB, display 128 records,
-eight retained attempts per app process. No indefinite capture is implied.
+to Settings' recording destination at Connect. To retain all original traffic,
+select **Record traffic from Connect** before connecting; its separate file is
+`capture.csrs`. It includes the handshake prefix and later original records,
+not the display cache. Submitted and acknowledged counts differ while storage
+works. Optional recording failure does not replace required-audit health.
+
+Only for a separately authorized fixed-cycle attempt: **Arm**, wait for the
+correlated grant, enter target 0..1000 and **Apply target**. The initial response
+says **Intent staged**, not sent/persisted/controller success. Follow the request
+ID and correlated controller phase; later ECU CAN status is separate evidence,
+not an application acknowledgement or measured shaft motion. Then deliberately
+**Disarm** and verify its observed confirmation. One Arm and one target per
+connection; no automatic retry/re-arm or generic frame editor. **Cancel pending**
+is not an emergency stop and cannot preempt a write already underway.
+
+After status-query or command-call failure, this view latches new Arm/target
+for that attempt. Healthy polls and same-attempt refresh do not clear it.
+Deliberate protocol-valid Disarm and resource closure remain reachable. Preserve
+the fault/evidence; do not reconnect/reset repeatedly until a preferred result.
+
+For a whole-attempt file, use capture Stop, confirm its source result, close
+resources, then **Finish traffic recording** and **Finish command audit** as
+independent operations. **Stop traffic recording** instead closes optional
+admission, leaving an unfinalized recoverable prefix which cannot later claim
+whole-attempt finalization; capture/audit/control remain separate.
+Offline inspect the closed optional file from the repository root:
+
+```text
+cargo run --locked -p cansim-esp32-serial --example session-v2-rx-bench --offline -- \
+  --inspect /absolute/path/from/the/monitor/capture.csrs
+```
+
+Live chart binding follows next. This native path is software-tested, not yet
+HIL accepted. Finite source bounds remain 8192 records/256 KiB, stream 4 MiB,
+display 128 records, eight retained attempts per app process. No indefinite
+capture, powered servo or generic TX is implied.
 
 Analysis now has a working stacked chart with a time grid, received-sample
 markers and a left-side searchable signal table. Checkbox, coloured name and
