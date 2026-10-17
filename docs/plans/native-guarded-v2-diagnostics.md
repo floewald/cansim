@@ -76,4 +76,31 @@ Final gate is scoped to the changed desktop adapter/UI: all desktop tests and
 all-target Clippy, existing adapter diagnostics contracts, reference frontend
 install/build/aggregate, formatting and Markdown/diff. No core/application,
 protocol/format or firmware implementation changed; do not repeat their whole
-unchanged suites or any hardware attempt. Integration remains pending.
+unchanged suites or any hardware attempt.
+
+## Final software evidence
+
+Tested implementation `d2e5936f750dbbc875cde5ee98a7a5fdc0516b5b`, base
+`aa28dbfbabc78fc0d518cd4f9a4462b25d9758e0`; later receipt edits are docs-only.
+All completed with exit status zero:
+
+- `cargo test --offline -p cansim-desktop`: 60/60, including 18 scoped native/
+  observer contracts; `/tmp/cansim-native-diag-desktop-final.log`.
+- `cargo clippy --offline -p cansim-desktop --all-targets -- -D warnings`:
+  `/tmp/cansim-native-diag-clippy-final.log`.
+- Existing adapter diagnostics: 6/6;
+  `/tmp/cansim-native-diag-adapter.log`.
+- Reference Node 24.21.0/npm 11.19.0: offline `npm ci`, build and aggregate
+  frontend suite; `/tmp/cansim-native-diag-npm-ci-final.log`,
+  `/tmp/cansim-native-diag-build-final.log`,
+  `/tmp/cansim-native-diag-frontend-final.log`.
+- `cargo fmt --all --check`, `cargo xtask docs` (220 Markdown files),
+  `git diff --check`; docs log `/tmp/cansim-native-diag-docs-final.log`.
+
+Targeted review is closed with no actionable findings. No hardware, firmware,
+native-window rendering, Windows/Linux runtime or representative load was
+verified. The historical discovery fault remains unexplained. A process crash
+can lose the unexported in-memory prefix; an empty precreated file is not
+evidence of a completed export. The open native app still uses the earlier
+bundle and must be rebuilt/relaunched before a separately authorized diagnostic
+attempt. Integration is the remaining software step, not permission to retry HIL.

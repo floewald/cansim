@@ -8,9 +8,13 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 **Active small software slice:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
 branch `codex/native-guarded-v2-diagnostics` from synchronized `aa28dbf`.
 User authorized diagnostics-only attachment/offline proof. Backend checkpoint
-`a405a34` plus minimal UI/shared report fixture is implemented. Scoped native
-18/18, adapter diagnostics 6/6, actual monitor script and targeted review PASS.
-Next: final desktop/UI/reference frontend/docs gate, commit/PR/integrate/sync.
+`a405a34` and UI/shared report fixture `d2e5936` are verified. Scoped native
+18/18, full desktop 60/60, adapter diagnostics 6/6, all-target desktop Clippy,
+reference frontend install/build/aggregate, format/220-file Markdown/diff and
+targeted review PASS. Later receipt edits are docs-only.
+Next: PR/integrate/sync; then request one fresh named diagnostic Connect/UART
+capture. The currently open native app predates this feature: rebuild/relaunch
+before that run, with ownership/preflight checked again.
 No unchanged core/firmware suite or physical retry. Observer is default-off on
 the existing raw stream; export follows source closure, independent of required
 audit/optional trace. No deadline change; request a named diagnostic run after
@@ -23,9 +27,9 @@ three locally accepted Discover writes, no positive reads/Ready/CAN, a closed
 source and an independently verified incomplete prefix. No Arm/target, flash,
 reset or repeat Connect. Ports are released; app remains on historical failure.
 Fresh-context analysis found no native/headless serial-setting divergence;
-cause is unknown. Next proposed small software slice: attach existing bounded
-native I/O diagnostics and prove silent-peer retention offline. Then request
-one fresh diagnostic Connect/UART capture, not another routine HIL retry.
+cause is unknown. Bounded native I/O diagnostics and silent-peer retention
+are now verified in software above, not a root-cause repair. Request one fresh
+diagnostic Connect/UART capture, not another routine HIL retry.
 Raw evidence stays ignored in `hil/artifacts/native-guarded-v2-startup-k46Ohi/`.
 
 **Software batch complete, integration receipt:** PR #72 merged at `1218988`;
