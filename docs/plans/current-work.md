@@ -5,6 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Current HIL finding — do not retry:** after PR #73 merged at `c1e2010`,
+one approved native receive/recording Connect failed discovery. The
+[run receipt](../../hil/fixtures/native-guarded-v2-startup-2026-10-17.md) records
+three locally accepted Discover writes, no positive reads/Ready/CAN, a closed
+source and an independently verified incomplete prefix. No Arm/target, flash,
+reset or repeat Connect. Ports are released; app remains on historical failure.
+Fresh-context analysis found no native/headless serial-setting divergence;
+cause is unknown. Next proposed small software slice: attach existing bounded
+native I/O diagnostics and prove silent-peer retention offline. Then request
+one fresh diagnostic Connect/UART capture, not another routine HIL retry.
+Raw evidence stays ignored in `hil/artifacts/native-guarded-v2-startup-k46Ohi/`.
+
 **Software batch complete, integration receipt:** PR #72 merged at `1218988`;
 [PR #73](https://github.com/floewald/cansim/pull/73), branch
 `codex/native-guarded-v2-chart`, adds the [same-source chart](native-guarded-v2-chart.md)
