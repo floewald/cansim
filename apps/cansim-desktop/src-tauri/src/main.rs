@@ -4,6 +4,7 @@ mod browser_preview;
 mod device_inventory;
 mod finite_recordings;
 mod gateway_lease;
+mod guarded_diagnostics;
 mod guarded_v2;
 mod h1_recordings;
 mod latest_messages;
