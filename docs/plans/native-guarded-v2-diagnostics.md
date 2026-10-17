@@ -103,4 +103,7 @@ verified. The historical discovery fault remains unexplained. A process crash
 can lose the unexported in-memory prefix; an empty precreated file is not
 evidence of a completed export. The open native app still uses the earlier
 bundle and must be rebuilt/relaunched before a separately authorized diagnostic
-attempt. Integration is the remaining software step, not permission to retry HIL.
+attempt. [PR #75](https://github.com/floewald/cansim/pull/75) is the software
+delivery receipt. Inspect its actual merge and synchronize main on resumption;
+integration is not permission to retry HIL. Do not repeat unchanged gates or
+reimplement the observer before the named hardware decision.

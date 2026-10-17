@@ -5,15 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Active small software slice:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
+**Completed software / next diagnostic gate:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
 branch `codex/native-guarded-v2-diagnostics` from synchronized `aa28dbf`.
 User authorized diagnostics-only attachment/offline proof. Backend checkpoint
 `a405a34` and UI/shared report fixture `d2e5936` are verified. Scoped native
 18/18, full desktop 60/60, adapter diagnostics 6/6, all-target desktop Clippy,
 reference frontend install/build/aggregate, format/220-file Markdown/diff and
 targeted review PASS. Later receipt edits are docs-only.
-Next: PR/integrate/sync; then request one fresh named diagnostic Connect/UART
-capture. The currently open native app predates this feature: rebuild/relaunch
+Delivery receipt: [PR #75](https://github.com/floewald/cansim/pull/75).
+Inspect actual integration and sync main before requesting one fresh named
+diagnostic Connect/UART capture. The open native app predates this feature: rebuild/relaunch
 before that run, with ownership/preflight checked again.
 No unchanged core/firmware suite or physical retry. Observer is default-off on
 the existing raw stream; export follows source closure, independent of required
