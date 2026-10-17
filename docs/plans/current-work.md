@@ -17,8 +17,10 @@ render uses freshly exported Rust data. Native launch succeeds, but native
 window interaction is not accessible to the UI tool. Guarded-v2 native hardware
 binding, live recording/controls, docking, overview navigator and servo remain
 open. Legacy Operate tools are explicitly labelled v1-incompatible with the
-deployed gateway. No hardware was opened or changed. Integrate this bounded
-slice before starting v2 setup/binding; no repeat HIL cycle is authorized.
+deployed gateway. Implementation `c02b9e4` is verified in PR #70; later receipt
+edits are docs-only. Inspect actual Git/PR integration, then synchronize main
+and continue v2 setup/binding, not another mock or repeated layout/CLI work.
+No hardware was opened or changed; no repeat HIL cycle is authorized.
 
 **Current checkpoint:** guarded-v2 physical cycle passed on 2026-10-17;
 [measured receipt](../../hil/fixtures/session-v2-guarded-2026-10-17.md).
