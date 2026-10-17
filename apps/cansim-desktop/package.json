@@ -10,7 +10,8 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test:frontend": "npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:tooling",
+    "test:frontend": "npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:layout-preview && npm run test:tooling",
+    "test:layout-preview": "node tests/layout-preview.cjs",
     "test:tooling": "node tests/devops-contract.cjs",
     "test:h2": "node tests/h2-observation.cjs",
     "test:h1": "node tests/h1-observation.cjs && node tests/physical-latest-messages.cjs && node tests/physical-message-app.cjs",
