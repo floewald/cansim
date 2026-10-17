@@ -12,7 +12,8 @@ optional pre-created whole-attempt trace, independent trace/audit finalizers.
 Eleven focused native contracts + actual component/shared producer fixtures
 pass; single review's poll-failure latch finding closed with red/green regression.
 Final Rust gate, desktop 53/53/all-target Clippy, reference frontend gate,
-docs/format/diff PASS; integration pending. Then integrate/sync and continue the existing
+docs/format/diff PASS at `bd5c048` in [PR #72](https://github.com/floewald/cansim/pull/72)
+(later receipts docs-only). Inspect actual integration, then sync and continue the existing
 owner's application motor projection/shared chart; do not stop at PR completion
 while this agreed software work is eligible. No hardware action authorized.
 Operator deferred servo and reports HIL back in place after removing analyser;

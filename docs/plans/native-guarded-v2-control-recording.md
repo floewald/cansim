@@ -77,8 +77,10 @@ same-attempt refresh cannot clear it. Disarm/Close stay available. Review PASS.
 Final `cargo xtask check` PASS (217 Markdown files), full desktop 53/53 PASS,
 desktop all-target Clippy and format/diff PASS. Reference Node 24.21.0/npm
 11.19.0 offline lockfile install, production build and complete frontend
-aggregate PASS. Logs `/tmp/cansim-native-control-*-final.log`. Exact integration
-receipt follows; hardware, native-window and other-platform runtime, load,
+aggregate PASS. Logs `/tmp/cansim-native-control-*-final.log`. Tested code
+`bd5c048` in [PR #72](https://github.com/floewald/cansim/pull/72); later receipts
+docs-only. Inspect actual integration, sync main, then continue the chart slice.
+Hardware, native-window and other-platform runtime, load,
 losslessness, indefinite capture and servo acceptance remain unproved.
 
 Next focused command: `cargo test --offline -p cansim-desktop guarded_v2`.
