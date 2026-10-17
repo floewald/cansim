@@ -154,3 +154,15 @@ Connect afterwards cannot prove the earlier fault cause or the on-device
 source-fault diagnostic path. Keep healthy deployment acceptance, a separately
 planned bounded source-fault exercise and historical root-cause diagnosis
 distinct. No physical experiment is authorized by this software receipt.
+
+## Integration receipt — 2026-10-18
+
+User authorized continuation after the verified local commit. Code `5632786`
+is in [PR #79](https://github.com/floewald/cansim/pull/79), unchanged base
+`e6c3581`; only this documentation receipt follows the completed gates/review.
+Additional fake-SDK manifest and firmware static contracts PASS; no serial
+access. Merge the exact reviewed head under the standing policy, synchronize
+main and prepare the guarded gateway build only. Inspect the resulting manifest
+against the actual merged source revision; old images are not interchangeable.
+Build outputs/logs are ignored and may be inspected on resumption. No flash,
+CAN command or new physical fault exercise is authorized by this integration.

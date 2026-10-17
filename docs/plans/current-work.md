@@ -15,8 +15,10 @@ non-Discover and uncertain-write recovery stay blocked. Host explicitly faults
 without Start. Original 35-event diagnostic replay and actual-C report → real
 serial/owner composition pass; C host gate 22/22 and targeted independent review
 PASS. Workspace final gate PASS: 630 Rust tests, format/lint and 224 Markdown
-files. Local software checkpoint, not pushed/merged. Next integrate the verified
-slice, prepare a source-bound gateway build and request fresh named HIL
+files. Verified code `5632786` is in [PR #79](https://github.com/floewald/cansim/pull/79);
+integration follows the standing verified-slice policy. On resumption inspect
+the actual merge/main state and guarded build manifest before repeating work.
+Next source-bound gateway build/manifest inspection, then fresh named HIL
 preflight/authorization. No hardware open/reset/flash/control occurred;
 the original live fault/state/cause remain unknown. Large waveform stays local.
 
