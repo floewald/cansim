@@ -5,6 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Latest HIL finding — probe check before another run:** the single approved
+[paired native diagnostic](../../hil/fixtures/native-guarded-v2-paired-2026-10-17.md)
+at clean `1651579` reproduced discovery timeout: 3 accepted writes/flushes,
+29 idle timeouts, no positive reads; bounded diagnostics exported successfully.
+The analyser saved 30 s/2 MHz, but assigned UART D0 stayed low and D1 high;
+other raw bits transition. No UART bytes/request alignment, so physical probe
+contact/board/channel mapping must be checked before blaming the bridge or
+gateway. Root cause remains unknown; no speculative code repair or repeat
+Connect/reset/flash. Ports/analyser released, servo untouched, app shows the
+historical failure. Originals ignored in
+`hil/artifacts/native-guarded-v2-paired-evQpfO/`. Next: operator probe/label
+inspection, then a freshly named experiment if needed. No new runtime tests
+or whole-suite rerun is implied by this metadata receipt.
+
 **Completed software / next diagnostic gate:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
 branch `codex/native-guarded-v2-diagnostics` from synchronized `aa28dbf`.
 User authorized diagnostics-only attachment/offline proof. Backend checkpoint
