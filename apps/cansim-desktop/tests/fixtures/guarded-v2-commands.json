@@ -1,0 +1,26 @@
+[
+  {
+    "action": "arm",
+    "controllerOutcome": null,
+    "controllerTxId": null,
+    "dispatchFinishedAtUs": "0",
+    "fault": null,
+    "lastDeviceTimeUs": "110",
+    "lastHostReceiptUs": "0",
+    "phase": "grantObserved",
+    "preparedAtUs": "0",
+    "requestId": "10"
+  },
+  {
+    "action": "target",
+    "controllerOutcome": "ControllerSuccess",
+    "controllerTxId": "1",
+    "dispatchFinishedAtUs": "0",
+    "fault": null,
+    "lastDeviceTimeUs": "150",
+    "lastHostReceiptUs": "0",
+    "phase": "terminalObserved",
+    "preparedAtUs": "0",
+    "requestId": "11"
+  }
+]

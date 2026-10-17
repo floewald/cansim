@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Batch continuation:** PR #71 merged at `9e5905e`, main synchronized before
+`codex/native-guarded-v2-control-recording`. [Recorded command binding](native-guarded-v2-control-recording.md):
+explicit exact displayed-selection actions, staged/uncertain/controller DTOs,
+optional pre-created whole-attempt trace, independent trace/audit finalizers.
+Eleven focused native contracts + actual component/shared producer fixtures
+pass; single review's poll-failure latch finding closed with red/green regression.
+Final Rust gate, desktop 53/53/all-target Clippy, reference frontend gate,
+docs/format/diff PASS; integration pending. Then integrate/sync and continue the existing
+owner's application motor projection/shared chart; do not stop at PR completion
+while this agreed software work is eligible. No hardware action authorized.
+Operator deferred servo and reports HIL back in place after removing analyser;
+this does not establish fresh ports/wiring or authorize a physical command.
+
 **Active native connection slice:** `codex/native-guarded-v2-monitor` from
 synchronized `10ae8b5` (PR #70 merged). The [first v2 binding](native-guarded-v2-monitor.md)
 connects actual Operate to the existing audited background owner: explicit

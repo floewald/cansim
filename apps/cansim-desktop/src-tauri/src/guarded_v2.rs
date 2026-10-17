@@ -1,4 +1,4 @@
-//! Explicit native binding of the existing audited worker. No command API yet.
+//! Explicit native binding of the existing audited worker and optional trace.
 
 use crate::gateway_lease::GatewayLeases;
 use cansim_application::*;
@@ -36,6 +36,8 @@ pub struct NativeGuardedRequest {
     profile: String,
     isolated_bench: bool,
     servo_disconnected: bool,
+    #[serde(default)]
+    record_traffic: bool,
 }
 impl NativeGuardedRequest {
     fn validate(&self) -> Result<(), String> {
@@ -76,6 +78,127 @@ pub struct NativeGuardedSnapshot {
     total_records: String,
     display_omitted: String,
     observations: Vec<NativeFrame>,
+    recording: Option<NativeRecording>,
+    audit_finish_attempted: bool,
+    selection_token: Option<String>,
+    command_waiting: bool,
+    command_uncertain: Option<String>,
+    commands: Vec<NativeCommandProgress>,
+    last_staging: Option<NativeStaging>,
+    can_arm: bool,
+    can_target: bool,
+    can_disarm: bool,
+    can_cancel: bool,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeRecording {
+    submitted: String,
+    acknowledged: String,
+    accepting: bool,
+    finished: bool,
+    closed: bool,
+    failure: Option<String>,
+    admission_closed: bool,
+    finish_attempted: bool,
+}
+fn recording_view(s: RxSessionV2RecorderSnapshot, admission_closed: bool) -> NativeRecording {
+    NativeRecording {
+        submitted: s.submitted.to_string(),
+        acknowledged: s.acknowledged.to_string(),
+        accepting: s.accepting,
+        finished: s.finished,
+        closed: s.closed,
+        failure: s.first_failure,
+        admission_closed,
+        finish_attempted: false,
+    }
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeCommandProgress {
+    request_id: String,
+    action: &'static str,
+    phase: &'static str,
+    prepared_at_us: String,
+    dispatch_finished_at_us: Option<String>,
+    controller_tx_id: Option<String>,
+    controller_outcome: Option<String>,
+    last_device_time_us: Option<String>,
+    last_host_receipt_us: Option<String>,
+    fault: Option<String>,
+}
+fn command_view(c: &GuardedCommandSnapshotV2) -> NativeCommandProgress {
+    use cansim_physical::gateway_tx_payload_v2::TxControlV2;
+    let (phase, tx, outcome) = match c.phase {
+        GuardedCommandPhaseV2::Prepared => ("prepared", None, None),
+        GuardedCommandPhaseV2::AwaitingGateway => ("awaitingGateway", None, None),
+        GuardedCommandPhaseV2::DispatchUncertain => ("dispatchUncertain", None, None),
+        GuardedCommandPhaseV2::GrantObserved { .. } => ("grantObserved", None, None),
+        GuardedCommandPhaseV2::AwaitingController { tx_id } => {
+            ("awaitingController", Some(tx_id.to_string()), None)
+        }
+        GuardedCommandPhaseV2::TerminalObserved { tx_id, outcome } => (
+            "terminalObserved",
+            Some(tx_id.to_string()),
+            Some(format!("{outcome:?}")),
+        ),
+        GuardedCommandPhaseV2::ControllerUnknown { tx_id } => {
+            ("controllerUnknown", Some(tx_id.to_string()), None)
+        }
+        GuardedCommandPhaseV2::DisableObserved => ("disarmObserved", None, None),
+        GuardedCommandPhaseV2::Rejected { reason } => {
+            ("rejected", None, Some(format!("{reason:?}")))
+        }
+    };
+    NativeCommandProgress {
+        request_id: c.request_id.value().to_string(),
+        action: match c.request.control {
+            TxControlV2::Arm => "arm",
+            TxControlV2::MoveTo { .. } => "target",
+            TxControlV2::Disarm { .. } => "disarm",
+        },
+        phase,
+        prepared_at_us: c.prepared_at.value().to_string(),
+        dispatch_finished_at_us: c.dispatch_finished_at.map(|t| t.value().to_string()),
+        controller_tx_id: tx,
+        controller_outcome: outcome,
+        last_device_time_us: c
+            .last_result
+            .map(|r| r.result.metadata.device_time_us.to_string()),
+        last_host_receipt_us: c.last_result.map(|r| r.received_at.value().to_string()),
+        fault: c.first_fault.map(|f| f.to_string()),
+    }
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeStaging {
+    outcome: &'static str,
+    request_id: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum NativeAction {
+    Arm,
+    Target {
+        #[serde(rename = "targetTicks")]
+        target_ticks: u16,
+    },
+    Disarm,
+    CancelPending,
+}
+impl NativeAction {
+    fn action(&self) -> Result<GuardedMotorSessionV2Action, String> {
+        Ok(match *self {
+            Self::Arm => GuardedMotorSessionV2Action::Arm,
+            Self::Target { target_ticks } if target_ticks <= 1000 => {
+                GuardedMotorSessionV2Action::Target(target_ticks)
+            }
+            Self::Target { .. } => return Err("target must be 0..1000 ticks".into()),
+            Self::Disarm => GuardedMotorSessionV2Action::Disarm,
+            Self::CancelPending => GuardedMotorSessionV2Action::CancelPending,
+        })
+    }
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -97,6 +220,16 @@ struct Attempt {
     setup_receipt: Option<Box<RxSessionV2Receipt>>,
     joined: bool,
     audit_finished: bool,
+    audit_finish_attempted: bool,
+    recording: Option<RxSessionV2RecorderHandle>,
+    failed_setup_recording: Option<RxSessionV2RecorderSnapshot>,
+    trace_admission_closed: bool,
+    trace_finish_attempted: bool,
+    trace_finish_error: Option<String>,
+    selection: Option<(String, GuardedMotorSessionV2Selection)>,
+    command_waiting: bool,
+    command_uncertain: Option<String>,
+    last_staging: Option<NativeStaging>,
     error: Option<String>,
 }
 #[derive(Default)]
@@ -137,13 +270,37 @@ fn frame(record: &RxSessionV2Record, index: u64) -> Option<NativeFrame> {
     None
 }
 impl Attempt {
-    fn snapshot(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
+    fn snapshot(&mut self, id: &str) -> Result<NativeGuardedSnapshot, String> {
         let page = self
             .handle
             .as_ref()
             .map(|h| h.page(None, 128))
             .transpose()?;
         let view = self.handle.as_ref().map(|h| h.snapshot()).transpose()?;
+        match view.as_ref().and_then(|v| v.selection) {
+            Some(s) if self.selection.as_ref().map(|(_, old)| *old) != Some(s) => {
+                self.selection = Some((hex_nonce(), s))
+            }
+            None => self.selection = None,
+            _ => (),
+        }
+        let commands: Vec<_> = view
+            .as_ref()
+            .map(|v| v.control.commands.iter().map(command_view).collect())
+            .unwrap_or_default();
+        let live = view.as_ref().is_some_and(|v| !v.closed)
+            && !self.joined
+            && self.operation == "idle"
+            && !self.command_waiting;
+        let pending = view.as_ref().is_some_and(|v| v.control.pending.is_some());
+        let healthy = live
+            && self.command_uncertain.is_none()
+            && view.as_ref().is_some_and(|v| {
+                v.worker_failure.is_none()
+                    && v.control.first_fault.is_none()
+                    && v.control.audit_failure.is_none()
+            });
+        let has_disarm = commands.iter().any(|c| c.action == "disarm");
         let receipt = self
             .setup_receipt
             .as_deref()
@@ -210,6 +367,38 @@ impl Attempt {
             total_records: total.to_string(),
             display_omitted: omitted.to_string(),
             observations,
+            audit_finish_attempted: self.audit_finish_attempted,
+            selection_token: self.selection.as_ref().map(|(t, _)| t.clone()),
+            command_waiting: self.command_waiting,
+            command_uncertain: self.command_uncertain.clone(),
+            can_arm: healthy && commands.is_empty() && !pending,
+            can_target: healthy
+                && !pending
+                && !has_disarm
+                && !commands.iter().any(|c| c.action == "target")
+                && view.as_ref().is_some_and(|v| v.control.armed),
+            can_disarm: live
+                && !has_disarm
+                && commands
+                    .iter()
+                    .any(|c| c.action == "arm" && c.phase == "grantObserved"),
+            can_cancel: live && pending,
+            commands,
+            last_staging: self.last_staging.clone(),
+            recording: self
+                .recording
+                .as_ref()
+                .map(|r| r.snapshot())
+                .transpose()?
+                .or(self.failed_setup_recording.clone())
+                .map(|s| {
+                    let mut v = recording_view(s, self.trace_admission_closed);
+                    v.finish_attempted = self.trace_finish_attempted;
+                    if v.failure.is_none() {
+                        v.failure = self.trace_finish_error.clone();
+                    }
+                    v
+                }),
         })
     }
 }
@@ -217,6 +406,7 @@ struct SetupFailure {
     message: String,
     records: Vec<RxSessionV2Record>,
     receipt: Option<Box<RxSessionV2Receipt>>,
+    recording: Option<RxSessionV2RecorderSnapshot>,
 }
 impl From<String> for SetupFailure {
     fn from(message: String) -> Self {
@@ -224,6 +414,7 @@ impl From<String> for SetupFailure {
             message,
             records: vec![],
             receipt: None,
+            recording: None,
         }
     }
 }
@@ -236,12 +427,44 @@ fn failed(rx: RxSessionV2Owner<NativePort, Clock>, message: String) -> SetupFail
             .map_or_else(|| message.clone(), |f| format!("{message}: {f}")),
         records: vec![],
         receipt: Some(Box::new(receipt)),
+        recording: None,
     }
+}
+fn preserve_trace(
+    recording: Option<RxSessionV2RecorderWorker>,
+    mut failure: SetupFailure,
+) -> SetupFailure {
+    // Every caller has already consumed/closed the source. Sink joins must
+    // never delay releasing its port/reservation, even on constructor failure.
+    if let Some(mut recording) = recording {
+        let records = failure
+            .receipt
+            .as_ref()
+            .map(|r| r.records.as_slice())
+            .unwrap_or(&failure.records);
+        for r in records {
+            if recording.submit(std::sync::Arc::new(r.clone())).is_err() {
+                break;
+            }
+        }
+        let handle = recording.handle();
+        match recording.close() {
+            Ok(s) => failure.recording = Some(s),
+            Err(e) => {
+                failure
+                    .message
+                    .push_str(&format!("; optional prefix close: {e}"));
+                failure.recording = handle.snapshot().ok();
+            }
+        }
+    }
+    failure
 }
 fn setup(
     registry: &ConnectionReservationRegistry,
     destination: &Path,
     nonce: [u8; 16],
+    record_traffic: bool,
     opener: impl FnOnce() -> Result<NativePort, String>,
 ) -> Result<Worker, SetupFailure> {
     // Preflight actual create-new storage BEFORE opening serial; successful
@@ -259,22 +482,42 @@ fn setup(
         .and_then(|_| probe.sync_all())
         .map_err(|e| e.to_string())?;
     drop(probe);
+    let source = RxSessionV2ArchiveSource {
+        origin: RxSessionV2ArchiveOrigin::LiveEsp32Gateway,
+        adapter: 1,
+        channel: 0,
+    };
+    let recording = if record_traffic {
+        Some(RxSessionV2RecorderWorker::start(
+            256,
+            RxSessionV2Recording::create(destination.join("capture.csrs"), source)
+                .map_err(|e| e.to_string())?,
+        )?)
+    } else {
+        None
+    };
     let started = Instant::now();
     let clock: Clock =
         Box::new(move || u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX));
-    let mut rx = RxSessionV2Owner::open_guarded_observer(
+    let mut rx = match RxSessionV2Owner::open_guarded_observer(
         registry,
         nonce,
         500000,
         RxSessionV2Limits::default(),
         opener,
         clock,
-    )?;
+    ) {
+        Ok(rx) => rx,
+        Err(e) => return Err(preserve_trace(recording, e.into())),
+    };
     while rx.state() != RxSessionV2State::Capturing {
         if rx.state() == RxSessionV2State::Failed || started.elapsed() >= Duration::from_secs(3) {
-            return Err(failed(
-                rx,
-                "capture handshake failed/deadline; no control requested".into(),
+            return Err(preserve_trace(
+                recording,
+                failed(
+                    rx,
+                    "capture handshake failed/deadline; no control requested".into(),
+                ),
             ));
         }
         rx.poll();
@@ -291,15 +534,14 @@ fn setup(
         _ => None,
     });
     let Some(ready) = ready else {
-        return Err(failed(rx, "matching Ready unavailable".into()));
+        return Err(preserve_trace(
+            recording,
+            failed(rx, "matching Ready unavailable".into()),
+        ));
     };
     let context = GuardedAuditContextV1 {
         run_id: crate::guarded_v2::nonce(),
-        source: RxSessionV2ArchiveSource {
-            origin: RxSessionV2ArchiveOrigin::LiveEsp32Gateway,
-            adapter: 1,
-            channel: 0,
-        },
+        source,
         scope: TxScopeV2 {
             identity: cansim_physical::gateway_session_payload_v2::CaptureIdentityV2 {
                 boot: ready.proposal.boot,
@@ -311,24 +553,45 @@ fn setup(
     };
     let sink = match GuardedAuditRecordingV1::create(destination.join("commands.audit"), context) {
         Ok(s) => s,
-        Err(e) => return Err(failed(rx, format!("required audit create: {e}"))),
+        Err(e) => {
+            return Err(preserve_trace(
+                recording,
+                failed(rx, format!("required audit create: {e}")),
+            ));
+        }
     };
     let audit = match GuardedAuditWorkerV1::start(32, sink) {
         Ok(a) => a,
-        Err(e) => return Err(failed(rx, e)),
+        Err(e) => return Err(preserve_trace(recording, failed(rx, e))),
     };
     // Consuming attachment/spawn APIs return no receipt on failure. Preserve
     // the original handshake prefix, without inventing a closed whole receipt.
     let prefix = rx.records().to_vec();
-    let owner = GuardedMotorSessionV2Owner::attach(rx, audit).map_err(|message| SetupFailure {
-        message,
-        records: prefix.clone(),
-        receipt: None,
-    })?;
-    BackgroundGuardedMotorSessionV2Owner::start(owner, 128).map_err(|message| SetupFailure {
+    let owner = match GuardedMotorSessionV2Owner::attach(rx, audit) {
+        Ok(o) => o,
+        Err(message) => {
+            return Err(preserve_trace(
+                recording,
+                SetupFailure {
+                    message,
+                    records: prefix,
+                    receipt: None,
+                    recording: None,
+                },
+            ));
+        }
+    };
+    let recording_handle = recording.as_ref().map(|r| r.handle());
+    let started = if let Some(recording) = recording {
+        BackgroundGuardedMotorSessionV2Owner::start_recorded(owner, 128, recording)
+    } else {
+        BackgroundGuardedMotorSessionV2Owner::start(owner, 128)
+    };
+    started.map_err(|message| SetupFailure {
         message,
         records: prefix,
         receipt: None,
+        recording: recording_handle.and_then(|h| h.snapshot().ok()),
     })
 }
 impl NativeGuardedV2 {
@@ -370,17 +633,34 @@ impl NativeGuardedV2 {
                     setup_receipt: None,
                     joined: false,
                     audit_finished: false,
+                    audit_finish_attempted: false,
+                    recording: None,
+                    failed_setup_recording: None,
+                    trace_admission_closed: false,
+                    trace_finish_attempted: false,
+                    trace_finish_error: None,
+                    selection: None,
+                    command_waiting: false,
+                    command_uncertain: None,
+                    last_staging: None,
                     error: None,
                 },
             );
         }
         // The slot remains visibly Starting, but no workspace lock spans I/O.
-        let opened = setup(&leases.registry(), &destination, nonce, opener);
+        let opened = setup(
+            &leases.registry(),
+            &destination,
+            nonce,
+            request.record_traffic,
+            opener,
+        );
         let mut rows = self.lock()?;
         let row = rows.get_mut(&id).ok_or("native attempt missing")?;
         match opened {
             Ok(worker) => {
                 row.handle = Some(worker.handle());
+                row.recording = worker.recording_handle();
                 row.worker = Some(worker);
                 row.operation = "idle";
             }
@@ -388,6 +668,7 @@ impl NativeGuardedV2 {
                 row.error = Some(f.message);
                 row.setup_records = f.records;
                 row.setup_receipt = f.receipt;
+                row.failed_setup_recording = f.recording;
                 row.joined = true;
                 row.operation = "setupFailed";
             }
@@ -396,16 +677,19 @@ impl NativeGuardedV2 {
     }
     fn status(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
         self.lock()?
-            .get(id)
+            .get_mut(id)
             .ok_or("unknown guarded attempt")?
             .snapshot(id)
     }
     fn list(&self) -> Result<Vec<NativeGuardedSnapshot>, String> {
-        self.lock()?.iter().map(|(id, r)| r.snapshot(id)).collect()
+        self.lock()?
+            .iter_mut()
+            .map(|(id, r)| r.snapshot(id))
+            .collect()
     }
     fn stop(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
-        let rows = self.lock()?;
-        let r = rows.get(id).ok_or("unknown guarded attempt")?;
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
         if r.operation != "idle" || r.joined {
             return Err("capture is busy or joined".into());
         }
@@ -420,10 +704,21 @@ impl NativeGuardedV2 {
     ) -> Result<Worker, String> {
         let mut rows = self.lock()?;
         let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
-        if r.operation != "idle" || r.joined != require_join || (require_join && r.audit_finished) {
+        if r.operation != "idle"
+            || r.joined != require_join
+            || (operation == "finishingAudit" && r.audit_finish_attempted)
+            || (operation == "finishingTrace"
+                && (r.trace_finish_attempted || r.recording.is_none() || r.trace_admission_closed))
+        {
             return Err("guarded lifecycle action refused: busy, wrong order or repeated".into());
         }
         let w = r.worker.take().ok_or("no guarded worker")?;
+        if operation == "finishingAudit" {
+            r.audit_finish_attempted = true;
+        }
+        if operation == "finishingTrace" {
+            r.trace_finish_attempted = true;
+        }
         r.operation = operation;
         Ok(w)
     }
@@ -448,10 +743,100 @@ impl NativeGuardedV2 {
             Ok(s) => r.audit_finished = s.finished,
             Err(e) => {
                 r.error.get_or_insert(e);
-                r.operation = "auditFailed";
             }
         }
         r.worker = Some(worker);
+        r.snapshot(id)
+    }
+    fn close_trace_admission(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        if r.joined || r.recording.is_none() || r.trace_admission_closed || r.operation != "idle" {
+            return Err("no open optional trace admission".into());
+        }
+        r.handle
+            .as_ref()
+            .ok_or("no source")?
+            .request_recording_close();
+        r.trace_admission_closed = true;
+        r.snapshot(id)
+    }
+    fn finish_trace(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
+        let mut worker = self.take_worker(id, "finishingTrace", true)?;
+        let result = worker.finish_recording();
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        r.operation = "idle";
+        // Optional failure is a recorder diagnostic, never a required-audit or
+        // source failure. Keep its own handle/snapshot even on finish error.
+        if let Err(e) = result {
+            r.trace_finish_error = Some(e);
+        }
+        r.worker = Some(worker);
+        r.snapshot(id)
+    }
+    fn command(
+        &self,
+        id: &str,
+        token: &str,
+        action: NativeAction,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        let action = action.action()?;
+        let receive = {
+            let mut rows = self.lock()?;
+            let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+            if r.joined || r.operation != "idle" || r.command_waiting || token.len() > 64 {
+                return Err("guarded source busy, closed or invalid selection".into());
+            }
+            if r.command_uncertain.is_some()
+                && matches!(
+                    action,
+                    GuardedMotorSessionV2Action::Arm | GuardedMotorSessionV2Action::Target(_)
+                )
+            {
+                return Err("prior staging completion uncertain; no new Arm/target".into());
+            }
+            let (_, selection) = r
+                .selection
+                .as_ref()
+                .filter(|(t, _)| t == token)
+                .ok_or("stale or foreign displayed control selection")?;
+            // Use exactly the displayed selection. Never fetch a fresh worker
+            // token to make a stale UI intent pass. Worker revalidates again.
+            let receive = r
+                .handle
+                .as_ref()
+                .ok_or("no guarded source")?
+                .submit(*selection, action)?;
+            r.command_waiting = true;
+            receive
+        };
+        // No native/session lock while awaiting the bounded staging receipt.
+        let result = receive.recv_timeout(Duration::from_secs(2));
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        r.command_waiting = false;
+        match result {
+            Ok(Ok(GuardedMotorSessionV2ActionResult::IntentStaged { request_id })) => {
+                r.last_staging = Some(NativeStaging {
+                    outcome: "intentStaged",
+                    request_id: Some(request_id.value().to_string()),
+                })
+            }
+            Ok(Ok(GuardedMotorSessionV2ActionResult::PendingCanceled)) => {
+                r.last_staging = Some(NativeStaging {
+                    outcome: "pendingCanceled",
+                    request_id: None,
+                })
+            }
+            Ok(Err(e)) => return Err(e),
+            Err(_) => {
+                let e =
+                    "staging completion unavailable; outcome uncertain, do not retry".to_owned();
+                r.command_uncertain = Some(e.clone());
+                return Err(e);
+            }
+        }
         r.snapshot(id)
     }
 }
@@ -517,6 +902,38 @@ pub async fn finish_guarded_v2_audit(
         .await
         .map_err(|e| e.to_string())?
 }
+#[tauri::command]
+pub async fn command_guarded_v2(
+    app: tauri::AppHandle,
+    attempt_id: String,
+    selection_token: String,
+    action: NativeAction,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>()
+            .command(&attempt_id, &selection_token, action)
+    })
+    .await
+    .map_err(|e| format!("native staging worker unavailable; outcome uncertain: {e}"))?
+}
+#[tauri::command]
+pub fn close_guarded_v2_trace_admission(
+    state: tauri::State<'_, NativeGuardedV2>,
+    attempt_id: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    state.close_trace_admission(&attempt_id)
+}
+#[tauri::command]
+pub async fn finish_guarded_v2_trace(
+    app: tauri::AppHandle,
+    attempt_id: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>().finish_trace(&attempt_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 
 #[cfg(test)]
 mod tests {
@@ -547,6 +964,9 @@ mod tests {
         closed: bool,
         incoming: VecDeque<u8>,
         fail_read: bool,
+        allow_control: bool,
+        controls: Vec<cansim_physical::gateway_tx_payload_v2::TxControlV2>,
+        audit: Option<PathBuf>,
         block: Option<(
             std::sync::mpsc::SyncSender<()>,
             std::sync::mpsc::Receiver<()>,
@@ -592,10 +1012,34 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             let packet =
                 GatewayPacketV2Codec::decode_framed(&std::mem::take(&mut self.output)).unwrap();
+            use cansim_physical::gateway_tx_payload_v2::{TxControlV2, TxRequestPayloadV2};
+            let text = include_str!("../../../../hil/fixtures/gateway-guarded-runtime-v2.hex");
+            if let Ok(request) = TxRequestPayloadV2::decode(&packet) {
+                let mut peer = self.peer.lock().unwrap();
+                assert!(
+                    peer.allow_control,
+                    "observation-only peer cannot receive controls"
+                );
+                let audit = open_guarded_audit_v1(peer.audit.as_ref().unwrap()).unwrap();
+                let bytes = GatewayPacketV2Codec::encode(&packet);
+                assert!(audit.entries.iter().any(|e|matches!(e,GuardedAuditEntryV1::Intent{write:RxSessionV2Record::Write{bytes:b,..}} if *b==bytes)),"actual persisted intent required at actual transport dispatch");
+                peer.controls.push(request.control);
+                let reply = match request.control {
+                    TxControlV2::Arm => vector(text, "mixed.1"),
+                    TxControlV2::MoveTo { target_ticks, .. } => {
+                        assert_eq!(target_ticks, 725);
+                        (2..6)
+                            .flat_map(|i| vector(text, &format!("mixed.{i}")))
+                            .collect()
+                    }
+                    TxControlV2::Disarm { .. } => vector(text, "mixed.6"),
+                };
+                self.queued.extend(reply);
+                return Ok(());
+            }
             // This peer deliberately cannot answer Arm/target/Disarm. Any such
             // write makes the native observation-only composition test fail.
             let control = SessionPayloadV2::decode(&packet).expect("capture control only");
-            let text = include_str!("../../../../hil/fixtures/gateway-guarded-runtime-v2.hex");
             let reply = match control {
                 SessionPayloadV2::Discover => vector(
                     include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
@@ -604,6 +1048,9 @@ mod tests {
                 SessionPayloadV2::Start(_) => vector(text, "mixed.0"),
                 // Only one RX frame was emitted; the guarded-cycle Stop vector
                 // follows TX results too and would contain the wrong horizon.
+                SessionPayloadV2::Stop(_) if self.peer.lock().unwrap().allow_control => {
+                    vector(text, "mixed.7")
+                }
                 SessionPayloadV2::Stop(_) => vector(
                     include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
                     "read.3",
@@ -626,6 +1073,7 @@ mod tests {
             profile: "session-v2-guarded".into(),
             isolated_bench: true,
             servo_disconnected: true,
+            record_traffic: false,
         }
     }
     fn fixture() -> (std::path::PathBuf, RecordingStorageSettings) {
@@ -733,8 +1181,9 @@ mod tests {
             serde_json::to_value(observed.expect("native background admits C-produced CAN"))
                 .unwrap();
         value["destination"] = serde_json::json!("/test-owned/guarded-v2-attempt");
-        // Normalize only the test-owned random destination. All status, original
-        // record identity, payload and device-time fields come from the producer.
+        value["selectionToken"] = serde_json::json!("fixture-selection-not-live");
+        // Normalize only random process-local values. Status, original record
+        // identity, payload and device-time fields come from the producer.
         assert_eq!(
             value,
             serde_json::from_str::<serde_json::Value>(include_str!(
@@ -866,6 +1315,278 @@ mod tests {
     }
 
     #[test]
+    fn guarded_v2_optional_trace_is_precreated_and_finished_only_after_join() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let mut req = request();
+        req.record_traffic = true;
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || {
+                    let attempt = std::fs::read_dir(&dir)
+                        .unwrap()
+                        .next()
+                        .unwrap()
+                        .unwrap()
+                        .path();
+                    assert!(
+                        attempt.join("capture.csrs").is_file(),
+                        "trace preflight precedes serial open"
+                    );
+                    Ok(open(peer.clone()))
+                },
+                [0x11; 16],
+            )
+            .unwrap();
+        assert!(live.recording.is_some());
+        assert!(state.finish_trace(&live.attempt_id).is_err());
+        peer.lock().unwrap().incoming.extend(vector(
+            include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+            "read.2",
+        ));
+        for _ in 0..1000 {
+            if !state
+                .status(&live.attempt_id)
+                .unwrap()
+                .observations
+                .is_empty()
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        state.stop(&live.attempt_id).unwrap();
+        for _ in 0..1000 {
+            if !state.status(&live.attempt_id).unwrap().connected {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert_eq!(closed.capture_stop_confirmed, Some(true));
+        state.finish(&live.attempt_id).unwrap();
+        let finished = state.finish_trace(&live.attempt_id).unwrap();
+        assert!(finished.recording.unwrap().finished);
+        let recorded = open_rx_session_v2_archive(
+            std::path::Path::new(&live.destination).join("capture.csrs"),
+        )
+        .unwrap();
+        let rows = state.lock().unwrap();
+        let receipt = rows[&live.attempt_id]
+            .worker
+            .as_ref()
+            .unwrap()
+            .receipt()
+            .unwrap();
+        assert_eq!(recorded.records, receipt.records);
+        drop(rows);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn wait_view(
+        state: &NativeGuardedV2,
+        id: &str,
+        ready: impl Fn(&NativeGuardedSnapshot) -> bool,
+    ) -> NativeGuardedSnapshot {
+        for _ in 0..2000 {
+            let s = state.status(id).unwrap();
+            if ready(&s) {
+                return s;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!(
+            "test owner did not reach expected state: {:?}",
+            state.status(id).unwrap()
+        );
+    }
+    #[test]
+    fn guarded_v2_native_displayed_selection_drives_audited_recorded_cycle() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer {
+            allow_control: true,
+            ..Peer::default()
+        }));
+        let mut req = request();
+        req.record_traffic = true;
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
+        let token = live.selection_token.clone().unwrap();
+        assert!(
+            state
+                .command(
+                    &live.attempt_id,
+                    &token,
+                    NativeAction::Target { target_ticks: 1001 }
+                )
+                .is_err()
+        );
+        assert!(
+            state
+                .command(&live.attempt_id, "foreign", NativeAction::Arm)
+                .is_err()
+        );
+        let staged = state
+            .command(&live.attempt_id, &token, NativeAction::Arm)
+            .unwrap();
+        assert_eq!(staged.last_staging.unwrap().outcome, "intentStaged");
+        assert!(
+            state
+                .command(&live.attempt_id, &token, NativeAction::Arm)
+                .is_err(),
+            "displayed selection cannot be silently refreshed"
+        );
+        let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
+        assert!(armed.can_target && armed.can_disarm);
+        state
+            .command(
+                &live.attempt_id,
+                armed.selection_token.as_deref().unwrap(),
+                NativeAction::Target { target_ticks: 725 },
+            )
+            .unwrap();
+        let terminal = wait_view(&state, &live.attempt_id, |s| {
+            s.commands.iter().any(|c| c.phase == "terminalObserved")
+        });
+        assert!(
+            terminal
+                .commands
+                .iter()
+                .any(|c| c.controller_outcome.as_deref() == Some("ControllerSuccess"))
+        );
+        assert!(!terminal.can_target && terminal.can_disarm);
+        let mut serialized = serde_json::to_value(&terminal.commands).unwrap();
+        for c in serialized.as_array_mut().unwrap() {
+            for key in ["preparedAtUs", "dispatchFinishedAtUs", "lastHostReceiptUs"] {
+                if !c[key].is_null() {
+                    c[key] = serde_json::json!("0");
+                }
+            }
+        }
+        assert_eq!(
+            serialized,
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/guarded-v2-commands.json"
+            ))
+            .unwrap()
+        );
+        state
+            .command(
+                &live.attempt_id,
+                terminal.selection_token.as_deref().unwrap(),
+                NativeAction::Disarm,
+            )
+            .unwrap();
+        wait_view(&state, &live.attempt_id, |s| s.disarm_confirmed);
+        state.stop(&live.attempt_id).unwrap();
+        wait_view(&state, &live.attempt_id, |s| !s.connected);
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert_eq!(closed.capture_stop_confirmed, Some(true));
+        assert!(
+            state
+                .command(&live.attempt_id, &token, NativeAction::Arm)
+                .is_err()
+        );
+        state.finish(&live.attempt_id).unwrap();
+        let finished = state.finish_trace(&live.attempt_id).unwrap();
+        assert!(finished.audit_finished && finished.recording.unwrap().finished);
+        let audit =
+            open_guarded_audit_v1(Path::new(&live.destination).join("commands.audit")).unwrap();
+        let trace =
+            open_rx_session_v2_archive(Path::new(&live.destination).join("capture.csrs")).unwrap();
+        assert!(matches!(
+            trace.recovery,
+            RxSessionV2ArchiveRecovery::Finalized
+        ));
+        assert_eq!(
+            audit
+                .entries
+                .iter()
+                .filter(|e| matches!(e, GuardedAuditEntryV1::Intent { .. }))
+                .count(),
+            3
+        );
+        assert_eq!(peer.lock().unwrap().controls.len(), 3);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_trace_close_leaves_audit_and_source_independent() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer {
+            allow_control: true,
+            ..Peer::default()
+        }));
+        let mut req = request();
+        req.record_traffic = true;
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
+        state.close_trace_admission(&live.attempt_id).unwrap();
+        let stopped = wait_view(&state, &live.attempt_id, |s| {
+            s.recording.as_ref().is_some_and(|r| !r.accepting)
+        });
+        assert!(stopped.can_arm);
+        state
+            .command(
+                &live.attempt_id,
+                stopped.selection_token.as_deref().unwrap(),
+                NativeAction::Arm,
+            )
+            .unwrap();
+        let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
+        state
+            .command(
+                &live.attempt_id,
+                armed.selection_token.as_deref().unwrap(),
+                NativeAction::Target { target_ticks: 725 },
+            )
+            .unwrap();
+        let armed = wait_view(&state, &live.attempt_id, |s| {
+            s.commands.iter().any(|c| c.phase == "terminalObserved")
+        });
+        state
+            .command(
+                &live.attempt_id,
+                armed.selection_token.as_deref().unwrap(),
+                NativeAction::Disarm,
+            )
+            .unwrap();
+        wait_view(&state, &live.attempt_id, |s| s.disarm_confirmed);
+        state.close(&live.attempt_id).unwrap();
+        assert!(state.finish_trace(&live.attempt_id).is_err());
+        assert!(state.finish(&live.attempt_id).unwrap().audit_finished);
+        let trace =
+            open_rx_session_v2_archive(Path::new(&live.destination).join("capture.csrs")).unwrap();
+        assert_ne!(trace.recovery, RxSessionV2ArchiveRecovery::Finalized);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn guarded_v2_blocked_source_join_does_not_block_passive_native_status() {
         use std::sync::mpsc;
         let state = Arc::new(NativeGuardedV2::default());
@@ -912,6 +1633,124 @@ mod tests {
         assert!(held);
         assert!(closed.joined && peer.lock().unwrap().closed);
         assert!(leases.claim("explicit join released").is_ok());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_staging_timeout_is_uncertain_not_permission_to_retry() {
+        use std::sync::mpsc;
+        let state = Arc::new(NativeGuardedV2::default());
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer {
+            allow_control: true,
+            ..Peer::default()
+        }));
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                request(),
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
+        let (entered, waiting) = mpsc::sync_channel(1);
+        let (release, resume) = mpsc::sync_channel(1);
+        peer.lock().unwrap().block = Some((entered, resume));
+        waiting.recv_timeout(Duration::from_secs(1)).unwrap();
+        let token = live.selection_token.as_deref().unwrap();
+        let error = state
+            .command(&live.attempt_id, token, NativeAction::Arm)
+            .unwrap_err();
+        assert!(error.contains("uncertain"));
+        assert!(
+            state
+                .command(&live.attempt_id, token, NativeAction::Arm)
+                .is_err()
+        );
+        release.send(()).unwrap();
+        let late = wait_view(&state, &live.attempt_id, |s| s.armed);
+        assert!(late.command_uncertain.is_some() && !late.can_target && late.can_disarm);
+        assert!(
+            state
+                .command(
+                    &live.attempt_id,
+                    late.selection_token.as_deref().unwrap(),
+                    NativeAction::Target { target_ticks: 725 }
+                )
+                .is_err()
+        );
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert!(!closed.disarm_confirmed);
+        assert_eq!(
+            peer.lock().unwrap().controls.len(),
+            1,
+            "no retry or hidden cleanup after uncertain staging"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_native_action_grammar_has_no_generic_send_escape_hatch() {
+        for text in [
+            r#"{"kind":"send","id":256,"payload":[0]}"#,
+            r#"{"kind":"target","targetTicks":-1}"#,
+            r#"{"kind":"target","targetTicks":70000}"#,
+            r#"{"kind":"target","targetTicks":725,"port":"other"}"#,
+        ] {
+            assert!(serde_json::from_str::<NativeAction>(text).is_err());
+        }
+        let too_far =
+            serde_json::from_str::<NativeAction>(r#"{"kind":"target","targetTicks":1001}"#)
+                .unwrap();
+        assert!(too_far.action().is_err());
+    }
+
+    #[test]
+    fn guarded_v2_audit_setup_failure_preserves_unfinalized_original_trace_prefix() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let mut req = request();
+        req.record_traffic = true;
+        let failed = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || {
+                    let attempt = std::fs::read_dir(&dir)
+                        .unwrap()
+                        .next()
+                        .unwrap()
+                        .unwrap()
+                        .path();
+                    std::fs::write(attempt.join("commands.audit"), b"already exists").unwrap();
+                    Ok(open(peer.clone()))
+                },
+                [0x11; 16],
+            )
+            .unwrap();
+        assert!(failed.joined && !failed.connected && failed.error.is_some());
+        assert!(peer.lock().unwrap().closed);
+        assert!(leases.claim("failed setup released").is_ok());
+        let trace = open_rx_session_v2_archive(Path::new(&failed.destination).join("capture.csrs"))
+            .unwrap();
+        assert_eq!(trace.recovery, RxSessionV2ArchiveRecovery::Incomplete);
+        let rows = state.lock().unwrap();
+        assert_eq!(
+            trace.records,
+            rows[&failed.attempt_id]
+                .setup_receipt
+                .as_ref()
+                .unwrap()
+                .records
+        );
+        assert!(!failed.recording.unwrap().finished);
+        drop(rows);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

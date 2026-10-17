@@ -51,6 +51,10 @@ native boundary, while generation guards refuse late poll success/failure after
 connection replacement. Keep the explicit Disconnect action available after a
 poll error: stopping UI polling does not release the native lease. Test with
 deferred responses and no hardware; serial runtime remains separate evidence.
+The guarded-v2 review extends this to a failed status query followed by a healthy
+one: display recovery alone must not restore Arm/target in the same attempt.
+Latch the control refusal separately from current query availability, while
+keeping deliberate policy-valid Disarm and resource close reachable.
 
 This is a compact, non-confidential log of reusable engineering lessons. It
 does not replace a slice's plan, evidence matrix, or final handoff. Add an
