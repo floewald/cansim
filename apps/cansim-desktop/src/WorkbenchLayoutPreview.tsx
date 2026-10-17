@@ -50,7 +50,6 @@ export function WorkbenchLayoutPreview() {
       </details>
       <span className="lp-project">Motor example <span>/</span> workbench layout</span>
       <span className="lp-preview-label">OFFLINE DESIGN PREVIEW</span>
-      <label className="lp-theme">Appearance <select aria-label="Appearance" value={appearance} onChange={event => setAppearance(event.target.value)}><option value="light">Light</option><option value="dark">Dark</option></select></label>
     </header>
     <div className="lp-body">
       <nav className="lp-activity" aria-label="Preview views">
@@ -107,12 +106,18 @@ export function WorkbenchLayoutPreview() {
             </Pane>
           </aside>
         </main>
-        <section className="lp-placeholder" hidden={view === "operate"}>
+        <section className="lp-placeholder" aria-label="Preview settings" hidden={view !== "settings"}>
+          <p className="lp-eyebrow">APPLICATION SETTINGS / PREVIEW ONLY</p>
+          <h1>Settings</h1>
+          <label className="lp-appearance-setting">Appearance<select aria-label="Appearance" value={appearance} onChange={event => setAppearance(event.target.value)}><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <p>Changes apply to this preview only and are not saved between reloads. Signal settings, saved layouts and recording destinations remain separate implementation work.</p>
+          <button aria-label="Back to workbench" onClick={() => setView("operate")}>Back to workbench</button>
+        </section>
+        <section className="lp-placeholder" hidden={view !== "hardware" && view !== "bench"}>
           <p className="lp-eyebrow">DESIGN BOUNDARY / NO CONFIGURATION APPLIED</p>
-          <h1>{view === "hardware" ? "Hardware connections" : view === "bench" ? "Logical bench" : "Application settings"}</h1>
+          <h1>{view === "hardware" ? "Hardware connections" : "Logical bench"}</h1>
           <p>{view === "hardware" ? "Adapters, endpoints, channels and bitrates belong here. This proposal does not enumerate or open devices."
-            : view === "bench" ? "Buses, ECU definitions and simulation models belong here, separate from their hardware bindings."
-            : "Appearance is adjustable in the header for this review. Signal settings, saved layouts and recording destinations remain separate implementation work."}</p>
+            : "Buses, ECU definitions and simulation models belong here, separate from their hardware bindings."}</p>
           <button onClick={() => setView("operate")}>Back to workbench</button>
         </section>
         <footer className="lp-status"><span>Design review · synthetic data · no hardware access</span><span>Chart / messages / panel → future independent dockable panes</span></footer>

@@ -46,10 +46,11 @@ npm --prefix apps/cansim-desktop run dev -- --port 1421
 
 Open `http://127.0.0.1:1421/workbench-preview.html`. Separate entry is included
 in the frontend build. Existing `index.html` stays unchanged. View toggles
-panes; Pane order changes their order, not docking. Appearance switches the
+panes; Pane order changes their order, not docking. Settings → Appearance switches the
 working surfaces while keeping dark chrome. Marker/ID selection updates the
 inspector. Example panel shows the last snapshot, independently of that cursor.
-Hardware/Bench/Settings are boundary explanations, not implemented editors.
+Hardware/Bench are boundary explanations, not implemented editors. Settings
+contains preview-only Appearance; it is local and not persisted across reloads.
 
 Verification: red-first focused preview contract, `npm ci`, `npm run build`
 and complete `npm run test:frontend` pass on reference Node 24.21.0/npm 11.19.0.
@@ -68,3 +69,18 @@ script; it changes no production code or prior build result.
 Review gate: ask the user about proportions and grouping before integration.
 Do not migrate native controls, merge the visual direction or repeat the
 guarded physical cycle here. Unchanged Rust/firmware suites were not repeated.
+
+### Follow-up feedback — Appearance in Settings
+
+The operator accepts the overall layout provisionally and requests Appearance
+under Settings, not at the top right. Keep the proposal available for later
+hands-on refinement; this is not final native/docking acceptance. Move only
+that control. Red-first regression checks no header Appearance, Settings-only
+access, theme change and retained selection/pane visibility on return. No new
+settings persistence, native binding or physical action.
+
+Follow-up verification PASS: reference-runtime `npm ci`, build and complete
+frontend aggregate; 214-file Markdown/diff gate. Browser Settings → Dark/Light
+→ Back retains selected frame #21; header has no Appearance control. Updated
+local workbench screenshots plus `output/playwright/workbench-settings.png`.
+Existing draft PR #69 stays unmerged for later hands-on feedback.

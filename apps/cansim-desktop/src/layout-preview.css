@@ -28,8 +28,7 @@
 .lp-project { color: var(--lp-chrome-text); font-size: 12px; }
 .lp-project span { color: #84969c; margin: 0 8px; }
 .lp-preview-label { margin-left: auto; letter-spacing: 1px; color: #c8d0d1; font-size: 10px; }
-.lp-theme { display: flex; align-items: center; gap: 8px; color: var(--lp-chrome-muted); font-size: 11px; }
-.lp-titlebar select { color: var(--lp-chrome-text); background: var(--lp-toolbar); border-color: #59686d; }
+.lp-appearance-setting { display: grid; gap: 8px; max-width: 260px; margin: 20px 0; font-size: 12px; }
 .lp-titlebar summary { cursor: pointer; padding: 6px 8px; }
 .lp-view-menu { position: relative; font-size: 12px; }
 .lp-view-options { position: absolute; top: 34px; z-index: 10; width: 250px; background: var(--wb-surface); color: var(--wb-text); border: 1px solid var(--wb-border); box-shadow: 0 6px 16px #0002; padding: 14px; display: grid; gap: 12px; }
@@ -124,4 +123,4 @@
 .lp-placeholder > p { max-width: 650px; }
 .lp-empty { padding: 20px; font-size: 12px; }
 @media (max-width: 1100px) { .lp-workspace { grid-template-columns: minmax(0, 1fr); } .lp-side-column { display: grid; grid-template-columns: 1fr 1fr; } .lp-toolbar { flex-wrap: wrap; } .lp-preview-label { display: none; } }
-@media (max-width: 700px) { .lp-titlebar { flex-wrap: wrap; padding: 8px 12px; gap: 12px; } .lp-project { display: none; } .lp-theme { margin-left: auto; } .lp-workspace { padding: 8px; } .lp-side-column { display: flex; } .lp-source-strip { flex-wrap: wrap; gap: 8px; } .lp-source-strip > span:last-child { margin-left: 0; } .lp-message-tools { flex-wrap: wrap; } .lp-message-tools span { margin-left: 0; } .lp-status { flex-wrap: wrap; } }
+@media (max-width: 700px) { .lp-titlebar { flex-wrap: wrap; padding: 8px 12px; gap: 12px; } .lp-project { display: none; } .lp-workspace { padding: 8px; } .lp-side-column { display: flex; } .lp-source-strip { flex-wrap: wrap; gap: 8px; } .lp-source-strip > span:last-child { margin-left: 0; } .lp-status { flex-wrap: wrap; } .lp-message-tools { flex-wrap: wrap; } .lp-message-tools span { margin-left: 0; } }
