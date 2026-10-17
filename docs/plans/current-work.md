@@ -1,23 +1,25 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-17. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-18. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Latest HIL finding — physical identity/probe check:** after the operator
-reseated a loose ECU CTX cable, one separately approved
-[paired follow-up](../../hil/fixtures/native-guarded-v2-paired-2026-10-17.md#separately-approved-follow-up-after-ecu-ctx-reseat)
-at clean `0621f8a` received repetitive non-protocol text, not the earlier silence.
-No Ready/control: evidence retention exhausted; optional recording queue full.
-Diagnostics retain 65280 read bytes (repeated ECU-log suffix, not proven device
-identity), explicitly byte-truncated. The new 30 s/2 MHz waveform is all high;
-no UART/CAN alignment. No root cause, current bus-off state or replay bug is
-established. Next: physical board/USB mapping and analyser contact/reference
-inspection before another named run. No reset to clear a latch, retry, flash or
-speculative repair. Ports/analyser released, servo untouched, UI retains failure.
-Originals ignored in `hil/artifacts/native-guarded-v2-ctx-reseat-3WyvJ9/`;
-prior run preserved separately. No new runtime tests/full-suite rerun implied.
+**Latest diagnosis — requests reach probed RX0, no reply:** after complete
+rewiring, passive CAN observations returned. One separately approved
+[paired run](../../hil/fixtures/rewired-discovery-analysis-2026-10-18.md) at clean
+`974817c` then timed out: analyser D1 decodes all 48 bytes exactly matching
+three host Discover writes; D0 stays high for 30 s with no response. CAN-shaped
+activity continues. No Ready/control; diagnostics untruncated, optional 3-record
+prefix independently Incomplete. Code/reviewer found a supported mechanism:
+guarded source Failed stops UART/discovery entirely without stopping the CAN
+controller. Existing focused C tests 3/3 PASS; live latch/cause/identity remain
+unproved. Next discussion: bounded read-only fault visibility while preserving
+the control/source latch; no speculative bypass, timeout tuning, reset, flash
+or additional Connect authorized. Ports/analyser released, servo untouched,
+app retains failure. Originals ignored in
+`hil/artifacts/native-guarded-v2-rewired-paired-Tpwgjr/`; prior captures preserved.
+Operator later moved bench; reconfirm contacts/preflight before future hardware.
 
 **Completed software / next diagnostic gate:** [native I/O diagnostics](native-guarded-v2-diagnostics.md),
 branch `codex/native-guarded-v2-diagnostics` from synchronized `aa28dbf`.
