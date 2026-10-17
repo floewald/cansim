@@ -97,3 +97,51 @@ Documentation acceptance: preserve exact source/limits/observations, separate
 unproven physical attribution, link the current-work pointer, validate Markdown
 and diff only. Do not rerun unchanged software suites or retry hardware merely
 to publish this receipt.
+
+## Separately approved follow-up after ECU CTX reseat
+
+The operator found a loose ECU CTX cable, reseated it and explicitly approved
+one further paired Connect with the same roles/wiring and absent servo. This
+is a changed bench condition, not an unchanged retry. Clean source `0621f8a`
+differs from the prior app build only in receipt docs; the running executable
+SHA-256 above was checked unchanged. No rebuild, reflash, intentional reset,
+ECU serial open, Arm/target/Disarm or additional Connect occurred. Both serial
+aliases and analyser were unowned before and after.
+
+Original app directory:
+`/Users/florianewald/Library/Application Support/io.github.floewald.cansim/recordings/guarded-v2-58d9d7d2a75a5269b913033fd0019a75/`.
+Ignored evidence copies and original waveform/log:
+`hil/artifacts/native-guarded-v2-ctx-reseat-3WyvJ9/`.
+
+| Evidence | Post-reseat observation |
+| --- | --- |
+| Native outcome | No Ready/control. `required evidence retention exhausted; optional prefix close: recording queue full or unavailable`, not the previous silent discovery timeout. |
+| Original I/O | 1 locally accepted 16-byte Discover write/flush; retained 255 positive reads of 256 bytes each. 257 diagnostic events, 65296 total retained bytes; ByteLimit truncation at 331195 host µs. No complete-input claim. |
+| Retained read content | 65280 bytes, exactly repeating the 28-byte text `is latched off until reset` followed by CR/LF. No valid discovery reply was admitted. |
+| Timing | Reads span 2379..329874 host µs. That byte quantity needs at least 5.67 s at 115200/8N1, so wrapper read times cannot be treated as the wire-emission interval. |
+| Source/recording receipt | 1027 original records observed, omissions 1 record/256 bytes. Optional trace submitted 257/acknowledged 1 and queue-full failure; offline reader verifies only 1 Discover record as Incomplete (expected exit 1). No required audit creation. |
+| Analyser | Exit 0, 60 million samples/2 MHz/30 s, D0–D3 enabled; all eight raw bits high throughout, zero transitions, no D0/D1 UART bytes or clock alignment. |
+
+Fresh-context read-only analysis found the suffix in the ECU's full bus-off
+[log message](../firmware/h1-motor-ecu/main/app_main.c), but no code intentionally
+emits only that suffix repeatedly. The native bridge, guarded adapter and
+diagnostic wrapper delegate OS reads; no application replay defect was
+demonstrated. The observed text does **not** prove board identity, current
+bus-off state, firmware version, fresh UART delivery or the loose cable's cause.
+The all-high waveform cannot distinguish these hypotheses. Do not label this
+UI rendering, gateway, bridge or ECU root cause.
+
+| Original | SHA-256 |
+| --- | --- |
+| `serial.diag` | `a1ef5400b6a27df85d60ca178a6ee2315daa0feefc12d4b5660ec8611739ca7b` |
+| `waveform.sr` | `c751b065691257fdc443a1fe9e4b1d1f8d28175c484a671642468762779db663` |
+| `capture.csrs` | `68f18a499935ab04c32205fc7793c7ce23dba96eeca4cabb853c9997a4b5f3f8` |
+
+Next: operator inspection of physical board/USB endpoint mapping and analyser
+lead/reference continuity. Preserve reported latches; no reset, repeat Connect,
+port swap or speculative firmware/code repair. A future synthetic regression
+may cover unrelated text flooding discovery with independent recording failure;
+this diagnosis does not authorize that implementation or raw-fixture promotion.
+Originals remain local. The app retains the failed attempt; all resources are
+released. Validate this docs-only follow-up with Markdown/diff, not unchanged
+full suites or another hardware run.
