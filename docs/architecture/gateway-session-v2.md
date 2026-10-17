@@ -102,7 +102,9 @@ retransmission or a clean Stop. A Failed report contains state, not a detailed
 fault reason, authenticated image identity or delivered queued outcomes. The
 host retains it and fails discovery without Start/control. The RX-only runtime
 and v1 behavior are unchanged. See the [repair evidence](../plans/failed-discovery-regression.md);
-deployed HIL behaviour and the original live cause remain unverified.
+the [healthy deployed image](../../hil/fixtures/guarded-discovery-repair-2026-10-18.md)
+has receive acceptance, but its on-device source-fault response and the original
+live cause remain unverified.
 
 ## Fresh Start and old evidence
 

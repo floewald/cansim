@@ -5,6 +5,17 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Latest completed HIL gate:** [healthy deployment/receive receipt](../../hil/fixtures/guarded-discovery-repair-2026-10-18.md).
+PR #79 merged at `08e5132`; one newly approved guarded gateway build/flash and
+five-second RX-only run PASS: 60 frames (50 status/10 heartbeat), clean Stop,
+521 acknowledged/finalized/independently reopened records, no reported fault
+or omissions. Gateway 0001 now has this image; ECU 6/analyser/servo unchanged,
+ports released. This is healthy-path acceptance only: no source fault occurred,
+and flash reset the old state. Next gate is a separately planned/approved
+bounded on-device source-fault diagnostic exercise, not an unchanged retry or
+claim of historical root-cause resolution. No further physical action authorized.
+Receipt-only branch `codex/guarded-discovery-hil-receipt` starts at `08e5132`.
+
 **Active software repair:** [faulted-discovery diagnostic repair](failed-discovery-regression.md),
 branch `codex/failed-discovery-regression` from synchronized `e6c3581`.
 User authorized repair, small original fixture promotion and missed-coverage
@@ -21,6 +32,8 @@ the actual merge/main state and guarded build manifest before repeating work.
 Next source-bound gateway build/manifest inspection, then fresh named HIL
 preflight/authorization. No hardware open/reset/flash/control occurred;
 the original live fault/state/cause remain unknown. Large waveform stays local.
+The completed healthy build/flash/receive gate above supersedes that next-build
+pointer; inspect the actual receipt/Git state before repeating any work.
 
 **Latest diagnosis — requests reach probed RX0, no reply:** after complete
 rewiring, passive CAN observations returned. One separately approved
