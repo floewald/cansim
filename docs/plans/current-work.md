@@ -14,7 +14,10 @@ finish. No command API/buttons, optional full trace or chart binding yet.
 Five offline Rust contracts and the shared producer-DTO/frontend contract pass;
 review receipt-retention finding repaired with a failing mutation regression.
 Final core gate, desktop 47/47/all-target Clippy, reference frontend build/full
-aggregate, docs/format/diff PASS; integration pending. No serial/analyser, reset, flash, CAN command
+aggregate, docs/format/diff PASS at implementation `42946f3` in
+[PR #71](https://github.com/floewald/cansim/pull/71); later receipts docs-only.
+Inspect actual PR/Git integration and synchronize main before the next slice.
+No serial/analyser, reset, flash, CAN command
 or servo action occurred. Next complete gates/integration, then guarded command/
 optional trace/chart composition and a freshly authorized native HIL attempt.
 Do not recreate the CLI/worker or repeat prior hardware proof.

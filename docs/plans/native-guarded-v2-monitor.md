@@ -44,7 +44,11 @@ tests, final Rust gate + desktop suite + reference frontend gate + docs/diff.
 - [x] Contracts and native setup/lifecycle.
 - [x] Actual Operate component and DTO composition.
 - [x] Review and final evidence.
-- [ ] PR integration/main sync (inspect actual Git/PR state on resumption).
+
+Integration receipt: [PR #71](https://github.com/floewald/cansim/pull/71), tested
+implementation `42946f3`; subsequent receipt changes docs-only. Inspect the
+actual PR/Git state; when merged, synchronize main and continue the next binding,
+not another monitor/owner implementation. Integration grants no physical action.
 
 Five native offline contracts pass: invalid profile/shared-owner refusal before
 opener, real guarded serial + actual C replies + audited owner + file reopen,
