@@ -72,7 +72,9 @@ actual profile guard accepted injected config without its expected build macro.
 After repair, the focused checks are GREEN. `h1ctl host-test` PASS: 23 CTest
 entries plus stubbed helper/manifest and firmware static/default checks. Existing
 Rust adapter/owner Failed-report composition/replay 2/2 PASS. Documentation
-validation checks 227 files; diff check PASS. Full workspace gate in progress.
+validation checks 227 files; diff check PASS. Final `cargo xtask check` PASS:
+630 Rust tests, format/lint and 227 Markdown files, log
+`/tmp/cansim-source-fault-final-gate.log`. No Rust/frontend behavior changed.
 
 One targeted read-only plan/diff review PASS, no actionable findings; reviewer
 independently verified five platform/profile/fixture entries and manifest guards.
@@ -80,7 +82,19 @@ Tests use real startup and both exported enqueue callbacks under the test macro.
 The component-wide expected-profile macro controls both production units;
 app_main's existing profile guard checks matching actual Kconfig/role/settings.
 
-Next source-bound build both separate profiles from a clean checkpoint, inspect
-generated settings/manifests, then integrate completed software. No physical
+Both source-bound checkpoint builds below pass. Next integrate completed
+software and regenerate/inspect manifests against the merged revision. No physical
 open/reset/flash or test-image deployment has occurred. Keep current normal
 gateway image in place until one named fault/restoration procedure is approved.
+
+Clean checkpoint `4fa1a77` builds both `session-v2-source-fault` and normal
+`session-v2-guarded` with pinned SDK; manifest verification PASS for both against
+that exact source/config/SDK and all image hashes. Generated source-fault config
+enables injection, ordinary guarded config disables it. The expected macro is
+present in the 20 test-image component compilation commands, absent normally.
+The test main library has no `twai_transmit` reference, while the normal main
+library retains it. Console/boot/default logs remain disabled. This is compile/
+configuration evidence, not a new physical run. Logs:
+`/tmp/cansim-source-fault-esp-build.log`,
+`/tmp/cansim-source-fault-normal-build.log`,
+`/tmp/cansim-source-fault-manifests-check.log`.
