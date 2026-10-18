@@ -18,7 +18,7 @@ static bool h1_is_exact_motor_target(const h1_can_frame_t *frame) {
 }
 #endif
 
-static esp_err_t start_control(int tx_gpio, int rx_gpio, bool v2) {
+static esp_err_t start_control(int tx_gpio, int rx_gpio, bool v2, h1_gateway_diagnostics_t *diagnostics) {
     twai_general_config_t general =
         TWAI_GENERAL_CONFIG_DEFAULT(tx_gpio, rx_gpio, TWAI_MODE_NORMAL);
     const twai_timing_config_t timing = TWAI_TIMING_CONFIG_500KBITS();
@@ -37,11 +37,13 @@ static esp_err_t start_control(int tx_gpio, int rx_gpio, bool v2) {
                              TWAI_ALERT_RX_QUEUE_FULL | TWAI_ALERT_RX_FIFO_OVERRUN |
                              TWAI_ALERT_PERIPH_RESET;
 
-    esp_err_t result = twai_driver_install(&general, &timing, &filter);
+    h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_CAN_INSTALL);
+    esp_err_t result = h1_gateway_diag_end(diagnostics, twai_driver_install(&general, &timing, &filter));
     if (result != ESP_OK) {
         return result;
     }
-    result = twai_start();
+    h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_CAN_START);
+    result = h1_gateway_diag_end(diagnostics, twai_start());
     if (result != ESP_OK) {
         (void)twai_driver_uninstall();
     }
@@ -49,11 +51,16 @@ static esp_err_t start_control(int tx_gpio, int rx_gpio, bool v2) {
 }
 
 esp_err_t h1_gateway_twai_start_h2_control(int tx_gpio, int rx_gpio) {
-    return start_control(tx_gpio, rx_gpio, false);
+    return start_control(tx_gpio, rx_gpio, false, NULL);
 }
 
 esp_err_t h1_gateway_twai_start_v2_control(int tx_gpio, int rx_gpio) {
-    return start_control(tx_gpio, rx_gpio, true);
+    return h1_gateway_twai_start_v2_control_diagnosed(tx_gpio, rx_gpio, NULL);
+}
+
+esp_err_t h1_gateway_twai_start_v2_control_diagnosed(int tx_gpio, int rx_gpio,
+                                                 h1_gateway_diagnostics_t *diagnostics) {
+    return start_control(tx_gpio, rx_gpio, true, diagnostics);
 }
 
 #if !defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)

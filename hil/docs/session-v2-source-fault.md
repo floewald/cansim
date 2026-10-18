@@ -5,6 +5,12 @@ Status: software preparation, not HIL acceptance. The normal guarded image has
 This separate image covers Failed discovery without changing wires or
 generating an electrical CAN fault. [Plan](../../docs/plans/guarded-source-fault-profile.md).
 
+The [startup-stage diagnostic checkpoint](../../docs/plans/gateway-startup-stage-diagnostics.md)
+adds a source-fault-only local RAM record for initialization errors and UART
+progress. It emits no debug text or GPIO signal. Analyser exposure, a verified
+free pin and new on-device acceptance remain pending; the old installed image
+has no such record. RAM fields are not live readiness or fault recovery.
+
 ## Mechanism and build
 
 `session-v2-source-fault` is gateway-only. After successful UART/TWAI startup,

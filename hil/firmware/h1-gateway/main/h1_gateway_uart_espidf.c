@@ -18,6 +18,10 @@ enum {
 static h1_gateway_fault_bench_t fault_bench;
 
 esp_err_t h1_gateway_uart_start_protocol(void) {
+    return h1_gateway_uart_start_protocol_diagnosed(NULL);
+}
+
+esp_err_t h1_gateway_uart_start_protocol_diagnosed(h1_gateway_diagnostics_t *diagnostics) {
     h1_gateway_fault_bench_init(&fault_bench, H1_FAULT_BENCH_ENABLED);
     const uart_config_t config = {
         .baud_rate = H1_GATEWAY_UART_BAUD_RATE,
@@ -27,33 +31,45 @@ esp_err_t h1_gateway_uart_start_protocol(void) {
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
         .source_clk = UART_SCLK_DEFAULT,
     };
-    esp_err_t result = uart_driver_install(
+    h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_UART_INSTALL);
+    esp_err_t result = h1_gateway_diag_end(diagnostics, uart_driver_install(
         UART_NUM_0, H1_GATEWAY_UART_RX_BUFFER_BYTES, 0, 0, NULL, 0
-    );
+    ));
     if (result != ESP_OK) {
         return result;
     }
-    result = uart_param_config(UART_NUM_0, &config);
+    h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_UART_CONFIG);
+    result = h1_gateway_diag_end(diagnostics, uart_param_config(UART_NUM_0, &config));
     if (result != ESP_OK) {
         (void)uart_driver_delete(UART_NUM_0);
         return result;
     }
-    result = uart_set_pin(
+    h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_UART_PINS);
+    result = h1_gateway_diag_end(diagnostics, uart_set_pin(
         UART_NUM_0,
         H1_GATEWAY_UART0_TX_GPIO,
         H1_GATEWAY_UART0_RX_GPIO,
         UART_PIN_NO_CHANGE,
         UART_PIN_NO_CHANGE
-    );
+    ));
     if (result != ESP_OK) {
         (void)uart_driver_delete(UART_NUM_0);
         return result;
     }
-    return uart_flush_input(UART_NUM_0);
+    h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_UART_FLUSH);
+    return h1_gateway_diag_end(diagnostics, uart_flush_input(UART_NUM_0));
 }
 
 bool h1_gateway_uart_try_read_byte(uint8_t *out_byte, TickType_t wait) {
-    return out_byte != NULL && uart_read_bytes(UART_NUM_0, out_byte, 1U, wait) == 1;
+    return h1_gateway_uart_try_read_byte_diagnosed(out_byte, wait, NULL);
+}
+bool h1_gateway_uart_try_read_byte_diagnosed(uint8_t *out_byte, TickType_t wait,
+                                           h1_gateway_diagnostics_t *diagnostics) {
+    if (out_byte == NULL) return false;
+    if (diagnostics != NULL) h1_gateway_diag_count(&diagnostics->read_calls);
+    const int result = uart_read_bytes(UART_NUM_0, out_byte, 1U, wait);
+    if (diagnostics != NULL) diagnostics->last_read_result = result;
+    return result == 1;
 }
 size_t h1_gateway_uart_write_bytes(const uint8_t *bytes, size_t length) {
     if (bytes == NULL || length == 0U) {

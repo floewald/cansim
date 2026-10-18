@@ -7,6 +7,7 @@
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
 #include "h1/can_frame.h"
+#include "h1_gateway_diagnostics.h"
 
 /* The default observation adapter has no transmit function. */
 typedef struct {
@@ -25,6 +26,8 @@ bool h1_gateway_twai_try_receive(h1_gateway_twai_observation_t *out_observation)
  */
 esp_err_t h1_gateway_twai_start_h2_control(int tx_gpio, int rx_gpio);
 esp_err_t h1_gateway_twai_start_v2_control(int tx_gpio, int rx_gpio);
+esp_err_t h1_gateway_twai_start_v2_control_diagnosed(int tx_gpio, int rx_gpio,
+    h1_gateway_diagnostics_t *diagnostics);
 bool h1_gateway_twai_h2_enqueue_motor_target(
     void *context,
     const h1_can_frame_t *frame

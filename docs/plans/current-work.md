@@ -5,6 +5,13 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Active software preparation:** [gateway startup-stage diagnostics](gateway-startup-stage-diagnostics.md),
+branch codex/gateway-startup-stage-diagnostics from synchronized da661ae (PR #82
+integrated receipt/probe correction). Preserve exact startup stage/SDK errors
+and bounded UART progress through the real adapters, no UART0 debug text or
+recovery. Source-fault-only RAM observation; analyser exposure awaits a verified
+free-pin decision. No hardware action, flash, new probe or repair authorized.
+
 **Probe identity clarified:** operator confirmed yellow CH3/D2 probes gateway
 D21/CTX, not ECU D21. Saved preset/docs/test corrected; earlier run-note node
 labels are explicitly superseded, originals preserved. Constant-high D2 cannot
