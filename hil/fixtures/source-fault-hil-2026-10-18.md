@@ -124,3 +124,42 @@ without instrumentation proves nothing; verify a free output pin first.
 EN can show reset assertion, not parser/application progress.
 No repair/instrumentation flash, restoration or extra run follows from this
 completed observation. Test image remains installed.
+
+## Ground correction — single paired check, same silence
+
+Operator identified the loose connection as **gateway ESP GND to its own CAN
+transceiver GND**, not the inter-transceiver ground or analyser-only lead.
+After power-off/reseat advice, operator freshly confirmed ground fully seated,
+both ESPs powered again and no servo connected. Power restoration is reported,
+not independent boot evidence. This topology correction justifies the named
+comparison, not an unchanged retry.
+
+At clean receipt-only eaab73e, same firmware/host source74a60ab and executable
+hash above, one20s/8MHz/160M-sample four-channel acquisition completed exit0,
+exactly160M samples, no reported transfer error. One host RX-only --seconds1
+attempt while sampling exited1 on the same discovery deadline. No flash,
+deliberate reset, Arm/control, second attempt or wiring action by the agent.
+Ports were unowned before/after; no other analyser owner, no process killed.
+
+D1/RX0 decoded48bytes exactly equal all host writes. D0/TX0 sampled high for
+all160M samples and decoded0bytes. D2 constant high, D3 active; no CAN-health
+claim. Original diagnostics35events/48bytes untruncated; no Ready/CAN/Stop.
+Independent reopen exit0 retained Finalized3records and the same failed summary.
+
+The reported ground correction/re-power **did not resolve the observed UART
+silence**. It does not prove a software root cause or rule out other electrical
+or probe faults. Do not repeat hardware attempts without a new discriminating
+experiment. Next investigate initialization/loop admission and UART driver/
+Failed diagnostic seams; instrumentation would be separately scoped.
+Fault image still installed, no restoration. Analyser and serial ports released.
+
+Originals ignored in hil/artifacts/source-fault-ground-fixed-mFlbDQ/:
+
+| Original | SHA-256 |
+| --- | --- |
+| waveform.sr | 177c11c96f5264a9dd2e960f08e25fd0815491213883497791309a599ad85388 |
+| host.diag | 41a5c7b2f33a4f379ede4898babe5dead508ce6120f26d07013c54b8a301952c |
+| host.log | da354947cfa4aaf8bc599f0f7abcfa1ce713b941d3b2a61bfea8a9af7b95f32e |
+| receive.csrs | 188d8789bbc36e6bb85a2d0d339f1be1be9948b56de1636b549b2f3d637fa813 |
+| gateway-rx.bin | 5c217cf900b4f9c90ec4530f86254d7c837503699af164b22116b7bd3477fcd9 |
+| gateway-tx.bin | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |

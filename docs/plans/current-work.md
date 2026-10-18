@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Latest ground-correction comparison — silence persists:** operator identified
+the loose lead as gateway ESP GND to its own transceiver, then freshly confirmed
+it seated, both boards powered again and no servo. One authorized20s/8MHz
+paired analyser/RX-only check at receipt-only eaab73e: all48 host writes exactly
+match D1/RX0; D0/TX0 high throughout, no reply/Ready/CAN. Diagnostics35events/
+48bytes untruncated; Finalized3record stream independently reopened with same
+deadline failure. No flash/deliberate reset/control, ECU unchanged, ports and
+analyser released. Originals ignored in
+hil/artifacts/source-fault-ground-fixed-mFlbDQ/; details in the run receipt below.
+Test image remains installed; no restoration. Ground correction/re-power did
+not resolve the symptom, but software root cause remains unproved. Next
+software-side startup/UART/Failed-service analysis, not more blind HIL retries.
+
 **Current HIL gate stopped — unexpected silence:** [Source-fault run receipt](../../hil/fixtures/source-fault-hil-2026-10-18.md),
 receipt-only branch `codex/source-fault-hil-receipt` from merged/synchronized
 `74a60ab` (PR #81). User approved the complete named fault/restore procedure.
