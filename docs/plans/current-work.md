@@ -27,7 +27,14 @@ at d873e41 completed240M samples/30s with no USB errors, but D0/D1/D4 have zero
 transitions; no reset/marker event is visible. User reports done, exact button
 timing relative to acquisition unresolved. No host request/reset/flash by agent;
 firmware unchanged, owners released. Next clarify timing; no repeat/reset or
-firmware/probe fault conclusion. See the same run receipt for originals/hash.
+firmware/probe fault conclusion. Subsequent approved ready/press/done reset
+capture at e6d6587 PASS: full240M/30s, ROM boot text and complete D4 markers
+1..9,11 at about6.38s. Startup initialized UART/TWAI and reached first service
+step; no request made, later reply markers not expected. No flash/host open,
+owners released, bfab421 marker image unchanged. Startup/probe path now observed
+for this run, historical silence still unresolved. Next propose one paired
+RX-only Discover without reset/flash; fresh scope approval needed. No more
+button presses. See the same run receipt for originals/hash and parser caveat.
 Learning guide updated with guarded binding and measurement-evidence lesson.
 Documentation checkpoints change HEAD; rebuild/verify before a future flash.
 See [the investigation continuation](gateway-gpio25-stage-marker.md#investigation-continuation).

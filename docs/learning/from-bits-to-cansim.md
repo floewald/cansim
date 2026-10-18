@@ -385,6 +385,14 @@ can work, not that the earlier USB interruption or gateway silence is fixed.
 The experiments also differ in requested duration and device history; a single
 comparison does not establish that flashing caused the interruption.
 
+A later coordinated ready/press/done capture covered the gateway reset and
+recorded complete marker codes1..9,11 plus the ESP ROM boot banner. Code9 means
+initialization completed; code11 means the first service step was reached.
+Code10 is a startup-error marker, so its absence is expected on this startup
+path, not a missing sequence number. No host request was sent in that test;
+absence of request/reply markers therefore does not imply a receive failure.
+Always ask whether an event was actually stimulated before diagnosing its absence.
+
 For a technical discussion, practise separating:
 
 - **Observation:** the sample count is short; the log records empty transfers.

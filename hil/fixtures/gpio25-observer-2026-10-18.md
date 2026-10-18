@@ -131,3 +131,47 @@ Serial/analyser released; firmware unchanged, no restoration. Next clarify
 operator timing before proposing another capture or assigning a cause. A
 complete capture with no event does not prove the event never occurred outside
 its window. Keep investigation branch unmerged.
+
+## Follow-up — coordinated ready/press/done reset
+
+User explicitly proposed a tighter ready/press/done sequence, confirmed ready,
+and reported done after the live capture cue. Same isolated bench/probes/no
+servo; source e6d6587 (documentation only), installed bfab421 marker image
+unchanged. No serial owner/other acquisition process found. Agent started one
+8MHz/240M-sample/no-trigger D0..D4 acquisition, confirmed incoming samples, then
+cued one gateway EN/reset. No serial open, flash, host request or ECU operation.
+
+Started 2026-10-18 12:57:06 UTC (14:57:06 Europe/Berlin). PASS for complete
+acquisition and observed startup: actual240,000,000 samples/30s, CLI exit0,
+wall30.087s, no empty USB timeout, short-count or device-loss warning. Offline
+D0 UART115200/8N1 contains ESP ROM banner, rst0x1/POWERON_RESET and flash boot
+entry. This independently supports a reset/boot within the capture; it is not
+application debug text or a v2 DiscoveryReport.
+
+Complete D4 frames decode as 1,2,3,4,5,6,7,8,9,11. Marker1 starts at sample
+time6.376549125s; marker9 at6.396075s; marker11 at6.3987655s. UART initialization
+and CAN install/start returned successfully, initialization completed, and the
+first guarded service step was reached. No startup-error marker10. The test
+profile still intentionally enters Failed; local initialization is not healthy
+CAN capture, controller/bus health or control permission. D1 has zero transitions:
+no host requests were made, so request/reply markers12..16 are not expected.
+
+The exploratory offline parser initially flagged the last frame11 incomplete
+because it required a later transition after the trailer. Inspection showed
+the complete250.75us high trailer followed by over23s of sampled low. The derived
+parser was corrected to accept a sufficiently observed final low run; original
+waveform untouched and first-pass marker-analysis-initial.json retained. This
+is an analysis-tool boundary correction, not a firmware defect/repair. Observed
+short highs are mostly50.625us; some preemption/jitter is visible. Do not treat
+nominal delay calls as exact real-time bounds.
+
+Originals ignored in hil/artifacts/gateway-coordinated-reset-cZd1wu/: waveform.sr,
+capture.log/stdout, start-utc.txt and status.txt. Derived marker-analysis.json,
+initial analysis, inspect-markers.py, uart-d0.bin/log remain separate.
+Waveform SHA-256:
+30a08a5e26cbc5737e05f35eb3b30643b9dcef70146651862074c570db7b5821.
+No additional physical action; serial/analyser released; marker image remains.
+Startup/probe observation now has positive evidence for this run. Neither the
+earlier no-event window nor historical74a60ab silence receives a retroactive
+cause. Next proposed check: one separately approved paired capture plus RX-only
+Discover on this boot, with no reset/flash; no more button presses needed.
