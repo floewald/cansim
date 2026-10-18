@@ -96,3 +96,40 @@ Software preparation is complete. Next is the operator/probe and named HIL
 procedure gate in [the observer guide](../../hil/docs/gateway-gpio25-stage-marker.md),
 not another unchanged discovery attempt. Stage observation, on-device fault
 diagnostic acceptance and historical root-cause resolution remain unproved.
+
+## Investigation continuation
+
+On 2026-10-18 the user asked to keep this fault investigation on one branch
+until fixed, rather than merge each diagnostic step. Active branch
+codex/gateway-fault-investigation starts from synchronized PR #84 merge
+5d408b6a63dc43bc1e3021f934f01b61ddb7b674. Keep related checkpoints here; no
+additional merge until the agreed fault-resolution result is complete or the
+user explicitly revises the scope. Preserve previous PRs/history.
+
+Operator reports CH5/internal D4 now connected to gateway D25. Read-only checks
+found both assigned serial ports present, no serial owner or PulseView/sigrok
+capture process, and the local analyser tools available. This is a snapshot,
+not permission or a guarantee of ownership at the future run. Marker firmware
+and the existing RX host example build at 5d408b6; no device was opened/reset.
+These source identities must be refreshed after documentation checkpoints.
+
+Next bounded step: one explicitly approved marker-image gateway flash with
+8MHz/240M-sample (30s) D0..D4 capture started before boot, then one RX-only
+discovery/diagnostic recording. Confirm current roles/isolated wiring/shared
+ground/termination/no actuators and ownership before the procedure. Stop on
+unexpected behavior; no retries, ECU flash, Arm, motor commands or implicit
+restoration. Complete-procedure confirmation/approval is pending.
+
+Fault-resolution acceptance for the eventual PR:
+
+- Preserve and interpret complete startup/UART marker frames and paired raw
+  UART/host evidence, explicitly retaining unknowns and observer timing effects.
+- Reproduce a demonstrated defect in a deterministic regression with a near
+  miss before repairing it; no speculative recovery or weakening of guards.
+- Verify the repair with focused/final software evidence, one required review
+  and the agreed real-bench repeat; record installed image/restoration state.
+
+With 9% account budget reported, limit the immediate attempt to that single
+diagnostic procedure and its evidence/handoff. Do not start an unbounded repair
+or merge because the budget is low. If approval is unavailable, retain this
+checkpoint and leave hardware untouched.

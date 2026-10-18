@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Active fault investigation — keep branch open:**
+codex/gateway-fault-investigation from synchronized
+5d408b6a63dc43bc1e3021f934f01b61ddb7b674 (PR #84 merged).
+User now wants diagnostics/regression/repair/HIL verification grouped into one
+useful fault-resolution PR, not separate intermediate merges. No further merge
+until fixed and verified or scope explicitly reconsidered. Operator reports
+CH5/internal D4 connected to gateway D25. One complete named flash/30s capture/
+RX-only diagnostic procedure has been proposed; current bench confirmation and
+approval are pending. No new hardware action has occurred. Source-bound marker
+build at 5d408b6 succeeded; documentation checkpoints change HEAD, so rebuild
+and verify at the selected deployment revision before any approved flash.
+See [the investigation continuation](gateway-gpio25-stage-marker.md#investigation-continuation).
+
 **Software preparation complete:** [GPIO25 stage-marker test image](gateway-gpio25-stage-marker.md),
 branch codex/gateway-gpio25-stage-marker from synchronized 7563496 (PR #83).
 Checkpoint c84172b: separate marker profile and bounded framed stage codes;
