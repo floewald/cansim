@@ -5,6 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Latest operator warm reconnect PASS, no analyser:** attemptf2e4a32e shares
+boot15650324234046650175 with the prior pass, ReportStopped/epoch1 -> Ready2,
+140 decoded evidence packets -> matching Stopped/next_sequence439. Original
+diagnostics1093events/12,632bytes, untruncated. No waveform/EN observation for
+this additional click. [Host-only receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#operator-warm-reconnect--host-evidence-only).
+Traffic remains Incomplete938record prefix/119frames; pending marker still
+present, Finish click uncertain. Audit pending marker removed. No retry to
+repair storage status. Owners released, diagnostic image remains, fault open.
+Post-Stop failure is not deterministic; avoid more unchanged Connect attempts.
+Next useful preparation: host open/close timing/process provenance, or separately
+agreed capture of recurrence with EN monitored. Keep branch unmerged.
+
 **Latest six-channel native attempt PASS, cause open:** CH6/D5 added to gateway
 EN (GPIO0 unprobed); full30s/8MHz waveform in hil/artifacts/native-en-paired-JJF60y.
 Attempt7b06a669: Discover/Ready,299CANframes, clean Stop/fault=None/omissions0.

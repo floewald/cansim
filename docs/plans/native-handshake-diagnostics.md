@@ -137,6 +137,17 @@ automatic retry or a root-cause closure. Source/analyser owners released.
 
 ## Requested follow-up — not implemented
 
+**Operator warm reconnect passed without a waveform:** same boot as prior
+native pass, epoch1Stopped -> Ready2,140 decoded evidence packets and matching
+Stopped/next_sequence439. [Host-only receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#operator-warm-reconnect--host-evidence-only).
+This contradicts deterministic post-Stop failure but does not explain the
+intermittent silence. Traffic prefix is incomplete; do not claim finalized
+reopen or EN observation. Stop unchanged retries. Useful next software
+observability: bounded timestamps before/after serial open and close, exact
+process/build identity, and explicit post-open diagnostic clock origin. This
+must preserve normal control lines/guards and have no hidden hardware action;
+it is preparation, not a proved reset-policy fix or currently implemented log.
+
 **EN-observed native pass:** operator added CH6/D5 to gateway EN and clicked one
 Connect during a full30s capture.299frames/clean Stop and finalized trace
 reopen PASS; EN briefly low40.5us before request but GPIO execution continues

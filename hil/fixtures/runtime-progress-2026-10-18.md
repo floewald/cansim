@@ -307,3 +307,50 @@ analyser released, diagnostic image remains installed, ECU unchanged.
 Next proposed discriminator: one same-boot warm Connect after this confirmed
 Stop/Close, with six lanes and bounded original diagnostics; no reset/flash or
 repeat-until-pass. It still needs coordinated operator readiness/preflight.
+
+## Operator warm reconnect — host evidence only
+
+Operator reported another successful Connect, Stop and audit Finish before
+the next analyser window had been started. **There is no waveform/EN observation
+for this attempt.** Do not associate it with the preceding30s capture or claim
+six-channel acceptance. Agent opened neither serial endpoint and did not request
+another retry. Both endpoints unowned at subsequent inspection.
+
+App attempt `guarded-v2-f2e4a32e09ce3c04308b3edbbd2776cb` around23:25 Europe/Berlin;
+local copies/derived output in `hil/artifacts/native-warm-observation-l8PNdF/`.
+Original diagnostics1093events/12,632bytes, truncation=None, last read completes
+11,752,767us. Offline analysis concatenated original read chunks and used the
+repository's actual v2 envelope/session/evidence codecs, not guessed payload
+offsets (`inspect-diagnostics.rs`, `diagnostic-decode.txt` local only):
+
+- Report boot15650324234046650175, epoch1, stateStopped: same reported boot as
+  the previous successful native attempt.
+- Ready epoch2/predecessor1, next_sequence299, device_time391,746,186us;
+  fresh nonce retained in original evidence.
+- 140 decoded evidence packets; matched Stopped identity/epoch2/nonce,
+  next_sequence439, device_time403,390,536us, disposition=None.
+- No undecoded trailing bytes; decoder exits0. This is byte/grammar evidence,
+  not a substitute for an application source summary or physical CAN probe.
+  No Arm/target packet among the three host writes (Discover, Start, Stop).
+
+Original `capture.csrs` remains44,062bytes with a pending marker; real archive
+reader reports Incomplete/938verifiedrecords, no final receipt,119 CAN frames
+(99 status/20 heartbeat) ending sequence417. It does **not** retain all140
+evidence packets or the Stop. Recorder admission appears to have ended earlier
+than the source; the exact clicked action is not confirmed. The operator was
+asked to Finish traffic recording but replied uncertain whether only audit
+was finished. Do not label the trace finalized or overwrite its prefix.
+`commands.audit` is96bytes with no pending marker; audit was not independently
+reopened here. Existing UI disables trace Finish after deliberate recording
+admission-close, so do not retry hardware to resolve a storage/UI question.
+
+Original serial.diag SHA-256:
+`a615a23b1078decd76f53cb04ddc5a27dd476ba1516290ac8cc58960384a5039`.
+
+Result: same-boot post-Stop native reconnect and matching Stop reply observed;
+the claim that every post-Stop reconnect fails is contradicted. Intermittent
+cause remains open. No EN/reset conclusion, finalized recording acceptance,
+normal firmware/load acceptance or fault-resolution claim. Firmware/wiring
+unchanged by agent. Do not repeat unchanged Connect attempts; next useful
+preparation is bounded host open/close timing and process provenance, or a
+failure captured with EN already monitored under an agreed condition experiment.
