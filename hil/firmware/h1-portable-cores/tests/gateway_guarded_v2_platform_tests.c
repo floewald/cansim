@@ -20,6 +20,9 @@ static twai_message_t sent;
 int64_t esp_timer_get_time(void) { return ++now; }
 uint32_t esp_random(void) { return 7U; }
 esp_err_t h1_gateway_uart_start_protocol(void) { return ESP_OK; }
+esp_err_t h1_gateway_uart_start_protocol_diagnosed(h1_gateway_diagnostics_t *d) {
+    (void)d; return h1_gateway_uart_start_protocol();
+}
 bool h1_gateway_uart_try_read_byte(uint8_t *out, TickType_t wait) {
     (void)wait;
     if (ingress_at == ingress_len) {
@@ -29,6 +32,9 @@ bool h1_gateway_uart_try_read_byte(uint8_t *out, TickType_t wait) {
     }
     *out = ingress[ingress_at++];
     return true;
+}
+bool h1_gateway_uart_try_read_byte_diagnosed(uint8_t *out, TickType_t wait, h1_gateway_diagnostics_t *d) {
+    (void)d; return h1_gateway_uart_try_read_byte(out, wait);
 }
 size_t h1_gateway_uart_write_bytes(const uint8_t *bytes, size_t n) {
     CHECK(output_count < 64U);

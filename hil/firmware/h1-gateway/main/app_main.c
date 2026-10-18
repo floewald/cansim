@@ -12,6 +12,11 @@
 #if CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE
 #include "h1_gateway_guarded_v2_espidf.h"
 #include "freertos/task.h"
+#if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
+/* Local diagnostic symbol only; GPIO/out-of-band exposure is a later opt-in
+ * decision. Never print this record into the binary UART protocol. */
+h1_gateway_diagnostics_t h1_gateway_source_fault_diagnostics;
+#endif
 #endif
 
 #if CONFIG_CANSIM_H1_PHYSICAL_PROFILE && H1_BOARD_ROLE != H1_BOARD_ROLE_GATEWAY
@@ -183,9 +188,13 @@ void app_main(void) {
         h1_gateway_run_session_v2_rx();
 #elif CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE
         static h1_v2_guarded_runtime_t guarded;
-        if (h1_gateway_guarded_v2_start(&guarded, H1_TWAI_TX_GPIO, H1_TWAI_RX_GPIO)) {
+        h1_gateway_diagnostics_t *diagnostics = NULL;
+#if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
+        diagnostics = &h1_gateway_source_fault_diagnostics;
+#endif
+        if (h1_gateway_guarded_v2_start_diagnosed(&guarded, H1_TWAI_TX_GPIO, H1_TWAI_RX_GPIO, diagnostics)) {
             for (;;) {
-                h1_gateway_guarded_v2_step(&guarded);
+                h1_gateway_guarded_v2_step_diagnosed(&guarded, diagnostics);
                 /* Failed sources remain latched; avoid spinning or recovery. */
                 vTaskDelay(pdMS_TO_TICKS(1));
             }

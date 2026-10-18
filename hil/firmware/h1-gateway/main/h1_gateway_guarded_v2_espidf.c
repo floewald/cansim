@@ -6,14 +6,22 @@
 #include "esp_timer.h"
 
 static size_t write_bytes(void *context, const uint8_t *bytes, size_t n) {
-    (void)context;
-    return h1_gateway_uart_write_bytes(bytes, n);
+    h1_gateway_diagnostics_t *d = context;
+    if (d != NULL) {
+        h1_gateway_diag_count(&d->write_attempts);
+        d->last_write_requested = (uint32_t)n;
+        d->last_write_accepted = 0U;
+        d->write_pending = true;
+    }
+    const size_t accepted = h1_gateway_uart_write_bytes(bytes, n);
+    if (d != NULL) { d->last_write_accepted = (uint32_t)accepted; d->write_pending = false; }
+    return accepted;
 }
 
-static void flush(h1_v2_guarded_runtime_t *r) {
+static void flush(h1_v2_guarded_runtime_t *r, h1_gateway_diagnostics_t *diagnostics) {
     /* At most four evidence packets plus the reserved session boundary. */
     for (unsigned i = 0; i < 6U; ++i) {
-        if (h1_v2_guarded_write_next(r, write_bytes, NULL) != H1_V2_RX_WRITE_COMPLETE) break;
+        if (h1_v2_guarded_write_next(r, write_bytes, diagnostics) != H1_V2_RX_WRITE_COMPLETE) break;
     }
 }
 
@@ -52,31 +60,57 @@ static void check_alerts(h1_v2_guarded_runtime_t *r) {
 }
 
 bool h1_gateway_guarded_v2_start(h1_v2_guarded_runtime_t *r, int tx_gpio, int rx_gpio) {
+    return h1_gateway_guarded_v2_start_diagnosed(r, tx_gpio, rx_gpio, NULL);
+}
+
+bool h1_gateway_guarded_v2_start_diagnosed(h1_v2_guarded_runtime_t *r, int tx_gpio, int rx_gpio,
+                                        h1_gateway_diagnostics_t *diagnostics) {
+    if (diagnostics != NULL) *diagnostics = (h1_gateway_diagnostics_t){0};
+    h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_RUNTIME);
     const uint64_t boot = ((uint64_t)esp_random() << 32U) | esp_random();
-    const bool started = h1_v2_guarded_init(r, boot, 1U, 500000U) &&
-        h1_gateway_uart_start_protocol() == ESP_OK &&
-        h1_gateway_twai_start_v2_control(tx_gpio, rx_gpio) == ESP_OK;
+    /* Preserve the first failed stage; never run a later initializer or recover
+     * implicitly. Runtime rejection is local ESP_FAIL, not an invented SDK code. */
+    const bool initialized = h1_v2_guarded_init(r, boot, 1U, 500000U);
+    (void)h1_gateway_diag_end(diagnostics, initialized ? ESP_OK : ESP_FAIL);
+    const bool started = initialized &&
+        h1_gateway_uart_start_protocol_diagnosed(diagnostics) == ESP_OK &&
+        h1_gateway_twai_start_v2_control_diagnosed(tx_gpio, rx_gpio, diagnostics) == ESP_OK;
 #if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
     /* Only the explicitly guarded test build defines this component-wide
      * macro. Inject state before any UART admission, not an electrical fault
      * or a timer/host command that can race capture/authority creation. */
     if (started) fail_source(r);
 #endif
+    if (started && diagnostics != NULL) {
+        diagnostics->startup_stage = H1_GATEWAY_START_COMPLETE;
+        diagnostics->startup_complete = true;
+    }
     return started;
 }
 
 void h1_gateway_guarded_v2_step(h1_v2_guarded_runtime_t *r) {
+    h1_gateway_guarded_v2_step_diagnosed(r, NULL);
+}
+
+void h1_gateway_guarded_v2_step_diagnosed(h1_v2_guarded_runtime_t *r,
+                                       h1_gateway_diagnostics_t *diagnostics) {
     if (r == NULL || r->busy || r->rx.writing) return;
+    if (diagnostics != NULL) h1_gateway_diag_count(&diagnostics->step_calls);
     /* Handle old terminal evidence before UART can stage new controller work.
      * Never carry a pre-enqueue alert snapshot across dispatch. */
     if (r->rx.state != H1_V2_FAILED) check_alerts(r);
     if (r->rx.state == H1_V2_FAILED && !r->diagnostic_enabled) return;
     for (unsigned i = 0; i < 256U; ++i) {
         uint8_t byte;
-        if (!h1_gateway_uart_try_read_byte(&byte, i == 0U ? pdMS_TO_TICKS(10) : 0)) break;
-        (void)h1_v2_guarded_receive_byte(r, byte, (uint64_t)esp_timer_get_time());
+        if (!h1_gateway_uart_try_read_byte_diagnosed(&byte, i == 0U ? pdMS_TO_TICKS(10) : 0, diagnostics)) break;
+        const h1_v2_rx_receive_result_t result = h1_v2_guarded_receive_byte(r, byte, (uint64_t)esp_timer_get_time());
+        if (diagnostics != NULL) {
+            h1_gateway_diag_count(&diagnostics->rx_bytes);
+            diagnostics->last_receive_result = result;
+            if (result == H1_V2_RX_PREPARED) h1_gateway_diag_count(&diagnostics->prepared_requests);
+        }
     }
-    flush(r);
+    flush(r, diagnostics);
     /* Failed is not recovery: service only the bounded read-only diagnostic
      * lane above, never CAN admission, old evidence drain or controller work. */
     if (r->rx.state == H1_V2_FAILED) return;
@@ -85,14 +119,14 @@ void h1_gateway_guarded_v2_step(h1_v2_guarded_runtime_t *r) {
         if (!h1_gateway_twai_try_receive(&observation)) break;
         (void)h1_v2_guarded_observe(r, &observation.frame, observation.software_receive_time_us);
         /* Do not admit 32 observations into the four-slot outbox first. */
-        flush(r);
+        flush(r, diagnostics);
     }
     if (r->rx.state == H1_V2_FAILED) return;
     /* UART work may take time. Drain newly latched alerts too before enqueue,
      * and sample time only after that boundary for final expiry validation. */
     check_alerts(r);
-    flush(r);
+    flush(r, diagnostics);
     (void)h1_v2_guarded_dispatch(r, (uint64_t)esp_timer_get_time(),
         h1_gateway_twai_v2_enqueue_motor_target, NULL);
-    flush(r);
+    flush(r, diagnostics);
 }

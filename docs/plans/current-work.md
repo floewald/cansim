@@ -5,6 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Software preparation complete:** [gateway startup-stage diagnostics](gateway-startup-stage-diagnostics.md),
+branch codex/gateway-startup-stage-diagnostics from synchronized da661ae (PR #82
+integrated receipt/probe correction). Preserve exact startup stage/SDK errors
+and bounded UART progress through the real adapters, no UART0 debug text or
+recovery. Source-fault-only RAM observation; analyser exposure awaits a verified
+free-pin decision. No hardware action, flash, new probe or repair authorized.
+Checkpoint 6ca0431: actual-driver startup/progress composition, 24 CTest checks
+plus helper/static/manifest gates, C/Rust 2/2, one targeted review and core gate
+(630 Rust tests/229 Markdown files) PASS. Both source-bound normal/fault ESP
+builds and manifests PASS; 52-byte diagnostic symbol only in fault app.
+Delivery [PR #83](https://github.com/floewald/cansim/pull/83); inspect actual
+merge/main before repeating work. Next verified free-pin/out-of-band observer
+decision, not another unchanged HIL attempt. Current ESP image remains 74a60ab.
+
 **Probe identity clarified:** operator confirmed yellow CH3/D2 probes gateway
 D21/CTX, not ECU D21. Saved preset/docs/test corrected; earlier run-note node
 labels are explicitly superseded, originals preserved. Constant-high D2 cannot
