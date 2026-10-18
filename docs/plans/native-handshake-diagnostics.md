@@ -137,6 +137,17 @@ automatic retry or a root-cause closure. Source/analyser owners released.
 
 ## Requested follow-up — not implemented
 
+**Runtime paired recurrence:** the operator's fresh native Connect again timed
+out, now with the diagnostic image. Full30s waveform has exact48 RX request
+bytes and no TX edges; gateway progress disappears during an incomplete marker
+about82ms before the first request. Later CTX pulses stop and derived CAN slots
+are predominantly unacknowledged. Same-boot identity/reset cause not proved.
+The [runtime receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#paired-native-failure-with-runtime-progress)
+records full timing/hashes, uncertainty and compact hypotheses. No parser,
+watchdog or reset-line repair justified yet. Next proposed discriminator is
+EN/reset observation, not another unchanged Connect or blind reflash. The
+initial idle-only coordination capture is separately labelled, not native proof.
+
 The [single paired observation](../../hil/fixtures/native-handshake-paired-2026-10-18.md)
 is now complete: full 30 seconds, three exact Discover requests on D1/RX0,
 no transitions/reply on D0/TX0, same native deadline. Hardware owners released.

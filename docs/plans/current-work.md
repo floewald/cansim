@@ -5,6 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Native failure paired with runtime markers:** operator clarified no click in
+the initial idle-only window, then explicitly clicked once in a fresh30s/8MHz
+capture. Full240M samples, attempt8cf06c42:35events/48bytes, no truncation,
+three exact Discover requests on D1 and no reply edges on D0. Progress stops
+during a partial marker about82ms before first wire request; later gateway CTX
+pulses cease and CAN decoder sees many NACK slots. No valid parse/write marker,
+boot identity or reset receipt. Do not label an exact SDK hang, watchdog cause,
+or UI-only bug. [Receipt / fault hypotheses](../../hil/fixtures/runtime-progress-2026-10-18.md#paired-native-failure-with-runtime-progress).
+No reset/flash/Arm/control/retry; both ports/analyser released, runtime diagnostic
+image remains installed. Next discriminate reset/boot-control versus execution/
+electrical interruption with an EN/reset observation, after separately agreed
+power-off attachment/preflight. Current v2 opener has no explicit DTR/RTS
+policy; this is a hypothesis, not grounds for an unmeasured workaround.
+
 **Latest HIL — runtime diagnostic installed:** user approved one gateway0001
 flash/reset and5s RX-only check; ECU6 unchanged, no servo, GPIO25 still CH5/D4.
 Clean9a02947 runtime-marker app931a55c4/manifest/ELF preserved and flash verified.

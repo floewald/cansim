@@ -101,3 +101,123 @@ attempted. No current live TX grant or host/analyser owner. Preserve originals;
 next decide a bounded same-boot warm-attach/post-Stop/idle condition experiment
 or restoration, rather than reset/retry until a failure or preferred pass.
 See the [active plan](../../docs/plans/native-handshake-diagnostics.md).
+
+## Native follow-up coordination — idle window only
+
+Operator approved the same-boot native follow-up, unlocked the Mac and reported
+the development UI live. Native automation could resolve only the older
+packaged app (`tauri://localhost`), not development PID79509; no click was made
+in that older window. Both serial endpoints were unowned before/after this
+measurement. No reset, flash, probe change or application CAN command occurred.
+
+One30s/8MHz D0..D4 capture was saved locally in
+`hil/artifacts/native-runtime-paired-ku9YXe/` (file created23:01:15 Europe/Berlin).
+The operator was cued to Connect once and, if successful, Stop/Close after5s;
+no new app attempt directory was observed by23:01:49, and the operator was
+informed that the capture had ended and to hold off if not yet clicked.
+The operator subsequently clarified no click occurred: they expected the agent
+to handle it, then explicitly offered to perform Connect in a fresh window.
+**This is not a paired
+native acceptance attempt:** both UART lanes stayed high with zero edges and
+zero decoded bytes, so no request was measured in this window.
+
+Capture exit0, actual240,000,000 samples/30.000s, no USB error observed.
+Offline progress analysis using the preceding run's unchanged tolerances
+retained30,705 complete frames and81 ambiguous candidates (37 bit-gap,
+20 complement,19 bit-width,5 trailer). Repeated step/scheduler progress is
+present; maximum gap between decoded starts10.048ms. Final code7 at29.994238s
+is capture-end censored, not a hung read. D2 has720 edges, D3 has15,922;
+neither decoded payload nor electrical completeness is claimed. Boot identity
+cannot be established from idle GPIO progress, and no reply/reset banner was
+captured. No watchdog/root-cause/native receive acceptance follows.
+
+Waveform SHA-256:
+`3cd56978bd0be3ed30c32d76600c457a0d125dcbd52ea37049c075987987ab79`.
+Derived `progress-analysis.json` and empty `uart-d0.bin`/`uart-d1.bin` remain
+beside the original, ignored by Git. Diagnostic image remains installed;
+no further physical run implied. The separately authorized follow-up is below.
+
+## Paired native failure with runtime progress
+
+After that clarification the operator was cued during one fresh30s capture,
+clicked Connect once and reported the same error. No automatic/native agent
+click or second Connect, reset, flash, wiring change, Arm or motor command.
+Bench/firmware/probe mapping remain as above; normal restoration was not done.
+Both ESP endpoints were unowned before and after. This was intended to be a
+warm attachment; **same boot identity is unconfirmed**, because no report or
+Ready was received. Two native processes remained running: packaged PID77912
+and development PID11236 (started23:00:48); the operator selected the development
+window. Process association at the actual serial-open instant was not captured.
+
+Local originals: `hil/artifacts/native-runtime-paired-AIe0cb/`. The app-created
+attempt is `guarded-v2-8cf06c42d743d3ad8f402279f713e39e`; original `serial.diag`
+was copied as `native-serial.diag` without overwrite. App prefix35 events /
+48 bytes, truncation=None: three16-byte Discover writes/flushes,29 read timeouts,
+zero received bytes. Last read finished1,520,176us from observer creation.
+No capture Stop/Ready or command-audit finalization is inferred from this
+failed setup; `capture.csrs` and its pending marker are not a finalized trace.
+
+Analyser file created23:06:37 Europe/Berlin, exit0, full240,000,000 samples at
+8MHz /30.000s. Target0925:3881, bus1.6 /usb/1-1.2, firmware1.4; no upload,
+USB loss/timeout or short capture observed. Offline115200/8N1 D1 decoded48bytes
+exactly equal all accepted host writes; D0 stayed high with zero edges/bytes,
+matching empty host reads. No ROM reset banner was captured. Independent
+clocks are aligned by the three requests, not by wall-clock estimates.
+
+| Capture-relative observation | Time / evidence |
+| --- | --- |
+| Last complete progress frame | Step-entry4 at6.910112500s |
+| Next incomplete GPIO frame starts |6.910443875s; malformed/unfinished, not a valid operation code |
+| Last transition in that partial burst |6.910583250s, then low until7.809569375s |
+| First request on gateway RX |6.992558625s; later requests7.517120250s and8.042211875s |
+| Last gateway CTX pulse ends |7.730271250s; D2 high thereafter |
+| Last GPIO25 transition |7.809569375s, then high through capture end |
+
+The partial marker begins about82.115ms before the first request edge. This
+does **not** timestamp the native port-open call: original I/O observation
+starts after open, and EN/GPIO0/control lines were not measured. There are no
+complete UART parse9/10 or UART write11/12 markers anywhere in this capture.
+An interrupted observer cannot identify the exact failing SDK/code line.
+
+Exploratory progress decode:7,080 complete frames,12 rejected candidates
+(1 complement,4 bit-gap,6 bit-width,1 incomplete), using the same tolerances as
+the first run. Delay20/21 both decoded483 times before progress disappears;
+matching aggregate counts are not a lossless call audit. This long cessation
+is **not** the previous run's capture-end-censored read marker.
+
+Offline CAN500k decoder reports94 ACK slots and80,910 NACK slots;16 ACK-delimiter
+warnings are preserved. Timestamped ACK-only re-decode agrees on counts: last
+ACK begins7.730269500s, first NACK7.830273375s, last NACK29.999935625s.
+These are derived slot annotations, **not** unique
+frames, ECU identity, successful application TX or an exact physical root cause.
+Increased D3 activity and lost D2 pulses are independent of the UI's timeout;
+they support a wider gateway/controller/electrical interruption, not merely a
+missing chart update. Raw D3 has3,725,981 edges, D2 has188, D4 has170,193.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| waveform.sr | `d493c9a9ad429df9f52353dc55bb19868505e7fb928a9db41206737e51403374` |
+| native-serial.diag | `f5debcef41f36874dd4de7e5093e3b53fc9fea1a6cdb1e9c3a5a036213b63211` |
+
+### Boundary assessment / next discriminator
+
+| Hypothesis | Evidence and limit | Next useful check |
+| --- | --- | --- |
+| UI parser alone loses a gateway reply | No reply edges on D0; requests exactly reach probed RX, while GPIO/CAN behavior changes. A parser-only explanation does not explain these observations. | Preserve host/waveform equality; do not repair parsing speculatively. |
+| Opening serial changes reset/boot control | Progress stops before wire request; native open can precede first logged write. No EN/GPIO0/control-line observation or reset receipt. | Observe EN/reset alongside existing lanes in a separately approved run. |
+| Firmware/interrupt/observer stall | Complete step/scheduler progress ends during a partial marker; no subsequent parse/write marker. A GPIO observer/probe fault or external reset can look similar. | First distinguish external reset; inspect SDK/observer only against that result. |
+| Electrical/power/probe interruption | Previously fragile contacts; EN, supply integrity and simultaneous contact continuity unmeasured. Multiple changed lanes reduce the adequacy of a TX-clip-only explanation but do not rule out wiring. | Check reference/contact and named reset observation; do not claim software cause. |
+
+Source inspection only: `open_serial_explicit` uses serialport4.10.1 defaults,
+115200/50ms, with no explicit DTR/RTS policy. Its pinned `TTYPort::open` sets
+termios/baud; default `dtr_on_open=None` does not explicitly set DTR and there
+is no explicit RTS write in that open function. **This neither proves stable
+physical reset lines nor establishes a native-versus-CLI difference:** both
+current v2 entry points use this opener, and the older CLI pass included a reset.
+Do not add an unmeasured DTR/RTS workaround or disable a watchdog.
+
+Status: native failure reproduced with new runtime evidence; cause and fix
+remain open. Gateway diagnostic image remains installed, ECU unchanged,
+source/analyser released. Preserve state/no retry for now. Proposed next
+physical discriminator needs a power-off probe attachment and fresh named
+preflight; no EN probe change or new run is authorized by this receipt.
