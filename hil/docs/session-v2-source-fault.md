@@ -11,6 +11,11 @@ progress. It emits no debug text or GPIO signal. Analyser exposure, a verified
 free pin and new on-device acceptance remain pending; the old installed image
 has no such record. RAM fields are not live readiness or fault recovery.
 
+The separate [GPIO25 stage-marker image](gateway-gpio25-stage-marker.md) prepares
+an out-of-band observation path after the operator confirmed a free gateway
+pin. Its marker-build/flash commands and manifests are not substitutes for this
+RAM-only fault profile. No extra GPIO is driven by this profile.
+
 ## Mechanism and build
 
 `session-v2-source-fault` is gateway-only. After successful UART/TWAI startup,

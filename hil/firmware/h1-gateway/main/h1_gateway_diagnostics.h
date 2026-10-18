@@ -1,6 +1,7 @@
 #ifndef CANSIM_GATEWAY_DIAGNOSTICS_H
 #define CANSIM_GATEWAY_DIAGNOSTICS_H
 #include "esp_err.h"
+#include "h1_gateway_marker.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -28,10 +29,16 @@ typedef struct {
 } h1_gateway_diagnostics_t;
 
 static inline void h1_gateway_diag_begin(h1_gateway_diagnostics_t *d, h1_gateway_start_stage_t stage) {
-    if (d != NULL) { d->startup_stage = stage; d->startup_result = ESP_OK; d->startup_pending = true; }
+    if (d != NULL) {
+        d->startup_stage = stage; d->startup_result = ESP_OK; d->startup_pending = true;
+        h1_gateway_marker_emit((unsigned)stage + 1U);
+    }
 }
 static inline esp_err_t h1_gateway_diag_end(h1_gateway_diagnostics_t *d, esp_err_t result) {
-    if (d != NULL) { d->startup_result = result; d->startup_pending = false; }
+    if (d != NULL) {
+        d->startup_result = result; d->startup_pending = false;
+        if (result != ESP_OK) h1_gateway_marker_emit(H1_MARKER_START_FAILED);
+    }
     return result;
 }
 static inline void h1_gateway_diag_count(volatile uint32_t *count) {

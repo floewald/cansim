@@ -51,6 +51,12 @@ expect_sourced_failure_containing() {
 
 expect_success "${H1CTL}" help
 expect_success "${H1CTL}" ports
+expect_failure_containing "supports only gateway" \
+  "${H1CTL}" v2-source-fault-marker-build --role motor-ecu
+expect_failure_containing "requires --role gateway --port <device> --isolated-bench" \
+  "${H1CTL}" v2-source-fault-marker-flash --role gateway --port /dev/cu.usbserial-not-used
+expect_failure_containing "refusing port" \
+  "${H1CTL}" v2-source-fault-marker-flash --role gateway --port /dev/cu.Bluetooth-Incoming-Port --isolated-bench
 expect_failure_containing "unknown role" \
   "${H1CTL}" physical-build --role not-a-role
 expect_failure_containing "refusing port" \
@@ -106,6 +112,8 @@ done
   fail "guarded session-v2 profile shares another image directory"
 [[ "$(build_directory_for_role gateway session-v2-source-fault)" == "$(project_for_role gateway)/build-session-v2-source-fault" ]] || \
   fail "source-fault profile shares a normal image directory"
+[[ "$(build_directory_for_role gateway session-v2-source-fault-marker)" == "$(project_for_role gateway)/build-session-v2-source-fault-marker" ]] || \
+  fail "GPIO25 marker profile shares another image directory"
 
 readonly TEST_BUILD_DIRECTORY="${TEST_WORK_DIRECTORY}/build-physical"
 readonly TEST_IDF_DIRECTORY="${TEST_WORK_DIRECTORY}/idf"
@@ -135,7 +143,7 @@ build_directory_for_role() {
     gateway:physical) printf '%s\n' "${TEST_BUILD_DIRECTORY}" ;;
     gateway:fault-bench|motor-ecu:fault-bench)
       printf '%s/%s/build-fault-bench\n' "${TEST_WORK_DIRECTORY}" "$1" ;;
-    gateway:session-v2-rx|gateway:session-v2-guarded|gateway:session-v2-source-fault)
+    gateway:session-v2-rx|gateway:session-v2-guarded|gateway:session-v2-source-fault|gateway:session-v2-source-fault-marker)
       printf '%s/gateway/build-%s\n' "${TEST_WORK_DIRECTORY}" "$2" ;;
     *) fail "unexpected test role/profile $*" ;;
   esac
@@ -195,7 +203,7 @@ run_idf() {
   local role="$1"
   shift
   case "$*" in
-    '-B build-fault-bench -D H1_BUILD_PROFILE=fault-bench build'|'-B build-session-v2-rx -D H1_BUILD_PROFILE=session-v2-rx build'|'-B build-session-v2-guarded -D H1_BUILD_PROFILE=session-v2-guarded build'|'-B build-session-v2-source-fault -D H1_BUILD_PROFILE=session-v2-source-fault build') ;;
+    '-B build-fault-bench -D H1_BUILD_PROFILE=fault-bench build'|'-B build-session-v2-rx -D H1_BUILD_PROFILE=session-v2-rx build'|'-B build-session-v2-guarded -D H1_BUILD_PROFILE=session-v2-guarded build'|'-B build-session-v2-source-fault -D H1_BUILD_PROFILE=session-v2-source-fault build'|'-B build-session-v2-source-fault-marker -D H1_BUILD_PROFILE=session-v2-source-fault-marker build') ;;
     *) fail "build used unexpected SDK arguments: $*" ;;
   esac
   printf '%s\n' "${role}:$*" >"${TEST_BUILD_MARKER}"
@@ -252,7 +260,7 @@ for role in gateway motor-ecu; do
 done
 
 # Each v2 profile uses the same verified machinery, never another image's identity.
-for v2_kind in rx guarded source-fault; do
+for v2_kind in rx guarded source-fault source-fault-marker; do
 v2_profile="session-v2-${v2_kind}"
 v2_directory="$(build_directory_for_role gateway "${v2_profile}")"
 mkdir -p "${v2_directory}"
@@ -264,7 +272,7 @@ grep -Fxq "profile=${v2_profile}" "${v2_manifest}" || fail "v2 profile not stamp
 rm -f "${TEST_FLASH_MARKER}"
 expect_success main "v2-${v2_kind}-flash" --role gateway --port /dev/cu.usbserial-contract --isolated-bench
 grep -Fxq "gateway:/dev/cu.usbserial-contract:${v2_profile}" "${TEST_FLASH_MARKER}" || fail "wrong v2 flash target"
-for wrong_profile in safe physical h2-tx fault-bench session-v2-rx session-v2-guarded session-v2-source-fault; do
+for wrong_profile in safe physical h2-tx fault-bench session-v2-rx session-v2-guarded session-v2-source-fault session-v2-source-fault-marker; do
   [[ "${wrong_profile}" != "${v2_profile}" ]] || continue
   write_build_manifest gateway "${v2_profile}"
   sed "s/^profile=${v2_profile}$/profile=${wrong_profile}/" "${v2_manifest}" >"${OUTPUT_FILE}"

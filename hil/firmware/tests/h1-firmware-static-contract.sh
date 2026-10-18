@@ -101,6 +101,15 @@ done
 expect_match 'H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE' "${GUARDED_V2}"
 expect_match 'H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE' "${GATEWAY_H2_TWAI}"
 
+readonly MARKER_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/session-v2-source-fault-marker.defaults"
+expect_match '^CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=y$' "${MARKER_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=y$' "${MARKER_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=n$' "${SOURCE_FAULT_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=n$' "${GUARDED_DEFAULTS}"
+for setting in ESP_CONSOLE_NONE LOG_DEFAULT_LEVEL_NONE BOOTLOADER_LOG_LEVEL_NONE; do
+  expect_match "^CONFIG_${setting}=y$" "${MARKER_DEFAULTS}"
+done
+
 # The motor wrapper may publish only the two fixture-owned fixed output IDs.
 expect_match 'H1_MOTOR_STATUS_ID' "${MOTOR_TWAI}"
 expect_match 'H1_MOTOR_HEARTBEAT_ID' "${MOTOR_TWAI}"
