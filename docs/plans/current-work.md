@@ -5,6 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Latest six-channel native attempt PASS, cause open:** CH6/D5 added to gateway
+EN (GPIO0 unprobed); full30s/8MHz waveform in hil/artifacts/native-en-paired-JJF60y.
+Attempt7b06a669: Discover/Ready,299CANframes, clean Stop/fault=None/omissions0.
+Finalized2454-record trace independently reopened. EN has a40.5us low pulse
+79ms before first request, but execution continues/Ready uptime~80s: no reboot
+at that pulse demonstrated. UART waveform equals only the host prefix; Stop
+occurs after acquisition. [Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#six-channel-native-acceptance--en-comparison).
+No reset/flash/control, owners released, diagnostic firmware remains installed.
+Operator confirmed both ESPs power-cycled after EN probe attachment; this is a
+fresh-boot pass, not recovery of the prior failed runtime. Attach future probes
+only after target power is off. Both storage Finish actions confirmed clicked.
+Next proposed single same-boot warm reconnect after Stop/Close with EN observed;
+do not retry automatically or call the intermittent fault fixed.
+
 **Native failure paired with runtime markers:** operator clarified no click in
 the initial idle-only window, then explicitly clicked once in a fresh30s/8MHz
 capture. Full240M samples, attempt8cf06c42:35events/48bytes, no truncation,

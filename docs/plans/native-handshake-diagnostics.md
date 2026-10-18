@@ -137,6 +137,23 @@ automatic retry or a root-cause closure. Source/analyser owners released.
 
 ## Requested follow-up — not implemented
 
+**EN-observed native pass:** operator added CH6/D5 to gateway EN and clicked one
+Connect during a full30s capture.299frames/clean Stop and finalized trace
+reopen PASS; EN briefly low40.5us before request but GPIO execution continues
+and Ready uptime~80s, no application restart demonstrated at that pulse.
+See the [six-channel receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#six-channel-native-acceptance--en-comparison).
+This does not explain the failure lacking an EN observation. Operator confirmed
+both ESPs were power-cycled after probe attachment, so this is a fresh-boot pass.
+Future attachment must occur with target already powered off.
+Next proposed discriminating condition
+is one same-boot warm Connect after the observed Stop/Close, not a firmware
+workaround or repeated reset/reconnect until passing. Diagnostic image remains.
+Operator also confirmed both Finish actions, while flagging the Stop/Close/
+trace-Finish/audit-Finish interaction as awkward. Record this for later UI
+rework, not a new feature in this fault branch: propose a clearer end/save flow
+while keeping source Stop, resource closure and each persistence outcome
+distinguishable, with partial failures visible. No UI behavior changed here.
+
 **Runtime paired recurrence:** the operator's fresh native Connect again timed
 out, now with the diagnostic image. Full30s waveform has exact48 RX request
 bytes and no TX edges; gateway progress disappears during an incomplete marker

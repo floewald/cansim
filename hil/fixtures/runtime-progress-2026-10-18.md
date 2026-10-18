@@ -221,3 +221,89 @@ remain open. Gateway diagnostic image remains installed, ECU unchanged,
 source/analyser released. Preserve state/no retry for now. Proposed next
 physical discriminator needs a power-off probe attachment and fresh named
 preflight; no EN probe change or new run is authorized by this receipt.
+
+## Six-channel native acceptance / EN comparison
+
+Operator reported adding CH6/D5 to the gateway's labelled EN pin and approved
+the next capture. CH1..CH5 mapping unchanged, GPIO0 not probed, no servo or
+firmware change. Operator subsequently clarified the probe was attached first,
+then **both ESPs were unplugged/reconnected**. This confirms an intervening
+power cycle, not safe power-off attachment order; future probes must be attached
+with target power already off. Gateway0001/ECU6 endpoints were present/unowned;
+no serial owner was killed or opened by the agent.
+
+One30s/8MHz D0..D5 capture, no trigger, local originals in
+`hil/artifacts/native-en-paired-JJF60y/`; file created23:19:31 Europe/Berlin.
+Full240,000,000 samples/30.000s, exit0, targeted fx2lafw0925:3881 firmware1.4,
+no USB upload/loss/short acquisition observed. Operator clicked Connect once,
+reported success, then confirmed Stop capture and Close resources. No reset,
+reflash, Arm, target or reconnect. Actual source duration was about24.9s after
+Connect, longer than the proposed5s; Stop/Close are outside the30s waveform,
+not silently assumed to be covered by it.
+
+App attempt `guarded-v2-7b06a66931fc827a2752b948c7e3b82e`:
+
+- Discover1 -> Idle report, boot15650324234046650175/epoch0 -> Start99 -> Ready1.
+  Ready device time79,725,716us is inconsistent with an application restart
+  immediately before this reply. This boot differs from the first CLI run;
+  its intervening cause/time are not established by this observation.
+- 299 frames:249 standard0x101 status /50 standard0x102 heartbeat, all retained
+  evidence concerns=None. No framing warning in the reopened prefix.
+- Stop100 -> clean Stopped/next_sequence299. Final source summary: Stopped,
+  Stop confirmed=true, fault=None, omitted records/bytes0/0.
+- Original serial diagnostics2405events/26,621bytes, truncation=None;
+  112 accepted write bytes /26,509 read bytes. Observed duration24,967,536us.
+- Offline waveform UART D1=64bytes, exactly the Discover+Start prefix of host
+  writes; D0=10,870bytes, exactly a prefix of host reads. The analyser ends
+  before Stop and the remainder of reception. **Not whole-attempt equality.**
+
+### EN and execution observation
+
+D5 high initially/finally, exactly two transitions: falling19.675957625s,
+rising19.675998125s, digital low interval40.5us. First host request on D1 begins
+19.755247750s,79.249625ms after EN rises; first TX response begins19.779889125s.
+This establishes a brief sampled EN excursion before bytes, not a measured
+host-open timestamp, analogue reset threshold or successful reset.
+
+Progress continues across that interval: UART read-entry7 at19.667338875s,
+read-return8 at19.677046375s, CAN read13/14 and alert5 afterward. No complete
+boot/start1/2/3 marker or ROM reset banner was captured. A newly reported
+Ready uptime near80s plus continuing local execution does not support an
+application reboot at that EN pulse in this successful run. It does not rule
+out an internal reset elsewhere or explain EN behavior in the **failed** run,
+where EN was not recorded.
+
+Exploratory GPIO decode30,800 complete frames /236 ambiguous candidates
+(98 bit-gap,78 complement,60 bit-width); maximum gap10.048ms, repeated
+step/scheduler/parse/write progress through capture end. Raw D4 has744,864
+edges, D2 has720, D3 has15,888. Observer overhead and decoder ambiguity remain;
+this is not normal-firmware load/timing acceptance or a lossless operation log.
+
+### Storage and disposition
+
+After resource close, the first copied `native-capture.csrs` was an incomplete
+2454-record prefix with no final summary. The operator was asked to finish
+traffic recording and audit in the same window; the operator confirmed both
+buttons clicked. Subsequently the original
+traffic file grew from112,686 to112,726bytes and its pending marker disappeared.
+A second, separately named copy `native-capture-final.csrs` reopened with the
+real offline reader: **Finalized**,2454verifiedrecords and the clean299-frame
+summary above, exit0. Original incomplete copy is preserved, not overwritten.
+Audit grew74->96bytes and its pending marker disappeared; audit was not
+independently reopened in this receipt. No audit finalization/control claim
+is substituted for source Stop or trace completion.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| waveform.sr | `8198a521b6778c3fc1cb3fb79ec349bfeb2c3601700ba6cd47ad52e72a7e96a7` |
+| native-serial.diag | `7710258dc924dd07a12e65e4cc009e33e634e6e5d7cccb241c00f621c9fdab21` |
+| native-capture-final.csrs | `bc59b0468e55fbab9dafe1502eb05c2760237347685387c9cecf4f57921bd90f` |
+
+Native discovery/receive/Stop and finalized trace reopen PASS for this attempt;
+intermittent root cause remains unresolved. EN monitoring now works but the
+failure was not reproduced with EN observed. No wiring/reset-control workaround,
+watchdog change or additional markers justified by this pass alone. Source and
+analyser released, diagnostic image remains installed, ECU unchanged.
+Next proposed discriminator: one same-boot warm Connect after this confirmed
+Stop/Close, with six lanes and bounded original diagnostics; no reset/flash or
+repeat-until-pass. It still needs coordinated operator readiness/preflight.
