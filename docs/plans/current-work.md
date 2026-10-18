@@ -5,6 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Current HIL gate stopped — unexpected silence:** [Source-fault run receipt](../../hil/fixtures/source-fault-hil-2026-10-18.md),
+receipt-only branch `codex/source-fault-hil-receipt` from merged/synchronized
+`74a60ab` (PR #81). User approved the complete named fault/restore procedure.
+One verified fault-image flash succeeded, but the single RX check timed out:
+three locally accepted Discover writes, no reply bytes/report/Ready/CAN.
+Diagnostics35 events/48 bytes untruncated; Finalized3-record stream independently
+reopened with the same failed summary. This is FAIL, not expected Failed-report
+acceptance. **Test image remains installed; normal restoration NOT attempted.**
+Both ports released, ECU/analyser/actuators untouched; no Arm/control/retry.
+Originals ignored in `hil/artifacts/session-v2-source-fault-HBVgUn/`.
+Awaiting one user decision: restore normal image + one healthy baseline, or
+preserve fault state for a separately planned investigation. No source cause
+is assigned. The receipt supersedes the no-hardware-yet preparation pointer
+below; do not repeat its completed flash/check or infer restoration permission.
+
 **Software preparation complete:** [controlled source-fault profile](guarded-source-fault-profile.md),
 branch `codex/guarded-source-fault-profile` from synchronized `917a2fc` (PR #80
 receipt merged; do not repeat its flash/healthy run). Prepare separate compile-time

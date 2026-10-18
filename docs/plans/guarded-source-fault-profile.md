@@ -104,3 +104,18 @@ Delivery: [PR #81](https://github.com/floewald/cansim/pull/81), code checkpoint
 the code/build/gate evidence. Integration uses the standing verified-slice
 policy; inspect actual Git/PR state and both manifest revisions on resumption.
 Merge/build is not permission to run the fault image on hardware.
+
+## Physical checkpoint — expected report missing
+
+PR #81 merged at `74a60ab`; both profiles were rebuilt/reverified on that clean
+revision. After one fresh approval for the complete named procedure, the
+[single fault-image run](../../hil/fixtures/source-fault-hil-2026-10-18.md)
+flashed successfully but received no UART reply to three locally accepted
+Discover requests. Host deadline failure is not the required positive Failed
+report. Recording/reopen retained the three requests and failed source summary;
+this proves retention, not diagnostic acceptance or cause.
+
+Stopped per procedure. Test image remains installed; normal restoration and
+healthy baseline are pending the requested user direction. Ports released;
+ECU/analyser unchanged, no Arm/motor commands. Do not repeat the run, claim
+fault-path HIL acceptance or treat earlier healthy evidence as restoration.
