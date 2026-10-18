@@ -16,6 +16,12 @@ completed: full30s at8MHz, exact48 request bytes on D1/RX0, D0/TX0 high with
 zero transitions/reply; native deadline again. No reset/flash/control. Analyser
 closed and ESP ports unowned at post-check. Do not repeat; next is offline
 gateway failure-domain/lifecycle analysis, preserving probe-contact uncertainty.
+**CLI comparison at ed08f83:** one explicitly requested5s receive check with
+full10s analyser capture received62 frames/clean Stop/fault=None. Crucially ROM
+reported `TG0WDT_SYS_RESET` during capture before replies, plus a bootstrap
+framing warning. No deliberate reset/flash/control; no repeat. This is not a
+same-state CLI-versus-UI comparison. Source/analyser released, ports unowned.
+Next analyze watchdog/blocked gateway execution offline; do not reflash yet.
 [Incident and next report slice](native-handshake-diagnostics.md) records original
 artifact/hash, measurement bounds and requested local support-report feature.
 General report export/error persistence is not implemented. Preserve running

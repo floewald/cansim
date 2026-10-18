@@ -44,6 +44,14 @@ is now complete: full 30 seconds, three exact Discover requests on D1/RX0,
 no transitions/reply on D0/TX0, same native deadline. Hardware owners released.
 Next investigate gateway failure domains offline, not another unchanged run.
 
+The user subsequently approved one CLI comparison. Its separately captured
+10-second waveform shows a ROM `TG0WDT_SYS_RESET` before replies, then62 frames
+and clean Stop. This is successful CLI reception **after a watchdog reset**,
+not a same-state UI/CLI discriminator. No deliberate reset/reflash occurred.
+The [same receipt](../../hil/fixtures/native-handshake-paired-2026-10-18.md#separately-authorized-cli-comparison)
+retains original hashes, bootstrap framing warning and startup byte discrepancy.
+Next analyze watchdog/blocked gateway execution offline, before more hardware.
+
 There is no general Cansim crash/support-report exporter in the inspected
 native/frontend code. Existing bounded serial diagnostics, closed receipts,
 trace files and audit are distinct evidence, not a crash-report system.

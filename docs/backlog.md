@@ -8,6 +8,9 @@ operational closure below: one coordinated analyser/native measurement captured
 all48 request bytes at RX0, no observable TX0 reply; offline gateway analysis
 next, without speculative repair. A local support-report exporter is requested as a
 follow-up; current serial diagnostics are not a general crash reporter.
+One subsequently authorized CLI comparison received62 frames after an observed
+ROM `TG0WDT_SYS_RESET`; preserve the [reset evidence](../hil/fixtures/native-handshake-paired-2026-10-18.md#separately-authorized-cli-comparison).
+Do not call it a UI-only defect or same-state recovery; watchdog analysis next.
 
 The gateway investigation is operationally closed at the user's request as
 suspected wiring/connection-related, with exact historical cause unconfirmed.

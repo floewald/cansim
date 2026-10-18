@@ -1,4 +1,4 @@
-# Paired native Connect / UART observation — 2026-10-18
+# Paired native and CLI UART observations — 2026-10-18
 
 ## Scope and authority
 
@@ -88,3 +88,71 @@ No restoration needed because this run changed no firmware/configuration.
 Next is offline gateway failure-domain/lifecycle analysis using this evidence;
 the [active plan](../../docs/plans/native-handshake-diagnostics.md) also tracks
 the requested local support-report exporter, which is not implemented yet.
+
+## Separately authorized CLI comparison
+
+The user then explicitly requested the first CLI step, before any deliberate
+reset/reflash. At clean `ed08f83`, `cargo build --locked --offline -p
+cansim-esp32-serial --example session-v2-rx-bench` passed. Both ESP endpoints
+were unowned before capture and again immediately before opening gateway0001.
+No PulseView/sigrok process was present; both native app processes were left
+untouched. Existing role/wiring/servo state was unchanged for this continuation.
+
+One new analyser acquisition: D0..D4, 8 MHz / 80,000,000 samples, no trigger,
+same targeted device/firmware as above. One `session-v2-rx-bench` invocation
+used gateway `/dev/cu.usbserial-0001`, isolated/servo-disconnected flags,
+`--seconds 5`, create-new `host.diag` and console log. No traffic recording,
+Arm, motor command, deliberate reset, firmware operation or ECU serial open.
+Its normal protocol can retry Discover twice; no outer physical retry occurred.
+An initial orchestration syntax error occurred before execution/opening any
+device; only the corrected single acquisition/host invocation ran.
+
+Originals remain ignored in `hil/artifacts/cli-handshake-paired-tG01gt/`.
+Capture started 2026-10-18T19:40:35.592Z (21:40:35 Europe/Berlin).
+Capture exit0 / wall10.048s, actual80,000,000 samples /10.000s; no short-count,
+USB-timeout or device-loss warning. Host exit0 by wall8.207s from capture start;
+neither supervisor deadline fired. Both source owners released normally.
+
+### Result — successful reception, but watchdog reset observed
+
+- Three Discover writes, one bootstrap `CobsMalformed`, then Idle report boot
+  `5869443454767541330`, epoch0, matching Ready/epoch1.
+- 62 Classic CAN frames: 51 status0x101 and11 heartbeat0x102. Clean Stopped
+  next_sequence62, Stop confirmed, fault=None, omitted records/bytes0/0.
+- Original diagnostics retained556 events /5841 bytes, no truncation.
+- Offline115200/8N1 decoding yielded D1=144 bytes: exact byte-for-byte equality
+  with all host-accepted Discover/Start/Stop writes. D0 yielded6003 bytes.
+- **D0 begins with the ROM boot banner reporting
+  `rst:0x7 (TG0WDT_SYS_RESET)`**, before binary session reports. First D0 edge
+  at sample1.845894125s; first D1 edge at1.928374375s. Ready's device timestamp
+  is997899us. This is evidence of a watchdog reset during this capture, not a
+  same-device-state warm-attach comparison. No manual/software reset action
+  was requested by this procedure; what triggered the watchdog is unknown.
+- Host received5697 bytes and did not retain the complete6003-byte pin stream.
+  Their concatenations are not exactly equal. Serial-open acquisition can
+  precede observation; preserve this discrepancy and the bootstrap framing
+  warning rather than claiming byte-perfect gateway-to-host startup delivery.
+- D0..D4 edge counts:29364 /716 /202 /321728 /0. D2/CTX was active during this
+  successful run, unlike its static level in the prior native observation.
+  This difference does not establish the earlier probe contact or its cause.
+
+SHA-256 originals:
+
+| Artifact | Hash |
+| --- | --- |
+| waveform.sr | `e97bb5eb92e0902fed04e7f0c56ff3d76ccf9df439b2d3b286d693666f7c5b24` |
+| host.diag | `79650cb611112c6eab1d098215a5bd8b46067f2d420b4a43de9229fffeb7df01` |
+| host.log | `49b6df587baba0d37915848cd9b35e10e58e05fba0ee0c54b3bc1ecc34c64a43` |
+
+Derived `uart-d0.bin` / `uart-d1.bin` stay alongside originals. Offline decoding
+uses named D0/D1 and opens no hardware. No original waveform/bytes committed.
+
+### Follow-up boundary
+
+This proves the CLI received after a watchdog reset, **not** that native UI
+caused the silence or that wiring is ruled out. A successful final receipt does
+not erase the watchdog/startup evidence. No manual reset or reflash followed;
+those would further confound the comparison. Next investigate watchdog/blocked
+gateway execution and lifecycle offline, preserving the existing fault guards.
+Additional on-device instrumentation or another physical run needs its own
+bounded procedure. Root cause, native acceptance and crash exporter remain open.
