@@ -21,7 +21,13 @@ full10s analyser capture received62 frames/clean Stop/fault=None. Crucially ROM
 reported `TG0WDT_SYS_RESET` during capture before replies, plus a bootstrap
 framing warning. No deliberate reset/flash/control; no repeat. This is not a
 same-state CLI-versus-UI comparison. Source/analyser released, ports unowned.
-Next analyze watchdog/blocked gateway execution offline; do not reflash yet.
+**Authorized next slice — runtime checkpoint preparation:** separate normal
+`session-v2-runtime-marker` image now adds GPIO25 operation entry/return and
+scheduler pause/resumption without Source injection or watchdog changes.
+All29 firmware host checks, helper/static/profile guards and one targeted
+review PASS. Actual SDK build/symbol/watchdog comparison and final core gate
+pending from clean checkpoint. No hardware operation or cause/fix claimed;
+installed image remains normal e5606f4. See [runtime guide](../../hil/docs/gateway-runtime-progress.md).
 [Incident and next report slice](native-handshake-diagnostics.md) records original
 artifact/hash, measurement bounds and requested local support-report feature.
 General report export/error persistence is not implemented. Preserve running

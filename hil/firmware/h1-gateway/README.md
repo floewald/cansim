@@ -31,3 +31,8 @@ and legacy H2 images cannot substitute. Software platform/manifest checks are
 not physical acceptance or native integration. See the
 [guarded profile procedure](../../docs/session-v2-guarded-profile.md) before
 building; no flash or new hardware run is implied.
+
+The separate `session-v2-runtime-marker` profile brackets runtime operations on
+GPIO25, without startup fault injection or watchdog-policy changes. Normal
+images emit no runtime pulses. See [runtime progress](../../docs/gateway-runtime-progress.md)
+for its intentionally perturbed timing, codes, manifest and pending HIL gates.

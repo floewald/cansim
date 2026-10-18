@@ -2,9 +2,9 @@ cmake_minimum_required(VERSION 3.16)
 
 set(
     H1_BUILD_PROFILE "safe" CACHE STRING
-    "H1 profile: safe, physical, h2-tx, fault-bench, session-v2-rx, session-v2-guarded, session-v2-source-fault, or session-v2-source-fault-marker"
+    "H1 profile: safe, physical, h2-tx, fault-bench, session-v2-rx, session-v2-guarded, session-v2-source-fault, session-v2-source-fault-marker, or session-v2-runtime-marker"
 )
-set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx fault-bench session-v2-rx session-v2-guarded session-v2-source-fault session-v2-source-fault-marker)
+set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx fault-bench session-v2-rx session-v2-guarded session-v2-source-fault session-v2-source-fault-marker session-v2-runtime-marker)
 
 set(H1_COMMON_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../h1-common")
 set(H1_LOCAL_BOARD_CONFIG "${H1_COMMON_DIRECTORY}/h1_board_config.local.h")
@@ -56,6 +56,12 @@ elseif(H1_BUILD_PROFILE STREQUAL "session-v2-source-fault-marker")
     endif()
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/session-v2-source-fault-marker.defaults")
     message(STATUS "Cansim gateway profile: Source fault with GPIO25 stage markers; no application CAN TX")
+elseif(H1_BUILD_PROFILE STREQUAL "session-v2-runtime-marker")
+    if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
+        message(FATAL_ERROR "session-v2-runtime-marker requires ${H1_LOCAL_BOARD_CONFIG}")
+    endif()
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/session-v2-runtime-marker.defaults")
+    message(STATUS "Cansim gateway profile: normal guarded behavior plus GPIO25 runtime progress")
 elseif(H1_BUILD_PROFILE STREQUAL "fault-bench")
     if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
         message(FATAL_ERROR "H1 fault-bench profile requires ${H1_LOCAL_BOARD_CONFIG}")

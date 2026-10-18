@@ -110,6 +110,20 @@ for setting in ESP_CONSOLE_NONE LOG_DEFAULT_LEVEL_NONE BOOTLOADER_LOG_LEVEL_NONE
   expect_match "^CONFIG_${setting}=y$" "${MARKER_DEFAULTS}"
 done
 
+# Runtime progress is a separate normal guarded build, never Source injection.
+readonly PROGRESS_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/session-v2-runtime-marker.defaults"
+readonly PROGRESS_SOURCE="${FIRMWARE_DIRECTORY}/h1-gateway/main/h1_gateway_progress_espidf.c"
+expect_match '^CONFIG_CANSIM_SESSION_V2_RUNTIME_MARKER=y$' "${PROGRESS_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE=y$' "${PROGRESS_DEFAULTS}"
+for setting in CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE CANSIM_SESSION_V2_SOURCE_FAULT_MARKER CANSIM_SESSION_V2_RX_PROFILE CANSIM_H2_PHYSICAL_TX_PROFILE CANSIM_H1_FAULT_BENCH_PROFILE; do
+  expect_match "^CONFIG_${setting}=n$" "${PROGRESS_DEFAULTS}"
+done
+for setting in ESP_CONSOLE_NONE LOG_DEFAULT_LEVEL_NONE BOOTLOADER_LOG_LEVEL_NONE; do
+  expect_match "^CONFIG_${setting}=y$" "${PROGRESS_DEFAULTS}"
+done
+expect_no_match 'CONFIG_.*WDT|CONFIG_.*PANIC' "${PROGRESS_DEFAULTS}"
+expect_no_match 'wdt|WDT|portDISABLE|portENTER|malloc|UART_NUM|printf|ESP_LOG' "${PROGRESS_SOURCE}"
+
 # The motor wrapper may publish only the two fixture-owned fixed output IDs.
 expect_match 'H1_MOTOR_STATUS_ID' "${MOTOR_TWAI}"
 expect_match 'H1_MOTOR_HEARTBEAT_ID' "${MOTOR_TWAI}"

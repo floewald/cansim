@@ -64,4 +64,13 @@ config CANSIM_H1_FAULT_BENCH_PROFILE
         fault-bench image on a verified isolated bench with actuator power
         disconnected. H2 transmission and servo output are prohibited.
 
+config CANSIM_SESSION_V2_RUNTIME_MARKER
+    bool "Enable GPIO25 runtime progress in its separate guarded diagnostic image"
+    depends on CANSIM_SESSION_V2_GUARDED_PROFILE && !CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE && !CANSIM_SESSION_V2_SOURCE_FAULT_MARKER
+    default n
+    help
+        Observe normal guarded execution without injecting a source failure.
+        Fixed-size framed progress pulses perturb timing; not a watchdog fix.
+        Requires its own named profile/manifest and verified free GPIO25.
+
 endmenu

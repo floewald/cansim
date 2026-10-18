@@ -37,6 +37,63 @@ ordered UART bytes. Align clocks by requests, not absolute timestamps. A host
 accepted write is not device receipt. Stop after this attempt; no blind retry.
 See the [paired procedure](../../hil/docs/startup-uart-measurement.md).
 
+## Authorized runtime-marker preparation
+
+User approved a separate diagnostic firmware preparation after the watchdog
+finding. Keep this related work on the existing investigation branch; no flash,
+reset, serial open, CAN control, watchdog-policy change or automatic merge.
+
+Acceptance: new `session-v2-runtime-marker` image is normal guarded behavior
+plus GPIO25 progress, never the startup Source-fault injection. Independent
+build directory/manifest, expected/config/profile guards and CAN-pin collision
+refusal. Default/legacy/source-fault images compile progress calls to no-ops.
+No UART0 text, dynamic allocation, interrupt masking or watchdog feeding.
+
+Use a distinct compact pulse frame:36us high/36us low header, five LSB-first
+code bits followed by five complemented bits (high6us for0 or18us for1,
+low6us), then18us high/36us low trailer. Codes1..31 only. Complete frame
+requests306us of delay, independent of code; SDK cost/preemption adds jitter.
+GPIO error disables further emission, no retry or firmware-state change.
+This is intentionally not timing-equivalent firmware: per-byte checkpoints
+add overhead. Preserve guards, loop bounds and fresh enqueue/expiry clocks;
+HIL timing/load acceptance is not claimed. An incomplete/ambiguous frame must
+not be treated as a completed operation or an exact failing code line.
+
+Bracket SDK UART reads/writes, portable UART admission, CAN reads/admission,
+alert handling, dispatch, complete steps and scheduler delay. Mark early
+fault/busy returns explicitly, without emitting a false successful result.
+Keep diagnostic startup separate from normal source initialization. Existing
+source-fault marker format/code meanings stay unchanged.
+
+Evidence matrix:
+
+| Boundary | Evidence / near miss | Still unproven |
+| --- | --- | --- |
+| Real GPIO producer -> pulse reader | Host SDK fake checks all codes, complement/trailer,306us budget, invalid codes and GPIO failure; interrupted-call prefix retains entry without exit | Electrical timing, preemption and probe contact |
+| Real platform calls -> progress events | Actual binding tests assert entry before SDK call, exit after return, early-fault path and unchanged protocol/authority scenarios; default marker no-op | ESP scheduler stall/watchdog cause |
+| Selected profile -> actual image | Forced-macro near misses, helper manifest substitution/wrong-role checks, actual separate ESP builds/symbols with normal watchdog config retained | Deployment and HIL |
+
+One targeted read-only review checks observer isolation, result ordering,
+bounded cost and profile isolation; close its findings before final host/static/
+manifest gates and actual builds. Full core gate once at completed boundary.
+No root-cause repair or crash-report exporter is claimed by this preparation.
+
+### Software checkpoint
+
+Implemented separate profile, compact GPIO producer and normal no-op callsites.
+All29 firmware host checks pass, including actual platform lifecycle/authority
+scenarios with call-entry assertions, interrupted-read prefix, complete-frame
+consumer near misses, observer failure, real app_main startup and scheduler
+entry/resumption. Existing Source-fault marker tests remain green. Helper/
+manifest substitution and static/default-input checks pass. Initial missing
+producer and missing profile-expectation guards failed before implementation
+(`/tmp/cansim-progress-red.log`, `/tmp/cansim-progress-profile-red.log`).
+One targeted plan/completed-diff review is closed PASS for observer/profile
+isolation, return semantics, fresh clocks and timing limits. Full core gate
+and source-bound actual ESP builds/symbol/watchdog comparison are the next
+checks from the clean checkpoint; do not flash. See the
+[runtime guide](../../hil/docs/gateway-runtime-progress.md) for codes and limits.
+
 ## Requested follow-up — not implemented
 
 The [single paired observation](../../hil/fixtures/native-handshake-paired-2026-10-18.md)
