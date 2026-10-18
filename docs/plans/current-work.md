@@ -19,8 +19,9 @@ PASS. Both source-fault and normal guarded ESP images build and their separate
 manifests verify; generated flags/symbols distinguish injection/no-send from
 normal mode. Workspace gate PASS: 630 Rust tests, format/lint, 227 Markdown files;
 log `/tmp/cansim-source-fault-final-gate.log`.
-Next finish software integration, then rebuild/inspect both
-manifests against the merged revision before asking for the one HIL procedure.
+Delivery: [PR #81](https://github.com/floewald/cansim/pull/81). Inspect actual
+merge/main state and rebuild/inspect both manifests against the selected merged
+revision before asking for the one HIL procedure. Do not repeat completed gates.
 
 **Latest completed HIL gate:** [healthy deployment/receive receipt](../../hil/fixtures/guarded-discovery-repair-2026-10-18.md).
 PR #79 merged at `08e5132`; one newly approved guarded gateway build/flash and

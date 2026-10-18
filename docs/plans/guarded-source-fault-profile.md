@@ -98,3 +98,9 @@ configuration evidence, not a new physical run. Logs:
 `/tmp/cansim-source-fault-esp-build.log`,
 `/tmp/cansim-source-fault-normal-build.log`,
 `/tmp/cansim-source-fault-manifests-check.log`.
+
+Delivery: [PR #81](https://github.com/floewald/cansim/pull/81), code checkpoint
+`4fa1a77`, verified receipt `d6f1a30`, base `917a2fc`. Only documentation follows
+the code/build/gate evidence. Integration uses the standing verified-slice
+policy; inspect actual Git/PR state and both manifest revisions on resumption.
+Merge/build is not permission to run the fault image on hardware.
