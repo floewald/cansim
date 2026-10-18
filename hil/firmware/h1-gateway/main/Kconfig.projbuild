@@ -35,6 +35,16 @@ config CANSIM_H2_PHYSICAL_TX_PROFILE
         isolated bench. This is not a general CAN transmit capability and must
         never be used on a vehicle or company bus.
 
+config CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE
+    bool "Inject startup Source failure in the separate v2 diagnostic test image"
+    depends on CANSIM_SESSION_V2_GUARDED_PROFILE
+    default n
+    help
+        Bench-only startup software failure, before any UART request. Both
+        controller enqueue entrypoints refuse; only passive Failed discovery
+        remains available. Requires its own build profile/manifest. Not a
+        physical CAN error generator or normal demo image.
+
 config CANSIM_H1_FAULT_BENCH_PROFILE
     bool "Enable the H3 bounded serial fault bench profile"
     depends on CANSIM_H1_PHYSICAL_PROFILE

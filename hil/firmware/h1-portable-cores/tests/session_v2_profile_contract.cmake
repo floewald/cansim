@@ -38,3 +38,19 @@ check_profile(guarded_rx fail ${guarded} ${valid})
 check_profile(guarded_h2 fail ${guarded} -DCONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE=1)
 check_profile(guarded_fault fail ${guarded} -DCONFIG_CANSIM_H1_FAULT_BENCH_PROFILE=1)
 check_profile(guarded_wrong_expectation fail ${valid} -DH1_EXPECT_SESSION_V2_GUARDED_PROFILE=1)
+set(source_fault ${guarded} -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1
+    -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=1)
+check_profile(source_fault pass ${source_fault})
+check_profile(source_fault_missing_expectation fail ${guarded}
+    -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=1)
+check_profile(source_fault_missing_config fail ${guarded}
+    -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1)
+check_profile(source_fault_without_guarded fail
+    -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1 -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=1)
+check_profile(source_fault_rx fail ${source_fault} ${valid})
+check_profile(source_fault_h2 fail ${source_fault} -DCONFIG_CANSIM_H2_PHYSICAL_TX_PROFILE=1)
+check_profile(source_fault_legacy_fault fail ${source_fault} -DCONFIG_CANSIM_H1_FAULT_BENCH_PROFILE=1)
+check_profile(source_fault_wrong_role fail
+    -DH1_EXPECT_SESSION_V2_GUARDED_PROFILE=1 -DCONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE=1
+    -DCONFIG_CANSIM_H1_PHYSICAL_PROFILE=1 -DH1_BOARD_ROLE=2
+    -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1 -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=1)

@@ -5,6 +5,7 @@
 #include "driver/twai.h"
 #include "h1/motor_ecu.h"
 
+#if !defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
 static bool h1_is_exact_motor_target(const h1_can_frame_t *frame) {
     uint16_t target_ticks;
     if (frame == NULL || frame->is_extended || frame->is_remote ||
@@ -15,6 +16,7 @@ static bool h1_is_exact_motor_target(const h1_can_frame_t *frame) {
     target_ticks = (uint16_t)frame->data[0] | ((uint16_t)frame->data[1] << 8U);
     return target_ticks <= H1_MOTOR_MAX_POSITION_TICKS;
 }
+#endif
 
 static esp_err_t start_control(int tx_gpio, int rx_gpio, bool v2) {
     twai_general_config_t general =
@@ -54,6 +56,7 @@ esp_err_t h1_gateway_twai_start_v2_control(int tx_gpio, int rx_gpio) {
     return start_control(tx_gpio, rx_gpio, true);
 }
 
+#if !defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
 static bool enqueue_motor_target(const h1_can_frame_t *frame, bool single_shot) {
     twai_message_t message = {0};
     if (!h1_is_exact_motor_target(frame)) {
@@ -67,13 +70,24 @@ static bool enqueue_motor_target(const h1_can_frame_t *frame, bool single_shot) 
     memcpy(message.data, frame->data, frame->dlc);
     return twai_transmit(&message, 0) == ESP_OK;
 }
+#endif
 
 bool h1_gateway_twai_h2_enqueue_motor_target(void *context, const h1_can_frame_t *frame) {
     (void)context;
+#if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
+    (void)frame;
+    return false; /* Bench-only diagnostic image: no application CAN TX. */
+#else
     return enqueue_motor_target(frame, false);
+#endif
 }
 
 bool h1_gateway_twai_v2_enqueue_motor_target(void *context, const h1_can_frame_t *frame) {
     (void)context;
+#if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
+    (void)frame;
+    return false;
+#else
     return enqueue_motor_target(frame, true);
+#endif
 }

@@ -40,6 +40,11 @@ operator approval. **No new flash/control attempt is authorized by this guide.**
 
 ## Controller semantics
 
+A separate [Source-fault test profile](session-v2-source-fault.md) prepares a
+startup software-failure experiment. Its `v2-source-fault-*` commands/manifests
+cannot substitute for the normal image; it has no application enqueue.
+Preparation does not authorize its flash or change normal defaults.
+
 - Classic CAN 500000 bit/s; UART0 binary 115200 8N1. App/bootloader logs remain
   disabled. No v1 fallback. Connect/capture Ready are not transmit permission.
 - The guarded runtime alone validates scoped Arm, a nonzero one-use grant,

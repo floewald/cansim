@@ -5,6 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Active software preparation:** [controlled source-fault profile](guarded-source-fault-profile.md),
+branch `codex/guarded-source-fault-profile` from synchronized `917a2fc` (PR #80
+receipt merged; do not repeat its flash/healthy run). Prepare separate compile-time
+gateway-only Source-fault image, no host toggle or electrical bus disturbance,
+with unconditional controller-enqueue refusal and explicit image/manifest guards.
+Normal images and existing wire/runtime contracts stay unchanged. Focused TDD,
+same-path C/Rust evidence and targeted review precede integration. Physical
+fault-image flash/check plus normal restoration/baseline need one fresh named
+procedure approval after software preparation; no hardware action yet authorized.
+
 **Latest completed HIL gate:** [healthy deployment/receive receipt](../../hil/fixtures/guarded-discovery-repair-2026-10-18.md).
 PR #79 merged at `08e5132`; one newly approved guarded gateway build/flash and
 five-second RX-only run PASS: 60 frames (50 status/10 heartbeat), clean Stop,

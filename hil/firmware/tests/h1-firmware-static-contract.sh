@@ -87,6 +87,20 @@ for setting in ESP_CONSOLE_NONE LOG_DEFAULT_LEVEL_NONE BOOTLOADER_LOG_LEVEL_NONE
   expect_match "^CONFIG_${setting}=y$" "${GUARDED_DEFAULTS}"
 done
 
+# Injection exists only in its explicitly expected component-wide test build.
+readonly SOURCE_FAULT_DEFAULTS="${FIRMWARE_DIRECTORY}/h1-gateway/session-v2-source-fault.defaults"
+expect_match '^CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=n$' "${GUARDED_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=y$' "${SOURCE_FAULT_DEFAULTS}"
+expect_match '^CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE=y$' "${SOURCE_FAULT_DEFAULTS}"
+for setting in CANSIM_SESSION_V2_RX_PROFILE CANSIM_H2_PHYSICAL_TX_PROFILE CANSIM_H1_FAULT_BENCH_PROFILE; do
+  expect_match "^CONFIG_${setting}=n$" "${SOURCE_FAULT_DEFAULTS}"
+done
+for setting in ESP_CONSOLE_NONE LOG_DEFAULT_LEVEL_NONE BOOTLOADER_LOG_LEVEL_NONE; do
+  expect_match "^CONFIG_${setting}=y$" "${SOURCE_FAULT_DEFAULTS}"
+done
+expect_match 'H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE' "${GUARDED_V2}"
+expect_match 'H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE' "${GATEWAY_H2_TWAI}"
+
 # The motor wrapper may publish only the two fixture-owned fixed output IDs.
 expect_match 'H1_MOTOR_STATUS_ID' "${MOTOR_TWAI}"
 expect_match 'H1_MOTOR_HEARTBEAT_ID' "${MOTOR_TWAI}"
