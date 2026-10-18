@@ -104,3 +104,30 @@ hub is exonerated or flashing is proven causal. Duration and device history
 also differ. Next proposed experiment: capture around one controlled gateway
 reset without a flash, then one RX-only discovery; it needs its own scoped
 approval and complete event coverage. Do not repeat the earlier flash run.
+
+## Follow-up — operator-coordinated reset capture
+
+User asked for the recording/reset cue and then reported done. Source d873e41;
+installed bfab421 marker image and wiring unchanged. No serial owner or other
+acquisition process found. One acquisition only, same conn1.6/D0..D4/8MHz,
+requested240M samples, no trigger, wall deadline35s. No flash, serial open,
+host request, ECU reset or control command by the agent. User was told to
+press gateway EN/reset once only after incoming logic samples were confirmed.
+
+Started 2026-10-18 12:46:25 UTC (14:46:25 Europe/Berlin). Acquisition completed
+exit0, wall30.073s, actual240,000,000 samples/30.000s, no empty USB timeout or
+short-capture warning. D0/D1 sampled high with zero transitions; D4 low with
+zero transitions. D2/D3 active, not decoded for CAN acceptance. No complete
+marker frame or UART startup activity is present. The button press time
+relative to that window is not independently established by the reply done.
+Acquisition completeness PASS; reset-event coverage/startup-stage inference
+UNPROVED. Absence is not a firmware/probe fault diagnosis. No repeat requested.
+
+Originals ignored in hil/artifacts/gateway-reset-capture-kxkqVd/: waveform.sr,
+capture.log/stdout, start-utc.txt and status.txt; derived marker-analysis.json
+and inspect-markers.py kept separate. Waveform SHA-256:
+bd443c69f8047c61c7a357f52b591ac61f83209a9a20a280ef0ea532d5439a43.
+Serial/analyser released; firmware unchanged, no restoration. Next clarify
+operator timing before proposing another capture or assigning a cause. A
+complete capture with no event does not prove the event never occurred outside
+its window. Keep investigation branch unmerged.

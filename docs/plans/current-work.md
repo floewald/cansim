@@ -22,8 +22,12 @@ installed, ECU unchanged, ports/analyser released. Root cause unresolved.
 analyser-only baseline at bc8b7bc PASS: same hub/channels/8MHz, actual80M samples/
 10s, no empty USB timeouts, D4 low. No ESP reset/flash/host request; marker image
 unchanged. Driver source/logs explain65 empty transfers ending the earlier
-capture, not why data stopped. Next propose one reset-only paired capture
-(no reflash) with fresh scoped approval; no further hardware action authorized.
+capture, not why data stopped. One subsequently approved operator-reset capture
+at d873e41 completed240M samples/30s with no USB errors, but D0/D1/D4 have zero
+transitions; no reset/marker event is visible. User reports done, exact button
+timing relative to acquisition unresolved. No host request/reset/flash by agent;
+firmware unchanged, owners released. Next clarify timing; no repeat/reset or
+firmware/probe fault conclusion. See the same run receipt for originals/hash.
 Learning guide updated with guarded binding and measurement-evidence lesson.
 Documentation checkpoints change HEAD; rebuild/verify before a future flash.
 See [the investigation continuation](gateway-gpio25-stage-marker.md#investigation-continuation).
