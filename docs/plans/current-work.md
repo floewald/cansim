@@ -11,11 +11,16 @@ codex/gateway-fault-investigation from synchronized
 User now wants diagnostics/regression/repair/HIL verification grouped into one
 useful fault-resolution PR, not separate intermediate merges. No further merge
 until fixed and verified or scope explicitly reconsidered. Operator reports
-CH5/internal D4 connected to gateway D25. One complete named flash/30s capture/
-RX-only diagnostic procedure has been proposed; current bench confirmation and
-approval are pending. No new hardware action has occurred. Source-bound marker
-build at 5d408b6 succeeded; documentation checkpoints change HEAD, so rebuild
-and verify at the selected deployment revision before any approved flash.
+CH5/internal D4 connected to gateway D25. One freshly confirmed/approved
+observer procedure at bfab421 completed: gateway marker-image flash verified;
+one Discover got a real Failed report at epoch0, recording7records finalized
+and independently reopened. **Analyser acceptance FAIL:** USB timeouts, only
+44,452,352/240M samples (5.556544/30s); D4 high/no marker frames in retained prefix.
+CLI exit0 is not completeness. No retry/restoration; bfab421 marker image remains
+installed, ECU unchanged, ports/analyser released. Root cause unresolved.
+[Run receipt](../../hil/fixtures/gpio25-observer-2026-10-18.md). Next offline
+capture-failure/old-new firmware analysis, not blind reflash or early merge.
+Documentation checkpoints change HEAD; rebuild/verify before a future flash.
 See [the investigation continuation](gateway-gpio25-stage-marker.md#investigation-continuation).
 
 **Software preparation complete:** [GPIO25 stage-marker test image](gateway-gpio25-stage-marker.md),

@@ -1,0 +1,72 @@
+# GPIO25 observer run — 2026-10-18
+
+Branch: codex/gateway-fault-investigation; keep open until the agreed fault
+repair/verification outcome. Source bfab4217adca65fe35a642e90921842053afd339,
+firmware implementation unchanged from reviewed c84172b. Run started
+2026-10-18 10:35:17 UTC (12:35:17 Europe/Berlin).
+
+## Approved scope and image
+
+Operator freshly confirmed isolated 500 kbit/s bench, gateway usbserial-0001,
+ECU usbserial-6, shared GND/termination and no servo unchanged; only new wire
+CH5/internal D4 to gateway GPIO25. One named gateway diagnostic flash, 30s
+analyser acquisition and RX-only discovery check approved. Both serial ports
+unowned and no other acquisition process before the run. No owner was killed.
+
+Rebuilt/verified session-v2-source-fault-marker against clean bfab421. Pinned
+IDF b774170ff46c393eeb5e495ea37936038d3f4f4f; console/default/bootloader logs
+disabled. Single helper flash exit0, all image hashes verified, deliberate
+RTS hard reset. ECU unchanged; no Arm, application CAN or motor commands.
+
+| Identity | SHA-256 |
+| --- | --- |
+| Marker app | 2dcefa56edb8f959c6746e2ca1f85612a31d24153a4c2cfbdd218438f1eaf058 |
+| Copied source-bound manifest | 6f339b231fa25790e66482645d739c1b637459ef98a7d8cb99a59f2ef91fcc0a |
+| RX host executable | 80c1012f6fd5a7797be1474e3b83a53cdaf1da74c972dfb397330669139c1c8a |
+
+## Observed results
+
+- **On-device Failed diagnostic accepted for this image/boot.** One Discover
+  request1 locally accepted; real correlated Report boot10333370943390487746,
+  epoch0, Failed, bitrate500000. Host exit1 is the expected failed-source result,
+  not healthy capture. No Start/Ready, frames or fabricated Stop. Recording
+  submitted/acknowledged7, finalized; independent offline reopen exit0 retains
+  Finalized7records and the same Failed report/summary. Omitted records/bytes0/0.
+- **Analyser acceptance FAIL despite CLI exit0.** Explicit fx2lafw conn1.6,
+  D0..D4, 8MHz, requested240M samples/no trigger. Incoming logic confirmed before
+  flashing. USB transfers subsequently timed out; CLI stopped after about34.5s,
+  warning `Device only sent 44452352 samples.` Archive contains44,452,352 samples,
+  only5.556544s of nominal sample time, not the requested30s. Do not assume this
+  prefix contains complete post-flash startup/reply or uninterrupted wall time.
+- D4 has zero transitions, sampled high throughout the retained prefix. No
+  complete GPIO marker frames can be decoded. This does not prove absent
+  startup/execution, failed GPIO configuration or a wrong clip. D0/D1 have
+  activity, including flashing traffic; offline UART byte counts673/4432 are
+  not interpreted as the host diagnostic reply or application traffic.
+
+No repeat, reset, new flash or restoration followed the incomplete acquisition.
+Gateway remains on the bfab421 marker test image, not normal firmware. Ports
+and analyser released. The new image responds, but reset, added observation
+and changed implementation/link layout prevent assigning a historical cause.
+No claim that the earlier 74a60ab silence is reproduced, repaired or explained.
+
+## Retained local evidence and next step
+
+Originals stay ignored in hil/artifacts/gpio25-observer-WBD2vX/: waveform.sr,
+capture.log, flash.log, host.diag, host.csrs, host.log, reopen.log, copied build
+manifest and exact run-once.sh. Derived offline marker-analysis.json,
+inspect-markers.py and UART byte exports remain separate. No raw fixture is
+promoted by this metadata receipt.
+
+| Original | SHA-256 |
+| --- | --- |
+| waveform.sr | 79c5703a3cc9fabaaa3dd7d86c3abfc17a05b2c2919eca35f7dc85a7f887e5a1 |
+| host.diag | 73433b5795bc7d74023f3353c5954b4365d2d3f086d996abc1b7f80b6b8cd374 |
+| host.csrs | 6baee5b17ae871159f09969288cbf94369fd1489c6edd9859c9f2f3fcddde803 |
+
+Next: offline review of the analyser transfer failure and old/new firmware
+differences; agree a capture that can actually cover boot before another
+physical procedure. Validate actual sample count/transport diagnostics, not
+just CLI exit0. No speculative firmware repair or blind HIL retry. Historical
+cause, GPIO stage observation, healthy restoration/control and actuator behavior
+remain open. The branch must not merge on this diagnostic checkpoint alone.

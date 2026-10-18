@@ -133,3 +133,11 @@ With 9% account budget reported, limit the immediate attempt to that single
 diagnostic procedure and its evidence/handoff. Do not start an unbounded repair
 or merge because the budget is low. If approval is unavailable, retain this
 checkpoint and leave hardware untouched.
+
+The proposed procedure was subsequently freshly confirmed and performed once
+at bfab421: [observer run receipt](../../hil/fixtures/gpio25-observer-2026-10-18.md).
+New image returns the expected Failed diagnostic and preserves/reopens7records,
+but analyser acquisition is incomplete (44,452,352/240M samples, USB timeouts).
+D4 remains high in that prefix, so no stage interpretation is justified.
+No retry/restoration; marker image stays installed. Historical silence remains
+unresolved; keep branch unmerged and investigate offline before a new HIL plan.
