@@ -15,10 +15,16 @@ reopened with the same failed summary. This is FAIL, not expected Failed-report
 acceptance. **Test image remains installed; normal restoration NOT attempted.**
 Both ports released, ECU/analyser/actuators untouched; no Arm/control/retry.
 Originals ignored in `hil/artifacts/session-v2-source-fault-HBVgUn/`.
-Awaiting one user decision: restore normal image + one healthy baseline, or
-preserve fault state for a separately planned investigation. No source cause
-is assigned. The receipt supersedes the no-hardware-yet preparation pointer
-below; do not repeat its completed flash/check or infer restoration permission.
+Operator then requested one paired analyser observation:20s/8MHz/160M samples,
+one RX-only run, no flash/deliberate reset. All48 host request bytes exactly
+match D1/RX0 decode; D0/TX0 sampled high throughout, no reply. Internal UART
+consumption/startup/progress and TX clip contact remain unproved; no root cause.
+Originals ignored in hil/artifacts/source-fault-paired-NXBi6G/.
+Test image still installed, serial ports/analyser released. Next inspect
+startup/Failed diagnostic and UART-driver seams before proposing minimal
+instrumentation; no blind retry, spare-pin attachment or repair yet authorized.
+Restoration/healthy baseline remains a separate decision. The receipt supersedes
+the no-hardware-yet pointer below; do not repeat either completed run.
 
 **Software preparation complete:** [controlled source-fault profile](guarded-source-fault-profile.md),
 branch `codex/guarded-source-fault-profile` from synchronized `917a2fc` (PR #80

@@ -82,3 +82,45 @@ this documentation receipt changes Git identity, not firmware behavior.
 No further physical action follows from this record itself. Electrical fault
 generation, real controller-alert detection, original intermittent cause,
 native UI/control, load and actuator shutdown remain unproved.
+
+## Follow-up — one paired observation, no restoration
+
+Operator requested an analyser follow-up with the bench/image still in place.
+At clean receipt-only20d8e09 (firmware/host source74a60ab), a selected fx2lafw
+scan found Saleae Logic, conn1.6,D0..D7. No serial/analyser owner was present;
+ports unowned before/after. No flash, deliberate reset, Arm/control or wiring
+change. Existing mapping: CH1/D0 gatewayTX0, CH2/D1 gatewayRX0, CH3/D2 ECUCTX,
+CH4/D3 gatewayCRX. Physical clip placement/contact not independently inspected.
+
+One8MHz/160M-sample/no-trigger capture completed exit0, exactly20s of samples
+and no reported transfer failure. One RX-only --seconds1 run during acquisition
+exited1 on discovery deadline, no reply/Ready/frames. Independent stream reopen
+exit0 retained Finalized3records and the same failed summary. No restoration.
+
+Offline115200/8N1 UART: **all48 D1 bytes exactly match original host writes**;
+first request about5.325s into capture, all3requests contained. **D0 stays high
+for all160M samples**, decoded0bytes. The request reaches the probed RX lane;
+internal consumption/startup/handler execution and TX clip contact remain
+unproved. D2 high throughout,D3 active; no clean CAN acceptance is claimed.
+Optional offline CAN annotations were noisy/inconclusive; decoder interrupted
+to bound output, without interrupting acquisition or hardware.
+
+Originals stay ignored in hil/artifacts/source-fault-paired-NXBi6G/, no promotion.
+
+| Original | SHA-256 |
+| --- | --- |
+| waveform.sr | b6940b26083834a055e444089ef4a0fcb088a5efd7c55e314b94e608b2e7e816 |
+| host.diag | 36606f00309bf559fac0ee02ec97acd0a94771239e540cb576428b5b61e5e2ee |
+| host.log | 95ae2c94fad65aab97f468305dfb16807071472268cc7ba10a2652f9ee972cba |
+| receive.csrs | ee10af6134bf0d1dae8bb0266ed7aa145237131ac4441870f5d4befc598a72a4 |
+| gateway-rx.bin | 5c217cf900b4f9c90ec4530f86254d7c837503699af164b22116b7bd3477fcd9 |
+| gateway-tx.bin | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
+
+Next inspect startup return/Failed diagnostic service and real UART-driver
+seams. This original capture is not a claimed deterministic reproducer.
+If progress remains invisible, propose minimal diagnostic firmware with
+successful-start, loop/request and reply-write observations. A spare GPIO
+without instrumentation proves nothing; verify a free output pin first.
+EN can show reset assertion, not parser/application progress.
+No repair/instrumentation flash, restoration or extra run follows from this
+completed observation. Test image remains installed.
