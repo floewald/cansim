@@ -141,6 +141,24 @@ target_link_libraries(h1_startup_diagnostics_tests PRIVATE h1_gateway_v2_guarded
 target_compile_definitions(h1_startup_diagnostics_tests PRIVATE H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1)
 target_compile_options(h1_startup_diagnostics_tests PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME h1_startup_diagnostics_tests COMMAND h1_startup_diagnostics_tests)
+add_executable(h1_gpio25_marker_tests tests/gateway_marker_tests.c
+    ../h1-gateway/main/h1_gateway_marker_espidf.c)
+target_include_directories(h1_gpio25_marker_tests PRIVATE tests/uart-fakes tests/fakes ../h1-gateway/main)
+target_compile_definitions(h1_gpio25_marker_tests PRIVATE H1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1)
+target_compile_options(h1_gpio25_marker_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gpio25_marker_tests COMMAND h1_gpio25_marker_tests)
+add_executable(h1_marker_startup_diagnostics_tests
+    tests/gateway_startup_diagnostics_tests.c
+    ../h1-gateway/main/h1_gateway_guarded_v2_espidf.c
+    ../h1-gateway/main/h1_gateway_uart_espidf.c
+    ../h1-gateway/main/h1_gateway_twai_h2_espidf.c
+    ../h1-gateway/main/h1_gateway_marker_espidf.c)
+target_include_directories(h1_marker_startup_diagnostics_tests PRIVATE tests/uart-fakes tests/fakes ../h1-gateway/main)
+target_link_libraries(h1_marker_startup_diagnostics_tests PRIVATE h1_gateway_v2_guarded_runtime h1_fault_bench_policy)
+target_compile_definitions(h1_marker_startup_diagnostics_tests PRIVATE
+    H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1 H1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1)
+target_compile_options(h1_marker_startup_diagnostics_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_marker_startup_diagnostics_tests COMMAND h1_marker_startup_diagnostics_tests)
 add_test(NAME h1_failed_discovery_vectors_consistency
     COMMAND ${CMAKE_COMMAND}
         -DPRODUCER=$<TARGET_FILE:h1_guarded_v2_platform_tests>

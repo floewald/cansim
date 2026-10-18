@@ -45,6 +45,15 @@ config CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE
         remains available. Requires its own build profile/manifest. Not a
         physical CAN error generator or normal demo image.
 
+config CANSIM_SESSION_V2_SOURCE_FAULT_MARKER
+    bool "Enable GPIO25 stage markers in the separate Source-fault marker image"
+    depends on CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE
+    default n
+    help
+        Drives gateway GPIO25 with bounded framed diagnostic pulse codes.
+        Requires its separately named image/manifest and a verified free pin.
+        No UART0 debug text; not timing-equivalent normal firmware.
+
 config CANSIM_H1_FAULT_BENCH_PROFILE
     bool "Enable the H3 bounded serial fault bench profile"
     depends on CANSIM_H1_PHYSICAL_PROFILE

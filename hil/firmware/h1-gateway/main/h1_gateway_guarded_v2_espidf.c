@@ -12,9 +12,14 @@ static size_t write_bytes(void *context, const uint8_t *bytes, size_t n) {
         d->last_write_requested = (uint32_t)n;
         d->last_write_accepted = 0U;
         d->write_pending = true;
+        if (d->write_attempts == 1U) h1_gateway_marker_emit(H1_MARKER_WRITE_BEGIN);
     }
     const size_t accepted = h1_gateway_uart_write_bytes(bytes, n);
-    if (d != NULL) { d->last_write_accepted = (uint32_t)accepted; d->write_pending = false; }
+    if (d != NULL) {
+        d->last_write_accepted = (uint32_t)accepted; d->write_pending = false;
+        if (d->write_attempts == 1U)
+            h1_gateway_marker_emit(accepted == n ? H1_MARKER_WRITE_ACCEPTED : H1_MARKER_WRITE_UNCERTAIN);
+    }
     return accepted;
 }
 
@@ -66,6 +71,11 @@ bool h1_gateway_guarded_v2_start(h1_v2_guarded_runtime_t *r, int tx_gpio, int rx
 bool h1_gateway_guarded_v2_start_diagnosed(h1_v2_guarded_runtime_t *r, int tx_gpio, int rx_gpio,
                                         h1_gateway_diagnostics_t *diagnostics) {
     if (diagnostics != NULL) *diagnostics = (h1_gateway_diagnostics_t){0};
+#if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER)
+    /* A failed GPIO observer must not substitute for actual gateway startup.
+     * This is called once per boot, never a host-request reset/replay path. */
+    (void)h1_gateway_marker_start();
+#endif
     h1_gateway_diag_begin(diagnostics, H1_GATEWAY_START_RUNTIME);
     const uint64_t boot = ((uint64_t)esp_random() << 32U) | esp_random();
     /* Preserve the first failed stage; never run a later initializer or recover
@@ -84,6 +94,7 @@ bool h1_gateway_guarded_v2_start_diagnosed(h1_v2_guarded_runtime_t *r, int tx_gp
     if (started && diagnostics != NULL) {
         diagnostics->startup_stage = H1_GATEWAY_START_COMPLETE;
         diagnostics->startup_complete = true;
+        h1_gateway_marker_emit((unsigned)H1_GATEWAY_START_COMPLETE + 1U);
     }
     return started;
 }
@@ -95,7 +106,10 @@ void h1_gateway_guarded_v2_step(h1_v2_guarded_runtime_t *r) {
 void h1_gateway_guarded_v2_step_diagnosed(h1_v2_guarded_runtime_t *r,
                                        h1_gateway_diagnostics_t *diagnostics) {
     if (r == NULL || r->busy || r->rx.writing) return;
-    if (diagnostics != NULL) h1_gateway_diag_count(&diagnostics->step_calls);
+    if (diagnostics != NULL) {
+        h1_gateway_diag_count(&diagnostics->step_calls);
+        if (diagnostics->step_calls == 1U) h1_gateway_marker_emit(H1_MARKER_FIRST_STEP);
+    }
     /* Handle old terminal evidence before UART can stage new controller work.
      * Never carry a pre-enqueue alert snapshot across dispatch. */
     if (r->rx.state != H1_V2_FAILED) check_alerts(r);
@@ -103,11 +117,17 @@ void h1_gateway_guarded_v2_step_diagnosed(h1_v2_guarded_runtime_t *r,
     for (unsigned i = 0; i < 256U; ++i) {
         uint8_t byte;
         if (!h1_gateway_uart_try_read_byte_diagnosed(&byte, i == 0U ? pdMS_TO_TICKS(10) : 0, diagnostics)) break;
-        const h1_v2_rx_receive_result_t result = h1_v2_guarded_receive_byte(r, byte, (uint64_t)esp_timer_get_time());
         if (diagnostics != NULL) {
             h1_gateway_diag_count(&diagnostics->rx_bytes);
+            if (diagnostics->rx_bytes == 1U) h1_gateway_marker_emit(H1_MARKER_FIRST_RX);
+        }
+        const h1_v2_rx_receive_result_t result = h1_v2_guarded_receive_byte(r, byte, (uint64_t)esp_timer_get_time());
+        if (diagnostics != NULL) {
             diagnostics->last_receive_result = result;
-            if (result == H1_V2_RX_PREPARED) h1_gateway_diag_count(&diagnostics->prepared_requests);
+            if (result == H1_V2_RX_PREPARED) {
+                h1_gateway_diag_count(&diagnostics->prepared_requests);
+                if (diagnostics->prepared_requests == 1U) h1_gateway_marker_emit(H1_MARKER_FIRST_PREPARED);
+            }
         }
     }
     flush(r, diagnostics);

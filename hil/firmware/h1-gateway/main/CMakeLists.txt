@@ -22,7 +22,7 @@ idf_component_register(
 if(H1_BUILD_PROFILE STREQUAL "fault-bench")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE H1_EXPECT_FAULT_BENCH_PROFILE=1)
 endif()
-if(H1_BUILD_PROFILE STREQUAL "session-v2-rx" OR H1_BUILD_PROFILE STREQUAL "session-v2-guarded" OR H1_BUILD_PROFILE STREQUAL "session-v2-source-fault")
+if(H1_BUILD_PROFILE STREQUAL "session-v2-rx" OR H1_BUILD_PROFILE STREQUAL "session-v2-guarded" OR H1_BUILD_PROFILE STREQUAL "session-v2-source-fault" OR H1_BUILD_PROFILE STREQUAL "session-v2-source-fault-marker")
     target_sources(${COMPONENT_LIB} PRIVATE
         ../../h1-portable-cores/src/gateway_packet_v2.c
         ../../h1-portable-cores/src/gateway_session_payload_v2.c
@@ -34,10 +34,14 @@ if(H1_BUILD_PROFILE STREQUAL "session-v2-rx" OR H1_BUILD_PROFILE STREQUAL "sessi
         target_sources(${COMPONENT_LIB} PRIVATE h1_gateway_session_v2_espidf.c)
     else()
         target_compile_definitions(${COMPONENT_LIB} PRIVATE H1_EXPECT_SESSION_V2_GUARDED_PROFILE=1)
-        if(H1_BUILD_PROFILE STREQUAL "session-v2-source-fault")
+        if(H1_BUILD_PROFILE STREQUAL "session-v2-source-fault" OR H1_BUILD_PROFILE STREQUAL "session-v2-source-fault-marker")
             # Component-wide: both startup injection and hard enqueue refusal
             # are present only in this independently identified test image.
             target_compile_definitions(${COMPONENT_LIB} PRIVATE H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1)
+        endif()
+        if(H1_BUILD_PROFILE STREQUAL "session-v2-source-fault-marker")
+            target_compile_definitions(${COMPONENT_LIB} PRIVATE H1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1)
+            target_sources(${COMPONENT_LIB} PRIVATE h1_gateway_marker_espidf.c)
         endif()
         target_sources(${COMPONENT_LIB} PRIVATE
             h1_gateway_guarded_v2_espidf.c

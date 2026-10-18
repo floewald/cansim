@@ -5,6 +5,12 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Active preparation:** [GPIO25 stage-marker test image](gateway-gpio25-stage-marker.md),
+branch codex/gateway-gpio25-stage-marker from synchronized 7563496 (PR #83).
+Operator confirmed gateway D25 unused/accessible. Prepare separate test image
+and bounded framed stage codes; no UART0 text or normal-image GPIO change.
+No probe attachment, reset, flash or capture in this software slice.
+
 **Software preparation complete:** [gateway startup-stage diagnostics](gateway-startup-stage-diagnostics.md),
 branch codex/gateway-startup-stage-diagnostics from synchronized da661ae (PR #82
 integrated receipt/probe correction). Preserve exact startup stage/SDK errors

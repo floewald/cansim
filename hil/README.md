@@ -28,6 +28,7 @@ Choose the procedure for the claim being checked; do not run every profile.
 | Prepare one headless guarded-v2 cycle | [Guarded v2 CLI](docs/session-v2-guarded-cli.md): synthetic transport/owner/audit/trace proof and explicit opt-in HIL procedure; no native or physical proof implied. |
 | Verify the bounded fault profiles | [Fault-bench procedure](docs/fault-bench-verification.md). |
 | Prepare the v2 Failed-discovery exercise | [Controlled Source-fault procedure](docs/session-v2-source-fault.md): software-injected startup failure, not an electrical fault generator. |
+| Observe gateway startup and first UART progress | [GPIO25 stage-marker preparation](docs/gateway-gpio25-stage-marker.md): separate fault image, complete framed pulses, no normal-image GPIO output. |
 | Prepare the logic analyser and observe gateway UART startup | [Beginner analyser guide](docs/logic-analyser-getting-started.md), then the [paired measurement](docs/startup-uart-measurement.md). Tool preparation does not authorize discovery/capture. |
 | Add a powered servo or debugger | [Actuator preflight](docs/servo-actuator-preflight.md), including independent power-off. |
 

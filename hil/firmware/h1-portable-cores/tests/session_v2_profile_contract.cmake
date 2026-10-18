@@ -41,6 +41,17 @@ check_profile(guarded_wrong_expectation fail ${valid} -DH1_EXPECT_SESSION_V2_GUA
 set(source_fault ${guarded} -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1
     -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=1)
 check_profile(source_fault pass ${source_fault})
+set(marker ${source_fault} -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1
+    -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=1 -DH1_TWAI_TX_GPIO=21 -DH1_TWAI_RX_GPIO=22)
+check_profile(marker pass ${marker})
+check_profile(marker_without_expectation fail ${source_fault} -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=1)
+check_profile(marker_without_config fail ${source_fault} -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1)
+check_profile(marker_without_source_fault fail ${guarded}
+    -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=1 -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1)
+check_profile(marker_tx_collision fail ${source_fault} -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1
+    -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=1 -DH1_TWAI_TX_GPIO=25 -DH1_TWAI_RX_GPIO=22)
+check_profile(marker_rx_collision fail ${source_fault} -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER=1
+    -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=1 -DH1_TWAI_TX_GPIO=21 -DH1_TWAI_RX_GPIO=25)
 check_profile(source_fault_missing_expectation fail ${guarded}
     -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=1)
 check_profile(source_fault_missing_config fail ${guarded}
