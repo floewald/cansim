@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Latest HIL — runtime diagnostic installed:** user approved one gateway0001
+flash/reset and5s RX-only check; ECU6 unchanged, no servo, GPIO25 still CH5/D4.
+Clean9a02947 runtime-marker app931a55c4/manifest/ELF preserved and flash verified.
+Full20s/8MHz capture:61 frames/clean Stop/fault=None,468 I/O events/5679 bytes,
+untruncated; analyser UART bytes equal host112written/5567read exactly.
+Decoded20,738 complete progress frames and143 ambiguous candidates; repeated
+scheduler20/21 progress, no observed watchdog reset. Final UART-entry7 at
+19.996s is capture-end censored, NOT a hang. [Run receipt](../../hil/fixtures/runtime-progress-2026-10-18.md).
+**Diagnostic firmware remains installed**, not normal e5606f4; no restoration
+was authorized/attempted. Source/analyser released, ports unowned. Root cause
+not reproduced; no more reset/retry/control implied. Next agree a bounded
+same-boot condition experiment or normal restoration. Keep investigation open.
+
 **Native handshake recurrence — investigation reopened:** PR #85 merged and
 main synchronized at `886deb6`; new branch `codex/native-handshake-diagnostics`.
 The user's next native Connect retained 35 events/48 bytes: three accepted

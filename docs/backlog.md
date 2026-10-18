@@ -16,6 +16,10 @@ normal guarded GPIO25 progress profile,29 host checks, unchanged watchdog
 configuration, actual isolated images/manifests and core gate PASS. No flash
 or root-cause repair; [bounded diagnostic HIL](../hil/docs/gateway-runtime-progress.md)
 is next after its named approval/preflight and selected-revision build check.
+That [first diagnostic HIL step](../hil/fixtures/runtime-progress-2026-10-18.md)
+now passes deployment/61-frame receive/runtime-progress observation, but does
+not reproduce the watchdog. Diagnostic firmware remains installed; normal
+restoration or a same-boot condition experiment is the next scoped decision.
 
 The gateway investigation is operationally closed at the user's request as
 suspected wiring/connection-related, with exact historical cause unconfirmed.

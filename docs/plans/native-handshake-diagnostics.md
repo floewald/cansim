@@ -123,6 +123,18 @@ diagnostic deployment/paired observation, not another normal-image retry.
 Receipt commits invalidate these build manifests' exact HEAD matches; rebuild
 and verify the selected clean deployment revision before requesting flash.
 
+### First diagnostic HIL observation
+
+User explicitly approved deployment at clean9a02947 plus one bounded check.
+[Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md): gateway-only flash
+verified, full20s analyser capture,61 frames/clean Stop, exact bidirectional
+UART/host equality and repeated runtime/scheduler progress.20,738 complete
+decoded frames/143 ambiguous candidates; no watchdog reproduced. A final
+read-entry at the capture boundary is not a hang. Diagnostic image remains
+installed by agreed scope; ECU untouched, no servo/control/restoration.
+Next condition experiment/restoration is a new bounded decision, not another
+automatic retry or a root-cause closure. Source/analyser owners released.
+
 ## Requested follow-up — not implemented
 
 The [single paired observation](../../hil/fixtures/native-handshake-paired-2026-10-18.md)
