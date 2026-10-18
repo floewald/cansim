@@ -24,10 +24,15 @@ same-state CLI-versus-UI comparison. Source/analyser released, ports unowned.
 **Authorized next slice — runtime checkpoint preparation:** separate normal
 `session-v2-runtime-marker` image now adds GPIO25 operation entry/return and
 scheduler pause/resumption without Source injection or watchdog changes.
-All29 firmware host checks, helper/static/profile guards and one targeted
-review PASS. Actual SDK build/symbol/watchdog comparison and final core gate
-pending from clean checkpoint. No hardware operation or cause/fix claimed;
+Code4409bb5: all29 firmware host checks, helper/static/profile guards, one
+targeted review and `cargo xtask check` (630 Rust/235 Markdown) PASS. Actual
+pinned-SDK runtime, normal and old fault-marker builds/manifests verify;
+observer symbols occur only in their own images; watchdog settings match.
+No hardware operation or cause/fix claimed;
 installed image remains normal e5606f4. See [runtime guide](../../hil/docs/gateway-runtime-progress.md).
+Next separately approved gateway-only diagnostic flash/paired observation;
+no further run implied. Receipt commits invalidate manifest HEAD matches:
+rebuild/verify selected clean deployment revision first. Keep branch open.
 [Incident and next report slice](native-handshake-diagnostics.md) records original
 artifact/hash, measurement bounds and requested local support-report feature.
 General report export/error persistence is not implemented. Preserve running

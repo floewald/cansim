@@ -89,10 +89,39 @@ manifest substitution and static/default-input checks pass. Initial missing
 producer and missing profile-expectation guards failed before implementation
 (`/tmp/cansim-progress-red.log`, `/tmp/cansim-progress-profile-red.log`).
 One targeted plan/completed-diff review is closed PASS for observer/profile
-isolation, return semantics, fresh clocks and timing limits. Full core gate
-and source-bound actual ESP builds/symbol/watchdog comparison are the next
-checks from the clean checkpoint; do not flash. See the
+isolation, return semantics, fresh clocks and timing limits. See the
 [runtime guide](../../hil/docs/gateway-runtime-progress.md) for codes and limits.
+
+### Final preparation evidence
+
+Code checkpoint `4409bb5cdc8efe25d3a1f9f902e0e1186e5e1c3e`:
+
+- Firmware host suite29/29, helper/static/default contracts PASS;
+  `/tmp/cansim-progress-final-host.log`, `/tmp/cansim-progress-final-helper.log`.
+- `cargo xtask check` PASS:630 Rust tests, format/lint and235 Markdown files;
+  `/tmp/cansim-progress-core-gate.log`. Receipt edits below are docs-only.
+- Actual pinned-ESP-IDF runtime-marker, normal guarded and old Source-fault
+  marker builds PASS; `/tmp/cansim-progress-esp-runtime.log`,
+  `/tmp/cansim-progress-esp-normal.log`, `/tmp/cansim-progress-esp-old-marker.log`.
+  Independent source/hash/profile manifest verification of all three PASS;
+  `/tmp/cansim-progress-manifest-verify.log`.
+- Actual ELF symbols: `h1_gateway_progress_start/error` only in runtime-marker;
+  `h1_gateway_marker_start/error` only in old Source-fault marker. Generated
+  watchdog settings identical across all three. Runtime has no Source injection;
+  normal has neither observer. Build does not establish on-device identity.
+- Runtime app SHA-256
+  `05a45e7a1f90f93e19908aa0a040f6e6240c2c146c4618dd7d2db39dc927ae31`;
+  matching ELF `725bd7d139d05ad0140d4dd29c04e051f35cffdfefe16b6d065955a102cbf2b0`;
+  manifest `076b5bd9fa6910863e1b871e4df93f989180c7984d012b8968f3f5004f49e50e`.
+
+No hardware/serial/analyser open, reset, flash, command or restoration occurred
+in this preparation. Installed gateway remains the previously deployed normal
+e5606f4 image, ECU unchanged, historical probe mapping unchanged. Root cause,
+electrical pulse decoding, scheduler timing and diagnostic HIL remain unproved.
+Keep the investigation branch open. Next is one separately approved gateway-only
+diagnostic deployment/paired observation, not another normal-image retry.
+Receipt commits invalidate these build manifests' exact HEAD matches; rebuild
+and verify the selected clean deployment revision before requesting flash.
 
 ## Requested follow-up — not implemented
 

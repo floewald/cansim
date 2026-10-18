@@ -11,6 +11,11 @@ follow-up; current serial diagnostics are not a general crash reporter.
 One subsequently authorized CLI comparison received62 frames after an observed
 ROM `TG0WDT_SYS_RESET`; preserve the [reset evidence](../hil/fixtures/native-handshake-paired-2026-10-18.md#separately-authorized-cli-comparison).
 Do not call it a UI-only defect or same-state recovery; watchdog analysis next.
+Runtime diagnostic preparation is now software-verified at4409bb5: separate
+normal guarded GPIO25 progress profile,29 host checks, unchanged watchdog
+configuration, actual isolated images/manifests and core gate PASS. No flash
+or root-cause repair; [bounded diagnostic HIL](../hil/docs/gateway-runtime-progress.md)
+is next after its named approval/preflight and selected-revision build check.
 
 The gateway investigation is operationally closed at the user's request as
 suspected wiring/connection-related, with exact historical cause unconfirmed.
