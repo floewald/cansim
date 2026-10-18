@@ -8,7 +8,8 @@
     "retainedEvents": null,
     "retainedBytes": null,
     "truncation": null,
-    "error": null
+    "error": null,
+    "connection": {"path": "<private-attempt>/connection.diag", "status": "collecting", "error": null}
   },
   "exported": {
     "path": "<private-attempt>/serial.diag",
@@ -19,6 +20,7 @@
     "retainedEvents": 3,
     "retainedBytes": 2,
     "truncation": null,
-    "error": null
+    "error": null,
+    "connection": {"path": "<private-attempt>/connection.diag", "status": "exported", "error": null}
   }
 }

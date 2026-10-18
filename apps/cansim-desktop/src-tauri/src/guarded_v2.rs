@@ -566,7 +566,12 @@ fn setup(
         nonce,
         500000,
         RxSessionV2Limits::default(),
-        || opener(diagnostics.as_ref().map(|d| d.capture())),
+        || match diagnostics.as_ref() {
+            Some(d) => d
+                .observe_open(|| opener(Some(d.capture())))
+                .map(|p| NativePort(Box::new(p))),
+            None => opener(None),
+        },
         clock,
     ) {
         Ok(rx) => rx,
@@ -1216,6 +1221,84 @@ mod tests {
             capture,
         )
     }
+    #[test]
+    fn guarded_v2_connection_receipt_preserves_failed_open_without_fictitious_drop() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (_dir, settings) = fixture();
+        let mut req = request();
+        req.serial_diagnostics = true;
+        let failed = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |_| Err("original opener failure".into()),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert!(failed.error.unwrap().contains("original opener failure"));
+        let bytes = std::fs::read(Path::new(&failed.destination).join("connection.diag")).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["events"][0]["kind"], "openerEnter");
+        assert_eq!(v["events"][1]["outcome"], "error");
+        assert_eq!(v["events"].as_array().unwrap().len(), 2);
+        assert_eq!(v["process"]["pid"], std::process::id());
+        assert!(!v["process"]["instanceToken"].as_str().unwrap().is_empty());
+        assert!(v["build"]["sourceRevision"].is_string());
+        assert!(leases.claim("failed open released").is_ok());
+    }
+
+    #[test]
+    fn guarded_v2_connection_receipt_tracks_real_source_close_before_export() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (_dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let mut req = request();
+        req.serial_diagnostics = true;
+        let live = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |c| Ok(open_observed(peer.clone(), c)),
+                [0x11; 16],
+            )
+            .unwrap();
+        let path = Path::new(&live.destination).join("connection.diag");
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().len(),
+            0,
+            "no disk work from open/read/write"
+        );
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert!(peer.lock().unwrap().closed);
+        assert!(closed.error.is_none() && !closed.can_arm && !closed.connected);
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(
+            v["events"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["kind"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            [
+                "openerEnter",
+                "openerReturned",
+                "portDropEnter",
+                "portDropReturned"
+            ]
+        );
+        assert_eq!(v["portDropReturnObserved"], true);
+        assert_eq!(
+            peer.lock().unwrap().writes.len(),
+            2,
+            "observer close sends no Stop or control"
+        );
+        assert!(leases.claim("diagnostic close released").is_ok());
+    }
+
     #[test]
     fn guarded_v2_silent_peer_preserves_original_idle_io_without_opening_control() {
         let state = NativeGuardedV2::default();

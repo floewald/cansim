@@ -5,6 +5,19 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Native connection receipt implemented — software verification:** optional
+`connection.diag` beside unchanged serial.diag now retains bounded opener/drop
+timing plus process/build provenance. Separate clocks and destructor/API scope
+are explicit; no DTR/RTS/firmware/authority change. [Usage](../development/native-connection-diagnostics.md)
+and [accepted slice/evidence](native-handshake-diagnostics.md#authorized-next-software-slice-connection-lifecycle-receipt).
+Native71tests and strict Clippy PASS; reference Node24.21.0/npm11.19.0 clean
+install/build/all browserless tests PASS; focused read-only review PASS including
+unrelated-parent-Git near miss. Workspace final gate PASS:630 Rust tests,
+format/lint and237 Markdown files. Source edits began with both ESP endpoints unowned; dev watcher
+could rebuild the passive app, but no serial/analyser/flash/control action ran.
+Fault remains open; keep this branch unmerged. Next new physical attempt must
+be coordinated with EN recording and the rebuilt app, not an unchanged retry.
+
 **Latest operator warm reconnect PASS, no analyser:** attemptf2e4a32e shares
 boot15650324234046650175 with the prior pass, ReportStopped/epoch1 -> Ready2,
 140 decoded evidence packets -> matching Stopped/next_sequence439. Original
@@ -14,8 +27,8 @@ Traffic remains Incomplete938record prefix/119frames; pending marker still
 present, Finish click uncertain. Audit pending marker removed. No retry to
 repair storage status. Owners released, diagnostic image remains, fault open.
 Post-Stop failure is not deterministic; avoid more unchanged Connect attempts.
-Next useful preparation: host open/close timing/process provenance, or separately
-agreed capture of recurrence with EN monitored. Keep branch unmerged.
+Host opener/close/process preparation is now implemented above; separately
+agreed capture of recurrence with EN monitored remains pending. Keep branch unmerged.
 
 **Latest six-channel native attempt PASS, cause open:** CH6/D5 added to gateway
 EN (GPIO0 unprobed); full30s/8MHz waveform in hil/artifacts/native-en-paired-JJF60y.

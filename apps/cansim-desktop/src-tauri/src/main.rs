@@ -1,6 +1,10 @@
 #![forbid(unsafe_code)]
 
 mod browser_preview;
+#[cfg(test)]
+#[path = "../build_provenance.rs"]
+mod build_provenance;
+mod connection_diagnostics;
 mod device_inventory;
 mod finite_recordings;
 mod gateway_lease;

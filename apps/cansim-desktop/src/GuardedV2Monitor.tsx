@@ -24,7 +24,8 @@ interface Snapshot {
     closed: boolean; failure: string | null; admissionClosed: boolean; finishAttempted: boolean} | null;
   captureOriginDeviceUs: string | null; motorSamples: PhysicalBenchSample[];
   serialDiagnostics: {path: string; status: string; maxEvents: number; maxBytes: number; maxUs: number;
-    retainedEvents: number | null; retainedBytes: number | null; truncation: string | null; error: string | null} | null;
+    retainedEvents: number | null; retainedBytes: number | null; truncation: string | null; error: string | null;
+    connection?: {path: string; status: string; error: string | null}} | null;
 }
 
 // Native ownership outlives this view. Mount, navigation and polling never
@@ -130,6 +131,11 @@ export function GuardedV2Monitor() {
         {report.serialDiagnostics.truncation && <p className="warning">Diagnostic prefix truncated: {report.serialDiagnostics.truncation}</p>}
         {report.serialDiagnostics.error && <p className="error" role="alert">Diagnostics only: {report.serialDiagnostics.error}</p>}
         <p className="signal-source">Original host I/O outcomes, not device receipt, CAN trace completion or command audit. Bounds/truncation are reported after export.</p>
+        {report.serialDiagnostics.connection && <>
+          <p>Connection lifecycle: {report.serialDiagnostics.connection.status} · <code>{report.serialDiagnostics.connection.path}</code></p>
+          <p className="signal-source">Opener/port-drop timing and app/build identity use a separate monotonic clock; not a reset receipt or crash report.</p>
+          {report.serialDiagnostics.connection.error && <p role="alert" className="error">{report.serialDiagnostics.connection.error}</p>}
+        </>}
       </section>}
       <dl><div><dt>Attempt / endpoint</dt><dd>{report.attemptId} · {report.port}</dd></div>
         <div><dt>Command audit directory</dt><dd>{report.destination}</dd></div>

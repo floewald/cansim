@@ -135,18 +135,83 @@ installed by agreed scope; ECU untouched, no servo/control/restoration.
 Next condition experiment/restoration is a new bounded decision, not another
 automatic retry or a root-cause closure. Source/analyser owners released.
 
-## Requested follow-up — not implemented
+## Connection diagnostics and remaining follow-up
+
+### Authorized next software slice: connection lifecycle receipt
+
+User approved native opener/close timing plus app/process/build provenance.
+Keep this on the investigation branch. No hardware, application protocol,
+control-line policy, byte-log-v1 format, recording lifecycle or UI-button
+redesign changes. Use a separate bounded `connection.diag` companion only when
+the existing serial diagnostic checkbox is selected. It is not a crash report.
+
+Acceptance / evidence matrix:
+
+| Boundary | Required software evidence | Non-claim |
+| --- | --- | --- |
+| Native reserved opener -> same owned port | Enter/return(success/failure) around exactly one opener; drop enter/returned after underlying release; failure has no fictitious close; fake port tests and actual native setup composition | OS syscall internals, physical reset/control-line level, successful device acknowledgement |
+| Host clocks -> exported companion | Monotonic diagnostic-creation clock, named opener/wrapper timing distinction, bounded fixed event retention; incomplete/panicked open or close has no fabricated return; original byte log stays unchanged | Atomic cross-clock alignment or power-loss/crash durability |
+| Process/build -> local receipt | PID, process-instance token, executable classification, build-time source revision/dirty state or explicit unknown; no runtime Git query or environment dump | Verified firmware identity, cryptographic binary attestation or known working-tree state at runtime |
+| Optional observer -> source/desktop consumer | No disk I/O on port read/write/drop, no lock across opener/drop; post-release export failure remains diagnostic-only and native DTO exposes companion status | Automatic crash reporting/upload, HIL pass or root-cause fix |
+
+Deep lane: lowest-layer failing tests first, native fake-port composition,
+one targeted completed-diff review for observational noninterference and
+identity/clock truth. Focused native tests plus browserless diagnostic receipt
+test/build; workspace gate once at completed boundary. No native app launch or
+dev watcher-triggered restart without checking existing app ownership first.
+
+Implemented bounded native `connection.diag` companion, private create-new
+preflight, sole reserved opener/drop observation, independent post-release
+export status, build-time Git observation and process-local identity. Byte
+log v1, control lines/guards, firmware and recording lifecycle unchanged.
+Clock origins and callback/destructor scope are explicit; no OS syscall
+tracing, atomic cross-clock anchor or new crash durability is claimed.
+See [usage and non-claims](../development/native-connection-diagnostics.md).
+The dev watcher was present; both endpoints were unowned before source edits.
+No physical connection/analyser/firmware action was performed in this slice.
+Do not claim this addition resolved the intermittent fault.
+
+Software evidence on this branch:
+
+- Red-first lifecycle tests failed on the missing observer; native composition
+  failed on missing connection.diag; browserless component failed on the
+  absent companion path. Original red logs `/tmp/cansim-connection-red.log`,
+  `/tmp/cansim-connection-native-red.log`, `/tmp/cansim-connection-ui-red.log`.
+- Native suite71/71 and all-target strict Clippy PASS, including open error,
+  observer poisoning, unfinished/panicked opener/destructor, clock regression,
+  event bounds, no added protocol writes on close, original-error retention, independent export
+  failure, create-new collision, stable process identity and source metadata.
+  Logs `/tmp/cansim-connection-native-tests-final.log`,
+  `/tmp/cansim-connection-native-clippy-final.log`.
+- One targeted completed-diff review PASS for noninterference, lifetime/clock
+  truth and DTO/consumer evidence. Bounded follow-up PASS: reject an unrelated
+  parent Git checkout, while allowing canonical/linked-worktree roots; never
+  report another repository's revision for a source export.
+- Reference Node24.21.0/npm11.19.0 `npm ci`, build and complete browserless
+  aggregate PASS. Logs `/tmp/cansim-connection-npm-ci-reference.log`,
+  `/tmp/cansim-connection-frontend-build-reference.log`,
+  `/tmp/cansim-connection-frontend-tests-reference.log`. The temporary Node
+  copy's npm symlink was incomplete, so the exact npm11.19.0 package was run
+  from the standard npm cache; no global runtime replacement or lockfile edit.
+- Workspace `cargo xtask check` PASS:630 Rust tests, format/lint and237
+  Markdown files; `/tmp/cansim-connection-core-gate.log`. Receipt-only edits
+  subsequently pass Markdown/whitespace checks. No root-cause, hardware,
+  native rendering, Windows/Linux runtime, performance or crash-report proof.
+
+Checkpoint is software-only and remains on this unmerged investigation branch.
+Next: coordinate one newly authorized native attempt with EN recorded and the
+rebuilt app, retaining both diagnostic files. Do not repeat an unchanged retry,
+restore firmware or treat the new observer as a demonstrated fault repair.
 
 **Operator warm reconnect passed without a waveform:** same boot as prior
 native pass, epoch1Stopped -> Ready2,140 decoded evidence packets and matching
 Stopped/next_sequence439. [Host-only receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#operator-warm-reconnect--host-evidence-only).
 This contradicts deterministic post-Stop failure but does not explain the
 intermittent silence. Traffic prefix is incomplete; do not claim finalized
-reopen or EN observation. Stop unchanged retries. Useful next software
-observability: bounded timestamps before/after serial open and close, exact
-process/build identity, and explicit post-open diagnostic clock origin. This
-must preserve normal control lines/guards and have no hidden hardware action;
-it is preparation, not a proved reset-policy fix or currently implemented log.
+reopen or EN observation. Stop unchanged retries. Host observability is now
+implemented above: opener/port-drop timestamps, process/build identity and
+explicit post-open byte-clock origin. No proved reset-policy fix or new
+native/HIL acceptance follows from the log.
 
 **EN-observed native pass:** operator added CH6/D5 to gateway EN and clicked one
 Connect during a full30s capture.299frames/clean Stop and finalized trace
