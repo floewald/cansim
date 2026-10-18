@@ -400,6 +400,12 @@ local write acceptance; matching physical capture and host ingress provide the
 additional evidence of delivery in that run. This still does not establish why
 an older image/boot was silent, nor reproduce a loose contact in software.
 
+Finally, the approved normal-firmware restoration passed a five-second CLI
+receive run:60 CAN frames, clean Stop and453recording records independently
+reopened. The deliberately Failed test image is no longer installed. This
+closes the restoration/receive gate, not the historical root-cause question,
+native UI integration or physical motor verification.
+
 For a technical discussion, practise separating:
 
 - **Observation:** the sample count is short; the log records empty transfers.

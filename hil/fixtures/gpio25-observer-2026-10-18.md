@@ -223,3 +223,53 @@ contacts. Next: freshly approved normal guarded-image restoration plus one
 five-second receive/store/reopen baseline, no control/servo or ECU flash.
 Build/verify the selected clean revision before that procedure. Keep branch
 unmerged until its agreed closure or an explicit scope decision.
+
+## Normal guarded restoration and receive baseline
+
+User explicitly approved gateway-only normal restoration and one five-second
+receive/store/reopen baseline. Same gateway0001/ECU6, isolated500k/shared GND/
+termination and no servo; no probe/wiring change. Ports unowned before/after.
+No analyser acquisition, ECU flash, Arm, motor/application CAN command or retry.
+
+Selected clean source e5606f4db49a4acccadb87e0974357764f9921cc. Existing normal
+build was reverified, not silently rebuilt/substituted: profile=session-v2-guarded,
+pinned IDF b774170ff46c393eeb5e495ea37936038d3f4f4f, local gateway board config,
+all flash image hashes and source match. Guarded enabled, source-fault disabled,
+console/application/bootloader logs disabled. Marker source not selected.
+App SHA-256:
+7be4068c3759aac103bc06e5ae3f612687455310880a6fd37219e1d22ef3b7ab.
+Copied manifest SHA-256:
+548e6d1d0dc118dd512c82cf5413428381a9e710ecc63b6ceffc67339507ed9c.
+
+Started 2026-10-18 13:19:20 UTC (15:19:20 Europe/Berlin). One normal helper
+flash exit0 verified written hashes and deliberately reset the gateway. One
+RX-only --seconds5 run exit0: Discover1, new boot8922296460102353963/Idle/epoch0,
+Start99/Ready at capture epoch1,60 received frames (50 standard0x101 status,
+10 standard0x102 heartbeat), Stop100/Stopped next_sequence60 clean=true.
+Final state Stopped, stop_confirmed=true, first_fault=None; omissions0/0.
+Recording submitted/acknowledged453, finalized; independent offline inspection
+exit0 retained Finalized453records and matching60-frame clean stopped summary.
+Original transport prefix444events/5590bytes, truncation=None.
+
+PASS for normal deployment and this bounded CLI receive/store/reopen path.
+Gateway now runs normal e5606f4 guarded-v2 firmware, not either fault image;
+ECU unchanged. Serial/analyser released, no active host capture/control grant.
+The diagnostic pins remain attached, but normal firmware does not emit GPIO25
+markers. No claim about native legacy-H2 UI, motor control/motion, indefinite
+recording/load, all future wiring states or the historical silence's cause.
+
+Originals ignored in hil/artifacts/gateway-normal-restored-otHMh6/: copied
+build-manifest.txt, flash.log, host.log/diag/csrs, reopen.log, status.txt and
+start-utc.txt. Raw samples/bytes are not promoted by this metadata receipt.
+
+| Original | SHA-256 |
+| --- | --- |
+| host.diag | ec48b45b4cae44a58b8947e860d165090c2cf6e30707144d6fa9b3b8fad5d8ac |
+| host.csrs | 035799f2b80ba85012ab9a80d1c5532d9ca9fb40c9e07677b167486c2351add9 |
+
+Restoration gate complete. Keep historical silence/root-cause and first USB
+acquisition interruption explicitly unresolved; fragile wiring remains plausible,
+not a demonstrated repair. Existing software regressions verify their stated
+protocol/fault scenarios, not a recreated physical loose contact. Branch remains
+unmerged pending the agreed investigation closure/scope decision. Do not
+reflash/repeat this successful procedure merely to resume later work.

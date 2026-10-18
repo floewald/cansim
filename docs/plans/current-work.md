@@ -9,9 +9,10 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 codex/gateway-fault-investigation from synchronized
 5d408b6a63dc43bc1e3021f934f01b61ddb7b674 (PR #84 merged).
 User wants one fault-resolution PR, not intermediate merges; hold until agreed
-verification/closure or explicit scope change. Installed gateway0001 remains
-bfab421 GPIO25 marker/source-fault image; ECU6 unchanged, no servo, CH5/D4 on
-gateway D25. Latest owners released; no restoration yet.
+verification/closure or explicit scope change. Gateway0001 now runs normal
+e5606f4 guarded-v2 firmware after an explicitly approved restoration; ECU6
+unchanged, no servo, CH5/D4 remains on gateway D25 (normal emits no markers).
+No live capture/grant; latest owners released.
 **Positive HIL:** coordinated reset at e6d6587 captured full30s, ROM boot and
 markers1..9,11. Approved post-reset paired discovery at c654571 captured full10s,
 markers12..15 and exactly matching16-byte request/46-byte reply across analyser
@@ -20,10 +21,14 @@ records finalized/reopened. No application TX/control. No more button presses.
 [Run receipt with originals/hashes/history](../../hil/fixtures/gpio25-observer-2026-10-18.md).
 Historical silence and first USB acquisition loss remain unexplained. Fragile
 wiring plausible, not proven; regressions do not reproduce a loose wire.
-**Next gate:** source-bound normal guarded build/verification, then fresh
-approval for normal gateway restoration + one5s receive/store/reopen baseline.
-No ECU flash, Arm, motor commands or automatic retry. Rebuild/verify at selected
-clean HEAD before flashing; current diagnostic manifests predate later receipts.
+**Restoration gate PASS at e5606f4:** verified normal flash plus one5s RX-only
+baseline,60 frames (50status/10heartbeat), clean Stop, fault=None/omissions0,
+453records finalized and independently reopened. Diagnostics444events/5590bytes,
+untruncated. No ECU/analyser operation, Arm/motor command or retry. Do not repeat.
+**Next:** agree investigation closure/scope before merging and returning to MVP
+work; current path verified, historical cause unconfirmed. No further physical
+operation authorized. Rebuild/verify a selected clean HEAD only for a newly
+approved future deployment; receipt commits invalidate old manifest HEAD matches.
 Learning guide includes guarded binding and measurement-evidence lessons.
 See [investigation scope](gateway-gpio25-stage-marker.md#investigation-continuation).
 

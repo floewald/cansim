@@ -1,15 +1,19 @@
 # Controlled v2 Source-fault diagnostic experiment
 
-Status: software preparation, not HIL acceptance. The normal guarded image has
+Status: this RAM-only profile has software evidence, not its own successful
+standalone HIL diagnostic receipt. The separate marker variant has
+[positive on-device Failed-report evidence and normal restoration](../fixtures/gpio25-observer-2026-10-18.md).
+Do not conflate the two image identities. The normal guarded image has
 [healthy evidence](../fixtures/guarded-discovery-repair-2026-10-18.md).
 This separate image covers Failed discovery without changing wires or
 generating an electrical CAN fault. [Plan](../../docs/plans/guarded-source-fault-profile.md).
 
 The [startup-stage diagnostic checkpoint](../../docs/plans/gateway-startup-stage-diagnostics.md)
 adds a source-fault-only local RAM record for initialization errors and UART
-progress. It emits no debug text or GPIO signal. Analyser exposure, a verified
-free pin and new on-device acceptance remain pending; the old installed image
-has no such record. RAM fields are not live readiness or fault recovery.
+progress. It emits no debug text or GPIO signal. Its separate marker variant
+provides analyser exposure, not this RAM-only profile. Earlier74a60ab firmware
+predates that record; the bench is now restored to normal guarded firmware.
+RAM fields are not live readiness or fault recovery.
 
 The separate [GPIO25 stage-marker image](gateway-gpio25-stage-marker.md) prepares
 an out-of-band observation path after the operator confirmed a free gateway
