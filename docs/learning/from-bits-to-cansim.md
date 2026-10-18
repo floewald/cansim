@@ -4,7 +4,11 @@ Start here if you want to understand the implementation rather than only use
 the demo. Follow one value through the wires, firmware and laptop code. You do
 not need to read the entire repository first.
 
-This is a learning guide, checked against the source on 2026-10-16. It explains
+This is a learning guide, checked against the source on 2026-10-16. The guarded
+gateway explanation and measurement lesson were checked/updated on 2026-10-18.
+It is maintained manually alongside relevant code changes, not automatically
+generated or a guarantee that every example always matches the newest profile.
+It explains
 existing contracts, not a new architecture decision, wiring verification or
 permission to operate hardware. Examples below do not send anything.
 For feature readiness use [current work](../plans/current-work.md); for a
@@ -76,7 +80,8 @@ data bits therefore do not mean 115200 useful bytes per second: the ideal
 8N1 ceiling is 11520 bytes/s, before our gateway-packet overhead.
 
 In [h1_gateway_uart_espidf.c](../../hil/firmware/h1-gateway/main/h1_gateway_uart_espidf.c),
-open `h1_gateway_uart_start_protocol`:
+open `h1_gateway_uart_start_protocol_diagnosed` (the ordinary startup wrapper
+calls this same implementation):
 
 ```c
 .baud_rate = H1_GATEWAY_UART_BAUD_RATE, /* 115200 */
@@ -261,13 +266,23 @@ is separate from CAN's own CRC. See the
 The historical PulseView tutorial's capability packet is **v1**; do not copy its
 byte positions into a v2 decoder.
 
-For the current RX-v2 ESP binding, read
+For the separate receive-only RX-v2 ESP binding, read
 `h1_gateway_run_session_v2_rx` in
 [h1_gateway_session_v2_espidf.c](../../hil/firmware/h1-gateway/main/h1_gateway_session_v2_espidf.c).
 It services UART requests, drains CAN observations and writes admitted output
 through the shared runtime. Capture **Start/Ready/Stop** establish receive
 boundaries; they do not grant CAN transmit permission. Understanding this
 handshake is the next step after understanding individual bytes.
+
+The guarded-v2 binding instead uses `h1_gateway_guarded_v2_start_diagnosed`
+and `h1_gateway_guarded_v2_step_diagnosed` in
+[h1_gateway_guarded_v2_espidf.c](../../hil/firmware/h1-gateway/main/h1_gateway_guarded_v2_espidf.c).
+The explicitly selected source-fault test image deliberately enters Failed
+after successful startup. A valid Discover reply saying Failed proves a
+working request/reply path for that boot; it does not mean healthy capture,
+CAN transmission permission or motor movement. Its separate GPIO25 marker
+variant exposes bounded startup/progress pulses, not UART text. Physical CH5
+is internal D4 on our analyser; marker GPIO25 is on the gateway, not the ECU.
 
 ## 8. Architecture: what does “flexible” actually require?
 
@@ -345,3 +360,41 @@ result and ECU status are five different things—not five spellings of success.
 Continue with the [PulseView tutorial](uart-capture-walkthrough.md) for a real
 capture, [frames to signal analysis](trace-and-signal-analysis.md) for derived
 views, and [simulation/HIL](simulation-and-hil.md) for what tests can prove.
+
+## 10. A measurement is a system too
+
+Our [October 18 observer experiment](../../hil/fixtures/gpio25-observer-2026-10-18.md)
+provides a useful engineering lesson. The gateway returned its deliberately
+injected Failed report, but the analyser retained only 44,452,352 of the
+requested 240,000,000 samples. Its command exited successfully despite that
+shortfall. File creation, process success and complete measurement are three
+different acceptance claims.
+
+At 8 MHz, 44,452,352 samples represent only 5.556544 seconds of nominal sample
+time, not 30 seconds. USB waiting adds wall-clock time without necessarily
+adding samples. A missing pulse outside the captured data cannot tell us
+whether the firmware executed that stage. Flat digital high/low is not a
+multimeter voltage reading or independent proof of probe contact.
+
+We then removed flashing and host requests while retaining the same hub,
+five channels and 8 MHz rate. One analyser-only baseline captured exactly
+80,000,000 samples in 10 seconds, with no empty USB timeouts. GPIO25 was sampled
+low throughout, consistent with its marker idle level. No startup pulses were
+expected because no gateway reset was requested. This proves that baseline
+can work, not that the earlier USB interruption or gateway silence is fixed.
+The experiments also differ in requested duration and device history; a single
+comparison does not establish that flashing caused the interruption.
+
+For a technical discussion, practise separating:
+
+- **Observation:** the sample count is short; the log records empty transfers.
+- **Hypothesis:** a shared USB path, device behavior or concurrent flashing
+  may contribute. None is yet established as the cause.
+- **Discriminating experiment:** isolate acquisition first, then plan a
+  capture around one controlled reset without reflashing.
+- **Acceptance:** verify the actual sample count, transport warnings and
+  coverage of the event, not only the command exit status.
+
+For a manager, the useful question is: "What does this evidence establish,
+what remains uncertain, and what is the least costly next test?" A clean
+baseline narrows the investigation; it does not close every fault report.

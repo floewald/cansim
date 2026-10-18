@@ -18,8 +18,13 @@ and independently reopened. **Analyser acceptance FAIL:** USB timeouts, only
 44,452,352/240M samples (5.556544/30s); D4 high/no marker frames in retained prefix.
 CLI exit0 is not completeness. No retry/restoration; bfab421 marker image remains
 installed, ECU unchanged, ports/analyser released. Root cause unresolved.
-[Run receipt](../../hil/fixtures/gpio25-observer-2026-10-18.md). Next offline
-capture-failure/old-new firmware analysis, not blind reflash or early merge.
+[Run receipt](../../hil/fixtures/gpio25-observer-2026-10-18.md). Subsequent approved
+analyser-only baseline at bc8b7bc PASS: same hub/channels/8MHz, actual80M samples/
+10s, no empty USB timeouts, D4 low. No ESP reset/flash/host request; marker image
+unchanged. Driver source/logs explain65 empty transfers ending the earlier
+capture, not why data stopped. Next propose one reset-only paired capture
+(no reflash) with fresh scoped approval; no further hardware action authorized.
+Learning guide updated with guarded binding and measurement-evidence lesson.
 Documentation checkpoints change HEAD; rebuild/verify before a future flash.
 See [the investigation continuation](gateway-gpio25-stage-marker.md#investigation-continuation).
 

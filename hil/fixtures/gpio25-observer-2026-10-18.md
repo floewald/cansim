@@ -70,3 +70,37 @@ physical procedure. Validate actual sample count/transport diagnostics, not
 just CLI exit0. No speculative firmware repair or blind HIL retry. Historical
 cause, GPIO stage observation, healthy restoration/control and actuator behavior
 remain open. The branch must not merge on this diagnostic checkpoint alone.
+
+## Follow-up — analyser-only baseline
+
+User approved one 10-second acquisition, with no flash, ESP reset, host request
+or wiring change. Same fx2lafw conn1.6, hub, D0..D4, 8MHz and log level4;
+requested80M samples/no trigger. Run source bc8b7bc (receipt-only changes);
+installed gateway remains bfab421 marker image, ECU unchanged. Serial ports
+unowned, no other acquisition process; neither ESP port was opened.
+Start 2026-10-18 12:40:46 UTC (14:40:46 Europe/Berlin).
+
+PASS for this baseline: capture exit0, actual80,000,000 samples/10.000s;
+supervisor wall10.129s, below15s deadline. No empty USB timeouts or short-sample
+warning. Supervisor would interrupt only its own capture on deadline, with no
+retry; it did not need to do so. Offline archive inspection confirmed 8MHz,
+unitsize1 and five selected lanes. D0/D1 high and D4 low throughout, D2/D3
+active. No startup markers expected without reset; D4 low is consistent with
+idle output, not independent proof of clip identity/contact. No CAN decoding,
+healthy gateway capture or historical root-cause claim follows from activity.
+
+Originals ignored in hil/artifacts/analyser-baseline-wka7Uz/: waveform.sr,
+capture.log, capture.stdout, status.txt and start-utc.txt. Derived metadata/
+lane analysis in offline-inspection.txt. Waveform SHA-256:
+61d7a818fac0bc2a7960717e8e5a240ea444bbe59ebef51b0af597c885276543.
+No physical action followed, no retry/restoration, serial/analyser released.
+
+Offline driver review explains the earlier termination mechanism: after more
+than64 consecutive empty/error transfers it aborts acquisition; the prior log
+has65 empty timeouts. The CLI warns about a short sample count without making
+that condition a failing exit. This does not establish why USB data stopped.
+The baseline shows acquisition can work on this topology, not that the shared
+hub is exonerated or flashing is proven causal. Duration and device history
+also differ. Next proposed experiment: capture around one controlled gateway
+reset without a flash, then one RX-only discovery; it needs its own scoped
+approval and complete event coverage. Do not repeat the earlier flash run.
