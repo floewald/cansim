@@ -23,7 +23,7 @@ color=4294764879
 conv_options=0
 conversion_type=0
 enabled=true
-name=ECU D21 / CTX
+name=Gateway D21 / CTX
 
 [D3]
 color=4294277376

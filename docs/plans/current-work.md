@@ -5,6 +5,46 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Probe identity clarified:** operator confirmed yellow CH3/D2 probes gateway
+D21/CTX, not ECU D21. Saved preset/docs/test corrected; earlier run-note node
+labels are explicitly superseded, originals preserved. Constant-high D2 cannot
+be interpreted as ECU silence. UART evidence and pending software startup/UART
+analysis remain unchanged. No wiring/firmware/hardware action for this correction.
+
+**Latest ground-correction comparison — silence persists:** operator identified
+the loose lead as gateway ESP GND to its own transceiver, then freshly confirmed
+it seated, both boards powered again and no servo. One authorized20s/8MHz
+paired analyser/RX-only check at receipt-only eaab73e: all48 host writes exactly
+match D1/RX0; D0/TX0 high throughout, no reply/Ready/CAN. Diagnostics35events/
+48bytes untruncated; Finalized3record stream independently reopened with same
+deadline failure. No flash/deliberate reset/control, ECU unchanged, ports and
+analyser released. Originals ignored in
+hil/artifacts/source-fault-ground-fixed-mFlbDQ/; details in the run receipt below.
+Test image remains installed; no restoration. Ground correction/re-power did
+not resolve the symptom, but software root cause remains unproved. Next
+software-side startup/UART/Failed-service analysis, not more blind HIL retries.
+
+**Current HIL gate stopped — unexpected silence:** [Source-fault run receipt](../../hil/fixtures/source-fault-hil-2026-10-18.md),
+receipt-only branch `codex/source-fault-hil-receipt` from merged/synchronized
+`74a60ab` (PR #81). User approved the complete named fault/restore procedure.
+One verified fault-image flash succeeded, but the single RX check timed out:
+three locally accepted Discover writes, no reply bytes/report/Ready/CAN.
+Diagnostics35 events/48 bytes untruncated; Finalized3-record stream independently
+reopened with the same failed summary. This is FAIL, not expected Failed-report
+acceptance. **Test image remains installed; normal restoration NOT attempted.**
+Both ports released, ECU/analyser/actuators untouched; no Arm/control/retry.
+Originals ignored in `hil/artifacts/session-v2-source-fault-HBVgUn/`.
+Operator then requested one paired analyser observation:20s/8MHz/160M samples,
+one RX-only run, no flash/deliberate reset. All48 host request bytes exactly
+match D1/RX0 decode; D0/TX0 sampled high throughout, no reply. Internal UART
+consumption/startup/progress and TX clip contact remain unproved; no root cause.
+Originals ignored in hil/artifacts/source-fault-paired-NXBi6G/.
+Test image still installed, serial ports/analyser released. Next inspect
+startup/Failed diagnostic and UART-driver seams before proposing minimal
+instrumentation; no blind retry, spare-pin attachment or repair yet authorized.
+Restoration/healthy baseline remains a separate decision. The receipt supersedes
+the no-hardware-yet pointer below; do not repeat either completed run.
+
 **Software preparation complete:** [controlled source-fault profile](guarded-source-fault-profile.md),
 branch `codex/guarded-source-fault-profile` from synchronized `917a2fc` (PR #80
 receipt merged; do not repeat its flash/healthy run). Prepare separate compile-time

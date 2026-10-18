@@ -2,7 +2,8 @@
 
 Use **[`current-working-uart-can.pvs`](current-working-uart-can.pvs)**: the
 operator's actual export after assigning the live analyser's channels on
-2026-10-14, inspected without modifying it. It replaces the provisional presets.
+2026-10-14, with CH3's node label corrected after operator confirmation on
+2026-10-18. It replaces the provisional presets; original exports stay preserved.
 This is display/decoder configuration, not capture bytes, device discovery,
 a USB connection or an automatic acquisition command.
 
@@ -12,7 +13,7 @@ a USB connection or an automatic acquisition command.
 | --- | --- | --- | --- |
 | CH1 | D0 | TX0 / GPIO1 | Gateway TX0 / GPIO1 |
 | CH2 | D1 | RX0 / GPIO3 | Gateway RX0 / GPIO3 |
-| CH3 | D2 | ECU D21 / CTX | ECU D21 / transceiver CTX |
+| CH3 | D2 | Gateway D21 / CTX | Gateway D21 / transceiver CTX |
 | CH4 | D3 | Gateway D22 / CRX | Gateway D22 / transceiver CRX |
 
 D0..D3 enabled; D4..D7 disabled. Exactly two decoder rows:
@@ -22,8 +23,14 @@ D0..D3 enabled; D4..D7 disabled. Exactly two decoder rows:
   non-inverted. One stop bit is explicitly saved.
 - **Gateway CAN 500k:** CAN RX = Gateway D22 / CRX; nominal bitrate explicitly
   saved as 500000. Installed default sample point = 70%; fast bitrate 2000000
-  is unused for Classic CAN. ECU CTX stays raw: it is not the complete bus
+  is unused for Classic CAN. Gateway CTX stays raw: it is not the complete bus
   when another node drives acknowledgements/errors.
+
+The earlier CH3 label incorrectly identified the ECU. Operator confirmed the
+yellow lead is on the gateway on 2026-10-18; no rewiring was requested. A high
+D2 level therefore does not show that the ECU stopped transmitting. Historical
+recording labels alone cannot establish which board was probed; preserve raw
+captures and note this correction rather than rewriting original evidence.
 
 Omitted decoder options rely on the installed defaults; verify after a tool
 upgrade. Decoder display labels are cosmetic, not physical identity.
@@ -81,7 +88,7 @@ python3 hil/host/tests/pulseview-preset-contract.py
 ```
 
 Checks identities, enabled flags, bindings and stored bitrate/stop-bit values,
-including rejection of the numeric-key mistake. This is not native restore,
+including rejection of the numeric-key and wrong-node-label mistakes. This is not native restore,
 capture, CAN reception or ESP-readiness proof. No hardware is accessed.
 
 Superseded standalone local configs are recoverably archived under
