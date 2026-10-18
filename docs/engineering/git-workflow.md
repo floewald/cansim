@@ -106,9 +106,9 @@ diagnostics, recordings metadata, regression tests, repair and verification on
 one investigation branch/PR until the agreed fault-resolution outcome is
 complete. Do not merge each diagnostic checkpoint under the earlier standing
 approval. Use verified commits and a resumable handoff within the branch; keep
-unrelated features out. The current gateway UART/source-fault investigation
-must remain unmerged until the fault is fixed and the agreed verification is
-complete, or the user explicitly changes that outcome. Already merged PRs are
+unrelated features out. An active investigation must remain unmerged until
+the fault is fixed and the agreed verification is complete, or the user
+explicitly changes that outcome. Already merged PRs are
 not reverted or rewritten by this policy change. A software build or a budget
 stop is not a reason to merge an unfinished investigation.
 

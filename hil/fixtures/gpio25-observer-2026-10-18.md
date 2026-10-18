@@ -273,3 +273,18 @@ not a demonstrated repair. Existing software regressions verify their stated
 protocol/fault scenarios, not a recreated physical loose contact. Branch remains
 unmerged pending the agreed investigation closure/scope decision. Do not
 reflash/repeat this successful procedure merely to resume later work.
+
+## User-accepted operational closure
+
+On 2026-10-18 the operator chose to treat the incident provisionally as wiring/
+connection-related, accepted the restored normal behavior, and explicitly asked
+to close/integrate the investigation before starting the Tauri UI. This closes
+the investigation operationally, not as a demonstrated root-cause repair.
+Reflash/reset/instrumentation also changed; the exact historical cause and
+initial acquisition interruption remain unconfirmed. No causal regression for
+a loose wire is claimed. Preserve/reopen this evidence if the symptom recurs.
+
+No additional hardware action accompanies closure. Installed normal e5606f4
+image/ECU/probes and released owners remain as recorded above. Next acceptance
+is the actual native receive/chart/record/reopen workflow, not another CLI
+baseline or permission for Arm/motor/servo operation.

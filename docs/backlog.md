@@ -1,6 +1,25 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-17
+## Current ordering — 2026-10-18
+
+The gateway investigation is operationally closed at the user's request as
+suspected wiring/connection-related, with exact historical cause unconfirmed.
+[Recorded evidence](../hil/fixtures/gpio25-observer-2026-10-18.md) now covers
+instrumented startup/Failed discovery and normal guarded restoration: 60 CAN
+frames, clean Stop and independent reopen of 453 records. Normal e5606f4 gateway
+firmware remains installed; ECU unchanged, servo absent. No native UI acceptance
+or causal wiring regression is claimed.
+
+Next outcome: user starts the actual Tauri app and we verify the existing
+guarded-v2 receive/chart/optional finite recording/reopen workflow. Inspect
+explicit source/setup first; a new native Connect needs its scoped bench/
+ownership preflight. No Arm/target/servo in this first walkthrough. Preserve
+the existing fake/source-independent tests and repair observed defects with
+regressions; do not reimplement the already-bound native path or repeat the
+completed CLI proof. UI polish, docking, long-running recording and panel/
+rest-bus authoring remain separate outcomes.
+
+## Previous checkpoint — 2026-10-17
 
 The [first native receive attempt](../hil/fixtures/native-guarded-v2-startup-2026-10-17.md)
 failed before Ready, with three locally accepted Discover writes and no positive

@@ -1,4 +1,12 @@
-# GPIO25 stage-marker test image — preparation only
+# GPIO25 stage-marker test image — preparation and HIL follow-up
+
+Current disposition — 2026-10-18: user accepted operational closure as a
+suspected wiring/connection issue after normal guarded firmware restoration
+and verified receive/store/reopen. Historical cause remains unconfirmed, not
+a proved wiring defect or software root-cause repair. User approved integrating
+the investigation branch and proceeding to the real Tauri walkthrough.
+The preparation/checkpoint text below is historical; current hardware state
+and detailed evidence are in the [run receipt](../../hil/fixtures/gpio25-observer-2026-10-18.md).
 
 Base synchronized 7563496 (PR #83); branch codex/gateway-gpio25-stage-marker.
 Operator confirmed gateway D25/GPIO25 unused and accessible on 2026-10-18.
@@ -141,3 +149,18 @@ but analyser acquisition is incomplete (44,452,352/240M samples, USB timeouts).
 D4 remains high in that prefix, so no stage interpretation is justified.
 No retry/restoration; marker image stays installed. Historical silence remains
 unresolved; keep branch unmerged and investigate offline before a new HIL plan.
+
+## Operational closure acceptance
+
+The later [run receipt](../../hil/fixtures/gpio25-observer-2026-10-18.md) supersedes
+the initial incomplete capture above: coordinated startup and paired reply
+markers verified, normal firmware restored, 60 frames/clean Stop and independent
+reopen of 453 records verified. The user explicitly changed the closure criterion to suspected
+wiring/connection with working normal operation, not a required proven cause.
+Do not fabricate a regression or fix for an unproved physical mechanism.
+
+Closure checks: current installed image/ownership recorded; raw originals stay
+ignored; historical uncertainty retained; native acceptance remains open;
+documentation links/whitespace validate. This investigation branch contains
+docs/workflow/evidence only relative to PR #84, so unchanged code/firmware
+gates are not rerun. Keep one useful outcome per branch/PR, as requested.
