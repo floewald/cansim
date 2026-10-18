@@ -76,6 +76,33 @@ targets remain separate and pass unchanged scenarios through null diagnostics.
 
 Firmware host gate PASS:24/24 CTest entries plus helper/manifest/static tests.
 Existing real-C/Rust Failed-report composition/replay2/2 PASS. One targeted
-read-only review PASS, no actionable findings; production diff unchanged after
-review, tests then strengthened for pending callbacks/runtime rejection/read
-error/saturation. Final workspace gate and ESP builds pending below; no HIL.
+read-only review PASS, no actionable findings; only prototype parameter names
+and test assertions were clarified afterward, no behavioral production change.
+Tests were strengthened for pending callbacks/runtime rejection/read error/
+saturation. No HIL.
+
+Verified code checkpoint 6ca0431ffbe93b6bcde20186033787d912d646cc:
+final CTest 24/24, existing helper/static/manifest gates, C/Rust composition 2/2,
+and cargo xtask check (630 Rust tests, format/lint, 229 Markdown files) PASS.
+Both source-fault and normal guarded ESP builds PASS with pinned IDF/config;
+both source-bound manifests verify at that checkpoint. ELF inspection shows
+a 52-byte h1_gateway_source_fault_diagnostics BSS symbol only in the fault app,
+absent from the normal app. No dynamic allocation or GPIO/output was added.
+
+| Profile at 6ca0431 | App SHA-256 | Manifest SHA-256 |
+| --- | --- | --- |
+| source-fault | 2db81bd010fb6964ca83125b6076ea3c76855a45b9374725c8f6c838698ca266 | 748833247ebda4f77b3711893a11359797cb96e2fe15617dbb8fa606a28c7da7 |
+| normal guarded | e6f5654090784049bebd11cc2f7139ef723720fa1ff69cb23d3b5ef170873164 | 32adea9fc4daf558c48d9aba5ef922d4c81445fadd0daf6d441e7c6a9f100e0e |
+
+Logs under /tmp/cansim-startup-diagnostics-: final-gate.log, host-gate.log,
+final-ctest.log, composition.log, fault-build.log, normal-build.log,
+manifests.log. Delivery [PR #83](https://github.com/floewald/cansim/pull/83);
+later receipts are documentation only. Inspect actual Git/PR integration before
+new work; changing HEAD invalidates these manifest source identities for flash.
+
+Next decision gate: select/verify a physically unused gateway output pin for a
+separate bounded stage observer (or supply an appropriate debugger). No pin is
+assigned or configured now. Only after observer preparation/review/build and
+fresh operator preflight/authorization may a new diagnostic flash/capture occur.
+This checkpoint repairs observability in software; it does not explain or fix
+the original silence, grant control or complete on-device fault acceptance.
