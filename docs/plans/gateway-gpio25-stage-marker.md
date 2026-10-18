@@ -64,6 +64,35 @@ PASS with no actionable findings. No hardware action occurred.
 Final workspace gate PASS: 630 Rust tests, format/lint and 231 Markdown files.
 Final focused marker/startup/profile checks 4/4 PASS after include/doc cleanup.
 Logs: /tmp/cansim-gpio25-host-gate.log, final-focused.log, composition.log,
-final-gate.log; source-bound ESP builds follow before delivery. Only complete
+final-gate.log. Only complete
 measured marker frames can later support HIL stage claims. User-confirmed free
 GPIO25 does not establish electrical contact or approve deploying the image.
+
+## Build receipt — no deployment
+
+Verified implementation checkpoint c84172b08ee4f83c057e43375779c566d1610bc5.
+Actual ESP builds and source/config/image manifests verify for all three
+profiles using pinned IDF b774170ff46c393eeb5e495ea37936038d3f4f4f (v5.5.5).
+Generated config/compile flags identify the separate marker image; console,
+application logging and bootloader logging remain disabled. ELF inspection
+finds marker start/emit/error symbols only in the marker image. The 52-byte
+source-fault RAM record is present in both fault images, absent in normal.
+
+| Profile at c84172b | App SHA-256 | Manifest SHA-256 |
+| --- | --- | --- |
+| source-fault-marker | c92e47689c11e69bd2f6bfca15a50f5e3e09083c46fd3dc24d9a59f6532ac956 | 2354fc6a7e8bddac6b5f35e25cc9cfdc6e2bdcdbace7ac3c01c0bacd77aaec1e |
+| source-fault, RAM-only | dbcf646649ea4e3a3283165bce52a5be951d2d77c6d9babe013400e93877ca89 | 3b4d7556c20ffbd1136458c3a6cb5641450d6165c77967c99a67994715a91dc5 |
+| normal guarded | 2f47d7cda02487ad73ceadbebc8e6f38ce667181ef5345592d52b42903961aab | 9233f3a972fc0f37f2685a32c40421a25ab4030dca8384d11c53d8426c256309 |
+
+Build/manifest logs: /tmp/cansim-gpio25-marker-build.log, marker-manifest.log,
+normal-build.log, normal-manifest.log, ram-only-build.log, ram-only-manifest.log.
+No flash, reset, serial/analyser open, probe change, physical CAN or motor
+command occurred. Installed gateway remains the earlier 74a60ab test image.
+Later receipt/integration commits are documentation only; these manifests
+remain bound to c84172b and are not valid for flashing a different HEAD. Rebuild
+and verify at the selected deployment revision before the approved procedure.
+
+Software preparation is complete. Next is the operator/probe and named HIL
+procedure gate in [the observer guide](../../hil/docs/gateway-gpio25-stage-marker.md),
+not another unchanged discovery attempt. Stage observation, on-device fault
+diagnostic acceptance and historical root-cause resolution remain unproved.

@@ -5,11 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
-**Active preparation:** [GPIO25 stage-marker test image](gateway-gpio25-stage-marker.md),
+**Software preparation complete:** [GPIO25 stage-marker test image](gateway-gpio25-stage-marker.md),
 branch codex/gateway-gpio25-stage-marker from synchronized 7563496 (PR #83).
-Operator confirmed gateway D25 unused/accessible. Prepare separate test image
-and bounded framed stage codes; no UART0 text or normal-image GPIO change.
-No probe attachment, reset, flash or capture in this software slice.
+Checkpoint c84172b: separate marker profile and bounded framed stage codes;
+26/26 firmware host checks plus helper/static contracts, C/Rust replay 2/2,
+one targeted review and workspace gate (630 Rust tests/231 Markdown files) PASS.
+Actual marker, RAM-only fault and normal ESP builds/manifests verify; marker
+symbols occur only in its own image. No UART0 text or normal-image GPIO change.
+Operator confirmed D25 unused/accessible, but no probe attachment/reset/flash/
+capture occurred. Installed gateway remains 74a60ab. Next: power-off CH5/D4 to
+gateway D25 and one freshly approved named observer procedure; see plan.
+Receipt-only commits invalidate checkpoint manifest HEAD matches for flashing;
+rebuild/verify the selected deployment revision first. Root cause is unresolved.
 
 **Software preparation complete:** [gateway startup-stage diagnostics](gateway-startup-stage-diagnostics.md),
 branch codex/gateway-startup-stage-diagnostics from synchronized da661ae (PR #82
