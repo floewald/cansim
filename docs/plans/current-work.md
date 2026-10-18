@@ -5,6 +5,22 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Native handshake recurrence — investigation reopened:** PR #85 merged and
+main synchronized at `886deb6`; new branch `codex/native-handshake-diagnostics`.
+The user's next native Connect retained 35 events/48 bytes: three accepted
+Discover writes, no reply, deadline. This supersedes operational closure below,
+not the successful CLI evidence. No cause proved. Two app instances observed;
+neither held the ESP ports at inspection. One user-authorized coordinated
+[paired native observation](../../hil/fixtures/native-handshake-paired-2026-10-18.md)
+completed: full30s at8MHz, exact48 request bytes on D1/RX0, D0/TX0 high with
+zero transitions/reply; native deadline again. No reset/flash/control. Analyser
+closed and ESP ports unowned at post-check. Do not repeat; next is offline
+gateway failure-domain/lifecycle analysis, preserving probe-contact uncertainty.
+[Incident and next report slice](native-handshake-diagnostics.md) records original
+artifact/hash, measurement bounds and requested local support-report feature.
+General report export/error persistence is not implemented. Preserve running
+code for the measurement; no report feature or hardware pass claimed yet.
+
 **Investigation operationally closed — native walkthrough next:**
 codex/gateway-fault-investigation from synchronized
 5d408b6a63dc43bc1e3021f934f01b61ddb7b674 (PR #84 merged).

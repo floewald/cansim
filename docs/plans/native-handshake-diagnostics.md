@@ -1,0 +1,74 @@
+# Native handshake recurrence and local support reports
+
+Base: synchronized main `886deb672b6c32d576a5a03b381308e18a0daa4c`
+(PR #85). Branch: `codex/native-handshake-diagnostics`.
+
+## Current incident — 2026-10-18
+
+The operator's next native Connect failed before Ready. Original evidence is
+local in the app-managed recordings directory, attempt
+`guarded-v2-7955bad9254ff2ab8779a747a8c5119f`. Its `serial.diag` SHA-256 is
+`21553474cb404958e7ba88751017c614400a12052aa370427517cd2cd5bbf202`.
+It retains 35 events / 48 bytes, no truncation: three locally accepted identical
+Discover writes and flushes, 29 read timeouts, no received bytes. Last I/O ends
+at 1,521,602 us relative to observer creation. The request bytes match the
+successful normal CLI run. Ordered operations/results/bytes match the existing
+silent-discovery fixture; timings differ. This is recurrence of the symptom,
+not evidence that the UI parser, wiring or gateway firmware caused it.
+
+Two native app processes were observed: a packaged bundle and `tauri dev`.
+Neither held either ESP serial endpoint at the ownership inspection. This is
+useful context, not proof of competing readers during the failed attempt.
+Do not close either process automatically or change firmware/wiring to obtain
+a preferred result. The failed handshake is not an application crash.
+
+## Immediate measurement
+
+User authorized starting the logic analyser. Coordinate one 30-second capture
+at 8 MHz on existing D0..D4 with one operator-triggered native Connect;
+diagnostics remain enabled. Use the development window, no reset/reflash or
+Arm/target/servo. Existing CH1/D0 = gateway TX0, CH2/D1 = gateway RX0,
+CH3/D2 = gateway D21/CTX, CH4/D3 = gateway D22/CRX, CH5/D4 = gateway D25.
+Normal firmware emits no GPIO25 marker. No probe changes are requested.
+
+Preserve the full waveform and the new attempt's diagnostics separately.
+Check actual samples/rate, device loss and decoder warnings before comparing
+ordered UART bytes. Align clocks by requests, not absolute timestamps. A host
+accepted write is not device receipt. Stop after this attempt; no blind retry.
+See the [paired procedure](../../hil/docs/startup-uart-measurement.md).
+
+## Requested follow-up — not implemented
+
+The [single paired observation](../../hil/fixtures/native-handshake-paired-2026-10-18.md)
+is now complete: full 30 seconds, three exact Discover requests on D1/RX0,
+no transitions/reply on D0/TX0, same native deadline. Hardware owners released.
+Next investigate gateway failure domains offline, not another unchanged run.
+
+There is no general Cansim crash/support-report exporter in the inspected
+native/frontend code. Existing bounded serial diagnostics, closed receipts,
+trace files and audit are distinct evidence, not a crash-report system.
+Preserve the running app unchanged during the immediate measurement; implement
+the reporter as the next bounded software slice after its evidence is saved.
+
+First target is a local, explicitly requested support report, not telemetry:
+
+- Identify schema, app build/dirty provenance, process instance, platform and
+  selected attempt. Missing build/firmware identity stays explicitly unknown.
+- Export structured connection/lifecycle errors and available bounded original
+  diagnostics with limits/truncation, source closure and storage status.
+- Distinguish handled failures, frontend errors, Rust panics and external/OS
+  crashes. Later panic/error persistence is a separate acceptance step; no
+  promise for hard kill, power loss or complete crash dumps.
+- Default to sanitized metadata. Raw CAN/UART payloads, local paths, traces,
+  audit and OS crash reports need explicit attachment/sharing choices. No
+  environment dump, secrets collection, upload or network service by default.
+- Create new output, cap report/attachment size, and report missing/failed
+  attachments without losing the original error or claiming completeness.
+- Export must not open/probe serial, issue protocol writes, clear faults,
+  change authority, stop capture, or block its intake on disk work.
+
+Before implementation, name producer/consumer boundaries and add deterministic
+tests for valid export, size limits, missing artifacts, path/privacy handling,
+storage failure and no hardware side effects. Use the existing diagnostics
+receipts rather than introducing a second serial logger. Reporter acceptance
+does not fix this incident. Root cause and native receive acceptance stay open.

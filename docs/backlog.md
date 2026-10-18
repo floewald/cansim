@@ -2,6 +2,13 @@
 
 ## Current ordering — 2026-10-18
 
+The subsequent native Connect reproduced handshake silence. The
+[reopened investigation](plans/native-handshake-diagnostics.md) supersedes the
+operational closure below: one coordinated analyser/native measurement captured
+all48 request bytes at RX0, no observable TX0 reply; offline gateway analysis
+next, without speculative repair. A local support-report exporter is requested as a
+follow-up; current serial diagnostics are not a general crash reporter.
+
 The gateway investigation is operationally closed at the user's request as
 suspected wiring/connection-related, with exact historical cause unconfirmed.
 [Recorded evidence](../hil/fixtures/gpio25-observer-2026-10-18.md) now covers
@@ -304,6 +311,7 @@ AI chat/RAG infrastructure and custom hardware are outside row 1.
 | F6d | Dependency advisory triage, separate from reproducible tooling. | F6b | The 2026-10-10 clean install/audit reports high-severity `source-map-js` advisory [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q), affecting the locked 1.2.1. Assess reachable impact, then update narrowly with lockfile/build/regression evidence; do not run automatic audit fixes or claim the existing frontend gate proves dependency security. Dependabot remains a separate user-controlled repository setting. |
 | F6c | Draft version/release identity — deferred. | First shareable testable draft; F6b | Before distributing the draft, agree product pre-release naming, tags/changelog, platform artifacts and firmware/protocol/schema compatibility reporting. Until then use exact commit/dirty provenance, not new release branches or version automation. See the [Git workflow](engineering/git-workflow.md#versioning--deferred-until-the-first-shareable-draft). |
 | F7 | DBC and ASC compatibility profiles. | D1, F1 | Supported semantics, import/export failure behavior, round-trip meaning, and licensed fixture rules are published. |
+| F6e | Local error/support-report export; later crash/error persistence. | Existing bounded diagnostics; privacy/corpus policy | **Requested, not implemented.** Export build/process identity, structured attempt errors and explicit evidence limits; missing firmware identity stays unknown. Local create-new bounded output, sanitized metadata by default, explicit raw attachments/sharing, no automatic upload or hardware side effects. Tests cover limits, missing artifacts, privacy and storage failures. Hard-kill/OS crash collection is separate. See the [bounded proposal](plans/native-handshake-diagnostics.md#requested-follow-up--not-implemented). |
 
 ## Tracer bullets — prove the risky assumptions
 
