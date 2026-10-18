@@ -63,6 +63,13 @@ with both normal images restored; startup causes and broader recovery remain ope
 Use the [fault-bench procedure](../docs/fault-bench-verification.md); restore
 normal profiles afterwards.
 
+The separate [v2 Source-fault diagnostic profile](../docs/session-v2-source-fault.md)
+injects one software failure at gateway startup, before UART admission. It uses
+the real guarded Failed-report path, forbids application enqueue and has distinct
+`v2-source-fault-build`/`v2-source-fault-flash` commands/manifests. It is not the
+legacy framing fault image or an electrical fault generator. Normal profiles
+remain unchanged; physical execution/restoration require their own approval.
+
 H0's ESP-IDF C choice is deliberately local to electrical bring-up. The
 language/build choice for the real gateway and simulated ECU remains a later
 H1 decision, governed by their protocol, safety, and timing contracts.

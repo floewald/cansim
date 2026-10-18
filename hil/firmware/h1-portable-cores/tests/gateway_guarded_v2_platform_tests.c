@@ -312,6 +312,24 @@ static void diagnostic_vectors(void) {
     cold_init(&r); expect_passive_report(&r, false); emit_packet("idle", 0U);
     source_fault(&r); expect_passive_report(&r, true); emit_packet("failed", 1U);
 }
+static void source_fault_profile(void) {
+    h1_v2_guarded_runtime_t r;
+    cold_init(&r);
+    /* The test image must fail before the first UART request, not after Start
+     * or a timer that a fast host could race. Real external I/O alone is faked. */
+    CHECK(r.rx.state == H1_V2_FAILED && r.rx.failure == H1_V2_RX_FAILURE_SOURCE);
+    CHECK(r.rx.capture_epoch == 0U && r.rx.next_sequence == 0U && output_count == 0U);
+    expect_passive_report(&r, true);
+    session(&r, false);
+    CHECK(r.rx.capture_epoch == 0U && r.rx.next_sequence == 0U && output_count == 1U);
+    expect_passive_report(&r, true);
+    CHECK(!r.authority.armed && !r.controller_live && enqueues == 0U);
+    h1_can_frame_t f = {0};
+    f.identifier = 0x100U; f.dlc = 3U; f.data[0] = 0xd5U; f.data[1] = 2U; f.data[2] = 1U;
+    CHECK(!h1_gateway_twai_v2_enqueue_motor_target(NULL, &f));
+    CHECK(!h1_gateway_twai_h2_enqueue_motor_target(NULL, &f));
+    CHECK(enqueues == 0U);
+}
 static void lifecycle(void) {
     h1_v2_guarded_runtime_t r;
     init(&r);
@@ -387,6 +405,9 @@ static void enqueue_guards(void) {
     CHECK(enqueues == 2U);
 }
 int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--source-fault-profile") == 0) {
+        source_fault_profile(); return 0;
+    }
     if (argc == 2 && strcmp(argv[1], "--failed-discovery-regression") == 0) {
         faulted_discovery_regression();
         diagnostic_guards(); retained_fault_state();

@@ -5,6 +5,24 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Software preparation complete:** [controlled source-fault profile](guarded-source-fault-profile.md),
+branch `codex/guarded-source-fault-profile` from synchronized `917a2fc` (PR #80
+receipt merged; do not repeat its flash/healthy run). Prepare separate compile-time
+gateway-only Source-fault image, no host toggle or electrical bus disturbance,
+with unconditional controller-enqueue refusal and explicit image/manifest guards.
+Normal images and existing wire/runtime contracts stay unchanged. Physical
+fault-image flash/check plus normal restoration/baseline need one fresh named
+procedure approval after software preparation; no hardware action yet authorized.
+Checkpoint `4fa1a77`: real platform/profile TDD red→green, firmware host gate
+23/23 plus helper/static guards PASS, Rust composition 2/2 and targeted review
+PASS. Both source-fault and normal guarded ESP images build and their separate
+manifests verify; generated flags/symbols distinguish injection/no-send from
+normal mode. Workspace gate PASS: 630 Rust tests, format/lint, 227 Markdown files;
+log `/tmp/cansim-source-fault-final-gate.log`.
+Delivery: [PR #81](https://github.com/floewald/cansim/pull/81). Inspect actual
+merge/main state and rebuild/inspect both manifests against the selected merged
+revision before asking for the one HIL procedure. Do not repeat completed gates.
+
 **Latest completed HIL gate:** [healthy deployment/receive receipt](../../hil/fixtures/guarded-discovery-repair-2026-10-18.md).
 PR #79 merged at `08e5132`; one newly approved guarded gateway build/flash and
 five-second RX-only run PASS: 60 frames (50 status/10 heartbeat), clean Stop,

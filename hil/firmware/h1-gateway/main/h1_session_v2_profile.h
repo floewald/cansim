@@ -2,6 +2,12 @@
 #define CANSIM_SESSION_V2_PROFILE_H
 /* Independent of Kconfig dependencies: cached/forced configurations must not
  * silently build another protocol under a session-v2 image manifest. */
+#if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE) && (!CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE || !CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE || !defined(H1_EXPECT_SESSION_V2_GUARDED_PROFILE))
+#error "session-v2 source fault requires its explicit guarded test configuration"
+#endif
+#if CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE && !defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
+#error "session-v2 source fault configuration cannot enter another image"
+#endif
 #if defined(H1_EXPECT_SESSION_V2_RX_PROFILE) && !CONFIG_CANSIM_SESSION_V2_RX_PROFILE
 #error "session-v2-rx build requires its matching protocol configuration"
 #endif

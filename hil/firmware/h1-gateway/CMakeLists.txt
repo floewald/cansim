@@ -2,9 +2,9 @@ cmake_minimum_required(VERSION 3.16)
 
 set(
     H1_BUILD_PROFILE "safe" CACHE STRING
-    "H1 profile: safe, physical, h2-tx, fault-bench, session-v2-rx, or session-v2-guarded"
+    "H1 profile: safe, physical, h2-tx, fault-bench, session-v2-rx, session-v2-guarded, or session-v2-source-fault"
 )
-set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx fault-bench session-v2-rx session-v2-guarded)
+set_property(CACHE H1_BUILD_PROFILE PROPERTY STRINGS safe physical h2-tx fault-bench session-v2-rx session-v2-guarded session-v2-source-fault)
 
 set(H1_COMMON_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../h1-common")
 set(H1_LOCAL_BOARD_CONFIG "${H1_COMMON_DIRECTORY}/h1_board_config.local.h")
@@ -44,6 +44,12 @@ elseif(H1_BUILD_PROFILE STREQUAL "session-v2-guarded")
     endif()
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/session-v2-guarded.defaults")
     message(STATUS "Cansim gateway profile: explicit session-v2 guarded fixed target")
+elseif(H1_BUILD_PROFILE STREQUAL "session-v2-source-fault")
+    if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
+        message(FATAL_ERROR "session-v2-source-fault requires ${H1_LOCAL_BOARD_CONFIG}")
+    endif()
+    list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/session-v2-source-fault.defaults")
+    message(STATUS "Cansim gateway profile: startup Source-fault diagnostic test; no application CAN TX")
 elseif(H1_BUILD_PROFILE STREQUAL "fault-bench")
     if(NOT EXISTS "${H1_LOCAL_BOARD_CONFIG}")
         message(FATAL_ERROR "H1 fault-bench profile requires ${H1_LOCAL_BOARD_CONFIG}")
@@ -51,7 +57,7 @@ elseif(H1_BUILD_PROFILE STREQUAL "fault-bench")
     list(APPEND SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/h1-fault-bench.defaults")
     message(STATUS "Cansim H1 gateway profile: bounded serial fault (isolated bench only)")
 else()
-    message(FATAL_ERROR "H1_BUILD_PROFILE must be safe, physical, h2-tx, fault-bench, session-v2-rx, or session-v2-guarded")
+    message(FATAL_ERROR "H1_BUILD_PROFILE must be safe, physical, h2-tx, fault-bench, session-v2-rx, session-v2-guarded, or session-v2-source-fault")
 endif()
 
 if("$ENV{IDF_PATH}" STREQUAL "")

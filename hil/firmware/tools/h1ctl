@@ -50,10 +50,17 @@ Session-v2 guarded fixed-target gateway (requires audited v2 host, not legacy UI
   v2-guarded-build --role gateway
   v2-guarded-flash --role gateway --port /dev/cu.<identified-device> --isolated-bench
 
+Session-v2 startup Source-fault diagnostic test (no application CAN TX):
+  v2-source-fault-build --role gateway
+  v2-source-fault-flash --role gateway --port /dev/cu.<identified-device> --isolated-bench
+
 `physical-flash` never builds: it requires a prior matching physical build and
 its verified manifest. `h2-flash` likewise consumes only a matching H2 build.
 `v2-rx-flash` consumes only a matching session-v2-rx build.
 `v2-guarded-flash` consumes only a matching session-v2-guarded build.
+`v2-source-fault-flash` consumes only its separate test build. It does not
+restore a normal image automatically; a full fault/restoration procedure
+requires its own operator approval.
 `fault-flash` consumes only a matching fault-bench build. Fault injection is
 compile-time opt-in; use an isolated bench with actuator power disconnected.
 This helper never chooses a serial port or role automatically. The H2 image
@@ -115,7 +122,7 @@ build_directory_for_role() {
   local profile="${2:-physical}"
   case "${profile}" in
     physical|fault-bench) ;;
-    session-v2-rx|session-v2-guarded) [[ "$1" == gateway ]] || die "${profile} supports only gateway" ;;
+    session-v2-rx|session-v2-guarded|session-v2-source-fault) [[ "$1" == gateway ]] || die "${profile} supports only gateway" ;;
     *) die "unsupported physical build profile ${profile}" ;;
   esac
   printf '%s/build-%s\n' "$(project_for_role "$1")" "${profile}"
@@ -279,6 +286,7 @@ verify_build_manifest() {
   [[ "${profile}" != fault-bench ]] || command_prefix=fault
   [[ "${profile}" != session-v2-rx ]] || command_prefix=v2-rx
   [[ "${profile}" != session-v2-guarded ]] || command_prefix=v2-guarded
+  [[ "${profile}" != session-v2-source-fault ]] || command_prefix=v2-source-fault
   local project build_directory binary manifest current_idf
   project="$(project_for_role "${role}")"
   build_directory="$(build_directory_for_role "${role}" "${profile}")"
@@ -507,9 +515,10 @@ main() {
     require_role_port_binding "${role}" "${port}"
     run_idf "${role}" -B build-physical -D H1_BUILD_PROFILE=physical -p "${port}" monitor
     ;;
-  v2-rx-build|v2-guarded-build)
+  v2-rx-build|v2-guarded-build|v2-source-fault-build)
     local v2_profile="session-v2-rx"
     [[ "${command_name}" != v2-guarded-build ]] || v2_profile=session-v2-guarded
+    [[ "${command_name}" != v2-source-fault-build ]] || v2_profile=session-v2-source-fault
     [[ "$#" -eq 3 ]] || die "${command_name} requires exactly --role gateway"
     role="$(parse_role "${2:-}" "${3:-}")"
     [[ "${role}" == gateway ]] || die "${v2_profile} supports only gateway"
@@ -518,9 +527,10 @@ main() {
     run_idf "${role}" -B "build-${v2_profile}" -D "H1_BUILD_PROFILE=${v2_profile}" build
     write_build_manifest "${role}" "${v2_profile}"
     ;;
-  v2-rx-flash|v2-guarded-flash)
+  v2-rx-flash|v2-guarded-flash|v2-source-fault-flash)
     local v2_profile="session-v2-rx"
     [[ "${command_name}" != v2-guarded-flash ]] || v2_profile=session-v2-guarded
+    [[ "${command_name}" != v2-source-fault-flash ]] || v2_profile=session-v2-source-fault
     [[ "$#" -eq 6 ]] || die "${command_name} requires --role gateway --port <device> --isolated-bench"
     role="$(parse_role "${2:-}" "${3:-}")"
     [[ "${role}" == gateway ]] || die "${v2_profile} supports only gateway"

@@ -53,9 +53,16 @@ static void check_alerts(h1_v2_guarded_runtime_t *r) {
 
 bool h1_gateway_guarded_v2_start(h1_v2_guarded_runtime_t *r, int tx_gpio, int rx_gpio) {
     const uint64_t boot = ((uint64_t)esp_random() << 32U) | esp_random();
-    return h1_v2_guarded_init(r, boot, 1U, 500000U) &&
+    const bool started = h1_v2_guarded_init(r, boot, 1U, 500000U) &&
         h1_gateway_uart_start_protocol() == ESP_OK &&
         h1_gateway_twai_start_v2_control(tx_gpio, rx_gpio) == ESP_OK;
+#if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
+    /* Only the explicitly guarded test build defines this component-wide
+     * macro. Inject state before any UART admission, not an electrical fault
+     * or a timer/host command that can race capture/authority creation. */
+    if (started) fail_source(r);
+#endif
+    return started;
 }
 
 void h1_gateway_guarded_v2_step(h1_v2_guarded_runtime_t *r) {
