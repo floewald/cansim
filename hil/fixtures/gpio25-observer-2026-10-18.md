@@ -175,3 +175,51 @@ Startup/probe observation now has positive evidence for this run. Neither the
 earlier no-event window nor historical74a60ab silence receives a retroactive
 cause. Next proposed check: one separately approved paired capture plus RX-only
 Discover on this boot, with no reset/flash; no more button presses needed.
+
+## Follow-up — paired discovery after the observed reset
+
+User approved proceeding with the proposed RX-only request/capture. Source
+c654571 (documentation only); same gateway0001/ECU6, isolated500k/no servo,
+CH1..CH5 mapping unchanged, bfab421 marker image still installed. Operator
+reports fragile contacts; this is a plausible contributor, not proof of the
+historical fault cause. Both ports unowned and no other acquisition process.
+
+Started 2026-10-18 13:05:38 UTC (15:05:38 Europe/Berlin). One D0..D4/8MHz/80M
+sample acquisition, no trigger; incoming samples confirmed before one RX-only
+--seconds1 host run. No flash, deliberate reset, ECU operation, Arm or application
+CAN command. Capture exit0, actual80,000,000 samples/10s, wall10.084s and no
+empty USB timeout/short-count/device-loss warning. Host exit1 is expected only
+because a valid correlated Failed report was positively received, not because
+the diagnostic exchange failed.
+
+PASS: request1 accepted, boot8553116284644624024/epoch0/Failed/bitrate500000.
+Complete D4 codes12,13,14,15 start at sample times1.353521625,1.357024375,
+1.360223125,1.363502s. Actual read, request preparation and write callback
+progress observed; no uncertain-write code16. No startup codes in this capture.
+Offline115200/8N1 UART decode matches the diagnostic table exactly: all16 host
+write bytes on D1, all46 host read bytes on D0. This separately demonstrates
+physical UART output and host receipt, beyond code15's local API acceptance.
+Host I/O prefix7events/62bytes, truncation=None; source omissions0/0. Stream
+submitted/acknowledged7, finalized and independently reopened as Finalized7
+records with the same Failed report/summary. No Start/Ready/frames/fabricated Stop.
+
+Originals ignored in hil/artifacts/gateway-discovery-paired-JavGww/: waveform.sr,
+capture.log/stdout/status, host.diag/log/status, host.csrs, reopen.log, start-utc.txt.
+Derived marker analysis, UART exports and diagnostic-table byte extractions
+remain separate. Both byte comparisons PASS. No raw fixture promotion.
+
+| Original | SHA-256 |
+| --- | --- |
+| waveform.sr | 06a28c2df4556410a9339309920098ec6f849b0f6fa5b5ef173cf588915e72ea |
+| host.diag | 50367be96f87648ed3dcf4e31b89936123ba9b6b5cbf4ca74fcdfc8a409ceb52 |
+| host.csrs | f54e1f9a837b60165b0bc90b614827c2e3e688124262d740bbd047c790f1f5a7 |
+
+No further physical action; serial/analyser released, marker test image remains.
+Current instrumented startup and post-reset Failed request/reply paths are
+verified for these runs. Historical74a60ab silence and first acquisition loss
+remain unexplained; do not claim a reproduced wiring defect or firmware repair.
+Existing regressions cover protocol/fault-diagnostic behavior, not loose physical
+contacts. Next: freshly approved normal guarded-image restoration plus one
+five-second receive/store/reopen baseline, no control/servo or ECU flash.
+Build/verify the selected clean revision before that procedure. Keep branch
+unmerged until its agreed closure or an explicit scope decision.

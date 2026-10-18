@@ -8,36 +8,24 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 **Active fault investigation — keep branch open:**
 codex/gateway-fault-investigation from synchronized
 5d408b6a63dc43bc1e3021f934f01b61ddb7b674 (PR #84 merged).
-User now wants diagnostics/regression/repair/HIL verification grouped into one
-useful fault-resolution PR, not separate intermediate merges. No further merge
-until fixed and verified or scope explicitly reconsidered. Operator reports
-CH5/internal D4 connected to gateway D25. One freshly confirmed/approved
-observer procedure at bfab421 completed: gateway marker-image flash verified;
-one Discover got a real Failed report at epoch0, recording7records finalized
-and independently reopened. **Analyser acceptance FAIL:** USB timeouts, only
-44,452,352/240M samples (5.556544/30s); D4 high/no marker frames in retained prefix.
-CLI exit0 is not completeness. No retry/restoration; bfab421 marker image remains
-installed, ECU unchanged, ports/analyser released. Root cause unresolved.
-[Run receipt](../../hil/fixtures/gpio25-observer-2026-10-18.md). Subsequent approved
-analyser-only baseline at bc8b7bc PASS: same hub/channels/8MHz, actual80M samples/
-10s, no empty USB timeouts, D4 low. No ESP reset/flash/host request; marker image
-unchanged. Driver source/logs explain65 empty transfers ending the earlier
-capture, not why data stopped. One subsequently approved operator-reset capture
-at d873e41 completed240M samples/30s with no USB errors, but D0/D1/D4 have zero
-transitions; no reset/marker event is visible. User reports done, exact button
-timing relative to acquisition unresolved. No host request/reset/flash by agent;
-firmware unchanged, owners released. Next clarify timing; no repeat/reset or
-firmware/probe fault conclusion. Subsequent approved ready/press/done reset
-capture at e6d6587 PASS: full240M/30s, ROM boot text and complete D4 markers
-1..9,11 at about6.38s. Startup initialized UART/TWAI and reached first service
-step; no request made, later reply markers not expected. No flash/host open,
-owners released, bfab421 marker image unchanged. Startup/probe path now observed
-for this run, historical silence still unresolved. Next propose one paired
-RX-only Discover without reset/flash; fresh scope approval needed. No more
-button presses. See the same run receipt for originals/hash and parser caveat.
-Learning guide updated with guarded binding and measurement-evidence lesson.
-Documentation checkpoints change HEAD; rebuild/verify before a future flash.
-See [the investigation continuation](gateway-gpio25-stage-marker.md#investigation-continuation).
+User wants one fault-resolution PR, not intermediate merges; hold until agreed
+verification/closure or explicit scope change. Installed gateway0001 remains
+bfab421 GPIO25 marker/source-fault image; ECU6 unchanged, no servo, CH5/D4 on
+gateway D25. Latest owners released; no restoration yet.
+**Positive HIL:** coordinated reset at e6d6587 captured full30s, ROM boot and
+markers1..9,11. Approved post-reset paired discovery at c654571 captured full10s,
+markers12..15 and exactly matching16-byte request/46-byte reply across analyser
+and host. Valid Failed report/epoch0; untruncated I/O7events/62bytes, recording7
+records finalized/reopened. No application TX/control. No more button presses.
+[Run receipt with originals/hashes/history](../../hil/fixtures/gpio25-observer-2026-10-18.md).
+Historical silence and first USB acquisition loss remain unexplained. Fragile
+wiring plausible, not proven; regressions do not reproduce a loose wire.
+**Next gate:** source-bound normal guarded build/verification, then fresh
+approval for normal gateway restoration + one5s receive/store/reopen baseline.
+No ECU flash, Arm, motor commands or automatic retry. Rebuild/verify at selected
+clean HEAD before flashing; current diagnostic manifests predate later receipts.
+Learning guide includes guarded binding and measurement-evidence lessons.
+See [investigation scope](gateway-gpio25-stage-marker.md#investigation-continuation).
 
 **Software preparation complete:** [GPIO25 stage-marker test image](gateway-gpio25-stage-marker.md),
 branch codex/gateway-gpio25-stage-marker from synchronized 7563496 (PR #83).

@@ -393,6 +393,13 @@ path, not a missing sequence number. No host request was sent in that test;
 absence of request/reply markers therefore does not imply a receive failure.
 Always ask whether an event was actually stimulated before diagnosing its absence.
 
+The subsequent paired request/reply measurement showed codes12..15 and exact
+agreement between the analyser's UART bytes and the host diagnostic bytes:
+16 bytes sent,46 bytes received, one valid Failed report. Code15 alone means
+local write acceptance; matching physical capture and host ingress provide the
+additional evidence of delivery in that run. This still does not establish why
+an older image/boot was silent, nor reproduce a loose contact in software.
+
 For a technical discussion, practise separating:
 
 - **Observation:** the sample count is short; the log records empty transfers.
