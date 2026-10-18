@@ -12,7 +12,9 @@ Synchronize main → branch → verified checkpoints → ready PR
 → merge approval → GitHub merge → synchronize main → next branch
 ```
 
-An outcome is a small independently mergeable slice, not an entire milestone.
+An outcome is a useful feature or resolved fault, not an individual checkpoint
+or necessarily an entire milestone. Keep internal implementation steps small;
+they do not each require a branch, PR or merge.
 Agree on acceptance checks and non-goals before starting. Use one active
 delivery branch by default. Related checkpoint commits, regression repairs and
 documentation stay on that branch; unrelated work does not. Subagents work
@@ -98,6 +100,17 @@ slice's scope, acceptance, dependencies or integration, or its scope has
 materially changed. This removes the repeated merge question, not testing,
 review, hardware preflight or explicit physical-action authorization. It does
 not authorize branch deletion, history rewriting or bypassing protections.
+
+**Refinement (2026-10-18):** for an active fault investigation, keep related
+diagnostics, recordings metadata, regression tests, repair and verification on
+one investigation branch/PR until the agreed fault-resolution outcome is
+complete. Do not merge each diagnostic checkpoint under the earlier standing
+approval. Use verified commits and a resumable handoff within the branch; keep
+unrelated features out. An active investigation must remain unmerged until
+the fault is fixed and the agreed verification is complete, or the user
+explicitly changes that outcome. Already merged PRs are
+not reverted or rewritten by this policy change. A software build or a budget
+stop is not a reason to merge an unfinished investigation.
 
 ## 4. Merge on GitHub and synchronize locally
 

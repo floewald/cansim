@@ -1,7 +1,12 @@
 # Gateway GPIO25 stage observation — proposed HIL procedure
 
-Status: software preparation only. Operator confirmed gateway D25 unused and
-accessible on 2026-10-18. No clip attachment or flash follows from that alone.
+Status: separate observer software and bounded startup/request/reply HIL verified
+on 2026-10-18; normal guarded firmware subsequently restored and its five-second
+CLI receive/store/reopen baseline passed. The original flash-time acquisition
+was incomplete; later separately approved captures supplied the positive
+evidence. Historical silence/root cause remains unconfirmed. See the
+[run receipt](../fixtures/gpio25-observer-2026-10-18.md). This is not standing
+authorization to attach probes, reset, flash or capture again.
 [Plan](../../docs/plans/gateway-gpio25-stage-marker.md),
 [incident evidence](../fixtures/source-fault-hil-2026-10-18.md).
 
@@ -62,7 +67,7 @@ event, not every request/byte. There is no heartbeat/replay. High GPIO25 after
 a truncated marker is not a live state code. The 52-byte RAM diagnostics remain
 single-owner/volatile, not atomic concurrent snapshots or host facts.
 
-## Next physical procedure — not yet performed
+## Original observer procedure — historical, not standing authorization
 
 1. Freshly confirm gateway0001/ECU6, isolated500k CAN, corrected shared ground/
    termination, no servo/actuators and free serial/analyser ownership. With both
@@ -91,5 +96,6 @@ call or incomplete observation.15 with TX0 silence still does not prove that
 bytes left the pin. Missing markers also allow GPIO contact/setup/capture errors.
 No result alone proves historical cause or excludes electrical trouble.
 
-This procedure needs an approved observer flash and physical preflight. The
-currently installed earlier source-fault image cannot emit these GPIO codes.
+Any future observer procedure needs its own approved deployment and physical
+preflight. The currently restored normal guarded image does not emit these
+GPIO codes; do not interpret an idle marker lead as a normal-image fault.

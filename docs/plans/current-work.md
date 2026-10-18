@@ -5,6 +5,37 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Investigation operationally closed — native walkthrough next:**
+codex/gateway-fault-investigation from synchronized
+5d408b6a63dc43bc1e3021f934f01b61ddb7b674 (PR #84 merged).
+User explicitly accepted suspected wiring/connection as the working
+classification and approved closure/integration on 2026-10-18. This supersedes
+the branch hold, not the unknown historical cause. Gateway0001 runs normal
+e5606f4 guarded-v2 firmware after an explicitly approved restoration; ECU6
+unchanged, no servo, CH5/D4 remains on gateway D25 (normal emits no markers).
+No live capture/grant; latest owners released.
+**Positive HIL:** coordinated reset at e6d6587 captured full30s, ROM boot and
+markers1..9,11. Approved post-reset paired discovery at c654571 captured full10s,
+markers12..15 and exactly matching16-byte request/46-byte reply across analyser
+and host. Valid Failed report/epoch0; untruncated I/O7events/62bytes, recording7
+records finalized/reopened. No application TX/control. No more button presses.
+[Run receipt with originals/hashes/history](../../hil/fixtures/gpio25-observer-2026-10-18.md).
+Historical silence and first USB acquisition loss remain unexplained. Fragile
+wiring plausible, not proven; regressions do not reproduce a loose wire.
+**Restoration gate PASS at e5606f4:** verified normal flash plus one5s RX-only
+baseline,60 frames (50status/10heartbeat), clean Stop, fault=None/omissions0,
+453records finalized and independently reopened. Diagnostics444events/5590bytes,
+untruncated. No ECU/analyser operation, Arm/motor command or retry. Do not repeat.
+**Next:** integrate this docs/evidence PR, sync main, then user starts the real
+Tauri app for a receive/chart/short-record/reopen walkthrough. Existing native
+bindings are implemented; do not reimplement or repeat the CLI baseline.
+Inspect the visible setup before a freshly scoped native Connect; no Arm,
+target or servo in the first walkthrough. No serial/analyser action authorized
+by this closure. Rebuild/verify a selected clean HEAD only for a newly
+approved future deployment; receipt commits invalidate old manifest HEAD matches.
+Learning guide includes guarded binding and measurement-evidence lessons.
+See [investigation scope](gateway-gpio25-stage-marker.md#investigation-continuation).
+
 **Software preparation complete:** [GPIO25 stage-marker test image](gateway-gpio25-stage-marker.md),
 branch codex/gateway-gpio25-stage-marker from synchronized 7563496 (PR #83).
 Checkpoint c84172b: separate marker profile and bounded framed stage codes;
