@@ -1,5 +1,15 @@
 # Controlled Source-fault HIL — unexpected silence
 
+**Probe-label correction, 2026-10-18:** operator confirmed yellow CH3/D2 is on
+the gateway's D21/CTX, not ECU D21 as the earlier saved preset/notes below
+claimed. Historical mapping text is retained as recorded, not endorsed as a
+verified ECU observation. D2 high is not evidence that the ECU was silent.
+Current preset/docs/static regression now use Gateway D21/CTX; no probe moved,
+no new capture or hardware action. UART D0/TX0 and D1/RX0 findings are unchanged.
+Focused preset check first rejected the old ECU label, then passed the corrected
+label and rejection near misses; this is metadata validation, not electrical
+continuity, firmware readiness or incident-root-cause proof.
+
 Result: **FAIL**, stopped after the single fault-image discovery check.
 The expected positive DiscoveryReport/Failed was not received. Normal-image
 restoration and the healthy baseline remain pending; the test image is still

@@ -36,7 +36,9 @@ def qt_bytes(value):
 def check(path):
     settings = configparser.ConfigParser(interpolation=None)
     assert settings.read(path), f"Cannot read {path}"
-    expected = ["TX0 / GPIO1", "RX0 / GPIO3", "ECU D21 / CTX", "Gateway D22 / CRX"]
+    # Operator confirmed CH3 probes the gateway, not the ECU, on 2026-10-18.
+    # This checks the saved label only; it cannot establish physical placement.
+    expected = ["TX0 / GPIO1", "RX0 / GPIO3", "Gateway D21 / CTX", "Gateway D22 / CRX"]
     for index, internal_name in enumerate(FX2_LOGIC_NAMES):
         # fx2lafw api.c creates actual names D0..D7, not numeric 0..7.
         # Numeric groups passed our old self-consistency check but restored
@@ -45,7 +47,7 @@ def check(path):
         channel = settings[internal_name]
         assert channel.getboolean("enabled") == (index < 4), index
         if index < 4:
-            assert channel["name"] == expected[index], index
+            assert channel["name"] == expected[index], (internal_name, channel["name"], expected[index])
     assert settings["General"].getint("decode_signals") == 2
     uart, can = settings["decode_signal0"], settings["decode_signal1"]
     # Display labels are cosmetic; operator renaming must not break this check.
@@ -82,4 +84,12 @@ if __name__ == "__main__":
             assert "Missing fx2lafw channel group [D0]" in str(error), str(error)
         else:
             raise AssertionError("numeric-key regression was not rejected")
+        wrong_label = Path(temporary) / "wrong-node-label.pvs"
+        wrong_label.write_text(correct.read_text().replace("Gateway D21 / CTX", "ECU D21 / CTX"))
+        try:
+            check(wrong_label)
+        except AssertionError as error:
+            assert error.args[0] == ("D2", "ECU D21 / CTX", "Gateway D21 / CTX"), str(error)
+        else:
+            raise AssertionError("wrong-node label was not rejected")
     print("PASS: fx2lafw D0..D7 identity, four enabled channels, UART/CAN bindings and stored options; static only")

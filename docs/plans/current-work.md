@@ -5,6 +5,12 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Probe identity clarified:** operator confirmed yellow CH3/D2 probes gateway
+D21/CTX, not ECU D21. Saved preset/docs/test corrected; earlier run-note node
+labels are explicitly superseded, originals preserved. Constant-high D2 cannot
+be interpreted as ECU silence. UART evidence and pending software startup/UART
+analysis remain unchanged. No wiring/firmware/hardware action for this correction.
+
 **Latest ground-correction comparison — silence persists:** operator identified
 the loose lead as gateway ESP GND to its own transceiver, then freshly confirmed
 it seated, both boards powered again and no servo. One authorized20s/8MHz
