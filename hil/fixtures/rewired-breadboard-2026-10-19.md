@@ -1,8 +1,23 @@
-# Breadboard rewiring — analyser PASS, receive session FAILED
+# Breadboard rewiring — acquisition complete, analyser ground missing
 
 Date: 2026-10-19, Europe/Berlin. Host source HEAD
 `761778eb132194da1f3ba0b2df4aecd92353ae8e`. Documentation-only observation;
 no root-cause repair, deployment, reset, flash, Arm or motor command.
+
+## Superseding operator correction
+
+After the run, the operator reported that the analyser GND lead had been missed.
+The ESP/transceiver shared GND confirmation did not include that lead. Therefore
+the planned direct analyser-reference preflight was not satisfied: withdraw
+analyser wiring/signal-integrity acceptance. USB may have supplied a reference,
+but that return path was not independently verified. Do not discard or rewrite
+the original samples or the exact decoded UART matches; qualify their use.
+In particular, narrow EN excursions are not reliable reset evidence.
+
+The host's independently decoded Failed DiscoveryReport remains evidence.
+Missing analyser GND is not proved to have caused the gateway fault. Power-off
+ground attachment/reconnection will also reboot the ESPs; a later successful
+run would change more than one variable and would not alone establish cause.
 
 ## Scope and original artifacts
 
@@ -69,13 +84,15 @@ The finite recording acknowledged7/7 records and finalized. Independent offline
 reopen confirms Finalized structure and the same Failed summary/zero frames.
 Structural finalization is not receive acceptance or healthy capture.
 
-Conclusion: analyser acquisition and exact UART request/reply comparison PASS;
-CAN activity is independently observable. Cansim receive-session acceptance
+Conclusion: analyser acquisition completed and decoded UART matches host I/O,
+but the later missing-GND report prevents independent wiring/signal acceptance.
+Decoded CAN annotations remain qualified observations. Cansim receive acceptance
 FAILED because the gateway explicitly reports Failed. This differs from the
 historical silent reply symptom; neither the original incident nor a new cause
 is resolved. Good later CAN activity cannot clear a prior latched source fault.
 No unchanged retry, reset or flash followed.
 
-Next: offline fault-tree/source-failure analysis using this explicit reply and
-waveform. A new physical intervention needs its own agreed discriminator and
-preflight. Do not assume software or wiring root cause from this run alone.
+Next: attach analyser reference only while both ESPs/analyser are unpowered,
+then obtain current preflight before one newly agreed bounded measurement.
+Retain the explicit reply for offline source-failure analysis. Do not assume
+software or wiring root cause from this run alone.
