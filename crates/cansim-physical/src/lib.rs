@@ -28,6 +28,8 @@ pub mod guarded_audit_v1;
 pub mod history;
 /// Bounded recording lifecycle and writer port; no filesystem or live I/O.
 pub mod recording;
+/// Pure byte-limit decisions for future long-running recording; no file or live I/O.
+pub mod recording_size;
 /// Finite historical RX-v2 evidence, distinct from live authority and v1 facts.
 pub mod session_v2_recording;
 
