@@ -18,6 +18,7 @@ function checked(value: Setup): Setup {
 }
 function useSetup(enabled = true) {
   const [view, setView] = useState<Setup | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const latest = useRef<Setup | null>(null), active = useRef<symbol | null>(null), mounted = useRef(true), allowed = useRef(enabled);
   allowed.current = enabled;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; active.current = null; }; }, []);
@@ -25,22 +26,24 @@ function useSetup(enabled = true) {
   const run = async (command = "get_can_hardware_setup", args?: Record<string, unknown>) => {
     if (browserPreview || !mounted.current || !allowed.current || active.current) return;
     if (command !== "get_can_hardware_setup" && (!latest.current || args?.expectedRevision !== latest.current.revision)) return;
-    const request = Symbol(); active.current = request; setBusy(true); setError(null);
+    const request = Symbol(); active.current = request; setBusy(true); setError(null); setNotice(null);
     // A failed or uncertain mutation is not a usable configuration snapshot.
     // The next operation must explicitly Refresh; there is no automatic retry.
     latest.current = null; setView(null);
     try {
       const result = checked(await invoke<Setup>(command, args));
       if (!mounted.current || active.current !== request || !allowed.current) return;
-      if (command !== "get_can_hardware_setup" && result.revision !== String(BigInt(String(args?.expectedRevision)) + 1n)) throw new Error("Invalid CAN setup revision receipt");
+      if (command !== "get_can_hardware_setup" && result.revision !== String(BigInt(String(args?.expectedRevision)) + (command === "store_can_hardware_setup" ? 0n : 1n))) throw new Error("Invalid CAN setup revision receipt");
       latest.current = result; setView(result);
+      if (command === "store_can_hardware_setup") setNotice("Saved setup snapshot. Loading is explicit; endpoints still need review after restart.");
+      if (command === "load_can_hardware_setup") setNotice("Loaded saved setup. Review before connecting; running attempts are unchanged.");
     } catch (reason: unknown) {
       if (mounted.current && active.current === request) setError(String(reason));
     } finally {
       if (mounted.current && active.current === request) { active.current = null; setBusy(false); }
     }
   };
-  return { view, busy, error, run, latest, mounted, allowed };
+  return { view, busy, error, notice, run, latest, mounted, allowed };
 }
 
 export function CanHardwareSetup() {
@@ -52,8 +55,12 @@ export function CanHardwareSetup() {
   const disabled = browserPreview || model.busy || !model.view;
   return <section className="card" aria-label="CAN hardware setup">
     <h2>CAN network / hardware bindings</h2>
-    <p className="signal-source">Desired settings · current app session only, not saved project files or verified device capability. Configuration does not connect, apply hardware settings or arm.</p>
+    <p className="signal-source">Desired settings · current app session, with explicit local Save/Load below. Not a portable project or verified device capability. Configuration does not connect, apply hardware settings or arm.</p>
     <button disabled={browserPreview || model.busy} onClick={() => model.run()}>Refresh CAN bindings</button>
+    <button disabled={disabled} onClick={() => model.view && model.run("store_can_hardware_setup", { expectedRevision: model.view.revision })}>Save setup to disk</button>
+    <button disabled={disabled} onClick={() => model.view && model.run("load_can_hardware_setup", { expectedRevision: model.view.revision })}>Load saved setup (replace current)</button>
+    <p className="signal-source">Save overwrites the one local saved setup. Load replaces the current bindings after validation; neither runs automatically. Draft fields must first be applied with Save CAN binding.</p>
+    {model.notice && <p role="status">{model.notice}</p>}
     {model.busy && <p role="status">Waiting for setup…</p>}
     {model.error && <p role="alert" className="error">CAN setup only: {model.error}. Refresh CAN bindings before another change.</p>}
     <div className="toolbar">

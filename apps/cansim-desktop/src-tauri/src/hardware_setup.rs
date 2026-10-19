@@ -1,4 +1,5 @@
-//! Process-local CAN setup. These commands never enumerate or open hardware.
+//! Active process-local CAN setup. Explicit snapshot I/O is a separate adapter;
+//! these configuration operations never enumerate or open hardware.
 use cansim_application::{CanChannelBinding, CanHardwareSetup};
 use cansim_esp32_serial::{ESP32_GUARDED_SETUP_PROVIDER, Esp32GuardedSetupProvider};
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,18 @@ pub(crate) struct SetupBinding {
     pub endpoint: String,
     pub channel: u8,
     pub nominal_bitrate_bps: u32,
+}
+impl SetupBinding {
+    pub(super) fn into_binding(self) -> Result<CanChannelBinding, String> {
+        CanChannelBinding::new(
+            self.network,
+            self.provider_key,
+            self.endpoint,
+            self.channel,
+            self.nominal_bitrate_bps,
+        )
+        .map_err(|e| e.to_string())
+    }
 }
 impl From<&CanChannelBinding> for SetupBinding {
     fn from(b: &CanChannelBinding) -> Self {
@@ -36,7 +49,7 @@ struct SetupProvider {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SetupSnapshot {
     pub revision: String,
-    bindings: Vec<SetupBinding>,
+    pub(super) bindings: Vec<SetupBinding>,
     providers: Vec<SetupProvider>,
 }
 fn snapshot(setup: &CanHardwareSetup) -> SetupSnapshot {
@@ -88,17 +101,32 @@ impl NativeCanSetup {
     }
     pub(crate) fn save(&self, expected: &str, row: SetupBinding) -> Result<SetupSnapshot, String> {
         let expected = revision(expected)?;
-        let binding = CanChannelBinding::new(
-            row.network,
-            row.provider_key,
-            row.endpoint,
-            row.channel,
-            row.nominal_bitrate_bps,
-        )
-        .map_err(|e| e.to_string())?;
+        let binding = row.into_binding()?;
         let mut setup = self.lock()?;
         setup
             .set(expected, binding, &[&Esp32GuardedSetupProvider])
+            .map_err(|e| e.to_string())?;
+        Ok(snapshot(&setup))
+    }
+    pub(super) fn export(&self, expected: &str) -> Result<SetupSnapshot, String> {
+        let setup = self.lock()?;
+        if revision(expected)? != setup.revision() {
+            return Err("CAN setup changed; refresh before saving".into());
+        }
+        Ok(snapshot(&setup))
+    }
+    pub(super) fn replace(
+        &self,
+        expected: &str,
+        rows: Vec<SetupBinding>,
+    ) -> Result<SetupSnapshot, String> {
+        let bindings = rows
+            .into_iter()
+            .map(SetupBinding::into_binding)
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut setup = self.lock()?;
+        setup
+            .replace_all(revision(expected)?, bindings, &[&Esp32GuardedSetupProvider])
             .map_err(|e| e.to_string())?;
         Ok(snapshot(&setup))
     }

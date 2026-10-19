@@ -59,5 +59,24 @@ const refresh=async(h,value=fixture)=>{const run=click(h,"Refresh CAN bindings")
   let failedCalls=0;callback.change({onConnect:async()=>{failedCalls++;throw new Error("reply unavailable");}});
   await click(callback,"Connect configured capture");assert.equal(failedCalls,1);assert.match(callback.html(),/No completion assumed/);
   for(const name of ["CanHardwareSetup","ConfiguredCanConnection"]){const b=harness(name,true);b.render();await click(b,"Refresh CAN bindings");assert.equal(b.calls.length,0);}
+  const disk=harness();await refresh(disk);
+  const persist=click(disk,"Save setup to disk"),persistTwice=click(disk,"Save setup to disk");
+  assert.equal(disk.calls.filter(c=>c.command==="store_can_hardware_setup").length,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(disk.calls.at(-1).args)),{expectedRevision:"1"});
+  disk.pending.shift().resolve(fixture);await persist;await persistTwice;
+  assert.match(disk.html(),/Saved setup snapshot/);
+  const restore=click(disk,"Load saved setup (replace current)");
+  assert.equal(disk.calls.at(-1).command,"load_can_hardware_setup");
+  assert.deepEqual(JSON.parse(JSON.stringify(disk.calls.at(-1).args)),{expectedRevision:"1"});
+  disk.pending.shift().resolve({...fixture,revision:"2"});await restore;
+  assert.match(disk.html(),/Loaded saved setup/);
+  assert.ok(disk.calls.every(c=>!c.command.includes("connect")&&!c.command.includes("start")),"disk operations never connect or start a capture");
+  const badLoad=click(disk,"Load saved setup (replace current)");disk.pending.shift().reject("invalid saved file");await badLoad;
+  assert.equal(disk.node("button","Save setup to disk").props.disabled,true,"failed load needs explicit refresh");
+  const browserDisk=harness("CanHardwareSetup",true);await click(browserDisk,"Save setup to disk");await click(browserDisk,"Load saved setup (replace current)");assert.equal(browserDisk.calls.length,0);
+  const wrongStore=harness();await refresh(wrongStore);const wrong=click(wrongStore,"Save setup to disk");wrongStore.pending.shift().resolve({...fixture,revision:"2"});await wrong;
+  assert.match(wrongStore.html(),/Invalid CAN setup revision receipt/);
+  const lateDisk=harness();await refresh(lateDisk);const later=click(lateDisk,"Load saved setup (replace current)"),lateReply=lateDisk.pending.shift();lateDisk.unmount();lateReply.resolve({...fixture,revision:"2"});await later;
+  assert.doesNotMatch(lateDisk.html(),/Loaded saved setup/);
   console.log("CAN setup UI passed: real DTO, explicit editor/selection, revision/duplicate/error/lifetime guards, unavailable providers and no implicit source operations.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

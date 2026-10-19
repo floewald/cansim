@@ -189,3 +189,42 @@ fn generic_fields_and_setup_size_are_bounded_without_endpoint_inference() {
         .unwrap();
     assert_eq!(setup.bindings().len(), MAX_CAN_SETUP_BINDINGS);
 }
+
+#[test]
+fn whole_setup_replacement_is_atomic_and_invalidates_previous_selection_once() {
+    let provider = Provider("test", 2, 500_000);
+    let providers: &[&dyn CanSetupProvider] = &[&provider];
+    let a = binding("A", "test", "old", 0, 500_000);
+    let b = binding("B", "test", "new", 0, 500_000);
+    let mut setup = CanHardwareSetup::default();
+    setup.set(0, a.clone(), providers).unwrap();
+    let selected = setup.resolve(1, "A", providers).unwrap();
+    for rows in [
+        vec![b.clone(), b.clone()],
+        vec![b.clone(), binding("C", "test", "new", 0, 500_000)],
+        vec![b.clone(), binding("C", "missing", "other", 0, 500_000)],
+        vec![b.clone(), binding("C", "test", "other", 2, 500_000)],
+        vec![b.clone(); MAX_CAN_SETUP_BINDINGS + 1],
+    ] {
+        let before = setup.clone();
+        assert!(setup.replace_all(1, rows, providers).is_err());
+        assert_eq!(setup, before);
+    }
+    assert_eq!(
+        setup.replace_all(0, vec![b.clone()], providers),
+        Err(CanSetupError::StaleRevision)
+    );
+    setup.replace_all(1, vec![b], providers).unwrap();
+    assert_eq!(setup.revision(), 2);
+    assert_eq!(setup.bindings().len(), 1);
+    assert_eq!(setup.resolve(2, "B", providers).unwrap().endpoint(), "new");
+    assert_eq!(
+        selected.endpoint(),
+        "old",
+        "active attempt's copied target survives load"
+    );
+    assert!(setup.resolve(1, "A", providers).is_err());
+    setup.replace_all(2, vec![], providers).unwrap();
+    assert!(setup.bindings().is_empty());
+    assert_eq!(setup.revision(), 3);
+}
