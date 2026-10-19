@@ -198,10 +198,16 @@ Software evidence on this branch:
   subsequently pass Markdown/whitespace checks. No root-cause, hardware,
   native rendering, Windows/Linux runtime, performance or crash-report proof.
 
-Checkpoint is software-only and remains on this unmerged investigation branch.
-Next: coordinate one newly authorized native attempt with EN recorded and the
-rebuilt app, retaining both diagnostic files. Do not repeat an unchanged retry,
-restore firmware or treat the new observer as a demonstrated fault repair.
+The software checkpoint remains on this unmerged investigation branch. One
+subsequently authorized [paired native attempt](../../hil/fixtures/runtime-progress-2026-10-18.md#native-connection-lifecycle-receipt--2026-10-19)
+on2026-10-19 exported both files: opener137.283ms/port destructor55.040ms,
+same-boot discovery/296frames/clean Stop. EN has a brief sampled disturbance
+but UART-read progress continues across it; no reboot demonstrated. Waveform
+covers the UART prefix, not the later Stop. Storage Finish remains pending at
+inspection. This verifies receipt collection for this successful attempt,
+not a reproduced failure or demonstrated fault repair. Next is offline
+comparison of host-open/control-line behavior against the failed runs; no
+unchanged retry or firmware restoration is authorized by this receipt.
 
 **Operator warm reconnect passed without a waveform:** same boot as prior
 native pass, epoch1Stopped -> Ready2,140 decoded evidence packets and matching

@@ -354,3 +354,91 @@ normal firmware/load acceptance or fault-resolution claim. Firmware/wiring
 unchanged by agent. Do not repeat unchanged Connect attempts; next useful
 preparation is bounded host open/close timing and process provenance, or a
 failure captured with EN already monitored under an agreed condition experiment.
+
+## Native connection lifecycle receipt — 2026-10-19
+
+Operator explicitly confirmed ready and HIL unchanged before this single run:
+gateway0001/ECU6, isolated ClassicCAN500000, shared GND/termination unchanged,
+servo absent, CH1..CH5 unchanged and CH6/D5 still on gateway EN. Both serial
+ports were unowned; neither owner was killed. User deliberately clicked one
+Connect, then reported resources closed. The earlier agent observation of an
+active port preceded closure; subsequent ownership checks show both ports
+released. A greyed Stop button after stopping is not evidence of continued
+capture. No flash, reset, Arm, motor target, probe change or second Connect.
+
+Repository checkpoint9c72631, clean before run. Running development process
+PID15518 was already rebuilt with the companion; its own exported build
+identity is **a102edc4a53ca75b052e1d63a661dc83da1b361e, modified**, debug/macOS
+aarch64/unbundledExecutable. Do not call it a clean9c72631 executable or a
+binary attestation. Installed gateway remains the9a02947 runtime-marker image
+documented above, with observer overhead; no normal-image acceptance claim.
+
+Originals stay local in `hil/artifacts/native-connection-en-dU3nzK/`.
+Targeted fx2lafw1.6 /usb/1-1.2,0925:3881 firmware1.4; no upload required.
+Full240,000,000 samples at8MHz =30.000s, six enabled digital lanes D0..D5,
+no trigger, exit0 and no capture/device-loss error observed. Offline UART
+decoders used explicit no-scan input and115200/8N1/non-inverted, no warnings.
+
+Attempt `guarded-v2-975ec652b98c80911b6b6c2c24f43da0`:
+
+- Original serial prefix2376events/26,360bytes, truncation=None.112 written
+  bytes,26,248 read bytes; last observed event24,821,735us from wrapper clock.
+- Real repository codecs decode all ingress packets without trailing bytes:
+  DiscoveryReport boot15650324234046650175/epoch2/Stopped -> Ready3 with
+  next_sequence439 ->296 evidence packets -> Stopped/next_sequence735,
+  disposition=None. Same boot identity as both earlier native passes; Ready
+  device time29,108,692,202us (~8.09h) is not a fresh application boot.
+- `connection.diag` exported all four ordered events, retention incomplete=false:
+  openerEnter10,848us /returned148,131us (ok); portDropEnter24,970,388us /
+  returned25,025,428us. Opener callback137.283ms; underlying Rust destructor
+  55.040ms. Callback includes wrapper construction, not individual OS syscalls.
+  Process token `15518-18dfd6dc61c217f0`. Clock origins remain separate; do not
+  subtract lifecycle and byte-log timestamps as if they shared zero.
+- Waveform D1 decodes64bytes and D0 decodes21,780bytes, each an exact prefix
+  of the corresponding host byte sequence. First request at9.499795875s,
+  first reply9.523867625s. Source continues for roughly24.8s after attachment:
+  Stop/port drop occur beyond the30s waveform. **Not whole-attempt UART
+  equality or a waveform-observed Stop.**
+
+### EN and progress
+
+EN/D5 initially/finally high.12 sampled transitions span9.420238250s through
+9.420284625s (46.375us); the first continuous low interval is34.250us,
+followed by several one/few-sample transitions. Last transition precedes the
+first request by79.511250ms. These are digital samples, not analogue voltage,
+ringing diagnosis, reset threshold or measured alignment to an OS syscall.
+
+Valid progress7 (UART SDK read entry) at9.415559375s and8 (returned) at
+9.425266750s bracket the EN interval; normal CAN/step/scheduler progress follows.
+Exploratory width-tolerant pulse analysis retains30,585 complete frames and
+574 rejected/censored header candidates; final valid code6 at29.998609250s
+is capture-end censored, not an inferred hang. The local script and its width
+bounds are preserved with the waveform. Ambiguity/observer overhead prevent a
+lossless-operation-log or representative-timing claim. Together with same boot
+identity/uptime, this run does not demonstrate a reboot at the EN disturbance.
+
+### Storage and next step
+
+Both diagnostics exported after closure and are preserved separately. At the
+inspection, traffic/audit pending markers still exist; the operator was asked
+to Finish each without reconnecting. The copied `native-capture-prefix.csrs`
+independently reopens with the real v2 reader as Incomplete,2423verifiedrecords,
+no final capture receipt (expected nonzero inspection status for an unfinished
+container). Do not substitute the clean Stop reply for finalized storage.
+No pending marker was deleted by the agent; no app/serial owner was terminated.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| waveform.sr | `8fb25823e739de912deced68ff83fe1aff93a6feb1339e21f6b9e555a648604f` |
+| native-serial.diag | `710c362d7f6f5857cc9250baabc2da6c71bd83138795c2f428b7155293844ded` |
+| native-connection.diag | `eddcfffe88447576a79329fe3a8bcd43ed3fb7897fdafee7dbf2058762cd8100` |
+
+Result: native same-boot discovery/receive/clean Stop and new companion export
+observed. The historical intermittent failure was not reproduced or repaired;
+EN disturbance is not by itself proof of reset or cause. Gateway diagnostic
+image/wiring remain unchanged, ports/analyser released. Keep investigation
+branch unmerged. Next preserve the storage result and compare existing
+host-open/control-line implementation/evidence offline, before choosing any
+new physical experiment. No unchanged retry or firmware restoration implied.
+Documentation validation:237 Markdown files and Git whitespace checks PASS;
+no source/firmware change or new software-test claim in this run receipt.

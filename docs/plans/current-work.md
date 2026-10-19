@@ -1,9 +1,25 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-18. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-19. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
+
+**Paired native connection receipt PASS, intermittent cause open:** operator
+confirmed ready/unchanged bench, then one Connect/Stop/Close with full30s/8MHz
+D0..D5 waveform in hil/artifacts/native-connection-en-dU3nzK. Same boot as the
+prior evening, epoch2Stopped -> Ready3,296 evidence packets -> matching clean
+Stopped/next_sequence735. New connection.diag exported: opener137.283ms,
+underlying destructor55.040ms, PID15518/builda102edc-modified. These are callback
+intervals, not OS reset timing. EN has12 sampled transitions over46.375us before
+request; valid UART-read progress continues across it. UART equals the host
+prefix only; Stop is outside waveform. Both ports released; diagnostic firmware
+unchanged, no reset/flash/Arm/target/retry. [Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#native-connection-lifecycle-receipt--2026-10-19).
+At inspection traffic/audit Finish remain pending; traffic reopens as
+Incomplete2423-record prefix without final summary. Do not reconnect to resolve
+storage. New diagnostics work on this run; fault not reproduced or repaired.
+Keep branch unmerged. Next: preserve storage outcome, then offline comparison
+of opener/control-line behavior and the existing failed runs; no automatic retry.
 
 **Native connection receipt implemented — software verification:** optional
 `connection.diag` beside unchanged serial.diag now retains bounded opener/drop
