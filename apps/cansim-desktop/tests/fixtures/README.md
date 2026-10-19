@@ -39,7 +39,7 @@ session failure using fake external I/O; neither fixture is hardware proof.
 The actual C/native recording supplies a scope template. A real Rust packet
 producer adds synthetic valid motor status and one extended same-ID near miss;
 the real recording writer, application page reader and native DTO then produce
-the small and final 130-record-file pages. Host clocks deliberately exceed the
+an empty file, a small file and the final 130-record-file page. Host clocks deliberately exceed the
 JavaScript exact-integer horizon and are never normalized or rounded. The
 terminal source is faulted even though the file is Finalized. Rust compares the
 full serialization; the actual React inspector/chart consumes it. This is

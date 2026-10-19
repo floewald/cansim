@@ -78,9 +78,24 @@ live/unknown/busy/unclosed-writer refusal and unchanged file/transport output.
 
 Targeted read-only completed-diff review PASS: owned path, stable closed writer,
 full-prefix bounds/integrity, clock/identity and stale presentation lifetime;
-no actionable P1/P2 finding. Final core/native/reference frontend gates are in
-progress; no completed PR/integration claim yet. Resume
-focused native entry: `cargo test --offline -p cansim-desktop guarded_v2`.
+no actionable P1/P2 finding. Final software evidence at code
+`8146de0a991eaf0a8527aa7ea53dd9d5b14f14cd`, integration base
+`9b30a0373394a1d548fe7d989dd6825a3faefcb9`:
+
+- `cargo xtask check` PASS: 631 Rust tests, formatting/lint and 243 Markdown files.
+- `cargo test --locked -p cansim-desktop --offline` PASS: 78 tests.
+- `cargo clippy --locked -p cansim-desktop --offline --all-targets -- -D warnings` PASS.
+- Reference Node 24.21.0 / npm 11.19.0 clean install, build and complete
+  `test:frontend` PASS, including the new inspector and existing authority guards.
+- Diff whitespace PASS. The unchanged lockfile still reports its existing npm
+  advisory; no dependency upgrade or automatic audit fix is part of this slice.
+
+Delivery: [PR #91](https://github.com/floewald/cansim/pull/91). Subsequent receipt
+changes are documentation only; verify head/base and merge through GitHub under
+the agreed policy, then synchronize main before independent work. No native
+window/HIL, Windows/Linux runtime, hostile-filesystem or representative-load
+acceptance is claimed. Incident #86 remains open. Focused regression entry:
+`cargo test --offline -p cansim-desktop guarded_v2`.
 See the [operator guide](../user-guide/session-v2-recording.md#open-a-saved-guarded-recording-in-the-desktop-app).
 
 Follow-on after this outcome:

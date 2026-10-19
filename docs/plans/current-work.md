@@ -13,9 +13,15 @@ for multi-selected/thicker signal curves only; do not implement or polish it.
 Fixed owned file, joined source/closed writer, bounded pages and historical
 chart; no hardware/replay/import or authority changes. The 7% docs-only checkpoint
 was `e977275`; runtime/native DTO and actual React inspector are now implemented.
-Focused native/monitor/inspector tests, reference build and strict native Clippy
-PASS. Targeted read-only review PASS; final gates are in progress, no PR yet.
-Resume from the slice receipt, not theme work or another hardware attempt.
+Software complete at `8146de0`: targeted read-only review, core gate (631 tests /
+243 Markdown files), native 78/strict Clippy and reference Node/npm clean
+install/build/frontend aggregate PASS. Delivery is
+[PR #91](https://github.com/floewald/cansim/pull/91); inspect live Git/PR state,
+verify its head/base and synchronize main after GitHub integration before the
+next outcome. Receipt-only changes do not alter tested code. Next candidate:
+normal setup driving Operate, then separately planned long storage. No native
+window/HIL/load or incident #86 repair claim. Resume from the slice receipt,
+not theme work or another hardware attempt.
 
 **Neutral interface / functional priority — 2026-10-19:** user explicitly
 reverted the sage accent and deferred fine visual design (80/20). Branch
