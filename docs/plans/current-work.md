@@ -5,6 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Saved recording inspection — 2026-10-19:** PR #90 merged at9b30a03 and
+main synchronized. User accepted read-only reopening of retained guarded
+recordings; branch `codex/guarded-recording-inspector` starts from that base.
+[Acceptance/resume](guarded-recording-inspector.md). Include W3a backlog note
+for multi-selected/thicker signal curves only; do not implement or polish it.
+Fixed owned file, joined source/closed writer, bounded pages and historical
+chart; no hardware/replay/import or authority changes. At the operator's 7%
+budget warning, checkpoint docs/backlog only; runtime implementation has not
+started. Resume with the native owned-file/page failing tests, not theme work.
+
 **Neutral interface / functional priority — 2026-10-19:** user explicitly
 reverted the sage accent and deferred fine visual design (80/20). Branch
 `codex/neutral-interface-accent` from clean synchronized mainecc14b8 (PR #89
