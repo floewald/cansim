@@ -49,6 +49,39 @@ frontend build, but it is excluded from `cargo xtask` to keep the Rust-core
 gate independent of Node/native-window tooling. Hardware remains excluded from
 hooks, normal checks, and any default CI run.
 
+## Compact local receipts (opt-in)
+
+Run exactly one explicitly chosen profile:
+
+```text
+cargo xtask report core
+cargo xtask report native
+cargo xtask report frontend
+```
+
+Core wraps exactly `cargo xtask check`. Native runs the locked offline desktop
+tests then strict all-target Clippy. Frontend runs `npm ci`, build, then
+`test:frontend` in the desktop directory, using the current PATH; first select
+the [verified Node/npm runtime](getting-started.md#frontend-runtime-and-validation).
+The wrapper does not install/select a runtime or decide which profiles your
+change needs. Unselected profiles are not-run, not passed.
+
+Each run creates a new ignored `target/cansim/validation/` directory with full
+stdout/stderr logs, `receipt.tsv` and before/after Git snapshots. It prints only
+the directory and completed-step status/duration. Failure/spawn errors stop the
+profile, retaining later not-run rows. No automatic retry, timeout, detached
+scheduler, hardware, hosted CI or native window is involved. Closing the runner
+is not guaranteed to terminate descendants; inspect ownership before restarting.
+
+Only a trailing `final` row establishes wrapper completion. An absent final row,
+running/incomplete journal or failed row is not a pass. Git snapshot failure
+also fails completion. HEAD, porcelain dirty state and tracked binary diff are
+sampled before/after; a change makes final acceptance fail even if commands
+passed. Snapshots do not hash untracked contents, freeze the checkout or detect
+edits reverted between samples. Dirty runs report dirty, not verified-commit
+evidence. Logs/diffs may contain private local data: no redaction or upload.
+This is an observation convenience, not stronger proof than the underlying gates.
+
 ## Optional CI mirror (disabled)
 
 The prepared workflow is

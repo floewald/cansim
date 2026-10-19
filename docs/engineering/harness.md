@@ -92,6 +92,9 @@ selection/authorization behavior using the [routing checks](skill-routing-checks
   their ignored build directory; surface only the decisive failure, warning,
   artifact, or final status. Do not spend conversational context on routine
   third-party compilation output.
+- Use the optional [compact validation receipts](../development/local-quality-gate.md#compact-local-receipts-opt-in)
+  when a final software gate needs saved logs/status. Select profiles explicitly;
+  the wrapper does not change acceptance or infer that unrun checks passed.
 - Pause for a user decision when it changes product scope or a foundational
   choice. Otherwise make the narrow documented assumption and continue.
 
