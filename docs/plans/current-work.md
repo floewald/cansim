@@ -11,8 +11,9 @@ No hardware operation, palette/docking work, new driver or incident repair.
 1. **Active:** `codex/compact-validation-receipts`, base
    `4566d81ddac004b836a55c973b994b1e4e7b3a69`.
    [Acceptance and checkpoint](compact-validation-receipts.md).
-   Focused wrapper tests pass; next: targeted review and one final core report,
-   then GitHub integration and main synchronization before the next branch.
+   Six focused regressions, targeted review and final core report PASS at
+   `24d1a46` (clean Git samples, 247 Markdown files). Next: GitHub integration
+   and main synchronization before the next branch.
 2. **Next:** explicitly save/load provider-neutral CAN bindings. Preserve
    validation/revision guards; loading must never connect or grant authority.
    Separate acceptance plan before implementation; no universal project format.
