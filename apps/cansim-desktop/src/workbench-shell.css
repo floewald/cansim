@@ -1,4 +1,4 @@
-/* Shared palette: neutral structure, sage primary actions, and separately named
+/* Shared palette: neutral structure/actions, and separately named
    signal/error colours. Appearance changes presentation, never signal data. */
 :root {
   color-scheme: light dark;
@@ -15,7 +15,7 @@
   --wb-text: light-dark(#252525, #e8e8e8);
   --wb-muted: light-dark(#515151, #cccccc);
   --wb-border: light-dark(#858585, #626262);
-  --wb-accent: light-dark(#236849, #85c9a0);
+  --wb-accent: light-dark(#555555, #bdbdbd);
   --wb-selection: light-dark(#dddddd, #383838);
   --wb-focus: light-dark(#444444, #cccccc);
   --wb-error: light-dark(#a42c37, #ffa2aa);
@@ -28,10 +28,10 @@
   --wb-shell-hover: #414141;
   --wb-shell-ink: #e8e8e8;
   --wb-pane-heading: light-dark(#e1e1e1, #242424);
-  --wb-command-primary: light-dark(#4e6a50, #a4b69a);
-  --wb-command-primary-hover: light-dark(#405942, #b4c6aa);
-  --wb-command-primary-active: light-dark(#354b37, #94a68a);
-  --wb-command-ink: light-dark(#ffffff, #19251b);
+  --wb-command-primary: light-dark(#555555, #bdbdbd);
+  --wb-command-primary-hover: light-dark(#444444, #d0d0d0);
+  --wb-command-primary-active: light-dark(#333333, #a8a8a8);
+  --wb-command-ink: light-dark(#ffffff, #171717);
 }
 .workbench-shell { height: 100vh; min-height: 480px; display: flex; flex-direction: column; color: var(--wb-text); background: var(--wb-background); }
 .workbench-shell[data-theme="dark"] { color-scheme: dark; }
@@ -40,7 +40,7 @@
 /* Hidden workspaces keep component/session identity without remaining in the
    visual or keyboard tree. Other layout rules must never override this. */
 .workbench-shell [hidden] { display: none !important; }
-.wb-titlebar { --wb-accent: #b0c7ae; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: var(--wb-shell-chrome); color: var(--wb-shell-ink); border-bottom: 1px solid var(--wb-border); }
+.wb-titlebar { --wb-accent: #c0c0c0; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: var(--wb-shell-chrome); color: var(--wb-shell-ink); border-bottom: 1px solid var(--wb-border); }
 .wb-brand { font-weight: 650; color: var(--wb-accent); }
 .wb-project { color: var(--wb-shell-ink); font-size: 13px; }
 .wb-appearance { display: grid; gap: 8px; font-size: 13px; }

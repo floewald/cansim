@@ -283,10 +283,12 @@ assert.match(css, /\.wb-activity-bar\s*\{[^}]*background: var\(--wb-shell-sideba
 // detects palette regressions; it cannot prove native rendering or every state.
 const tokens = Object.fromEntries([...css.matchAll(/(--wb-[\w-]+): light-dark\((#[\da-f]{6}), (#[\da-f]{6})\)/g)]
   .map(match => [match[1], [match[2], match[3]]]));
-for (const name of ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface", "--wb-heading", "--wb-control", "--wb-control-hover", "--wb-control-active", "--wb-selection"]) {
+for (const name of ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface", "--wb-heading", "--wb-control", "--wb-control-hover", "--wb-control-active", "--wb-selection", "--wb-accent", "--wb-command-primary", "--wb-command-primary-hover", "--wb-command-primary-active", "--wb-command-ink"]) {
   for (const hex of tokens[name]) assert.ok(hex.slice(1,3) === hex.slice(3,5) && hex.slice(3,5) === hex.slice(5,7),
     `${name} must be neutral, not green tinted`);
 }
+const brandAccent = css.match(/\.wb-titlebar\s*\{\s*--wb-accent:\s*(#[\da-f]{6})/)[1];
+assert.ok(brandAccent.slice(1,3) === brandAccent.slice(3,5) && brandAccent.slice(3,5) === brandAccent.slice(5,7), "brand must use the neutral interface palette too");
 assert.match(legacyCss, /button:not\(:disabled\):hover\s*\{[^}]*var\(--wb-control-hover\)/);
 assert.match(legacyCss, /button:not\(:disabled\):active\s*\{[^}]*var\(--wb-control-active\)/);
 assert.notDeepEqual(tokens["--wb-control"], tokens["--wb-control-hover"]);

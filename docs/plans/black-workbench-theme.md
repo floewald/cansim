@@ -1,5 +1,26 @@
 # Black workbench appearance
 
+## Neutral interface follow-up — 2026-10-19
+
+The user chose an 80/20 functional UI: defer accent design and use neutral grey
+branding/primary actions in both Dark and Light. This supersedes the sage
+choice in the historical receipt below, not its black workspace or functional
+buttons. Branch `codex/neutral-interface-accent` from synchronized main
+`ecc14b8da38ad471d299a807a0c97f13e10fe439` (merged PR #89).
+
+Acceptance: brand/default/hover/pressed action colours are neutral, their text
+pairs retain 4.5:1 contrast, semantic signal/error colours and all handlers are
+unchanged, and the isolated proposal no longer shows sage branding/Start.
+Focused shell/layout checks, final reference frontend gate and docs/whitespace
+are required; no new hardware or native-window claim. No general refactor,
+theme chooser or additional palette variants in this rollback.
+
+Verification PASS: red-first neutral-accent assertion, focused shell/proposal,
+reference Node24.21.0/npm11.19.0 clean install/build/full frontend gate,
+242-file Markdown and whitespace. Diff self-review confirms only presentation
+tokens/tests/docs changed; handlers, data and semantic colours are unchanged.
+Logs: `/tmp/cansim-neutral-accent-{ci,build,frontend,docs}.log`.
+
 ## Outcome — 2026-10-19
 
 User-approved visual-language follow-up, branch `codex/black-workbench-theme`

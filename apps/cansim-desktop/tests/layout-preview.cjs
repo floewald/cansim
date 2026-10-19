@@ -5,6 +5,8 @@ const root = path.join(__dirname, "../src");
 const css = fs.readFileSync(path.join(root, "layout-preview.css"), "utf8");
 assert.match(css, /\.layout-preview\[data-theme="dark"\]\s*\{[^}]*--wb-background: #000000/);
 assert.match(css, /\.lp-activity\s*\{[^}]*background: var\(--lp-sidebar\)/);
+const previewBrand = css.match(/--lp-brand:\s*(#[\da-f]{6})/)[1];
+assert.ok(previewBrand.slice(1,3) === previewBrand.slice(3,5) && previewBrand.slice(3,5) === previewBrand.slice(5,7), "proposal brand must not retain the abandoned sage accent");
 const entry = fs.readFileSync(path.join(root, "layout-preview.tsx"), "utf8");
 assert.ok(entry.includes("WorkbenchLayoutPreview"));
 assert.ok(!/desktopBridge|main\.tsx|@tauri/.test(entry));

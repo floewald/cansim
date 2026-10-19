@@ -5,7 +5,7 @@
   --wb-control: #fff; --wb-control-hover: #e4e9eb; --wb-control-active: #d7dfe3;
   --wb-selection: #e7edf0; --wb-focus: #425e6c; --lp-chrome: #101010; --lp-sidebar: #282828;
   --lp-toolbar: #202020; --lp-chrome-text: #e8e8e8; --lp-chrome-muted: #c0c0c0;
-  --lp-brand: #b0c7ae; --lp-signal-actual: #34768c; --lp-signal-target: #956796; color-scheme: light;
+  --lp-brand: #c0c0c0; --lp-signal-actual: #34768c; --lp-signal-target: #956796; color-scheme: light;
   height: 100vh; min-height: 600px; background: var(--wb-background);
   color: var(--wb-text); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   display: flex; flex-direction: column;
@@ -49,7 +49,7 @@
 .lp-source > span, .lp-toolbar-note { color: var(--lp-chrome-muted); font-size: 11px; }
 .lp-command-group { display: flex; align-items: center; gap: 8px; padding-right: 20px; border-right: 1px solid #5e6b70; }
 .lp-toolbar button:disabled { background: #303030; border-color: #626262; color: #bdbdbd; padding: 7px 12px; }
-.lp-toolbar .lp-command-start:disabled { background: #56614f; color: #dbe1d7; border-color: #7f8c76; }
+.lp-toolbar .lp-command-start:disabled { background: #505050; color: #dcdcdc; border-color: #7f7f7f; }
 .lp-record-dot { display: inline-block; width: 8px; height: 8px; background: #b0bac0; border-radius: 50%; margin-right: 7px; }
 .lp-layout { margin-left: auto; }
 .lp-layout label { display: grid; gap: 4px; font-size: 10px; color: var(--lp-chrome-muted); }

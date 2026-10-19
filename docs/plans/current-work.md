@@ -5,6 +5,17 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Neutral interface / functional priority — 2026-10-19:** user explicitly
+reverted the sage accent and deferred fine visual design (80/20). Branch
+`codex/neutral-interface-accent` from clean synchronized mainecc14b8 (PR #89
+merged). Grey brand/primary actions in dark/light; black workspace, semantic
+signal/error colours and working handlers unchanged. Verify/integrate this
+small rollback (reference frontend, contrast and Markdown gates PASS), then
+resume owned read-only saved-recording inspection in the
+UI. Persistent catalog/import, generic setup and long storage remain separate.
+[Palette receipt](black-workbench-theme.md#neutral-interface-follow-up--2026-10-19).
+No hardware access; unresolved incident #86 remains open.
+
 **Functional work resumed — 2026-10-19:** user deferred accent trials and
 general cleanup. PR #88 is merged atad55386; clean main synchronized before
 `codex/guarded-file-completion`. Next bounded outcome is explicit storage-only
