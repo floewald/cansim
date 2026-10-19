@@ -203,11 +203,80 @@ subsequently authorized [paired native attempt](../../hil/fixtures/runtime-progr
 on2026-10-19 exported both files: opener137.283ms/port destructor55.040ms,
 same-boot discovery/296frames/clean Stop. EN has a brief sampled disturbance
 but UART-read progress continues across it; no reboot demonstrated. Waveform
-covers the UART prefix, not the later Stop. Storage Finish remains pending at
-inspection. This verifies receipt collection for this successful attempt,
-not a reproduced failure or demonstrated fault repair. Next is offline
-comparison of host-open/control-line behavior against the failed runs; no
-unchanged retry or firmware restoration is authorized by this receipt.
+covers the UART prefix, not the later Stop. Initial storage was unfinished;
+subsequent Finish independently reopens Finalized2423records/296frames, clean
+Stop/zero omissions. This verifies receipt collection and trace persistence
+for this successful attempt, not a reproduced failure or demonstrated repair.
+Offline comparison below is complete; no unchanged retry or firmware
+restoration is authorized by this receipt.
+
+### Offline serial-opening and reset-control analysis — 2026-10-19
+
+Scope: read the real native/CLI composition, pinned dependency and existing
+captures; no new serial/analyser open, OS settings query through a TTY,
+reset, flash, pin assignment, timeout/policy change or speculative repair.
+
+#### What the code establishes
+
+- Native `start_guarded_v2_monitor` uses
+  [guarded serial](../../crates/cansim-esp32-serial/src/session_v2_guarded.rs),
+  which delegates to the same `open_serial_explicit` used by the
+  [receive CLI](../../crates/cansim-esp32-serial/src/session_v2_rx.rs).
+  Serial adapter source and Cargo.lock are unchanged since base886deb6.
+  Different scheduling/process/history remain possible; CLI is not a separate
+  reset-safe opener. Its earlier pass followed a watchdog reset.
+- `cargo tree --locked --offline -p cansim-esp32-serial --depth 1` confirms
+  serialport4.10.1. Inspection of that exact installed crate: builder defaults
+  to8N1, no hardware flow control, exclusive access and `dtr_on_open=None`.
+  Cansim overrides only endpoint/115200baud and50ms read timeout. It never
+  explicitly writes DTR/RTS in this path; adding `preserve_dtr_on_open()` would
+  restate the current default, not demonstrate a repair.
+- POSIX `TTYPort::open`: OS open -> exclusive locks -> raw/CLOCAL settings
+  application/readback -> macOS TCIOFLUSH -> blocking mode -> final serial
+  settings/IOSSIOSPEED -> optional DTR write. With None the final DTR write is
+  skipped. There is no explicit HUPCL policy. These API operations can still
+  interact with driver/bridge electrical behavior; source inspection is not
+  measured DTR/RTS or EN/GPIO0 state. Do not call None an inactive-pin guarantee.
+- Destruction removes exclusivity best-effort and closes the descriptor,
+  without an explicit reset sequence or close retry. The measured55.040ms
+  brackets this destructor, not an acknowledged device shutdown or cause.
+- The [RX owner](../../crates/cansim-application/src/session_v2_rx.rs) opens
+  before dispatch; its1.5s reply deadline is based on `first_dispatch`.
+  Native setup also has an outer3s wall-clock guard including opening.
+  The successful137.283ms opener does not consume the1.5s response window.
+  A host deadline alone cannot explain independently observed gateway progress
+  cessation and subsequent missing CAN ACKs. No timeout change is justified.
+
+The original byte wrapper starts after OS open/settings/flush; the new companion
+brackets the whole callback but has no shared atomic anchor with the waveform.
+Earlier failed attempts lack that companion and an EN observation. Therefore
+the failed opener's duration/control-line behavior cannot be reconstructed by
+subtracting newer successful-run timestamps.
+
+#### Compact fault-tree update
+
+| Hypothesis | Supports / limits | Status and discriminator |
+| --- | --- | --- |
+| Native UI merely fails to display a valid reply | Failed waveform has exact requests at RX0 but zero TX0 edges, and progress/CAN behavior changes independently | Insufficient as sole explanation; existing wire evidence locates an upstream interruption |
+| Port-opening/reset/boot-control disturbance | Failure partial marker starts82.115ms before first request; successful EN disturbances end~79.25/~79.51ms before request | Plausible timing association, not a common clock or causal proof; failed run lacks EN/GPIO0 |
+| Gateway execution/peripheral/power/contact failure | Progress ceases and CAN acknowledgements disappear; a separate CLI capture contains a watchdog-reset banner | Still plausible; no exact blocked SDK call, reset cause or power/contact mechanism established |
+| Deterministic failure on warm reconnect / host timeout too short | Later passes share one boot across epochs and~8h uptime; real reply timer starts after open | Deterministic claim contradicted; intermittent variants remain open |
+
+Espressif documents that some USB-serial/OS paths can influence automatic
+reset lines, and GPIO0 sampled at reset selects normal versus download boot:
+[official boot-mode guidance](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html),
+checked2026-10-19. This supports a mechanism to investigate, not the exact
+reset circuit/population on these third-party boards. DTR/RTS were not probed;
+do not infer their levels directly from EN or prescribe a capacitor/pin fix.
+
+Next discriminator: verify an accessible GPIO0/BOOT contact for this actual
+gateway, then separately agree power-off probe attachment and one bounded
+EN+GPIO0+UART+progress recurrence observation. Do not guess a header position,
+hot-attach, deliberately strap BOOT, force DTR/RTS, reflash or repeat until a
+preferred outcome appears. If no failure recurs, report inconclusive cause.
+No new software regression is claimed: current synthetic silence tests check
+host handling, not this unobserved electrical/driver mechanism. Add the lowest
+layer failing regression once an actual defect/mechanism is demonstrated.
 
 **Operator warm reconnect passed without a waveform:** same boot as prior
 native pass, epoch1Stopped -> Ready2,140 decoded evidence packets and matching

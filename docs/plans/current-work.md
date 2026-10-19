@@ -5,6 +5,21 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Offline opening/reset-control analysis complete:** native and CLI share the
+same unchanged adapter opener and pinned serialport4.10.1. Default DTR=None
+means no explicit library DTR write, not electrically guaranteed inactivity;
+no explicit RTS/HUPCL policy. macOS settings/flush occur before byte diagnostics.
+The reply deadline starts at request dispatch, not opener entry; do not enlarge
+it to explain gateway progress cessation. Failure interruption~82ms before
+request versus successful EN disturbances~79ms before request is correlation,
+not causal proof. [Analysis and discriminating next step](native-handshake-diagnostics.md#offline-serial-opening-and-reset-control-analysis--2026-10-19).
+No code/firmware/hardware change. Recommended next measurement needs a verified
+GPIO0/BOOT observation alongside EN during recurrence; power-off attachment
+and a fresh bounded procedure remain a decision gate, not automatic permission.
+Latest traffic now finalized/reopened:2423records,296frames, clean Stop, no
+fault/omissions. Audit pending marker removed; no independent audit read claim.
+Keep investigation branch unmerged; do not perform unchanged retries.
+
 **Paired native connection receipt PASS, intermittent cause open:** operator
 confirmed ready/unchanged bench, then one Connect/Stop/Close with full30s/8MHz
 D0..D5 waveform in hil/artifacts/native-connection-en-dU3nzK. Same boot as the
@@ -15,11 +30,11 @@ intervals, not OS reset timing. EN has12 sampled transitions over46.375us before
 request; valid UART-read progress continues across it. UART equals the host
 prefix only; Stop is outside waveform. Both ports released; diagnostic firmware
 unchanged, no reset/flash/Arm/target/retry. [Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#native-connection-lifecycle-receipt--2026-10-19).
-At inspection traffic/audit Finish remain pending; traffic reopens as
-Incomplete2423-record prefix without final summary. Do not reconnect to resolve
-storage. New diagnostics work on this run; fault not reproduced or repaired.
-Keep branch unmerged. Next: preserve storage outcome, then offline comparison
-of opener/control-line behavior and the existing failed runs; no automatic retry.
+Initial traffic prefix was Incomplete; subsequent Finish produced an independently
+reopened Finalized2423-record trace with clean296-frame summary, zero omissions.
+Audit96bytes/pending marker removed; not independently reopened. New diagnostics
+work on this run; fault not reproduced or repaired. Keep branch unmerged.
+Offline comparison is complete above; no automatic retry.
 
 **Native connection receipt implemented — software verification:** optional
 `connection.diag` beside unchanged serial.diag now retains bounded opener/drop

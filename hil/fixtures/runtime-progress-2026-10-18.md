@@ -427,18 +427,29 @@ no final capture receipt (expected nonzero inspection status for an unfinished
 container). Do not substitute the clean Stop reply for finalized storage.
 No pending marker was deleted by the agent; no app/serial owner was terminated.
 
+**Subsequent storage completion:** by07:34 Europe/Berlin the original traffic
+file grew111,414 ->111,454bytes and both pending markers disappeared. A separate
+`native-capture-final.csrs` copy independently reopens Finalized with2423verified
+records, confirmed Stop/296frames, fault=None and omitted records/bytes0/0,
+exit0. Original prefix copy remains preserved. Audit grew74 ->96bytes; a
+separate final copy was retained but not independently decoded. No new physical
+attempt was needed. This supersedes only the pending storage status above.
+
 | Artifact | SHA-256 |
 | --- | --- |
 | waveform.sr | `8fb25823e739de912deced68ff83fe1aff93a6feb1339e21f6b9e555a648604f` |
 | native-serial.diag | `710c362d7f6f5857cc9250baabc2da6c71bd83138795c2f428b7155293844ded` |
 | native-connection.diag | `eddcfffe88447576a79329fe3a8bcd43ed3fb7897fdafee7dbf2058762cd8100` |
+| native-capture-final.csrs | `cbccef62c60d2d7d98b912cf8be48280a363bb437dedde9979b47f0b7d2f7d35` |
+| native-commands-final.audit | `6cc2fe05291ba38d41b208750088637db8d15cdfdf2dada30f8cdad3a16c1b5d` |
 
 Result: native same-boot discovery/receive/clean Stop and new companion export
 observed. The historical intermittent failure was not reproduced or repaired;
 EN disturbance is not by itself proof of reset or cause. Gateway diagnostic
 image/wiring remain unchanged, ports/analyser released. Keep investigation
-branch unmerged. Next preserve the storage result and compare existing
-host-open/control-line implementation/evidence offline, before choosing any
-new physical experiment. No unchanged retry or firmware restoration implied.
+branch unmerged. Storage result is preserved above; the subsequent
+[offline opening analysis](../../docs/plans/native-handshake-diagnostics.md#offline-serial-opening-and-reset-control-analysis--2026-10-19)
+is complete. Next verified GPIO0/BOOT observation needs its own bounded
+procedure; no unchanged retry or firmware restoration implied.
 Documentation validation:237 Markdown files and Git whitespace checks PASS;
 no source/firmware change or new software-test claim in this run receipt.
