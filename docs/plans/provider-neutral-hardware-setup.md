@@ -71,8 +71,27 @@ native Clippy PASS. No actual hardware action was performed.
 Implementation is in place; one targeted read-only completed-diff review PASS
 with no actionable P1/P2 findings: provider independence, revision/lifetime
 guards, immutable start intent and preserved guarded authority/source ownership.
-Application/native and UI checkpoints remain on this one delivery branch; final
-core/native/reference frontend gates are pending. Resume focused entry:
+Application/native and UI checkpoints remain on this one delivery branch.
+Final verification PASS:
+
+- Runtime code `fa7ce6a7a6e100b7d064d0e7de3371c83e760a8c` against integration
+  base `352322fe9f7e8c3000d772963bafc37f3454d572`.
+- `cargo xtask check`: 636 Rust tests, formatting/lint and 245 Markdown files.
+- `cargo test --locked -p cansim-desktop --offline`: 80 tests.
+- `cargo clippy --locked -p cansim-desktop --offline --all-targets -- -D warnings`.
+- Reference Node24.21.0/npm11.19.0 clean install, build and full frontend aggregate.
+  Its first run caught a missing `CanHardwareSetup` stub in the existing sliced
+  App test; test-only commit `423287ef6bc7021d021ac19393173445110975ac` repaired
+  that harness and the rerun passed. Runtime/Rust trees remain unchanged.
+- Whitespace/diff and one targeted read-only review PASS. The unchanged npm
+  lockfile advisory remains; no dependency upgrade or audit fix was applied.
+
+Delivery: [PR #92](https://github.com/floewald/cansim/pull/92). Later receipt
+changes are documentation only. Verify current head/base, integrate through
+GitHub under the agreed policy and synchronize main before independent work.
+No native window, OS runtime beyond this host, HIL, performance, exact firmware
+identity, real second driver or incident #86 repair acceptance is claimed.
+Focused entry:
 `cargo test --locked -p cansim-application --test can_hardware_setup_contract`.
 Later: saved project configuration, real second-driver discovery and receive
 acceptance, CAN FD/LIN-specific settings and multi-owner operation—not hidden

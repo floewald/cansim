@@ -17,6 +17,9 @@ permission to transmit. Restarting the app loses these bindings.
    profile. These are backend limits, not measured device capabilities. Changing
    the form cannot reprogram or configure the controller.
 
+A matching connection handshake checks protocol expectations; it is not proof
+of an exact flashed firmware image/hash or physical wiring quality.
+
 The separate **Refresh devices** list shows unverified serial candidates. You
 may manually copy a known endpoint from it; discovery never assigns gateway or
 ECU roles or changes a binding. Missing/duplicate USB serial numbers remain
