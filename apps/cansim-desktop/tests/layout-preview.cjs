@@ -2,6 +2,9 @@ const fs = require("node:fs"), path = require("node:path"), vm = require("node:v
 const assert = require("node:assert/strict"), ts = require("typescript"), React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const root = path.join(__dirname, "../src");
+const css = fs.readFileSync(path.join(root, "layout-preview.css"), "utf8");
+assert.match(css, /\.layout-preview\[data-theme="dark"\]\s*\{[^}]*--wb-background: #000000/);
+assert.match(css, /\.lp-activity\s*\{[^}]*background: var\(--lp-sidebar\)/);
 const entry = fs.readFileSync(path.join(root, "layout-preview.tsx"), "utf8");
 assert.ok(entry.includes("WorkbenchLayoutPreview"));
 assert.ok(!/desktopBridge|main\.tsx|@tauri/.test(entry));

@@ -5,6 +5,20 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Black workbench presentation — 2026-10-19:** diagnostics PR #87 is merged
+at67dbf08 and main was synchronized before `codex/black-workbench-theme`.
+User approved neutral black dark-mode background and Start/Record treatment.
+Actual app and isolated layout proposal now use black workspace, separate
+neutral menu/sidebar and charcoal panes. Existing Connect capture/Start fake
+recording gain presentation only; global Start/Record lifecycle remains unwired.
+Focused regressions, reference Node/npm clean install/build/frontend aggregate
+and browser Dark/Light/System inspection PASS. See the
+[slice receipt](black-workbench-theme.md) for limits and final delivery status.
+Verified code16a3217; [PR #88](https://github.com/floewald/cansim/pull/88).
+After confirmed merge, synchronize main; next slice is capture lifecycle UX,
+not additional palette variants. Global Start/Record and docking remain separate.
+No hardware open/reset/flash/control; issue #86 remains OPEN.
+
 **Current outcome split authorized — 2026-10-19:** integrate generally useful,
 verified diagnostics and synthetic signature tests separately from the physical
 fault. [Issue #86](https://github.com/floewald/cansim/issues/86) remains OPEN;

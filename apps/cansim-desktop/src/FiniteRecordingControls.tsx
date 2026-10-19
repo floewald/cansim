@@ -96,7 +96,7 @@ export function FiniteRecordingControls() {
     }
   }
   if (browserPreview) return <p>Finite recording controls are unavailable in browser preview. Open the native desktop app; there is no simulated success fallback.</p>;
-  const button = (action: Action, label: string) => <button disabled={busy || !allowed(action)} onClick={() => act(action)}>{label}</button>;
+  const button = (action: Action, label: string) => <button className={action === "start" ? "wb-command-primary wb-command-record" : undefined} aria-label={label} disabled={busy || !allowed(action)} onClick={() => act(action)}>{label}</button>;
   return <section aria-label="Finite recording controls">
     <p className="subtitle">Fake gateway test — not live hardware. Four fixed events include a receive-overflow fact. Each Advance persists one event; this is not a timed or live ESP capture.</p>
     <section className="toolbar" aria-label="Recording actions">

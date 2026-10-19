@@ -24,9 +24,11 @@ recording format or firmware changes. No chart library is selected here.
 - Navigation is a presentation choice, not a session stop or permission grant.
 - Use distinct neutral surfaces for chrome, toolbar, content and controls;
   square-edged tool panes and compact controls, without cards, gradients or
-  decorative warning pills. Green is restricted to the top brand,
-  not content selections or authority. Working surfaces and
-  controls are neutral grey, not green tinted.
+  decorative warning pills. The [2026-10-19 appearance refinement](black-workbench-theme.md)
+  uses a black dark-mode working background and separate neutral chrome/panes.
+  Sage is limited to the brand and explicitly marked primary capture actions,
+  not content selections, health or authority. This supersedes the earlier
+  brand-only/monotonically lighter dark-surface trial described below.
 - The selected activity-bar trial uses a narrow left navigation strip, not a
   permanently opened browser/settings pane. Application Settings is an
   on-demand full-width view reached from the bottom of that strip, initially
