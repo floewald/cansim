@@ -40,3 +40,20 @@ The native restart snapshot matches the existing real DTO fixture used by the
 frontend. One targeted read-only review PASS for atomicity, revision/lifetime,
 storage locks/publication and no implicit authority. Final core/native/reference
 frontend profiles are next; native-window/HIL remains unclaimed.
+
+## Final software evidence
+
+Tested runtime `51609f0a2bcd9faa2d8cc34d7f15f66bdcc6a9a3` against the base
+above. All three explicit report profiles PASS with clean, unchanged before/after
+Git samples:
+
+- Core: 643 Rust tests, formatting/lint and 248 Markdown files; 441026 ms.
+- Native: 83 tests and strict all-target Clippy.
+- Frontend: reference Node24.21.0/npm11.19.0 clean install, build and complete
+  browserless aggregate. Existing unchanged-lockfile advisory remains open.
+
+Reports/logs are local under `target/cansim/validation/`; no dependency changes
+or automatic audit fixes. One targeted review PASS; later receipt-only changes
+do not alter tested runtime. Native window, Windows/Linux runtime, HIL, sustained
+load, universal power-loss durability and incident #86 resolution remain unproved.
+Next: operator native UI acceptance, not another driver or hardware retry.
