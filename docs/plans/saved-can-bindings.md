@@ -38,8 +38,8 @@ Focused application replacement (four contracts), three native storage tests
 and actual frontend editor/selector checks PASS after expected red tests.
 The native restart snapshot matches the existing real DTO fixture used by the
 frontend. One targeted read-only review PASS for atomicity, revision/lifetime,
-storage locks/publication and no implicit authority. Final core/native/reference
-frontend profiles are next; native-window/HIL remains unclaimed.
+storage locks/publication and no implicit authority. Completed final profile
+results follow below; native-window/HIL remains unclaimed.
 
 ## Final software evidence
 
@@ -57,3 +57,6 @@ or automatic audit fixes. One targeted review PASS; later receipt-only changes
 do not alter tested runtime. Native window, Windows/Linux runtime, HIL, sustained
 load, universal power-loss durability and incident #86 resolution remain unproved.
 Next: operator native UI acceptance, not another driver or hardware retry.
+
+Delivery: [PR #94](https://github.com/floewald/cansim/pull/94). Verify live PR/Git
+state, integrate the reviewed head and synchronize main before unrelated work.

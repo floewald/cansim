@@ -16,7 +16,8 @@ No hardware operation, palette/docking work, new driver or incident repair.
    replacement and revision guards; no automatic load/Connect or authority.
    Runtime `51609f0`: focused checks, targeted review, core643/Markdown248,
    native83/strict Clippy and reference frontend install/build/aggregate PASS.
-   Next: verify delivery PR/head, integrate and sync main; no repeated code gate
+   Delivery [PR #94](https://github.com/floewald/cansim/pull/94). Verify live PR/head,
+   integrate and sync main; no repeated code gate
    for receipt-only changes.
 3. **Next feedback point:** native UI acceptance of setup → capture → finish → reopen.
    No native-window/HIL evidence is implied by browserless tests.
