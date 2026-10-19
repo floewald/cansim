@@ -28,6 +28,15 @@ interface Snapshot {
     connection?: {path: string; status: string; error: string | null}} | null;
 }
 interface SupportExport { attemptId: string; path: string; serialLogStatus: string; }
+type FileCommand = "finish_guarded_v2_audit" | "finish_guarded_v2_trace";
+function pendingFileCommands(snapshot: Snapshot | null): FileCommand[] {
+  if (!snapshot?.joined || snapshot.operation !== "idle") return [];
+  const commands: FileCommand[] = [];
+  if (!snapshot.auditFinished && !snapshot.auditFinishAttempted) commands.push("finish_guarded_v2_audit");
+  const recording = snapshot.recording;
+  if (recording && !recording.finished && !recording.finishAttempted && !recording.admissionClosed) commands.push("finish_guarded_v2_trace");
+  return commands;
+}
 
 // Native ownership outlives this view. Mount, navigation and polling never
 // connect or close a device; one explicit native attempt owns all intake.
@@ -49,6 +58,8 @@ export function GuardedV2Monitor() {
   const [exportBusy, setExportBusy] = useState(false);
   const [supportExport, setSupportExport] = useState<SupportExport | null>(null);
   const [supportError, setSupportError] = useState<string | null>(null);
+  const [filesUncertain, setFilesUncertain] = useState(false);
+  const filesUncertainRef = useRef(false), latestReport = useRef<Snapshot | null>(null);
   const exportInFlight = useRef(false);
   const inFlight = useRef(false), epoch = useRef(0), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; epoch.current++; }; }, []);
@@ -59,8 +70,9 @@ export function GuardedV2Monitor() {
   const accept = (value: Snapshot, expected?: string) => {
     if (expected && value.attemptId !== expected) throw new Error("Reply belongs to a different guarded attempt");
     if (!Array.isArray(value.observations) || value.observations.length > 128) throw new Error("Invalid bounded guarded snapshot");
-    setReport(value); setStatusUnavailable(false);
+    latestReport.current = value; setReport(value); setStatusUnavailable(false);
   };
+  const fileUncertainty = (value: boolean) => { filesUncertainRef.current = value; setFilesUncertain(value); };
   useEffect(() => {
     if (browserPreview || !report || report.joined) return;
     let canceled = false, polling = false;
@@ -82,6 +94,9 @@ export function GuardedV2Monitor() {
     if (browserPreview || inFlight.current) return;
     const starting = command === "start_guarded_v2_monitor", listing = command === "list_guarded_v2_monitors";
     const controlling = command === "command_guarded_v2";
+    const finishingFile = command === "finish_guarded_v2_audit" || command === "finish_guarded_v2_trace";
+    if (finishingFile && (filesUncertainRef.current || latestReport.current?.attemptId !== report?.attemptId
+      || !pendingFileCommands(latestReport.current).includes(command))) return;
     if (starting && (!port.trim() || port !== port.trim() || !isolated || !servoAbsent || (report && !report.joined))) return;
     if (!starting && !listing && (!report || report.operation !== "idle")) return;
     if (command === "stop_guarded_v2_capture" && (!report?.connected || report.joined || statusUnavailable)) return;
@@ -104,11 +119,42 @@ export function GuardedV2Monitor() {
       if (listing) {
         const rows = value as Snapshot[];
         if (!Array.isArray(rows) || rows.length > 8) throw new Error("Invalid attempt inventory");
-        if (rows.length) { if (rows.at(-1)!.attemptId !== report?.attemptId) {setControlBlocked(false);setSelected(null);} accept(rows.at(-1)!); }
+        if (rows.length) { if (rows.at(-1)!.attemptId !== report?.attemptId) {setControlBlocked(false);setSelected(null);} accept(rows.at(-1)!); fileUncertainty(false); }
       } else accept(value as Snapshot, starting ? undefined : report!.attemptId);
-      if (starting) { setIsolated(false); setServoAbsent(false); setControlBlocked(false); setSelected(null); }
+      if (starting) { setIsolated(false); setServoAbsent(false); setControlBlocked(false); setSelected(null); fileUncertainty(false); }
     } catch (reason: unknown) {
-      if (mounted.current && request === epoch.current) { setError(String(reason)); if (controlling) setControlBlocked(true); }
+      if (mounted.current && request === epoch.current) { setError(String(reason)); if (controlling) setControlBlocked(true); if (finishingFile) fileUncertainty(true); }
+    } finally {
+      if (mounted.current && request === epoch.current) { inFlight.current = false; setBusy(false); }
+    }
+  };
+  const finishFiles = async () => {
+    const snapshot = latestReport.current;
+    if (browserPreview || !mounted.current || inFlight.current || filesUncertainRef.current) return;
+    const commands = pendingFileCommands(snapshot);
+    if (!snapshot || snapshot.attemptId !== report?.attemptId || !commands.length) return;
+    const id = snapshot.attemptId, request = ++epoch.current;
+    inFlight.current = true; setBusy(true); setError(null);
+    try {
+      // Only storage operations: no hidden Stop/Close/Disarm. Keep one view
+      // operation across both awaits so a replacement attempt cannot interleave.
+      for (const command of commands) {
+        if (!mounted.current || request !== epoch.current) return;
+        if (latestReport.current?.attemptId !== id) throw new Error("Saved-file selection changed");
+        if (!pendingFileCommands(latestReport.current).includes(command)) continue;
+        const value = await invoke<Snapshot>(command, { attemptId: id });
+        if (!mounted.current || request !== epoch.current) return;
+        if (!value.joined || value.operation !== "idle"
+          || (command === "finish_guarded_v2_audit" && !value.auditFinishAttempted)
+          || (command === "finish_guarded_v2_trace" && !value.recording?.finishAttempted)) {
+          throw new Error("Invalid saved-file completion receipt");
+        }
+        // A known failed finish is still a receipt. Retain it and allow the
+        // independent companion file to finish; never label both successful.
+        accept(value, id);
+      }
+    } catch (reason: unknown) {
+      if (mounted.current && request === epoch.current) { setError(String(reason)); fileUncertainty(true); }
     } finally {
       if (mounted.current && request === epoch.current) { inFlight.current = false; setBusy(false); }
     }
@@ -192,14 +238,23 @@ export function GuardedV2Monitor() {
         <h3>Traffic recording · capture.csrs</h3><p>Submitted {report.recording.submitted} · Acknowledged {report.recording.acknowledged} · {report.recording.finished ? "Finalized" : report.recording.admissionClosed ? "Unfinalized prefix — admission close requested" : "Not finalized"}</p>
         {report.recording.failure && <p className="error" role="alert">Traffic recording: {report.recording.failure}. Required command audit remains separate.</p>}
         <button onClick={() => run("close_guarded_v2_trace_admission")} disabled={busy || !idle || report.joined || report.recording.admissionClosed}>Stop traffic recording</button>
-        <button onClick={() => run("finish_guarded_v2_trace")} disabled={busy || !idle || !report.joined || report.recording.admissionClosed || report.recording.finishAttempted}>Finish traffic recording</button>
+        <button onClick={() => run("finish_guarded_v2_trace")} disabled={busy || filesUncertain || !idle || !report.joined || report.recording.admissionClosed || report.recording.finishAttempted || report.recording.finished}>Finish traffic recording</button>
       </section>}
       <div className="toolbar">
         <button onClick={() => run("stop_guarded_v2_capture")} disabled={busy || !idle || !report.connected || report.joined || statusUnavailable}>Stop capture</button>
         <button onClick={() => run("close_guarded_v2_monitor")} disabled={busy || !idle || report.joined}>Close resources</button>
-        <button onClick={() => run("finish_guarded_v2_audit")} disabled={busy || !idle || !report.joined || report.auditFinishAttempted}>Finish command audit</button>
+        <button onClick={() => run("finish_guarded_v2_audit")} disabled={busy || filesUncertain || !idle || !report.joined || report.auditFinishAttempted || report.auditFinished}>Finish command audit</button>
       </div>
       <p className="signal-source">Capture Stop is not Disarm. Resource closure and Disarm do not prove actuator stop. No automatic recovery or retry.</p>
+      <section aria-label="Saved file completion">
+        <h3>Saved files</h3>
+        <p>Capture Stop: {report.captureStopConfirmed === true ? "confirmed" : "not confirmed"} · Resources: {report.joined ? "closed" : "not closed"}</p>
+        <p>Command audit: {report.auditFinished ? "finalized" : report.auditFinishAttempted ? "finish failed — not finalized" : "not finalized"}</p>
+        <p>Traffic recording: {!report.recording ? "not available" : report.recording.finished ? "finalized" : report.recording.admissionClosed ? "unfinalized prefix — admission was closed" : report.recording.finishAttempted ? "finish failed — unfinalized prefix" : "not finalized"}</p>
+        <button onClick={finishFiles} disabled={browserPreview || busy || filesUncertain || !pendingFileCommands(report).length}>Finish saved files</button>
+        {filesUncertain && <p role="alert" className="warning">File completion is uncertain. Refresh owned attempts before another file action. No retry was sent.</p>}
+        <p className="signal-source">Storage only, after Close resources. Finishes eligible command audit and optional traffic files; does not stop capture or Disarm. Finalized files do not prove complete bus capture.</p>
+      </section>
       <section aria-label="Local support report">
         <h3>Local support report</h3>
         <p>Export sanitized status for this closed attempt. No upload, connection or automatic recording finalization. Not a crash dump.</p>
