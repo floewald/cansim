@@ -7,12 +7,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod report;
+
 /// Runs one named local development task.
 pub fn run(arguments: &[String]) -> Result<(), String> {
     let Some(command) = arguments.first() else {
         return Err(usage());
     };
 
+    if command == "report" {
+        return report::run(&workspace_root(), &arguments[1..]);
+    }
     if arguments.len() != 1 {
         return Err(format!("expected one task name\n\n{}", usage()));
     }
@@ -83,6 +88,7 @@ fn usage() -> String {
         "  test-core  run the Cansim domain tests",
         "  docs       check Markdown whitespace and local-relative links",
         "  check      run fmt, lint, test, and docs",
+        "  report <core|native|frontend>  run an explicit gate with local logs/receipt",
     ]
     .join("\n")
 }
