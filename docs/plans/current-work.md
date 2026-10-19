@@ -33,40 +33,24 @@ run; do not close #86. Original captures stay local.
 
 ## Active batch
 
-**Latest requested direction — implementation and docs-only integration
-authorized:** move toward long-running recording with
-[L1a disk-backed growth](long-running-recording-foundation.md), including a
-configurable maximum trace size, stop/linked-next behavior and separate total
-run budget. First checkpoint is the validated byte policy and red-first boundary
-tests; Settings must not imply the old finite recorder already consumes it.
-First a segmented storage/reader tracer; then bounded live-owner migration,
-range/index/settings and measured load/soak acceptance. Existing finite source
-retention is a separate blocker; file rotation alone is insufficient. No new
-hardware operation or firmware work is included. Operator approved a
-documentation-only PR/merge of the current evidence/plan branch, keeping
-incident#86 open, then a small recording slice from synchronized main.
-Size controls belong in Settings; do not expose them as enforced until the
-live recorder consumes the policy. Do not infer
-that a successful reset proved the old fault's cause. First-fault diagnostics stays
-a separate open follow-up; panels/rest-bus and servo do not block offline L1a.
+User approved [L1a disk-backed growth](long-running-recording-foundation.md)
+and a smaller implementation slice; recording-size controls belong in Settings.
+Docs-only [PR#95](https://github.com/floewald/cansim/pull/95) merged at`9f30ae4`,
+main synchronized, incident#86 still open. Earlier setup/tooling PRs#93/#94 are
+integrated; do not repeat their implementation or gates.
 
-User approved: compact handoff/validation receipts, then a separate explicit
-save/load CAN-bindings slice. Native UI acceptance follows operator feedback.
-No hardware operation, palette/docking work, new driver or incident repair.
+Current branch `codex/recording-size-policy`, base`9f30ae4`. The
+[byte-policy checkpoint](recording-size-policy.md) has nine focused red-first
+contracts PASS for explicit limits, reservations, linked continuation and total
+accounting. One focused review PASS; final core gate pending. No filesystem,
+UI, active preference, owner, protocol or hardware change. Next focused command:
+`cargo test --locked -p cansim-physical --test recording_size_policy_contract --offline`.
 
-1. **Complete:** [PR #93](https://github.com/floewald/cansim/pull/93) integrated
-   at `caa7dba`; main synchronized. [Tooling receipt](compact-validation-receipts.md):
-   six focused regressions, review and core642/Markdown247 PASS.
-2. **Software complete:** `codex/saved-can-bindings`, base `caa7dba`.
-   [Acceptance](saved-can-bindings.md): explicit local save/load, atomic validated
-   replacement and revision guards; no automatic load/Connect or authority.
-   Runtime `51609f0`: focused checks, targeted review, core643/Markdown248,
-   native83/strict Clippy and reference frontend install/build/aggregate PASS.
-   Delivery [PR #94](https://github.com/floewald/cansim/pull/94). Verify live PR/head,
-   integrate and sync main; no repeated code gate
-   for receipt-only changes.
-3. **Next feedback point:** native UI acceptance of setup → capture → finish → reopen.
-   No native-window/HIL evidence is implied by browserless tests.
+Next after integration: segmented writer/reader consumes the policy, then bounded
+live-owner migration, range/index/Settings and measured load/soak acceptance.
+Finite source retention remains a separate blocker. Do not display size limits
+as enforced by the old recorder. First-fault diagnostics, panels/rest-bus, servo
+and native walkthrough remain separate; no new physical operation is included.
 
 ## Latest integrated product checkpoint
 
@@ -83,7 +67,7 @@ recording inspection: [receipt](guarded-recording-inspector.md).
 - [Incident #86](https://github.com/floewald/cansim/issues/86) remains OPEN:
   intermittent native handshake cause unproven. No unchanged hardware retries.
 - ESP fixed Classic500k/channel0 only; Vector/custom drivers unavailable.
-- Explicit local saved bindings are implemented on the active branch, not a
+- Explicit local saved bindings are integrated, not a
   portable project format; multiple definitions do not enable concurrent sessions.
 - Long-running recordings, generic panels/rest-bus authoring, servo integration,
   CAN FD/LIN drivers and chart multi-selection remain separate backlog work.

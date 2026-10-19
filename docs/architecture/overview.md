@@ -772,6 +772,15 @@ run/source identity and boundary references; it cannot solve disk exhaustion.
 Size accounting, reserved finalization overhead, format and recovery tests are
 L1 work, not current Settings behavior. No silent rolling deletion is accepted.
 
+The first [L1a byte-policy checkpoint](../plans/recording-size-policy.md) now
+implements pure maximum-trace/total-run decisions with explicit stop or linked
+continuation. It reserves old/new closure and opening/link costs and uses
+non-wrapping arithmetic. Caller-supplied encoded costs include internal chunk
+and index metadata; the policy performs no I/O or accounting mutation. This is
+not enforcement by existing finite recorders, live-owner migration or a new
+Settings control. User-selected limits will belong in Settings when a supported
+recorder binds and enforces them; no production default is selected here.
+
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at
 most 8192 facts and returns pages of at most 256, with reusable empty-tail
