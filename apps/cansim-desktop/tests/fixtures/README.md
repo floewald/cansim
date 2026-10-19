@@ -46,3 +46,14 @@ full serialization; the actual React inspector/chart consumes it. This is
 software integration evidence, not an original hardware trace or bus-loss claim.
 For deliberate fixture regeneration, run that test with
 `CANSIM_PRINT_SAVED_FIXTURE=1` and review the printed JSON before updating it.
+
+`can-hardware-setup.json` is the complete native setup DTO produced by
+`configuration_fixture_is_real_native_output_and_failed_changes_are_atomic`.
+It uses a fake endpoint, an installed backend profile (not verified device
+capability) and explicitly unavailable Vector/custom entries. Actual editor and
+connection-selector components consume it. `can-configured-connect.json` is
+asserted against the actual monitor command and deserialized by the native
+configured-binding/actual-C owner composition. No caller endpoint/profile
+override is allowed. These fixtures prove software boundaries, not driver or
+physical compatibility. Deliberate DTO regeneration can print the real native
+output with `CANSIM_PRINT_SETUP_FIXTURE=1`; tests never rewrite fixtures.

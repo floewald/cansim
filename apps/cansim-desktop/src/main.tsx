@@ -9,6 +9,7 @@ import { GuardedV2Monitor } from "./GuardedV2Monitor";
 import { createRoot } from "react-dom/client";
 import { WorkbenchShell, BenchPlaceholder } from "./WorkbenchShell";
 import { HardwareWorkspace } from "./HardwareWorkspace";
+import { CanHardwareSetup } from "./CanHardwareSetup";
 import { LatestMessages } from "./LatestMessages";
 import { PhysicalLatestMessages } from "./PhysicalLatestMessages";
 import type { PhysicalLatestMessageSnapshot } from "./PhysicalLatestMessages";
@@ -279,7 +280,7 @@ export function App() {
     ? <><label>Analysis source<select aria-label="Analysis source" value={mode} onChange={event => {
       if (event.target.value === "motor" || event.target.value === "recording" || event.target.value === "finite") setMode(event.target.value);
     }}><option value="motor">Virtual motor · completed fixture</option><option value="recording" disabled={browserPreview}>Recording inspector · development fixture</option><option value="finite" disabled={browserPreview}>Finite recording · fake gateway test</option></select></label><span className="wb-toolbar-note">{browserPreview ? "Browser preview · historical Rust snapshots · no hardware" : mode === "finite" ? "Manual finite fake-source capture · no physical adapter" : "Completed historical analysis · no physical adapter"}</span></>
-    : <span className="wb-toolbar-note">{workspace === "hardware" ? "Device candidates · discovery only" : workspace === "bench" ? "Buses / ECUs / simulation models" : "Motor Bench · connection and guarded controls below"}</span>;
+    : <span className="wb-toolbar-note">{workspace === "hardware" ? "Device inventory / CAN channel bindings" : workspace === "bench" ? "Buses / ECUs / simulation models" : "Measurement connection and guarded example controls"}</span>;
 
   return <WorkbenchShell workspace={workspace} onWorkspaceChange={navigate}
     appearance={appearance} onAppearanceChange={setAppearance}
@@ -288,7 +289,7 @@ export function App() {
     onChartsVisibleChange={setChartsVisible} onTracesVisibleChange={setTracesVisible}
     onRestorePanes={() => { setChartsVisible(true); setTracesVisible(true); }}
     physicalToolsVisited={physicalToolsVisited} toolbar={toolbar}>
-    <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /></section>
+    <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /><CanHardwareSetup /></section>
     <section data-workspace="bench" hidden={workspace !== "bench"}><BenchPlaceholder /></section>
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
     <h1>{mode === "motor" ? "Virtual workbench" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>

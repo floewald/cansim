@@ -5,6 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Provider-neutral CAN setup — 2026-10-19:** PR #91 integrated at `352322f`;
+main synchronized before `codex/provider-neutral-hardware-setup`.
+[Accepted slice](provider-neutral-hardware-setup.md): process-local network /
+provider / endpoint / channel intent with revision guards; existing ESP fixed
+profile through that boundary, simulated second-provider contracts and honest
+unavailable Vector/custom entries. Multiple definitions, not simultaneous
+physical sessions. Application/adapter TDD, native actual-C binding composition,
+native DTO and actual frontend editor/selector/monitor/shell tests/build PASS.
+Implementation complete; targeted review and final gates in progress.
+No hardware operation, palette work or incident #86 repair. Resume from this
+plan, not the completed saved-recording inspector below.
+
 **Saved recording inspection — 2026-10-19:** PR #90 merged at9b30a03 and
 main synchronized. User accepted read-only reopening of retained guarded
 recordings; branch `codex/guarded-recording-inspector` starts from that base.
