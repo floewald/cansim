@@ -11,6 +11,7 @@
 #include "h1_session_v2_profile.h"
 #if CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE
 #include "h1_gateway_guarded_v2_espidf.h"
+#include "h1_gateway_progress.h"
 #include "freertos/task.h"
 #if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
 /* Local diagnostic symbol only; GPIO/out-of-band exposure is a later opt-in
@@ -192,13 +193,24 @@ void app_main(void) {
 #if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE)
         diagnostics = &h1_gateway_source_fault_diagnostics;
 #endif
-        if (h1_gateway_guarded_v2_start_diagnosed(&guarded, H1_TWAI_TX_GPIO, H1_TWAI_RX_GPIO, diagnostics)) {
+#if defined(H1_EXPECT_SESSION_V2_RUNTIME_MARKER)
+        /* Observer failure must never replace the actual gateway startup. */
+        (void)h1_gateway_progress_start();
+        h1_gateway_progress_emit(H1_PROGRESS_BOOT);
+#endif
+        h1_gateway_progress_emit(H1_PROGRESS_START_ENTER);
+        const bool started = h1_gateway_guarded_v2_start_diagnosed(&guarded, H1_TWAI_TX_GPIO, H1_TWAI_RX_GPIO, diagnostics);
+        h1_gateway_progress_emit(H1_PROGRESS_START_EXIT);
+        if (started) {
             for (;;) {
                 h1_gateway_guarded_v2_step_diagnosed(&guarded, diagnostics);
                 /* Failed sources remain latched; avoid spinning or recovery. */
+                h1_gateway_progress_emit(H1_PROGRESS_DELAY_ENTER);
                 vTaskDelay(pdMS_TO_TICKS(1));
+                h1_gateway_progress_emit(H1_PROGRESS_DELAY_EXIT);
             }
         }
+        h1_gateway_progress_emit(H1_PROGRESS_START_FAILED);
 #else
         run_verified_gateway();
 #endif

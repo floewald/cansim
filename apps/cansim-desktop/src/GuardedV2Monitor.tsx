@@ -24,8 +24,10 @@ interface Snapshot {
     closed: boolean; failure: string | null; admissionClosed: boolean; finishAttempted: boolean} | null;
   captureOriginDeviceUs: string | null; motorSamples: PhysicalBenchSample[];
   serialDiagnostics: {path: string; status: string; maxEvents: number; maxBytes: number; maxUs: number;
-    retainedEvents: number | null; retainedBytes: number | null; truncation: string | null; error: string | null} | null;
+    retainedEvents: number | null; retainedBytes: number | null; truncation: string | null; error: string | null;
+    connection?: {path: string; status: string; error: string | null}} | null;
 }
+interface SupportExport { attemptId: string; path: string; serialLogStatus: string; }
 
 // Native ownership outlives this view. Mount, navigation and polling never
 // connect or close a device; one explicit native attempt owns all intake.
@@ -42,8 +44,18 @@ export function GuardedV2Monitor() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
+  const [includeSerialLog, setIncludeSerialLog] = useState(false);
+  const [includeErrorDetails, setIncludeErrorDetails] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [supportExport, setSupportExport] = useState<SupportExport | null>(null);
+  const [supportError, setSupportError] = useState<string | null>(null);
+  const exportInFlight = useRef(false);
   const inFlight = useRef(false), epoch = useRef(0), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; epoch.current++; }; }, []);
+  useEffect(() => {
+    // Sensitive choices belong to the selected attempt, not future connections.
+    setIncludeSerialLog(false); setIncludeErrorDetails(false); setSupportExport(null); setSupportError(null);
+  }, [report?.attemptId]);
   const accept = (value: Snapshot, expected?: string) => {
     if (expected && value.attemptId !== expected) throw new Error("Reply belongs to a different guarded attempt");
     if (!Array.isArray(value.observations) || value.observations.length > 128) throw new Error("Invalid bounded guarded snapshot");
@@ -101,6 +113,27 @@ export function GuardedV2Monitor() {
       if (mounted.current && request === epoch.current) { inFlight.current = false; setBusy(false); }
     }
   };
+  const exportSupport = async () => {
+    if (browserPreview || inFlight.current || exportInFlight.current || !report?.joined
+      || !["idle", "setupFailed"].includes(report.operation)) return;
+    exportInFlight.current = true; setExportBusy(true); setSupportError(null); setSupportExport(null);
+    const request = epoch.current, id = report.attemptId;
+    try {
+      const value = await invoke<SupportExport>("export_guarded_v2_support_report", {
+        attemptId: id, options: { includeSerialLog, includeErrorDetails },
+      });
+      if (!mounted.current || request !== epoch.current) return;
+      if (value.attemptId !== id || typeof value.path !== "string" || value.path.length > 8192
+        || typeof value.serialLogStatus !== "string") throw new Error("Invalid support-export receipt");
+      setSupportExport(value);
+    } catch (reason: unknown) {
+      // Storage diagnostics do not change source/control observation or its latch.
+      if (mounted.current && request === epoch.current) setSupportError(String(reason));
+    } finally {
+      exportInFlight.current = false;
+      if (mounted.current) setExportBusy(false);
+    }
+  };
   const idle = report?.operation === "idle";
   const selectedFrame = report?.observations.find(f => f.recordIndex === selected);
   return <section className="card" aria-label="Guarded-v2 gateway monitor">
@@ -130,6 +163,11 @@ export function GuardedV2Monitor() {
         {report.serialDiagnostics.truncation && <p className="warning">Diagnostic prefix truncated: {report.serialDiagnostics.truncation}</p>}
         {report.serialDiagnostics.error && <p className="error" role="alert">Diagnostics only: {report.serialDiagnostics.error}</p>}
         <p className="signal-source">Original host I/O outcomes, not device receipt, CAN trace completion or command audit. Bounds/truncation are reported after export.</p>
+        {report.serialDiagnostics.connection && <>
+          <p>Connection lifecycle: {report.serialDiagnostics.connection.status} · <code>{report.serialDiagnostics.connection.path}</code></p>
+          <p className="signal-source">Opener/port-drop timing and app/build identity use a separate monotonic clock; not a reset receipt or crash report.</p>
+          {report.serialDiagnostics.connection.error && <p role="alert" className="error">{report.serialDiagnostics.connection.error}</p>}
+        </>}
       </section>}
       <dl><div><dt>Attempt / endpoint</dt><dd>{report.attemptId} · {report.port}</dd></div>
         <div><dt>Command audit directory</dt><dd>{report.destination}</dd></div>
@@ -162,6 +200,16 @@ export function GuardedV2Monitor() {
         <button onClick={() => run("finish_guarded_v2_audit")} disabled={busy || !idle || !report.joined || report.auditFinishAttempted}>Finish command audit</button>
       </div>
       <p className="signal-source">Capture Stop is not Disarm. Resource closure and Disarm do not prove actuator stop. No automatic recovery or retry.</p>
+      <section aria-label="Local support report">
+        <h3>Local support report</h3>
+        <p>Export sanitized status for this closed attempt. No upload, connection or automatic recording finalization. Not a crash dump.</p>
+        <label><input type="checkbox" aria-label="Include original serial log" checked={includeSerialLog} disabled={exportBusy} onChange={e => setIncludeSerialLog(e.target.checked)} /> Include original serial log</label>
+        <label><input type="checkbox" aria-label="Include error details" checked={includeErrorDetails} disabled={exportBusy} onChange={e => setIncludeErrorDetails(e.target.checked)} /> Include error details</label>
+        <p className="signal-source">Optional content is unredacted and may contain UART bytes, paths or other sensitive data. Review before sharing.</p>
+        <button onClick={exportSupport} disabled={browserPreview || busy || exportBusy || !report.joined || !["idle", "setupFailed"].includes(report.operation)}>Export support report</button>
+        {supportExport?.attemptId === report.attemptId && <p role="status">Saved locally: <code>{supportExport.path}</code> · Serial log: {supportExport.serialLogStatus}</p>}
+        {supportError && <p role="alert" className="error">Support export only: {supportError}</p>}
+      </section>
       <p>{report.totalRecords} original records observed; {report.displayOmitted} older records outside this display. Table replaces its bounded snapshot; it does not append indefinitely.</p>
       <GuardedV2Chart key={report.attemptId} samples={report.motorSamples} originUs={report.captureOriginDeviceUs} selectedSequence={selected} onSelect={setSelected}
         interrupted={statusUnavailable || !report.connected || !!report.error}/>

@@ -2,6 +2,15 @@
 #define CANSIM_SESSION_V2_PROFILE_H
 /* Independent of Kconfig dependencies: cached/forced configurations must not
  * silently build another protocol under a session-v2 image manifest. */
+#if defined(H1_EXPECT_SESSION_V2_RUNTIME_MARKER) && (!CONFIG_CANSIM_SESSION_V2_RUNTIME_MARKER || !defined(H1_EXPECT_SESSION_V2_GUARDED_PROFILE) || !CONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE || CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE || CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER || defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE) || defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER))
+#error "session-v2 runtime marker requires its own normal guarded image; no Source-fault injection"
+#endif
+#if CONFIG_CANSIM_SESSION_V2_RUNTIME_MARKER && !defined(H1_EXPECT_SESSION_V2_RUNTIME_MARKER)
+#error "session-v2 runtime marker configuration cannot enter another image"
+#endif
+#if defined(H1_EXPECT_SESSION_V2_RUNTIME_MARKER) && (H1_TWAI_TX_GPIO == 25 || H1_TWAI_RX_GPIO == 25)
+#error "session-v2 runtime marker conflicts with a configured CAN pin"
+#endif
 #if defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_MARKER) && (!CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER || !defined(H1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE) || !CONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE)
 #error "session-v2 GPIO25 marker requires its separate source-fault test image"
 #endif

@@ -3,10 +3,27 @@
 #include "h1_gateway_twai_espidf.h"
 #include "h1_gateway_uart_espidf.h"
 #include "driver/twai.h"
+#include "h1_gateway_progress.h"
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
+#if defined(H1_EXPECT_SESSION_V2_RUNTIME_MARKER)
+static unsigned progress_last, progress_counts[32];
+static bool interrupt_read;
+static jmp_buf interrupted;
+void h1_gateway_progress_emit(unsigned code) {
+    CHECK(code > 0U && code < 32U);
+    if (code == H1_PROGRESS_UART_READ_EXIT) CHECK(progress_last == H1_PROGRESS_UART_READ_ENTER);
+    if (code == H1_PROGRESS_CAN_READ_EXIT) CHECK(progress_last == H1_PROGRESS_CAN_READ_ENTER);
+    if (code == H1_PROGRESS_ALERT_EXIT) CHECK(progress_last == H1_PROGRESS_ALERT_ENTER);
+    progress_last = code; ++progress_counts[code];
+}
+#define AT_PROGRESS(code) CHECK(progress_last == (code))
+#else
+#define AT_PROGRESS(code) ((void)0)
+#endif
 static uint8_t ingress[256], output[64][H1_GATEWAY_MAX_FRAMED_BYTES];
 static size_t ingress_len, ingress_at, output_len[64], output_count, enqueues;
 static uint32_t alerts;
@@ -24,6 +41,12 @@ esp_err_t h1_gateway_uart_start_protocol_diagnosed(h1_gateway_diagnostics_t *d) 
     (void)d; return h1_gateway_uart_start_protocol();
 }
 bool h1_gateway_uart_try_read_byte(uint8_t *out, TickType_t wait) {
+    AT_PROGRESS(H1_PROGRESS_UART_READ_ENTER);
+#if defined(H1_EXPECT_SESSION_V2_RUNTIME_MARKER)
+    /* An interrupted SDK call is an observed prefix, not a simulated watchdog
+     * or proof that this call caused the historical hardware reset. */
+    if (interrupt_read) longjmp(interrupted, 1);
+#endif
     (void)wait;
     if (ingress_at == ingress_len) {
         if (after_uart_time != 0) { now = after_uart_time; after_uart_time = 0; }
@@ -37,6 +60,7 @@ bool h1_gateway_uart_try_read_byte_diagnosed(uint8_t *out, TickType_t wait, h1_g
     (void)d; return h1_gateway_uart_try_read_byte(out, wait);
 }
 size_t h1_gateway_uart_write_bytes(const uint8_t *bytes, size_t n) {
+    AT_PROGRESS(H1_PROGRESS_UART_WRITE_ENTER);
     CHECK(output_count < 64U);
     memcpy(output[output_count], bytes, n);
     output_len[output_count++] = n;
@@ -50,12 +74,14 @@ size_t h1_gateway_uart_write_bytes(const uint8_t *bytes, size_t n) {
     return zero_write ? 0U : short_write ? n - 1U : n;
 }
 esp_err_t h1_gateway_twai_wait_alerts(uint32_t *out, TickType_t wait) {
+    AT_PROGRESS(H1_PROGRESS_ALERT_ENTER);
     (void)wait;
     *out = alerts;
     alerts = 0U;
     return alert_result;
 }
 bool h1_gateway_twai_try_receive(h1_gateway_twai_observation_t *out) {
+    AT_PROGRESS(H1_PROGRESS_CAN_READ_ENTER);
     if (observations == 0U) return false;
     --observations;
     memset(out, 0, sizeof(*out));
@@ -423,6 +449,34 @@ int main(int argc, char **argv) {
         diagnostic_vectors(); return 0;
     }
     CHECK(argc == 1);
-    lifecycle(); faults(); enqueue_guards(); puts("guarded v2 platform contracts PASS");
+    lifecycle(); faults(); enqueue_guards();
+#if defined(H1_EXPECT_SESSION_V2_RUNTIME_MARKER)
+    CHECK(progress_counts[H1_PROGRESS_UART_WRITE_ENTER] > 0U);
+    CHECK(progress_counts[H1_PROGRESS_UART_WRITE_ENTER] == progress_counts[H1_PROGRESS_UART_WRITE_EXIT]);
+    CHECK(progress_counts[H1_PROGRESS_UART_PARSE_ENTER] == progress_counts[H1_PROGRESS_UART_PARSE_EXIT]);
+    CHECK(progress_counts[H1_PROGRESS_DISPATCH_ENTER] == progress_counts[H1_PROGRESS_DISPATCH_EXIT]);
+    CHECK(progress_counts[H1_PROGRESS_CAN_OBSERVE_ENTER] > 0U);
+    CHECK(progress_counts[H1_PROGRESS_CAN_OBSERVE_ENTER] == progress_counts[H1_PROGRESS_CAN_OBSERVE_EXIT]);
+    h1_v2_guarded_runtime_t r;
+    CHECK(h1_gateway_guarded_v2_start(&r, 21, 22));
+    alert_result = ESP_ERR_TIMEOUT; alerts = 0U; ingress_len = ingress_at = 0U;
+    interrupt_read = true;
+    unsigned previous_exits = progress_counts[H1_PROGRESS_UART_READ_EXIT];
+    if (setjmp(interrupted) == 0) {
+        h1_gateway_guarded_v2_step(&r); CHECK(false);
+    }
+    CHECK(progress_last == H1_PROGRESS_UART_READ_ENTER);
+    CHECK(progress_counts[H1_PROGRESS_UART_READ_EXIT] == previous_exits);
+    interrupt_read = false;
+    /* A known latched fault and busy refusal still report a completed step,
+     * rather than presenting ordinary early return as a hung operation. */
+    CHECK(h1_gateway_guarded_v2_start(&r, 21, 22));
+    r.busy = true; h1_gateway_guarded_v2_step(&r);
+    CHECK(progress_last == H1_PROGRESS_STEP_EXIT && progress_counts[H1_PROGRESS_BUSY_RETURN] > 0U);
+    r.busy = false; CHECK(h1_v2_guarded_source_failed(&r));
+    h1_gateway_guarded_v2_step(&r);
+    CHECK(progress_last == H1_PROGRESS_STEP_EXIT && progress_counts[H1_PROGRESS_FAULT_RETURN] > 0U);
+#endif
+    puts("guarded v2 platform contracts PASS");
     return 0;
 }

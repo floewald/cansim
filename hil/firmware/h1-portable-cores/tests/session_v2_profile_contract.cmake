@@ -65,3 +65,14 @@ check_profile(source_fault_wrong_role fail
     -DH1_EXPECT_SESSION_V2_GUARDED_PROFILE=1 -DCONFIG_CANSIM_SESSION_V2_GUARDED_PROFILE=1
     -DCONFIG_CANSIM_H1_PHYSICAL_PROFILE=1 -DH1_BOARD_ROLE=2
     -DH1_EXPECT_SESSION_V2_SOURCE_FAULT_PROFILE=1 -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_PROFILE=1)
+set(progress ${guarded} -DH1_EXPECT_SESSION_V2_RUNTIME_MARKER=1
+    -DCONFIG_CANSIM_SESSION_V2_RUNTIME_MARKER=1 -DH1_TWAI_TX_GPIO=21 -DH1_TWAI_RX_GPIO=22)
+check_profile(progress pass ${progress})
+check_profile(progress_missing_expected fail ${guarded} -DCONFIG_CANSIM_SESSION_V2_RUNTIME_MARKER=1)
+check_profile(progress_missing_config fail ${guarded} -DH1_EXPECT_SESSION_V2_RUNTIME_MARKER=1)
+check_profile(progress_source_fault fail ${progress} ${source_fault})
+check_profile(progress_source_marker fail ${progress} -DCONFIG_CANSIM_SESSION_V2_SOURCE_FAULT_MARKER=1)
+check_profile(progress_tx_collision fail ${guarded} -DH1_EXPECT_SESSION_V2_RUNTIME_MARKER=1
+    -DCONFIG_CANSIM_SESSION_V2_RUNTIME_MARKER=1 -DH1_TWAI_TX_GPIO=25 -DH1_TWAI_RX_GPIO=22)
+check_profile(progress_rx_collision fail ${guarded} -DH1_EXPECT_SESSION_V2_RUNTIME_MARKER=1
+    -DCONFIG_CANSIM_SESSION_V2_RUNTIME_MARKER=1 -DH1_TWAI_TX_GPIO=21 -DH1_TWAI_RX_GPIO=25)

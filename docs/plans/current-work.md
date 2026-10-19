@@ -1,9 +1,189 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-18. Inspect actual Git state before acting; this pointer is
+Updated: 2026-10-19. Inspect actual Git state before acting; this pointer is
 neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
+
+**Current outcome split authorized — 2026-10-19:** integrate generally useful,
+verified diagnostics and synthetic signature tests separately from the physical
+fault. [Issue #86](https://github.com/floewald/cansim/issues/86) remains OPEN;
+no root cause or repair is claimed. This user decision supersedes historical
+"keep branch unmerged until fixed" notes below for this software-only outcome.
+Reviewed branch codex/native-handshake-diagnostics contains no speculative deadline,
+watchdog or reset-control fix. New actual C platform/UART/GPIO composition and
+producer-generated fixture/real Rust RX-owner test pass healthy, observer-error,
+pre-request interruption and explicit Source-fault cases (3 read widths).
+Firmware host31/31 and targeted completed-diff review PASS. Final workspace
+gate631tests/240Markdownfiles, native78tests/strictClippy and reference
+Node24.21.0/npm11.19.0 clean install/build/frontend aggregate PASS. Tested code
+04974fc189cb70b76ae2f8f6e052641c5a1273e8 against base886deb6; delivery is
+[PR #87](https://github.com/floewald/cansim/pull/87). Inspect live Git/PR state:
+after its merge, sync main before selecting independent UI work. No new HIL
+attempt. After verified tooling integration and
+main sync, select a small UI slice; do not stack unrelated features here.
+User also reports a BME280 module available; sensor integration is deliberately
+deferred, with physical pinout/power/interface verification still pending.
+
+**Operator return, EN-only observation PASS; fault remains open:** GPIO0 pad
+identified by power-off continuity report but not safely grippable; operator
+chose existing EN/UART/CAN/GPIO25 probes, CH7 disconnected. Fresh0001gateway/
+6ECU unchanged isolated bench confirmation, one cued native Connect/Stop/Close.
+Full30s/8MHz waveform in hil/artifacts/native-en-return-96qgHb; EN12transitions
+over66.5us precede first request81.563ms, progress continues across disturbance.
+Host codecs decode166Evidence/clean matching Stop; waveform covers91Evidence
+and exact UART prefixes only, not later Stop. New boot8789880667483285742,
+Ready uptime~353s, so not same-boot comparison with the prior run. Finalized
+trace independently reopened1325records/166frames/faultNone/omissions0; audit
+final copy retained but not decoded. Ports/analyser released, diagnostic
+firmware unchanged; no flash/reset/Arm/target/retry, no root-cause repair or new
+software regression claim. [Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#operator-return--en-only-observation--2026-10-19).
+Stop unchanged retries; next discriminator/secure GPIO0 access needs agreement.
+Integration follows the current explicit outcome split above, not fault closure.
+
+## Earlier checkpoints (historical; current outcome split above takes precedence)
+
+**Local support report implemented — software verification PASS:** operator is
+away from HIL and authorized [local export](local-support-report.md), no hardware.
+Closed owned-attempt JSON, allowlisted metadata, separately opted-in bounded
+serial text/error details, private create-new output and no automatic upload.
+Seven focused tests, full native78/78, strict Clippy, reference Node/npm clean
+install/build/frontend aggregate, one targeted review and workspace gate
+(630 Rust tests/239 Markdown files) PASS. [Usage](../user-guide/local-support-report.md).
+Export does not close/finalize or change source/control state. Current-process
+closed attempts only; old folders are not imported and crashes are not collected.
+Keep investigation branch unmerged. GPIO0/BOOT observation remains deferred
+until operator returns; no open/reset/flash/retry or fault-repair claim.
+
+**Offline opening/reset-control analysis complete:** native and CLI share the
+same unchanged adapter opener and pinned serialport4.10.1. Default DTR=None
+means no explicit library DTR write, not electrically guaranteed inactivity;
+no explicit RTS/HUPCL policy. macOS settings/flush occur before byte diagnostics.
+The reply deadline starts at request dispatch, not opener entry; do not enlarge
+it to explain gateway progress cessation. Failure interruption~82ms before
+request versus successful EN disturbances~79ms before request is correlation,
+not causal proof. [Analysis and discriminating next step](native-handshake-diagnostics.md#offline-serial-opening-and-reset-control-analysis--2026-10-19).
+No code/firmware/hardware change. Recommended next measurement needs a verified
+GPIO0/BOOT observation alongside EN during recurrence; power-off attachment
+and a fresh bounded procedure remain a decision gate, not automatic permission.
+Latest traffic now finalized/reopened:2423records,296frames, clean Stop, no
+fault/omissions. Audit pending marker removed; no independent audit read claim.
+Keep investigation branch unmerged; do not perform unchanged retries.
+
+**Paired native connection receipt PASS, intermittent cause open:** operator
+confirmed ready/unchanged bench, then one Connect/Stop/Close with full30s/8MHz
+D0..D5 waveform in hil/artifacts/native-connection-en-dU3nzK. Same boot as the
+prior evening, epoch2Stopped -> Ready3,296 evidence packets -> matching clean
+Stopped/next_sequence735. New connection.diag exported: opener137.283ms,
+underlying destructor55.040ms, PID15518/builda102edc-modified. These are callback
+intervals, not OS reset timing. EN has12 sampled transitions over46.375us before
+request; valid UART-read progress continues across it. UART equals the host
+prefix only; Stop is outside waveform. Both ports released; diagnostic firmware
+unchanged, no reset/flash/Arm/target/retry. [Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#native-connection-lifecycle-receipt--2026-10-19).
+Initial traffic prefix was Incomplete; subsequent Finish produced an independently
+reopened Finalized2423-record trace with clean296-frame summary, zero omissions.
+Audit96bytes/pending marker removed; not independently reopened. New diagnostics
+work on this run; fault not reproduced or repaired. Keep branch unmerged.
+Offline comparison is complete above; no automatic retry.
+
+**Native connection receipt implemented — software verification:** optional
+`connection.diag` beside unchanged serial.diag now retains bounded opener/drop
+timing plus process/build provenance. Separate clocks and destructor/API scope
+are explicit; no DTR/RTS/firmware/authority change. [Usage](../development/native-connection-diagnostics.md)
+and [accepted slice/evidence](native-handshake-diagnostics.md#authorized-next-software-slice-connection-lifecycle-receipt).
+Native71tests and strict Clippy PASS; reference Node24.21.0/npm11.19.0 clean
+install/build/all browserless tests PASS; focused read-only review PASS including
+unrelated-parent-Git near miss. Workspace final gate PASS:630 Rust tests,
+format/lint and237 Markdown files. Source edits began with both ESP endpoints unowned; dev watcher
+could rebuild the passive app, but no serial/analyser/flash/control action ran.
+Fault remains open; keep this branch unmerged. Next new physical attempt must
+be coordinated with EN recording and the rebuilt app, not an unchanged retry.
+
+**Latest operator warm reconnect PASS, no analyser:** attemptf2e4a32e shares
+boot15650324234046650175 with the prior pass, ReportStopped/epoch1 -> Ready2,
+140 decoded evidence packets -> matching Stopped/next_sequence439. Original
+diagnostics1093events/12,632bytes, untruncated. No waveform/EN observation for
+this additional click. [Host-only receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#operator-warm-reconnect--host-evidence-only).
+Traffic remains Incomplete938record prefix/119frames; pending marker still
+present, Finish click uncertain. Audit pending marker removed. No retry to
+repair storage status. Owners released, diagnostic image remains, fault open.
+Post-Stop failure is not deterministic; avoid more unchanged Connect attempts.
+Host opener/close/process preparation is now implemented above; separately
+agreed capture of recurrence with EN monitored remains pending. Keep branch unmerged.
+
+**Latest six-channel native attempt PASS, cause open:** CH6/D5 added to gateway
+EN (GPIO0 unprobed); full30s/8MHz waveform in hil/artifacts/native-en-paired-JJF60y.
+Attempt7b06a669: Discover/Ready,299CANframes, clean Stop/fault=None/omissions0.
+Finalized2454-record trace independently reopened. EN has a40.5us low pulse
+79ms before first request, but execution continues/Ready uptime~80s: no reboot
+at that pulse demonstrated. UART waveform equals only the host prefix; Stop
+occurs after acquisition. [Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#six-channel-native-acceptance--en-comparison).
+No reset/flash/control, owners released, diagnostic firmware remains installed.
+Operator confirmed both ESPs power-cycled after EN probe attachment; this is a
+fresh-boot pass, not recovery of the prior failed runtime. Attach future probes
+only after target power is off. Both storage Finish actions confirmed clicked.
+Next proposed single same-boot warm reconnect after Stop/Close with EN observed;
+do not retry automatically or call the intermittent fault fixed.
+
+**Native failure paired with runtime markers:** operator clarified no click in
+the initial idle-only window, then explicitly clicked once in a fresh30s/8MHz
+capture. Full240M samples, attempt8cf06c42:35events/48bytes, no truncation,
+three exact Discover requests on D1 and no reply edges on D0. Progress stops
+during a partial marker about82ms before first wire request; later gateway CTX
+pulses cease and CAN decoder sees many NACK slots. No valid parse/write marker,
+boot identity or reset receipt. Do not label an exact SDK hang, watchdog cause,
+or UI-only bug. [Receipt / fault hypotheses](../../hil/fixtures/runtime-progress-2026-10-18.md#paired-native-failure-with-runtime-progress).
+No reset/flash/Arm/control/retry; both ports/analyser released, runtime diagnostic
+image remains installed. Next discriminate reset/boot-control versus execution/
+electrical interruption with an EN/reset observation, after separately agreed
+power-off attachment/preflight. Current v2 opener has no explicit DTR/RTS
+policy; this is a hypothesis, not grounds for an unmeasured workaround.
+
+**Latest HIL — runtime diagnostic installed:** user approved one gateway0001
+flash/reset and5s RX-only check; ECU6 unchanged, no servo, GPIO25 still CH5/D4.
+Clean9a02947 runtime-marker app931a55c4/manifest/ELF preserved and flash verified.
+Full20s/8MHz capture:61 frames/clean Stop/fault=None,468 I/O events/5679 bytes,
+untruncated; analyser UART bytes equal host112written/5567read exactly.
+Decoded20,738 complete progress frames and143 ambiguous candidates; repeated
+scheduler20/21 progress, no observed watchdog reset. Final UART-entry7 at
+19.996s is capture-end censored, NOT a hang. [Run receipt](../../hil/fixtures/runtime-progress-2026-10-18.md).
+**Diagnostic firmware remains installed**, not normal e5606f4; no restoration
+was authorized/attempted. Source/analyser released, ports unowned. Root cause
+not reproduced; no more reset/retry/control implied. Next agree a bounded
+same-boot condition experiment or normal restoration. Keep investigation open.
+
+**Native handshake recurrence — investigation reopened:** PR #85 merged and
+main synchronized at `886deb6`; new branch `codex/native-handshake-diagnostics`.
+The user's next native Connect retained 35 events/48 bytes: three accepted
+Discover writes, no reply, deadline. This supersedes operational closure below,
+not the successful CLI evidence. No cause proved. Two app instances observed;
+neither held the ESP ports at inspection. One user-authorized coordinated
+[paired native observation](../../hil/fixtures/native-handshake-paired-2026-10-18.md)
+completed: full30s at8MHz, exact48 request bytes on D1/RX0, D0/TX0 high with
+zero transitions/reply; native deadline again. No reset/flash/control. Analyser
+closed and ESP ports unowned at post-check. Do not repeat; next is offline
+gateway failure-domain/lifecycle analysis, preserving probe-contact uncertainty.
+**CLI comparison at ed08f83:** one explicitly requested5s receive check with
+full10s analyser capture received62 frames/clean Stop/fault=None. Crucially ROM
+reported `TG0WDT_SYS_RESET` during capture before replies, plus a bootstrap
+framing warning. No deliberate reset/flash/control; no repeat. This is not a
+same-state CLI-versus-UI comparison. Source/analyser released, ports unowned.
+**Authorized next slice — runtime checkpoint preparation:** separate normal
+`session-v2-runtime-marker` image now adds GPIO25 operation entry/return and
+scheduler pause/resumption without Source injection or watchdog changes.
+Code4409bb5: all29 firmware host checks, helper/static/profile guards, one
+targeted review and `cargo xtask check` (630 Rust/235 Markdown) PASS. Actual
+pinned-SDK runtime, normal and old fault-marker builds/manifests verify;
+observer symbols occur only in their own images; watchdog settings match.
+No hardware operation or cause/fix claimed;
+installed image remains normal e5606f4. See [runtime guide](../../hil/docs/gateway-runtime-progress.md).
+Next separately approved gateway-only diagnostic flash/paired observation;
+no further run implied. Receipt commits invalidate manifest HEAD matches:
+rebuild/verify selected clean deployment revision first. Keep branch open.
+[Incident and next report slice](native-handshake-diagnostics.md) records original
+artifact/hash, measurement bounds and requested local support-report feature.
+General report export/error persistence is not implemented. Preserve running
+code for the measurement; no report feature or hardware pass claimed yet.
 
 **Investigation operationally closed — native walkthrough next:**
 codex/gateway-fault-investigation from synchronized

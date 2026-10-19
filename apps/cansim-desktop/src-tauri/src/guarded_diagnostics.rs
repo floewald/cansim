@@ -1,4 +1,5 @@
 //! Optional original-I/O prefix. Never source health, audit or TX authority.
+use crate::connection_diagnostics::{ConnectionLifecycle, TrackedPort};
 use cansim_esp32_serial::{CaptureLimits, CaptureSnapshot, DiagnosticCapture};
 use serde::Serialize;
 use std::{
@@ -22,6 +23,44 @@ pub(crate) struct DiagnosticReport {
     retained_bytes: Option<usize>,
     truncation: Option<String>,
     error: Option<String>,
+    connection: ConnectionReport,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ConnectionReport {
+    path: String,
+    status: &'static str,
+    error: Option<String>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiagnosticSummary {
+    status: &'static str,
+    max_events: usize,
+    max_bytes: usize,
+    max_us: u64,
+    retained_events: Option<usize>,
+    retained_bytes: Option<usize>,
+    truncated: bool,
+    error_present: bool,
+    connection_status: &'static str,
+    connection_error_present: bool,
+}
+impl DiagnosticReport {
+    pub(crate) fn support_summary(&self) -> DiagnosticSummary {
+        DiagnosticSummary {
+            status: self.status,
+            max_events: self.max_events,
+            max_bytes: self.max_bytes,
+            max_us: self.max_us,
+            retained_events: self.retained_events,
+            retained_bytes: self.retained_bytes,
+            truncated: self.truncation.is_some(),
+            error_present: self.error.is_some(),
+            connection_status: self.connection.status,
+            connection_error_present: self.connection.error.is_some(),
+        }
+    }
 }
 pub(crate) struct NativeDiagnostics {
     capture: DiagnosticCapture,
@@ -29,6 +68,9 @@ pub(crate) struct NativeDiagnostics {
     attempted: AtomicBool,
     report: Mutex<DiagnosticReport>,
     path: String,
+    lifecycle: ConnectionLifecycle,
+    connection_file: Mutex<Option<File>>,
+    connection_path: String,
 }
 impl NativeDiagnostics {
     pub(crate) fn create(directory: &Path) -> Result<Self, String> {
@@ -43,6 +85,11 @@ impl NativeDiagnostics {
         let file = options
             .open(&path)
             .map_err(|e| format!("diagnostic preflight: {e}"))?;
+        let connection_path = directory.join("connection.diag");
+        let connection_file = options
+            .open(&connection_path)
+            .map_err(|e| format!("connection diagnostic preflight: {e}"))?;
+        let connection_path = connection_path.to_string_lossy().into_owned();
         let path = path.to_string_lossy().into_owned();
         Ok(Self {
             capture: DiagnosticCapture::new(
@@ -50,11 +97,14 @@ impl NativeDiagnostics {
             ),
             file: Mutex::new(Some(file)),
             attempted: AtomicBool::new(false),
-            report: Mutex::new(Self::report(&path, "collecting")),
+            report: Mutex::new(Self::report(&path, &connection_path, "collecting")),
+            lifecycle: ConnectionLifecycle::new(),
+            connection_file: Mutex::new(Some(connection_file)),
+            connection_path,
             path,
         })
     }
-    fn report(path: &str, status: &'static str) -> DiagnosticReport {
+    fn report(path: &str, connection_path: &str, status: &'static str) -> DiagnosticReport {
         DiagnosticReport {
             path: path.into(),
             status,
@@ -65,15 +115,29 @@ impl NativeDiagnostics {
             retained_bytes: None,
             truncation: None,
             error: None,
+            connection: ConnectionReport {
+                path: connection_path.into(),
+                status: "collecting",
+                error: None,
+            },
         }
     }
     pub(crate) fn capture(&self) -> DiagnosticCapture {
         self.capture.clone()
     }
+    pub(crate) fn connection_snapshot(&self) -> crate::connection_diagnostics::ConnectionSnapshot {
+        self.lifecycle.snapshot()
+    }
+    pub(crate) fn observe_open<P>(
+        &self,
+        open: impl FnOnce() -> Result<P, String>,
+    ) -> Result<TrackedPort<P>, String> {
+        self.lifecycle.observe_open(open)
+    }
     // Poll only the small receipt, never copy the original prefix while live.
     pub(crate) fn view(&self) -> DiagnosticReport {
         self.report.lock().map(|r| r.clone()).unwrap_or_else(|_| {
-            let mut r = Self::report(&self.path, "unavailable");
+            let mut r = Self::report(&self.path, &self.connection_path, "unavailable");
             r.error = Some("diagnostic report unavailable; no completeness claim".into());
             r
         })
@@ -93,7 +157,7 @@ impl NativeDiagnostics {
         if self.attempted.swap(true, Ordering::AcqRel) {
             return;
         }
-        let mut report = Self::report(&self.path, "exporting");
+        let mut report = Self::report(&self.path, &self.connection_path, "exporting");
         if let Ok(mut state) = self.report.lock() {
             *state = report.clone();
         }
@@ -120,6 +184,37 @@ impl NativeDiagnostics {
         report.error = result.err();
         if let Ok(mut state) = self.report.lock() {
             *state = report;
+        }
+        self.finish_connection_with(|snapshot, mut file| {
+            serde_json::to_writer_pretty(&mut file, snapshot)?;
+            file.sync_all()
+        });
+    }
+    fn finish_connection_with(
+        &self,
+        export: impl FnOnce(
+            &crate::connection_diagnostics::ConnectionSnapshot,
+            File,
+        ) -> std::io::Result<()>,
+    ) {
+        let result = (|| {
+            let file = self
+                .connection_file
+                .lock()
+                .map_err(|_| "connection output unavailable".to_owned())?
+                .take()
+                .ok_or("connection output already consumed".to_owned())?;
+            // Caller already released the port. No filesystem work on its worker/drop.
+            export(&self.lifecycle.snapshot(), file)
+                .map_err(|e| format!("connection diagnostic export: {e}"))
+        })();
+        if let Ok(mut report) = self.report.lock() {
+            report.connection.status = if result.is_ok() {
+                "exported"
+            } else {
+                "exportFailed"
+            };
+            report.connection.error = result.err();
         }
     }
 }
@@ -150,11 +245,17 @@ mod tests {
         assert!(text.contains("read ok:1 07"));
         assert!(text.contains("write ok:1 09"));
         assert!(text.contains("flush ok:0 -"));
+        assert_eq!(d.view().connection.status, "exported");
+        let companion = std::fs::read(dir.join("connection.diag")).unwrap();
         assert_eq!(d.view().status, "exported");
         assert_eq!(d.view().retained_events, Some(3));
         let mut contract = serde_json::json!({"collecting":collecting, "exported":d.view()});
         contract["collecting"]["path"] = serde_json::json!("<private-attempt>/serial.diag");
         contract["exported"]["path"] = serde_json::json!("<private-attempt>/serial.diag");
+        contract["collecting"]["connection"]["path"] =
+            serde_json::json!("<private-attempt>/connection.diag");
+        contract["exported"]["connection"]["path"] =
+            serde_json::json!("<private-attempt>/connection.diag");
         assert_eq!(
             contract,
             serde_json::from_str::<serde_json::Value>(include_str!(
@@ -163,6 +264,10 @@ mod tests {
             .unwrap()
         );
         d.finish();
+        assert_eq!(
+            std::fs::read(dir.join("connection.diag")).unwrap(),
+            companion
+        );
         assert_eq!(
             std::fs::read_to_string(dir.join("serial.diag")).unwrap(),
             text
@@ -201,7 +306,30 @@ mod tests {
         let failed = NativeDiagnostics::create(&directory()).unwrap();
         failed.finish_with(|_, _| Err(std::io::Error::from(std::io::ErrorKind::StorageFull)));
         assert_eq!(failed.view().status, "exportFailed");
+        assert_eq!(
+            failed.view().connection.status,
+            "exported",
+            "byte export failure must not hide connection receipt"
+        );
         assert!(failed.view().error.unwrap().contains("diagnostic export"));
         failed.finish_with(|_, _| panic!("failed export must not retry"));
+    }
+
+    #[test]
+    fn connection_export_failure_is_independent_and_preflight_never_overwrites() {
+        let dir = directory();
+        let d = NativeDiagnostics::create(&dir).unwrap();
+        drop(d.connection_file.lock().unwrap().take());
+        d.finish();
+        assert_eq!(d.view().status, "exported");
+        assert_eq!(d.view().connection.status, "exportFailed");
+        assert!(d.view().connection.error.is_some());
+        let dir = directory();
+        std::fs::write(dir.join("connection.diag"), b"user-owned existing evidence").unwrap();
+        assert!(NativeDiagnostics::create(&dir).is_err());
+        assert_eq!(
+            std::fs::read(dir.join("connection.diag")).unwrap(),
+            b"user-owned existing evidence"
+        );
     }
 }

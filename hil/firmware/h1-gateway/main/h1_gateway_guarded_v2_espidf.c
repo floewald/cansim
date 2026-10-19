@@ -1,6 +1,7 @@
 #include "h1_gateway_guarded_v2_espidf.h"
 #include "h1_gateway_twai_espidf.h"
 #include "h1_gateway_uart_espidf.h"
+#include "h1_gateway_progress.h"
 #include "driver/twai.h"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -14,7 +15,9 @@ static size_t write_bytes(void *context, const uint8_t *bytes, size_t n) {
         d->write_pending = true;
         if (d->write_attempts == 1U) h1_gateway_marker_emit(H1_MARKER_WRITE_BEGIN);
     }
+    h1_gateway_progress_emit(H1_PROGRESS_UART_WRITE_ENTER);
     const size_t accepted = h1_gateway_uart_write_bytes(bytes, n);
+    h1_gateway_progress_emit(H1_PROGRESS_UART_WRITE_EXIT);
     if (d != NULL) {
         d->last_write_accepted = (uint32_t)accepted; d->write_pending = false;
         if (d->write_attempts == 1U)
@@ -44,7 +47,9 @@ static void fail_source(h1_v2_guarded_runtime_t *r) {
 
 static void check_alerts(h1_v2_guarded_runtime_t *r) {
     uint32_t alerts = 0U;
+    h1_gateway_progress_emit(H1_PROGRESS_ALERT_ENTER);
     const esp_err_t result = h1_gateway_twai_wait_alerts(&alerts, 0);
+    h1_gateway_progress_emit(H1_PROGRESS_ALERT_EXIT);
     if (result == ESP_ERR_TIMEOUT) return; /* No alert is ordinary idle. */
     const uint32_t unsafe = TWAI_ALERT_BUS_OFF | TWAI_ALERT_BUS_ERROR |
         TWAI_ALERT_ERR_PASS | TWAI_ALERT_RX_QUEUE_FULL |
@@ -105,7 +110,13 @@ void h1_gateway_guarded_v2_step(h1_v2_guarded_runtime_t *r) {
 
 void h1_gateway_guarded_v2_step_diagnosed(h1_v2_guarded_runtime_t *r,
                                        h1_gateway_diagnostics_t *diagnostics) {
-    if (r == NULL || r->busy || r->rx.writing) return;
+    if (r == NULL) return;
+    h1_gateway_progress_emit(H1_PROGRESS_STEP_ENTER);
+    if (r->busy || r->rx.writing) {
+        h1_gateway_progress_emit(H1_PROGRESS_BUSY_RETURN);
+        h1_gateway_progress_emit(H1_PROGRESS_STEP_EXIT);
+        return;
+    }
     if (diagnostics != NULL) {
         h1_gateway_diag_count(&diagnostics->step_calls);
         if (diagnostics->step_calls == 1U) h1_gateway_marker_emit(H1_MARKER_FIRST_STEP);
@@ -113,15 +124,24 @@ void h1_gateway_guarded_v2_step_diagnosed(h1_v2_guarded_runtime_t *r,
     /* Handle old terminal evidence before UART can stage new controller work.
      * Never carry a pre-enqueue alert snapshot across dispatch. */
     if (r->rx.state != H1_V2_FAILED) check_alerts(r);
-    if (r->rx.state == H1_V2_FAILED && !r->diagnostic_enabled) return;
+    if (r->rx.state == H1_V2_FAILED && !r->diagnostic_enabled) {
+        h1_gateway_progress_emit(H1_PROGRESS_FAULT_RETURN);
+        h1_gateway_progress_emit(H1_PROGRESS_STEP_EXIT);
+        return;
+    }
     for (unsigned i = 0; i < 256U; ++i) {
         uint8_t byte;
-        if (!h1_gateway_uart_try_read_byte_diagnosed(&byte, i == 0U ? pdMS_TO_TICKS(10) : 0, diagnostics)) break;
+        h1_gateway_progress_emit(H1_PROGRESS_UART_READ_ENTER);
+        const bool read = h1_gateway_uart_try_read_byte_diagnosed(&byte, i == 0U ? pdMS_TO_TICKS(10) : 0, diagnostics);
+        h1_gateway_progress_emit(H1_PROGRESS_UART_READ_EXIT);
+        if (!read) break;
         if (diagnostics != NULL) {
             h1_gateway_diag_count(&diagnostics->rx_bytes);
             if (diagnostics->rx_bytes == 1U) h1_gateway_marker_emit(H1_MARKER_FIRST_RX);
         }
+        h1_gateway_progress_emit(H1_PROGRESS_UART_PARSE_ENTER);
         const h1_v2_rx_receive_result_t result = h1_v2_guarded_receive_byte(r, byte, (uint64_t)esp_timer_get_time());
+        h1_gateway_progress_emit(H1_PROGRESS_UART_PARSE_EXIT);
         if (diagnostics != NULL) {
             diagnostics->last_receive_result = result;
             if (result == H1_V2_RX_PREPARED) {
@@ -133,20 +153,36 @@ void h1_gateway_guarded_v2_step_diagnosed(h1_v2_guarded_runtime_t *r,
     flush(r, diagnostics);
     /* Failed is not recovery: service only the bounded read-only diagnostic
      * lane above, never CAN admission, old evidence drain or controller work. */
-    if (r->rx.state == H1_V2_FAILED) return;
+    if (r->rx.state == H1_V2_FAILED) {
+        h1_gateway_progress_emit(H1_PROGRESS_FAULT_RETURN);
+        h1_gateway_progress_emit(H1_PROGRESS_STEP_EXIT);
+        return;
+    }
     for (unsigned i = 0; i < 32U && r->rx.state != H1_V2_FAILED; ++i) {
         h1_gateway_twai_observation_t observation;
-        if (!h1_gateway_twai_try_receive(&observation)) break;
+        h1_gateway_progress_emit(H1_PROGRESS_CAN_READ_ENTER);
+        const bool read = h1_gateway_twai_try_receive(&observation);
+        h1_gateway_progress_emit(H1_PROGRESS_CAN_READ_EXIT);
+        if (!read) break;
+        h1_gateway_progress_emit(H1_PROGRESS_CAN_OBSERVE_ENTER);
         (void)h1_v2_guarded_observe(r, &observation.frame, observation.software_receive_time_us);
+        h1_gateway_progress_emit(H1_PROGRESS_CAN_OBSERVE_EXIT);
         /* Do not admit 32 observations into the four-slot outbox first. */
         flush(r, diagnostics);
     }
-    if (r->rx.state == H1_V2_FAILED) return;
+    if (r->rx.state == H1_V2_FAILED) {
+        h1_gateway_progress_emit(H1_PROGRESS_FAULT_RETURN);
+        h1_gateway_progress_emit(H1_PROGRESS_STEP_EXIT);
+        return;
+    }
     /* UART work may take time. Drain newly latched alerts too before enqueue,
      * and sample time only after that boundary for final expiry validation. */
     check_alerts(r);
     flush(r, diagnostics);
+    h1_gateway_progress_emit(H1_PROGRESS_DISPATCH_ENTER);
     (void)h1_v2_guarded_dispatch(r, (uint64_t)esp_timer_get_time(),
         h1_gateway_twai_v2_enqueue_motor_target, NULL);
+    h1_gateway_progress_emit(H1_PROGRESS_DISPATCH_EXIT);
     flush(r, diagnostics);
+    h1_gateway_progress_emit(H1_PROGRESS_STEP_EXIT);
 }
