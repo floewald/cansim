@@ -34,5 +34,11 @@ Nine focused contracts PASS after the expected missing-module red. Pure policy
 and annotated public cost/usage boundaries are implemented; no disk or live
 recorder consumes them yet. One targeted read-only review PASS for cumulative
 costs, old/new closure reserves, u64 bounds and truthful API claims; reviewer
-independently reran all nine contracts. Final core gate pending. No long-running
-or Settings-runtime claim. The physical incident remains open and separate.
+independently reran all nine contracts. Final core report PASS for runtime
+`bbf23e5dbb2691bb737e00b2c464945429e6d67b` against the base above:
+`cargo xtask check`, formatting/lint/tests and251 Markdown files,932992ms.
+Before/after HEAD and clean Git samples match. Local receipt/logs:
+`target/cansim/validation/1792444283349003000-94271-0/`.
+No native/frontend gate was selected because those surfaces are unchanged.
+No long-running, Settings-runtime, firmware/HIL or measured-load claim. The
+physical incident remains open and separate.

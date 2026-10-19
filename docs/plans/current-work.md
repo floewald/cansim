@@ -42,7 +42,9 @@ integrated; do not repeat their implementation or gates.
 Current branch `codex/recording-size-policy`, base`9f30ae4`. The
 [byte-policy checkpoint](recording-size-policy.md) has nine focused red-first
 contracts PASS for explicit limits, reservations, linked continuation and total
-accounting. One focused review PASS; final core gate pending. No filesystem,
+accounting. One focused review PASS; final core report PASS at runtime`bbf23e5`:
+format/lint/tests and251 Markdown files, unchanged clean before/after samples.
+No filesystem,
 UI, active preference, owner, protocol or hardware change. Next focused command:
 `cargo test --locked -p cansim-physical --test recording_size_policy_contract --offline`.
 
