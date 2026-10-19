@@ -12,6 +12,7 @@ mod guarded_diagnostics;
 mod guarded_recording;
 mod guarded_v2;
 mod h1_recordings;
+mod hardware_setup;
 mod latest_messages;
 mod physical_latest_messages;
 mod recording_settings;
@@ -1557,6 +1558,7 @@ fn main() {
         .manage(finite_recordings::NativeFiniteRecordings::default())
         .manage(h1_recordings::NativeH1Recordings::default())
         .manage(guarded_v2::NativeGuardedV2::default())
+        .manage(hardware_setup::NativeCanSetup::default())
         .manage(DesktopState {
             gateway_leases: gateway_lease::GatewayLeases::default(),
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
@@ -1568,6 +1570,10 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            hardware_setup::get_can_hardware_setup,
+            hardware_setup::save_can_hardware_binding,
+            hardware_setup::remove_can_hardware_binding,
+            guarded_v2::start_configured_guarded_v2_monitor,
             support_report::export_guarded_v2_support_report,
             guarded_v2::start_guarded_v2_monitor,
             guarded_v2::list_guarded_v2_monitors,

@@ -85,7 +85,11 @@ pub use session_v2_rx::{
     RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record, RxSessionV2State,
     RxSessionV2WriteOutcome,
 };
+mod can_hardware_setup;
 mod device_discovery;
+pub use can_hardware_setup::{
+    CanChannelBinding, CanHardwareSetup, CanSetupError, CanSetupProvider, MAX_CAN_SETUP_BINDINGS,
+};
 mod finite_recording_workspace;
 mod latest_message;
 mod live_motor_h2;

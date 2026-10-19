@@ -5,6 +5,22 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Provider-neutral CAN setup — 2026-10-19:** PR #91 integrated at `352322f`;
+main synchronized before `codex/provider-neutral-hardware-setup`.
+[Accepted slice](provider-neutral-hardware-setup.md): process-local network /
+provider / endpoint / channel intent with revision guards; existing ESP fixed
+profile through that boundary, simulated second-provider contracts and honest
+unavailable Vector/custom entries. Multiple definitions, not simultaneous
+physical sessions. Software complete: targeted review, core636/Markdown245,
+native80/strict Clippy and reference Node/npm install/build/frontend aggregate
+PASS. Runtime `fa7ce6a`; `423287e` fixes only a sliced-App test stub, with the
+frontend aggregate rerun PASS. Delivery
+[PR #92](https://github.com/floewald/cansim/pull/92); inspect current Git/PR state,
+verify head/base and sync main after GitHub integration. No hardware operation,
+palette work or incident #86 repair; native window/real drivers remain unproved.
+Next: operator UI feedback and separately scoped saved project bindings or a
+selected second-driver discovery/receive slice, not automatic SDK integration.
+
 **Saved recording inspection — 2026-10-19:** PR #90 merged at9b30a03 and
 main synchronized. User accepted read-only reopening of retained guarded
 recordings; branch `codex/guarded-recording-inspector` starts from that base.

@@ -49,6 +49,8 @@ struct PreparedSession {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NativeGuardedRequest {
     port: String,
+    #[serde(skip)]
+    configured_network: Option<String>,
     profile: String,
     isolated_bench: bool,
     servo_disconnected: bool,
@@ -80,6 +82,8 @@ impl NativeGuardedRequest {
 pub struct NativeGuardedSnapshot {
     attempt_id: String,
     port: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    configured_network: Option<String>,
     destination: String,
     operation: &'static str,
     connected: bool,
@@ -223,6 +227,7 @@ impl NativeAction {
 }
 struct Attempt {
     port: String,
+    configured_network: Option<String>,
     destination: PathBuf,
     operation: &'static str,
     worker: Option<Worker>,
@@ -342,6 +347,7 @@ impl Attempt {
         Ok(NativeGuardedSnapshot {
             attempt_id: id.into(),
             port: self.port.clone(),
+            configured_network: self.configured_network.clone(),
             destination: self.destination.to_string_lossy().into_owned(),
             operation: self.operation,
             connected: view.as_ref().is_some_and(|v| !v.closed),
@@ -734,6 +740,7 @@ impl NativeGuardedV2 {
                 id.clone(),
                 Attempt {
                     port: request.port.clone(),
+                    configured_network: request.configured_network.clone(),
                     destination: destination.clone(),
                     operation: "starting",
                     worker: None,
@@ -1020,6 +1027,52 @@ impl NativeGuardedV2 {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ConfiguredGuardedRequest {
+    setup_revision: String,
+    network: String,
+    isolated_bench: bool,
+    servo_disconnected: bool,
+    #[serde(default)]
+    record_traffic: bool,
+    #[serde(default)]
+    serial_diagnostics: bool,
+}
+fn configured_request(
+    setup: &crate::hardware_setup::NativeCanSetup,
+    request: ConfiguredGuardedRequest,
+) -> Result<NativeGuardedRequest, String> {
+    // Resolve a revision-exact immutable copy, dropping the setup lock before
+    // storage or serial I/O. Later edits cannot silently retarget this attempt.
+    let binding = setup.resolve(&request.setup_revision, &request.network)?;
+    if binding.provider_key() != cansim_esp32_serial::ESP32_GUARDED_SETUP_PROVIDER {
+        return Err("no operational binding for this CAN provider".into());
+    }
+    let resolved = NativeGuardedRequest {
+        port: binding.endpoint().into(),
+        profile: "session-v2-guarded".into(),
+        configured_network: Some(binding.network().into()),
+        isolated_bench: request.isolated_bench,
+        servo_disconnected: request.servo_disconnected,
+        record_traffic: request.record_traffic,
+        serial_diagnostics: request.serial_diagnostics,
+    };
+    resolved.validate()?;
+    Ok(resolved)
+}
+#[tauri::command]
+pub async fn start_configured_guarded_v2_monitor(
+    app: tauri::AppHandle,
+    request: ConfiguredGuardedRequest,
+) -> Result<NativeGuardedSnapshot, String> {
+    let resolved = configured_request(
+        &app.state::<crate::hardware_setup::NativeCanSetup>(),
+        request,
+    )?;
+    start_guarded_v2_monitor(app, resolved).await
+}
+
 #[tauri::command]
 pub async fn start_guarded_v2_monitor(
     app: tauri::AppHandle,
@@ -1271,6 +1324,7 @@ mod tests {
     fn request() -> NativeGuardedRequest {
         NativeGuardedRequest {
             port: "fake-endpoint".into(),
+            configured_network: None,
             profile: "session-v2-guarded".into(),
             isolated_bench: true,
             servo_disconnected: true,
@@ -1667,6 +1721,87 @@ mod tests {
         assert!(rows[0].error.is_some());
         assert!(!rows[0].connected);
         drop(lease);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_configured_binding_resolves_before_open_and_attempt_keeps_its_intent() {
+        use crate::hardware_setup::{NativeCanSetup, SetupBinding};
+        let setup = NativeCanSetup::default();
+        let row = SetupBinding {
+            network: "Bench CAN".into(),
+            provider_key: cansim_esp32_serial::ESP32_GUARDED_SETUP_PROVIDER.into(),
+            endpoint: "fake-endpoint".into(),
+            channel: 0,
+            nominal_bitrate_bps: 500_000,
+        };
+        let saved = setup.save("0", row.clone()).unwrap();
+        let request = |revision: &str, network: &str| ConfiguredGuardedRequest {
+            setup_revision: revision.into(),
+            network: network.into(),
+            isolated_bench: true,
+            servo_disconnected: true,
+            record_traffic: false,
+            serial_diagnostics: false,
+        };
+        assert!(configured_request(&setup, request("0", "Bench CAN")).is_err());
+        let mut unconfirmed = request(&saved.revision, "Bench CAN");
+        unconfirmed.isolated_bench = false;
+        assert!(configured_request(&setup, unconfirmed).is_err());
+        assert!(
+            serde_json::from_value::<ConfiguredGuardedRequest>(serde_json::json!({
+                "setupRevision": saved.revision, "network": "Bench CAN", "isolatedBench": true,
+                "servoDisconnected": true, "port": "caller-override"
+            }))
+            .is_err(),
+            "configured Connect cannot override the owned endpoint"
+        );
+        assert!(configured_request(&setup, request(&saved.revision, "missing")).is_err());
+        let native = configured_request(
+            &setup,
+            serde_json::from_str(include_str!(
+                "../../tests/fixtures/can-configured-connect.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                native,
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert_eq!(live.configured_network.as_deref(), Some("Bench CAN"));
+        assert_eq!(live.port, "fake-endpoint");
+        setup
+            .save(
+                &saved.revision,
+                SetupBinding {
+                    endpoint: "replacement-endpoint".into(),
+                    ..row
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            state.status(&live.attempt_id).unwrap().port,
+            "fake-endpoint",
+            "setup editing never retargets a running owner"
+        );
+        assert!(configured_request(&setup, request(&saved.revision, "Bench CAN")).is_err());
+        assert_eq!(
+            peer.lock().unwrap().writes.len(),
+            2,
+            "setup calls have no source I/O"
+        );
+        state.close(&live.attempt_id).unwrap();
+        state.finish(&live.attempt_id).unwrap();
         let _ = std::fs::remove_dir_all(dir);
     }
 

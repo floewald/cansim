@@ -1,0 +1,63 @@
+// Real native configuration DTO -> actual editor and connection selector.
+// Only desktop IPC is faked. Configuration does not operate physical hardware.
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const assert=require("node:assert/strict"),ts=require("typescript"),React=require("react");
+const {renderToStaticMarkup}=require("react-dom/server");
+const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/can-hardware-setup.json"),"utf8"));
+function harness(component="CanHardwareSetup",preview=false){
+  let cursor=0,props={disabled:false,connectAllowed:true,onConnect:async s=>connections.push(s)};
+  const hooks=[],effects=[],calls=[],pending=[],connections=[],exports={};
+  const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,"../src/CanHardwareSetup.tsx"),"utf8"),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  vm.runInNewContext(code,{exports,require(name){
+    if(name==="react")return{...React,
+      useState(initial){const i=cursor++;if(!(i in hooks))hooks[i]=typeof initial==="function"?initial():initial;return[hooks[i],v=>hooks[i]=typeof v==="function"?v(hooks[i]):v];},
+      useRef(initial){const i=cursor++;return hooks[i]??={current:initial};},
+      useEffect(callback,deps){const i=cursor++,old=hooks[i];if(!old||deps.some((v,j)=>v!==old.deps[j])){old?.cleanup?.();const e={deps};hooks[i]=e;effects.push(()=>e.cleanup=callback());}},
+    };
+    if(name==="./desktopBridge")return{browserPreview:preview,invoke(command,args){calls.push({command,args});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
+    return require(name);
+  }});
+  const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(t.props?.children).flatMap(all)];
+  const render=()=>{cursor=0;const t=exports[component](props);while(effects.length)effects.shift()();return t;};
+  return{calls,pending,connections,render,html:()=>renderToStaticMarkup(render()),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||React.Children.toArray(n.props.children).join("")===label)),change(next){props={...props,...next};render();},unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
+}
+const click=(h,label)=>h.node("button",label).props.onClick();
+const change=(h,type,label,value)=>h.node(type,label).props.onChange({target:{value}});
+const refresh=async(h,value=fixture)=>{const run=click(h,"Refresh CAN bindings");h.pending.shift().resolve(value);await run;};
+(async()=>{
+  const h=harness();h.render();assert.equal(h.calls.length,0,"mount cannot list devices or connect");
+  const query=click(h,"Refresh CAN bindings"),duplicate=click(h,"Refresh CAN bindings");assert.equal(h.calls.length,1);
+  h.pending.shift().resolve(fixture);await query;await duplicate;
+  assert.match(h.html(),/current app session/);
+  assert.equal(h.node("option","Vector — not installed").props.disabled,true);
+  change(h,"input","Logical CAN network","CAN B");change(h,"select","CAN provider","esp32-guarded-v2");change(h,"input","CAN endpoint","manual-endpoint");
+  assert.match(h.html(),/Device\/firmware unverified/);
+  const save=click(h,"Save CAN binding"),twice=click(h,"Save CAN binding");
+  assert.equal(h.calls.at(-1).command,"save_can_hardware_binding");assert.equal(h.calls.at(-1).args.expectedRevision,"1");
+  assert.equal(h.calls.at(-1).args.binding.endpoint,"manual-endpoint");
+  const saved={...fixture,revision:"2",bindings:[...fixture.bindings,{...fixture.bindings[0],network:"CAN B",endpoint:"manual-endpoint"}]};
+  h.pending.shift().resolve(saved);await save;await twice;assert.match(h.html(),/CAN B/);
+  const staleRemove=h.node("button","Remove CAN B").props.onClick;
+  await refresh(h,{...saved,revision:"3"});const before=h.calls.length;await staleRemove();assert.equal(h.calls.length,before,"old event cannot mutate newer revision");
+  const remove=click(h,"Remove CAN B");assert.equal(h.calls.at(-1).command,"remove_can_hardware_binding");h.pending.shift().resolve({...fixture,revision:"4"});await remove;
+  const uncertain=click(h,"Save CAN binding");h.pending.shift().reject("setup changed; refresh");await uncertain;
+  assert.match(h.html(),/refresh/);assert.equal(h.node("button","Save CAN binding").props.disabled,true,"uncertain mutation requires a fresh snapshot");
+  const late=click(h,"Refresh CAN bindings"),reply=h.pending.shift();h.unmount();reply.resolve(fixture);await late;assert.equal(h.node("button","Save CAN binding").props.disabled,true);
+  assert.ok(h.calls.every(c=>["get_can_hardware_setup","save_can_hardware_binding","remove_can_hardware_binding"].includes(c.command)));
+  const c=harness("ConfiguredCanConnection");c.render();assert.equal(c.calls.length,0);await refresh(c);
+  assert.equal(c.node("button","Connect configured capture").props.disabled,true,"refresh must not auto-select a target");
+  change(c,"select","Configured CAN channel","Bench CAN");
+  const connect=click(c,"Connect configured capture"),again=click(c,"Connect configured capture");await connect;await again;
+  assert.equal(c.connections.length,1);assert.equal(c.connections[0].network,"Bench CAN");assert.equal(c.connections[0].setupRevision,"1");
+  assert.equal(Object.hasOwn(c.connections[0],"endpoint"),false,"native resolves the endpoint, not a caller override");
+  c.change({connectAllowed:false});await click(c,"Connect configured capture");assert.equal(c.connections.length,1);
+  c.change({connectAllowed:true});const pending=click(c,"Refresh CAN bindings"),old=c.pending.shift();c.change({disabled:true});old.resolve(fixture);await pending;
+  await click(c,"Connect configured capture");assert.equal(c.connections.length,1,"disabled/old replies cannot connect");
+  c.change({disabled:false});await refresh(c,{...fixture,providers:fixture.providers.map(p=>({...p,installed:false}))});change(c,"select","Configured CAN channel","Bench CAN");await click(c,"Connect configured capture");assert.equal(c.connections.length,1,"unavailable provider is not a working integration");
+  const bad=harness();bad.render();const invalid=click(bad,"Refresh CAN bindings");bad.pending.shift().resolve({...fixture,revision:"01"});await invalid;assert.match(bad.html(),/Invalid CAN setup snapshot/);
+  const callback=harness("ConfiguredCanConnection");await refresh(callback);change(callback,"select","Configured CAN channel","Bench CAN");
+  let failedCalls=0;callback.change({onConnect:async()=>{failedCalls++;throw new Error("reply unavailable");}});
+  await click(callback,"Connect configured capture");assert.equal(failedCalls,1);assert.match(callback.html(),/No completion assumed/);
+  for(const name of ["CanHardwareSetup","ConfiguredCanConnection"]){const b=harness(name,true);b.render();await click(b,"Refresh CAN bindings");assert.equal(b.calls.length,0);}
+  console.log("CAN setup UI passed: real DTO, explicit editor/selection, revision/duplicate/error/lifetime guards, unavailable providers and no implicit source operations.");
+})().catch(e=>{console.error(e);process.exitCode=1;});

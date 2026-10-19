@@ -85,7 +85,7 @@ export function HardwareWorkspace() {
           <div><dt>Reported manufacturer</dt><dd>{reported(selected.usb?.manufacturer)}</dd></div>
           <div><dt>Firmware / CAN capability / ECU role</dt><dd>Not verified by discovery</dd></div></dl>
       </section>}
-      <p className="signal-source">Only serial enumeration is installed here. Vector SDK and other providers are future integrations. Existing explicit-port ESP demo connections remain in Operate; this list does not change their sessions.</p>
+      <p className="signal-source">Only serial enumeration is installed here. Vector SDK and other providers are future integrations. Configure connection intent separately in CAN network / hardware bindings; inspection here does not change any session.</p>
     </div>
   </section>;
 }

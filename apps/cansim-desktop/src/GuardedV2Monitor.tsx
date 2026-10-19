@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
 import { GuardedV2Chart } from "./GuardedV2Chart";
 import { GuardedSavedRecording } from "./GuardedSavedRecording";
+import { ConfiguredCanConnection, type ConfiguredCanSelection } from "./CanHardwareSetup";
 import type { PhysicalBenchSample } from "./physicalChartModel";
 
 interface Observation {
@@ -10,6 +11,7 @@ interface Observation {
 }
 interface Snapshot {
   attemptId: string; port: string; destination: string; operation: string;
+  configuredNetwork?: string;
   connected: boolean; joined: boolean; sourceState: string | null;
   armed: boolean; disarmConfirmed: boolean; auditFinished: boolean;
   captureStopConfirmed: boolean | null; sourceOmittedRecords: string | null;
@@ -91,14 +93,16 @@ export function GuardedV2Monitor() {
     return () => { canceled = true; window.clearInterval(timer); };
   }, [report?.attemptId, report?.joined]);
   const validTarget = /^(0|[1-9]\d*)$/.test(target) && Number(target) <= 1000;
-  const run = async (command: string, action?: "arm" | "target" | "disarm" | "cancelPending") => {
+  const run = async (command: string, action?: "arm" | "target" | "disarm" | "cancelPending", configuredSelection?: ConfiguredCanSelection) => {
     if (browserPreview || inFlight.current) return;
-    const starting = command === "start_guarded_v2_monitor", listing = command === "list_guarded_v2_monitors";
+    const configured = command === "start_configured_guarded_v2_monitor";
+    const starting = command === "start_guarded_v2_monitor" || configured, listing = command === "list_guarded_v2_monitors";
     const controlling = command === "command_guarded_v2";
     const finishingFile = command === "finish_guarded_v2_audit" || command === "finish_guarded_v2_trace";
     if (finishingFile && (filesUncertainRef.current || latestReport.current?.attemptId !== report?.attemptId
       || !pendingFileCommands(latestReport.current).includes(command))) return;
-    if (starting && (!port.trim() || port !== port.trim() || !isolated || !servoAbsent || (report && !report.joined))) return;
+    if (starting && ((!configured && (!port.trim() || port !== port.trim())) || (configured && !configuredSelection)
+      || !isolated || !servoAbsent || (report && !report.joined))) return;
     if (!starting && !listing && (!report || report.operation !== "idle")) return;
     if (command === "stop_guarded_v2_capture" && (!report?.connected || report.joined || statusUnavailable)) return;
     if (command === "close_guarded_v2_monitor" && report?.joined) return;
@@ -112,7 +116,10 @@ export function GuardedV2Monitor() {
     inFlight.current = true; const request = ++epoch.current;
     setBusy(true); setError(null);
     try {
-      const value = await invoke<Snapshot | Snapshot[]>(command, starting ? { request: {
+      const value = await invoke<Snapshot | Snapshot[]>(command, configured ? { request: {
+        network: configuredSelection!.network, setupRevision: configuredSelection!.setupRevision,
+        isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic, serialDiagnostics,
+      } } : starting ? { request: {
         port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic, serialDiagnostics,
       } } : listing ? undefined : controlling ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken,
         action: action === "target" ? {kind: action, targetTicks: Number(target)} : {kind: action}} : { attemptId: report!.attemptId });
@@ -188,11 +195,13 @@ export function GuardedV2Monitor() {
     <p className="signal-source">Adapter 1 · channel 0 · Classic CAN 500,000 bit/s · session-v2-guarded firmware required</p>
     <p>Connect starts capture, not transmit permission. Arm authorizes one fixed motor-target command.</p>
     {browserPreview && <p>Hardware connection is unavailable in browser preview.</p>}
-    <div className="toolbar">
+    <ConfiguredCanConnection disabled={busy || !!(report && !report.joined)} connectAllowed={isolated && servoAbsent}
+      onConnect={selection => run("start_configured_guarded_v2_monitor", undefined, selection)}/>
+    <button onClick={() => run("list_guarded_v2_monitors")} disabled={browserPreview || busy}>Refresh owned attempts</button>
+    <details><summary>Advanced manual ESP endpoint</summary><div className="toolbar">
       <label>Gateway endpoint <input aria-label="Gateway endpoint" value={port} onChange={e => setPort(e.target.value)} disabled={busy || !!(report && !report.joined)} placeholder="/dev/cu.…" /></label>
       <button className="wb-command-primary wb-command-start" aria-label="Connect capture" onClick={() => run("start_guarded_v2_monitor")} disabled={browserPreview || busy || !port || !isolated || !servoAbsent || !!(report && !report.joined)}>Connect capture</button>
-      <button onClick={() => run("list_guarded_v2_monitors")} disabled={browserPreview || busy}>Refresh owned attempts</button>
-    </div>
+    </div></details>
     <p><label><input type="checkbox" aria-label="Isolated Classic CAN bench confirmed" checked={isolated} onChange={e => setIsolated(e.target.checked)} /> Isolated Classic CAN bench confirmed</label></p>
     <p><label><input type="checkbox" aria-label="Servo disconnected and unpowered confirmed" checked={servoAbsent} onChange={e => setServoAbsent(e.target.checked)} /> Servo disconnected and unpowered confirmed</label></p>
     <p><label><input type="checkbox" aria-label="Record traffic from Connect" checked={recordTraffic} onChange={e => setRecordTraffic(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Record traffic from Connect (optional, finite)</label></p>
@@ -217,6 +226,7 @@ export function GuardedV2Monitor() {
         </>}
       </section>}
       <dl><div><dt>Attempt / endpoint</dt><dd>{report.attemptId} · {report.port}</dd></div>
+        {report.configuredNetwork && <div><dt>Network binding at Connect</dt><dd>{report.configuredNetwork} · configured intent, not device identity</dd></div>}
         <div><dt>Command audit directory</dt><dd>{report.destination}</dd></div>
         <div><dt>Audit</dt><dd>{report.auditFinished ? "Audit finalized" : "Not finalized"} · commands.audit, independent of optional traffic recording</dd></div>
         <div><dt>Source closure evidence</dt><dd>{report.receiptKind} · Capture Stop: {report.captureStopConfirmed === null ? "not confirmed by a closed receipt" : report.captureStopConfirmed ? "confirmed" : "not confirmed"} · omitted records/bytes: {report.sourceOmittedRecords ?? "unknown"}/{report.sourceOmittedBytes ?? "unknown"}</dd></div>

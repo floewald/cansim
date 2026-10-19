@@ -15,11 +15,12 @@ function harness(preview=false) {
     if(name==="./desktopBridge")return{browserPreview:preview,invoke(command,args){calls.push({command,args});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
     if(name==="./GuardedV2Chart")return{GuardedV2Chart:()=>null};
     if(name==="./GuardedSavedRecording")return{GuardedSavedRecording:function GuardedSavedRecording(){return null;}};
+    if(name==="./CanHardwareSetup")return{ConfiguredCanConnection:function ConfiguredCanConnection(){return null;}};
     return require(name);
   }});
   const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(t.props?.children).flatMap(all)];
   const render=()=>{cursor=0;const t=exports.GuardedV2Monitor();while(effects.length)effects.shift()();return t;};
-  return{calls,pending,render,html:()=>renderToStaticMarkup(render()),inspector:()=>all(render()).find(n=>n.type?.name==="GuardedSavedRecording"),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
+  return{calls,pending,render,html:()=>renderToStaticMarkup(render()),configured:()=>all(render()).find(n=>n.type?.name==="ConfiguredCanConnection"),inspector:()=>all(render()).find(n=>n.type?.name==="GuardedSavedRecording"),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
 }
 const click=(h,label)=>h.node("button",label).props.onClick();
 (async()=>{
@@ -36,6 +37,21 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   assert.equal(h.calls[0].args.request.profile,"session-v2-guarded");
   assert.equal(h.calls[0].args.request.serialDiagnostics,true,"diagnostics selection belongs to this explicit Connect");
   const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-native.json"),"utf8"));
+  const configured=harness();configured.render();
+  assert.equal(configured.configured().props.connectAllowed,false);
+  await configured.configured().props.onConnect({network:"Bench CAN",setupRevision:"1"});
+  assert.equal(configured.calls.length,0,"configured connection cannot bypass explicit confirmations");
+  for(const label of ["Isolated Classic CAN bench confirmed","Servo disconnected and unpowered confirmed"])configured.node("input",label).props.onChange({target:{checked:true}});
+  const configuredStart=configured.configured().props.onConnect({network:"Bench CAN",setupRevision:"1"});
+  assert.equal(configured.calls[0].command,"start_configured_guarded_v2_monitor");
+  assert.equal(configured.calls[0].args.request.network,"Bench CAN");
+  assert.deepEqual(JSON.parse(JSON.stringify(configured.calls[0].args.request)),JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/can-configured-connect.json"),"utf8")),"actual UI request is the exact fixture consumed by native configured setup");
+  assert.equal(Object.hasOwn(configured.calls[0].args.request,"port"),false);
+  assert.equal(Object.hasOwn(configured.calls[0].args.request,"profile"),false);
+  configured.pending.shift().resolve({...fixture,configuredNetwork:"Bench CAN"});await configuredStart;
+  assert.equal(configured.configured().props.disabled,true,"live attempts cannot be retargeted through setup");
+  assert.match(configured.html(),/Network binding at Connect/);assert.match(configured.html(),/configured intent, not device identity/);
+  configured.unmount();
   h.pending.shift().resolve({...fixture,serialDiagnostics:diagnostics.collecting});await start;await duplicate;
   assert.match(h.html(),/serial.diag/);assert.match(h.html(),/not exported yet/);
   assert.match(h.html(),/connection.diag/);assert.match(h.html(),/separate monotonic clock/);

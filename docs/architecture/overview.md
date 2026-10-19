@@ -472,8 +472,21 @@ command and a provider-neutral candidate DTO. Only manual Refresh enumerates;
 the blocking OS call runs off the window event thread without session locks.
 Local inspection does not change an Operate port or authority. Refresh clears
 the previous inventory/selection, and only the newest request can publish a
-result. No hotplug monitoring, persistent binding or generic configuration UI
-is implemented. See the [Hardware list slice](../plans/hardware-device-list.md).
+result. Discovery does not implement hotplug monitoring, persistent binding or
+device configuration. See the [Hardware list slice](../plans/hardware-device-list.md).
+
+The separate [CAN setup slice](../plans/provider-neutral-hardware-setup.md)
+adds up to 16 process-local network/provider/opaque-endpoint/channel bindings.
+Application-owned revisions and pure adapter-owned profile policies reject
+stale intent, unsupported settings and exact channel collisions without I/O.
+Backend limits are not observed device capabilities. Native configured Connect
+resolves a revision-exact copy before the existing ESP guarded owner/storage
+path; later edits cannot retarget that attempt. Its optional network label is
+start intent, not firmware identity or a recording-format change. Vector/custom
+providers remain unavailable; a simulated second provider verifies only the
+software boundary. Persistent projects, device configuration, additional
+drivers and concurrent physical sessions remain open. The conservative native
+gateway lease and existing confirmation/authority/audit guards are unchanged.
 
 ## Ownership and dependency direction
 

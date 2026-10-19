@@ -1,0 +1,191 @@
+use cansim_application::{
+    CanChannelBinding, CanHardwareSetup, CanSetupError, CanSetupProvider, MAX_CAN_SETUP_BINDINGS,
+};
+
+// No transport API exists on this port. The non-USB policy deliberately uses
+// different channels/rates and the same opaque locator as another provider.
+struct Provider(&'static str, u8, u32);
+impl CanSetupProvider for Provider {
+    fn provider_key(&self) -> &'static str {
+        self.0
+    }
+    fn validate_intent(&self, binding: &CanChannelBinding) -> Result<(), CanSetupError> {
+        if binding.channel() >= self.1 || binding.nominal_bitrate_bps() != self.2 {
+            Err(CanSetupError::UnsupportedProfile)
+        } else {
+            Ok(())
+        }
+    }
+}
+fn binding(
+    network: &str,
+    provider: &str,
+    endpoint: &str,
+    channel: u8,
+    rate: u32,
+) -> CanChannelBinding {
+    CanChannelBinding::new(network, provider, endpoint, channel, rate).unwrap()
+}
+#[test]
+fn setup_is_provider_namespaced_and_copies_intent_without_hardware_authority() {
+    let serial = Provider("serial-example", 1, 500_000);
+    let other = Provider("test-non-usb", 4, 250_000);
+    let providers: &[&dyn CanSetupProvider] = &[&serial, &other];
+    let mut setup = CanHardwareSetup::default();
+    setup
+        .set(
+            0,
+            binding("CAN A", serial.0, "opaque:7", 0, 500_000),
+            providers,
+        )
+        .unwrap();
+    setup
+        .set(
+            1,
+            binding("CAN B", other.0, "opaque:7", 2, 250_000),
+            providers,
+        )
+        .unwrap();
+    let selected = setup.resolve(2, "CAN B", providers).unwrap();
+    assert_eq!(selected.provider_key(), other.0);
+    assert_eq!(selected.endpoint(), "opaque:7");
+    assert_eq!(selected.channel(), 2);
+    assert_eq!(selected.nominal_bitrate_bps(), 250_000);
+    assert_eq!(setup.bindings().len(), 2);
+    setup
+        .set(
+            2,
+            binding("CAN B", other.0, "new opaque locator", 1, 250_000),
+            providers,
+        )
+        .unwrap();
+    assert_eq!(
+        selected.endpoint(),
+        "opaque:7",
+        "an old attempt keeps its immutable start intent"
+    );
+    assert!(matches!(
+        setup.resolve(2, "CAN B", providers),
+        Err(CanSetupError::StaleRevision)
+    ));
+    setup.remove(3, "CAN B").unwrap();
+    assert_eq!(setup.revision(), 4);
+    assert!(matches!(
+        setup.resolve(4, "CAN B", providers),
+        Err(CanSetupError::UnknownNetwork)
+    ));
+    assert!(matches!(
+        setup.resolve(4, "CAN A", &[&other]),
+        Err(CanSetupError::ProviderUnavailable)
+    ));
+}
+#[test]
+fn refusal_is_atomic_for_stale_colliding_unknown_and_unsupported_bindings() {
+    let provider = Provider("test", 2, 500_000);
+    let providers: &[&dyn CanSetupProvider] = &[&provider];
+    let mut setup = CanHardwareSetup::default();
+    setup
+        .set(
+            0,
+            binding("CAN A", "test", "endpoint", 0, 500_000),
+            providers,
+        )
+        .unwrap();
+    for (revision, row, reason) in [
+        (
+            0,
+            binding("CAN B", "test", "second", 0, 500_000),
+            CanSetupError::StaleRevision,
+        ),
+        (
+            1,
+            binding("CAN B", "test", "endpoint", 0, 500_000),
+            CanSetupError::ChannelAlreadyBound,
+        ),
+        (
+            1,
+            binding("CAN B", "missing", "second", 0, 500_000),
+            CanSetupError::ProviderUnavailable,
+        ),
+        (
+            1,
+            binding("CAN A", "test", "endpoint", 2, 500_000),
+            CanSetupError::UnsupportedProfile,
+        ),
+        (
+            1,
+            binding("CAN A", "test", "endpoint", 0, 250_000),
+            CanSetupError::UnsupportedProfile,
+        ),
+    ] {
+        let before = setup.clone();
+        assert_eq!(setup.set(revision, row, providers), Err(reason));
+        assert_eq!(setup, before);
+    }
+    assert_eq!(
+        setup.resolve(1, "CAN A", &[&provider, &provider]),
+        Err(CanSetupError::AmbiguousProvider)
+    );
+    assert_eq!(setup.remove(0, "CAN A"), Err(CanSetupError::StaleRevision));
+    assert_eq!(
+        setup.remove(1, "missing"),
+        Err(CanSetupError::UnknownNetwork)
+    );
+    // A distinct channel of the same device is not a duplicate channel.
+    setup
+        .set(
+            1,
+            binding("CAN B", "test", "endpoint", 1, 500_000),
+            providers,
+        )
+        .unwrap();
+}
+#[test]
+fn generic_fields_and_setup_size_are_bounded_without_endpoint_inference() {
+    for (network, provider, endpoint, rate) in [
+        ("", "test", "opaque", 500_000),
+        (" CAN", "test", "opaque", 500_000),
+        ("CAN", "bad key", "opaque", 500_000),
+        ("CAN", "test", "\n", 500_000),
+        ("CAN", "test", " opaque", 500_000),
+        ("CAN", "test", "opaque", 0),
+    ] {
+        assert!(CanChannelBinding::new(network, provider, endpoint, 0, rate).is_err());
+    }
+    assert!(CanChannelBinding::new("CAN", "test", "x".repeat(257), 0, 500_000).is_err());
+    let provider = Provider("test", 1, 500_000);
+    let mut setup = CanHardwareSetup::default();
+    for n in 0..MAX_CAN_SETUP_BINDINGS {
+        setup
+            .set(
+                n as u64,
+                binding(
+                    &format!("CAN {n}"),
+                    "test",
+                    &format!("opaque {n}"),
+                    0,
+                    500_000,
+                ),
+                &[&provider],
+            )
+            .unwrap();
+    }
+    let before = setup.clone();
+    assert_eq!(
+        setup.set(
+            setup.revision(),
+            binding("overflow", "test", "new", 0, 500_000),
+            &[&provider]
+        ),
+        Err(CanSetupError::CapacityExceeded)
+    );
+    assert_eq!(setup, before);
+    setup
+        .set(
+            setup.revision(),
+            binding("CAN 0", "test", "replacement", 0, 500_000),
+            &[&provider],
+        )
+        .unwrap();
+    assert_eq!(setup.bindings().len(), MAX_CAN_SETUP_BINDINGS);
+}

@@ -45,6 +45,7 @@ const load = file => {
       if (name === "./PhysicalMotorChart") return physicalChart;
       if (name === "./WorkbenchShell") return shell;
       if (name === "./HardwareWorkspace") return hardware;
+      if (name === "./CanHardwareSetup") return {CanHardwareSetup: () => React.createElement("section", {"aria-label":"CAN hardware setup"})};
       if (name === "./GuardedV2Monitor") return { GuardedV2Monitor: () => null };
       if (name === "./LatestMessages") return latest;
       if (name === "./PhysicalLatestMessages") return { PhysicalLatestMessages: () => null };
