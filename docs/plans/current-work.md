@@ -2,6 +2,18 @@
 
 Updated: 2026-10-19. Inspect Git before acting. This is not hardware permission.
 
+## Latest HIL observation — preserve before more work
+
+Branch `codex/rewired-breadboard-observation`, base main`761778e` (PR #94 merged).
+[2026-10-19 breadboard check](../../hil/fixtures/rewired-breadboard-2026-10-19.md):
+one12s/8MHz analyser capture PASS; exact UART request/reply matches host I/O,
+144 CAN frames with ACK/EOF fields (decoder does not validate CRC). The gateway
+explicitly reports Failed, so the one receive-only host attempt stops before
+Start, frames0. Independent recording reopen preserves that Failed result.
+No reset/flash/Arm/motor command or retry; ports released. Cause unproved, not
+the old silence signature. Next: offline source-fault analysis; do not retry
+unchanged or treat this as incident #86 closure. Original captures stay local.
+
 ## Active batch
 
 User approved: compact handoff/validation receipts, then a separate explicit
