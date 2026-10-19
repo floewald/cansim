@@ -65,3 +65,11 @@ reviewed lockfile update and its frontend gate are needed.
 Next useful UI slice: simplify capture Stop/Close/storage finishing, preserving
 their distinct results. Do not wire a second global Start/Record path before
 that lifecycle is agreed. Layout/docking remains a separate implementation.
+
+## Delivery
+
+Verified product/test commit `16a32170778e88879a327f67adc95b65a9f9501a`, base
+`67dbf08b1d75acc672856fb8a81cf0e582652bda`.
+[PR #88](https://github.com/floewald/cansim/pull/88) carries this bounded
+outcome. Subsequent receipt edits are documentation only. Verify its live
+merge state, then synchronize main before starting another slice.

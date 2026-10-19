@@ -14,6 +14,9 @@ recording gain presentation only; global Start/Record lifecycle remains unwired.
 Focused regressions, reference Node/npm clean install/build/frontend aggregate
 and browser Dark/Light/System inspection PASS. See the
 [slice receipt](black-workbench-theme.md) for limits and final delivery status.
+Verified code16a3217; [PR #88](https://github.com/floewald/cansim/pull/88).
+After confirmed merge, synchronize main; next slice is capture lifecycle UX,
+not additional palette variants. Global Start/Record and docking remain separate.
 No hardware open/reset/flash/control; issue #86 remains OPEN.
 
 **Current outcome split authorized — 2026-10-19:** integrate generally useful,
