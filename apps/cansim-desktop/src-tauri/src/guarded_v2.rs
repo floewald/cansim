@@ -2,10 +2,12 @@
 
 use crate::gateway_lease::GatewayLeases;
 use crate::guarded_diagnostics::{DiagnosticReport, NativeDiagnostics};
+use crate::guarded_recording::{
+    NativeFrame, NativeMotorSample, NativeSavedRecordingPage, frame, motor_sample, read_page,
+};
 use cansim_application::*;
 use cansim_physical::{
-    gateway_capture_admission_v2::CaptureAdmissionKindV2,
-    gateway_evidence_payload_v2::EvidenceBodyV2, gateway_tx_payload_v2::TxScopeV2,
+    gateway_capture_admission_v2::CaptureAdmissionKindV2, gateway_tx_payload_v2::TxScopeV2,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -108,24 +110,6 @@ pub struct NativeGuardedSnapshot {
     capture_origin_device_us: Option<String>,
     motor_samples: Vec<NativeMotorSample>,
     serial_diagnostics: Option<DiagnosticReport>,
-}
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct NativeMotorSample {
-    raw_sequence: String,
-    segment: String,
-    device_time_us: String,
-    actual_position_ticks: u16,
-    target_position_ticks: u16,
-}
-fn motor_sample(s: SessionV2MotorSample) -> NativeMotorSample {
-    NativeMotorSample {
-        raw_sequence: s.raw_record_index.to_string(),
-        segment: s.segment,
-        device_time_us: s.device_time_us.to_string(),
-        actual_position_ticks: s.actual_position_ticks,
-        target_position_ticks: s.target_position_ticks,
-    }
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -237,16 +221,6 @@ impl NativeAction {
         })
     }
 }
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct NativeFrame {
-    record_index: String,
-    identifier: String,
-    extended: bool,
-    frame_form: String,
-    payload: Option<Vec<u8>>,
-    device_time_us: String,
-}
 struct Attempt {
     port: String,
     destination: PathBuf,
@@ -288,25 +262,6 @@ fn nonce() -> [u8; 16] {
 }
 fn hex_nonce() -> String {
     nonce().iter().map(|b| format!("{b:02x}")).collect()
-}
-fn frame(record: &RxSessionV2Record, index: u64) -> Option<NativeFrame> {
-    if let RxSessionV2Record::Admission(a) = record
-        && let CaptureAdmissionKindV2::Evidence {
-            value,
-            concern: None,
-        } = &a.classification
-        && let EvidenceBodyV2::Frame { frame, .. } = &value.body
-    {
-        return Some(NativeFrame {
-            record_index: index.to_string(),
-            identifier: format!("0x{:03x}", frame.identifier().raw()),
-            extended: frame.identifier().is_extended(),
-            frame_form: format!("{:?}", frame.form()),
-            payload: frame.payload().map(<[u8]>::to_vec),
-            device_time_us: value.metadata.device_time_us.to_string(),
-        });
-    }
-    None
 }
 impl Attempt {
     fn snapshot(&mut self, id: &str) -> Result<NativeGuardedSnapshot, String> {
@@ -865,6 +820,35 @@ impl NativeGuardedV2 {
             .ok_or("unknown guarded attempt")?
             .snapshot(id)
     }
+    fn inspect_recording(
+        &self,
+        id: &str,
+        offset: &str,
+    ) -> Result<NativeSavedRecordingPage, String> {
+        let path = {
+            let rows = self.lock()?;
+            let row = rows.get(id).ok_or("unknown guarded attempt")?;
+            if !row.joined || !matches!(row.operation, "idle" | "setupFailed") {
+                return Err(
+                    "saved inspection requires closed resources and an idle attempt".into(),
+                );
+            }
+            let writer = row
+                .recording
+                .as_ref()
+                .map(|r| r.snapshot())
+                .transpose()?
+                .or_else(|| row.failed_setup_recording.clone())
+                .ok_or("this attempt has no traffic recording")?;
+            if !writer.finished && !writer.closed {
+                return Err("traffic writer must be finished or closed before inspection".into());
+            }
+            row.destination.join("capture.csrs")
+        };
+        // Never hold source/registry locks across the finite file scan. This
+        // immutable closed writer cannot resume, even after a failed finish.
+        read_page(id, &path, offset)
+    }
     fn list(&self) -> Result<Vec<NativeGuardedSnapshot>, String> {
         self.lock()?
             .iter_mut()
@@ -1125,6 +1109,20 @@ pub async fn finish_guarded_v2_trace(
 ) -> Result<NativeGuardedSnapshot, String> {
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<NativeGuardedV2>().finish_trace(&attempt_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn inspect_guarded_v2_recording(
+    app: tauri::AppHandle,
+    attempt_id: String,
+    start_record: String,
+) -> Result<NativeSavedRecordingPage, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>()
+            .inspect_recording(&attempt_id, &start_record)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1951,6 +1949,8 @@ mod tests {
             )
             .unwrap();
         assert!(live.recording.is_some());
+        assert!(state.inspect_recording("foreign", "0").is_err());
+        assert!(state.inspect_recording(&live.attempt_id, "0").is_err());
         assert!(state.finish_trace(&live.attempt_id).is_err());
         peer.lock().unwrap().incoming.extend(vector(
             include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
@@ -1976,6 +1976,8 @@ mod tests {
         }
         let closed = state.close(&live.attempt_id).unwrap();
         assert_eq!(closed.capture_stop_confirmed, Some(true));
+        // Joining the source does not join the independent storage writer.
+        assert!(state.inspect_recording(&live.attempt_id, "0").is_err());
         state.finish(&live.attempt_id).unwrap();
         let finished = state.finish_trace(&live.attempt_id).unwrap();
         assert!(finished.recording.unwrap().finished);
@@ -1992,6 +1994,179 @@ mod tests {
             .unwrap();
         assert_eq!(recorded.records, receipt.records);
         drop(rows);
+        saved_page_contract(&recorded.records);
+        let path = Path::new(&live.destination).join("capture.csrs");
+        let bytes = std::fs::read(&path).unwrap();
+        let writes = peer.lock().unwrap().writes.len();
+        let saved = state.inspect_recording(&live.attempt_id, "0").unwrap();
+        let saved = serde_json::to_value(saved).unwrap();
+        assert_eq!(saved["recovery"], "Finalized");
+        assert_eq!(saved["summary"]["stopConfirmed"], true);
+        assert!(
+            saved["records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["frame"]["identifier"] == "0x101")
+        );
+        assert_eq!(
+            std::fs::read(path).unwrap(),
+            bytes,
+            "inspection is read-only"
+        );
+        assert_eq!(
+            peer.lock().unwrap().writes.len(),
+            writes,
+            "inspection cannot use transport"
+        );
+        let beyond =
+            serde_json::to_value(state.inspect_recording(&live.attempt_id, "8193").unwrap())
+                .unwrap();
+        assert_eq!(beyond["records"].as_array().unwrap().len(), 0);
+        assert_eq!(beyond["nextRecord"], serde_json::Value::Null);
+        for offset in ["-1", "00", " 0", "184467440737095516160"] {
+            assert!(state.inspect_recording(&live.attempt_id, offset).is_err());
+        }
+        state
+            .lock()
+            .unwrap()
+            .get_mut(&live.attempt_id)
+            .unwrap()
+            .operation = "finishingAudit";
+        assert!(state.inspect_recording(&live.attempt_id, "0").is_err());
+        state
+            .lock()
+            .unwrap()
+            .get_mut(&live.attempt_id)
+            .unwrap()
+            .operation = "idle";
+        state
+            .lock()
+            .unwrap()
+            .get_mut(&live.attempt_id)
+            .unwrap()
+            .recording = None;
+        assert!(state.inspect_recording(&live.attempt_id, "0").is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn saved_page_contract(original: &[RxSessionV2Record]) {
+        use cansim_core::{CanCapturePoint, CanFrame, CanIdentifier};
+        use cansim_physical::HostReceiptTimeUs;
+        use cansim_physical::gateway_evidence_payload_v2::EvidenceBodyV2;
+        let original = original.iter().find(|r| frame(r, 0).is_some()).unwrap();
+        let (dir, _) = fixture();
+        std::fs::create_dir_all(&dir).unwrap();
+        let source = RxSessionV2ArchiveSource {
+            origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        };
+        let mut contract = serde_json::Map::new();
+        for (name, count, offset) in [
+            ("empty", 0, "0"),
+            ("small", 3, "0"),
+            ("lastPage", 130, "128"),
+        ] {
+            let path = dir.join(name);
+            let mut writer = RxSessionV2Recording::create(&path, source).unwrap();
+            let mut records = Vec::new();
+            for i in 0..count {
+                let mut record = original.clone();
+                if let RxSessionV2Record::Admission(a) = &mut record {
+                    a.received_at = HostReceiptTimeUs::new(9_007_199_254_740_993 + i);
+                    if let CaptureAdmissionKindV2::Evidence { value, .. } = &mut a.classification {
+                        // C-produced scope template, real Rust packet producer,
+                        // synthetic valid codec plus extended-ID near miss.
+                        value.metadata.stream_sequence = i;
+                        value.metadata.device_time_us = 100 + i * 100_000;
+                        value.body = EvidenceBodyV2::Frame {
+                            capture_point: CanCapturePoint::AdapterBusCapture,
+                            frame: CanFrame::classic_data(
+                                if i == 1 {
+                                    CanIdentifier::extended(0x101).unwrap()
+                                } else {
+                                    CanIdentifier::standard(0x101).unwrap()
+                                },
+                                &[10, 0, 0xd5, 2, 3, 0, 100, 0],
+                            )
+                            .unwrap(),
+                        };
+                        a.packet = value.to_packet().unwrap();
+                    }
+                }
+                writer.append(&record).unwrap();
+                records.push(record);
+            }
+            // Finishing storage must not rewrite a faulted source as clean.
+            writer
+                .finish(&RxSessionV2Receipt {
+                    state: RxSessionV2State::Failed,
+                    stop_confirmed: false,
+                    frames: count,
+                    records,
+                    first_fault: Some("synthetic terminal source fault".into()),
+                    omitted_records: 3,
+                    omitted_bytes: 7,
+                })
+                .unwrap();
+            let value =
+                serde_json::to_value(read_page("saved-fixture", &path, offset).unwrap()).unwrap();
+            assert_eq!(value["recovery"], "Finalized");
+            assert_eq!(value["summary"]["stopConfirmed"], false);
+            if count == 3 {
+                assert_eq!(
+                    value["motorSamples"].as_array().unwrap().len(),
+                    2,
+                    "extended numeric ID is raw evidence, not motor status"
+                );
+            }
+            if count == 130 {
+                let first =
+                    serde_json::to_value(read_page("saved-fixture", &path, "0").unwrap()).unwrap();
+                assert_eq!(first["records"].as_array().unwrap().len(), 128);
+                assert_eq!(first["nextRecord"], "128");
+                assert_eq!(value["records"].as_array().unwrap().len(), 2);
+                assert_eq!(value["motorSamples"][0]["rawSequence"], "128");
+                assert_eq!(value["records"][0]["hostTimeUs"], "9007199254741121");
+                assert_eq!(value["nextRecord"], serde_json::Value::Null);
+                // Corrupt only the terminal entry, outside the requested page.
+                // Full-prefix integrity still changes recovery for page zero.
+                let len = std::fs::metadata(&path).unwrap().len();
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .open(&path)
+                    .unwrap()
+                    .set_len(len - 1)
+                    .unwrap();
+                let damaged =
+                    serde_json::to_value(read_page("saved-fixture", &path, "0").unwrap()).unwrap();
+                assert_eq!(damaged["recovery"], "Damaged");
+                assert_eq!(damaged["summary"], serde_json::Value::Null);
+                assert_eq!(damaged["records"].as_array().unwrap().len(), 128);
+            }
+            contract.insert(name.into(), value);
+        }
+        let path = dir.join("incomplete");
+        {
+            let mut writer = RxSessionV2Recording::create(&path, source).unwrap();
+            writer.append(original).unwrap();
+        }
+        let prefix = serde_json::to_value(read_page("saved-fixture", &path, "0").unwrap()).unwrap();
+        assert_eq!(prefix["recovery"], "Incomplete");
+        assert_eq!(prefix["summary"], serde_json::Value::Null);
+        let contract = serde_json::Value::Object(contract);
+        if std::env::var_os("CANSIM_PRINT_SAVED_FIXTURE").is_some() {
+            println!("SAVED_FIXTURE={contract}");
+        } else {
+            assert_eq!(
+                contract,
+                serde_json::from_str::<serde_json::Value>(include_str!(
+                    "../../tests/fixtures/guarded-v2-saved-pages.json"
+                ))
+                .unwrap()
+            );
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2440,6 +2615,17 @@ mod tests {
         );
         assert!(!failed.recording.unwrap().finished);
         drop(rows);
+        let saved = serde_json::to_value(state.inspect_recording(&failed.attempt_id, "0").unwrap())
+            .unwrap();
+        assert_eq!(
+            saved["recovery"], "Incomplete",
+            "closed failed-setup writer is inspectable without Finish"
+        );
+        assert_eq!(
+            saved["summary"],
+            serde_json::Value::Null,
+            "no invented terminal metadata"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 }

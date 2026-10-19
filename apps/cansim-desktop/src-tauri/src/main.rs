@@ -9,6 +9,7 @@ mod device_inventory;
 mod finite_recordings;
 mod gateway_lease;
 mod guarded_diagnostics;
+mod guarded_recording;
 mod guarded_v2;
 mod h1_recordings;
 mod latest_messages;
@@ -1577,6 +1578,7 @@ fn main() {
             guarded_v2::command_guarded_v2,
             guarded_v2::close_guarded_v2_trace_admission,
             guarded_v2::finish_guarded_v2_trace,
+            guarded_v2::inspect_guarded_v2_recording,
             h1_recordings::start_h1_recording,
             h1_recordings::list_h1_recordings,
             h1_recordings::get_h1_recording_health,

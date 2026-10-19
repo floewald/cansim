@@ -89,6 +89,38 @@ without range flags retains the existing complete finite output.
 - Ready is historical receive evidence, never current control authority. Host
   and device clocks keep their original meanings; they are not interchangeable.
 
+### Open a saved guarded recording in the desktop app
+
+For an attempt retained by the **current native app process**, use the Operate
+gateway monitor's **Saved recording inspector**:
+
+1. Select **Record traffic from Connect** before the explicitly authorized
+   connection. Without that choice there is no traffic file to inspect.
+2. After capture, use **Stop capture**, **Close resources**, then **Finish saved
+   files**. These are separate source/resource/storage steps; they do not prove
+   actuator stop. Do not reconnect merely to inspect a saved file.
+3. Select **Open saved recording**. This only reads that attempt's owned
+   `capture.csrs`; it cannot open a port, finalize files or grant control.
+4. Navigate **Previous saved page** / **Next saved page**. Each replaces at most
+   128 original records. A received chart marker selects its raw CAN row; rows
+   can also be selected directly or with Enter/Space. Non-CAN records remain
+   visible by kind and original host timestamp.
+
+The chart is historical, page-local and segment-relative. It uses the strict
+motor-target-v1 fixture decoder, not generic DBC/ARXML or measured shaft feedback.
+Curves are never joined across page loads. Source labels and structural recovery
+describe the saved file, not a live ECU. Finalized can coexist with a faulted
+source; Incomplete/Damaged files have no invented terminal Stop/fault/retention
+summary. A closed failed-setup writer can be inspected as an unfinalized prefix.
+
+Inspection is disabled until the source is joined and its independent traffic
+writer is finished or closed. It never silently closes either. The entire finite
+prefix is scanned off the event thread for each page; memory is bounded, but
+this is not indexed or representative-load-tested. Browser preview cannot read
+native files. Reopening an older recording after app restart, a file picker,
+persistent catalog and replay are separate planned features; the CLI inspection
+above remains available for explicitly selected stable local files.
+
 The `--archive` path provides no durability during capture. The incremental
 `--record` path acknowledges saved entries on an independent storage worker;
 the RX worker never waits for disk/queue space. A full queue latches recording
@@ -100,7 +132,8 @@ power-loss protection. Offline integrity checks cannot prove that a previous
 writer's sync succeeded. It retains at most 8192 records, bounds each entry to
 4096 bytes, detail strings to 256 bytes and the whole file to 4 MiB. It is not
 representative-load-verified recording, a complete guarded command audit, long-duration
-capture, public export or UI integration. Legacy v1 recordings remain separate.
+capture, public export or arbitrary UI import. The bounded owned-attempt desktop
+inspector above is available; legacy v1 recordings remain separate.
 One separately authorized [finite hardware run](../../hil/fixtures/session-v2-recording-2026-10-16.md)
 has verified receive/store/reopen; it does not establish those broader claims.
 See the [archive plan](../plans/session-v2-rx-recording.md) and the

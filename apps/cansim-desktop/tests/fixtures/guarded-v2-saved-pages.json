@@ -1,0 +1,204 @@
+{
+  "empty": {
+    "adapter": 1,
+    "attemptId": "saved-fixture",
+    "channel": 0,
+    "motorSamples": [],
+    "nextRecord": null,
+    "origin": "SyntheticCFixture",
+    "records": [],
+    "recovery": "Finalized",
+    "startRecord": "0",
+    "summary": {
+      "firstFault": "synthetic terminal source fault",
+      "frames": "0",
+      "omittedBytes": "7",
+      "omittedRecords": "3",
+      "state": "Failed",
+      "stopConfirmed": false
+    },
+    "verifiedRecords": "0"
+  },
+  "lastPage": {
+    "adapter": 1,
+    "attemptId": "saved-fixture",
+    "channel": 0,
+    "motorSamples": [
+      {
+        "actualPositionTicks": 10,
+        "deviceTimeUs": "12800100",
+        "rawSequence": "128",
+        "segment": "7:1:11111111111111111111111111111111:11:None",
+        "targetPositionTicks": 725
+      },
+      {
+        "actualPositionTicks": 10,
+        "deviceTimeUs": "12900100",
+        "rawSequence": "129",
+        "segment": "7:1:11111111111111111111111111111111:11:None",
+        "targetPositionTicks": 725
+      }
+    ],
+    "nextRecord": null,
+    "origin": "SyntheticCFixture",
+    "records": [
+      {
+        "frame": {
+          "deviceTimeUs": "12800100",
+          "extended": false,
+          "frameForm": "ClassicData",
+          "identifier": "0x101",
+          "payload": [
+            10,
+            0,
+            213,
+            2,
+            3,
+            0,
+            100,
+            0
+          ],
+          "recordIndex": "128"
+        },
+        "hostTimeUs": "9007199254741121",
+        "kind": "Admitted evidence",
+        "recordIndex": "128"
+      },
+      {
+        "frame": {
+          "deviceTimeUs": "12900100",
+          "extended": false,
+          "frameForm": "ClassicData",
+          "identifier": "0x101",
+          "payload": [
+            10,
+            0,
+            213,
+            2,
+            3,
+            0,
+            100,
+            0
+          ],
+          "recordIndex": "129"
+        },
+        "hostTimeUs": "9007199254741122",
+        "kind": "Admitted evidence",
+        "recordIndex": "129"
+      }
+    ],
+    "recovery": "Finalized",
+    "startRecord": "128",
+    "summary": {
+      "firstFault": "synthetic terminal source fault",
+      "frames": "130",
+      "omittedBytes": "7",
+      "omittedRecords": "3",
+      "state": "Failed",
+      "stopConfirmed": false
+    },
+    "verifiedRecords": "130"
+  },
+  "small": {
+    "adapter": 1,
+    "attemptId": "saved-fixture",
+    "channel": 0,
+    "motorSamples": [
+      {
+        "actualPositionTicks": 10,
+        "deviceTimeUs": "100",
+        "rawSequence": "0",
+        "segment": "7:1:11111111111111111111111111111111:11:None",
+        "targetPositionTicks": 725
+      },
+      {
+        "actualPositionTicks": 10,
+        "deviceTimeUs": "200100",
+        "rawSequence": "2",
+        "segment": "7:1:11111111111111111111111111111111:11:None",
+        "targetPositionTicks": 725
+      }
+    ],
+    "nextRecord": null,
+    "origin": "SyntheticCFixture",
+    "records": [
+      {
+        "frame": {
+          "deviceTimeUs": "100",
+          "extended": false,
+          "frameForm": "ClassicData",
+          "identifier": "0x101",
+          "payload": [
+            10,
+            0,
+            213,
+            2,
+            3,
+            0,
+            100,
+            0
+          ],
+          "recordIndex": "0"
+        },
+        "hostTimeUs": "9007199254740993",
+        "kind": "Admitted evidence",
+        "recordIndex": "0"
+      },
+      {
+        "frame": {
+          "deviceTimeUs": "100100",
+          "extended": true,
+          "frameForm": "ClassicData",
+          "identifier": "0x101",
+          "payload": [
+            10,
+            0,
+            213,
+            2,
+            3,
+            0,
+            100,
+            0
+          ],
+          "recordIndex": "1"
+        },
+        "hostTimeUs": "9007199254740994",
+        "kind": "Admitted evidence",
+        "recordIndex": "1"
+      },
+      {
+        "frame": {
+          "deviceTimeUs": "200100",
+          "extended": false,
+          "frameForm": "ClassicData",
+          "identifier": "0x101",
+          "payload": [
+            10,
+            0,
+            213,
+            2,
+            3,
+            0,
+            100,
+            0
+          ],
+          "recordIndex": "2"
+        },
+        "hostTimeUs": "9007199254740995",
+        "kind": "Admitted evidence",
+        "recordIndex": "2"
+      }
+    ],
+    "recovery": "Finalized",
+    "startRecord": "0",
+    "summary": {
+      "firstFault": "synthetic terminal source fault",
+      "frames": "3",
+      "omittedBytes": "7",
+      "omittedRecords": "3",
+      "state": "Failed",
+      "stopConfirmed": false
+    },
+    "verifiedRecords": "3"
+  }
+}

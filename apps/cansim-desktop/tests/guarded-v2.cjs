@@ -14,11 +14,12 @@ function harness(preview=false) {
     };
     if(name==="./desktopBridge")return{browserPreview:preview,invoke(command,args){calls.push({command,args});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
     if(name==="./GuardedV2Chart")return{GuardedV2Chart:()=>null};
+    if(name==="./GuardedSavedRecording")return{GuardedSavedRecording:function GuardedSavedRecording(){return null;}};
     return require(name);
   }});
   const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(t.props?.children).flatMap(all)];
   const render=()=>{cursor=0;const t=exports.GuardedV2Monitor();while(effects.length)effects.shift()();return t;};
-  return{calls,pending,render,html:()=>renderToStaticMarkup(render()),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
+  return{calls,pending,render,html:()=>renderToStaticMarkup(render()),inspector:()=>all(render()).find(n=>n.type?.name==="GuardedSavedRecording"),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
 }
 const click=(h,label)=>h.node("button",label).props.onClick();
 (async()=>{
@@ -39,6 +40,7 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   assert.match(h.html(),/serial.diag/);assert.match(h.html(),/not exported yet/);
   assert.match(h.html(),/connection.diag/);assert.match(h.html(),/separate monotonic clock/);
   assert.match(h.html(),/Capturing/); assert.equal(h.node("button","Arm").props.disabled,false);
+  assert.equal(h.inspector().props.eligible,false,"live optional recording cannot be inspected");
   assert.equal(h.node("button","Finish command audit").props.disabled,true);
   h.node("tr","CAN record 7").props.onClick();assert.match(h.html(),/Record 7.*0x101/);assert.equal(h.calls.length,1,"raw selection is presentation-only");
   const evicted=h.tick()[0];h.pending.shift().resolve({...fixture,observations:[],motorSamples:[],displayOmitted:"8"});await evicted;
@@ -127,6 +129,7 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   const saved={...closed,recording:trace,auditFinishAttempted:false,auditFinished:false};
   const restoreRow=async(h,row)=>{const query=click(h,"Refresh owned attempts");h.pending.shift().resolve([row]);await query;};
   const files=harness();files.render();await restoreRow(files,saved);
+  assert.equal(files.inspector().props.eligible,false,"joined source is not a closed writer");
   const staleFinish=files.node("button","Finish saved files").props.onClick;
   const finishFiles=click(files,"Finish saved files"),doubleFinish=click(files,"Finish saved files");
   assert.equal(files.calls.at(-1).command,"finish_guarded_v2_audit");
@@ -138,6 +141,7 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   files.pending.shift().resolve({...saved,auditFinished:true,auditFinishAttempted:true,recording:{...trace,finished:true,finishAttempted:true}});
   await finishFiles;await doubleFinish;
   assert.match(files.html(),/Command audit: finalized/);assert.match(files.html(),/Traffic recording: finalized/);
+  assert.equal(files.inspector().props.eligible,true);assert.equal(files.inspector().props.attemptId,saved.attemptId);
   const completedCount=files.calls.length;await staleFinish();
   assert.equal(files.calls.length,completedCount,"a stale handler cannot repeat completed storage calls");
   const staleIndividual=files.node("button","Finish command audit").props.onClick;

@@ -5,6 +5,24 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Saved recording inspection — 2026-10-19:** PR #90 merged at9b30a03 and
+main synchronized. User accepted read-only reopening of retained guarded
+recordings; branch `codex/guarded-recording-inspector` starts from that base.
+[Acceptance/resume](guarded-recording-inspector.md). Include W3a backlog note
+for multi-selected/thicker signal curves only; do not implement or polish it.
+Fixed owned file, joined source/closed writer, bounded pages and historical
+chart; no hardware/replay/import or authority changes. The 7% docs-only checkpoint
+was `e977275`; runtime/native DTO and actual React inspector are now implemented.
+Software complete at `8146de0`: targeted read-only review, core gate (631 tests /
+243 Markdown files), native 78/strict Clippy and reference Node/npm clean
+install/build/frontend aggregate PASS. Delivery is
+[PR #91](https://github.com/floewald/cansim/pull/91); inspect live Git/PR state,
+verify its head/base and synchronize main after GitHub integration before the
+next outcome. Receipt-only changes do not alter tested code. Next candidate:
+normal setup driving Operate, then separately planned long storage. No native
+window/HIL/load or incident #86 repair claim. Resume from the slice receipt,
+not theme work or another hardware attempt.
+
 **Neutral interface / functional priority — 2026-10-19:** user explicitly
 reverted the sage accent and deferred fine visual design (80/20). Branch
 `codex/neutral-interface-accent` from clean synchronized mainecc14b8 (PR #89
