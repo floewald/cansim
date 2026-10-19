@@ -14,6 +14,7 @@ mod h1_recordings;
 mod latest_messages;
 mod physical_latest_messages;
 mod recording_settings;
+mod support_report;
 
 use latest_messages::{DesktopLatestMessages, desktop_latest_messages};
 use physical_latest_messages::{DesktopPhysicalLatestMessages, desktop_physical_latest_messages};
@@ -1566,6 +1567,7 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            support_report::export_guarded_v2_support_report,
             guarded_v2::start_guarded_v2_monitor,
             guarded_v2::list_guarded_v2_monitors,
             guarded_v2::get_guarded_v2_monitor,

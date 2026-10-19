@@ -667,6 +667,86 @@ fn setup(
         })
 }
 impl NativeGuardedV2 {
+    pub(crate) fn support_source(
+        &self,
+        id: &str,
+    ) -> Result<crate::support_report::ReportSource, String> {
+        use crate::support_report::{AttemptSummary, ErrorDetails, RecordingSummary, ReportSource};
+        let rows = self.lock()?;
+        let row = rows.get(id).ok_or("unknown guarded attempt")?;
+        if !row.joined || !matches!(row.operation, "idle" | "setupFailed") {
+            return Err(
+                "support export requires a closed, non-busy attempt; it never closes the source"
+                    .into(),
+            );
+        }
+        // No original byte pages, selection refresh, transport call or filesystem
+        // operation here. Return a bounded owned copy before the exporter does I/O.
+        let view = row.handle.as_ref().map(|h| h.snapshot()).transpose();
+        let status_unavailable = view.is_err();
+        let view = view.ok().flatten();
+        let receipt = row
+            .setup_receipt
+            .as_deref()
+            .or_else(|| row.worker.as_ref().and_then(|w| w.receipt()));
+        let recording = row.recording.as_ref().map(|r| r.snapshot()).transpose();
+        let status_unavailable = status_unavailable || recording.is_err();
+        let recording = recording
+            .ok()
+            .flatten()
+            .or_else(|| row.failed_setup_recording.clone());
+        let primary = row.error.as_deref().or_else(|| {
+            view.as_ref().and_then(|v| {
+                v.worker_failure
+                    .as_deref()
+                    .or(v.control.first_fault.as_deref())
+            })
+        });
+        let storage = row
+            .trace_finish_error
+            .as_deref()
+            .or_else(|| recording.as_ref().and_then(|r| r.first_failure.as_deref()))
+            .or_else(|| {
+                view.as_ref()
+                    .and_then(|v| v.control.audit_failure.as_deref())
+            });
+        let errors = ErrorDetails::copy(primary, storage, row.command_uncertain.as_deref());
+        let diagnostic = row.diagnostics.as_ref().map(|d| d.view());
+        Ok(ReportSource {
+            attempt: AttemptSummary {
+                id: id.into(),
+                phase: row.operation,
+                source_state: receipt.map(|r| format!("{:?}", r.state)).or_else(|| {
+                    view.as_ref()
+                        .and_then(|v| v.control.source_state.map(|s| format!("{s:?}")))
+                }),
+                capture_stop_confirmed: receipt.map(|r| r.stop_confirmed),
+                omitted_records: receipt.map(|r| r.omitted_records.to_string()),
+                omitted_bytes: receipt.map(|r| r.omitted_bytes.to_string()),
+                error_present: primary.is_some()
+                    || storage.is_some()
+                    || row.command_uncertain.is_some(),
+                status_unavailable,
+                audit_finished: row.audit_finished,
+                audit_finish_attempted: row.audit_finish_attempted,
+                recording: recording.map(|r| RecordingSummary {
+                    submitted: r.submitted.to_string(),
+                    acknowledged: r.acknowledged.to_string(),
+                    finished: r.finished,
+                    closed: r.closed,
+                    admission_closed: row.trace_admission_closed,
+                    finish_attempted: row.trace_finish_attempted,
+                    failure_present: r.first_failure.is_some() || row.trace_finish_error.is_some(),
+                }),
+            },
+            diagnostics: diagnostic.as_ref().map(|d| d.support_summary()),
+            connection: row.diagnostics.as_ref().map(|d| d.connection_snapshot()),
+            serial_path: diagnostic
+                .filter(|d| d.status == "exported")
+                .map(|_| row.destination.join("serial.diag")),
+            errors,
+        })
+    }
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, BTreeMap<String, Attempt>>, String> {
         self.0
             .lock()
@@ -1247,6 +1327,141 @@ mod tests {
         assert!(!v["process"]["instanceToken"].as_str().unwrap().is_empty());
         assert!(v["build"]["sourceRevision"].is_string());
         assert!(leases.claim("failed open released").is_ok());
+    }
+
+    #[test]
+    fn guarded_v2_support_report_composes_real_failed_receipt_without_private_default_or_retry() {
+        use crate::support_report::{ReportOptions, write_report};
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let mut req = request();
+        req.serial_diagnostics = true;
+        let failed = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |_| Err("original failure /private/user SECRET".into()),
+                [1; 16],
+            )
+            .unwrap();
+        let before = serde_json::to_value(state.status(&failed.attempt_id).unwrap()).unwrap();
+        let source = state.support_source(&failed.attempt_id).unwrap();
+        let export = crate::support_report::export_owned(
+            &state,
+            &failed.attempt_id,
+            &dir.join("reports"),
+            ReportOptions::default(),
+        )
+        .unwrap();
+        let output = PathBuf::from(&export.path);
+        let mut contract = serde_json::to_value(&export).unwrap();
+        contract["path"] = serde_json::json!("<private-report>/support.json");
+        assert_eq!(
+            contract,
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/support-report-export.json"
+            ))
+            .unwrap()
+        );
+        let text = std::fs::read_to_string(output).unwrap();
+        assert!(
+            !text.contains("SECRET")
+                && !text.contains("/private/user")
+                && !text.contains("fake-endpoint")
+        );
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["attempt"]["phase"], "setupFailed");
+        assert_eq!(v["attempt"]["errorPresent"], true);
+        assert_eq!(v["connectionLifecycle"]["events"][1]["outcome"], "error");
+        assert_eq!(v["diagnosticStatus"]["status"], "exported");
+        write_report(
+            &source,
+            &dir.join("details.json"),
+            ReportOptions {
+                include_serial_log: true,
+                include_error_details: true,
+            },
+        )
+        .unwrap();
+        assert!(
+            std::fs::read_to_string(dir.join("details.json"))
+                .unwrap()
+                .contains("SECRET")
+        );
+        let details: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.join("details.json")).unwrap()).unwrap();
+        assert_eq!(
+            details["serialLog"]["text"],
+            std::fs::read_to_string(Path::new(&failed.destination).join("serial.diag")).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_value(state.status(&failed.attempt_id).unwrap()).unwrap(),
+            before
+        );
+        assert!(leases.claim("export cannot acquire hardware").is_ok());
+        assert!(state.support_source("../../arbitrary-path").is_err());
+        assert!(
+            crate::support_report::export_owned(
+                &state,
+                "unknown",
+                &dir.join("no-export"),
+                Default::default()
+            )
+            .is_err()
+        );
+        assert!(!dir.join("no-export").exists());
+        state
+            .lock()
+            .unwrap()
+            .get_mut(&failed.attempt_id)
+            .unwrap()
+            .operation = "finishingAudit";
+        assert!(state.support_source(&failed.attempt_id).is_err());
+    }
+    #[test]
+    fn guarded_v2_support_report_refuses_live_and_does_not_stop_or_control_closed_source() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                request(),
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        assert!(live.connected);
+        assert!(state.support_source(&live.attempt_id).is_err());
+        assert!(
+            crate::support_report::export_owned(
+                &state,
+                &live.attempt_id,
+                &dir.join("not-closed"),
+                Default::default()
+            )
+            .is_err()
+        );
+        assert!(!dir.join("not-closed").exists());
+        let closed = state.close(&live.attempt_id).unwrap();
+        let writes = peer.lock().unwrap().writes.len();
+        let source = state.support_source(&closed.attempt_id).unwrap();
+        crate::support_report::write_report(&source, &dir.join("support.json"), Default::default())
+            .unwrap();
+        assert_eq!(peer.lock().unwrap().writes.len(), writes);
+        assert!(peer.lock().unwrap().controls.is_empty());
+        assert_eq!(
+            state
+                .status(&closed.attempt_id)
+                .unwrap()
+                .capture_stop_confirmed,
+            closed.capture_stop_confirmed
+        );
+        assert!(!state.status(&closed.attempt_id).unwrap().can_arm);
     }
 
     #[test]

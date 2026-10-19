@@ -583,6 +583,17 @@ truncation stay separate from source health, optional trace, required audit and
 permission. It adds no reader, protocol retry, deadline change or root-cause
 claim; a new diagnostic physical attempt is separately authorized.
 
+A manual [local support export](../plans/local-support-report.md) now copies
+an allowlisted status projection from one owned closed native attempt, including
+setup failure. Metadata is copied under the native lock, then bounded file I/O
+runs outside it on a blocking task. Defaults omit endpoint/paths/raw bytes and
+free-form errors; separate explicit choices add bounded unredacted serial text
+and error details. Typed connection lifecycle metadata is reused in memory,
+not imported from arbitrary JSON. Export neither opens/closes a transport,
+finalizes recording/audit, changes authority nor uploads content. Create-new
+private JSON and independent export errors do not make this a persisted attempt
+catalog, generic crash collector, canonical trace or root-cause fix.
+
 The implemented CLI and desktop probe follow the intended direction:
 
 ```text

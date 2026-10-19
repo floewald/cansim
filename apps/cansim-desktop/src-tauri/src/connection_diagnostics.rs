@@ -44,6 +44,22 @@ pub(crate) struct BuildIdentity {
     source_revision: &'static str,
     source_status_at_build_script: &'static str,
 }
+#[derive(Serialize)]
+pub(crate) struct AppIdentity {
+    process: ProcessIdentity,
+    build: BuildIdentity,
+}
+pub(crate) fn app_identity() -> AppIdentity {
+    AppIdentity {
+        process: process_identity().clone(),
+        build: BuildIdentity {
+            package_version: env!("CARGO_PKG_VERSION"),
+            profile: option_env!("CANSIM_BUILD_PROFILE").unwrap_or("unknown"),
+            source_revision: option_env!("CANSIM_SOURCE_REVISION").unwrap_or("unknown"),
+            source_status_at_build_script: option_env!("CANSIM_SOURCE_STATUS").unwrap_or("unknown"),
+        },
+    }
+}
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ConnectionSnapshot {
@@ -139,6 +155,7 @@ impl ConnectionLifecycle {
         })
     }
     pub(crate) fn snapshot(&self) -> ConnectionSnapshot {
+        let identity = app_identity();
         let (s, poisoned) = match self.0.events.lock() {
             Ok(s) => (s, false),
             Err(e) => (e.into_inner(), true),
@@ -154,14 +171,8 @@ impl ConnectionLifecycle {
             incomplete: s.incomplete || poisoned,
             opener_return_observed: s.events.iter().any(|e| e.kind == "openerReturned"),
             port_drop_return_observed: s.events.iter().any(|e| e.kind == "portDropReturned"),
-            process: process_identity().clone(),
-            build: BuildIdentity {
-                package_version: env!("CARGO_PKG_VERSION"),
-                profile: option_env!("CANSIM_BUILD_PROFILE").unwrap_or("unknown"),
-                source_revision: option_env!("CANSIM_SOURCE_REVISION").unwrap_or("unknown"),
-                source_status_at_build_script: option_env!("CANSIM_SOURCE_STATUS")
-                    .unwrap_or("unknown"),
-            },
+            process: identity.process,
+            build: identity.build,
         }
     }
     #[cfg(test)]

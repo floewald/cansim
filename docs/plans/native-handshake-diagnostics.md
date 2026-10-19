@@ -329,13 +329,15 @@ The [same receipt](../../hil/fixtures/native-handshake-paired-2026-10-18.md#sepa
 retains original hashes, bootstrap framing warning and startup byte discrepancy.
 Next analyze watchdog/blocked gateway execution offline, before more hardware.
 
-There is no general Cansim crash/support-report exporter in the inspected
-native/frontend code. Existing bounded serial diagnostics, closed receipts,
-trace files and audit are distinct evidence, not a crash-report system.
-Preserve the running app unchanged during the immediate measurement; implement
-the reporter as the next bounded software slice after its evidence is saved.
+The [local support-report slice](local-support-report.md) now implements
+manual closed-attempt export with sanitized defaults and explicit sensitive
+choices. Existing bounded serial diagnostics, closed receipts, trace files
+and audit remain distinct evidence. There is still no general crash collector,
+persisted attempt import, panic hook, OS dump integration or automatic upload.
+The operator is away; software work opens no serial/analyser and does not
+change firmware, wiring, watchdog/reset policy or the unresolved fault.
 
-First target is a local, explicitly requested support report, not telemetry:
+Accepted local-report scope, not telemetry:
 
 - Identify schema, app build/dirty provenance, process instance, platform and
   selected attempt. Missing build/firmware identity stays explicitly unknown.
@@ -352,8 +354,9 @@ First target is a local, explicitly requested support report, not telemetry:
 - Export must not open/probe serial, issue protocol writes, clear faults,
   change authority, stop capture, or block its intake on disk work.
 
-Before implementation, name producer/consumer boundaries and add deterministic
-tests for valid export, size limits, missing artifacts, path/privacy handling,
-storage failure and no hardware side effects. Use the existing diagnostics
-receipts rather than introducing a second serial logger. Reporter acceptance
-does not fix this incident. Root cause and native receive acceptance stay open.
+Producer/consumer boundaries and deterministic privacy/bounds/storage/lifecycle
+evidence are recorded in the selected plan. The real native receipt/JSON/React
+composition reuses existing diagnostics rather than a second serial logger.
+Reporter acceptance does not fix this incident. Root cause remains open;
+successful native receive evidence is recorded separately, not inferred from
+this software-only export feature.

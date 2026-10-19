@@ -5,6 +5,18 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Local support report implemented — software verification PASS:** operator is
+away from HIL and authorized [local export](local-support-report.md), no hardware.
+Closed owned-attempt JSON, allowlisted metadata, separately opted-in bounded
+serial text/error details, private create-new output and no automatic upload.
+Seven focused tests, full native78/78, strict Clippy, reference Node/npm clean
+install/build/frontend aggregate, one targeted review and workspace gate
+(630 Rust tests/239 Markdown files) PASS. [Usage](../user-guide/local-support-report.md).
+Export does not close/finalize or change source/control state. Current-process
+closed attempts only; old folders are not imported and crashes are not collected.
+Keep investigation branch unmerged. GPIO0/BOOT observation remains deferred
+until operator returns; no open/reset/flash/retry or fault-repair claim.
+
 **Offline opening/reset-control analysis complete:** native and CLI share the
 same unchanged adapter opener and pinned serialport4.10.1. Default DTR=None
 means no explicit library DTR write, not electrically guaranteed inactivity;

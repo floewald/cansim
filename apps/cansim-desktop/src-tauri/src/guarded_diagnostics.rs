@@ -32,6 +32,36 @@ struct ConnectionReport {
     status: &'static str,
     error: Option<String>,
 }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiagnosticSummary {
+    status: &'static str,
+    max_events: usize,
+    max_bytes: usize,
+    max_us: u64,
+    retained_events: Option<usize>,
+    retained_bytes: Option<usize>,
+    truncated: bool,
+    error_present: bool,
+    connection_status: &'static str,
+    connection_error_present: bool,
+}
+impl DiagnosticReport {
+    pub(crate) fn support_summary(&self) -> DiagnosticSummary {
+        DiagnosticSummary {
+            status: self.status,
+            max_events: self.max_events,
+            max_bytes: self.max_bytes,
+            max_us: self.max_us,
+            retained_events: self.retained_events,
+            retained_bytes: self.retained_bytes,
+            truncated: self.truncation.is_some(),
+            error_present: self.error.is_some(),
+            connection_status: self.connection.status,
+            connection_error_present: self.connection.error.is_some(),
+        }
+    }
+}
 pub(crate) struct NativeDiagnostics {
     capture: DiagnosticCapture,
     file: Mutex<Option<File>>,
@@ -94,6 +124,9 @@ impl NativeDiagnostics {
     }
     pub(crate) fn capture(&self) -> DiagnosticCapture {
         self.capture.clone()
+    }
+    pub(crate) fn connection_snapshot(&self) -> crate::connection_diagnostics::ConnectionSnapshot {
+        self.lifecycle.snapshot()
     }
     pub(crate) fn observe_open<P>(
         &self,

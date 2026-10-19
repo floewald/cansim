@@ -1,13 +1,21 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-18
+## Current ordering — 2026-10-19
+
+Latest: native same-boot receive/Stop and finalized296-frame recording pass;
+intermittent cause remains open. Operator is away from HIL; GPIO0/BOOT probe
+verification waits for their return, with no automatic hardware retry. A
+[local support-report slice](plans/local-support-report.md) now implements
+closed-attempt sanitized export and explicitly opted-in bounded diagnostics.
+It is not persistent crash collection, automatic upload or a fault repair.
+Keep related work on the unmerged investigation branch.
 
 The subsequent native Connect reproduced handshake silence. The
 [reopened investigation](plans/native-handshake-diagnostics.md) supersedes the
 operational closure below: one coordinated analyser/native measurement captured
 all48 request bytes at RX0, no observable TX0 reply; offline gateway analysis
-next, without speculative repair. A local support-report exporter is requested as a
-follow-up; current serial diagnostics are not a general crash reporter.
+next, without speculative repair. That requested local report now has the
+bounded implementation above; serial diagnostics are not a general crash reporter.
 One subsequently authorized CLI comparison received62 frames after an observed
 ROM `TG0WDT_SYS_RESET`; preserve the [reset evidence](../hil/fixtures/native-handshake-paired-2026-10-18.md#separately-authorized-cli-comparison).
 Do not call it a UI-only defect or same-state recovery; watchdog analysis next.

@@ -56,8 +56,10 @@ before it can produce this companion.
 
 ## Limits and software verification
 
-No incremental disk journal, panic hook, OS crash dump, hard-kill durability,
-automatic upload or general support-report bundle is provided. Native-window
+No incremental disk journal, panic hook, OS crash dump, hard-kill durability or
+automatic upload is provided. A separate [local support report](../user-guide/local-support-report.md)
+can export sanitized closed-attempt status and explicitly selected serial text;
+it is not a general crash reporter. Native-window
 behavior, Windows/Linux runtime, sustained load, physical EN behavior and
 the intermittent gateway cause remain unproved.
 

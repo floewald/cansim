@@ -35,6 +35,7 @@ protocol semantics or authority do.
 | Start a branch, finish a slice or merge it | [Git workflow](engineering/git-workflow.md): scope, evidence, merge approval, GitHub integration and local sync. Product versioning remains deferred. |
 | Investigate a failure without guessing its cause | [Diagnostic analysis workflow](engineering/diagnostic-analysis.md), with the [gateway startup example](plans/gateway-startup-diagnostics.md). |
 | Read native connection timing and app identity | [Native connection diagnostics](development/native-connection-diagnostics.md): optional companion, separate clocks and explicit limits; inspection opens no hardware. |
+| Export a private diagnostic bundle | [Local support report](user-guide/local-support-report.md): closed native attempt, sanitized defaults and explicit sensitive attachments; no upload or hardware action. |
 | Understand an accepted architectural boundary | [Architecture overview](architecture/overview.md), [simulation contract](architecture/simulation-contract.md), and the [ADR index](adr/README.md). |
 | Understand the first end-to-end slice | [Contract stack and tracer bullets](plans/contract-stack-and-tracer-bullets.md), then the [motor fixture](fixtures/motor-v1.md). |
 | Learn how bits, payloads, ESP code and architecture fit together | [From bits to Cansim](learning/from-bits-to-cansim.md): UART/CAN timing, pins, one motor payload, code-reading exercises and concrete replacement boundaries. |
