@@ -1,0 +1,151 @@
+# L1a — disk-backed recording growth tracer
+
+Status: user authorized proceeding toward long-running recording on2026-10-19,
+explicitly requiring a recording-size option. No runtime change, new file schema,
+hardware run or long-duration acceptance is implemented by this plan.
+This advances [R2L](mvp-milestone-roadmap.md#long-running-recording-milestone-r2l),
+not panel authoring, generic transmission or the unresolved gateway incident.
+
+## Starting point and delivery boundary
+
+Current finite RX-v2 storage has8192-record/4MiB bounds; its owner also retains
+the complete bounded history and finish requires that whole receipt. Rotating
+files or increasing a timeout alone cannot make this path long-running.
+See the [finite stream](session-v2-incremental-recording.md),
+[worker](session-v2-recorder-worker.md) and
+[owner attachment](session-v2-recorded-owner.md).
+
+The current investigation branch keeps its original evidence and unresolved
+cause. Do not append recording implementation to it or stack a dependent
+feature branch. First resolve its documentation/integration disposition under
+the [Git workflow](../engineering/git-workflow.md); then start the bounded L1a
+outcome from synchronized main and record its exact base. Planning is not
+permission to merge an unresolved investigation.
+
+## One outcome
+
+A software-only recording adapter accepts an incrementally supplied sequence
+of existing typed RX-v2 records, grows across size-bounded disk segments, and
+reopens a bounded historical page without retaining the whole run in memory.
+No fixed short run-duration or record-count limit is substituted for growth;
+configured total disk budget and checked counter exhaustion remain explicit.
+
+This is a storage tracer, **not yet a long-running live capture**. The finite
+owner, native path and required command audit remain unchanged until follow-ups.
+Use small segment thresholds in tests; select production defaults and Settings
+integration separately instead of inventing them during this tracer.
+
+## Recording-size option — required product behavior
+
+The user explicitly requires a configurable size limit. The storage tracer must
+consume a validated byte policy from its caller, not bake a production size into
+the file writer. The intended Settings controls are:
+
+- **Maximum trace size:** a byte limit for one user-visible trace segment,
+  including its headers, indexes/link metadata and reserved closure overhead.
+- **At the limit:** explicitly stop recording, or continue into the next linked
+  trace under the same run. Neither action restarts the connection, changes
+  authority or silently deletes earlier traces.
+- **Total recording budget:** a separate bound across the run's trace segments;
+  rotation must not reset it. Disk-full and budget exhaustion stop the optional
+  recording with a visible reason/prefix, not an endless next-file loop or an
+  invented source Stop. Required command audit retains its independent policy.
+
+Validate and snapshot the selected policy before recording admission. Settings
+edits affect future recordings only. Distinguish internal storage chunk rollover
+from user-visible trace rotation: internal chunks do not each get a fresh trace
+or run budget. Do not expose a working-looking UI control until the selected
+live recorder actually consumes this policy. UI persistence and production
+defaults remain a follow-up boundary, not a reason to hardcode the tracer.
+
+First implementation checkpoint: validated size/limit-action policy and exact
+byte-reservation tests. Then connect that same policy to segmented writer/reader
+tests within the L1a outcome; merely adding unused Settings is not completion.
+
+## Proposed contract to review before coding
+
+- Use an explicitly versioned private run container, never reinterpret existing
+  finite archives/streams. Reuse typed entry codecs and their provenance,
+  clock, raw-byte and failure distinctions. A run ID is not a device boot ID.
+- Keep source/session boundaries intact across segments. Bind segment order,
+  predecessor identity/integrity and global record offsets; reject gaps,
+  duplicates, swaps and foreign segments without stitching a later healthy tail.
+- Retain only a bounded entry buffer/current segment state and requested page.
+  Segment/catalog metadata lives on disk, not an ever-growing in-memory list.
+  Sequential verified scans are acceptable initially; fast time-range indexing
+  is a separate checkpoint and must not be claimed by bounded page memory.
+- Account for header, entry, linking and finalization bytes before admission.
+  Reserve closure overhead. Refuse an undersized policy/oversized entry rather
+  than rotate empty segments forever. Segment rotation does not reset total
+  disk accounting or delete old history.
+- Segment closure is structural, not a source Stop. Final run closure needs a
+  producer-bound terminal summary/count/integrity commitment, not a full
+  in-memory `RxSessionV2Receipt.records` clone or a caller-invented clean Stop.
+  Finalization cannot turn Failed/uncertain source history into clean capture.
+- Preserve acknowledged versus submitted/uncertain progress. The first storage
+  error latches; no write retry, silent deletion or automatic source Stop.
+  Optional trace failure remains separate from source health and mandatory
+  command audit under the [measurement policy](../architecture/measurement-run-policy.md).
+- Interrupted publication or partial next-segment creation exposes only the
+  verified contiguous prefix, with incomplete/damaged status. Sync/read-back
+  tests do not establish universal power-loss durability.
+
+Review the exact container/terminal commitment before implementation; this plan
+does not settle its byte layout or relax finite-format compatibility rules.
+
+## Acceptance / evidence matrix
+
+| Claim | Focused test and closest invalid case | Still unproven |
+| --- | --- | --- |
+| Growth is disk-backed, not a larger finite Vec | Generate more than8192 records incrementally across multiple small segments; assert explicit retained-buffer/page bounds and exact ordered reopen | Allocator/RSS and representative-load performance |
+| Real producer and reader agree | Roundtrip actual C-produced session evidence through existing admission/typed records, new writer and real reader; preserve raw bytes, clocks, scope and failed terminal state | New firmware or physical timing |
+| Boundaries and byte budgets are truthful | Exact-fit, one-byte-over, insufficient closure reserve, oversized entry and total-budget exhaustion; no empty-segment loop or overwrite | Production default sizes and UI controls |
+| Recovery cannot fabricate continuity | Inject segment gaps/swaps, foreign identity, corruption and interruption between segment closure/publication; recover verified prefix only | OS/filesystem-wide crash guarantees |
+| Finish does not require whole-history memory | Stream summary/commitment validation; mismatched count/digest/source state refuses finalization, and a finalized Failed run remains Failed | Live-owner migration and guarded-audit scaling |
+
+TDD with reusable generator/file fault seams, not a new test framework. One
+targeted review owns continuity, bounded memory and terminal-truth risks before
+the completed feature gate. Focused tests at checkpoints; one final
+`cargo xtask check` at the feature boundary. Today: plan/link checks only.
+
+Plan review2026-10-19: one independent read-only review PASS for chunk/trace/run
+accounting, bounded retention, optional-trace versus audit policy and terminal/
+recovery truth. No implementation or test PASS is implied. First red test:
+pure byte reservation before file creation (exact fit, one byte over and an
+undersized policy). Format implementation will still need its final diff review.
+
+## Following slices — do not fold into L1a
+
+1. **L1b live intake:** remove whole-history retention as a capture stop condition
+   through bounded incremental handoff and source summaries; compose actual
+   provider → owner → worker → disk. Keep display eviction and diagnostic-prefix
+   exhaustion separate from canonical evidence and source failure. RX first;
+   guarded control/audit needs its own acceptance, not an implicit migration.
+2. **L1c range access/settings:** persisted range index, max segment size,
+   stop-versus-linked-next policy and total disk budget; no full-history UI load.
+3. **Acceptance:** sustained/burst/slow-writer/fault tests, then separately agreed
+   real elapsed-time HIL soak at a named rate/storage budget. Simulating48hours
+   of timestamps is not a48-hour hardware or performance test.
+
+First-fault gateway diagnostics remains a useful separate follow-up; an offline
+storage tracer does not depend on reproducing that incident. A CAN-only demo
+can show ECU → bus/analyser → Cansim → saved/reopened trace. A servo demo adds
+separate supply/wiring/actuator acceptance and is not a storage prerequisite.
+
+## Later panel/rest-bus discussion
+
+Proposed direction, not a selected editor implementation: predefined controls
+bound to a validated declarative panel description, edited visually or as text.
+Buttons invoke named application actions; panels do not own bus timing or raw
+transport. Rust-owned deterministic periodic/receive-triggered behavior can
+serve both virtual tests and future rest-bus runs through explicit policies.
+Custom code is an optional later extension, not required to build a basic panel.
+Decide schema/actions, runtime timing, extension isolation and physical authority
+before choosing an editor or scripting language. CAPL source compatibility is
+not implied. Panel authoring does not block long-running monitor/recording work.
+
+## Resume
+
+Confirm the user-selected L1a boundary and current Git/integration state. Review
+the proposed storage contract, then write the first failing multi-segment test.
+Do not change finite caps, gateway firmware, UI or hardware as a shortcut.

@@ -13,10 +13,41 @@ Gateway again reports Failed on Discover; no Start,frames0, Stop unconfirmed.
 Independent finalized recording reopen preserves that Failed summary. New boot
 means this is not a controlled same-boot/ground-only comparison. No agent
 reset/flash/Arm/motor command or further retry; ports released. Cause unproved,
-not the old silence signature. Next: offline gateway Failed-entry analysis;
-do not reconnect unchanged or close incident #86. Original captures stay local.
+not the old silence signature. Offline GPIO25 decoding now shows fault-return22
+at1.614ms, before observed EN activity/host request. Current firmware latches
+Source on a single unsafe CAN alert and keeps diagnostic UART alive while CAN
+drain stops; later ACKs do not clear it. First triggering alert was not retained
+and is outside this capture. Rewiring/startup transient is the leading hypothesis,
+not proven; marker timing/queue loss and image identity remain alternatives.
+Operator subsequently reset the boards and explicitly requested one repeat:
+`post-reset-breadboard-E87lbs` passes Idle→Ready→61 frames→clean Stopped,
+524/524 finalized/reopened records. Paired15s waveform has exact UART-byte
+matches in both directions and180 decoded CAN frames; runtime markers now show
+CAN processing, no accepted fault-return22. An initial stale analyser USB-address
+launch acquired nothing/opened no host; corrected discovery selected1.4.
+No agent reset/flash/control. Reset boundary/cause was not captured; neither
+wiring nor ESD is proven. Ports released; no further retry. Next proposed slice:
+first-fault reason/alert/SDK-result retention with tests, then a separately
+agreed cause-resolving measurement. No firmware repair authorized by this
+run; do not close #86. Original captures stay local.
 
 ## Active batch
+
+**Latest requested direction — implementation authorized, integration gate
+pending:** move toward long-running recording with
+[L1a disk-backed growth](long-running-recording-foundation.md), including a
+configurable maximum trace size, stop/linked-next behavior and separate total
+run budget. First checkpoint is the validated byte policy and red-first boundary
+tests; Settings must not imply the old finite recorder already consumes it.
+First a segmented storage/reader tracer; then bounded live-owner migration,
+range/index/settings and measured load/soak acceptance. Existing finite source
+retention is a separate blocker; file rotation alone is insufficient. No new
+hardware operation or firmware work is included. Current evidence/docs branch
+has three local commits plus pending documentation; no PR yet. Asked operator
+to approve documentation-only integration while keeping incident#86 open,
+before unrelated recording implementation from synchronized main. Do not infer
+that a successful reset proved the old fault's cause. First-fault diagnostics stays
+a separate open follow-up; panels/rest-bus and servo do not block offline L1a.
 
 User approved: compact handoff/validation receipts, then a separate explicit
 save/load CAN-bindings slice. Native UI acceptance follows operator feedback.
