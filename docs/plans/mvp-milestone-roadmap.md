@@ -202,6 +202,11 @@ disk space or a losslessness promise. It is separate from chart follow controls
 and from R2's first bounded start/stop workflow. Current physical-stream-v1 is
 still capped at 4096 facts and is not this implementation.
 
+The [2026-10-19 L1a plan](long-running-recording-foundation.md) now proposes the
+next storage-growth tracer and separates it from finite live-owner migration,
+indexed range access/settings and measured long-run acceptance. It is planning,
+not a delivered segmented format or an increased finite cap.
+
 Before implementation, select chunk/index growth, queue/memory bounds, disk
 budget/full policy, slow-writer/backpressure behavior, explicit stop/drain and
 recovery semantics. No silent rolling deletion by default. Prove range queries
