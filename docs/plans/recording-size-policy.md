@@ -42,3 +42,7 @@ Before/after HEAD and clean Git samples match. Local receipt/logs:
 No native/frontend gate was selected because those surfaces are unchanged.
 No long-running, Settings-runtime, firmware/HIL or measured-load claim. The
 physical incident remains open and separate.
+
+Delivery: [PR#96](https://github.com/floewald/cansim/pull/96). Integrate the
+verified head and synchronize main before the separate segmented-writer slice.
+Receipt/link-only commits do not change tested runtime.
