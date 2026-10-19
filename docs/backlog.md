@@ -2,6 +2,19 @@
 
 ## Current ordering — 2026-10-19
 
+Current user decision: merge verified diagnostic tooling and synthetic fault
+coverage as a software-only outcome; keep [physical incident #86 OPEN](https://github.com/floewald/cansim/issues/86).
+Latest EN-only native run saved166frames/clean Stop/finalized1325records, but
+did not reproduce or fix the intermittent silence. GPIO0 cannot be securely
+gripped; further physical root-cause work waits for a new discriminator or
+natural recurrence. The [fresh FTA and signature composition](plans/native-handshake-diagnostics.md#fresh-context-fault-tree-review--2026-10-19)
+separate observer-only failure, pre-request interruption and explicit Failed.
+No speculative reset/watchdog/timeout repair. Integration gates/PR completion
+precede a new bounded UI slice. User-reported BME280 module is deferred; no
+sensor firmware, wiring or I2C/SPI feature is added now.
+
+### Earlier investigation checkpoints (historical ordering)
+
 Latest: native same-boot receive/Stop and finalized296-frame recording pass;
 intermittent cause remains open. Operator is away from HIL; GPIO0/BOOT probe
 verification waits for their return, with no automatic hardware retry. A

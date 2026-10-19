@@ -171,6 +171,22 @@ target_include_directories(h1_gpio25_progress_tests PRIVATE tests/uart-fakes tes
 target_compile_definitions(h1_gpio25_progress_tests PRIVATE H1_EXPECT_SESSION_V2_RUNTIME_MARKER=1)
 target_compile_options(h1_gpio25_progress_tests PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME h1_gpio25_progress_tests COMMAND h1_gpio25_progress_tests)
+add_executable(h1_fault_signature_tests tests/gateway_fault_signature_tests.c
+    ../h1-gateway/main/h1_gateway_guarded_v2_espidf.c
+    ../h1-gateway/main/h1_gateway_uart_espidf.c
+    ../h1-gateway/main/h1_gateway_twai_h2_espidf.c
+    ../h1-gateway/main/h1_gateway_progress_espidf.c)
+target_include_directories(h1_fault_signature_tests PRIVATE tests/uart-fakes tests/fakes ../h1-gateway/main)
+target_link_libraries(h1_fault_signature_tests PRIVATE h1_gateway_v2_guarded_runtime h1_fault_bench_policy)
+target_compile_definitions(h1_fault_signature_tests PRIVATE H1_EXPECT_SESSION_V2_RUNTIME_MARKER=1)
+target_compile_options(h1_fault_signature_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_fault_signature_tests COMMAND h1_fault_signature_tests)
+add_test(NAME h1_fault_signature_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_fault_signature_tests>
+        -DPRODUCER_ARG=--vectors
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-fault-signatures-v2.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake)
 add_executable(h1_marker_startup_diagnostics_tests
     tests/gateway_startup_diagnostics_tests.c
     ../h1-gateway/main/h1_gateway_guarded_v2_espidf.c

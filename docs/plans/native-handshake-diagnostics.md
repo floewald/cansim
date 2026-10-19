@@ -3,6 +3,12 @@
 Base: synchronized main `886deb672b6c32d576a5a03b381308e18a0daa4c`
 (PR #85). Branch: `codex/native-handshake-diagnostics`.
 
+**Current acceptance scope (2026-10-19):** user explicitly changed the outcome:
+integrate verified, generally useful diagnostic tools and synthetic coverage;
+retain the physical incident separately as [OPEN issue #86](https://github.com/floewald/cansim/issues/86).
+Earlier keep-unmerged instructions below are historical, not the current merge
+gate. No speculative fault fix is included and no cause/HIL repair is claimed.
+
 ## Current incident — 2026-10-18
 
 The operator's next native Connect failed before Ready. Original evidence is
@@ -360,3 +366,123 @@ composition reuses existing diagnostics rather than a second serial logger.
 Reporter acceptance does not fix this incident. Root cause remains open;
 successful native receive evidence is recorded separately, not inferred from
 this software-only export feature.
+
+## Fresh-context fault-tree review — 2026-10-19
+
+User requested an independent subagent FTA, then asked whether assumed faults
+could be simulated. One fresh-context read-only review independently inspected
+the failed raw waveform, actual firmware call order and the latest EN-only run.
+No hardware or source mutation was performed by that review. Latest observation
+is recorded in the [EN-only receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#operator-return--en-only-observation--2026-10-19).
+
+Top event: no valid Discover reply reaches the native owner by its deadline.
+
+| Branch | Evidence and uncertainty | Discriminator |
+| --- | --- | --- |
+| Opening/closing disturbs reset, boot control, power or reference | Failed progress interruption precedes the first request by~82ms. Successful opens have EN disturbances~79..82ms before request. Failure lacks EN/GPIO0/supply measurements. Association, not proof of a reset mechanism. | A separately scoped open-only intervention could remove request bytes as a variable; secure GPIO0 and analogue EN/3V3 are needed for finer electrical claims. |
+| Gateway execution, interrupt or peripheral stall, possibly observer interaction | Progress stops mid-marker; CAN behavior later changes; another run has a watchdog reset. That watchdog is not a reset receipt for this failure. Observer changes timing. | Preserve actual return/marker ordering; no invented blocked-call identification. A PC/crash receipt or electrical discriminator is still missing. |
+| Reply/measurement path fault | Fragile probes/reference remain plausible. A single lost TX clip cannot alone explain changed progress and CAN lanes; shared-reference or multiple faults remain possible. | Distinguish missing marker observation from stopped firmware using independent reply/CAN behavior, not a marker alone. |
+
+Important narrowing: last complete failed-run marker is step-entry4. Next
+normal marker is alert-entry5, emitted before the alert SDK call. The partial
+frame beginning6.910443875s has incomplete/complement-less bits; it cannot
+establish that the alert SDK call, much less a UART read, was entered. Observer
+failure itself deliberately disables further markers. An ordinary recognized
+Source fault alone is also inadequate: its read-only Failed/Discover lane and
+outer step/delay markers remain available.
+
+UI-only reply loss, request payload initiating this pre-request interruption,
+deterministic post-Stop failure and a host deadline alone are inadequate sole
+explanations. Native versus CLI remains confounded by an intervening reset.
+Generated diagnostic configuration confirms1000Hz ticks (1ms is not zero ticks),
+5s task watchdog,300ms interrupt watchdog and no persisted core dump. Firmware
+source is unchanged since deployed9a02947. These checks are not a hardware fix.
+
+### Hypothesis-test proposal (subsequently implemented as software coverage)
+
+Simulation is useful for distinguishing failure signatures and verifying safe
+handling. Deliberately suppressing replies reproduces a timeout by construction;
+that does not demonstrate what stopped the physical gateway.
+
+Existing tests already cover a native silent peer, exact bounded retries,
+uncertain/partial serial writes, actual-C Source-fault reporting, interrupted
+SDK-read prefixes and GPIO observer failure in isolation. Do not duplicate those
+tests or label them historical root-cause reproduction.
+
+Selected composition, implemented in the software checkpoint below, with a
+healthy near miss (not a historical hardware reproducer):
+
+- Observer-only failure: actual marker producer stops, but gateway reply and
+  capture policy continue. Missing pulses must not be classified as a CPU stall.
+- Pre-request execution interruption: no fabricated successful return/parse/write
+  receipt; host handling stays bounded and acquires no authority. Label the
+  interruption synthetic; it is not real ESP scheduler or watchdog emulation.
+- Recognized Source failure: actual firmware returns explicit Failed discovery,
+  unlike a fully silent peer. Keep original failure and refusal of control.
+
+Compare host bytes, completed/partial marker signature, scope/boot identity and
+authority rather than the error string alone. CAN ACK/reset/supply behavior
+cannot be honestly inferred from a portable fake. If several injected mechanisms
+remain indistinguishable, document the missing observable instead of selecting
+one cause. The subsequent user approval authorizes the software tests below,
+not a production repair, open-only HIL run, control-line change or flash.
+
+### Authorized software signature composition — 2026-10-19
+
+User accepted continuing the proposed software work while deferring further
+physical reproduction and BME280 integration. Implement test-only composition
+of actual guarded ESP step, UART adapter, GPIO progress producer and portable
+runtime. Fake external GPIO/UART/TWAI/time seams only. Cross the C-to-Rust
+boundary with checked producer-generated bytes consumed by the real RX owner.
+No production behavior, firmware profile, deadline, watchdog or UI change.
+
+Acceptance: healthy near miss and GPIO-only error produce identical Idle
+reports despite different marker signatures; interrupted pre-request marker
+has no fictitious return/SDK admission/reply; Source fault produces Failed
+without recovery or authority. Real host consumer distinguishes AwaitingReady,
+explicit Failed and bounded silence, including fragmented reads. Existing
+silent-peer/isolated observer tests remain; do not count this as HIL reproduction.
+
+Evidence matrix: actual composed C producer verifies marker/output/state
+invariants; fixture consistency prevents drift; real Rust RX owner asserts
+observable state, original retained packets, bounded writes and closure. A
+targeted review checks that fake seams do not replace the asserted interaction
+and no synthetic scenario is presented as the electrical root cause. Run
+focused C/Rust checks first, then full firmware host and workspace gates once.
+The initially missing producer fixture should fail the consumer compilation;
+that is missing coverage, not a newly discovered production defect.
+
+User subsequently approved splitting the verified software outcome from the
+unresolved incident. Integrate this tested tooling under normal gates while
+issue #86 stays open; no unresolved mechanism is presented as a fix. UI starts
+only after integration/main sync, not on a silently dependent branch. BME280
+hardware is user-reported available for a later sensor demo, not connected or
+integrated by this slice. Inventory and UI changes belong to the next clean track.
+
+### Software composition checkpoint
+
+Actual guarded step, UART adapter and GPIO producer now compose with the real
+portable runtime in `h1_fault_signature_tests`; only external SDK/TWAI/time
+seams are scripted. GPIO-return-error and synthetic execution interruption
+share the partial alert-entry marker position, but only the latter stops UART
+admission. A valid Source fault returns Failed without recovery/permission.
+Checked actual-C bytes in `gateway-fault-signatures-v2.hex` are consumed by the
+real Rust RX owner: Idle progresses to AwaitingReady, explicit Failed stops
+before Start, silence has exactly bounded Discover retries/deadline. Three
+fragment widths retain that distinction; closure is explicit, no Arm API used.
+
+Missing-fixture compilation red (`/tmp/cansim-fault-signatures-red.log`) precedes
+the producer/fixture addition; this proves absent coverage, not a production
+bug. Focused C/fixture checks and Rust12scenario combinations PASS, firmware
+host31/31 PASS (`/tmp/cansim-fault-signatures-host-full.log`). One targeted
+completed-diff review PASS for real-producer/consumer composition, observer
+noninterference, authority and honest synthetic scope. No P1/P2 findings.
+Final integration gates PASS: workspace631Rusttests/240Markdownfiles
+(`/tmp/cansim-diagnostics-integration-core.log`), native78tests and all-target
+strictClippy (`/tmp/cansim-diagnostics-integration-native.log`,
+`/tmp/cansim-diagnostics-integration-clippy.log`), referenceNode24.21.0/npm11.19.0
+clean install/build/frontend aggregate (`/tmp/cansim-diagnostics-integration-*.log`).
+Documentation receipts after those checks need only Markdown/diff validation;
+code and integration base886deb6 are unchanged. No fresh native visual,
+Windows/Linux runtime, representative load or hardware repair proof follows.
+No further physical action, production behavior change or root-cause closure.

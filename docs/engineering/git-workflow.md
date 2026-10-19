@@ -112,6 +112,16 @@ explicitly changes that outcome. Already merged PRs are
 not reverted or rewritten by this policy change. A software build or a budget
 stop is not a reason to merge an unfinished investigation.
 
+**Scoped outcome change (2026-10-19):** the user explicitly permits separating
+verified, generally useful diagnostics and synthetic fault-handling coverage
+from the unresolved native-handshake incident. That software-only outcome may
+integrate once its normal gates pass, while [issue #86](https://github.com/floewald/cansim/issues/86)
+retains the physical fault, hypotheses, evidence and HIL closure requirements.
+No speculative fault repair was found to require a separate code branch. Merge
+must not close the incident or imply root-cause, recovery or hardware acceptance.
+This is a scoped change to that investigation's outcome, not permission to
+merge unfinished repairs in general or perform another hardware experiment.
+
 ## 4. Merge on GitHub and synchronize locally
 
 Default: a GitHub PR **merge commit**, preserving reviewed checkpoint identities.

@@ -5,6 +5,41 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Current outcome split authorized — 2026-10-19:** integrate generally useful,
+verified diagnostics and synthetic signature tests separately from the physical
+fault. [Issue #86](https://github.com/floewald/cansim/issues/86) remains OPEN;
+no root cause or repair is claimed. This user decision supersedes historical
+"keep branch unmerged until fixed" notes below for this software-only outcome.
+Branch codex/native-handshake-diagnostics contains no speculative deadline,
+watchdog or reset-control fix. New actual C platform/UART/GPIO composition and
+producer-generated fixture/real Rust RX-owner test pass healthy, observer-error,
+pre-request interruption and explicit Source-fault cases (3 read widths).
+Firmware host31/31 and targeted completed-diff review PASS. Final workspace
+gate631tests/240Markdownfiles, native78tests/strictClippy and reference
+Node24.21.0/npm11.19.0 clean install/build/frontend aggregate PASS; PR pending.
+No new HIL attempt. After verified tooling integration and
+main sync, select a small UI slice; do not stack unrelated features here.
+User also reports a BME280 module available; sensor integration is deliberately
+deferred, with physical pinout/power/interface verification still pending.
+
+**Operator return, EN-only observation PASS; fault remains open:** GPIO0 pad
+identified by power-off continuity report but not safely grippable; operator
+chose existing EN/UART/CAN/GPIO25 probes, CH7 disconnected. Fresh0001gateway/
+6ECU unchanged isolated bench confirmation, one cued native Connect/Stop/Close.
+Full30s/8MHz waveform in hil/artifacts/native-en-return-96qgHb; EN12transitions
+over66.5us precede first request81.563ms, progress continues across disturbance.
+Host codecs decode166Evidence/clean matching Stop; waveform covers91Evidence
+and exact UART prefixes only, not later Stop. New boot8789880667483285742,
+Ready uptime~353s, so not same-boot comparison with the prior run. Finalized
+trace independently reopened1325records/166frames/faultNone/omissions0; audit
+final copy retained but not decoded. Ports/analyser released, diagnostic
+firmware unchanged; no flash/reset/Arm/target/retry, no root-cause repair or new
+software regression claim. [Receipt](../../hil/fixtures/runtime-progress-2026-10-18.md#operator-return--en-only-observation--2026-10-19).
+Stop unchanged retries; next discriminator/secure GPIO0 access needs agreement.
+Integration follows the current explicit outcome split above, not fault closure.
+
+## Earlier checkpoints (historical; current outcome split above takes precedence)
+
 **Local support report implemented — software verification PASS:** operator is
 away from HIL and authorized [local export](local-support-report.md), no hardware.
 Closed owned-attempt JSON, allowlisted metadata, separately opted-in bounded

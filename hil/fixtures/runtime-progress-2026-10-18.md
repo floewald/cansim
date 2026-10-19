@@ -453,3 +453,49 @@ is complete. Next verified GPIO0/BOOT observation needs its own bounded
 procedure; no unchanged retry or firmware restoration implied.
 Documentation validation:237 Markdown files and Git whitespace checks PASS;
 no source/firmware change or new software-test claim in this run receipt.
+
+## Operator return — EN-only observation — 2026-10-19
+
+Operator returned and identified the BOOT signal-side solder pad by continuity
+to known GND only while pressed, but could not securely attach a clip. Chose
+EN-only observation with existing UART/CAN/progress probes; CH7 stays disconnected.
+Fresh confirmation: gateway0001/ECU6, isolated500k bench unchanged, servo absent,
+ready at development window. Both endpoints unowned before/after, no analyser
+owner conflict. One30s/8MHz D0..D5 capture plus one cued native Connect, then
+operator-reported resources closed. No flash, manual reset, Arm, target, second
+Connect or firmware change. No claim of a same-boot/power-cycle-controlled trial;
+the exact preparation power-cycle history was not explicitly reported.
+
+Local originals/derived scripts/hashes and full procedure:
+`hil/artifacts/native-en-return-96qgHb/README.md`. Repository f902ec1 clean before
+run; actual exported development executable69f51aa modified, PID36305. Current
+HEAD is not executable/firmware attestation. Diagnostic runtime image remains.
+
+- Full240M samples/8MHz, exit0, no capture/device-loss warning observed.
+- Attempt4e1c628a: original1299events/14916bytes, truncationNone. Product codecs
+  decode112written/14804read bytes: Discover/Start/Stop, matching Report/Ready/
+  Stopped,166Evidence,no packet errors/trailing bytes. Ready epoch1,nextseq0,
+  deviceTime352756845us;Stopped nextseq166,dispositionNone. Boot8789880667483285742
+  differs from prior boot15650324234046650175; not a warm same-boot comparison.
+- Native opener138.199ms/destructor56.274ms, all4events retained. Separate host
+  clocks and callback scope remain explicit; no OS syscall/electrical causality.
+- Offline decoder **named** bindings D0/D1 give8141TXbytes/64RXbytes, exact
+  prefixes of host streams. First exploratory numeric bindings emitted
+  channel-not-found warnings and defaulted to one lane; those outputs discarded
+  from conclusions. Valid named decodes have no warnings. Source waveform unchanged.
+- First request22.397818750s/reply22.426995375s: waveform sees91Evidence only;
+  later Stop is host-only evidence, not complete paired UART equality.
+- EN12sampled transitions22.316189500..22.316256000s (66.5us), last transition
+  precedes request81.562750ms. Progress21then4 brackets EN and execution
+  continues;30770complete exploratory markers/264rejected-or-censored candidates.
+  No observed reboot at this digital disturbance. No analogue voltage/reset
+  threshold or GPIO0/download-mode conclusion follows.
+- Initial trace unfinalized1325-record prefix; after storage-only Finish request,
+  pending markers disappear and trace61914->61954bytes. Independent final
+  product-reader reopen PASS:Finalized1325records,166frames,Stopconfirmed,
+  faultNone,omitted0/0. Audit74->96bytes, retained but not independently decoded.
+
+Successful receipt/persistence is verified; the intermittent silence did not
+recur. No new software regression or repaired root cause claimed. Stop here,
+keep branch unmerged, and agree a genuinely new discriminator or secure GPIO0
+access before more physical attempts; do not repeat unchanged until failure/pass.
