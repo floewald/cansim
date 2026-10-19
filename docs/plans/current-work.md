@@ -10,14 +10,17 @@ verified diagnostics and synthetic signature tests separately from the physical
 fault. [Issue #86](https://github.com/floewald/cansim/issues/86) remains OPEN;
 no root cause or repair is claimed. This user decision supersedes historical
 "keep branch unmerged until fixed" notes below for this software-only outcome.
-Branch codex/native-handshake-diagnostics contains no speculative deadline,
+Reviewed branch codex/native-handshake-diagnostics contains no speculative deadline,
 watchdog or reset-control fix. New actual C platform/UART/GPIO composition and
 producer-generated fixture/real Rust RX-owner test pass healthy, observer-error,
 pre-request interruption and explicit Source-fault cases (3 read widths).
 Firmware host31/31 and targeted completed-diff review PASS. Final workspace
 gate631tests/240Markdownfiles, native78tests/strictClippy and reference
-Node24.21.0/npm11.19.0 clean install/build/frontend aggregate PASS; PR pending.
-No new HIL attempt. After verified tooling integration and
+Node24.21.0/npm11.19.0 clean install/build/frontend aggregate PASS. Tested code
+04974fc189cb70b76ae2f8f6e052641c5a1273e8 against base886deb6; delivery is
+[PR #87](https://github.com/floewald/cansim/pull/87). Inspect live Git/PR state:
+after its merge, sync main before selecting independent UI work. No new HIL
+attempt. After verified tooling integration and
 main sync, select a small UI slice; do not stack unrelated features here.
 User also reports a BME280 module available; sensor integration is deliberately
 deferred, with physical pinout/power/interface verification still pending.

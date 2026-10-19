@@ -8,6 +8,10 @@ integrate verified, generally useful diagnostic tools and synthetic coverage;
 retain the physical incident separately as [OPEN issue #86](https://github.com/floewald/cansim/issues/86).
 Earlier keep-unmerged instructions below are historical, not the current merge
 gate. No speculative fault fix is included and no cause/HIL repair is claimed.
+Software delivery: [PR #87](https://github.com/floewald/cansim/pull/87), tested
+code04974fc189cb70b76ae2f8f6e052641c5a1273e8 against base886deb6. Subsequent
+integration-receipt edits are documentation-only; verify live Git/PR state and
+synchronize main after merge before another outcome. Issue #86 must stay open.
 
 ## Current incident — 2026-10-18
 

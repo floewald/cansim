@@ -9,8 +9,9 @@ did not reproduce or fix the intermittent silence. GPIO0 cannot be securely
 gripped; further physical root-cause work waits for a new discriminator or
 natural recurrence. The [fresh FTA and signature composition](plans/native-handshake-diagnostics.md#fresh-context-fault-tree-review--2026-10-19)
 separate observer-only failure, pre-request interruption and explicit Failed.
-No speculative reset/watchdog/timeout repair. Integration gates/PR completion
-precede a new bounded UI slice. User-reported BME280 module is deferred; no
+No speculative reset/watchdog/timeout repair. Verified tooling is delivered via
+[PR #87](https://github.com/floewald/cansim/pull/87); merge/main sync precede a new
+bounded UI slice. User-reported BME280 module is deferred; no
 sensor firmware, wiring or I2C/SPI feature is added now.
 
 ### Earlier investigation checkpoints (historical ordering)
