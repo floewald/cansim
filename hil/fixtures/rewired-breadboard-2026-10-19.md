@@ -1,4 +1,4 @@
-# Breadboard rewiring — acquisition complete, analyser ground missing
+# Breadboard rewiring — qualified first capture and grounded repeat
 
 Date: 2026-10-19, Europe/Berlin. Host source HEAD
 `761778eb132194da1f3ba0b2df4aecd92353ae8e`. Documentation-only observation;
@@ -96,3 +96,53 @@ Next: attach analyser reference only while both ESPs/analyser are unpowered,
 then obtain current preflight before one newly agreed bounded measurement.
 Retain the explicit reply for offline source-failure analysis. Do not assume
 software or wiring root cause from this run alone.
+
+## Grounded repeat — 2026-10-19
+
+Operator requested one repeat, freshly named gateway0001/ECU6 and explicitly
+confirmed analyser GND attached to shared ground. Prior operator statement:
+servo never connected. Other isolated500k/probe assumptions were unchanged;
+termination/electrical ratings and power-off attachment order were not newly
+measured by the agent. Both serial ports were free before/after; no owner killed.
+
+One targeted analyser discovery again found `fx2lafw:conn=1.6`. Capture was
+extended to15s so the host run could fit fully after startup. Shell orchestration
+waited for first logic data (not a fixed model/tool delay), then launched exactly
+one five-second receive-only request using the unchanged binary/flags above.
+No reset/flash/Arm/motor command or subsequent retry. Analyser/host supervisors
+23s/18s did not fire; analyser exit0, host exit1.
+
+Local evidence: `hil/artifacts/grounded-breadboard-gs2YiJ/`.
+Waveform SHA-256: `fd207ad4e896acd8617f71ec1836fed8d03e444546ad34d450779f21134cd3fa`.
+Host diagnostic SHA-256: `6b548083f44fd93f2d28dcc3e1eec58ad71e23ce3aec48611a45dbb48aab0ab1`.
+Archive metadata:120000000 one-byte samples,8MHz,15.000s,29 chunks,D0..D5.
+
+| Signal | Transitions | Low samples |
+| --- | ---: | ---: |
+| D0 gateway TX0 | 214 | 22505 |
+| D1 gateway RX0 | 70 | 7854 |
+| D2 gateway CTX | 360 | 2880 |
+| D3 gateway CRX | 7872 | 210616 |
+| D4 gateway GPIO25 | 211416 | 107192954 |
+| D5 gateway EN | 18 | 614 |
+
+Explicit-name115200/8N1 offline decodes again give46 gateway/16 host UART bytes,
+each byte-exact against original host read/write bytes. CRX CAN500k decode gives
+150 standard0x101 plus30 standard0x102 frames,180 ACK/0 NACK and180 EOF fields,
+empty decoder stderr. The same CRC/error-frame decoder limitations above apply;
+EN transitions are not analogue reset proof and GPIO25 semantics remain undecoded.
+
+The well-formed matching DiscoveryReport again saysFailed, epoch0/configuration1,
+bitrate500000. New boot4130274257241644107 differs from the previous run's boot:
+this is not a same-boot ground-only comparison. Cause still unreported. Host
+records frames0 and unconfirmed Stop, no omissions; it sends Discover only,
+not Start/control. Storage acknowledged7/7 records and finalized; independent
+offline reopen preserves exactly that Failed summary, not successful capture.
+
+Conclusion: grounded analyser acquisition, exact UART comparison and CAN field
+decoding have useful evidence. The receive session still fails explicitly, so
+missing analyser ground is insufficient as the sole explanation. Do not infer
+that every electrical connection is certified or that firmware alone is at fault.
+Stop hardware attempts; next is offline analysis of the gateway's Failed-state
+entry conditions using preserved evidence. Neither a root cause nor incident #86
+closure is established. Original captures remain local, with no fixture promotion.

@@ -6,15 +6,15 @@ Updated: 2026-10-19. Inspect Git before acting. This is not hardware permission.
 
 Branch `codex/rewired-breadboard-observation`, base main`761778e` (PR #94 merged).
 [2026-10-19 breadboard check](../../hil/fixtures/rewired-breadboard-2026-10-19.md):
-one12s/8MHz acquisition completed, but operator then reported analyser GND missing.
-Withdraw wiring/signal acceptance; retain qualified UART matches and144 decoded
-CAN frames (decoder does not validate CRC). The gateway independently
-explicitly reports Failed, so the one receive-only host attempt stops before
-Start, frames0. Independent recording reopen preserves that Failed result.
-No reset/flash/Arm/motor command or retry; ports released. Cause unproved, not
-the old silence signature. Next: power-off analyser-GND attachment and fresh
-preflight before any agreed repeat; power cycling is a confounding change, not
-proof of cause. Original captures stay local; incident #86 remains open.
+first12s capture later qualified by missing analyser GND. One separately requested
+repeat with operator-confirmed GND captured15s/8MHz, both UART directions match
+host bytes exactly,180 CAN frames with ACK/EOF fields (CRC decoder is incomplete).
+Gateway again reports Failed on Discover; no Start,frames0, Stop unconfirmed.
+Independent finalized recording reopen preserves that Failed summary. New boot
+means this is not a controlled same-boot/ground-only comparison. No agent
+reset/flash/Arm/motor command or further retry; ports released. Cause unproved,
+not the old silence signature. Next: offline gateway Failed-entry analysis;
+do not reconnect unchanged or close incident #86. Original captures stay local.
 
 ## Active batch
 
