@@ -11,9 +11,11 @@ recordings; branch `codex/guarded-recording-inspector` starts from that base.
 [Acceptance/resume](guarded-recording-inspector.md). Include W3a backlog note
 for multi-selected/thicker signal curves only; do not implement or polish it.
 Fixed owned file, joined source/closed writer, bounded pages and historical
-chart; no hardware/replay/import or authority changes. At the operator's 7%
-budget warning, checkpoint docs/backlog only; runtime implementation has not
-started. Resume with the native owned-file/page failing tests, not theme work.
+chart; no hardware/replay/import or authority changes. The 7% docs-only checkpoint
+was `e977275`; runtime/native DTO and actual React inspector are now implemented.
+Focused native/monitor/inspector tests, reference build and strict native Clippy
+PASS. Targeted read-only review PASS; final gates are in progress, no PR yet.
+Resume from the slice receipt, not theme work or another hardware attempt.
 
 **Neutral interface / functional priority — 2026-10-19:** user explicitly
 reverted the sage accent and deferred fine visual design (80/20). Branch

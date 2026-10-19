@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
 import { GuardedV2Chart } from "./GuardedV2Chart";
+import { GuardedSavedRecording } from "./GuardedSavedRecording";
 import type { PhysicalBenchSample } from "./physicalChartModel";
 
 interface Observation {
@@ -255,6 +256,9 @@ export function GuardedV2Monitor() {
         {filesUncertain && <p role="alert" className="warning">File completion is uncertain. Refresh owned attempts before another file action. No retry was sent.</p>}
         <p className="signal-source">Storage only, after Close resources. Finishes eligible command audit and optional traffic files; does not stop capture or Disarm. Finalized files do not prove complete bus capture.</p>
       </section>
+      <GuardedSavedRecording key={report.attemptId} attemptId={report.attemptId}
+        eligible={!busy && !filesUncertain && report.joined && ["idle", "setupFailed"].includes(report.operation)
+          && !!report.recording && (report.recording.finished || report.recording.closed)}/>
       <section aria-label="Local support report">
         <h3>Local support report</h3>
         <p>Export sanitized status for this closed attempt. No upload, connection or automatic recording finalization. Not a crash dump.</p>

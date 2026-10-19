@@ -50,14 +50,38 @@ reader integrity/bounds and stale UI/lifetime), one final Rust/core + native +
 reference frontend gate. No firmware, serial/analyser or physical command.
 The handshake incident remains open and unrelated to this read-only feature.
 
-## Checkpoint
+## Implementation / focused evidence
 
-Budget checkpoint: plan and backlog only; no runtime/test implementation yet.
-Keep this delivery branch for the bounded implementation; no PR/integration
-claim until its evidence is complete. Next: add the lowest-layer failing native
-owned-file/page tests in `guarded_v2.rs`, reusing `open_rx_session_v2_archive_page`
-and the existing optional-trace composition, then the real DTO/frontend seam.
-Focused native entry: `cargo test --offline -p cansim-desktop guarded_v2`.
+The original budget checkpoint was docs/backlog only at `e977275`; resumed on
+the same branch without hardware access. The first native test failed for the
+missing inspector method, then the real source/storage composition passed.
+`guarded_recording.rs` now reuses the shared reader and motor projection;
+the existing live frame/sample mapping was moved there unchanged for reuse.
+The registry resolves the fixed path only after source join and a closed or
+finished writer, including failed-setup prefixes; the blocking command reads
+after releasing that lock. It makes no source, audit or recording writes.
+
+`GuardedSavedRecording` is mounted in the actual monitor, disabled until that
+boundary is eligible. Explicit Open and previous/next replace bounded pages.
+Rows and received markers share local selection; structural recovery, original
+source summary and historical page-local chart remain separate. Stale attempts,
+eligibility changes, unmount, duplicate clicks and invalid/failed replies cannot
+publish stale data or invoke connection/control commands.
+
+Focused native guarded suite (20 tests), actual inspector/monitor browserless
+tests and reference frontend build PASS. The real writer/reader DTO fixture
+includes an empty recording, a valid motor status plus extended-ID near miss,
+exact host clocks above the JavaScript integer horizon and the last page of a
+130-record file. Native tests independently prove 128-row first-page bounds,
+damage after the selected page, unknown summary for incomplete/damaged prefixes,
+live/unknown/busy/unclosed-writer refusal and unchanged file/transport output.
+
+Targeted read-only completed-diff review PASS: owned path, stable closed writer,
+full-prefix bounds/integrity, clock/identity and stale presentation lifetime;
+no actionable P1/P2 finding. Final core/native/reference frontend gates are in
+progress; no completed PR/integration claim yet. Resume
+focused native entry: `cargo test --offline -p cansim-desktop guarded_v2`.
+See the [operator guide](../user-guide/session-v2-recording.md#open-a-saved-guarded-recording-in-the-desktop-app).
 
 Follow-on after this outcome:
 normal setup driving Operate, then separately planned long-running storage.
