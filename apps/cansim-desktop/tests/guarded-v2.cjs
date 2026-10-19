@@ -23,6 +23,8 @@ function harness(preview=false) {
 const click=(h,label)=>h.node("button",label).props.onClick();
 (async()=>{
   const h=harness(); h.render(); assert.equal(h.calls.length,0,"mount cannot open or enumerate");
+  assert.match(h.node("button","Connect capture").props.className, /wb-command-primary/);
+  assert.equal(h.node("button","Connect capture").props.disabled,true,"primary styling cannot bypass preflight");
   const diagnostics=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-diagnostics.json"),"utf8"));
   assert.equal(h.node("input","Capture serial I/O diagnostics").props.checked,false);
   await click(h,"Connect capture"); assert.equal(h.calls.length,0,"handler enforces fresh explicit preflight");

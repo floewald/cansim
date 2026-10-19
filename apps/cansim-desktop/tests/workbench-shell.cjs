@@ -237,9 +237,9 @@ assert.equal(all(placeholder).filter(node => node.type === "button" || node.type
 
 const css = fs.readFileSync(path.join(__dirname, "../src/workbench-shell.css"), "utf8");
 const legacyCss = fs.readFileSync(path.join(__dirname, "../src/styles.css"), "utf8");
-assert.ok(!legacyCss.includes("var(--wb-accent)"), "brand green must not leak into tool content/controls");
+assert.ok(!legacyCss.includes("var(--wb-accent)"), "brand accent must not silently recolour data/authority controls");
 const accentRules = css.split("}").filter(rule => rule.includes("var(--wb-accent)"));
-assert.equal(accentRules.length, 1, "only the top brand uses green in the activity-bar layout");
+assert.equal(accentRules.length, 1, "the brand token is separate from the explicit primary-action tokens");
 assert.ok(accentRules.every(rule => /\.wb-brand/.test(rule)));
 assert.match(css, /\.wb-settings-entry\s*\{[^}]*margin-top:\s*auto/);
 assert.match(css, /\[data-show-charts="false"\]\s*\[data-view-pane="chart"\]/);
@@ -273,6 +273,11 @@ assert.match(css, /color-scheme:\s*light/);
 assert.match(css, /color-scheme:\s*dark/);
 for (const token of ["--wb-chrome", "--wb-toolbar", "--wb-surface", "--wb-control", "--wb-accent"]) assert.ok(css.includes(token));
 assert.match(css, /\[hidden\]/, "layout rules must not override hidden workspace semantics");
+assert.match(css, /--wb-background: light-dark\(#[\da-f]{6}, #000000\)/,
+  "dark working background must be black, not tinted grey");
+const shellTokens = Object.fromEntries([...css.matchAll(/(--wb-shell-[\w-]+): (#[\da-f]{6});/g)].map(m => [m[1], m[2]]));
+assert.notEqual(shellTokens["--wb-shell-chrome"], shellTokens["--wb-shell-sidebar"], "menu and sidebar must remain separate surfaces");
+assert.match(css, /\.wb-activity-bar\s*\{[^}]*background: var\(--wb-shell-sidebar\)/);
 
 // Check the specified token pairs, not an overall accessibility score. This
 // detects palette regressions; it cannot prove native rendering or every state.
@@ -292,16 +297,18 @@ const luminance = hex => {
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 };
 const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
-// The earlier dark palette passed text contrast but inverted the requested
-// control/workspace hierarchy. Ordering catches that specific near miss;
-// it is not a substitute for judging a populated screen in the native app.
-for (const theme of [0, 1]) {
+// Retain the original light-document hierarchy. The later black-workspace
+// decision deliberately changes dark ordering, not the readability requirement.
+for (const theme of [0]) {
   const surfaces = ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface"];
   for (let index = 1; index < surfaces.length; index++) {
     assert.ok(luminance(tokens[surfaces[index]][theme]) > luminance(tokens[surfaces[index - 1]][theme]),
       `workspace surfaces must get lighter away from the header in theme ${theme}`);
   }
 }
+// Black is the recessed work area in dark mode; chrome must not share its fill.
+assert.ok(luminance(tokens["--wb-background"][1]) < luminance(tokens["--wb-surface"][1]));
+assert.ok(luminance(shellTokens["--wb-shell-sidebar"]) > luminance(shellTokens["--wb-shell-chrome"]));
 for (const theme of [0, 1]) {
   for (const surface of ["--wb-chrome", "--wb-toolbar", "--wb-background", "--wb-surface", "--wb-control", "--wb-control-hover", "--wb-control-active", "--wb-selection", "--wb-heading"]) {
     for (const text of ["--wb-text", "--wb-muted"]) assert.ok(contrast(tokens[surface][theme], tokens[text][theme]) >= 4.5,
@@ -312,10 +319,17 @@ for (const theme of [0, 1]) {
 }
 // Native chrome is deliberately dark in either working-surface theme. Check
 // its own ink rather than the older neutral-surface token pairs above.
-for (const surface of ["#202a2d", "#2e393d", "#3a474c", "#435158"]) {
-  assert.ok(contrast(surface, "#e4e9e9") >= 4.5);
+for (const name of ["chrome", "sidebar", "toolbar", "hover"]) {
+  assert.ok(contrast(shellTokens[`--wb-shell-${name}`], shellTokens["--wb-shell-ink"]) >= 4.5);
 }
-for (const [theme, surface] of ["#dbe1e4", "#30383d"].entries()) {
+for (const [theme, surface] of tokens["--wb-pane-heading"].entries()) {
   assert.ok(contrast(surface, tokens["--wb-text"][theme]) >= 4.5);
 }
+for (const theme of [0, 1]) {
+  for (const state of ["primary", "primary-hover", "primary-active"]) {
+    assert.ok(contrast(tokens[`--wb-command-${state}`][theme], tokens["--wb-command-ink"][theme]) >= 4.5);
+  }
+}
+assert.match(css, /\.wb-command-primary:not\(:disabled\):hover/);
+assert.match(css, /\.wb-command-primary:not\(:disabled\):active/);
 console.log("Workbench shell passed: navigation/toolbar, theme controls, opt-in physical mounting, retained tool identity, and no command side effects.");

@@ -59,7 +59,7 @@ export function WorkbenchLayoutPreview() {
       <div className="lp-document">
         <div className="lp-toolbar">
           <div className="lp-source"><small>DATA SOURCE</small><strong>Example CAN 1</strong><span>Synthetic snapshot · Classic CAN</span></div>
-          <div className="lp-command-group"><button disabled aria-label="Start measurement">▷ Start</button><button disabled aria-label="Stop measurement">□ Stop</button></div>
+          <div className="lp-command-group"><button className="lp-command-start" disabled aria-label="Start measurement">▷ Start</button><button disabled aria-label="Stop measurement">□ Stop</button></div>
           <div className="lp-command-group"><button disabled aria-label="Start recording"><span className="lp-record-dot"/>Record</button><span className="lp-toolbar-note">Recording unavailable<br/>No file is being written</span></div>
           <div className="lp-layout"><label>Pane order<select aria-label="Pane order" value={layout} onChange={event => setLayout(event.target.value)}><option value="chart">Chart above</option><option value="messages">Messages above</option></select></label></div>
         </div>

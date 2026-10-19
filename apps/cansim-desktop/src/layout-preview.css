@@ -3,18 +3,18 @@
   --wb-text: #273036; --wb-muted: #59636a; --wb-border: #ccd2d5;
   --wb-background: #e8ecee; --wb-surface: #fff; --wb-heading: #f2f4f5;
   --wb-control: #fff; --wb-control-hover: #e4e9eb; --wb-control-active: #d7dfe3;
-  --wb-selection: #e7edf0; --wb-focus: #425e6c; --lp-chrome: #202a2d;
-  --lp-toolbar: #2e393d; --lp-chrome-text: #e4e9e9; --lp-chrome-muted: #b6c2c5;
+  --wb-selection: #e7edf0; --wb-focus: #425e6c; --lp-chrome: #101010; --lp-sidebar: #282828;
+  --lp-toolbar: #202020; --lp-chrome-text: #e8e8e8; --lp-chrome-muted: #c0c0c0;
   --lp-brand: #b0c7ae; --lp-signal-actual: #34768c; --lp-signal-target: #956796; color-scheme: light;
   height: 100vh; min-height: 600px; background: var(--wb-background);
   color: var(--wb-text); font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   display: flex; flex-direction: column;
 }
 .layout-preview[data-theme="dark"] {
-  --wb-text: #e3e8eb; --wb-muted: #b0bbc1; --wb-border: #4b575e;
-  --wb-background: #303b42; --wb-surface: #38454d; --wb-heading: #303b42;
-  --wb-control: #44525a; --wb-control-hover: #53626b; --wb-control-active: #5b6e79;
-  --wb-selection: #4a5d68; --wb-focus: #bacbd4;
+  --wb-text: #e8e8e8; --wb-muted: #cccccc; --wb-border: #626262;
+  --wb-background: #000000; --wb-surface: #141414; --wb-heading: #242424;
+  --wb-control: #333333; --wb-control-hover: #444444; --wb-control-active: #292929;
+  --wb-selection: #383838; --wb-focus: #cccccc;
   --lp-signal-actual: #91c6d5; --lp-signal-target: #c8a2c9; color-scheme: dark;
 }
 .layout-preview [hidden] { display: none !important; }
@@ -36,9 +36,9 @@
 .lp-view-options input { margin: 0; accent-color: var(--wb-focus); }
 .lp-view-options small { color: var(--wb-muted); }
 .lp-body { display: flex; flex: 1; min-height: 0; }
-.lp-activity { width: 70px; flex-shrink: 0; background: var(--lp-chrome); display: flex; flex-direction: column; gap: 5px; padding: 14px 0 8px; }
+.lp-activity { width: 70px; flex-shrink: 0; background: var(--lp-sidebar); display: flex; flex-direction: column; gap: 5px; padding: 14px 0 8px; }
 .lp-activity button { display: grid; justify-items: center; gap: 6px; width: 100%; padding: 13px 0; border: 0; border-left: 3px solid transparent; border-radius: 0; background: none; color: var(--lp-chrome-muted); font-size: 10px; }
-.lp-activity button:hover, .lp-activity button[aria-pressed="true"] { background: #3a474c; color: #fff; border-left-color: #bdc7cb; }
+.lp-activity button:hover, .lp-activity button[aria-pressed="true"] { background: #414141; color: #fff; border-left-color: #bdc7cb; }
 .lp-activity svg { width: 22px; height: 22px; background: none; }
 .lp-activity .lp-settings { margin-top: auto; }
 .lp-document { min-width: 0; flex: 1; overflow: auto; display: flex; flex-direction: column; }
@@ -48,7 +48,8 @@
 .lp-source strong { font-weight: 550; font-size: 14px; }
 .lp-source > span, .lp-toolbar-note { color: var(--lp-chrome-muted); font-size: 11px; }
 .lp-command-group { display: flex; align-items: center; gap: 8px; padding-right: 20px; border-right: 1px solid #5e6b70; }
-.lp-toolbar button:disabled { background: #344145; border-color: #66767c; color: #bdc7cb; padding: 7px 12px; }
+.lp-toolbar button:disabled { background: #303030; border-color: #626262; color: #bdbdbd; padding: 7px 12px; }
+.lp-toolbar .lp-command-start:disabled { background: #56614f; color: #dbe1d7; border-color: #7f8c76; }
 .lp-record-dot { display: inline-block; width: 8px; height: 8px; background: #b0bac0; border-radius: 50%; margin-right: 7px; }
 .lp-layout { margin-left: auto; }
 .lp-layout label { display: grid; gap: 4px; font-size: 10px; color: var(--lp-chrome-muted); }

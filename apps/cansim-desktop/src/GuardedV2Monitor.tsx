@@ -143,7 +143,7 @@ export function GuardedV2Monitor() {
     {browserPreview && <p>Hardware connection is unavailable in browser preview.</p>}
     <div className="toolbar">
       <label>Gateway endpoint <input aria-label="Gateway endpoint" value={port} onChange={e => setPort(e.target.value)} disabled={busy || !!(report && !report.joined)} placeholder="/dev/cu.…" /></label>
-      <button onClick={() => run("start_guarded_v2_monitor")} disabled={browserPreview || busy || !port || !isolated || !servoAbsent || !!(report && !report.joined)}>Connect capture</button>
+      <button className="wb-command-primary wb-command-start" aria-label="Connect capture" onClick={() => run("start_guarded_v2_monitor")} disabled={browserPreview || busy || !port || !isolated || !servoAbsent || !!(report && !report.joined)}>Connect capture</button>
       <button onClick={() => run("list_guarded_v2_monitors")} disabled={browserPreview || busy}>Refresh owned attempts</button>
     </div>
     <p><label><input type="checkbox" aria-label="Isolated Classic CAN bench confirmed" checked={isolated} onChange={e => setIsolated(e.target.checked)} /> Isolated Classic CAN bench confirmed</label></p>

@@ -38,6 +38,7 @@ const receipt = { attemptId: "7", destination: "/owned/recording-1", sourceLabel
 const click = (h, label) => h.node("button", label).props.onClick();
 (async () => {
   const h = harness(); h.render(); h.render(); assert.equal(h.calls.length, 0, "mount/navigation performs no I/O");
+  assert.match(h.node("button", "Start fake recording").props.className, /wb-command-record/);
   const start = click(h, "Start fake recording"), duplicate = click(h, "Start fake recording");
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0].command, "start_fake_motor_recording");
   assert.equal(h.calls[0].args, undefined, "Start cannot send path, port, source or frame");
