@@ -13,6 +13,7 @@ mod guarded_recording;
 mod guarded_v2;
 mod h1_recordings;
 mod hardware_setup;
+mod hardware_setup_storage;
 mod latest_messages;
 mod physical_latest_messages;
 mod recording_settings;
@@ -1559,6 +1560,7 @@ fn main() {
         .manage(h1_recordings::NativeH1Recordings::default())
         .manage(guarded_v2::NativeGuardedV2::default())
         .manage(hardware_setup::NativeCanSetup::default())
+        .manage(hardware_setup_storage::CanSetupStorageIo::default())
         .manage(DesktopState {
             gateway_leases: gateway_lease::GatewayLeases::default(),
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
@@ -1573,6 +1575,8 @@ fn main() {
             hardware_setup::get_can_hardware_setup,
             hardware_setup::save_can_hardware_binding,
             hardware_setup::remove_can_hardware_binding,
+            hardware_setup_storage::store_can_hardware_setup,
+            hardware_setup_storage::load_can_hardware_setup,
             guarded_v2::start_configured_guarded_v2_monitor,
             support_report::export_guarded_v2_support_report,
             guarded_v2::start_guarded_v2_monitor,

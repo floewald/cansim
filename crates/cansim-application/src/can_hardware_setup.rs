@@ -162,6 +162,34 @@ impl CanHardwareSetup {
         self.revision = next;
         Ok(())
     }
+    /// Validate a complete loaded setup before replacing any current binding.
+    /// The saved revision is deliberately not restored: current stale selections
+    /// must remain stale even when a file contains an older identical setup.
+    pub fn replace_all(
+        &mut self,
+        expected: u64,
+        bindings: Vec<CanChannelBinding>,
+        providers: &[&dyn CanSetupProvider],
+    ) -> Result<(), CanSetupError> {
+        let next = self.next_revision(expected)?;
+        if bindings.len() > MAX_CAN_SETUP_BINDINGS {
+            return Err(CanSetupError::CapacityExceeded);
+        }
+        let mut candidate = Self::default();
+        for binding in bindings {
+            if candidate
+                .bindings
+                .iter()
+                .any(|b| b.network == binding.network)
+            {
+                return Err(CanSetupError::InvalidField("duplicate network"));
+            }
+            candidate.set(candidate.revision(), binding, providers)?;
+        }
+        self.bindings = candidate.bindings;
+        self.revision = next;
+        Ok(())
+    }
     pub fn resolve(
         &self,
         expected: u64,
@@ -232,5 +260,9 @@ mod tests {
             Err(CanSetupError::RevisionExhausted)
         );
         assert_eq!(setup.revision(), u64::MAX);
+        assert_eq!(
+            setup.replace_all(u64::MAX, vec![], &[]),
+            Err(CanSetupError::RevisionExhausted)
+        );
     }
 }

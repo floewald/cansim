@@ -1,8 +1,9 @@
 # Configure a CAN network / hardware binding
 
-This first setup keeps desired bindings in the **current native app process**.
-It is not a saved project, live hardware inventory, firmware certificate or
-permission to transmit. Restarting the app loses these bindings.
+The active setup belongs to the **current native app process**. Explicit local
+Save/Load can retain it across restarts; nothing loads or connects automatically.
+It is not a portable project, live hardware inventory, firmware certificate or
+permission to transmit.
 
 ## Hardware
 
@@ -35,6 +36,30 @@ inferred from a binding or CAN identifier. Exact channel collisions are refused,
 but alias or cross-provider physical-identity detection is not implemented.
 This is not yet a logical ECU/topology editor.
 
+## Save and load the local setup
+
+After **Refresh CAN bindings**, use **Save setup to disk** to overwrite the one
+saved snapshot with the current table. Draft form fields are not included until
+you first select **Save CAN binding**. The file is `can-bindings.v1.json` in
+the OS application-config directory. It contains desired bindings only, not
+live connection state, saved revisions, grants or audit data. Endpoints can be
+machine-specific/private; this is not a shareable full-project format.
+
+After restarting, Refresh the empty current setup, then select **Load saved
+setup (replace current)**. Loading validates all entries against installed
+providers before replacing the table and advancing the current revision once.
+Missing, malformed, oversized, unsupported or conflicting setup is an error,
+not a partially loaded table or silent default. Refresh after an uncertain
+operation. Explicit Save may overwrite an invalid regular saved file; symlink
+and directory targets are refused.
+
+Load never connects or retargets a running attempt. Refresh/review your Operate
+selection after any setup change; old revisions are refused. Save captures the
+displayed revision, which another editor may change while disk I/O runs. No
+cross-process locking or universal power-loss durability is promised; publication
+uses a synced staging file and rename, preserving the previous file if publish
+fails. No recording or hardware files are moved/deleted by these actions.
+
 ## Operate
 
 1. In the existing guarded monitor, select **Refresh CAN bindings** and explicitly
@@ -60,5 +85,5 @@ retained for existing development workflows; it is not a generic driver route.
 
 No native hardware operation is available in browser preview. Software tests
 use a simulated non-USB second provider, not a Vector SDK or physical interface.
-Persistent projects, second-driver integration, simultaneous hardware sessions,
+Portable full projects, second-driver integration, simultaneous hardware sessions,
 CAN FD/LIN settings and general physical transmit are separate slices.

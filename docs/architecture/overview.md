@@ -484,7 +484,12 @@ resolves a revision-exact copy before the existing ESP guarded owner/storage
 path; later edits cannot retarget that attempt. Its optional network label is
 start intent, not firmware identity or a recording-format change. Vector/custom
 providers remain unavailable; a simulated second provider verifies only the
-software boundary. Persistent projects, device configuration, additional
+software boundary. Explicit [local Save/Load](../plans/saved-can-bindings.md)
+now persists only desired bindings in one bounded versioned app-config file.
+Native blocking storage serializes publication separately from setup/session
+ownership; application batch validation replaces the table atomically and
+advances the current revision, never restoring saved authority or retargeting
+running copies. No startup load or Connect occurs. Portable projects, device configuration, additional
 drivers and concurrent physical sessions remain open. The conservative native
 gateway lease and existing confirmation/authority/audit guards are unchanged.
 

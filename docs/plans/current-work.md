@@ -8,16 +8,18 @@ User approved: compact handoff/validation receipts, then a separate explicit
 save/load CAN-bindings slice. Native UI acceptance follows operator feedback.
 No hardware operation, palette/docking work, new driver or incident repair.
 
-1. **Active:** `codex/compact-validation-receipts`, base
-   `4566d81ddac004b836a55c973b994b1e4e7b3a69`.
-   [Acceptance and checkpoint](compact-validation-receipts.md).
-   Six focused regressions, targeted review and final core report PASS at
-   `24d1a46` (clean Git samples, 247 Markdown files). Next: GitHub integration
-   and main synchronization before the next branch.
-2. **Next:** explicitly save/load provider-neutral CAN bindings. Preserve
-   validation/revision guards; loading must never connect or grant authority.
-   Separate acceptance plan before implementation; no universal project format.
-3. **Later:** native UI acceptance of setup → capture → finish → reopen.
+1. **Complete:** [PR #93](https://github.com/floewald/cansim/pull/93) integrated
+   at `caa7dba`; main synchronized. [Tooling receipt](compact-validation-receipts.md):
+   six focused regressions, review and core642/Markdown247 PASS.
+2. **Software complete:** `codex/saved-can-bindings`, base `caa7dba`.
+   [Acceptance](saved-can-bindings.md): explicit local save/load, atomic validated
+   replacement and revision guards; no automatic load/Connect or authority.
+   Runtime `51609f0`: focused checks, targeted review, core643/Markdown248,
+   native83/strict Clippy and reference frontend install/build/aggregate PASS.
+   Delivery [PR #94](https://github.com/floewald/cansim/pull/94). Verify live PR/head,
+   integrate and sync main; no repeated code gate
+   for receipt-only changes.
+3. **Next feedback point:** native UI acceptance of setup → capture → finish → reopen.
    No native-window/HIL evidence is implied by browserless tests.
 
 ## Latest integrated product checkpoint
@@ -35,8 +37,8 @@ recording inspection: [receipt](guarded-recording-inspector.md).
 - [Incident #86](https://github.com/floewald/cansim/issues/86) remains OPEN:
   intermittent native handshake cause unproven. No unchanged hardware retries.
 - ESP fixed Classic500k/channel0 only; Vector/custom drivers unavailable.
-- Bindings currently disappear on application restart; multiple definitions
-  do not enable concurrent physical sessions.
+- Explicit local saved bindings are implemented on the active branch, not a
+  portable project format; multiple definitions do not enable concurrent sessions.
 - Long-running recordings, generic panels/rest-bus authoring, servo integration,
   CAN FD/LIN drivers and chart multi-selection remain separate backlog work.
 - Grey accents and functional 80/20 UI remain the accepted direction.
