@@ -5,6 +5,16 @@ neither a live hardware inventory nor permission to open/reset/flash a board.
 
 ## Integration and active work
 
+**Functional work resumed — 2026-10-19:** user deferred accent trials and
+general cleanup. PR #88 is merged atad55386; clean main synchronized before
+`codex/guarded-file-completion`. Next bounded outcome is explicit storage-only
+Finish saved files after source join, with separate audit/trace results and
+no hidden Stop/Disarm/Close. Implemented: focused regressions, one targeted
+review, final reference frontend gate and 242-file Markdown gate PASS.
+[Acceptance and resume](guarded-file-completion.md). Next candidate is owned,
+read-only saved-recording inspection; integrate/sync before starting it.
+No hardware access authorized or needed; colours unchanged, issue #86 open.
+
 **Black workbench presentation — 2026-10-19:** diagnostics PR #87 is merged
 at67dbf08 and main was synchronized before `codex/black-workbench-theme`.
 User approved neutral black dark-mode background and Start/Record treatment.

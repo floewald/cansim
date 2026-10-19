@@ -121,9 +121,21 @@ for that attempt. Healthy polls and same-attempt refresh do not clear it.
 Deliberate protocol-valid Disarm and resource closure remain reachable. Preserve
 the fault/evidence; do not reconnect/reset repeatedly until a preferred result.
 
-For a whole-attempt file, use capture Stop, confirm its source result, close
-resources, then **Finish traffic recording** and **Finish command audit** as
-independent operations. **Stop traffic recording** instead closes optional
+For a whole-attempt file, use **Stop capture**, check its source result, then
+**Close resources**. Finally click **Finish saved files**: it requests command
+audit finishing first, then any eligible optional traffic recording. The
+**Saved files** section shows each result separately; resolving an operation
+does not by itself mean the file finalized. Individual **Finish traffic
+recording** and **Finish command audit** actions remain available.
+
+This is storage only: it never sends Stop, Close or Disarm for you. A missing
+optional recording is shown as unavailable, and a known failed/already attempted
+finish is not retried. If a reply is uncertain, explicitly **Refresh owned
+attempts** before another file action; do not assume completion. Leaving the
+view cancels remaining window requests, not a file operation already dispatched.
+Finalization does not prove complete bus capture or actuator stop.
+
+**Stop traffic recording** instead closes optional
 admission, leaving an unfinalized recoverable prefix which cannot later claim
 whole-attempt finalization; capture/audit/control remain separate.
 Offline inspect the closed optional file from the repository root:

@@ -121,6 +121,66 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   const showLive=click(support,"Refresh owned attempts");support.pending.shift().resolve([fixture]);await showLive;
   const count=support.calls.length;await click(support,"Export support report");assert.equal(support.calls.length,count,"live export is refused, never implicit Stop");
   assert.ok(support.calls.every(c=>["list_guarded_v2_monitors","export_guarded_v2_support_report"].includes(c.command)),"report actions cannot invoke transport/lifecycle commands");support.unmount();
+  // A single explicit storage action must finish both independent artifacts,
+  // not silently Stop/Close a source or infer success from an invoke resolving.
+  const trace={submitted:"8",acknowledged:"8",accepting:false,finished:false,closed:false,failure:null,admissionClosed:false,finishAttempted:false};
+  const saved={...closed,recording:trace,auditFinishAttempted:false,auditFinished:false};
+  const restoreRow=async(h,row)=>{const query=click(h,"Refresh owned attempts");h.pending.shift().resolve([row]);await query;};
+  const files=harness();files.render();await restoreRow(files,saved);
+  const staleFinish=files.node("button","Finish saved files").props.onClick;
+  const finishFiles=click(files,"Finish saved files"),doubleFinish=click(files,"Finish saved files");
+  assert.equal(files.calls.at(-1).command,"finish_guarded_v2_audit");
+  assert.equal(files.calls.length,2,"batch duplicate cannot issue another finish");
+  files.pending.shift().resolve({...saved,auditFinished:true,auditFinishAttempted:true});
+  await new Promise(setImmediate); // Flush the cross-VM invoke continuation, not a device-time wait.
+  assert.equal(files.calls.at(-1).command,"finish_guarded_v2_trace");
+  assert.equal(files.calls.at(-1).args.attemptId,saved.attemptId);
+  files.pending.shift().resolve({...saved,auditFinished:true,auditFinishAttempted:true,recording:{...trace,finished:true,finishAttempted:true}});
+  await finishFiles;await doubleFinish;
+  assert.match(files.html(),/Command audit: finalized/);assert.match(files.html(),/Traffic recording: finalized/);
+  const completedCount=files.calls.length;await staleFinish();
+  assert.equal(files.calls.length,completedCount,"a stale handler cannot repeat completed storage calls");
+  const staleIndividual=files.node("button","Finish command audit").props.onClick;
+  await restoreRow(files,{...saved,attemptId:"replacement-attempt"});
+  const replacementCount=files.calls.length,staleOther=staleFinish();
+  assert.equal(files.calls.length,replacementCount,"stale combined handler cannot act on replacement selection");await staleOther;
+  await staleIndividual();assert.equal(files.calls.length,replacementCount,"stale individual handler cannot act under a replacement selection");
+  await restoreRow(files,fixture);await click(files,"Finish saved files");
+  assert.equal(files.calls.at(-1).command,"list_guarded_v2_monitors","live source cannot be closed or finished by storage convenience");
+  await restoreRow(files,{...saved,recording:{...trace,admissionClosed:true},auditFinished:true,auditFinishAttempted:true});
+  assert.equal(files.node("button","Finish saved files").props.disabled,true);
+  assert.match(files.html(),/Traffic recording: unfinalized prefix/);
+  const absent=harness();absent.render();await restoreRow(absent,{...saved,recording:null});
+  const auditOnly=click(absent,"Finish saved files");absent.pending.shift().resolve({...saved,recording:null,auditFinished:true,auditFinishAttempted:true});await auditOnly;
+  assert.equal(absent.calls.length,2);assert.match(absent.html(),/Traffic recording: not available/);
+  const partial=harness();partial.render();await restoreRow(partial,saved);
+  const partialFinish=click(partial,"Finish saved files");
+  partial.pending.shift().resolve({...saved,auditFinished:false,auditFinishAttempted:true,error:"synthetic audit write failure"});
+  await new Promise(setImmediate);assert.equal(partial.calls.at(-1).command,"finish_guarded_v2_trace");
+  partial.pending.shift().resolve({...saved,auditFinishAttempted:true,error:"synthetic audit write failure",recording:{...trace,finished:true,finishAttempted:true}});await partialFinish;
+  assert.match(partial.html(),/Command audit: finish failed/);assert.match(partial.html(),/Traffic recording: finalized/);
+  await restoreRow(partial,{...saved,auditFinished:true,auditFinishAttempted:true});
+  const failedTraceFinish=click(partial,"Finish saved files");
+  partial.pending.shift().resolve({...saved,auditFinished:true,auditFinishAttempted:true,recording:{...trace,finishAttempted:true,failure:"synthetic trace finish failure"}});await failedTraceFinish;
+  assert.match(partial.html(),/Command audit: finalized/);assert.match(partial.html(),/Traffic recording: finish failed/);
+  assert.equal(partial.node("button","Finish saved files").props.disabled,true,"known failed finish is not automatically retried");
+  for(const reply of ["reject","foreign","notJoined"]){
+    const failed=harness();failed.render();await restoreRow(failed,saved);const pendingFinish=click(failed,"Finish saved files");
+    if(reply==="reject")failed.pending.shift().reject("storage reply unavailable");
+    else failed.pending.shift().resolve({...saved,auditFinishAttempted:true,attemptId:reply==="foreign"?"another-attempt":saved.attemptId,joined:reply!=="notJoined"});
+    await pendingFinish;const count=failed.calls.length;await click(failed,"Finish saved files");await click(failed,"Finish command audit");
+    assert.equal(failed.calls.length,count,"uncertain storage result blocks another finish until explicit Refresh");
+    assert.match(failed.html(),/Refresh owned attempts before another file action/);
+    await restoreRow(failed,{...saved,auditFinished:true,auditFinishAttempted:true});
+    const remaining=click(failed,"Finish saved files");assert.equal(failed.calls.at(-1).command,"finish_guarded_v2_trace");
+    failed.pending.shift().resolve({...saved,auditFinished:true,auditFinishAttempted:true,recording:{...trace,finished:true,finishAttempted:true}});await remaining;failed.unmount();
+  }
+  const leaving=harness();leaving.render();await restoreRow(leaving,saved);const leavingFinish=click(leaving,"Finish saved files"),replyAfterLeaving=leaving.pending.shift();leaving.unmount();
+  replyAfterLeaving.resolve({...saved,auditFinished:true,auditFinishAttempted:true});await leavingFinish;
+  assert.equal(leaving.calls.length,2,"unmount cannot dispatch the second file operation");
+  for(const instance of [files,absent,partial]){
+    assert.ok(instance.calls.every(call=>["list_guarded_v2_monitors","finish_guarded_v2_audit","finish_guarded_v2_trace"].includes(call.command)),"combined finish never invokes transport or control");instance.unmount();
+  }
   const p=harness(true);assert.match(p.html(),/unavailable in browser preview/);await click(p,"Connect capture");assert.equal(p.calls.length,0);
   console.log("Guarded-v2 monitor: explicit connection, native DTO, passive bounded polls, stale replies and separate closure/audit.");
 })().catch(e=>{console.error(e);process.exitCode=1;});
