@@ -33,8 +33,8 @@ run; do not close #86. Original captures stay local.
 
 ## Active batch
 
-**Latest requested direction — implementation authorized, integration gate
-pending:** move toward long-running recording with
+**Latest requested direction — implementation and docs-only integration
+authorized:** move toward long-running recording with
 [L1a disk-backed growth](long-running-recording-foundation.md), including a
 configurable maximum trace size, stop/linked-next behavior and separate total
 run budget. First checkpoint is the validated byte policy and red-first boundary
@@ -42,10 +42,11 @@ tests; Settings must not imply the old finite recorder already consumes it.
 First a segmented storage/reader tracer; then bounded live-owner migration,
 range/index/settings and measured load/soak acceptance. Existing finite source
 retention is a separate blocker; file rotation alone is insufficient. No new
-hardware operation or firmware work is included. Current evidence/docs branch
-has three local commits plus pending documentation; no PR yet. Asked operator
-to approve documentation-only integration while keeping incident#86 open,
-before unrelated recording implementation from synchronized main. Do not infer
+hardware operation or firmware work is included. Operator approved a
+documentation-only PR/merge of the current evidence/plan branch, keeping
+incident#86 open, then a small recording slice from synchronized main.
+Size controls belong in Settings; do not expose them as enforced until the
+live recorder consumes the policy. Do not infer
 that a successful reset proved the old fault's cause. First-fault diagnostics stays
 a separate open follow-up; panels/rest-bus and servo do not block offline L1a.
 
