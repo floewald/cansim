@@ -58,5 +58,21 @@ Completed-diff targeted review PASS: drain/seen/write ordering, legacy receipt
 compatibility, fault/authority invariants and source/lease-before-storage
 teardown; no actionable findings. All26 guarded background contract tests and
 the native regression pass. Markdown gate checks257 files; diff check clean.
-Final core/native gates pending. Indexed access and
-selected load/HIL acceptance follow separately. Incident#86 remains unresolved.
+Final gates PASS at runtime commit
+`415bfa905e7a952386c81d11e9ee7b740198dbc9`, unchanged integration base
+`bdcfdc77f25c1f47c7850b5ff3e9a55a810ec84d`:
+
+- `cargo xtask report core`:683 Rust tests, format/strict lint and257 Markdown
+  checks; receipt/log under
+  `target/cansim/validation/1792486828489095000-34249-0/`.
+- `cargo xtask report native`:88 tests and strict Clippy; receipt/log under
+  `target/cansim/validation/1792486829443980000-34309-0/`.
+- Both sampled the same clean unchanged Git state. No frontend source changed;
+  frontend gate not selected. These receipt/handoff edits are docs-only and
+  receive Markdown/diff checks, not repeated unchanged code gates.
+
+[PR#102](https://github.com/floewald/cansim/pull/102) carries this verified
+software-only outcome; inspect Git/main synchronization before new work.
+Indexed access and selected load/HIL acceptance follow separately. UI is after
+the demo. No native visual, hardware, firmware, representative-rate, long-soak
+or actuator claim. Incident#86 remains unresolved.
