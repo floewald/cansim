@@ -49,3 +49,11 @@ renderer and Markdown/diff checks PASS. No runtime tests rerun for this docs/
 presentation-only slice. No original capture promoted or hardware opened.
 Native/HIL execution waits for fresh operator confirmation. Panels/CAPL-style
 discussion follows the demo. Verify integration/main sync before new work.
+
+## Deferred image follow-up — 2026-10-20
+
+User requested keeping the CAN screenshot on the to-do list. Documentation-only
+follow-up on `codex/demo-can-image-todo`, base`79c239a`: the presenter checklist
+now names the pending image, provenance and evidence limits. Acceptance: keep
+the task unchecked, preserve the existing deck and make no new hardware claim.
+Validate Markdown links and whitespace; no runtime or presentation rebuild.

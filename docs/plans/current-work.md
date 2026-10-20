@@ -98,7 +98,9 @@ PR#103 is integrated at`3d22f07`; main was synchronized. Remote preparation:
 [CAN demo presenter pack](can-demo-presenter-pack.md) supplies an editable deck
 source/speaker notes and [live checklist](../user-guide/live-can-demo.md).
 Code/probe/evidence review PASS; deck visually inspected. Documentation only,
-no new hardware acceptance. At home: freshly confirm the bench, then one
+no new hardware acceptance. PR#104 integrated at`79c239a`. The checklist tracks
+a deferred labelled CAN screenshot; the existing deck is unchanged. At home:
+freshly confirm the bench, then one
 separately agreed receive/record/analyser rehearsal. No Arm/reset/flash implicit.
 The user is
 remote: software/headless work only, native visual/HIL checks pending.
