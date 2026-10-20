@@ -81,8 +81,19 @@ whole journal; legacy finite APIs/CLI receipts remain intact. Focused native
 old-cap regression and application growth/control/fault/capacity checks pass.
 [PR#102](https://github.com/floewald/cansim/pull/102): core683/native88/257 Markdown
 and targeted review PASS at runtime`415bfa9`, clean unchanged samples; exact
-receipts are in the plan. Verify integration/main sync before new work. Next proposed:
-indexed ranges, then separately agreed load/soak. UI work is after the demo.
+receipts are in the plan. PR#102 is integrated at`ace4ef3`; main was synchronized.
+Verified slice: [recording load probe](recording-load-probe.md), branch
+`codex/recording-load-probe`. Measure independent input/storage failure and the
+current full-prefix scanner before changing its verification/index contract.
+PR#103:7 affected tests, workspace strict lint, format and259 Markdown checks
+PASS at`ed1edda`; targeted review P2 fixed/red-first overflow report regression
+PASS. No production API/schema/UI/native changes; whole-core/native/frontend
+profiles not selected, not newly claimed. Local release run saves/reopens
+5000 frames/10009 records with bounded display; unpaced/slow writers truthfully
+fail optional recording while source Stop succeeds. Exact measurements/gates
+are in the plan. Verify integration/main sync before new work. Next useful
+acceptance gate needs an operator-assisted bounded record/reopen demo; indexed
+ranges, higher-rate durability batching and HIL/soak stay open. UI after demo.
 The user is
 remote: software/headless work only, native visual/HIL checks pending.
 First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.

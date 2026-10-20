@@ -9,6 +9,7 @@ use cansim_physical::{
 use std::{
     collections::{BTreeMap, VecDeque},
     sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant},
 };
 
 pub struct Port {
@@ -18,10 +19,33 @@ pub struct Port {
     next: u64,
     frames: u64,
     fail: bool,
-    recorder: RxSessionV2RecorderHandle,
+    recorder: Option<RxSessionV2RecorderHandle>,
+    burst: usize,
+    interval: Duration,
+    next_burst: Option<Instant>,
 }
 impl Port {
     pub fn new(frames: u64, fail: bool, recorder: RxSessionV2RecorderHandle) -> Self {
+        Self::build(frames, fail, Some(recorder), 1, Duration::ZERO)
+    }
+    // Shared with the independent workload example, not used by paced demos.
+    #[allow(dead_code)]
+    pub fn independent(frames: u64, burst: usize, interval: Duration) -> Result<Self, String> {
+        if !(1..=20000).contains(&frames)
+            || !(1..=32).contains(&burst)
+            || interval > Duration::from_secs(1)
+        {
+            return Err("unpaced synthetic input exceeds workload bounds".into());
+        }
+        Ok(Self::build(frames, false, None, burst, interval))
+    }
+    fn build(
+        frames: u64,
+        fail: bool,
+        recorder: Option<RxSessionV2RecorderHandle>,
+        burst: usize,
+        interval: Duration,
+    ) -> Self {
         let fixture = include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex")
             .lines()
             .filter(|s| !s.is_empty() && !s.starts_with('#'))
@@ -44,6 +68,9 @@ impl Port {
             frames,
             fail,
             recorder,
+            burst,
+            interval,
+            next_burst: None,
         }
     }
 }
@@ -89,18 +116,39 @@ impl RxSessionV2Port for Port {
                     return Err("synthetic source disconnected".into());
                 }
             } else {
-                let s = self.recorder.snapshot()?;
+                // Independent minimum host-arrival interval; no disk feedback,
+                // catch-up backlog or claim of exact CAN wire-time scheduling.
+                if self.recorder.is_none() && self.next_burst.is_some_and(|at| Instant::now() < at)
+                {
+                    return Ok(0);
+                }
                 // Pace this correctness demo to storage, not a throughput test.
                 // Failed/limited storage cannot hold the source back.
-                if !s.accepting || s.submitted.saturating_sub(s.acknowledged) < 16 {
-                    let mut e = EvidencePayloadV2::decode(
+                // The load constructor deliberately has no recorder handle:
+                // its bounded burst is independent of persistence progress.
+                let emit = if let Some(recorder) = &self.recorder {
+                    let s = recorder.snapshot()?;
+                    !s.accepting || s.submitted.saturating_sub(s.acknowledged) < 16
+                } else {
+                    true
+                };
+                if emit {
+                    if self.recorder.is_none() {
+                        self.next_burst = Some(Instant::now() + self.interval);
+                    }
+                    let template = EvidencePayloadV2::decode(
                         &Codec::decode_framed(&self.fixture["read.2"]).unwrap(),
                     )
                     .unwrap();
-                    e.metadata.stream_sequence = self.next;
-                    e.metadata.device_time_us = 110 + self.next;
-                    self.next += 1;
-                    self.ready.extend(Codec::encode(&e.to_packet().unwrap()));
+                    // Generate only when the prior burst was consumed. Never
+                    // retain the whole workload, including its last short burst.
+                    for _ in 0..self.burst.min((self.frames - self.next) as usize) {
+                        let mut e = template.clone();
+                        e.metadata.stream_sequence = self.next;
+                        e.metadata.device_time_us = 110 + self.next;
+                        self.next += 1;
+                        self.ready.extend(Codec::encode(&e.to_packet().unwrap()));
+                    }
                 }
             }
         }

@@ -110,6 +110,9 @@ independent required audit. [Unrecorded native monitoring](plans/bounded-unrecor
 also drains settled batches into bounded display without a hidden raw journal;
 legacy finite CLI APIs remain intact. Indexed ranges and
 representative load/soak remain separate next work; no long-duration HIL claim.
+The [headless load checkpoint](plans/recording-load-probe.md) measures bounded
+disk-independent bursts, delayed storage and sequential page scans before any
+index-contract change. It is not physical load or real-duration soak acceptance.
 PRs #49/#50 generalize provider–consumer checks and add bounded offline RX-v2
 record pages (542-test software gate; no new HIL). The
 [demo delivery checkpoint](plans/demo-delivery-checkpoint.md) fixes the remaining
