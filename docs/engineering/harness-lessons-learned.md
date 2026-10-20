@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Place async test barriers at publication boundaries
+
+The growing-RX blocked-writer test could overflow its capacity1 queue before
+append began, disconnecting a test signal instead of exercising a blocked sink.
+Waiting for append inside the first read was also wrong: Discover write and
+read occur within one poll, and publication follows that whole operation.
+An idle first read publishes exactly the settled Discover write; the second
+read waits for sink entry before allowing overflow. Test the producer's actual
+operation/publication order, not a presumed thread schedule or longer timeout.
+See the [guarded growth receipt](../plans/guarded-growing-recording.md).
+
 ## 2026-10: Freshness and provenance do not prove lifecycle compatibility
 
 The growing-RX review found that a fresh recorder with matching source labels

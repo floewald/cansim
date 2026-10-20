@@ -122,7 +122,7 @@ growing RX composition; PR#98 is integrated at`782dc0d`. Their RX-only scope is
 an internal verification boundary, not the intended native UI. Follow the
 [measurement/recording contract](../architecture/measurement-run-policy.md#one-recording-workflow).
 
-Next implementation checkpoints stay small on one bounded integration outcome:
+Implementation checkpoints stay small on one bounded integration outcome:
 
 1. Remove whole-history dependence from the guarded source/correlation path
    while preserving pending-command evidence, ordering and explicit permission.
@@ -136,6 +136,12 @@ Next implementation checkpoints stay small on one bounded integration outcome:
 3. Bind size policy through Settings and the existing native recording workflow.
    No extra receive-only recording panel/mode. Settings edits affect future
    recordings; current capture/transmit permission is unchanged.
+
+Checkpoints1–2 now have the software-only
+[guarded growing composition](guarded-growing-recording.md): the same
+`start_recorded` API supports growing optional traffic while preserving bounded
+required audit and the fixed control cycle. Native callers still select finite
+storage; checkpoint3 is next. No Settings control is working-looking but unused.
 
 This is a planning clarification, not implemented native behavior or permission
 for physical experiments. Headless software checks can proceed while the user

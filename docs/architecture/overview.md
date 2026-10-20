@@ -801,9 +801,19 @@ whole-run Vec. V2 segmented files reserve terminal space and finalize only
 after matching/reverifying that commitment and removing the pending marker last.
 Failed source summaries remain Failed offline; optional size-limit or storage
 failure does not stop RX. Source join releases its reservation before storage
-join. V1 prefix files remain incomplete, and old finite/guarded paths reject the
-new recorder mode. Native/UI/Settings integration, representative rates and HIL
+join. V1 prefix files remain incomplete. Native/UI/Settings integration, representative rates and HIL
 soak are not established by this paced software composition.
+
+The existing guarded `start_recorded` attachment now also supports that growing
+sink without another control policy or user-facing recording mode. It drains
+settled raw batches only after consuming admissions and settling writes;
+pending correlations and required command audit own separate bounded evidence.
+The compact source receipt is a terminal summary, not full traffic history.
+Trace limit/close/failure does not detach audit or stop source intake; required
+audit failure still inhibits new targets. The one-cycle command/audit bounds
+remain unchanged. More than8192 synthetic raw-read records followed by actual
+C-produced control replies verify composition, not representative CAN load.
+See the [guarded growth checkpoint](../plans/guarded-growing-recording.md).
 
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at

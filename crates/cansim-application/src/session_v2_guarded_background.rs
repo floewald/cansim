@@ -1,4 +1,4 @@
-//! One worker around the existing finite audited owner, never a second policy.
+//! One worker around the bounded audited owner, never a second control policy.
 use crate::{
     ConnectionReservation, GuardedAuditWorkerSnapshotV1, GuardedMotorSessionV2Owner,
     GuardedMotorSessionV2Snapshot, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
@@ -6,6 +6,7 @@ use crate::{
     RxSessionV2State,
 };
 use cansim_physical::GatewayRequestId;
+use cansim_recording_local::{SegmentedRecordProducer, SegmentedTerminalCommitment};
 use std::{
     collections::VecDeque,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -186,6 +187,7 @@ struct Inputs<P: RxSessionV2Port, C: FnMut() -> u64> {
     owner: Option<GuardedMotorSessionV2Owner<P, C>>,
     reservation: Option<Arc<ConnectionReservation>>,
     recording: Option<RxSessionV2RecorderWorker>,
+    producer: Option<SegmentedRecordProducer>,
 }
 impl<P: RxSessionV2Port, C: FnMut() -> u64> Drop for Inputs<P, C> {
     fn drop(&mut self) {
@@ -200,6 +202,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> Drop for Inputs<P, C> {
 struct WorkerResult<P: RxSessionV2Port, C: FnMut() -> u64> {
     owner: GuardedMotorSessionV2Owner<P, C>,
     receipt: Option<RxSessionV2Receipt>,
+    terminal: Option<SegmentedTerminalCommitment>,
     recording: Option<RxSessionV2RecorderWorker>,
     failure: Option<String>,
     reservation: Option<Arc<ConnectionReservation>>,
@@ -226,12 +229,15 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                 owner: Some(owner),
                 reservation: None,
                 recording: None,
+                producer: None,
             },
             display_capacity,
         )
     }
     /// Caller must preflight storage before opening the source. Attachment is
     /// whole-attempt only, before any command, with matching declared provenance.
+    /// A growing recorder drains settled traffic between operations; mandatory
+    /// audit and the fixed control budget remain independent and bounded.
     pub fn start_recorded(
         owner: GuardedMotorSessionV2Owner<P, C>,
         display_capacity: usize,
@@ -242,6 +248,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                 owner: Some(owner),
                 reservation: None,
                 recording: Some(recording),
+                producer: None,
             },
             display_capacity,
         )
@@ -271,8 +278,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             return Err("guarded background requires Capturing source".into());
         }
         if let Some(recording) = &inputs.recording {
-            if recording.is_growing()
-                || !recording.is_fresh()?
+            if !recording.is_fresh()?
                 || !owner.snapshot().commands.is_empty()
                 || owner.snapshot().pending.is_some()
             {
@@ -286,6 +292,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             .recording
             .as_ref()
             .map(RxSessionV2RecorderWorker::handle);
+        inputs.producer = inputs.recording.as_mut().and_then(|r| r.take_producer());
         let session = NEXT_SESSION
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| "guarded session IDs exhausted")?;
@@ -314,9 +321,10 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             recording_close: AtomicBool::new(false),
         });
         publish(
-            inputs.owner.as_ref().expect("start owns source"),
+            inputs.owner.as_mut().expect("start owns source"),
             &shared,
             inputs.recording.as_mut(),
+            &mut inputs.producer,
         )?;
         let worker = shared.clone();
         let join = spawn(Box::new(move || {
@@ -330,6 +338,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                     inputs.owner.as_mut().expect("worker owns source"),
                     &worker,
                     &mut inputs.recording,
+                    &mut inputs.producer,
                 )
             })) {
                 Ok(Ok(())) => None,
@@ -361,12 +370,32 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             if receipt.is_none() {
                 failure.get_or_insert("guarded source receipt unavailable".into());
             }
+            // A panic may leave an unpublished batch even when closure returns
+            // a summary. Never seal that partial prefix as the whole attempt.
+            let terminal = if failure.is_none() {
+                if let (Some(receipt), Some(producer)) = (&receipt, inputs.producer.take()) {
+                    match producer.close(receipt.summary()) {
+                        Ok(terminal) => Some(terminal),
+                        Err(e) => {
+                            if let Some(r) = inputs.recording.as_mut() {
+                                r.fail_recording(&e.to_string());
+                            }
+                            None
+                        }
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
             close_view(&worker, failure.as_deref());
             // Return storage ownership even after a source fault. Source
             // join/release must never wait for optional storage to finish.
             Ok(WorkerResult {
                 owner: inputs.owner.take().expect("worker owns source"),
                 receipt,
+                terminal,
                 recording: inputs.recording.take(),
                 failure,
                 reservation: inputs.reservation.take(),
@@ -409,6 +438,8 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> BackgroundGuardedMotorSessionV2Owner
         }
         self.failure.clone().map_or(Ok(()), Err)
     }
+    /// Growing attachments return the actual summary with an empty records Vec;
+    /// reopen bounded disk pages for canonical traffic, not the display cache.
     pub fn receipt(&self) -> Option<&RxSessionV2Receipt> {
         self.result.as_ref().and_then(|r| r.receipt.as_ref())
     }
@@ -429,11 +460,17 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> BackgroundGuardedMotorSessionV2Owner
             }
             return Err("optional trace admission was explicitly closed".into());
         }
-        result
-            .recording
-            .as_mut()
-            .ok_or("no optional recording")?
-            .finish(result.receipt.clone().ok_or("source receipt unavailable")?)
+        let recording = result.recording.as_mut().ok_or("no optional recording")?;
+        if recording.is_growing() {
+            recording.finish_growing(
+                result
+                    .terminal
+                    .take()
+                    .ok_or("source commitment unavailable")?,
+            )
+        } else {
+            recording.finish(result.receipt.clone().ok_or("source receipt unavailable")?)
+        }
     }
     pub fn close_recording(&mut self) -> Result<RxSessionV2RecorderSnapshot, String> {
         if self.join.is_some() {
@@ -476,9 +513,10 @@ fn semantic(mut value: GuardedMotorSessionV2Snapshot) -> GuardedMotorSessionV2Sn
     value
 }
 fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
-    owner: &GuardedMotorSessionV2Owner<P, C>,
+    owner: &mut GuardedMotorSessionV2Owner<P, C>,
     shared: &Shared,
-    recording: Option<&mut RxSessionV2RecorderWorker>,
+    mut recording: Option<&mut RxSessionV2RecorderWorker>,
+    producer: &mut Option<SegmentedRecordProducer>,
 ) -> Result<(), String> {
     let control = owner.snapshot();
     let start = shared
@@ -487,18 +525,35 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
         .map_err(|_| "guarded v2 view poisoned")?
         .snapshot
         .total_records as usize;
-    let records: Vec<_> = owner.source_records()[start..]
-        .iter()
-        .cloned()
-        .map(Arc::new)
-        .collect();
-    if let Some(recording) = recording {
+    let growing = recording.as_ref().is_some_and(|r| r.is_growing());
+    // Keep draining after optional trace failure/limit/close: storage state must
+    // not reintroduce the finite raw-history stop into the control owner.
+    let records: Vec<_> = if growing {
+        owner
+            .drain_settled_records()
+            .into_iter()
+            .map(Arc::new)
+            .collect()
+    } else {
+        owner.source_records()[start..]
+            .iter()
+            .cloned()
+            .map(Arc::new)
+            .collect()
+    };
+    if let Some(recording) = recording.as_mut() {
         if shared.recording_close.load(Ordering::Acquire) {
             let _ = recording.close_submission();
         }
         // Original settled prefix, before cache eviction. Optional storage
         // refusal stays in its own health; required audit remains authoritative.
         for record in &records {
+            if let Some(p) = producer.as_mut()
+                && let Err(e) = p.observe(record)
+            {
+                recording.fail_recording(&e.to_string());
+                *producer = None;
+            }
             let _ = recording.submit(Arc::clone(record));
         }
     }
@@ -509,13 +564,21 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
             .checked_add(1)
             .ok_or("guarded authority revision exhausted")?;
     }
+    let total = if growing {
+        v.snapshot
+            .total_records
+            .checked_add(records.len() as u64)
+            .ok_or("guarded record counter exhausted")?
+    } else {
+        owner.source_records().len() as u64
+    };
     for r in records {
         if v.records.len() == v.capacity {
             v.records.pop_front();
         }
         v.records.push_back(r);
     }
-    v.snapshot.total_records = owner.source_records().len() as u64;
+    v.snapshot.total_records = total;
     v.snapshot.retained_records = v.records.len();
     v.snapshot.control = control;
     v.snapshot.selection = Some(GuardedMotorSessionV2Selection {
@@ -546,6 +609,7 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
     owner: &mut GuardedMotorSessionV2Owner<P, C>,
     shared: &Shared,
     recording: &mut Option<RxSessionV2RecorderWorker>,
+    producer: &mut Option<SegmentedRecordProducer>,
 ) -> Result<(), String> {
     loop {
         if shared.shutdown.load(Ordering::Acquire) {
@@ -555,7 +619,7 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
             owner.request_stop();
         }
         owner.poll();
-        publish(owner, shared, recording.as_mut())?;
+        publish(owner, shared, recording.as_mut(), producer)?;
         if shared.shutdown.load(Ordering::Acquire)
             || matches!(
                 owner.snapshot().source_state,
@@ -594,7 +658,7 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
                     },
                 })
             };
-            publish(owner, shared, recording.as_mut())?;
+            publish(owner, shared, recording.as_mut(), producer)?;
             let _ = q.result.try_send(result);
         }
         thread::park_timeout(Duration::from_millis(1));
@@ -746,6 +810,7 @@ mod startup_tests {
                     owner: Some(owner),
                     reservation: None,
                     recording: Some(trace),
+                    producer: None,
                 },
                 2,
                 |job| {

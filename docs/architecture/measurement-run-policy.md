@@ -70,6 +70,9 @@ at recording start. The current growing RX implementation is an internal
 checkpoint, not a new product mode or proof that native guarded recording is
 already long-running. Integrate the supported path behind the existing recording
 workflow; report actual capabilities/limits rather than silently switching paths.
+The [guarded application composition](../plans/guarded-growing-recording.md)
+now supports growing optional traces alongside bounded required audit, with the
+same attachment API. Native callers/Settings remain a separate pending boundary.
 
 All outbound actions retain distinguishable intent/dispatch/result audit facts.
 A downloadable full traffic trace is not the same thing as the command audit.

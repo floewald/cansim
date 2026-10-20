@@ -211,7 +211,37 @@ fn blocked_storage_and_queue_overflow_do_not_delay_source_close() {
     )
     .unwrap();
     let storage = recorder.handle();
-    let port = peer::Port::new(20, false, storage.clone());
+    struct AfterWriterEntered {
+        inner: peer::Port,
+        entered: Option<mpsc::Receiver<()>>,
+        first_read: bool,
+    }
+    impl RxSessionV2Port for AfterWriterEntered {
+        fn write_frame(&mut self, bytes: &[u8]) -> Result<(), String> {
+            self.inner.write_frame(bytes)
+        }
+        fn read(&mut self, out: &mut [u8]) -> Result<usize, String> {
+            // Discover is sent and read inside the same poll. Return idle once
+            // so that poll publishes ONLY its settled Write. On the next poll,
+            // wait for sink entry before the read batch can overflow capacity1.
+            // The real peer retains its discovery reply across this idle read.
+            if self.first_read {
+                self.first_read = false;
+                return Ok(0);
+            }
+            if let Some(entered) = self.entered.take() {
+                entered
+                    .recv_timeout(Duration::from_secs(5))
+                    .map_err(|e| e.to_string())?;
+            }
+            self.inner.read(out)
+        }
+    }
+    let port = AfterWriterEntered {
+        inner: peer::Port::new(20, false, storage.clone()),
+        entered: Some(seen),
+        first_read: true,
+    };
     let registry = ConnectionReservationRegistry::new(1).unwrap();
     let mut owner = BackgroundRxSessionV2Owner::start_growing_recorded(
         &registry,
@@ -222,13 +252,16 @@ fn blocked_storage_and_queue_overflow_do_not_delay_source_close() {
         peer::clock(),
     )
     .unwrap();
-    seen.recv_timeout(Duration::from_secs(5)).unwrap();
     wait(&owner.handle(), 20);
     let source = owner.stop().unwrap().unwrap();
     assert!(source.stop_confirmed);
     assert!(source.first_fault.is_none());
     assert_eq!(source.omitted_records, 0);
     assert!(storage.snapshot().unwrap().first_failure.is_some());
+    assert!(
+        !storage.snapshot().unwrap().closed,
+        "writer still blocked until source joins"
+    );
     assert!(
         registry
             .claim(
