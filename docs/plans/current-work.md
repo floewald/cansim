@@ -1,6 +1,6 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-19. Inspect Git before acting. This is not hardware permission.
+Updated: 2026-10-20. Inspect Git before acting. This is not hardware permission.
 
 ## Latest HIL observation — preserve before more work
 
@@ -39,18 +39,17 @@ Docs-only [PR#95](https://github.com/floewald/cansim/pull/95) merged at`9f30ae4`
 main synchronized, incident#86 still open. Earlier setup/tooling PRs#93/#94 are
 integrated; do not repeat their implementation or gates.
 
-Current branch `codex/recording-size-policy`, base`9f30ae4`. The
-[byte-policy checkpoint](recording-size-policy.md) has nine focused red-first
-contracts PASS for explicit limits, reservations, linked continuation and total
-accounting. One focused review PASS; final core report PASS at runtime`bbf23e5`:
-652 tests, format/lint and251 Markdown files, unchanged clean before/after
-samples. Delivery [PR#96](https://github.com/floewald/cansim/pull/96): verify
-integration/synchronize main before the next storage slice; do not repeat this
-policy or its unchanged-runtime gate. No filesystem,
-UI, active preference, owner, protocol or hardware change. Next focused command:
-`cargo test --locked -p cansim-physical --test recording_size_policy_contract --offline`.
+The [byte-policy checkpoint](recording-size-policy.md),
+[PR#96](https://github.com/floewald/cansim/pull/96), is integrated at`eb3ace4`;
+main was synchronized before starting `codex/segmented-recording-prefix` there.
+The [prefix store](segmented-recording-prefix.md) adds linked byte-bounded files
+and bounded-memory sequential recovery beyond8192 records. Prefix closure never
+finalizes a run or invents a source Stop. Focused tests/review and final core gate
+are in progress; inspect actual Git before repeating them. No live-owner, UI,
+Settings, control, firmware or physical change. Next focused command:
+`cargo test --locked -p cansim-recording-local --test session_v2_segmented_prefix --offline`.
 
-Next after integration: segmented writer/reader consumes the policy, then bounded
+Next after integration: producer-bound terminal commitment, then bounded
 live-owner migration, range/index/Settings and measured load/soak acceptance.
 Finite source retention remains a separate blocker. Do not display size limits
 as enforced by the old recorder. First-fault diagnostics, panels/rest-bus, servo

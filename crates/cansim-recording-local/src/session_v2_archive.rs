@@ -25,6 +25,12 @@ pub use stream::RxSessionV2StreamWriter;
 #[path = "session_v2_pages.rs"]
 mod pages;
 pub use pages::read_rx_v2_archive_page;
+#[path = "session_v2_segmented.rs"]
+mod segmented;
+pub use segmented::{
+    RxSessionV2SegmentedWriter, SegmentedAppendOutcome, SegmentedPrefixPage,
+    SegmentedPrefixRecovery, read_rx_v2_segmented_page,
+};
 const HEADER: usize = 20;
 const MAX_RECORDS: usize = 8192;
 const MAX_ENTRY: usize = 4096;
