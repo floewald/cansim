@@ -1,0 +1,91 @@
+{
+  "title": "Cansim CAN bench demo",
+  "sourceRevision": "3d22f075e8553b80e143b80b59b0708499ae2641",
+  "slides": [
+    {
+      "kind": "cover",
+      "title": "Cansim CAN bench demo",
+      "lines": ["Live ECU telemetry", "Logic analyser capture", "Saved and reopened evidence"],
+      "notes": "5–7 minute technical walkthrough. Baseline receives and records telemetry. No Arm, target, reset, flash or actuator demonstration. All live hardware actions wait for current operator preflight and approval. This deck prepares a new demonstration and makes no new HIL acceptance claim."
+    },
+    {
+      "kind": "steps",
+      "title": "Who sends the data?",
+      "steps": [
+        ["1  ECU firmware", "A 10 ms fixture tick creates periodic status and heartbeat frames"],
+        ["2  CAN controller and transceiver", "The controller sends frames on the isolated 500 kbit/s CAN bus"],
+        ["3  Gateway firmware", "The gateway receives CAN and sends encoded observations over UART"],
+        ["4  Cansim", "One source feeds live views and the optional traffic recorder"]
+      ],
+      "notes": "The ECU publishes independently of Cansim. CAN can be active before the host starts, while the host admits current session evidence after Start/Ready. USB provides power and a UART bridge, while CAN links the nodes. Sources: hil/firmware/h1-motor-ecu/main/app_main.c; hil/firmware/h1-portable-cores/src/motor_ecu.c; hil/firmware/h1-gateway/main/h1_gateway_guarded_v2_espidf.c; crates/cansim-application/src/session_v2_rx.rs."
+    },
+    {
+      "kind": "code",
+      "title": "Where transmission happens",
+      "groups": [
+        ["The ECU creates the payload", "h1_motor_ecu_tick_10ms()\nh1_make_status()"],
+        ["The platform adapter submits the frame", "h1_motor_twai_publish_fixed_output()\ntwai_transmit(&message, 0)"]
+      ],
+      "caption": "The ESP CAN controller produces the bus timing",
+      "notes": "Code tour: hil/firmware/h1-motor-ecu/main/app_main.c, advance_due_ticks calls h1_motor_ecu_tick_10ms and publish_if_due. hil/firmware/h1-portable-cores/src/motor_ecu.c builds the payload and signals publication. hil/firmware/h1-motor-ecu/main/h1_motor_twai_espidf.c validates the fixed frame and calls twai_transmit. Payload construction is separate from controller queue submission, controller success and ECU application processing. Source configuration does not certify the currently deployed image."
+    },
+    {
+      "kind": "traffic",
+      "title": "Expected CAN traffic",
+      "table": [
+        ["CAN ID", "Payload", "Nominal period", "What changes"],
+        ["0x101", "8 bytes", "100 ms", "Status counter"],
+        ["0x102", "2 bytes", "500 ms", "Heartbeat counter"]
+      ],
+      "subtitle": "Example status at the lower stop",
+      "payload": "00 00 00 00 04 nn 64 00",
+      "caption": "nn is a counter. Position may stay flat while frames keep arriving",
+      "notes": "Sources: hil/firmware/h1-portable-cores/include/h1/motor_ecu.h and src/motor_ecu.c. Tick period10ms, status every10 ticks, heartbeat every50 ticks. Platform lateness/fault can break these nominal expectations. Example is constructed for initialized internal state, not a recorded live frame: actual0, target0, flags04 lower stop, variable modulo256 counter, rate100 (hex64), reserved0. Positions are fixture state rather than measured shaft feedback. No target command belongs to this baseline."
+    },
+    {
+      "kind": "probes",
+      "title": "Probe locations at the gateway",
+      "table": [
+        ["Lead", "Gateway pin", "Observed direction"],
+        ["CH1 / D0", "TX0 / GPIO1", "Gateway to laptop"],
+        ["CH2 / D1", "RX0 / GPIO3", "Laptop to gateway"],
+        ["CH3 / D2", "D21 / CTX", "Gateway CAN-controller output"],
+        ["CH4 / D3", "D22 / CRX", "Received CAN bus logic"]
+      ],
+      "subtitle": "Shared GND. CAN decoder on CH4 / CRX",
+      "caption": "Proposed capture: 8 MHz, 160 M samples, 20 seconds",
+      "notes": "Source: hil/config/pulseview/README.md and current-working-uart-can.pvs. Confirm actual placement afresh with target power off. CH3 is gateway CTX, not ECU CTX. CH5/GPIO25 and CH6/EN may remain diagnostic raw channels if verified, but the saved four-channel preset disables them. Verify analyser input ratings. No analyser supply output or direct CANH/CANL/USB-data probing. UART1152008N1, non-inverted, LSB first. CAN decoder500000bit/s on CRX, sample point70% in current preset. Sample count/rate/device connection need manual confirmation after restore. No acquisition permission comes from this slide."
+    },
+    {
+      "kind": "uart",
+      "title": "Reading a UART byte",
+      "image": "docs/learning/images/pulseview-uart-capability-reply.png",
+      "settings": "115200 baud\n8 data bits\nNo parity\n1 stop bit",
+      "timing": "Bit ≈ 8.68 µs\nCharacter ≈ 86.8 µs",
+      "caption": "Historical capture, 11 Oct 2026. UART bytes carry encoded gateway packets",
+      "notes": "Authentic operator screenshot, previously approved/versioned in docs/learning/images/pulseview-uart-capability-reply.png. See docs/learning/uart-capture-walkthrough.md. It shows a legacy capability reply and teaches UART framing, not a new run or a guarded-v2 payload example. Bit duration1/115200s. Character has1 start,8 data,1 stop. CAN500k nominal bit2us is a separate link. Align unrelated clocks by matching bytes/counters in overlapping windows rather than subtracting absolute times."
+    },
+    {
+      "kind": "sequence",
+      "title": "Live demo sequence",
+      "lines": [
+        "1   Start the bounded analyser acquisition",
+        "2   Connect capture once with traffic recording enabled",
+        "3   Show CAN frames and the UART exchange",
+        "4   Stop capture, close resources, finish saved files",
+        "5   Open the saved recording and compare the evidence"
+      ],
+      "caption": "PulseView acquires live. Zoom and decode the completed window afterwards",
+      "notes": "Fresh preflight: actual gateway/ECU roles and endpoints, isolated500k bus, common ground/termination, absent actuator, matching profile/image state and no competing serial owner. Historical gateway0001 and ECU6 need reconfirmation. In native development app enable Record traffic from Connect and bounded serial diagnostics. Start proposed20s acquisition, verify progress, allow about2s before one Connect. Observe about5s then Stop capture, await actual receipt, Close resources. After closure choose Finish saved files and verify traffic/audit completion, then Open saved recording. Avoid Stop traffic recording for a complete whole-attempt demonstration because that closes admission with an incomplete prefix. Save full waveform.sr locally. No reset/Arm/Apply/reconnect. Sources: GuardedV2Monitor.tsx and GuardedSavedRecording.tsx under apps/cansim-desktop/src; hil/config/pulseview/README.md."
+    },
+    {
+      "kind": "evidence",
+      "title": "Evidence and fallback",
+      "groups": [
+        ["A matching frame across observation points", "Compare CAN ID, payload and counter in the shared interval\nCheck the saved source summary and recording state"],
+        ["If the live attempt fails", "Preserve the failure and switch to a labelled saved capture\nKeep the intermittent startup issue open"]
+      ],
+      "notes": "The analyser's whole20s count and a shorter host capture count need not match. Compare a shared interval after Ready. CAN ACK means a controller acknowledged a frame; it does not identify application-level processing or motor motion. Digital thresholds do not establish analogue margins. Local CAN decoder has CRC/error/overload limitations, documented in hil/fixtures/rewired-breadboard-2026-10-19.md. Preserve original waveform, diagnostic/support export and traffic/audit artifacts on fault. No automatic reset/reflash/reconnect until green. Label every saved screenshot/capture as historical. Optional software-only demo is explicitly synthetic. Incident#86 remains open. After the demo, discuss named panel signals/actions and Rust-owned rest-bus behavior. CAPL source compatibility is not selected."
+    }
+  ]
+}
