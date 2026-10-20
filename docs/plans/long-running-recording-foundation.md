@@ -114,6 +114,33 @@ recovery truth. No implementation or test PASS is implied. First red test:
 pure byte reservation before file creation (exact fit, one byte over and an
 undersized policy). Format implementation will still need its final diff review.
 
+## Native integration clarification — 2026-10-20
+
+The user selected **one recording workflow**, not separate receive-only and
+control recording modes. PRs#96–#98 provide verified byte policy, storage and
+growing RX composition; PR#98 is integrated at`782dc0d`. Their RX-only scope is
+an internal verification boundary, not the intended native UI. Follow the
+[measurement/recording contract](../architecture/measurement-run-policy.md#one-recording-workflow).
+
+Next implementation checkpoints stay small on one bounded integration outcome:
+
+1. Remove whole-history dependence from the guarded source/correlation path
+   while preserving pending-command evidence, ordering and explicit permission.
+   Reuse the growing optional trace; do not simply attach its worker to the
+   finite guarded owner or remove a retention guard without replacement.
+2. Compose actual source → optional traffic recorder alongside independent
+   required command audit. Verify trace limit/failure does not revoke control,
+   required-audit failure still inhibits new commands, and source close/finish
+   retain distinct truthful receipts. Keep audit bounds explicit; do not silently
+   make them unlimited or weaken mandatory-audit policy.
+3. Bind size policy through Settings and the existing native recording workflow.
+   No extra receive-only recording panel/mode. Settings edits affect future
+   recordings; current capture/transmit permission is unchanged.
+
+This is a planning clarification, not implemented native behavior or permission
+for physical experiments. Headless software checks can proceed while the user
+is remote; native visual/HIL acceptance waits for availability and authorization.
+
 ## Following slices — do not fold into L1a
 
 1. **L1b live intake:** remove whole-history retention as a capture stop condition
