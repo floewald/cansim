@@ -694,6 +694,125 @@ fn audited_cycle(h: &GuardedMotorSessionV2Handle) {
     wait_state(h, |s| s.control.disarm_confirmed);
 }
 
+// Empty delimiters exercise original read retention, not CAN throughput. Each
+// batch is observed before the next; wall deadlines only guard worker progress.
+fn grow_monitor(b: &Bench, h: &GuardedMotorSessionV2Handle, batches: u64) {
+    let initial = h.snapshot().unwrap().total_records;
+    for batch in 0..batches {
+        for _ in 0..32 {
+            b.actions.send(Action::Bytes(vec![0; 256])).unwrap();
+        }
+        wait_state(h, |s| {
+            s.closed || s.total_records >= initial + (batch + 1) * 32
+        });
+        let state = h.snapshot().unwrap();
+        assert!(!state.closed, "{state:?}");
+        assert!(state.worker_failure.is_none());
+        assert!(state.retained_records <= 2);
+    }
+}
+
+#[test]
+fn unrecorded_monitor_passes_old_caps_then_correlates_required_audited_cycle() {
+    let mut b = setup();
+    let mut bg = Background::start_monitor(b.source.take().unwrap(), 2).unwrap();
+    let h = bg.handle();
+    grow_monitor(&b, &h, 263);
+    assert!(h.page(None, 2).unwrap().omitted_before_page > 8192);
+    assert!(bg.recording_handle().is_none());
+    audited_cycle(&h);
+    h.request_capture_stop();
+    wait_state(&h, |s| s.closed);
+    assert!(b.closed.load(Ordering::SeqCst));
+    bg.close().unwrap();
+    let receipt = bg.receipt().unwrap();
+    assert_eq!(receipt.state, RxSessionV2State::Stopped);
+    assert!(receipt.stop_confirmed && receipt.first_fault.is_none());
+    assert!(
+        receipt.records.is_empty(),
+        "no hidden whole-run raw journal"
+    );
+    assert!(receipt.frames > 0);
+    assert_eq!((receipt.omitted_records, receipt.omitted_bytes), (0, 0));
+    assert!(h.snapshot().unwrap().selection.is_none());
+    assert!(bg.finish_recording().is_err());
+    bg.finish_audit().unwrap();
+    assert!(
+        b.registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "after monitor close"
+            )
+            .is_ok()
+    );
+    assert_eq!(b.writes.load(Ordering::SeqCst), 3);
+    let audit = open_guarded_audit_v1(&b.path).unwrap();
+    assert!(audit.closed.is_some());
+    assert!(audit.entries.len() <= 32);
+    assert_eq!(
+        audit
+            .entries
+            .iter()
+            .filter(|e| matches!(e, GuardedAuditEntryV1::Dispatch { .. }))
+            .count(),
+        3
+    );
+}
+
+#[test]
+fn rolling_monitor_does_not_hide_source_fault_or_restore_authority() {
+    let mut b = setup();
+    let mut bg = Background::start_monitor(b.source.take().unwrap(), 2).unwrap();
+    let h = bg.handle();
+    grow_monitor(&b, &h, 34); // beyond the old byte cap, then an independent fault
+    let selection = h.snapshot().unwrap().selection.unwrap();
+    let (entered, observed) = mpsc::sync_channel(1);
+    let (release, resume) = mpsc::channel();
+    b.actions
+        .send(Action::Block(entered, resume, true))
+        .unwrap();
+    observed.recv_timeout(Duration::from_secs(5)).unwrap();
+    release.send(()).unwrap();
+    wait_state(&h, |s| s.closed);
+    assert!(b.closed.load(Ordering::SeqCst));
+    bg.close().unwrap();
+    let receipt = bg.receipt().unwrap();
+    assert_eq!(receipt.state, RxSessionV2State::Failed);
+    assert!(receipt.first_fault.is_some() && !receipt.stop_confirmed);
+    assert!(receipt.records.is_empty());
+    assert!(!h.snapshot().unwrap().control.armed);
+    assert!(
+        h.submit(selection, GuardedMotorSessionV2Action::Arm)
+            .is_err()
+    );
+    assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+    assert!(
+        b.registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "fault closed before audit finish"
+            )
+            .is_ok()
+    );
+    bg.finish_audit().unwrap();
+}
+
+#[test]
+fn rejected_monitor_capacity_closes_source_without_dispatch() {
+    let mut b = setup();
+    assert!(Background::start_monitor(b.source.take().unwrap(), 0).is_err());
+    assert!(b.closed.load(Ordering::SeqCst));
+    assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+    assert!(
+        b.registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "rejected monitor"
+            )
+            .is_ok()
+    );
+}
+
 #[test]
 fn growing_guarded_trace_passes_old_caps_then_correlates_audited_cycle() {
     use cansim_recording_local::SegmentedPrefixRecovery;

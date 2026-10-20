@@ -41,6 +41,13 @@ explicit source/resource/storage closure. The CLI/legacy finite tools keep their
 own documented limits; these Settings do not silently migrate them. Browser preview deliberately
 cannot read or save local preferences.
 
+With **Record traffic from Connect** unchecked, the native monitor still uses
+bounded rolling display history without the old whole-history stop. It does
+not save a `capture.csrs`: older evicted observations cannot be reopened. Display
+eviction is not CAN loss. Required command audit remains independent, and the
+one-cycle Arm/target/Disarm limits do not change. This has software regression
+coverage; representative load and long-duration hardware acceptance are pending.
+
 Invalid, unsupported or oversized saved settings produce an error rather than
 silently choosing a default. **Reload settings** retries a read; an explicit
 **Restore default** can repair a malformed regular preference file. Filesystem

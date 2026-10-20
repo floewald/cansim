@@ -207,7 +207,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
     pub fn records(&self) -> &[RxSessionV2Record] {
         &self.records
     }
-    /// Growing attachment only, after a complete owner operation. Writes have
+    /// Rolling attachment only, after a complete owner operation. Writes have
     /// settled by now; clearing this batch cannot reset admission/session state.
     pub(crate) fn drain_settled(&mut self) -> Vec<RxSessionV2Record> {
         self.bytes = 0;
