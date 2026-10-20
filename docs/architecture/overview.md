@@ -824,7 +824,17 @@ separate from I/O/source/audit failure. The owned inspector reads growing
 directories or legacy finite files at exact u64 offsets,128 records per page,
 off the event thread and without a source lock. Both retain sequential full-prefix
 verification, not indexed-range performance. Native rendering, HIL and soak are
-pending; unrecorded/legacy finite paths and fixed command/audit bounds are unchanged.
+pending; legacy finite paths and fixed command/audit bounds are unchanged.
+
+The [unrecorded monitor attachment](../plans/bounded-unrecorded-monitor.md)
+now drains settled batches with the same bounded display path when native
+traffic recording is off. Its compact terminal receipt retains actual source
+state/counts, not a hidden whole-run journal. Evicted raw observations are no
+longer available without optional recording; display eviction is not source
+loss. Independent required audit, pending correlations and one-cycle control
+permissions remain unchanged. Legacy application `start`/finite recorded APIs
+still retain bounded whole receipts for their existing CLI consumers. This is
+an internal compatibility boundary, not another user-facing recording mode.
 
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at

@@ -81,6 +81,7 @@ struct Shared {
     shutdown: AtomicBool,
     stop: AtomicBool,
     recording_close: AtomicBool,
+    drain_records: bool,
 }
 #[derive(Clone)]
 pub struct GuardedMotorSessionV2Handle {
@@ -188,6 +189,7 @@ struct Inputs<P: RxSessionV2Port, C: FnMut() -> u64> {
     reservation: Option<Arc<ConnectionReservation>>,
     recording: Option<RxSessionV2RecorderWorker>,
     producer: Option<SegmentedRecordProducer>,
+    rolling_monitor: bool,
 }
 impl<P: RxSessionV2Port, C: FnMut() -> u64> Drop for Inputs<P, C> {
     fn drop(&mut self) {
@@ -230,6 +232,25 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                 reservation: None,
                 recording: None,
                 producer: None,
+                rolling_monitor: false,
+            },
+            display_capacity,
+        )
+    }
+    /// Rolling monitor with bounded display history and independently required
+    /// command audit. No optional traffic recorder or whole-run raw receipt is
+    /// retained; evicted observations cannot be reopened after this attachment.
+    pub fn start_monitor(
+        owner: GuardedMotorSessionV2Owner<P, C>,
+        display_capacity: usize,
+    ) -> Result<Self, String> {
+        Self::start_inputs(
+            Inputs {
+                owner: Some(owner),
+                reservation: None,
+                recording: None,
+                producer: None,
+                rolling_monitor: true,
             },
             display_capacity,
         )
@@ -249,6 +270,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                 reservation: None,
                 recording: Some(recording),
                 producer: None,
+                rolling_monitor: false,
             },
             display_capacity,
         )
@@ -319,6 +341,10 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             shutdown: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             recording_close: AtomicBool::new(false),
+            // Fixed by attachment, not subsequent optional-storage health. The
+            // finite compatibility APIs still retain their whole raw receipt.
+            drain_records: inputs.rolling_monitor
+                || inputs.recording.as_ref().is_some_and(|r| r.is_growing()),
         });
         publish(
             inputs.owner.as_mut().expect("start owns source"),
@@ -438,8 +464,9 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> BackgroundGuardedMotorSessionV2Owner
         }
         self.failure.clone().map_or(Ok(()), Err)
     }
-    /// Growing attachments return the actual summary with an empty records Vec;
-    /// reopen bounded disk pages for canonical traffic, not the display cache.
+    /// Rolling monitors and growing attachments return the actual summary with
+    /// an empty records Vec. Only recorded traffic can be reopened from disk;
+    /// display eviction is not a saved history. Legacy finite starts retain it.
     pub fn receipt(&self) -> Option<&RxSessionV2Receipt> {
         self.result.as_ref().and_then(|r| r.receipt.as_ref())
     }
@@ -519,22 +546,22 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
     producer: &mut Option<SegmentedRecordProducer>,
 ) -> Result<(), String> {
     let control = owner.snapshot();
-    let start = shared
-        .view
-        .lock()
-        .map_err(|_| "guarded v2 view poisoned")?
-        .snapshot
-        .total_records as usize;
-    let growing = recording.as_ref().is_some_and(|r| r.is_growing());
-    // Keep draining after optional trace failure/limit/close: storage state must
-    // not reintroduce the finite raw-history stop into the control owner.
-    let records: Vec<_> = if growing {
+    // Drain only between complete owner operations, including pending writes.
+    // Keep doing so without a recorder or after trace failure/limit/close:
+    // optional storage must not impose a finite raw-history stop on control.
+    let records: Vec<_> = if shared.drain_records {
         owner
             .drain_settled_records()
             .into_iter()
             .map(Arc::new)
             .collect()
     } else {
+        let start = shared
+            .view
+            .lock()
+            .map_err(|_| "guarded v2 view poisoned")?
+            .snapshot
+            .total_records as usize;
         owner.source_records()[start..]
             .iter()
             .cloned()
@@ -564,7 +591,7 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
             .checked_add(1)
             .ok_or("guarded authority revision exhausted")?;
     }
-    let total = if growing {
+    let total = if shared.drain_records {
         v.snapshot
             .total_records
             .checked_add(records.len() as u64)
@@ -811,6 +838,7 @@ mod startup_tests {
                     reservation: None,
                     recording: Some(trace),
                     producer: None,
+                    rolling_monitor: false,
                 },
                 2,
                 |job| {

@@ -74,8 +74,14 @@ independent. Exact gates/review/integration status belongs in that plan; inspect
 Git before repeating checkpoints. [PR#101](https://github.com/floewald/cansim/pull/101):
 core680/native87/full frontend/256 Markdown PASS at`1d84328`, clean unchanged
 samples, targeted review PASS. Verify integration/main sync before new work.
-Next proposed: unrecorded-monitor growth, then indexed ranges and separately
-agreed load/soak. The user is
+Active slice: [bounded unrecorded monitoring](bounded-unrecorded-monitor.md),
+branch `codex/bounded-unrecorded-monitor`, base`bdcfdc7`. Native recording-off
+Connect now selects settled-batch draining and bounded display, not a hidden
+whole journal; legacy finite APIs/CLI receipts remain intact. Focused native
+old-cap regression and application growth/control/fault/capacity checks pass;
+final review/gate/integration status belongs in that plan. Next proposed:
+indexed ranges, then separately agreed load/soak. UI work is after the demo.
+The user is
 remote: software/headless work only, native visual/HIL checks pending.
 First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.
 

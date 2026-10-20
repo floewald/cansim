@@ -75,6 +75,11 @@ now supports growing optional traces alongside bounded required audit, with the
 same attachment API. [Native Settings integration](../plans/native-growing-recording.md)
 now binds size policy behind existing guarded traffic recording, without another
 recording mode. Native-window/HIL/load acceptance remains separate.
+The native monitor also drains settled raw batches when traffic recording is
+unchecked, retaining only bounded display history and the actual terminal
+source summary. Eviction is not CAN loss or a saved trace; optional recording
+is needed to reopen older raw observations. This changes neither required
+command audit nor transmit permission. Legacy finite CLI APIs remain separate.
 
 All outbound actions retain distinguishable intent/dispatch/result audit facts.
 A downloadable full traffic trace is not the same thing as the command audit.

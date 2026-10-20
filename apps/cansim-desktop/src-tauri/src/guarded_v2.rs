@@ -621,7 +621,7 @@ fn setup(
     let started = if let Some(recording) = recording {
         BackgroundGuardedMotorSessionV2Owner::start_recorded(owner, 128, recording)
     } else {
-        BackgroundGuardedMotorSessionV2Owner::start(owner, 128)
+        BackgroundGuardedMotorSessionV2Owner::start_monitor(owner, 128)
     };
     started
         .map(|worker| PreparedSession {
@@ -2352,6 +2352,64 @@ mod tests {
         let finished = state.finish_trace(&live.attempt_id).unwrap();
         assert!(finished.audit_finished && !finished.recording.unwrap().finished);
         assert!(peer.lock().unwrap().controls.is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_unrecorded_monitor_outlives_old_caps_without_inventing_saved_history() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                request(),
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        let initial = live.total_records.parse::<u64>().unwrap();
+        // Synthetic empty delimiters grow raw reads without inventing CAN
+        // sequence advancement. There is deliberately no optional trace sink.
+        for batch in 0..520 {
+            peer.lock().unwrap().incoming.extend(vec![0; 4096]);
+            wait_view(&state, &live.attempt_id, |s| {
+                assert!(
+                    s.connected && s.error.is_none(),
+                    "history limit stopped monitor: {s:?}"
+                );
+                s.total_records.parse::<u64>().unwrap() >= initial + (batch + 1) * 16
+            });
+        }
+        peer.lock().unwrap().incoming.extend(vector(
+            include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+            "read.2",
+        ));
+        let observed = wait_view(&state, &live.attempt_id, |s| !s.observations.is_empty());
+        assert!(observed.can_arm && observed.recording.is_none());
+        assert!(observed.display_omitted.parse::<u64>().unwrap() > 8192);
+        assert!(!Path::new(&live.destination).join("capture.csrs").exists());
+        state.stop(&live.attempt_id).unwrap();
+        wait_view(&state, &live.attempt_id, |s| !s.connected);
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert_eq!(closed.capture_stop_confirmed, Some(true));
+        assert_eq!(closed.source_omitted_records.as_deref(), Some("0"));
+        assert_eq!(closed.source_omitted_bytes.as_deref(), Some("0"));
+        assert!(state.finish(&live.attempt_id).unwrap().audit_finished);
+        assert!(state.inspect_recording(&live.attempt_id, "0").is_err());
+        let rows = state.lock().unwrap();
+        let receipt = rows[&live.attempt_id]
+            .worker
+            .as_ref()
+            .unwrap()
+            .receipt()
+            .unwrap();
+        assert_eq!(receipt.frames, 1);
+        assert!(receipt.records.is_empty() && receipt.first_fault.is_none());
+        assert!(peer.lock().unwrap().controls.is_empty());
+        drop(rows);
         let _ = std::fs::remove_dir_all(dir);
     }
 

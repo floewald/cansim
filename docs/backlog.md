@@ -106,7 +106,9 @@ demo and provides a finite receive/store/reopen command. One freshly authorized
 hardware acceptance remains open. The [growing application/native path](plans/native-growing-recording.md)
 now has software evidence for bounded live handoff, producer-bound finalization,
 Settings-bound size/linked-trace budgets and owned page inspection alongside
-independent required audit. Unrecorded-monitor growth, indexed ranges and
+independent required audit. [Unrecorded native monitoring](plans/bounded-unrecorded-monitor.md)
+also drains settled batches into bounded display without a hidden raw journal;
+legacy finite CLI APIs remain intact. Indexed ranges and
 representative load/soak remain separate next work; no long-duration HIL claim.
 PRs #49/#50 generalize provider–consumer checks and add bounded offline RX-v2
 record pages (542-test software gate; no new HIL). The

@@ -30,7 +30,8 @@ pub struct GuardedMotorSessionV2Snapshot {
     pub audit_failure: Option<String>,
     pub audit_gap: bool,
     /// Compact-audit coalescing, not dropped CAN/source input. Original packet
-    /// observations remain in the separate raw traffic journal.
+    /// observations are separate from compact audit; rolling monitors may evict
+    /// them unless optional traffic recording retains them.
     pub coalesced_audit_evidence: usize,
 }
 struct Command {
@@ -605,7 +606,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         if self.coalesced_audit_evidence > 0 {
             self.record(GuardedAuditEntryV1::HostDecision {intent:None,at:HostReceiptTimeUs::new(now),
                 reason:GuardedAuditReasonV1::ConnectionClosed,
-                detail:format!("compact audit coalesced {} repeated/unowned TX results; original evidence remains in the raw traffic journal",self.coalesced_audit_evidence)});
+                detail:format!("compact audit coalesced {} repeated/unowned TX results; optional raw traffic recording/display is separate",self.coalesced_audit_evidence)});
         }
         self.closed_at = Some(HostReceiptTimeUs::new(now));
         Some(rx.close())
@@ -642,7 +643,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     pub fn source_records(&self) -> &[RxSessionV2Record] {
         self.rx.as_ref().map_or(&[], |r| r.records())
     }
-    /// Called only between complete owner operations by the growing publisher.
+    /// Called only between complete owner operations by a rolling publisher.
     /// poll has consumed every Admission before this point; a dispatch may have
     /// appended a settled Write afterward. Command writes, correlations and audit
     /// tickets own their bounded evidence independently of these journal indices.
