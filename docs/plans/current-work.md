@@ -46,7 +46,8 @@ The [prefix store](segmented-recording-prefix.md) adds linked byte-bounded files
 and bounded-memory sequential recovery beyond8192 records. Prefix closure never
 finalizes a run or invents a source Stop. Sixteen new focused tests and one
 targeted review PASS. Final core report PASS at runtime`c700869`:668 tests,
-format/lint and252 Markdown files, unchanged clean samples. Verify PR integration
+format/lint and252 Markdown files, unchanged clean samples. Delivery
+[PR#97](https://github.com/floewald/cansim/pull/97): verify integration
 and synchronize main before continuing; do not repeat this unchanged gate.
 No live-owner, UI,
 Settings, control, firmware or physical change. Next focused command:

@@ -85,7 +85,8 @@ Final core report PASS at runtime`c700869036ec6fb75eaaa453982feec53011c6e7`:
 before/after samples and656770ms elapsed. Other profiles were not selected;
 no native/frontend, representative-load or hardware claim is implied.
 
-Implementation and review complete; verify PR integration and synchronize main
+Delivery [PR#97](https://github.com/floewald/cansim/pull/97).
+Implementation and review complete; verify integration and synchronize main
 before another behavior change. Do not repeat this unchanged-runtime gate.
 Next L1a checkpoint after integration: producer-bound terminal commitment and
 complete-run finalization, still before live-owner attachment and Settings.
