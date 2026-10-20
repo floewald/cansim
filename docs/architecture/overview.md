@@ -781,6 +781,17 @@ not enforcement by existing finite recorders, live-owner migration or a new
 Settings control. User-selected limits will belong in Settings when a supported
 recorder binds and enforces them; no production default is selected here.
 
+The separate [segmented prefix store](../plans/segmented-recording-prefix.md)
+now consumes that policy for create-new linked RX-v2 files. It retains bounded
+writer state and reads at most256 selected records while verifying the entire
+contiguous prefix sequentially. First-trace metadata and structural closure
+are included in the trace/run budgets. Gaps, foreign segments and damaged tails
+cannot reconnect later history; uncertain I/O latches without retry. This
+checkpoint deliberately has no complete-run finalization: `run.pending` remains
+even after segment closure, and no source summary/Stop is invented. The finite
+live owner, native recorder, Settings and command audit remain unchanged;
+producer-bound terminal commitment and bounded live intake are still required.
+
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at
 most 8192 facts and returns pages of at most 256, with reusable empty-tail

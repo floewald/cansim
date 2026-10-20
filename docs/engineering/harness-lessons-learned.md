@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: A reader must enforce the writer's policy, not only its checksums
+
+The segmented-prefix review found that a correctly chained extra segment could
+be imported under a stop-at-limit policy that forbade linked continuation.
+Red-first reader checks also exposed missing header-budget and closure-reserve
+validation. Enforce the same persisted policy on both sides of storage, including
+structural bytes and the closest CRC-valid but policy-invalid artifact. Keep
+inventory damage separate from the local scan boundary so a late gap preserves
+earlier valid segments without reconnecting later history. These are software
+format invariants, not cryptographic integrity or universal crash guarantees.
+
 ## 2026-10: A control/source fault must not silently define diagnostic policy
 
 The guarded gateway's source-failure tests correctly asserted revoked permission,
