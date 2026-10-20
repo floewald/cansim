@@ -141,7 +141,9 @@ Checkpoints1–2 now have the software-only
 [guarded growing composition](guarded-growing-recording.md): the same
 `start_recorded` API supports growing optional traffic while preserving bounded
 required audit and the fixed control cycle. Native callers still select finite
-storage; checkpoint3 is next. No Settings control is working-looking but unused.
+storage at that checkpoint. [Checkpoint3](native-growing-recording.md) now binds
+Settings and growing storage in the existing guarded native workflow, including
+owned saved inspection. No native-rendering, HIL or soak result is implied.
 
 This is a planning clarification, not implemented native behavior or permission
 for physical experiments. Headless software checks can proceed while the user

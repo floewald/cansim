@@ -72,7 +72,9 @@ already long-running. Integrate the supported path behind the existing recording
 workflow; report actual capabilities/limits rather than silently switching paths.
 The [guarded application composition](../plans/guarded-growing-recording.md)
 now supports growing optional traces alongside bounded required audit, with the
-same attachment API. Native callers/Settings remain a separate pending boundary.
+same attachment API. [Native Settings integration](../plans/native-growing-recording.md)
+now binds size policy behind existing guarded traffic recording, without another
+recording mode. Native-window/HIL/load acceptance remains separate.
 
 All outbound actions retain distinguishable intent/dispatch/result audit facts.
 A downloadable full traffic trace is not the same thing as the command audit.

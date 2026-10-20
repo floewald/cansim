@@ -124,6 +124,7 @@ struct NativeRecording {
     finished: bool,
     closed: bool,
     failure: Option<String>,
+    limit_reason: Option<String>,
     admission_closed: bool,
     finish_attempted: bool,
 }
@@ -135,6 +136,7 @@ fn recording_view(s: RxSessionV2RecorderSnapshot, admission_closed: bool) -> Nat
         finished: s.finished,
         closed: s.closed,
         failure: s.first_failure,
+        limit_reason: s.limit_reason.map(|r| format!("{r:?}")),
         admission_closed,
         finish_attempted: false,
     }
@@ -482,6 +484,7 @@ fn setup(
     destination: &Path,
     nonce: [u8; 16],
     request: &NativeGuardedRequest,
+    size_policy: cansim_physical::recording_size::RecordingSizePolicy,
     diagnostics: &mut Option<Arc<NativeDiagnostics>>,
     opener: impl FnOnce(Option<cansim_esp32_serial::DiagnosticCapture>) -> Result<NativePort, String>,
 ) -> Result<PreparedSession, SetupFailure> {
@@ -511,10 +514,15 @@ fn setup(
         channel: 0,
     };
     let recording = if request.record_traffic {
-        Some(RxSessionV2RecorderWorker::start(
+        Some(RxSessionV2RecorderWorker::start_growing(
             256,
-            RxSessionV2Recording::create(destination.join("capture.csrs"), source)
-                .map_err(|e| e.to_string())?,
+            GrowingRxSessionV2Recording::create(
+                destination.join("capture.csrs"),
+                crate::guarded_v2::nonce(),
+                source,
+                size_policy,
+            )
+            .map_err(|e| e.to_string())?,
         )?)
     } else {
         None
@@ -698,6 +706,7 @@ impl NativeGuardedV2 {
                     admission_closed: row.trace_admission_closed,
                     finish_attempted: row.trace_finish_attempted,
                     failure_present: r.first_failure.is_some() || row.trace_finish_error.is_some(),
+                    limit_reason: r.limit_reason.map(|r| format!("{r:?}")),
                 }),
             },
             diagnostics: diagnostic.as_ref().map(|d| d.support_summary()),
@@ -772,6 +781,7 @@ impl NativeGuardedV2 {
             &destination,
             nonce,
             &request,
+            settings.size_policy(),
             &mut diagnostics,
             opener,
         );
@@ -852,7 +862,7 @@ impl NativeGuardedV2 {
             }
             row.destination.join("capture.csrs")
         };
-        // Never hold source/registry locks across the finite file scan. This
+        // Never hold source/registry locks across the verified prefix scan. This
         // immutable closed writer cannot resume, even after a failed finish.
         read_page(id, &path, offset)
     }
@@ -1337,6 +1347,33 @@ mod tests {
         let settings = RecordingStorageSettings::resolve(&dir, None).unwrap();
         (dir, settings)
     }
+    // Only short fixture traces; production inspection always pages at128.
+    fn open_trace(path: impl AsRef<Path>) -> RxSessionV2Archive {
+        let p = open_growing_rx_session_v2_page(path, 0, 256).unwrap();
+        assert!(p.verified_records <= 256);
+        RxSessionV2Archive {
+            source: p.source,
+            records: p.records,
+            summary: p.summary,
+            recovery: match p.recovery {
+                SegmentedPrefixRecovery::Finalized => RxSessionV2ArchiveRecovery::Finalized,
+                SegmentedPrefixRecovery::Incomplete => RxSessionV2ArchiveRecovery::Incomplete,
+                SegmentedPrefixRecovery::Damaged => RxSessionV2ArchiveRecovery::Damaged,
+            },
+        }
+    }
+    fn trace_bytes(path: &Path) -> BTreeMap<String, Vec<u8>> {
+        std::fs::read_dir(path)
+            .unwrap()
+            .map(|e| {
+                let e = e.unwrap();
+                (
+                    e.file_name().to_string_lossy().to_string(),
+                    std::fs::read(e.path()).unwrap(),
+                )
+            })
+            .collect()
+    }
     fn open(peer: Arc<Mutex<Peer>>) -> NativePort {
         open_observed(peer, None)
     }
@@ -1608,9 +1645,7 @@ mod tests {
         );
         assert!(text.contains("read error:TimedOut:None -"));
         assert!(!text.contains("truncation=Some"));
-        let recording =
-            open_rx_session_v2_archive(Path::new(&failed.destination).join("capture.csrs"))
-                .unwrap();
+        let recording = open_trace(Path::new(&failed.destination).join("capture.csrs"));
         assert_eq!(recording.records.len(), 3);
         assert!(recording.summary.is_none());
         assert_eq!(recording.recovery, RxSessionV2ArchiveRecovery::Incomplete);
@@ -2075,7 +2110,7 @@ mod tests {
                         .unwrap()
                         .path();
                     assert!(
-                        attempt.join("capture.csrs").is_file(),
+                        attempt.join("capture.csrs").is_dir(),
                         "trace preflight precedes serial open"
                     );
                     Ok(open(peer.clone()))
@@ -2116,10 +2151,7 @@ mod tests {
         state.finish(&live.attempt_id).unwrap();
         let finished = state.finish_trace(&live.attempt_id).unwrap();
         assert!(finished.recording.unwrap().finished);
-        let recorded = open_rx_session_v2_archive(
-            std::path::Path::new(&live.destination).join("capture.csrs"),
-        )
-        .unwrap();
+        let recorded = open_trace(std::path::Path::new(&live.destination).join("capture.csrs"));
         let rows = state.lock().unwrap();
         let receipt = rows[&live.attempt_id]
             .worker
@@ -2127,11 +2159,15 @@ mod tests {
             .unwrap()
             .receipt()
             .unwrap();
-        assert_eq!(recorded.records, receipt.records);
+        assert!(
+            receipt.records.is_empty(),
+            "growing closure does not clone history"
+        );
+        assert_eq!(recorded.summary, Some(receipt.summary()));
         drop(rows);
         saved_page_contract(&recorded.records);
         let path = Path::new(&live.destination).join("capture.csrs");
-        let bytes = std::fs::read(&path).unwrap();
+        let bytes = trace_bytes(&path);
         let writes = peer.lock().unwrap().writes.len();
         let saved = state.inspect_recording(&live.attempt_id, "0").unwrap();
         let saved = serde_json::to_value(saved).unwrap();
@@ -2144,11 +2180,7 @@ mod tests {
                 .iter()
                 .any(|r| r["frame"]["identifier"] == "0x101")
         );
-        assert_eq!(
-            std::fs::read(path).unwrap(),
-            bytes,
-            "inspection is read-only"
-        );
+        assert_eq!(trace_bytes(&path), bytes, "inspection is read-only");
         assert_eq!(
             peer.lock().unwrap().writes.len(),
             writes,
@@ -2182,6 +2214,144 @@ mod tests {
             .unwrap()
             .recording = None;
         assert!(state.inspect_recording(&live.attempt_id, "0").is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_native_consumes_saved_policy_rotates_and_reports_total_budget_without_source_stop()
+     {
+        // Actual preference save/read -> native start -> writer -> owned inspector.
+        // Empty delimiters are raw journal growth, not simulated CAN frames.
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, defaults) = fixture();
+        let preference = dir.with_extension("preferences");
+        let sizes = serde_json::from_value(
+            serde_json::json!({"maxTraceMiB":"1","maxRunMiB":"3","atTraceLimit":"continueLinked"}),
+        )
+        .unwrap();
+        crate::recording_settings::save_preferences(&dir, &preference, None, sizes, |a, b| {
+            std::fs::rename(a, b)
+        })
+        .unwrap();
+        let settings = crate::recording_settings::load_policy(&dir, &preference).unwrap();
+        assert_ne!(settings.size_policy(), defaults.size_policy());
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let mut req = request();
+        req.record_traffic = true;
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        // Save a different policy after Connect; it cannot enlarge this writer.
+        let changed = serde_json::from_value(
+            serde_json::json!({"maxTraceMiB":"64","maxRunMiB":"1024","atTraceLimit":"stop"}),
+        )
+        .unwrap();
+        crate::recording_settings::save_preferences(&dir, &preference, None, changed, |a, b| {
+            std::fs::rename(a, b)
+        })
+        .unwrap();
+        for _ in 0..1100 {
+            let before = state
+                .status(&live.attempt_id)
+                .unwrap()
+                .total_records
+                .parse::<u64>()
+                .unwrap();
+            peer.lock().unwrap().incoming.extend(vec![0; 4096]);
+            wait_view(&state, &live.attempt_id, |s| {
+                s.total_records.parse::<u64>().unwrap() >= before + 16
+            });
+            let saved = state.status(&live.attempt_id).unwrap().recording.unwrap();
+            assert!(
+                saved.failure.is_none(),
+                "unexpected queue/I/O failure: {saved:?}"
+            );
+            if saved.limit_reason.is_some() {
+                break;
+            }
+            // Pace this correctness fixture to storage rather than claiming load.
+            wait_view(&state, &live.attempt_id, |s| {
+                s.recording
+                    .as_ref()
+                    .is_some_and(|r| r.acknowledged == s.total_records || r.limit_reason.is_some())
+            });
+        }
+        let limited = wait_view(&state, &live.attempt_id, |s| {
+            s.recording
+                .as_ref()
+                .is_some_and(|r| r.limit_reason.as_deref() == Some("TotalRunBudget"))
+        });
+        assert!(limited.connected && limited.can_arm && limited.error.is_none());
+        assert!(limited.total_records.parse::<u64>().unwrap() > 8192);
+        let path = Path::new(&live.destination).join("capture.csrs");
+        assert!(
+            std::fs::read_dir(&path).unwrap().count() >= 3,
+            "multiple linked segments plus pending marker"
+        );
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert_eq!(closed.capture_stop_confirmed, Some(false));
+        assert!(state.finish(&live.attempt_id).unwrap().audit_finished);
+        let finished = state.finish_trace(&live.attempt_id).unwrap();
+        assert!(!finished.recording.unwrap().finished);
+        let page = serde_json::to_value(state.inspect_recording(&live.attempt_id, "8200").unwrap())
+            .unwrap();
+        assert_eq!(page["recovery"], "Incomplete");
+        assert!(page["summary"].is_null());
+        assert!(!page["records"].as_array().unwrap().is_empty());
+        assert!(peer.lock().unwrap().controls.is_empty());
+        let report = state.support_source(&live.attempt_id).unwrap();
+        assert_eq!(
+            report.attempt.recording.unwrap().limit_reason.as_deref(),
+            Some("TotalRunBudget")
+        );
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_file(preference);
+    }
+
+    #[test]
+    fn guarded_v2_trace_size_limit_is_not_source_or_audit_failure() {
+        use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let settings = settings.with_size_policy(
+            RecordingSizePolicy::new(1024, 100000, TraceLimitBehavior::StopRecording).unwrap(),
+        );
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let mut req = request();
+        req.record_traffic = true;
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        let limited = wait_view(&state, &live.attempt_id, |s| {
+            s.recording
+                .as_ref()
+                .is_some_and(|r| r.limit_reason.is_some())
+        });
+        assert!(limited.connected && limited.can_arm && limited.error.is_none());
+        assert!(limited.recording.as_ref().unwrap().failure.is_none());
+        assert_eq!(
+            serde_json::to_value(limited).unwrap()["recording"]["limitReason"],
+            "TraceSizeLimit"
+        );
+        state.close(&live.attempt_id).unwrap();
+        state.finish(&live.attempt_id).unwrap();
+        let finished = state.finish_trace(&live.attempt_id).unwrap();
+        assert!(finished.audit_finished && !finished.recording.unwrap().finished);
+        assert!(peer.lock().unwrap().controls.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2424,8 +2594,7 @@ mod tests {
         assert!(finished.audit_finished && finished.recording.unwrap().finished);
         let audit =
             open_guarded_audit_v1(Path::new(&live.destination).join("commands.audit")).unwrap();
-        let trace =
-            open_rx_session_v2_archive(Path::new(&live.destination).join("capture.csrs")).unwrap();
+        let trace = open_trace(Path::new(&live.destination).join("capture.csrs"));
         assert!(matches!(
             trace.recovery,
             RxSessionV2ArchiveRecovery::Finalized
@@ -2497,8 +2666,7 @@ mod tests {
         state.close(&live.attempt_id).unwrap();
         assert!(state.finish_trace(&live.attempt_id).is_err());
         assert!(state.finish(&live.attempt_id).unwrap().audit_finished);
-        let trace =
-            open_rx_session_v2_archive(Path::new(&live.destination).join("capture.csrs")).unwrap();
+        let trace = open_trace(Path::new(&live.destination).join("capture.csrs"));
         assert_ne!(trace.recovery, RxSessionV2ArchiveRecovery::Finalized);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -2736,8 +2904,7 @@ mod tests {
         );
         assert!(peer.lock().unwrap().closed);
         assert!(leases.claim("failed setup released").is_ok());
-        let trace = open_rx_session_v2_archive(Path::new(&failed.destination).join("capture.csrs"))
-            .unwrap();
+        let trace = open_trace(Path::new(&failed.destination).join("capture.csrs"));
         assert_eq!(trace.recovery, RxSessionV2ArchiveRecovery::Incomplete);
         let rows = state.lock().unwrap();
         assert_eq!(

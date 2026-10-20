@@ -3,7 +3,7 @@
 **New guarded-v2 path:** the [headless fixed-cycle guide](../../hil/docs/session-v2-guarded-cli.md)
 has the software-demo, recording/reopen and separately authorized physical-run
 commands. It needs the separate guarded-v2 image. The native v2 monitor below
-now supports the explicit fixed guarded cycle and optional finite trace. Legacy H2
+now supports the explicit fixed guarded cycle and optional size-bounded growing trace. Legacy H2
 controls still use v1: do not expect that old screen to operate the new image.
 
 This guide gives you a short, honest demonstration route for Cansim today:
@@ -102,8 +102,9 @@ source receipt when available, otherwise explicitly only its handshake prefix.
 
 The audit is `commands.audit` in the displayed unique attempt directory, bound
 to Settings' recording destination at Connect. To retain all original traffic,
-select **Record traffic from Connect** before connecting; its separate file is
-`capture.csrs`. It includes the handshake prefix and later original records,
+select **Record traffic from Connect** before connecting; its separate linked
+recording directory is `capture.csrs`. [Settings](recording-storage.md) binds its
+size limits at Connect. It includes the handshake prefix and later original records,
 not the display cache. Submitted and acknowledged counts differ while storage
 works. Optional recording failure does not replace required-audit health.
 
@@ -141,8 +142,8 @@ whole-attempt finalization; capture/audit/control remain separate.
 Offline inspect the closed optional file from the repository root:
 
 ```text
-cargo run --locked -p cansim-esp32-serial --example session-v2-rx-bench --offline -- \
-  --inspect /absolute/path/from/the/monitor/capture.csrs
+cargo run --locked -p cansim-application --example growing-rx-recording --offline -- \
+  inspect /absolute/path/from/the/monitor/capture.csrs 0 128
 ```
 
 The same source now feeds **Received motor observations**: only exact
@@ -156,10 +157,12 @@ page, the inspector says so rather than showing a different frame. Source/query
 failure or closure labels retained observations historical, not live readings.
 These model-status values are not measured servo position or command ACK.
 
-This native path is software-tested, not yet HIL accepted. Finite source bounds
-remain 8192 records/256 KiB, stream 4 MiB,
-display 128 records, eight retained attempts per app process. No indefinite
-capture, powered servo or generic TX is implied.
+The native growing-recording path is software-tested, not yet HIL/soak accepted.
+With traffic recording selected, settled batches no longer accumulate the old
+8192-record/256KiB source history; Settings bounds disk growth. Display remains
+128 records, with eight retained attempts per app process and the same fixed
+command/audit cycle. Unrecorded and legacy finite paths retain their old bounds.
+No representative-rate, indefinite-capture, powered-servo or generic-TX claim follows.
 
 Analysis now has a working stacked chart with a time grid, received-sample
 markers and a left-side searchable signal table. Checkbox, coloured name and
@@ -188,8 +191,9 @@ running recording continue, and legend values still describe the latest retained
 observations, not values at the frozen cursor. Resume catches up to the latest
 sample; Fit history reveals all loaded samples again. Without new samples the
 window does not advance or assert device freshness. Chart controls do not remove
-the finite recorder limits; [long-running recording](../backlog.md) is a separate
-milestone.
+the selected recorder's bounds. Guarded-v2 traffic uses Settings-bound disk
+budgets; unrecorded/legacy finite tools keep their old limits. Representative
+load and long-duration [acceptance](../backlog.md) remain separate.
 
 Use **Earlier / Later** to pan a quarter-window and the **magnifier + / −** buttons to
 zoom around its midpoint. Either action pauses following while reception keeps

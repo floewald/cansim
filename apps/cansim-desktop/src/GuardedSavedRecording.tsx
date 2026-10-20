@@ -86,7 +86,7 @@ export function GuardedSavedRecording({ attemptId, eligible }: Props) {
       <button disabled={browserPreview || busy || !shown?.nextRecord} onClick={() => shown?.nextRecord && load(shown.nextRecord)}>Next saved page</button>
     </div>
     {!eligible && <p>Available after Close resources and a finished or closed traffic writer.</p>}
-    <p className="signal-source">Read-only · current app’s owned capture.csrs only. Each page replaces the previous 128 original records at most; the reader checks the entire finite prefix.</p>
+    <p className="signal-source">Read-only · current app’s owned capture.csrs only. Each page replaces the previous 128 original records at most; the reader verifies the complete contiguous prefix.</p>
     {busy && <p role="status">Reading saved recording…</p>}
     {error && <p role="alert" className="error">Saved inspection only: {error}</p>}
     {shown && <>

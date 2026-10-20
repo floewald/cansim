@@ -46,6 +46,7 @@ pub(crate) struct RecordingSummary {
     pub(crate) admission_closed: bool,
     pub(crate) finish_attempted: bool,
     pub(crate) failure_present: bool,
+    pub(crate) limit_reason: Option<String>,
 }
 #[derive(Default)]
 pub(crate) struct ErrorDetails {

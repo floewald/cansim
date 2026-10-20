@@ -202,12 +202,14 @@ disk space or a losslessness promise. It is separate from chart follow controls
 and from R2's first bounded start/stop workflow. Current physical-stream-v1 is
 still capped at 4096 facts and is not this implementation.
 
-The [2026-10-19 L1a plan](long-running-recording-foundation.md) now proposes the
-next storage-growth tracer and separates it from finite live-owner migration,
-indexed range access/settings and measured long-run acceptance. It is planning,
-not a delivered segmented format or an increased finite cap.
+The [L1a track](long-running-recording-foundation.md) now has delivered byte policy,
+segmented growth/recovery, bounded live handoff and producer-bound finalization.
+[Native guarded recording](native-growing-recording.md) binds Settings and reads
+owned pages alongside independent required audit. Unrecorded-monitor growth,
+indexed access and representative load/soak remain open. This is software
+composition, not measured long-duration hardware acceptance.
 
-Before implementation, select chunk/index growth, queue/memory bounds, disk
+For the remaining acceptance, preserve selected queue/memory bounds, disk
 budget/full policy, slow-writer/backpressure behavior, explicit stop/drain and
 recovery semantics. No silent rolling deletion by default. Prove range queries
 and display windows do not load the full recording; chart reduction cannot

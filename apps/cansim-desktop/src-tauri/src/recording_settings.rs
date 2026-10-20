@@ -10,6 +10,7 @@ use std::sync::{
 };
 
 use cansim_application::{MAX_RECORDING_DIRECTORY_BYTES, RecordingStorageSettings};
+use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
@@ -26,6 +27,62 @@ pub struct DesktopRecordingStorageSettings {
     default_directory: String,
     custom_directory: Option<String>,
     effective_directory: String,
+    size_policy: NativeRecordingSizeSettings,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NativeRecordingSizeSettings {
+    #[serde(rename = "maxTraceMiB")]
+    max_trace_mib: String,
+    #[serde(rename = "maxRunMiB")]
+    max_run_mib: String,
+    at_trace_limit: LimitBehavior,
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+enum LimitBehavior {
+    Stop,
+    ContinueLinked,
+}
+impl NativeRecordingSizeSettings {
+    fn policy(&self) -> Result<RecordingSizePolicy, String> {
+        fn bytes(value: &str) -> Result<u64, String> {
+            if value.is_empty()
+                || value.len() > 20
+                || value.starts_with('0')
+                || !value.bytes().all(|b| b.is_ascii_digit())
+            {
+                return Err(
+                    "recording sizes must be positive whole MiB in canonical decimal".into(),
+                );
+            }
+            value
+                .parse::<u64>()
+                .ok()
+                .and_then(|n| n.checked_mul(1024 * 1024))
+                .ok_or("recording size exceeds u64 byte range".into())
+        }
+        RecordingSizePolicy::new(
+            bytes(&self.max_trace_mib)?,
+            bytes(&self.max_run_mib)?,
+            match self.at_trace_limit {
+                LimitBehavior::Stop => TraceLimitBehavior::StopRecording,
+                LimitBehavior::ContinueLinked => TraceLimitBehavior::ContinueLinkedTrace,
+            },
+        )
+        .map_err(|e| e.to_string())
+    }
+    fn from_policy(p: RecordingSizePolicy) -> Self {
+        Self {
+            max_trace_mib: (p.max_trace_bytes() / (1024 * 1024)).to_string(),
+            max_run_mib: (p.max_run_bytes() / (1024 * 1024)).to_string(),
+            at_trace_limit: match p.trace_limit_behavior() {
+                TraceLimitBehavior::StopRecording => LimitBehavior::Stop,
+                TraceLimitBehavior::ContinueLinkedTrace => LimitBehavior::ContinueLinked,
+            },
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -33,6 +90,8 @@ pub struct DesktopRecordingStorageSettings {
 struct StoredPreference {
     version: u8,
     custom_directory: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    size_policy: Option<NativeRecordingSizeSettings>,
 }
 
 fn presentation(
@@ -47,6 +106,7 @@ fn presentation(
         default_directory: text(settings.default_directory())?,
         custom_directory: settings.custom_directory().map(text).transpose()?,
         effective_directory: text(settings.effective_directory())?,
+        size_policy: NativeRecordingSizeSettings::from_policy(settings.size_policy()),
     })
 }
 
@@ -69,7 +129,7 @@ pub(crate) fn load_policy(
     default: &Path,
     preference: &Path,
 ) -> Result<RecordingStorageSettings, String> {
-    let custom = if regular_preference(preference)? {
+    let (custom, size) = if regular_preference(preference)? {
         let file = File::open(preference)
             .map_err(|e| format!("could not read recording preference: {e}"))?;
         let mut bytes = Vec::new();
@@ -81,21 +141,27 @@ pub(crate) fn load_policy(
         }
         let saved: StoredPreference = serde_json::from_slice(&bytes)
             .map_err(|e| format!("invalid recording preference: {e}"))?;
-        if saved.version != 1 {
-            return Err("unsupported recording preference version".to_owned());
-        }
-        saved.custom_directory
+        let size = match (saved.version, saved.size_policy) {
+            (1, None) => None,
+            (2, Some(size)) => Some(size.policy()?),
+            _ => return Err("unsupported or incomplete recording preference version".to_owned()),
+        };
+        (saved.custom_directory, size)
     } else {
-        None
+        (None, None)
     };
-    let settings =
+    let mut settings =
         RecordingStorageSettings::resolve(default, custom.as_deref()).map_err(|e| e.to_string())?;
+    if let Some(size) = size {
+        settings = settings.with_size_policy(size);
+    }
     // Fail before a capture can create files if this host path cannot cross
     // the current UTF-8 desktop presentation boundary.
     presentation(&settings)?;
     Ok(settings)
 }
 
+#[cfg(test)]
 fn save(
     default: &Path,
     preference: &Path,
@@ -106,20 +172,41 @@ fn save(
     })
 }
 
+#[cfg(test)]
 fn save_with_publish(
     default: &Path,
     preference: &Path,
     custom: Option<&str>,
     publish: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
 ) -> Result<DesktopRecordingStorageSettings, String> {
+    let defaults = RecordingStorageSettings::resolve(default, custom).map_err(|e| e.to_string())?;
+    save_preferences(
+        default,
+        preference,
+        custom,
+        NativeRecordingSizeSettings::from_policy(defaults.size_policy()),
+        publish,
+    )
+}
+
+pub(crate) fn save_preferences(
+    default: &Path,
+    preference: &Path,
+    custom: Option<&str>,
+    size: NativeRecordingSizeSettings,
+    publish: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+) -> Result<DesktopRecordingStorageSettings, String> {
     // Validate everything before touching preferences; directory writability
     // belongs to capture-start preflight, not this path selection operation.
-    let settings = RecordingStorageSettings::resolve(default, custom).map_err(|e| e.to_string())?;
+    let settings = RecordingStorageSettings::resolve(default, custom)
+        .map_err(|e| e.to_string())?
+        .with_size_policy(size.policy()?);
     let snapshot = presentation(&settings)?;
     regular_preference(preference)?;
     let bytes = serde_json::to_vec(&StoredPreference {
-        version: 1,
+        version: 2,
         custom_directory: snapshot.custom_directory.clone(),
+        size_policy: Some(snapshot.size_policy.clone()),
     })
     .map_err(|e| e.to_string())?;
     let parent = preference
@@ -207,6 +294,7 @@ pub async fn get_recording_storage_settings(
 pub async fn save_recording_storage_settings(
     app: tauri::AppHandle,
     custom_directory: Option<String>,
+    size_policy: NativeRecordingSizeSettings,
 ) -> Result<DesktopRecordingStorageSettings, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<RecordingSettingsIo>();
@@ -215,7 +303,13 @@ pub async fn save_recording_storage_settings(
             .lock()
             .map_err(|_| "recording settings lock was poisoned".to_owned())?;
         let (default, preference) = paths(&app)?;
-        save(&default, &preference, custom_directory.as_deref())
+        save_preferences(
+            &default,
+            &preference,
+            custom_directory.as_deref(),
+            size_policy,
+            |a, b| fs::rename(a, b),
+        )
     })
     .await
     .map_err(|e| format!("recording settings worker failed: {e}"))?
@@ -251,6 +345,98 @@ mod tests {
     impl Drop for Fixture {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn v1_migration_preserves_folder_without_rewriting_then_v2_binds_exact_size_snapshot() {
+        let f = Fixture::new();
+        fs::create_dir(f.preference().parent().unwrap()).unwrap();
+        let old =
+            serde_json::to_vec(&serde_json::json!({"version":1,"customDirectory":f.0.join("old")}))
+                .unwrap();
+        fs::write(f.preference(), &old).unwrap();
+        let before = load_policy(&f.default(), &f.preference()).unwrap();
+        assert_eq!(before.effective_directory(), f.0.join("old"));
+        assert_eq!(
+            fs::read(f.preference()).unwrap(),
+            old,
+            "reading is not migration publication"
+        );
+        let size = NativeRecordingSizeSettings {
+            max_trace_mib: "128".into(),
+            max_run_mib: "2048".into(),
+            at_trace_limit: LimitBehavior::ContinueLinked,
+        };
+        save_preferences(
+            &f.default(),
+            &f.preference(),
+            before.custom_directory().unwrap().to_str(),
+            size.clone(),
+            |a, b| fs::rename(a, b),
+        )
+        .unwrap();
+        let after = load_policy(&f.default(), &f.preference()).unwrap();
+        assert_eq!(after.size_policy(), size.policy().unwrap());
+        assert_eq!(after.effective_directory(), before.effective_directory());
+        assert_ne!(
+            after.size_policy(),
+            before.size_policy(),
+            "old start-bound policy is immutable"
+        );
+        let json: serde_json::Value =
+            serde_json::from_slice(&fs::read(f.preference()).unwrap()).unwrap();
+        assert_eq!(json["version"], 2);
+        assert_eq!(json["sizePolicy"]["maxTraceMiB"], "128");
+        assert_eq!(json["sizePolicy"]["atTraceLimit"], "continueLinked");
+    }
+
+    #[test]
+    fn invalid_size_precision_and_unknown_behavior_refuse_before_replacing_preferences() {
+        let f = Fixture::new();
+        save(&f.default(), &f.preference(), None).unwrap();
+        let old = fs::read(f.preference()).unwrap();
+        for value in [
+            "",
+            "0",
+            "01",
+            "1.5",
+            " 1",
+            "-1",
+            "17592186044416",
+            "18446744073709551616",
+        ] {
+            let size = NativeRecordingSizeSettings {
+                max_trace_mib: value.into(),
+                max_run_mib: "1024".into(),
+                at_trace_limit: LimitBehavior::Stop,
+            };
+            assert!(
+                save_preferences(
+                    &f.default(),
+                    &f.preference(),
+                    None,
+                    size,
+                    |a, b| fs::rename(a, b)
+                )
+                .is_err()
+            );
+            assert_eq!(fs::read(f.preference()).unwrap(), old);
+        }
+        let exact = NativeRecordingSizeSettings {
+            max_trace_mib: "17592186044415".into(),
+            max_run_mib: "17592186044415".into(),
+            at_trace_limit: LimitBehavior::ContinueLinked,
+        };
+        assert_eq!(
+            exact.policy().unwrap().max_trace_bytes(),
+            18446744073708503040
+        );
+        for value in [
+            serde_json::json!({"maxTraceMiB":64,"maxRunMiB":"1024","atTraceLimit":"stop"}),
+            serde_json::json!({"maxTraceMiB":"64","maxRunMiB":"1024","atTraceLimit":"overwriteOld"}),
+        ] {
+            assert!(serde_json::from_value::<NativeRecordingSizeSettings>(value).is_err());
         }
     }
 

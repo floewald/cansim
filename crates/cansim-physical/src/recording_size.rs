@@ -1,7 +1,8 @@
 //! Start-bound recording size policy, separate from source health and authority.
 //! These are pure capacity decisions, not storage admission/persistence receipts.
 //! The segmented prefix writer supplies encoded costs and enforces the decision;
-//! the existing finite/live recorders and native Settings do not consume it yet.
+//! native guarded recording binds it from Settings; legacy finite tools keep
+//! their own explicit bounds.
 
 use std::fmt;
 

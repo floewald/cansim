@@ -66,9 +66,16 @@ core PASS at`20d59c5` (679 tests, format/lint,255 Markdown), clean unchanged
 samples; one targeted review PASS. One preexisting RX blocked-writer test race
 was repaired with an explicit publication barrier, not a runtime policy change.
 Verify integration/main synchronization in Git before repeating a checkpoint.
-Next: Settings binding in the existing native workflow; indexed ranges and
-load/soak follow. Current native recordings still select finite storage;
-do not imply their size limits are already configurable/enforced. The user is
+Active slice: [native growing recording](native-growing-recording.md), branch
+`codex/native-growing-recording`, base`a8a1ec9`. Settings-bound growing optional
+traffic and owned inspection implemented; focused composition passes saved
+policy/linked growth/total limit beyond8192 records while capture/audit remain
+independent. Exact gates/review/integration status belongs in that plan; inspect
+Git before repeating checkpoints. [PR#101](https://github.com/floewald/cansim/pull/101):
+core680/native87/full frontend/256 Markdown PASS at`1d84328`, clean unchanged
+samples, targeted review PASS. Verify integration/main sync before new work.
+Next proposed: unrecorded-monitor growth, then indexed ranges and separately
+agreed load/soak. The user is
 remote: software/headless work only, native visual/HIL checks pending.
 First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.
 

@@ -103,7 +103,11 @@ Its [CLI composition](plans/session-v2-recording-cli.md) now records the synthet
 demo and provides a finite receive/store/reopen command. One freshly authorized
 [HIL recording run](../hil/fixtures/session-v2-recording-2026-10-16.md) passes:
 61 real frames, 465 acknowledged/reopened records and clean Stop. Long-running
-storage contracts and guarded audit/native migration remain open.
+hardware acceptance remains open. The [growing application/native path](plans/native-growing-recording.md)
+now has software evidence for bounded live handoff, producer-bound finalization,
+Settings-bound size/linked-trace budgets and owned page inspection alongside
+independent required audit. Unrecorded-monitor growth, indexed ranges and
+representative load/soak remain separate next work; no long-duration HIL claim.
 PRs #49/#50 generalize provider–consumer checks and add bounded offline RX-v2
 record pages (542-test software gate; no new HIL). The
 [demo delivery checkpoint](plans/demo-delivery-checkpoint.md) fixes the remaining

@@ -114,12 +114,14 @@ source; Incomplete/Damaged files have no invented terminal Stop/fault/retention
 summary. A closed failed-setup writer can be inspected as an unfinalized prefix.
 
 Inspection is disabled until the source is joined and its independent traffic
-writer is finished or closed. It never silently closes either. The entire finite
+writer is finished or closed. It never silently closes either. The entire contiguous
 prefix is scanned off the event thread for each page; memory is bounded, but
 this is not indexed or representative-load-tested. Browser preview cannot read
 native files. Reopening an older recording after app restart, a file picker,
 persistent catalog and replay are separate planned features; the CLI inspection
-above remains available for explicitly selected stable local files.
+above remains available for explicitly selected stable legacy files. New native
+recordings use a linked directory; use the growing CLI inspection shown in the
+[demo guide](demo-getting-started.md), or the same owned native inspector.
 
 The `--archive` path provides no durability during capture. The incremental
 `--record` path acknowledges saved entries on an independent storage worker;
