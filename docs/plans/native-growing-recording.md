@@ -61,5 +61,25 @@ Read-only legacy finite inspection remains supported. Source/audit/control
 policy, setup-failure prefix and explicit finalization remain independent.
 
 One targeted plan/completed-diff review PASS, no actionable P1/P2 finding.
-Final core/native/frontend receipts pending. No real
-user preference, GUI or hardware was used; temporary test storage only.
+Final gates PASS at`1d843288238e000139574b80806e38ba2df24302`, all with clean
+unchanged before/after samples:
+
+- Core:680 Rust tests, formatting/strict lint and256 Markdown files;
+  `target/cansim/validation/1792484901282723000-28999-0/` (1083668ms).
+- Native:87 tests and all-target strict Clippy;
+  `target/cansim/validation/1792484952403482000-29298-0/`.
+- Frontend: clean install, TypeScript/Vite build and full browserless suite with
+  Node24.21.0/npm11.19.0;
+  `target/cansim/validation/1792484952403502000-29299-0/`.
+
+The install repeats the unchanged dependency advisory/install-script warnings
+already recorded in [F6d evidence](devops-local-gates.md). No dependency or script
+approval policy change; passing this gate is not security proof. No real user
+preference, GUI or hardware was used; temporary test storage only. Subsequent
+receipt/status edits are docs-only and need only Markdown/diff validation.
+
+Delivery [PR#101](https://github.com/floewald/cansim/pull/101); verify integration
+and synchronize main before new behavior. Next proposed small software slice:
+remove the remaining unrecorded-monitor lifetime/history cap, then indexed range
+access. Representative load and real-duration HIL soak require a named workload
+and fresh physical authorization; incident#86 stays open.

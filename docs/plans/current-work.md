@@ -71,8 +71,11 @@ Active slice: [native growing recording](native-growing-recording.md), branch
 traffic and owned inspection implemented; focused composition passes saved
 policy/linked growth/total limit beyond8192 records while capture/audit remain
 independent. Exact gates/review/integration status belongs in that plan; inspect
-Git before repeating checkpoints. Next: indexed ranges and separately agreed
-load/soak; unrecorded monitor growth remains separate. The user is
+Git before repeating checkpoints. [PR#101](https://github.com/floewald/cansim/pull/101):
+core680/native87/full frontend/256 Markdown PASS at`1d84328`, clean unchanged
+samples, targeted review PASS. Verify integration/main sync before new work.
+Next proposed: unrecorded-monitor growth, then indexed ranges and separately
+agreed load/soak. The user is
 remote: software/headless work only, native visual/HIL checks pending.
 First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.
 
