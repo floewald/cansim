@@ -44,8 +44,11 @@ The [byte-policy checkpoint](recording-size-policy.md),
 main was synchronized before starting `codex/segmented-recording-prefix` there.
 The [prefix store](segmented-recording-prefix.md) adds linked byte-bounded files
 and bounded-memory sequential recovery beyond8192 records. Prefix closure never
-finalizes a run or invents a source Stop. Focused tests/review and final core gate
-are in progress; inspect actual Git before repeating them. No live-owner, UI,
+finalizes a run or invents a source Stop. Sixteen new focused tests and one
+targeted review PASS. Final core report PASS at runtime`c700869`:668 tests,
+format/lint and252 Markdown files, unchanged clean samples. Verify PR integration
+and synchronize main before continuing; do not repeat this unchanged gate.
+No live-owner, UI,
 Settings, control, firmware or physical change. Next focused command:
 `cargo test --locked -p cansim-recording-local --test session_v2_segmented_prefix --offline`.
 

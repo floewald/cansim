@@ -79,7 +79,13 @@ guard and focused follow-up are PASS. No remaining review finding.
 
 ## Resume
 
-Focused tests/review complete; final core gate pending. Next command:
-`cargo xtask report core`.
+Final core report PASS at runtime`c700869036ec6fb75eaaa453982feec53011c6e7`:
+668 tests, format/lint and252 Markdown files. Local receipt
+`target/cansim/validation/1792475543332936000-8600-0/` records unchanged clean
+before/after samples and656770ms elapsed. Other profiles were not selected;
+no native/frontend, representative-load or hardware claim is implied.
+
+Implementation and review complete; verify PR integration and synchronize main
+before another behavior change. Do not repeat this unchanged-runtime gate.
 Next L1a checkpoint after integration: producer-bound terminal commitment and
 complete-run finalization, still before live-owner attachment and Settings.
