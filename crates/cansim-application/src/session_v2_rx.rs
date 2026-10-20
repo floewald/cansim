@@ -207,6 +207,12 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
     pub fn records(&self) -> &[RxSessionV2Record] {
         &self.records
     }
+    /// Growing attachment only, after a complete owner operation. Writes have
+    /// settled by now; clearing this batch cannot reset admission/session state.
+    pub(crate) fn drain_settled(&mut self) -> Vec<RxSessionV2Record> {
+        self.bytes = 0;
+        std::mem::take(&mut self.records)
+    }
     pub fn first_fault(&self) -> Option<&str> {
         self.first_fault.as_deref()
     }

@@ -1,10 +1,12 @@
-//! Finite autonomous RX-v2 intake with optional whole-attempt recording.
+//! Autonomous RX-v2 intake: existing finite paths and explicit growing RX
+//! recording. Guarded owners and native integration remain separate.
 use crate::{
     ConnectionReservation, ConnectionReservationRegistry, ConnectionReservationTarget,
     RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
     RxSessionV2RecorderHandle, RxSessionV2RecorderSnapshot, RxSessionV2RecorderWorker,
     RxSessionV2State, RxSessionV2Summary,
 };
+use cansim_recording_local::{SegmentedRecordProducer, SegmentedTerminalCommitment};
 use std::{
     collections::VecDeque,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -104,6 +106,8 @@ impl RxSessionV2LiveHandle {
     }
 }
 pub struct BackgroundRxSessionV2Owner {
+    growing: bool,
+    terminal: Option<SegmentedTerminalCommitment>,
     handle: RxSessionV2LiveHandle,
     cancel: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
@@ -114,6 +118,7 @@ pub struct BackgroundRxSessionV2Owner {
     recording: Option<RxSessionV2RecorderWorker>,
 }
 struct WorkerResult {
+    terminal: Option<SegmentedTerminalCommitment>,
     source: Result<RxSessionV2Receipt, String>,
     recording: Option<RxSessionV2RecorderWorker>,
 }
@@ -146,8 +151,27 @@ impl BackgroundRxSessionV2Owner {
         C: FnMut() -> u64 + Send + 'static,
     {
         let status = recorder.handle().snapshot()?;
-        if !status.accepting || status.submitted != 0 {
+        if recorder.is_growing() || !status.accepting || status.submitted != 0 {
             return Err("attachment requires a fresh accepting recorder".into());
+        }
+        Self::start_inner(registry, target, settings, Some(recorder), factory, clock)
+    }
+    /// Explicit RX-only growing path. Original records are streamed independently
+    /// of the display cache; the closed receipt retains only the source summary.
+    pub fn start_growing_recorded<P, C>(
+        registry: &ConnectionReservationRegistry,
+        target: ConnectionReservationTarget,
+        settings: BackgroundRxSessionV2Settings,
+        recorder: RxSessionV2RecorderWorker,
+        factory: impl FnOnce() -> Result<P, String> + Send + 'static,
+        clock: C,
+    ) -> Result<Self, String>
+    where
+        P: RxSessionV2Port + Send + 'static,
+        C: FnMut() -> u64 + Send + 'static,
+    {
+        if !recorder.is_growing() || !recorder.is_fresh()? {
+            return Err("fresh growing recorder required".into());
         }
         Self::start_inner(registry, target, settings, Some(recorder), factory, clock)
     }
@@ -195,6 +219,8 @@ impl BackgroundRxSessionV2Owner {
         let worker_stop = stop.clone();
         let worker_lease = reservation.clone();
         let recording_handle = recording.as_ref().map(RxSessionV2RecorderWorker::handle);
+        let growing = recording.as_ref().is_some_and(|r| r.is_growing());
+        let mut producer = recording.as_mut().and_then(|r| r.take_producer());
         let join = thread::Builder::new()
             .name("cansim-session-v2-rx".into())
             .spawn(move || {
@@ -204,7 +230,11 @@ impl BackgroundRxSessionV2Owner {
                         worker_lease,
                         &worker_view,
                         (&worker_cancel, &worker_stop),
-                        recording.as_mut(),
+                        Journal {
+                            recording: recording.as_mut(),
+                            growing,
+                            producer: &mut producer,
+                        },
                         factory,
                         clock,
                     )
@@ -222,13 +252,29 @@ impl BackgroundRxSessionV2Owner {
                 }
                 // Return storage ownership without joining it. Source Stop and
                 // reservation release must not await a blocked filesystem call.
+                let terminal = if let (Ok(receipt), Some(producer)) = (&result, producer) {
+                    match producer.close(receipt.summary()) {
+                        Ok(terminal) => Some(terminal),
+                        Err(e) => {
+                            if let Some(r) = recording.as_mut() {
+                                r.fail_recording(&e.to_string());
+                            }
+                            None
+                        }
+                    }
+                } else {
+                    None
+                };
                 WorkerResult {
+                    terminal,
                     source: result,
                     recording,
                 }
             })
             .map_err(|e| bounded(&e.to_string()))?;
         Ok(Self {
+            growing,
+            terminal: None,
             handle: RxSessionV2LiveHandle { view },
             cancel,
             stop,
@@ -250,6 +296,17 @@ impl BackgroundRxSessionV2Owner {
     pub fn finish_recording(&mut self) -> Result<RxSessionV2RecorderSnapshot, String> {
         if self.join.is_some() {
             return Err("close/join source before recording finish".into());
+        }
+        if self.growing {
+            let terminal = self
+                .terminal
+                .take()
+                .ok_or("closed source commitment unavailable")?;
+            return self
+                .recording
+                .as_mut()
+                .ok_or("no attached recorder")?
+                .finish_growing(terminal);
         }
         let receipt = self
             .receipt()
@@ -291,6 +348,7 @@ impl BackgroundRxSessionV2Owner {
                 Ok(result) => {
                     self.result = Some(result.source);
                     self.recording = result.recording;
+                    self.terminal = result.terminal;
                 }
                 Err(_) => self.result = Some(Err("RX-v2 worker unavailable".into())),
             }
@@ -312,6 +370,8 @@ impl BackgroundRxSessionV2Owner {
         self.join_worker()
     }
     #[must_use]
+    /// Growing mode keeps no whole-history Vec here; use the bounded disk reader.
+    /// State, Stop confirmation and omissions still describe the actual source.
     pub fn receipt(&self) -> Option<&RxSessionV2Receipt> {
         match &self.result {
             Some(Ok(r)) => Some(r),
@@ -332,9 +392,11 @@ fn bounded(text: &str) -> String {
     text[..end].into()
 }
 fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
-    owner: &RxSessionV2Owner<P, C>,
+    owner: &mut RxSessionV2Owner<P, C>,
     shared: &Mutex<View>,
     mut recording: Option<&mut RxSessionV2RecorderWorker>,
+    growing: bool,
+    producer: &mut Option<SegmentedRecordProducer>,
 ) -> Result<(), String> {
     // Only settled owner records reach the projection. A write's pending→result
     // mutation occurs inside one owner operation, never after publication.
@@ -343,11 +405,23 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
         .map_err(|_| "RX-v2 view poisoned")?
         .snapshot
         .total_records as usize;
-    let records: Vec<_> = owner.records()[start..]
-        .iter()
-        .map(|r| Arc::new(r.clone()))
-        .collect();
+    let records: Vec<_> = if growing {
+        owner.drain_settled().into_iter().map(Arc::new).collect()
+    } else {
+        owner.records()[start..]
+            .iter()
+            .map(|r| Arc::new(r.clone()))
+            .collect()
+    };
     for record in &records {
+        if let Some(p) = producer.as_mut()
+            && let Err(e) = p.observe(record)
+        {
+            if let Some(r) = recording.as_mut() {
+                r.fail_recording(&e.to_string());
+            }
+            *producer = None;
+        }
         if let Some(recorder) = recording.as_mut() {
             // Recorder owns its first refusal. Observation must continue; this
             // RX-only attachment changes no command authority or CAN loss fact.
@@ -357,13 +431,21 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
     // Publish one coherent cache/count/phase snapshot, after nonblocking
     // storage admission and without nesting recorder and view locks.
     let mut view = shared.lock().map_err(|_| "RX-v2 view poisoned")?;
+    let total = if growing {
+        view.snapshot
+            .total_records
+            .checked_add(records.len() as u64)
+            .ok_or("RX record counter exhausted")?
+    } else {
+        owner.records().len() as u64
+    };
     for record in records {
         if view.records.len() == view.capacity {
             view.records.pop_front();
         }
         view.records.push_back(record);
     }
-    view.snapshot.total_records = owner.records().len() as u64;
+    view.snapshot.total_records = total;
     view.snapshot.retained_records = view.records.len();
     view.snapshot.phase = Some(owner.state());
     view.snapshot.frames = owner.frames();
@@ -374,12 +456,17 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
     }
     Ok(())
 }
+struct Journal<'a> {
+    recording: Option<&'a mut RxSessionV2RecorderWorker>,
+    growing: bool,
+    producer: &'a mut Option<SegmentedRecordProducer>,
+}
 fn run<P, C>(
     settings: BackgroundRxSessionV2Settings,
     reservation: Arc<ConnectionReservation>,
     view: &Mutex<View>,
     (cancel, stop): (&AtomicBool, &AtomicBool),
-    mut recording: Option<&mut RxSessionV2RecorderWorker>,
+    mut journal: Journal<'_>,
     factory: impl FnOnce() -> Result<P, String>,
     clock: C,
 ) -> Result<RxSessionV2Receipt, String>
@@ -398,17 +485,35 @@ where
         factory,
         clock,
     )?;
-    publish(&owner, view, recording.as_deref_mut())?;
+    publish(
+        &mut owner,
+        view,
+        journal.recording.as_deref_mut(),
+        journal.growing,
+        journal.producer,
+    )?;
     loop {
         if cancel.load(Ordering::Acquire) {
             break;
         }
         if stop.load(Ordering::Acquire) && owner.state() == RxSessionV2State::Capturing {
             owner.request_stop();
-            publish(&owner, view, recording.as_deref_mut())?;
+            publish(
+                &mut owner,
+                view,
+                journal.recording.as_deref_mut(),
+                journal.growing,
+                journal.producer,
+            )?;
         }
         owner.poll();
-        publish(&owner, view, recording.as_deref_mut())?;
+        publish(
+            &mut owner,
+            view,
+            journal.recording.as_deref_mut(),
+            journal.growing,
+            journal.producer,
+        )?;
         if matches!(
             owner.state(),
             RxSessionV2State::Stopped | RxSessionV2State::Failed

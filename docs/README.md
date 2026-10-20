@@ -30,6 +30,7 @@ protocol semantics or authority do.
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
 | Change the future recording destination | [Recording storage settings](user-guide/recording-storage.md). Native preference only; recording controls remain a separate slice. |
 | Record/reopen the finite RX-v2 software demo | [RX-v2 recording commands](user-guide/session-v2-recording.md). Post-close archive or incremental synthetic stream, not hardware integration. |
+| Record beyond the finite RX journal limit | [Growing RX software demo](user-guide/growing-rx-recording.md): real application intake/worker/store, paced synthetic peer, explicit byte policy and bounded reopen; not native/HIL acceptance. |
 | Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
 | Choose the right engineering or HIL workflow | [Workflows and rules](engineering/workflows-and-rules.md), then the detailed [engineering harness](engineering/harness.md). |
 | Start a branch, finish a slice or merge it | [Git workflow](engineering/git-workflow.md): scope, evidence, merge approval, GitHub integration and local sync. Product versioning remains deferred. |

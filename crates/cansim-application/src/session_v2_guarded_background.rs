@@ -271,7 +271,8 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             return Err("guarded background requires Capturing source".into());
         }
         if let Some(recording) = &inputs.recording {
-            if !recording.is_fresh()?
+            if recording.is_growing()
+                || !recording.is_fresh()?
                 || !owner.snapshot().commands.is_empty()
                 || owner.snapshot().pending.is_some()
             {

@@ -790,7 +790,20 @@ cannot reconnect later history; uncertain I/O latches without retry. This
 checkpoint deliberately has no complete-run finalization: `run.pending` remains
 even after segment closure, and no source summary/Stop is invented. The finite
 live owner, native recorder, Settings and command audit remain unchanged;
-producer-bound terminal commitment and bounded live intake are still required.
+producer-bound terminal commitment and bounded live intake were its next steps.
+
+The [growing RX path](../plans/growing-rx-recording.md) now implements those steps
+as an explicit application attachment, exercised by a runnable synthetic CLI.
+After each source operation it drains settled original records into the bounded
+nonblocking worker, then evicts display history independently. Source close
+returns a compact count/content commitment and actual source summary, never a
+whole-run Vec. V2 segmented files reserve terminal space and finalize only
+after matching/reverifying that commitment and removing the pending marker last.
+Failed source summaries remain Failed offline; optional size-limit or storage
+failure does not stop RX. Source join releases its reservation before storage
+join. V1 prefix files remain incomplete, and old finite/guarded paths reject the
+new recorder mode. Native/UI/Settings integration, representative rates and HIL
+soak are not established by this paced software composition.
 
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at

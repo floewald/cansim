@@ -165,6 +165,57 @@ fn dropping_an_active_prefix_remains_readable_but_never_finalized() {
 }
 
 #[test]
+fn growing_run_seals_only_matching_producer_content_and_preserves_failed_source() {
+    for wrong in 0..5 {
+        let f = Fixture::new();
+        let mut w =
+            Writer::create_growing(f.run(), [3; 16], source(), policy(2048, 10000, true)).unwrap();
+        let mut producer = w.producer().unwrap();
+        if wrong == 3 {
+            let foreign = Writer::create_growing(
+                f.0.join("foreign"),
+                [4; 16],
+                source(),
+                policy(2048, 10000, true),
+            )
+            .unwrap();
+            producer = foreign.producer().unwrap();
+        }
+        for n in 0..20 {
+            w.append(&record(n)).unwrap();
+            if wrong != 2 || n != 19 {
+                producer
+                    .observe(&record(n + u64::from(wrong == 1)))
+                    .unwrap();
+            }
+        }
+        let summary = RxSessionV2Summary {
+            state: RxSessionV2State::Failed,
+            stop_confirmed: wrong == 4,
+            frames: 4,
+            first_fault: Some("source disconnected".into()),
+            omitted_records: 0,
+            omitted_bytes: 0,
+        };
+        let result = producer.close(summary.clone()).and_then(|t| w.finish(t));
+        let page = read(f.run(), 15, 5).unwrap();
+        if wrong != 0 {
+            assert!(result.is_err());
+            assert_eq!(page.recovery, Recovery::Incomplete);
+            assert!(page.summary.is_none());
+            assert!(f.run().join("run.pending").exists());
+        } else {
+            result.unwrap();
+            assert_eq!(page.recovery, Recovery::Finalized);
+            assert_eq!(page.summary, Some(summary));
+            assert_eq!(page.records, (15..20).map(record).collect::<Vec<_>>());
+            assert!(!f.run().join("run.pending").exists());
+            assert!(w.append(&record(20)).is_err());
+        }
+    }
+}
+
+#[test]
 fn gaps_foreign_segments_and_bad_trailing_entries_do_not_reconnect_a_tail() {
     for damage in 0..4 {
         let f = Fixture::new();

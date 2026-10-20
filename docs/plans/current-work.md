@@ -39,25 +39,26 @@ Docs-only [PR#95](https://github.com/floewald/cansim/pull/95) merged at`9f30ae4`
 main synchronized, incident#86 still open. Earlier setup/tooling PRs#93/#94 are
 integrated; do not repeat their implementation or gates.
 
-The [byte-policy checkpoint](recording-size-policy.md),
-[PR#96](https://github.com/floewald/cansim/pull/96), is integrated at`eb3ace4`;
-main was synchronized before starting `codex/segmented-recording-prefix` there.
-The [prefix store](segmented-recording-prefix.md) adds linked byte-bounded files
-and bounded-memory sequential recovery beyond8192 records. Prefix closure never
-finalizes a run or invents a source Stop. Sixteen new focused tests and one
-targeted review PASS. Final core report PASS at runtime`c700869`:668 tests,
-format/lint and252 Markdown files, unchanged clean samples. Delivery
-[PR#97](https://github.com/floewald/cansim/pull/97): verify integration
-and synchronize main before continuing; do not repeat this unchanged gate.
-No live-owner, UI,
-Settings, control, firmware or physical change. Next focused command:
-`cargo test --locked -p cansim-recording-local --test session_v2_segmented_prefix --offline`.
+[PR#96](https://github.com/floewald/cansim/pull/96) and
+[PR#97](https://github.com/floewald/cansim/pull/97) are integrated; main was
+synchronized at`e4eb3e7`. Do not repeat their gates or implementation.
+User approved a usable RX path instead of another standalone foundation.
+Current branch `codex/growing-rx-recording`, base`e4eb3e7`:
+[growing RX plan](growing-rx-recording.md). Actual owner → bounded worker →
+linked disk → reopen passes beyond9000 records with two display records, actual
+source summary and producer commitment, no whole-history Vec. New virtual
+[CLI usage](../user-guide/growing-rx-recording.md) records/reopens successfully.
+Source faults, optional size limits and storage failure remain separate.
+One targeted review PASS after a red-first guarded-mode refusal repair.
+Final core report PASS at runtime`849263b`:675 tests, format/lint and254 Markdown
+files, unchanged clean samples. [PR#98](https://github.com/floewald/cansim/pull/98)
+contains the full usable slice; verify integration/synchronize main before next
+work. Do not repeat its unchanged gate. No hardware, firmware or control action.
 
-Next after integration: producer-bound terminal commitment, then bounded
-live-owner migration, range/index/Settings and measured load/soak acceptance.
-Finite source retention remains a separate blocker. Do not display size limits
-as enforced by the old recorder. First-fault diagnostics, panels/rest-bus, servo
-and native walkthrough remain separate; no new physical operation is included.
+Next after integration: native RX composition and Settings size-policy binding,
+then indexed ranges and measured load/soak. Current native/guarded recordings
+remain finite; do not imply their size limits are now configurable/enforced.
+First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.
 
 ## Latest integrated product checkpoint
 
