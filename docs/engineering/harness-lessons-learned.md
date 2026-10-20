@@ -661,3 +661,12 @@ on configuration B while discovery still reported A. The new regression changes
 both downstream values together; attachment now compares all retained discovery
 and Ready scope/profile fields before control readiness. Matching two consumers
 of the same changed value is not independent agreement with its provider.
+
+## 2026-10: Expected failure must not suppress the diagnostic report
+
+The recording load probe originally propagated the same latched writer failure
+from its cleanup call, discarding the healthy source outcome and recoverable
+prefix it was meant to report. A real delayed-overflow regression reproduced
+this. Join cleanup, retain the original failure, and obtain the independent
+passive snapshot; do not equate cleanup failure with missing source evidence.
+Success-only or mutated-report tests cannot prove this failure-reporting path.

@@ -836,6 +836,12 @@ permissions remain unchanged. Legacy application `start`/finite recorded APIs
 still retain bounded whole receipts for their existing CLI consumers. This is
 an internal compatibility boundary, not another user-facing recording mode.
 
+The optional [recording load probe](../plans/recording-load-probe.md) reuses RX
+intake/storage with synthetic, independently timed bounded bursts and optional
+host append delay. It measures source progress separately from optional storage
+failure and sequential full-prefix page scans; it does not change production
+state/permissions, create an index or establish physical/long-soak performance.
+
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at
 most 8192 facts and returns pages of at most 256, with reusable empty-tail
