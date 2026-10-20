@@ -50,8 +50,10 @@ source summary and producer commitment, no whole-history Vec. New virtual
 [CLI usage](../user-guide/growing-rx-recording.md) records/reopens successfully.
 Source faults, optional size limits and storage failure remain separate.
 One targeted review PASS after a red-first guarded-mode refusal repair.
-Final focused regressions PASS; next command `cargo xtask report core` at the
-committed checkpoint. No hardware, firmware or control action.
+Final core report PASS at runtime`849263b`:675 tests, format/lint and254 Markdown
+files, unchanged clean samples. [PR#98](https://github.com/floewald/cansim/pull/98)
+contains the full usable slice; verify integration/synchronize main before next
+work. Do not repeat its unchanged gate. No hardware, firmware or control action.
 
 Next after integration: native RX composition and Settings size-policy binding,
 then indexed ranges and measured load/soak. Current native/guarded recordings

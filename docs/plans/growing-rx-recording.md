@@ -53,6 +53,15 @@ but only had a finite finish path. Its red-first same-source/fresh-mode test and
 early rejection pass; reviewer follow-up PASS, no remaining finding. No guarded
 mode migration is implied. Final focused checks PASS: four growing-owner tests,
 44 storage unit tests and11 segmented integration tests; warnings-denied targeted
-lint and254 Markdown checks PASS. The final core gate remains pending. Keep
-this branch until the full usable outcome is verified; do not merge intermediate
-format/owner checkpoints separately.
+lint and254 Markdown checks PASS. Final core report PASS at runtime
+`849263b5fb2b0d55f53716df2a76bffd32a0c6ae`:675 tests, format/lint and254
+Markdown files. Receipt`target/cansim/validation/1792477607735526000-16867-0/`
+records clean unchanged before/after samples and902772ms elapsed. Other profiles
+were not selected; no native/frontend/HIL/load/soak claim. The final composition
+asserts exactly9009 records and more than262144 charged bytes; no full-history
+retention or display-driven recording is used.
+
+Delivery [PR#98](https://github.com/floewald/cansim/pull/98): verify integration,
+then synchronize main. No repeated unchanged-runtime gate is needed for this
+documentation receipt. Native RX composition/Settings and range indexing are
+separate next work; do not attach this mode to finite guarded audit.
