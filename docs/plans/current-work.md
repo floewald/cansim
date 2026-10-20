@@ -43,7 +43,7 @@ integrated; do not repeat their implementation or gates.
 [PR#97](https://github.com/floewald/cansim/pull/97) are integrated; main was
 synchronized at`e4eb3e7`. Do not repeat their gates or implementation.
 User approved a usable RX path instead of another standalone foundation.
-Current branch `codex/growing-rx-recording`, base`e4eb3e7`:
+Delivered branch `codex/growing-rx-recording`, base`e4eb3e7`:
 [growing RX plan](growing-rx-recording.md). Actual owner → bounded worker →
 linked disk → reopen passes beyond9000 records with two display records, actual
 source summary and producer commitment, no whole-history Vec. New virtual
@@ -52,12 +52,17 @@ Source faults, optional size limits and storage failure remain separate.
 One targeted review PASS after a red-first guarded-mode refusal repair.
 Final core report PASS at runtime`849263b`:675 tests, format/lint and254 Markdown
 files, unchanged clean samples. [PR#98](https://github.com/floewald/cansim/pull/98)
-contains the full usable slice; verify integration/synchronize main before next
-work. Do not repeat its unchanged gate. No hardware, firmware or control action.
+is integrated at`782dc0d`; main synchronized. Do not repeat its unchanged gate.
+No hardware, firmware or control action.
 
-Next after integration: native RX composition and Settings size-policy binding,
-then indexed ranges and measured load/soak. Current native/guarded recordings
-remain finite; do not imply their size limits are now configurable/enforced.
+User clarification2026-10-20: **one user-facing recording workflow**, not separate
+receive-only/control recording modes. See the
+[native integration checkpoints](long-running-recording-foundation.md#native-integration-clarification--2026-10-20).
+Next: bounded guarded intake/correlation plus independent optional trace and
+required audit, then Settings binding in the existing native workflow; indexed
+ranges and load/soak follow. Current native/guarded recordings remain finite;
+do not imply their size limits are already configurable/enforced. The user is
+remote: software/headless work only, native visual/HIL checks pending.
 First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.
 
 ## Latest integrated product checkpoint

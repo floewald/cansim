@@ -56,6 +56,21 @@ Stopping a trace recording is a different operation and does not stop the run.
 
 ## Optional traces versus required command audit
 
+### One recording workflow
+
+Approved clarification2026-10-20: provide one user-facing traffic-recording
+workflow for the selected measurement/source, whether the user is observing or
+also has explicitly authorized control. Do not add separate "receive-only
+recording" and "control recording" UI modes to mirror temporary implementation
+boundaries. Measurement mode and transmit permission remain independent; this
+does not collapse Virtual/Monitor only/Active simulation or authorize TX.
+
+Recording-size limits and stop/linked-trace behavior belong in Settings and bind
+at recording start. The current growing RX implementation is an internal
+checkpoint, not a new product mode or proof that native guarded recording is
+already long-running. Integrate the supported path behind the existing recording
+workflow; report actual capabilities/limits rather than silently switching paths.
+
 All outbound actions retain distinguishable intent/dispatch/result audit facts.
 A downloadable full traffic trace is not the same thing as the command audit.
 Whether durable command audit is mandatory is a Start-bound project/bench
