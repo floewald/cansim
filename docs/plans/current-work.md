@@ -94,6 +94,12 @@ fail optional recording while source Stop succeeds. Exact measurements/gates
 are in the plan. Verify integration/main sync before new work. Next useful
 acceptance gate needs an operator-assisted bounded record/reopen demo; indexed
 ranges, higher-rate durability batching and HIL/soak stay open. UI after demo.
+PR#103 is integrated at`3d22f07`; main was synchronized. Remote preparation:
+[CAN demo presenter pack](can-demo-presenter-pack.md) supplies an editable deck
+source/speaker notes and [live checklist](../user-guide/live-can-demo.md).
+Code/probe/evidence review PASS; deck visually inspected. Documentation only,
+no new hardware acceptance. At home: freshly confirm the bench, then one
+separately agreed receive/record/analyser rehearsal. No Arm/reset/flash implicit.
 The user is
 remote: software/headless work only, native visual/HIL checks pending.
 First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.
