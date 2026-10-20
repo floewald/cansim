@@ -66,6 +66,18 @@
       "notes": "Authentic operator screenshot, previously approved/versioned in docs/learning/images/pulseview-uart-capability-reply.png. See docs/learning/uart-capture-walkthrough.md. It shows a legacy capability reply and teaches UART framing, not a new run or a guarded-v2 payload example. Bit duration1/115200s. Character has1 start,8 data,1 stop. CAN500k nominal bit2us is a separate link. Align unrelated clocks by matching bytes/counters in overlapping windows rather than subtracting absolute times."
     },
     {
+      "kind": "capture",
+      "title": "CAN and UART activity",
+      "image": "docs/presentations/can-demo/images/pulseview-can-uart-overview-2026-10-20.png",
+      "alt": "Operator-supplied PulseView overview showing gateway UART and CAN logic channels, 20 October 2026",
+      "labels": [
+        ["CAN activity", "D22 / CRX\nTraffic across the visible window"],
+        ["Gateway output", "TX0 / GPIO1\nSustained UART activity after the initial exchange"]
+      ],
+      "caption": "Recorded screenshot, 20 Oct 2026, 8 MHz setting. Frame fields need a closer zoom",
+      "notes": "User supplied and approved this screenshot for the presentation on20October2026. Source image: docs/presentations/can-demo/images/pulseview-can-uart-overview-2026-10-20.png, unchanged from attachment codex-clipboard-4a71ed53-23f2-4b71-a808-2171f5cf5f30.png. This is a recorded activity overview, not a live display during the presentation or proof of successful host admission, clean Stop, complete capture, CRC validity or actuator motion. Toolbar shows8MHz and200M samples, a configured25second maximum; screenshot does not establish full acquisition duration. Channel labels identify gateway TX0/RX0 and gateway D21/CTX/D22/CRX, not ECU CTX. Avoid interpreting the narrow CTX pulses as full ECU transmissions. Visible timing suggests an initial host exchange followed by sustained gateway output. Exact packet meanings and cross-log identity need the preserved waveform and host diagnostics. The intermittent timeout remains unresolved. A single-frame close-up with ID/payload/ACK/EOF remains pending."
+    },
+    {
       "kind": "sequence",
       "title": "Live demo sequence",
       "lines": [

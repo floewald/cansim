@@ -4,6 +4,19 @@ Updated: 2026-10-20. Inspect Git before acting. This is not hardware permission.
 
 ## Latest HIL observation — preserve before more work
 
+20October native attempts, preserved locally: `guarded-v2-9f8fde479ee8bfa220833df6d7944241`
+has three Discover writes and a received `TG1WDT_SYS_RESET` boot banner, with no
+valid reply; its20kHz analyser screenshot is unsuitable for UART/CAN decoding.
+`guarded-v2-6274c0a372e116431a9f0b6af041520e` instead contains DiscoveryReport,
+Ready by114ms and360 checksum-valid Evidence envelopes in its first30seconds.
+Byte diagnostics then truncate at their time bound; resource destruction returns
+around60seconds on the separate lifecycle clock. No reset banner in the retained
+prefix. Host admission/Stop and the user's reported timeout are not yet correlated;
+do not call either a resolved cause or confirmed clean demo. Both report native
+build`3d22f07`. Operator provided an8MHz overview for the presentation and reports
+saving the new waveform; pending inspect/correlate that file and current Tauri
+status, without another reconnect/reset. Earlier evidence remains below.
+
 Branch `codex/rewired-breadboard-observation`, base main`761778e` (PR #94 merged).
 [2026-10-19 breadboard check](../../hil/fixtures/rewired-breadboard-2026-10-19.md):
 first12s capture later qualified by missing analyser GND. One separately requested
@@ -98,8 +111,9 @@ PR#103 is integrated at`3d22f07`; main was synchronized. Remote preparation:
 [CAN demo presenter pack](can-demo-presenter-pack.md) supplies an editable deck
 source/speaker notes and [live checklist](../user-guide/live-can-demo.md).
 Code/probe/evidence review PASS; deck visually inspected. Documentation only,
-no new hardware acceptance. PR#104 integrated at`79c239a`. The checklist tracks
-a deferred labelled CAN screenshot; the existing deck is unchanged. At home:
+no new hardware acceptance. PR#104 integrated at`79c239a`. The follow-up
+`codex/demo-can-overview` adds the supplied20October activity screenshot to a
+separate9-slide local deck. Single-frame close-up remains pending. At home:
 freshly confirm the bench, then one
 separately agreed receive/record/analyser rehearsal. No Arm/reset/flash implicit.
 The user is
