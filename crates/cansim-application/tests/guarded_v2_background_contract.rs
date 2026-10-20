@@ -111,10 +111,12 @@ struct Bench {
     registry: ConnectionReservationRegistry,
     path: PathBuf,
     clock_panic: Arc<AtomicBool>,
+    audit_fail: Arc<AtomicBool>,
 }
 struct Sink {
     inner: GuardedAuditRecordingV1,
     block: Option<(SyncSender<()>, Receiver<()>)>,
+    fail: Arc<AtomicBool>,
 }
 impl GuardedAuditSinkV1 for Sink {
     fn context(&self) -> GuardedAuditContextV1 {
@@ -127,6 +129,9 @@ impl GuardedAuditSinkV1 for Sink {
         self.inner.is_fresh()
     }
     fn append(&mut self, e: &GuardedAuditEntryV1) -> Result<GuardedAuditAckV1, String> {
+        if self.fail.load(Ordering::SeqCst) {
+            return Err("injected required audit failure".into());
+        }
         if matches!(e, GuardedAuditEntryV1::Intent { .. })
             && let Some((entered, release)) = self.block.take()
         {
@@ -200,7 +205,16 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
         },
     };
     let sink = GuardedAuditRecordingV1::create(&path, context).unwrap();
-    let worker = GuardedAuditWorkerV1::start(32, Sink { inner: sink, block }).unwrap();
+    let audit_fail = Arc::new(AtomicBool::new(false));
+    let worker = GuardedAuditWorkerV1::start(
+        32,
+        Sink {
+            inner: sink,
+            block,
+            fail: audit_fail.clone(),
+        },
+    )
+    .unwrap();
     let source = GuardedMotorSessionV2Owner::attach(rx, worker).unwrap();
     Bench {
         source: Some(source),
@@ -211,6 +225,7 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
         registry,
         path,
         clock_panic,
+        audit_fail,
     }
 }
 fn wait_state(
@@ -635,25 +650,366 @@ fn mismatched_trace_source_refuses_before_background_and_closes_source() {
     );
 }
 
-#[test]
-fn growing_rx_recorder_is_refused_by_finite_guarded_attachment() {
+fn growing_trace(b: &Bench, limited: bool) -> (GrowingRxSessionV2Recording, PathBuf) {
     use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
-    let mut b = setup();
-    let owner = b.source.take().unwrap();
-    let source = owner.audit_status().unwrap().context.source;
+    let source = b
+        .source
+        .as_ref()
+        .unwrap()
+        .audit_status()
+        .unwrap()
+        .context
+        .source;
     let path = b.path.with_extension("growing");
     let sink = GrowingRxSessionV2Recording::create(
         &path,
         [5; 16],
         source,
-        RecordingSizePolicy::new(2048, 10000, TraceLimitBehavior::ContinueLinkedTrace).unwrap(),
+        RecordingSizePolicy::new(
+            if limited { 1024 } else { 32768 },
+            20_000_000,
+            if limited {
+                TraceLimitBehavior::StopRecording
+            } else {
+                TraceLimitBehavior::ContinueLinkedTrace
+            },
+        )
+        .unwrap(),
     )
     .unwrap();
-    let recorder = RxSessionV2RecorderWorker::start_growing(4, sink).unwrap();
-    assert!(Background::start_recorded(owner, 4, recorder).is_err());
-    assert!(b.closed.load(Ordering::SeqCst));
-    assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+    (sink, path)
+}
+
+fn audited_cycle(h: &GuardedMotorSessionV2Handle) {
+    submit(h, GuardedMotorSessionV2Action::Arm);
+    wait_state(h, |s| s.control.armed);
+    submit(h, GuardedMotorSessionV2Action::Target(725));
+    wait_state(h, |s| {
+        s.control
+            .commands
+            .iter()
+            .any(|c| matches!(c.phase, GuardedCommandPhaseV2::TerminalObserved { .. }))
+    });
+    submit(h, GuardedMotorSessionV2Action::Disarm);
+    wait_state(h, |s| s.control.disarm_confirmed);
+}
+
+#[test]
+fn growing_guarded_trace_passes_old_caps_then_correlates_audited_cycle() {
+    use cansim_recording_local::SegmentedPrefixRecovery;
+    let mut b = setup();
+    let (sink, path) = growing_trace(&b, false);
+    let recorder = RxSessionV2RecorderWorker::start_growing(256, sink).unwrap();
+    let storage = recorder.handle();
+    let mut bg = Background::start_recorded(b.source.take().unwrap(), 2, recorder).unwrap();
+    let h = bg.handle();
+    // Empty framing delimiters grow the ORIGINAL read journal, without inventing
+    // CAN sequence advancement or changing the C-produced control/Stop replies.
+    // Pace test ingress to storage; this is composition, not a throughput claim.
+    let initial = h.snapshot().unwrap().total_records;
+    for batch in 0..263 {
+        for _ in 0..32 {
+            b.actions.send(Action::Bytes(vec![0; 256])).unwrap();
+        }
+        let expected = initial + (batch + 1) * 32;
+        wait_state(&h, |s| {
+            assert!(!s.closed, "source closed before growth: {s:?}");
+            let saved = storage.snapshot().unwrap();
+            assert!(saved.first_failure.is_none(), "{saved:?}");
+            s.total_records >= expected && saved.acknowledged as u64 >= s.total_records
+        });
+    }
+    audited_cycle(&h);
+    assert!(bg.finish_recording().is_err());
+    h.request_capture_stop();
+    wait_state(&h, |s| s.closed);
+    bg.close().unwrap();
+    let saved = bg.finish_recording().unwrap();
+    assert!(saved.finished && saved.first_failure.is_none());
+    assert_eq!(
+        saved.acknowledged as u64,
+        h.snapshot().unwrap().total_records
+    );
+    assert!(saved.acknowledged > 8192);
+    assert_eq!(h.snapshot().unwrap().retained_records, 2);
+    let receipt = bg.receipt().unwrap();
+    assert!(
+        receipt.records.is_empty(),
+        "history lives on disk, not in closure"
+    );
+    assert!(receipt.stop_confirmed && receipt.first_fault.is_none());
+    let page = open_growing_rx_session_v2_page(&path, 8200, 16).unwrap();
+    assert_eq!(page.recovery, SegmentedPrefixRecovery::Finalized);
+    assert_eq!(page.verified_records, saved.acknowledged as u64);
+    assert!(page.verified_bytes > 262144);
+    assert_eq!(page.summary, Some(receipt.summary()));
+    assert_eq!(page.records.len(), 16);
+    let first = open_growing_rx_session_v2_page(&path, 0, 1).unwrap();
+    assert!(matches!(
+        first.records[0],
+        RxSessionV2Record::Write {
+            finished_at: Some(_),
+            outcome: RxSessionV2WriteOutcome::LocallyAccepted,
+            ..
+        }
+    ));
+    let tail = open_growing_rx_session_v2_page(&path, saved.acknowledged as u64 - 32, 32).unwrap();
+    assert!(tail.records.iter().any(|r| matches!(
+        r,
+        RxSessionV2Record::Write {
+            finished_at: Some(_),
+            outcome: RxSessionV2WriteOutcome::LocallyAccepted,
+            ..
+        }
+    )));
+    bg.finish_audit().unwrap();
+    assert_eq!(b.writes.load(Ordering::SeqCst), 3);
+    let audit = open_guarded_audit_v1(&b.path).unwrap();
+    assert!(audit.closed.is_some() && audit.entries.len() <= 32);
     std::fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn growing_trace_limit_or_explicit_close_keeps_required_control_audit() {
+    use cansim_physical::recording_size::RecordingSizeStopReason;
+    use cansim_recording_local::SegmentedPrefixRecovery;
+    for limited in [false, true] {
+        let mut b = setup();
+        let (sink, path) = growing_trace(&b, limited);
+        let recorder = RxSessionV2RecorderWorker::start_growing(256, sink).unwrap();
+        let mut bg = Background::start_recorded(b.source.take().unwrap(), 2, recorder).unwrap();
+        let h = bg.handle();
+        if !limited {
+            h.request_recording_close();
+        }
+        // Keep receiving past the OLD byte-history cap after trace admission
+        // stops. Otherwise a hidden finite fallback could pass a short cycle.
+        let initial = h.snapshot().unwrap().total_records;
+        for batch in 0..34 {
+            for _ in 0..32 {
+                b.actions.send(Action::Bytes(vec![0; 256])).unwrap();
+            }
+            wait_state(&h, |s| {
+                assert!(!s.closed, "optional trace stop closed source: {s:?}");
+                s.total_records >= initial + (batch + 1) * 32
+            });
+        }
+        audited_cycle(&h);
+        h.request_capture_stop();
+        wait_state(&h, |s| s.closed);
+        bg.close().unwrap();
+        assert!(bg.receipt().unwrap().stop_confirmed);
+        if limited {
+            let saved = bg.finish_recording().unwrap();
+            assert!(!saved.finished && saved.first_failure.is_none());
+            assert_eq!(
+                saved.limit_reason,
+                Some(RecordingSizeStopReason::TraceSizeLimit)
+            );
+        } else {
+            assert!(bg.finish_recording().is_err());
+            assert!(!bg.close_recording().unwrap().finished);
+        }
+        bg.finish_audit().unwrap();
+        assert_eq!(b.writes.load(Ordering::SeqCst), 3);
+        assert!(open_guarded_audit_v1(&b.path).unwrap().closed.is_some());
+        assert_eq!(
+            open_growing_rx_session_v2_page(&path, 0, 1)
+                .unwrap()
+                .recovery,
+            SegmentedPrefixRecovery::Incomplete
+        );
+        std::fs::remove_dir_all(path).unwrap();
+    }
+}
+
+#[test]
+fn growing_trace_drain_preserves_pending_intent_and_required_audit_failure_guard() {
+    // A persisted traffic trace is not a substitute for required command audit.
+    // Drain several read batches while Arm waits on its real audit ticket.
+    let (entered, observed) = mpsc::sync_channel(1);
+    let (release, wait) = mpsc::channel();
+    let mut b = setup_blocked(Some((entered, wait)));
+    let (sink, path) = growing_trace(&b, false);
+    let recorder = RxSessionV2RecorderWorker::start_growing(256, sink).unwrap();
+    let mut bg = Background::start_recorded(b.source.take().unwrap(), 2, recorder).unwrap();
+    let h = bg.handle();
+    submit(&h, GuardedMotorSessionV2Action::Arm);
+    observed.recv_timeout(Duration::from_secs(5)).unwrap();
+    let before = h.snapshot().unwrap().total_records;
+    for _ in 0..8 {
+        b.actions.send(Action::Bytes(vec![0; 256])).unwrap();
+    }
+    wait_state(&h, |s| s.total_records >= before + 8);
+    assert!(h.snapshot().unwrap().control.pending.is_some());
+    assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+    release.send(()).unwrap();
+    wait_state(&h, |s| s.control.armed);
+    // The next intent's audit failure must inhibit Target despite healthy trace.
+    b.audit_fail.store(true, Ordering::SeqCst);
+    submit(&h, GuardedMotorSessionV2Action::Target(725));
+    wait_state(&h, |s| {
+        s.control.audit_failure.is_some() && s.control.pending.is_none()
+    });
+    assert_eq!(b.writes.load(Ordering::SeqCst), 1);
+    assert!(h.snapshot().unwrap().control.audit_gap);
+    bg.close().unwrap();
+    assert!(bg.finish_recording().unwrap().finished);
+    assert!(bg.finish_audit().is_err());
+    let page = open_growing_rx_session_v2_page(&path, 0, 1).unwrap();
+    assert_eq!(page.summary, Some(bg.receipt().unwrap().summary()));
+    assert!(!page.summary.unwrap().stop_confirmed);
+    std::fs::remove_dir_all(path).unwrap();
+}
+
+struct GrowingTraceSink {
+    inner: GrowingRxSessionV2Recording,
+    block: Option<(SyncSender<()>, Receiver<()>)>,
+    fail: bool,
+}
+impl RxSessionV2RecordingSink for GrowingTraceSink {
+    fn source(&self) -> Option<RxSessionV2ArchiveSource> {
+        self.inner.source()
+    }
+    fn is_fresh(&self) -> bool {
+        self.inner.is_fresh()
+    }
+    fn growing_producer(
+        &self,
+    ) -> Result<Option<cansim_recording_local::SegmentedRecordProducer>, String> {
+        self.inner.growing_producer()
+    }
+    fn append(&mut self, r: &RxSessionV2Record) -> Result<(), String> {
+        if let Some((entered, wait)) = self.block.take() {
+            entered.send(()).unwrap();
+            wait.recv_timeout(Duration::from_secs(30)).unwrap();
+        }
+        if self.fail {
+            return Err("injected growing trace failure".into());
+        }
+        self.inner.append(r)
+    }
+    fn finish(&mut self, r: &RxSessionV2Receipt) -> Result<(), String> {
+        self.inner.finish(r)
+    }
+    fn finish_growing(
+        &mut self,
+        r: cansim_recording_local::SegmentedTerminalCommitment,
+    ) -> Result<(), String> {
+        self.inner.finish_growing(r)
+    }
+}
+
+#[test]
+fn blocked_or_failed_growing_trace_releases_source_before_storage_join() {
+    use cansim_recording_local::SegmentedPrefixRecovery;
+    for (capacity, fail, panic) in [
+        (256, false, false),
+        (256, true, false),
+        (16, false, false),
+        (256, false, true),
+    ] {
+        let mut b = setup();
+        let (inner, path) = growing_trace(&b, false);
+        let (entered, observed) = mpsc::sync_channel(1);
+        let (release, wait) = mpsc::sync_channel(1);
+        let recorder = RxSessionV2RecorderWorker::start_growing(
+            capacity,
+            GrowingTraceSink {
+                inner,
+                block: Some((entered, wait)),
+                fail,
+            },
+        )
+        .unwrap();
+        let mut bg = Background::start_recorded(b.source.take().unwrap(), 2, recorder).unwrap();
+        let release = ReleaseTrace(release);
+        let h = bg.handle();
+        observed.recv_timeout(Duration::from_secs(5)).unwrap();
+        if panic {
+            b.actions.send(Action::Panic).unwrap();
+            wait_state(&h, |s| s.closed && s.worker_failure.is_some());
+            assert!(bg.close().is_err());
+        } else {
+            audited_cycle(&h);
+            h.request_capture_stop();
+            wait_state(&h, |s| s.closed);
+            bg.close().unwrap();
+        }
+        assert!(b.closed.load(Ordering::SeqCst));
+        assert!(
+            b.registry
+                .claim(
+                    ConnectionReservationTarget::ExclusiveFallback,
+                    "growing storage still blocked"
+                )
+                .is_ok()
+        );
+        bg.finish_audit().unwrap();
+        assert!(!bg.recording_handle().unwrap().snapshot().unwrap().closed);
+        drop(release);
+        if capacity == 256 && !fail && !panic {
+            assert!(bg.finish_recording().unwrap().finished);
+        } else {
+            assert!(bg.finish_recording().is_err());
+            let _ = bg.close_recording();
+            assert_ne!(
+                open_growing_rx_session_v2_page(&path, 0, 1)
+                    .unwrap()
+                    .recovery,
+                SegmentedPrefixRecovery::Finalized
+            );
+        }
+        std::fs::remove_dir_all(path).unwrap();
+    }
+}
+
+#[test]
+fn growing_guarded_source_fault_is_finalized_failed_but_clock_panic_stays_incomplete() {
+    use cansim_recording_local::SegmentedPrefixRecovery;
+    for clock_panic in [false, true] {
+        let mut b = setup();
+        let (sink, path) = growing_trace(&b, false);
+        let recorder = RxSessionV2RecorderWorker::start_growing(256, sink).unwrap();
+        let mut bg = Background::start_recorded(b.source.take().unwrap(), 2, recorder).unwrap();
+        let h = bg.handle();
+        if clock_panic {
+            b.clock_panic.store(true, Ordering::SeqCst);
+        } else {
+            let (entered, observed) = mpsc::sync_channel(1);
+            let (release, wait) = mpsc::channel();
+            b.actions.send(Action::Block(entered, wait, true)).unwrap();
+            observed.recv_timeout(Duration::from_secs(5)).unwrap();
+            release.send(()).unwrap();
+        }
+        wait_state(&h, |s| s.closed);
+        if clock_panic {
+            assert!(bg.close().is_err());
+            assert!(bg.finish_recording().is_err());
+            bg.close_recording().unwrap();
+        } else {
+            bg.close().unwrap();
+            assert!(bg.finish_recording().unwrap().finished);
+            let source = bg.receipt().unwrap();
+            assert_eq!(source.state, RxSessionV2State::Failed);
+            assert!(source.first_fault.is_some() && !source.stop_confirmed);
+        }
+        assert!(b.closed.load(Ordering::SeqCst));
+        let page = open_growing_rx_session_v2_page(&path, 0, 1).unwrap();
+        assert_eq!(
+            page.recovery,
+            if clock_panic {
+                SegmentedPrefixRecovery::Incomplete
+            } else {
+                SegmentedPrefixRecovery::Finalized
+            }
+        );
+        if !clock_panic {
+            assert_eq!(page.summary, Some(bg.receipt().unwrap().summary()));
+        }
+        assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+        std::fs::remove_dir_all(path).unwrap();
+    }
 }
 
 struct TraceSink {

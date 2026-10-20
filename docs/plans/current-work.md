@@ -58,9 +58,13 @@ No hardware, firmware or control action.
 User clarification2026-10-20: **one user-facing recording workflow**, not separate
 receive-only/control recording modes. See the
 [native integration checkpoints](long-running-recording-foundation.md#native-integration-clarification--2026-10-20).
-Next: bounded guarded intake/correlation plus independent optional trace and
-required audit, then Settings binding in the existing native workflow; indexed
-ranges and load/soak follow. Current native/guarded recordings remain finite;
+Delivered application slice: [guarded growing recording](guarded-growing-recording.md),
+branch `codex/guarded-growing-recording`, base`6e2a020`. Existing `start_recorded`
+supports growing optional traffic with settled-batch draining, bounded required
+audit and unchanged control policy. Focused evidence/review and final gate are
+recorded in that plan; inspect Git before repeating any checkpoint.
+Next: Settings binding in the existing native workflow; indexed ranges and
+load/soak follow. Current native recordings still select finite storage;
 do not imply their size limits are already configurable/enforced. The user is
 remote: software/headless work only, native visual/HIL checks pending.
 First-fault diagnostics, panels/rest-bus, servo and walkthrough remain separate.
