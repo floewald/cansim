@@ -1,5 +1,5 @@
-//! Growing, integrity-checked RX-v2 prefix storage. No complete-run footer or
-//! live owner is supplied here: even closed segments remain an incomplete run.
+//! Linked RX-v2 storage. V1 is prefix-only; explicit V2 recordings support a
+//! producer-bound terminal commitment. Neither structural closure nor Drop seals.
 use super::*;
 use cansim_physical::recording_size::{
     RecordingAppendDecision, RecordingByteUsage, RecordingSizePolicy, RecordingSizeStopReason,
@@ -12,6 +12,8 @@ use std::{
 };
 
 const PREFIX_MAGIC: &[u8; 8] = b"CSRXSG01";
+const GROWING_MAGIC: &[u8; 8] = b"CSRXSG02";
+const TERMINAL_RESERVE: u64 = 512;
 const PREFIX_HEADER: usize = 71;
 const FRAME_OVERHEAD: usize = 17;
 const CLOSE_BYTES: u64 = FRAME_OVERHEAD as u64;
@@ -27,10 +29,10 @@ pub enum SegmentedAppendOutcome {
     LimitReached(RecordingSizeStopReason),
 }
 
-/// Finalized is deliberately unrepresentable until producer-bound terminal
-/// commitments are implemented. A segment footer is never a source receipt.
+/// Only V2 terminal commitment plus publication can finalize. V1 stays prefix-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SegmentedPrefixRecovery {
+    Finalized,
     Incomplete,
     Damaged,
 }
@@ -44,14 +46,19 @@ pub struct SegmentedPrefixPage {
     pub records: Vec<RxSessionV2Record>,
     /// Whole contiguous prefix, not just this page. No source-loss inference.
     pub verified_records: u64,
-    /// Verified structure/entries including run.pending; excludes damaged tail.
+    /// Cumulative charged structure/entries, including the consumed start marker;
+    /// excludes damaged tail. Not the current filesystem allocated-block count.
     pub verified_bytes: u64,
     pub next_record: Option<u64>,
     pub recovery: SegmentedPrefixRecovery,
+    pub summary: Option<RxSessionV2Summary>,
+    /// Accidental-integrity commitment, not authentication or hardware identity.
+    pub journal_crc: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Header {
+    growing: bool,
     run: [u8; 16],
     source: RxSessionV2ArchiveSource,
     policy: RecordingSizePolicy,
@@ -61,7 +68,12 @@ struct Header {
 }
 impl Header {
     fn encode(self) -> Vec<u8> {
-        let mut b = PREFIX_MAGIC.to_vec();
+        let mut b = if self.growing {
+            GROWING_MAGIC
+        } else {
+            PREFIX_MAGIC
+        }
+        .to_vec();
         b.extend_from_slice(&self.run);
         b.push(match self.source.origin {
             RxSessionV2ArchiveOrigin::SyntheticCFixture => 0,
@@ -88,9 +100,11 @@ impl Header {
             return Err(invalid());
         }
         let mut c = Cursor::new(b);
-        if c.take(8)? != PREFIX_MAGIC {
-            return Err(invalid());
-        }
+        let growing = match c.take(8)? {
+            b if b == PREFIX_MAGIC => false,
+            b if b == GROWING_MAGIC => true,
+            _ => return Err(invalid()),
+        };
         let run = c.take(16)?.try_into().unwrap();
         let origin = match c.byte()? {
             0 => RxSessionV2ArchiveOrigin::SyntheticCFixture,
@@ -110,6 +124,7 @@ impl Header {
             _ => return Err(invalid()),
         };
         let h = Self {
+            growing,
             run,
             source,
             policy: RecordingSizePolicy::new(trace, total, behavior).map_err(|_| invalid())?,
@@ -125,6 +140,64 @@ impl Header {
     }
     fn chain(self) -> u32 {
         crc(0, &self.encode()[..PREFIX_HEADER - 4])
+    }
+    fn admission_policy(self) -> io::Result<RecordingSizePolicy> {
+        let reserve = if self.growing { TERMINAL_RESERVE } else { 0 };
+        RecordingSizePolicy::new(
+            self.policy
+                .max_trace_bytes()
+                .checked_sub(reserve)
+                .ok_or_else(invalid)?,
+            self.policy
+                .max_run_bytes()
+                .checked_sub(reserve)
+                .ok_or_else(invalid)?,
+            self.policy.trace_limit_behavior(),
+        )
+        .map_err(|_| invalid())
+    }
+}
+
+/// Bounded producer-side journal proof, independent of file segmentation.
+/// The application owns it alongside intake, not a display cache or UI summary.
+#[derive(Debug)]
+pub struct SegmentedRecordProducer {
+    root: Header,
+    count: u64,
+    digest: u32,
+}
+#[derive(Debug)]
+pub struct SegmentedTerminalCommitment {
+    producer: SegmentedRecordProducer,
+    summary: RxSessionV2Summary,
+}
+fn journal_digest(previous: u32, index: u64, payload: &[u8]) -> u32 {
+    let mut bytes = index.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(payload);
+    crc(previous, &bytes)
+}
+fn valid_summary(s: &RxSessionV2Summary) -> bool {
+    s.first_fault.as_ref().is_none_or(|e| e.len() <= 256)
+        && (!s.stop_confirmed || (s.state == RxSessionV2State::Stopped && s.first_fault.is_none()))
+}
+impl SegmentedRecordProducer {
+    pub fn observe(&mut self, record: &RxSessionV2Record) -> io::Result<()> {
+        let next = self.count.checked_add(1).ok_or_else(invalid)?;
+        self.digest = journal_digest(self.digest, self.count, &record_out(record)?);
+        self.count = next;
+        Ok(())
+    }
+    /// Caller supplies the actual closed source summary, never inferred Stop.
+    /// This commitment proves content agreement, not a trusted hardware origin.
+    pub fn close(self, summary: RxSessionV2Summary) -> io::Result<SegmentedTerminalCommitment> {
+        if !valid_summary(&summary) {
+            return Err(invalid());
+        }
+        Ok(SegmentedTerminalCommitment {
+            producer: self,
+            summary,
+        })
     }
 }
 fn name(index: u64) -> String {
@@ -173,7 +246,8 @@ fn frame_chain(b: &[u8]) -> u32 {
     u32::from_le_bytes(b[b.len() - 4..].try_into().unwrap())
 }
 fn validate_start(h: Header) -> io::Result<RecordingByteUsage> {
-    h.policy.start_usage(OVERHEAD).map_err(|_| invalid())?;
+    let policy = h.admission_policy()?;
+    policy.start_usage(OVERHEAD).map_err(|_| invalid())?;
     // The master header is a separate file charged only to the first trace.
     // Reserve one minimum encoded Read record plus closure before creating dirs.
     let usage = RecordingByteUsage {
@@ -182,7 +256,7 @@ fn validate_start(h: Header) -> io::Result<RecordingByteUsage> {
     };
     if h.run == [0; 16]
         || h.source.adapter == 0
-        || h.policy
+        || policy
             .assess_append(usage, (11 + FRAME_OVERHEAD) as u64, OVERHEAD)
             .map_err(|_| invalid())?
             != RecordingAppendDecision::AppendHere
@@ -201,6 +275,7 @@ pub struct RxSessionV2SegmentedWriter {
     usage: RecordingByteUsage,
     count: u64,
     chain: u32,
+    digest: u32,
     failed: Option<String>,
     limit: Option<RecordingSizeStopReason>,
     closed: bool,
@@ -216,7 +291,25 @@ impl RxSessionV2SegmentedWriter {
         source: RxSessionV2ArchiveSource,
         policy: RecordingSizePolicy,
     ) -> io::Result<Self> {
+        Self::create_mode(directory, run_id, source, policy, false)
+    }
+    pub fn create_growing(
+        directory: impl AsRef<Path>,
+        run_id: [u8; 16],
+        source: RxSessionV2ArchiveSource,
+        policy: RecordingSizePolicy,
+    ) -> io::Result<Self> {
+        Self::create_mode(directory, run_id, source, policy, true)
+    }
+    fn create_mode(
+        directory: impl AsRef<Path>,
+        run_id: [u8; 16],
+        source: RxSessionV2ArchiveSource,
+        policy: RecordingSizePolicy,
+        growing: bool,
+    ) -> io::Result<Self> {
         let header = Header {
+            growing,
             run: run_id,
             source,
             policy,
@@ -245,11 +338,23 @@ impl RxSessionV2SegmentedWriter {
             usage,
             count: 0,
             chain: header.chain(),
+            digest: header.chain(),
             failed: None,
             limit: None,
             closed: false,
             #[cfg(test)]
             inject: None,
+        })
+    }
+    pub fn producer(&self) -> io::Result<SegmentedRecordProducer> {
+        self.available()?;
+        if !self.header.growing || self.count != 0 || self.header.segment != 0 {
+            return Err(invalid());
+        }
+        Ok(SegmentedRecordProducer {
+            root: self.header,
+            count: 0,
+            digest: self.digest,
         })
     }
     #[must_use]
@@ -345,7 +450,7 @@ impl RxSessionV2SegmentedWriter {
             let bytes = frame(0, self.count, &payload, self.chain);
             match self
                 .header
-                .policy
+                .admission_policy()?
                 .assess_append(self.usage, bytes.len() as u64, OVERHEAD)
                 .map_err(|_| invalid())?
             {
@@ -359,6 +464,7 @@ impl RxSessionV2SegmentedWriter {
             // Rotation changes the checksum predecessor, not record identity.
             let bytes = frame(0, self.count, &payload, self.chain);
             self.write_frame(&bytes)?;
+            self.digest = journal_digest(self.digest, self.count, &payload);
             let record_index = self.count;
             self.count = next_count;
             Ok(SegmentedAppendOutcome::Persisted { record_index })
@@ -373,6 +479,62 @@ impl RxSessionV2SegmentedWriter {
         self.latch(result)?;
         self.closed = true;
         Ok(())
+    }
+    /// Reverify disk content against the producer proof, then publish a bounded
+    /// terminal frame. Marker unlink is LAST; uncertainty never looks finalized.
+    pub fn finish(&mut self, terminal: SegmentedTerminalCommitment) -> io::Result<()> {
+        self.available()?;
+        let result = (|| {
+            let proof = terminal.producer;
+            let root = Header {
+                segment: 0,
+                first: 0,
+                previous: 0,
+                ..self.header
+            };
+            if !root.growing
+                || self.limit.is_some()
+                || proof.root != root
+                || proof.count != self.count
+                || proof.digest != self.digest
+            {
+                return Err(invalid());
+            }
+            // A missing/foreign publication marker is not an already-sealed
+            // recording. Refuse before writing a terminal, never after it.
+            let marker = self.directory.join(PENDING);
+            regular(&marker)?;
+            let mut observed = Vec::new();
+            File::open(&marker)?
+                .take((PREFIX_HEADER + 1) as u64)
+                .read_to_end(&mut observed)?;
+            if observed != root.encode() {
+                return Err(invalid());
+            }
+            let page = read_rx_v2_segmented_page(&self.directory, 0, 1)?;
+            if page.recovery != SegmentedPrefixRecovery::Incomplete
+                || page.verified_records != self.count
+                || page.journal_crc != self.digest
+                || page.verified_bytes != self.usage.run_bytes
+            {
+                return Err(invalid());
+            }
+            let mut payload = self.digest.to_le_bytes().to_vec();
+            payload.extend_from_slice(&summary_out(&terminal.summary)?);
+            let bytes = frame(2, self.count, &payload, self.chain);
+            if bytes.len() as u64 > TERMINAL_RESERVE {
+                return Err(invalid());
+            }
+            self.write_frame(&bytes)?;
+            #[cfg(test)]
+            if self.inject == Some(Injection::Seal) {
+                return Err(io::Error::other("injected publication failure"));
+            }
+            fs::remove_file(self.directory.join(PENDING))?;
+            self.closed = true;
+            Ok(())
+        })();
+        self.latch(result)
     }
 }
 
@@ -391,13 +553,31 @@ pub fn read_rx_v2_segmented_page(
     if !fs::symlink_metadata(directory)?.file_type().is_dir() {
         return Err(invalid());
     }
-    regular(&directory.join(PENDING))?;
+    let marker_path = directory.join(PENDING);
+    let pending = match fs::symlink_metadata(&marker_path) {
+        Ok(_) => {
+            regular(&marker_path)?;
+            true
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e),
+    };
+    let root_path = if pending {
+        marker_path
+    } else {
+        directory.join(name(0))
+    };
+    regular(&root_path)?;
     let mut marker = Vec::new();
-    File::open(directory.join(PENDING))?
-        .take((PREFIX_HEADER + 1) as u64)
+    File::open(root_path)?
+        .take((PREFIX_HEADER + usize::from(pending)) as u64)
         .read_to_end(&mut marker)?;
     let root = Header::decode(&marker)?;
+    if !pending && !root.growing {
+        return Err(invalid());
+    }
     validate_start(root)?;
+    let policy = root.admission_policy()?;
     if root.segment != 0 || root.first != 0 || root.previous != 0 {
         return Err(invalid());
     }
@@ -435,6 +615,8 @@ pub fn read_rx_v2_segmented_page(
         verified_bytes: PREFIX_HEADER as u64,
         next_record: None,
         recovery: SegmentedPrefixRecovery::Incomplete,
+        summary: None,
+        journal_crc: root.chain(),
     };
     let mut previous = 0;
     for index in 0..files {
@@ -466,10 +648,9 @@ pub fn read_rx_v2_segmented_page(
         let mut offset = PREFIX_HEADER as u64;
         let mut trace_bytes =
             PREFIX_HEADER as u64 + if index == 0 { PREFIX_HEADER as u64 } else { 0 };
-        if u128::from(trace_bytes) + u128::from(CLOSE_BYTES)
-            > u128::from(root.policy.max_trace_bytes())
+        if u128::from(trace_bytes) + u128::from(CLOSE_BYTES) > u128::from(policy.max_trace_bytes())
             || u128::from(out.verified_bytes) + PREFIX_HEADER as u128 + u128::from(CLOSE_BYTES)
-                > u128::from(root.policy.max_run_bytes())
+                > u128::from(policy.max_run_bytes())
         {
             damaged = true;
             break;
@@ -513,11 +694,11 @@ pub fn read_rx_v2_segmented_page(
             match body[0] {
                 0 => {
                     if u128::from(trace_bytes) + u128::from(size) + u128::from(CLOSE_BYTES)
-                        > u128::from(root.policy.max_trace_bytes())
+                        > u128::from(policy.max_trace_bytes())
                         || u128::from(out.verified_bytes)
                             + u128::from(size)
                             + u128::from(CLOSE_BYTES)
-                            > u128::from(root.policy.max_run_bytes())
+                            > u128::from(policy.max_run_bytes())
                     {
                         damaged = true;
                         break;
@@ -531,6 +712,8 @@ pub fn read_rx_v2_segmented_page(
                         damaged = true;
                         break;
                     }
+                    out.journal_crc =
+                        journal_digest(out.journal_crc, out.verified_records, &body[9..n]);
                     if out.verified_records >= from_record && out.records.len() < limit {
                         out.records.push(record);
                     }
@@ -542,6 +725,27 @@ pub fn read_rx_v2_segmented_page(
                 }
                 1 if n == 9 => {
                     footer = true;
+                }
+                2 if root.growing && n >= 13 && size <= TERMINAL_RESERVE => {
+                    if u32::from_le_bytes(body[9..13].try_into().unwrap()) != out.journal_crc {
+                        damaged = true;
+                        break;
+                    }
+                    let Ok(summary) = summary_in(&body[13..n]) else {
+                        damaged = true;
+                        break;
+                    };
+                    if !valid_summary(&summary)
+                        || summary_out(&summary).ok().as_deref() != Some(&body[13..n])
+                    {
+                        damaged = true;
+                        break;
+                    }
+                    out.summary = Some(summary);
+                    footer = true;
+                    if index + 1 != files {
+                        damaged = true;
+                    }
                 }
                 _ => {
                     damaged = true;
@@ -564,9 +768,19 @@ pub fn read_rx_v2_segmented_page(
             damaged = true;
             break;
         }
+        // A terminal is the run boundary, even when later files are present.
+        // Never stitch their records onto the completed/uncertain prefix.
+        if out.summary.is_some() {
+            break;
+        }
     }
     if damaged {
         out.recovery = SegmentedPrefixRecovery::Damaged;
+        out.summary = None;
+    } else if !pending && out.summary.is_some() {
+        out.recovery = SegmentedPrefixRecovery::Finalized;
+    } else {
+        out.summary = None;
     }
     let end = from_record
         .checked_add(out.records.len() as u64)
@@ -583,6 +797,7 @@ enum Injection {
     PartialWrite,
     Sync,
     NextHeader,
+    Seal,
 }
 
 #[cfg(test)]
@@ -635,6 +850,94 @@ mod tests {
             at: HostReceiptTimeUs::new(n),
             bytes: n.to_le_bytes().to_vec(),
         }
+    }
+
+    #[test]
+    fn terminal_uncertainty_missing_marker_and_later_tail_cannot_finalize() {
+        for injection in [
+            Some(Injection::PartialWrite),
+            Some(Injection::Sync),
+            Some(Injection::Seal),
+            None,
+        ] {
+            let f = Fixture::new();
+            let mut w = RxSessionV2SegmentedWriter::create_growing(
+                f.run(),
+                [1; 16],
+                RxSessionV2ArchiveSource {
+                    origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+                    adapter: 1,
+                    channel: 0,
+                },
+                RecordingSizePolicy::new(1024, 10000, TraceLimitBehavior::ContinueLinkedTrace)
+                    .unwrap(),
+            )
+            .unwrap();
+            let mut p = w.producer().unwrap();
+            w.append(&record(0)).unwrap();
+            p.observe(&record(0)).unwrap();
+            w.inject = injection;
+            let summary = RxSessionV2Summary {
+                state: RxSessionV2State::Capturing,
+                stop_confirmed: false,
+                frames: 0,
+                first_fault: None,
+                omitted_records: 0,
+                omitted_bytes: 0,
+            };
+            if injection.is_none() {
+                fs::remove_file(f.run().join(PENDING)).unwrap();
+            }
+            assert!(w.finish(p.close(summary).unwrap()).is_err());
+            let page = read_rx_v2_segmented_page(f.run(), 0, 1).unwrap();
+            assert_ne!(page.recovery, SegmentedPrefixRecovery::Finalized);
+            assert_eq!(page.records, vec![record(0)]);
+            assert!(page.summary.is_none());
+        }
+        let f = Fixture::new();
+        let mut w = RxSessionV2SegmentedWriter::create_growing(
+            f.run(),
+            [1; 16],
+            RxSessionV2ArchiveSource {
+                origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+                adapter: 1,
+                channel: 0,
+            },
+            RecordingSizePolicy::new(1024, 10000, TraceLimitBehavior::ContinueLinkedTrace).unwrap(),
+        )
+        .unwrap();
+        let mut p = w.producer().unwrap();
+        w.append(&record(0)).unwrap();
+        p.observe(&record(0)).unwrap();
+        w.finish(
+            p.close(RxSessionV2Summary {
+                state: RxSessionV2State::Capturing,
+                stop_confirmed: false,
+                frames: 0,
+                first_fault: None,
+                omitted_records: 0,
+                omitted_bytes: 0,
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        let header = Header {
+            segment: 1,
+            first: 1,
+            previous: w.chain,
+            ..w.header
+        };
+        let mut tail = header.encode();
+        tail.extend(frame(
+            0,
+            1,
+            &record_out(&record(1)).unwrap(),
+            header.chain(),
+        ));
+        fs::write(f.run().join(name(1)), tail).unwrap();
+        let page = read_rx_v2_segmented_page(f.run(), 0, 2).unwrap();
+        assert_eq!(page.recovery, SegmentedPrefixRecovery::Damaged);
+        assert_eq!(page.records, vec![record(0)]);
     }
 
     #[test]

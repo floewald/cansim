@@ -635,6 +635,27 @@ fn mismatched_trace_source_refuses_before_background_and_closes_source() {
     );
 }
 
+#[test]
+fn growing_rx_recorder_is_refused_by_finite_guarded_attachment() {
+    use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
+    let mut b = setup();
+    let owner = b.source.take().unwrap();
+    let source = owner.audit_status().unwrap().context.source;
+    let path = b.path.with_extension("growing");
+    let sink = GrowingRxSessionV2Recording::create(
+        &path,
+        [5; 16],
+        source,
+        RecordingSizePolicy::new(2048, 10000, TraceLimitBehavior::ContinueLinkedTrace).unwrap(),
+    )
+    .unwrap();
+    let recorder = RxSessionV2RecorderWorker::start_growing(4, sink).unwrap();
+    assert!(Background::start_recorded(owner, 4, recorder).is_err());
+    assert!(b.closed.load(Ordering::SeqCst));
+    assert_eq!(b.writes.load(Ordering::SeqCst), 0);
+    std::fs::remove_dir_all(path).unwrap();
+}
+
 struct TraceSink {
     inner: RxSessionV2Recording,
     block: Option<(SyncSender<()>, Receiver<()>)>,

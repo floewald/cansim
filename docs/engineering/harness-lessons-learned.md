@@ -1,5 +1,13 @@
 # Harness lessons learned
 
+## 2026-10: Freshness and provenance do not prove lifecycle compatibility
+
+The growing-RX review found that a fresh recorder with matching source labels
+could enter the guarded finite owner even though its finish protocol was
+unsupported. The red-first attachment test now requires early mode refusal and
+source closure without a command. When extending a sink, test an actual sibling
+consumer's closest unsupported mode, not only the new producer/consumer pair.
+
 ## 2026-10: A reader must enforce the writer's policy, not only its checksums
 
 The segmented-prefix review found that a correctly chained extra segment could

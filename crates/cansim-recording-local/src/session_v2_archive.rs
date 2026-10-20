@@ -29,7 +29,8 @@ pub use pages::read_rx_v2_archive_page;
 mod segmented;
 pub use segmented::{
     RxSessionV2SegmentedWriter, SegmentedAppendOutcome, SegmentedPrefixPage,
-    SegmentedPrefixRecovery, read_rx_v2_segmented_page,
+    SegmentedPrefixRecovery, SegmentedRecordProducer, SegmentedTerminalCommitment,
+    read_rx_v2_segmented_page,
 };
 const HEADER: usize = 20;
 const MAX_RECORDS: usize = 8192;

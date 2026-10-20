@@ -1,8 +1,11 @@
-//! Bounded finite recording handoff. No source, capture Stop or UI ownership.
+//! Bounded recording handoff, with explicit finite/growing finish contracts.
+//! No source, capture Stop or UI ownership.
 use crate::{
     RxSessionV2ArchiveSource, RxSessionV2Receipt, RxSessionV2Record, RxSessionV2Recording,
     RxSessionV2WriteOutcome,
 };
+use cansim_physical::recording_size::RecordingSizeStopReason;
+use cansim_recording_local::{SegmentedRecordProducer, SegmentedTerminalCommitment};
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
@@ -25,6 +28,15 @@ pub trait RxSessionV2RecordingSink: Send + 'static {
     }
     fn append(&mut self, record: &RxSessionV2Record) -> Result<(), String>;
     fn finish(&mut self, receipt: &RxSessionV2Receipt) -> Result<(), String>;
+    fn growing_producer(&self) -> Result<Option<SegmentedRecordProducer>, String> {
+        Ok(None)
+    }
+    fn recording_limit(&self) -> Option<RecordingSizeStopReason> {
+        None
+    }
+    fn finish_growing(&mut self, _terminal: SegmentedTerminalCommitment) -> Result<(), String> {
+        Err("sink does not support growing receipts".into())
+    }
 }
 impl RxSessionV2RecordingSink for RxSessionV2Recording {
     fn source(&self) -> Option<RxSessionV2ArchiveSource> {
@@ -48,10 +60,15 @@ pub struct RxSessionV2RecorderSnapshot {
     pub finished: bool,
     pub closed: bool,
     pub first_failure: Option<String>,
+    pub limit_reason: Option<RecordingSizeStopReason>,
+}
+enum Finish {
+    Finite(RxSessionV2Receipt),
+    Growing(SegmentedTerminalCommitment),
 }
 struct State {
     snapshot: RxSessionV2RecorderSnapshot,
-    finish: Option<RxSessionV2Receipt>,
+    finish: Option<Finish>,
 }
 #[derive(Clone)]
 pub struct RxSessionV2RecorderHandle(Arc<Mutex<State>>);
@@ -66,6 +83,8 @@ impl RxSessionV2RecorderHandle {
     }
 }
 pub struct RxSessionV2RecorderWorker {
+    growing: bool,
+    producer: Option<SegmentedRecordProducer>,
     source: Option<RxSessionV2ArchiveSource>,
     fresh_at_start: bool,
     sender: Option<SyncSender<Arc<RxSessionV2Record>>>,
@@ -94,9 +113,41 @@ fn bounded_record(record: &RxSessionV2Record) -> bool {
 impl RxSessionV2RecorderWorker {
     /// The supplied sink is preflighted before source creation by the caller.
     pub fn start(capacity: usize, mut sink: impl RxSessionV2RecordingSink) -> Result<Self, String> {
+        Self::start_mode(capacity, &mut sink, false)?;
+        Self::spawn(capacity, sink, None)
+    }
+    pub fn start_growing(
+        capacity: usize,
+        mut sink: impl RxSessionV2RecordingSink,
+    ) -> Result<Self, String> {
+        let producer =
+            Self::start_mode(capacity, &mut sink, true)?.ok_or("growing producer unavailable")?;
+        Self::spawn(capacity, sink, Some(producer))
+    }
+    fn start_mode(
+        capacity: usize,
+        sink: &mut impl RxSessionV2RecordingSink,
+        growing: bool,
+    ) -> Result<Option<SegmentedRecordProducer>, String> {
         if !(1..=256).contains(&capacity) {
             return Err("recorder capacity must be 1..256".into());
         }
+        if growing {
+            if !sink.is_fresh() {
+                return Err("growing recorder must be fresh".into());
+            }
+            sink.growing_producer()
+        } else if sink.growing_producer()?.is_some() {
+            Err("growing sink requires start_growing".into())
+        } else {
+            Ok(None)
+        }
+    }
+    fn spawn(
+        capacity: usize,
+        mut sink: impl RxSessionV2RecordingSink,
+        producer: Option<SegmentedRecordProducer>,
+    ) -> Result<Self, String> {
         let (sender, receiver) = mpsc::sync_channel(capacity);
         let source = sink.source();
         let fresh_at_start = sink.is_fresh();
@@ -108,6 +159,7 @@ impl RxSessionV2RecorderWorker {
                 finished: false,
                 closed: false,
                 first_failure: None,
+                limit_reason: None,
             },
             finish: None,
         })));
@@ -129,12 +181,25 @@ impl RxSessionV2RecorderWorker {
             })
             .map_err(|e| e.to_string())?;
         Ok(Self {
+            growing: producer.is_some(),
+            producer,
             source,
             fresh_at_start,
             sender: Some(sender),
             handle,
             join: Some(join),
         })
+    }
+    pub(crate) const fn is_growing(&self) -> bool {
+        self.growing
+    }
+    pub(crate) fn take_producer(&mut self) -> Option<SegmentedRecordProducer> {
+        self.producer.take()
+    }
+    pub(crate) fn fail_recording(&mut self, why: &str) {
+        if let Ok(mut s) = self.handle.0.lock() {
+            fail(&mut s, why);
+        }
     }
     pub fn handle(&self) -> RxSessionV2RecorderHandle {
         self.handle.clone()
@@ -165,8 +230,10 @@ impl RxSessionV2RecorderWorker {
         }
         let refusal = if !bounded_record(&record) {
             Some("record exceeds queue byte bound")
-        } else if s.snapshot.submitted == 8192 {
+        } else if !self.growing && s.snapshot.submitted == 8192 {
             Some("finite recorder exhausted")
+        } else if s.snapshot.submitted == usize::MAX {
+            Some("recorder counter exhausted")
         } else if self
             .sender
             .as_ref()
@@ -191,6 +258,9 @@ impl RxSessionV2RecorderWorker {
         &mut self,
         receipt: RxSessionV2Receipt,
     ) -> Result<RxSessionV2RecorderSnapshot, String> {
+        if self.growing {
+            return Err("growing recorder requires compact source commitment".into());
+        }
         {
             let mut s = self
                 .handle
@@ -210,15 +280,35 @@ impl RxSessionV2RecorderWorker {
             if s.snapshot.first_failure.is_none() {
                 // Rebuild the receipt container and nested owned content too;
                 // moving a short Vec would preserve arbitrary spare capacity.
-                s.finish = Some(RxSessionV2Receipt {
+                s.finish = Some(Finish::Finite(RxSessionV2Receipt {
                     records: receipt.records.to_vec(),
                     first_fault: receipt.first_fault.as_deref().map(str::to_owned),
                     ..receipt
-                });
+                }));
             }
         }
         // Release caller spare allocations before a potentially blocked join.
         drop(receipt);
+        self.close()
+    }
+    pub(crate) fn finish_growing(
+        &mut self,
+        terminal: SegmentedTerminalCommitment,
+    ) -> Result<RxSessionV2RecorderSnapshot, String> {
+        if !self.growing || self.sender.is_none() {
+            return Err("not an open growing recorder".into());
+        }
+        {
+            let mut s = self
+                .handle
+                .0
+                .lock()
+                .map_err(|_| "recorder state poisoned")?;
+            s.snapshot.accepting = false;
+            if s.snapshot.first_failure.is_none() && s.snapshot.limit_reason.is_none() {
+                s.finish = Some(Finish::Growing(terminal));
+            }
+        }
         self.close()
     }
     /// Close admission without waiting for storage. Accepted writes may drain;
@@ -269,7 +359,15 @@ fn drain(
             return Ok(());
         }
         // No status/view/port lock spans append, read-back or file sync.
-        sink.append(&record)?;
+        if let Err(e) = sink.append(&record) {
+            if let Some(reason) = sink.recording_limit() {
+                let mut s = shared.lock().map_err(|_| "recorder state poisoned")?;
+                s.snapshot.limit_reason = Some(reason);
+                s.snapshot.accepting = false;
+                return Ok(());
+            }
+            return Err(e);
+        }
         shared
             .lock()
             .map_err(|_| "recorder state poisoned")?
@@ -284,7 +382,10 @@ fn drain(
         s.finish.take()
     };
     if let Some(receipt) = receipt {
-        sink.finish(&receipt)?;
+        match receipt {
+            Finish::Finite(receipt) => sink.finish(&receipt)?,
+            Finish::Growing(terminal) => sink.finish_growing(terminal)?,
+        }
         shared
             .lock()
             .map_err(|_| "recorder state poisoned")?

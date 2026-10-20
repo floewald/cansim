@@ -40,7 +40,8 @@ pub use physical_snapshot::{
 };
 pub use session_v2_archive::{
     RxSessionV2SegmentedWriter, RxSessionV2StreamWriter, SegmentedAppendOutcome,
-    SegmentedPrefixPage, SegmentedPrefixRecovery, read_rx_v2_archive, read_rx_v2_archive_page,
+    SegmentedPrefixPage, SegmentedPrefixRecovery, SegmentedRecordProducer,
+    SegmentedTerminalCommitment, read_rx_v2_archive, read_rx_v2_archive_page,
     read_rx_v2_segmented_page, save_rx_v2_archive,
 };
 
