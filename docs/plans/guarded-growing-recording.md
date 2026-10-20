@@ -63,7 +63,9 @@ audit and control remain one cycle/32 entries; growth does not make commands
 unlimited. Native callers still choose finite storage. Settings integration is
 the next smallest slice, not delivered behavior here.
 
-Final focused/core acceptance and exact tested revision pending.
+Final focused acceptance PASS:23 guarded-background contracts (including five
+growing cases) and the repaired RX blocked-sink test in two separate focused
+runs. One targeted review PASS, including the barrier correction below.
 
 First final core report at`b72ba4c` failed in the existing RX blocked-sink test:
 `seen.recv_timeout` returned Disconnected before append. Its capacity1 queue
@@ -78,3 +80,15 @@ It changes no runtime policy. Failed receipt retained locally under
 Review caught a P2 in the first barrier attempt: waiting on the first read
 prevented publication in that same poll. The focused test failed before the
 idle-first correction. No extra runtime change or relaxed timeout was needed.
+
+Final core report PASS at`20d59c554fff78c2ed05c315483dd3df2effcdb2`:679 Rust
+tests, formatting/strict lint and255 Markdown files. Receipt
+`target/cansim/validation/1792483222464448000-25085-0/` records clean unchanged
+before/after samples and698849ms elapsed. Subsequent delivery receipt changes
+are docs-only. Native/frontend profiles were not selected; no HIL, firmware,
+representative load/RSS, power-loss or soak acceptance is implied. Incident#86
+remains unresolved.
+
+Delivery [PR#100](https://github.com/floewald/cansim/pull/100). Verify integration
+and synchronize main before the next behavior. Next: size policy in Settings
+and the existing native attachment; no separate RX/control recording mode.

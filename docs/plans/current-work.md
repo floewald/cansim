@@ -61,8 +61,11 @@ receive-only/control recording modes. See the
 Delivered application slice: [guarded growing recording](guarded-growing-recording.md),
 branch `codex/guarded-growing-recording`, base`6e2a020`. Existing `start_recorded`
 supports growing optional traffic with settled-batch draining, bounded required
-audit and unchanged control policy. Focused evidence/review and final gate are
-recorded in that plan; inspect Git before repeating any checkpoint.
+audit and unchanged control policy. [PR#100](https://github.com/floewald/cansim/pull/100):
+core PASS at`20d59c5` (679 tests, format/lint,255 Markdown), clean unchanged
+samples; one targeted review PASS. One preexisting RX blocked-writer test race
+was repaired with an explicit publication barrier, not a runtime policy change.
+Verify integration/main synchronization in Git before repeating a checkpoint.
 Next: Settings binding in the existing native workflow; indexed ranges and
 load/soak follow. Current native recordings still select finite storage;
 do not imply their size limits are already configurable/enforced. The user is
