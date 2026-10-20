@@ -64,3 +64,17 @@ unlimited. Native callers still choose finite storage. Settings integration is
 the next smallest slice, not delivered behavior here.
 
 Final focused/core acceptance and exact tested revision pending.
+
+First final core report at`b72ba4c` failed in the existing RX blocked-sink test:
+`seen.recv_timeout` returned Disconnected before append. Its capacity1 queue
+could overflow during bootstrap before the writer entered append; the worker
+correctly skipped storage after that failure, invalidating the test's assumed
+ordering. The fake source returns idle for its first read, allowing the first
+poll to publish just Discover, then waits at its second read until the sink
+has entered that append. This test-only barrier establishes blocked-writer
+then overflow, instead of relying on thread scheduling or increasing timeouts.
+It changes no runtime policy. Failed receipt retained locally under
+`target/cansim/validation/1792482883126904000-23386-0/`.
+Review caught a P2 in the first barrier attempt: waiting on the first read
+prevented publication in that same poll. The focused test failed before the
+idle-first correction. No extra runtime change or relaxed timeout was needed.
