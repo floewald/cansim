@@ -62,6 +62,15 @@ for (const d of source.slides) {
     text(s,d.timing,850,390,360,100,30);
     text(s,d.caption,66,625,1140,50,24,'#5F5F5F');
   }
+  if(d.kind==='capture') {
+    const b=await fs.readFile(path.join(workspaceDir,d.image));
+    s.images.add({blob:b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),contentType:'image/png',alt:d.alt,fit:'contain',position:{left:64,top:140,width:850,height:475}});
+    d.labels.forEach(([heading,body],i)=>{
+      text(s,heading,940,185+i*175,280,50,30,'#202020',true);
+      text(s,body,940,240+i*175,280,100,27,'#5F5F5F');
+    });
+    text(s,d.caption,66,635,1140,60,24,'#5F5F5F');
+  }
   if(d.kind==='sequence') {
     d.lines.forEach((t,i)=>text(s,t,66,165+i*90,1130,72,31,'#202020',i===0));
     text(s,d.caption,66,625,1140,50,24,'#5F5F5F');
@@ -86,7 +95,7 @@ const result=await finalizePresentation({workspaceDir,candidatePath,finalPath,py
   integrityValidatorPath:path.join(skillDir,'container_tools/inspect_presentation_package_integrity.py'),
   layoutValidatorPath:path.join(skillDir,'container_tools/inspect_presentation_layout_geometry.py'),
   layoutArgs:['--expected-slide-size-emu','12192000,6858000','--validate-bullet-geometry','--validate-heading-fit','--require-native-table-slide','4','--require-native-table-slide','5'],
-  explicitTotalSlideCount:8,requiredNativeTableOwnerSlides:[4,5],
+  explicitTotalSlideCount:source.slides.length,requiredNativeTableOwnerSlides:[4,5],
   fontPolicy:{basis:'design',families:['Arial','Courier New']},verifyArtifactToolImport:true,
   receiptPath:path.join(buildDir,'validation.json')});
 console.log(JSON.stringify(result));

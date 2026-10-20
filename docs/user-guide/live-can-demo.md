@@ -144,13 +144,17 @@ Do not announce independent CRC certification or motor motion.
 
 ## 6. Failure fallback and remote rehearsal
 
-Presentation follow-up, deferred until a suitable screenshot is available:
+Presentation images:
 
+- [x] Add the operator-supplied20October CAN/UART overview to the deck. The
+  [unchanged screenshot](../presentations/can-demo/images/pulseview-can-uart-overview-2026-10-20.png)
+  shows activity at the gateway, not individual frame fields or clean host
+  session closure. The new slide labels it as a recorded capture.
 - [ ] Add a labelled PulseView CAN close-up to the deck alongside the UART
   image: CH4/CRX, standard `0x101`, DLC/payload, ACK and end-of-frame. Use a
   verified saved waveform, record its run/date and label it historical; a new
   live capture needs separate agreement. Keep the ACK/CRC limits above explicit.
-  No suitable CAN screenshot is currently available; the deck is unchanged.
+  The overview is available, but a suitable single-frame close-up is still pending.
 
 If handshake/capture/storage fails, preserve the attempt, waveform, diagnostics
 and actual closure state. The native **Export support report** can preserve a

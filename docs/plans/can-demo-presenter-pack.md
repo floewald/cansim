@@ -57,3 +57,28 @@ follow-up on `codex/demo-can-image-todo`, base`79c239a`: the presenter checklist
 now names the pending image, provenance and evidence limits. Acceptance: keep
 the task unchecked, preserve the existing deck and make no new hardware claim.
 Validate Markdown links and whitespace; no runtime or presentation rebuild.
+
+## CAN overview addition — 2026-10-20
+
+Branch `codex/demo-can-overview`, base`eaa9f58`. User supplied a new PulseView
+screenshot specifically for the presentation. Scope: preserve that screenshot,
+add one overview slide using the existing design, regenerate a separate local
+PowerPoint, and retain the pending single-frame close-up task. No hardware or
+runtime changes. Acceptance: recorded/date label and correct pin directions,
+no clean-handshake/CRC/Stop claim from the overview, existing slides unchanged,
+editable text/tables and visual/package/Markdown checks. Original waveforms
+remain private and the intermittent incident stays open.
+
+Result:9-slide editable local output
+`docs/generated/cansim-live-can-demo-2026-10-20-can-overview.pptx`,315949bytes,
+SHA-256`9e9090d5f7db3385cc0ff1fa56b02f9477133a71eaeb006864749be42dc38d55`.
+New slide7 visually inspected; all8 existing rendered slides are byte-identical
+to their previous PNGs. Package/layout/font/native-table/import checks PASS,
+receipt under`target/cansim/demo-can-overview/build/validation.json`. First
+finalization attempt lacked the runtime dependency environment variable; rerun
+with the bundled runtime path passed. Native PowerPoint remains untested.
+Screenshot SHA-256`c7eabbaad97abaf6f43e0607f1dddc23cfdd4ae290cca70cadc978135b11cd61`;
+copy matches the user attachment unchanged. Markdown/diff checks PASS. No
+runtime tests rerun for this presentation-only change or additional HIL run.
+Separately, operator-saved waveform metadata confirms8MHz; the diagnostic
+correlation question remains in the current-work pointer, not resolved here.
