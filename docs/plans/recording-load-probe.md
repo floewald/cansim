@@ -99,8 +99,22 @@ PRs#96–#102 are integrated; native recording-on/off no longer retains whole
 history. This load probe is the next ready software check. A physical demo/soak
 needs fresh operator/bench authority. Panels/CAPL-style authoring discussions
 and UI remain after the demo, not implicit implementation scope. Incident#86
-stays open. Implementation/measurements/review complete; final relevant gate and
-integration pending. Next actual acceptance gate is an operator-assisted bounded
+stays open. Implementation/measurements/review complete. Final relevant gates
+PASS at code commit `ed1edda39d87d0f72477f2813b7c07a5ba02739c`, with clean
+unchanged worktree and base`ace4ef3`:
+
+- `cargo xtask fmt` and `cargo xtask lint`: workspace strict lint/all targets.
+- `cargo test --locked -p cansim-application --example recording-load --example
+  growing-rx-recording --test growing_rx_recording_contract --offline`:7 tests
+  PASS (3 probe +4 existing contracts; original example builds with0 tests).
+- `cargo xtask docs`:259 Markdown files; `git diff --check` clean.
+- Final logs `final-tests.log`, `final-lint.log`, `final-docs.log` are in the
+  local measurement directory above. Core/native/frontend profiles not selected;
+  no new full-suite result is claimed. Following receipt edits are docs-only.
+
+[PR#103](https://github.com/floewald/cansim/pull/103) carries this software
+checkpoint; verify integration/main sync before new work.
+Next actual acceptance gate is an operator-assisted bounded
 record/reopen demo on the selected bench, not more UI or a speculative format.
 Index/trust design, larger-load batching and real elapsed-time soak remain open;
 they must not be mistaken for prerequisites already verified by this tool.
