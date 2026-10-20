@@ -1,5 +1,6 @@
 //! Preference resolution only: no directory creation, capture or file migration.
 
+use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -11,6 +12,7 @@ pub const MAX_RECORDING_DIRECTORY_BYTES: usize = 4096;
 pub struct RecordingStorageSettings {
     default_directory: PathBuf,
     custom_directory: Option<PathBuf>,
+    size_policy: RecordingSizePolicy,
 }
 
 impl RecordingStorageSettings {
@@ -32,6 +34,13 @@ impl RecordingStorageSettings {
         Ok(Self {
             default_directory,
             custom_directory,
+            // Application preference defaults, not a domain/writer constant.
+            size_policy: RecordingSizePolicy::new(
+                64 * 1024 * 1024,
+                1024 * 1024 * 1024,
+                TraceLimitBehavior::StopRecording,
+            )
+            .expect("positive preference defaults"),
         })
     }
 
@@ -48,6 +57,18 @@ impl RecordingStorageSettings {
     #[must_use]
     pub fn effective_directory(&self) -> &Path {
         self.custom_directory().unwrap_or(self.default_directory())
+    }
+
+    #[must_use]
+    pub fn with_size_policy(mut self, policy: RecordingSizePolicy) -> Self {
+        self.size_policy = policy;
+        self
+    }
+
+    /// Snapshot at recording start; edits cannot redirect or resize that writer.
+    #[must_use]
+    pub fn size_policy(&self) -> RecordingSizePolicy {
+        self.size_policy
     }
 }
 

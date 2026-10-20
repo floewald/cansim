@@ -101,10 +101,35 @@ pub(crate) fn read_page(
     {
         return Err("record offset must be a canonical unsigned decimal".into());
     }
-    let start: usize = offset.parse().map_err(|_| "record offset out of range")?;
-    let page = open_rx_session_v2_archive_page(path, start, 128).map_err(|e| e.to_string())?;
-    let first = u64::try_from(start).map_err(|_| "record offset out of range")?;
-    let shared: Vec<_> = page.records.into_iter().map(Arc::new).collect();
+    let first: u64 = offset.parse().map_err(|_| "record offset out of range")?;
+    // Owned location only. Preserve old finite files; new captures use a growing
+    // directory. Never follow a replaced top-level symlink or guess by suffix.
+    let metadata = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    let (source, summary, recovery, verified, next, raw) = if metadata.is_dir() {
+        let p = open_growing_rx_session_v2_page(path, first, 128).map_err(|e| e.to_string())?;
+        (
+            p.source,
+            p.summary,
+            format!("{:?}", p.recovery),
+            p.verified_records,
+            p.next_record,
+            p.records,
+        )
+    } else if metadata.is_file() {
+        let start = usize::try_from(first).map_err(|_| "record offset out of range")?;
+        let p = open_rx_session_v2_archive_page(path, start, 128).map_err(|e| e.to_string())?;
+        (
+            p.source,
+            p.summary,
+            format!("{:?}", p.recovery),
+            p.verified_records as u64,
+            p.next_record.map(|n| n as u64),
+            p.records,
+        )
+    } else {
+        return Err("owned traffic recording must be a regular file or directory".into());
+    };
+    let shared: Vec<_> = raw.into_iter().map(Arc::new).collect();
     let samples = project_session_v2_motor_samples(first, &shared)?;
     let records = shared
         .iter()
@@ -142,14 +167,14 @@ pub(crate) fn read_page(
         .collect();
     Ok(NativeSavedRecordingPage {
         attempt_id: id.into(),
-        start_record: start.to_string(),
-        verified_records: page.verified_records.to_string(),
-        next_record: page.next_record.map(|n| n.to_string()),
-        recovery: format!("{:?}", page.recovery),
-        origin: format!("{:?}", page.source.origin),
-        adapter: page.source.adapter,
-        channel: page.source.channel,
-        summary: page.summary.map(|s| SavedSummary {
+        start_record: first.to_string(),
+        verified_records: verified.to_string(),
+        next_record: next.map(|n| n.to_string()),
+        recovery,
+        origin: format!("{:?}", source.origin),
+        adapter: source.adapter,
+        channel: source.channel,
+        summary: summary.map(|s| SavedSummary {
             state: format!("{:?}", s.state),
             stop_confirmed: s.stop_confirmed,
             frames: s.frames.to_string(),

@@ -24,7 +24,7 @@ interface Snapshot {
     lastDeviceTimeUs: string | null; lastHostReceiptUs: string | null; fault: string | null}[];
   lastStaging: {outcome: string; requestId: string | null} | null;
   recording: {submitted: string; acknowledged: string; accepting: boolean; finished: boolean;
-    closed: boolean; failure: string | null; admissionClosed: boolean; finishAttempted: boolean} | null;
+    closed: boolean; failure: string | null; limitReason?: string | null; admissionClosed: boolean; finishAttempted: boolean} | null;
   captureOriginDeviceUs: string | null; motorSamples: PhysicalBenchSample[];
   serialDiagnostics: {path: string; status: string; maxEvents: number; maxBytes: number; maxUs: number;
     retainedEvents: number | null; retainedBytes: number | null; truncation: string | null; error: string | null;
@@ -204,7 +204,7 @@ export function GuardedV2Monitor() {
     </div></details>
     <p><label><input type="checkbox" aria-label="Isolated Classic CAN bench confirmed" checked={isolated} onChange={e => setIsolated(e.target.checked)} /> Isolated Classic CAN bench confirmed</label></p>
     <p><label><input type="checkbox" aria-label="Servo disconnected and unpowered confirmed" checked={servoAbsent} onChange={e => setServoAbsent(e.target.checked)} /> Servo disconnected and unpowered confirmed</label></p>
-    <p><label><input type="checkbox" aria-label="Record traffic from Connect" checked={recordTraffic} onChange={e => setRecordTraffic(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Record traffic from Connect (optional, finite)</label></p>
+    <p><label><input type="checkbox" aria-label="Record traffic from Connect" checked={recordTraffic} onChange={e => setRecordTraffic(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Record traffic from Connect (optional; size limits in Settings)</label></p>
     <p><label><input type="checkbox" aria-label="Capture serial I/O diagnostics" checked={serialDiagnostics} onChange={e => setSerialDiagnostics(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Capture serial I/O diagnostics (optional, bounded)</label></p>
     {error && <p role="alert" className="error">{error}</p>}
     {busy && <p role="status">Waiting for native operation… No completion assumed.</p>}
@@ -246,7 +246,8 @@ export function GuardedV2Monitor() {
         <tbody>{report.commands.map(c => <tr key={c.requestId}><td>{c.requestId}</td><td>{c.action}</td><td>{c.phase}{c.fault && ` · ${c.fault}`}</td><td>{c.controllerTxId ?? "—"} · {c.controllerOutcome ?? "not observed"}</td><td>{c.preparedAtUs}</td><td>{c.dispatchFinishedAtUs ?? "not observed"}</td><td>{c.lastDeviceTimeUs ?? "not observed"}</td></tr>)}</tbody>
       </table></div>
       {report.recording && <section aria-label="Traffic recording health">
-        <h3>Traffic recording · capture.csrs</h3><p>Submitted {report.recording.submitted} · Acknowledged {report.recording.acknowledged} · {report.recording.finished ? "Finalized" : report.recording.admissionClosed ? "Unfinalized prefix — admission close requested" : "Not finalized"}</p>
+        <h3>Traffic recording · capture.csrs</h3><p>Submitted {report.recording.submitted} · Acknowledged {report.recording.acknowledged} · {report.recording.finished ? "Finalized" : report.recording.limitReason ? "Unfinalized prefix — recording size limit" : report.recording.admissionClosed ? "Unfinalized prefix — admission close requested" : "Not finalized"}</p>
+        {report.recording.limitReason && <p role="status">{report.recording.limitReason === "TotalRunBudget" ? "Total recording budget reached" : "Maximum trace size reached"}. Capture and required command audit remain independent.</p>}
         {report.recording.failure && <p className="error" role="alert">Traffic recording: {report.recording.failure}. Required command audit remains separate.</p>}
         <button onClick={() => run("close_guarded_v2_trace_admission")} disabled={busy || !idle || report.joined || report.recording.admissionClosed}>Stop traffic recording</button>
         <button onClick={() => run("finish_guarded_v2_trace")} disabled={busy || filesUncertain || !idle || !report.joined || report.recording.admissionClosed || report.recording.finishAttempted || report.recording.finished}>Finish traffic recording</button>
@@ -261,7 +262,7 @@ export function GuardedV2Monitor() {
         <h3>Saved files</h3>
         <p>Capture Stop: {report.captureStopConfirmed === true ? "confirmed" : "not confirmed"} · Resources: {report.joined ? "closed" : "not closed"}</p>
         <p>Command audit: {report.auditFinished ? "finalized" : report.auditFinishAttempted ? "finish failed — not finalized" : "not finalized"}</p>
-        <p>Traffic recording: {!report.recording ? "not available" : report.recording.finished ? "finalized" : report.recording.admissionClosed ? "unfinalized prefix — admission was closed" : report.recording.finishAttempted ? "finish failed — unfinalized prefix" : "not finalized"}</p>
+        <p>Traffic recording: {!report.recording ? "not available" : report.recording.finished ? "finalized" : report.recording.limitReason ? "unfinalized prefix — recording size limit" : report.recording.admissionClosed ? "unfinalized prefix — admission was closed" : report.recording.finishAttempted ? "finish failed — unfinalized prefix" : "not finalized"}</p>
         <button onClick={finishFiles} disabled={browserPreview || busy || filesUncertain || !pendingFileCommands(report).length}>Finish saved files</button>
         {filesUncertain && <p role="alert" className="warning">File completion is uncertain. Refresh owned attempts before another file action. No retry was sent.</p>}
         <p className="signal-source">Storage only, after Close resources. Finishes eligible command audit and optional traffic files; does not stop capture or Disarm. Finalized files do not prove complete bus capture.</p>

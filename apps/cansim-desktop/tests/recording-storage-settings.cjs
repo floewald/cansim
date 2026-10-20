@@ -43,7 +43,8 @@ function harness(preview = false) {
     state: () => JSON.stringify(hooks),
   };
 }
-const original = { defaultDirectory: "/app/recordings", customDirectory: null, effectiveDirectory: "/app/recordings" };
+const original = { defaultDirectory: "/app/recordings", customDirectory: null, effectiveDirectory: "/app/recordings",
+  sizePolicy: { maxTraceMiB: "64", maxRunMiB: "1024", atTraceLimit: "stop" } };
 const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
 (async () => {
   const h = harness();
@@ -56,23 +57,31 @@ const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
   h.render(false); h.render(); assert.equal(h.calls.length, 1, "navigation cannot reread or mutate settings");
   h.node("input", "Use custom recording directory").props.onChange({ target: { checked: true } });
   h.node("input", "Custom recording directory").props.onChange({ target: { value: "/custom" } });
+  h.node("input", "Maximum trace size (MiB)").props.onChange({ target: { value: "128" } });
+  h.node("select", "At trace limit").props.onChange({ target: { value: "continueLinked" } });
   const submit = () => h.node("form", "Recording storage").props.onSubmit({ preventDefault() {} });
   const first = submit(); const duplicate = submit();
   assert.equal(h.calls.length, 2, "duplicate submit cannot write twice before rerender");
   assert.equal(h.calls[1].args.customDirectory, "/custom");
-  assert.equal(h.node("button", "Save recording folder").props.disabled, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls[1].args.sizePolicy)), { maxTraceMiB: "128", maxRunMiB: "1024", atTraceLimit: "continueLinked" });
+  assert.equal(h.node("button", "Save recording settings").props.disabled, true);
   assert.match(h.html(), /\/app\/recordings/, "pending save cannot optimistically change the effective path");
   h.pending.shift().reject("disk unavailable"); await first; await duplicate;
   assert.match(h.html(), /disk unavailable/);
   assert.equal(h.node("input", "Custom recording directory").props.value, "/custom");
   assert.match(h.html(), /Effective folder<\/dt><dd>\/app\/recordings/);
-  const next = submit(); h.pending.shift().resolve({ ...original, customDirectory: "/custom", effectiveDirectory: "/custom" }); await next;
+  const next = submit(); h.pending.shift().resolve({ ...original, customDirectory: "/custom", effectiveDirectory: "/custom", sizePolicy: { ...original.sizePolicy, maxTraceMiB: "128", atTraceLimit: "continueLinked" } }); await next;
   assert.match(h.html(), /Saved/);
   assert.match(h.html(), /Effective folder<\/dt><dd>\/custom/);
   const reset = h.node("button", "Restore default").props.onClick();
   assert.equal(h.calls.at(-1).args.customDirectory, null);
+  assert.equal(h.calls.at(-1).args.sizePolicy.maxTraceMiB, "128", "folder reset preserves size settings");
   h.pending.shift().resolve(original); await reset;
   assert.equal(h.node("input", "Use custom recording directory").props.checked, false);
+  for (const value of ["0", "01", "1.5", "17592186044416"]) {
+    h.node("input", "Maximum trace size (MiB)").props.onChange({target:{value}});
+    assert.equal(h.node("button", "Save recording settings").props.disabled, true, "invalid/overflow sizes cannot look saveable");
+  }
   assert.ok(h.calls.every(call => ["get_recording_storage_settings", "save_recording_storage_settings"].includes(call.command)));
 
   const failed = harness(); failed.render(); failed.pending.shift().reject("invalid saved settings"); await tick();

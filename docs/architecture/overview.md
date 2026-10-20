@@ -815,6 +815,17 @@ remain unchanged. More than8192 synthetic raw-read records followed by actual
 C-produced control replies verify composition, not representative CAN load.
 See the [guarded growth checkpoint](../plans/guarded-growing-recording.md).
 
+The [native size-policy integration](../plans/native-growing-recording.md) now
+binds that growing sink behind existing guarded recording controls. Settings
+persists checked whole-MiB limits/stop-or-linked behavior in version2; version1
+folder preferences acquire bounded defaults without a write on read. One immutable
+snapshot binds at Connect, before source open. Optional size-limit status remains
+separate from I/O/source/audit failure. The owned inspector reads growing
+directories or legacy finite files at exact u64 offsets,128 records per page,
+off the event thread and without a source lock. Both retain sequential full-prefix
+verification, not indexed-range performance. Native rendering, HIL and soak are
+pending; unrecorded/legacy finite paths and fixed command/audit bounds are unchanged.
+
 S1 now implements `LivePhysicalFeed` as an independent application display
 projection of supplied typed physical facts. It keeps a rolling cache of at
 most 8192 facts and returns pages of at most 256, with reusable empty-tail

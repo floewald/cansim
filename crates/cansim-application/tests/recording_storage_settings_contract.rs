@@ -67,3 +67,24 @@ fn invalid_host_default_is_not_hidden_by_a_valid_override() {
         Err(RecordingStorageSettingsError::InvalidDefaultDirectory)
     );
 }
+
+#[test]
+fn size_policy_is_start_bound_and_independent_of_directory_or_old_snapshots() {
+    use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
+    let original = RecordingStorageSettings::resolve(default_path(), None).unwrap();
+    assert_eq!(original.size_policy().max_trace_bytes(), 64 * 1024 * 1024);
+    assert_eq!(original.size_policy().max_run_bytes(), 1024 * 1024 * 1024);
+    assert_eq!(
+        original.size_policy().trace_limit_behavior(),
+        TraceLimitBehavior::StopRecording
+    );
+    let changed = original.clone().with_size_policy(
+        RecordingSizePolicy::new(32768, 1000000, TraceLimitBehavior::ContinueLinkedTrace).unwrap(),
+    );
+    assert_eq!(
+        changed.effective_directory(),
+        original.effective_directory()
+    );
+    assert_eq!(changed.size_policy().max_trace_bytes(), 32768);
+    assert_ne!(changed.size_policy(), original.size_policy());
+}

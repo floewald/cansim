@@ -127,6 +127,8 @@ pub use connection_ownership::{
 pub use recording_storage_settings::{
     MAX_RECORDING_DIRECTORY_BYTES, RecordingStorageSettings, RecordingStorageSettingsError,
 };
+// Companion to the growing-page facade; desktop consumers need no storage adapter import.
+pub use cansim_recording_local::SegmentedPrefixRecovery;
 
 pub use workbench_project::{
     VirtualWorkbenchProjectSnapshot, VirtualWorkbenchSessionState, WorkbenchBus, WorkbenchBusId,
