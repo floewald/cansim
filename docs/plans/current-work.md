@@ -26,10 +26,13 @@ cold-start and long-session reliability remain unproven. Original run/index:
 Its full receipt remains in the parked branch at
 `hil/fixtures/bounded-reconnect-2026-10-24.md`; do not regenerate it on this branch.
 
-Hardware has **not** been reflashed or reset. The diagnostic task-witness image
-app42d26756/sourcece68040 is still installed by the prior approved A/B restoration.
-Returning source code to the product baseline does not restore a normal image.
-Any later normal-profile flash needs its own exact image/preflight/authority.
+Hardware now has the [normal main guarded-v2 image](../../hil/fixtures/main-gateway-restoration-2026-10-24.md):
+source0ef2118, app63f8d9c8. The user explicitly requests restoration and freshly
+confirms untouched HIL. One gateway0001 flash verifies all three writes and
+returns after the normal hard reset; ECU6 unchanged, both ports free. No
+heartbeat/runtime markers/crash console remain in this image. Deployment only:
+no extra handshake, CAN command or long-run acceptance. Exact image/ELF/manifest
+and logs stay under `target/cansim/main-gateway-restore-20261024-ok1Xjj/`.
 Preserve untracked `hil/config/pulseview/20261020-uart-can-en-gpio25.pvs`.
 
 ## Product return point
