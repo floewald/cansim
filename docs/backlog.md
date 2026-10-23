@@ -1,6 +1,22 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-19
+## Current ordering — 2026-10-24
+
+The user parks the gateway investigation after10/10 successful warm reconnects
+and requests cleanup/return to implementation. Root cause remains unknown;
+incident#86 stays open, with no further trial/instrumentation/rewrite implied.
+The unmerged diagnostic branch and all original evidence are preserved; product
+delivery resumes from synchronized `main`, not a merge of experimental tooling.
+Exact source/image state and the next action are in the
+[current-work handoff](plans/current-work.md).
+
+Return to the usable monitor/record/Stop/reopen demo workflow; repair demonstrated
+software blockers with focused regressions. Then select the first declarative
+rest-bus/panel slice and discuss the CAPL-replacement authoring boundary. CAN FD,
+LIN and native platform acceptance retain their existing separate scope/gates.
+No hardware action, feature language choice or gateway rewrite is selected here.
+
+### Previous ordering — 2026-10-19 (historical)
 
 Current user decision: merge verified diagnostic tooling and synthetic fault
 coverage as a software-only outcome; keep [physical incident #86 OPEN](https://github.com/floewald/cansim/issues/86).
