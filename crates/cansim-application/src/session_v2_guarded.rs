@@ -19,8 +19,28 @@ const GROWING_CYCLE_RESERVE: usize = 40;
 const GROWING_CYCLE_BYTES: u64 = GROWING_CYCLE_RESERVE as u64 * (512 + 12);
 const PENDING_US: u64 = 1_500_000;
 
+/// Target restrictions only, never a grant or a physical-preflight receipt.
+/// ReducedRange records a correlated neutral controller success, not ECU/PWM
+/// acceptance or measured neutral. ECU-only reset is not observable here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuardedMotorTargetPolicyV2 {
+    DisconnectedFixture,
+    ServoNeutralRequired,
+    ServoReducedRange,
+}
+impl GuardedMotorTargetPolicyV2 {
+    fn admits(self, target: u16) -> bool {
+        match self {
+            Self::DisconnectedFixture => target <= 1000,
+            Self::ServoNeutralRequired => target == 500,
+            Self::ServoReducedRange => (400..=600).contains(&target),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardedMotorSessionV2Snapshot {
+    pub target_policy: GuardedMotorTargetPolicyV2,
     pub source_state: Option<RxSessionV2State>,
     pub commands: Vec<GuardedCommandSnapshotV2>,
     pub cycles_started: usize,
@@ -80,6 +100,7 @@ pub struct GuardedMotorSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     retirement: Option<GuardedAuditSubmissionV1>,
     cycle_retired: bool,
     cycle_limit: usize,
+    target_policy: GuardedMotorTargetPolicyV2,
     cycles_started: usize,
     cycle_start: usize,
     cycle_entry_start: usize,
@@ -103,7 +124,13 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         self.rx.as_ref().map(|rx| rx._lease.clone())
     }
     pub fn attach(rx: RxSessionV2Owner<P, C>, audit: GuardedAuditWorkerV1) -> Result<Self, String> {
-        Self::attach_with_limit(rx, audit, 1, false)
+        Self::attach_with_limit(
+            rx,
+            audit,
+            1,
+            false,
+            GuardedMotorTargetPolicyV2::DisconnectedFixture,
+        )
     }
     /// Explicit repeated-command policy. Finite required audit is preserved,
     /// not reset/reopened between movements; capture remains independent.
@@ -111,7 +138,13 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         rx: RxSessionV2Owner<P, C>,
         audit: GuardedAuditWorkerV1,
     ) -> Result<Self, String> {
-        Self::attach_with_limit(rx, audit, REPEATING_CYCLES, false)
+        Self::attach_with_limit(
+            rx,
+            audit,
+            REPEATING_CYCLES,
+            false,
+            GuardedMotorTargetPolicyV2::DisconnectedFixture,
+        )
     }
     pub fn attach_growing(
         rx: RxSessionV2Owner<P, C>,
@@ -119,13 +152,35 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     ) -> Result<Self, String> {
         // Request/audit indexes are checked, finite wire identities. Growing
         // storage removes small lifetime budgets, not counter exhaustion.
-        Self::attach_with_limit(rx, audit, (u32::MAX as usize - 16) / 3, true)
+        Self::attach_growing_with_policy(rx, audit, GuardedMotorTargetPolicyV2::DisconnectedFixture)
+    }
+    /// Narrow host preparation for the optional neutral-first ECU servo image.
+    /// Does not open, arm, send neutral, attest wiring or authorize powered HIL.
+    /// Native Connect deliberately does not select this API yet. The caller
+    /// still needs explicit powered preflight; the ECU retains its own guard.
+    pub fn attach_growing_servo_demo(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+    ) -> Result<Self, String> {
+        Self::attach_growing_with_policy(
+            rx,
+            audit,
+            GuardedMotorTargetPolicyV2::ServoNeutralRequired,
+        )
+    }
+    fn attach_growing_with_policy(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+        policy: GuardedMotorTargetPolicyV2,
+    ) -> Result<Self, String> {
+        Self::attach_with_limit(rx, audit, (u32::MAX as usize - 16) / 3, true, policy)
     }
     fn attach_with_limit(
         rx: RxSessionV2Owner<P, C>,
         audit: GuardedAuditWorkerV1,
         cycle_limit: usize,
         growing: bool,
+        target_policy: GuardedMotorTargetPolicyV2,
     ) -> Result<Self, String> {
         let (context, device_time) = match Self::validate_attachment(&rx, &audit, growing) {
             Ok(value) => value,
@@ -152,6 +207,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
             retirement: None,
             cycle_retired: false,
             cycle_limit,
+            target_policy,
             cycles_started: 0,
             cycle_start: 0,
             cycle_entry_start: 0,
@@ -503,7 +559,19 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     pub fn request_target(&mut self, target_ticks: u16) -> Result<(), String> {
         self.audit_health();
         let now = self.now()?;
-        if target_ticks > 1000 || !self.can_target(now) {
+        if !self.target_policy.admits(target_ticks) {
+            return Err(match self.target_policy {
+                GuardedMotorTargetPolicyV2::DisconnectedFixture => "target must be 0..1000 ticks",
+                GuardedMotorTargetPolicyV2::ServoNeutralRequired => {
+                    "servo policy requires neutral target500 and matching controller success first"
+                }
+                GuardedMotorTargetPolicyV2::ServoReducedRange => {
+                    "servo policy restricts targets to 400..600 ticks"
+                }
+            }
+            .into());
+        }
+        if !self.can_target(now) {
             return Err("target unavailable: permission, expiry, one-use or audit".into());
         }
         self.stage(
@@ -590,6 +658,21 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                     return;
                 }
                 let c = self.commands[i].correlation.snapshot();
+                // Consult the existing reducer only AFTER it validates scope,
+                // request identity, dispatch receipt and Accepted controller ID.
+                // Keep this constant-size restriction through history retirement.
+                if self.target_policy == GuardedMotorTargetPolicyV2::ServoNeutralRequired
+                    && self.first_fault.is_none()
+                    && self.audit_failure.is_none()
+                    && self.source_healthy()
+                    && matches!(c.request.control, TxControlV2::MoveTo { target_ticks: 500, .. })
+                    && matches!(c.phase, GuardedCommandPhaseV2::TerminalObserved {
+                        outcome: cansim_physical::gateway_session_payload_v2::SessionTerminalV2::ControllerSuccess,
+                        ..
+                    })
+                {
+                    self.target_policy = GuardedMotorTargetPolicyV2::ServoReducedRange;
+                }
                 match c.phase {
                     GuardedCommandPhaseV2::GrantObserved {
                         grant_id,
@@ -871,6 +954,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     }
     pub fn snapshot(&self) -> GuardedMotorSessionV2Snapshot {
         GuardedMotorSessionV2Snapshot {
+            target_policy: self.target_policy,
             source_state: self.rx.as_ref().map(|r| r.state),
             commands: self
                 .history

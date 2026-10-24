@@ -544,6 +544,16 @@ names resolve server-side into the existing target-intent path. A bound attempt
 rejects numeric target bypass. Map provenance is process-local, not a new saved
 workspace catalog/audit schema. Powered servo support remains separate.
 
+The application additionally prepares an explicit restricted growing-owner
+attachment for the optional servo demo: only target500 until that exact
+dispatched neutral command has a correlated ControllerSuccess, then400..600.
+It preserves all grant/audit/fault/cycle barriers and survives live-history
+compaction. A new owner starts neutral-required; no saved input can widen it.
+This host state is not ECU receipt, measured neutral or a persisted preflight
+receipt; ECU-only reset is not detected. Native still selects the disconnected
+fixture attachment. Powered native use and physical acceptance remain pending,
+with the independent ECU guard and supply/pinout/GPIO/power-off preflight.
+
 ```text
 Desktop UI / local automation clients
                 ↓

@@ -717,6 +717,7 @@ mod startup_tests {
     #[test]
     fn audit_byte_accounting_is_not_selection_authority_but_eligibility_is() {
         let before = GuardedMotorSessionV2Snapshot {
+            target_policy: crate::GuardedMotorTargetPolicyV2::DisconnectedFixture,
             source_state: Some(RxSessionV2State::Capturing),
             commands: vec![],
             cycles_started: 0,

@@ -593,6 +593,8 @@ mod synthetic {
             let s = GuardedMotorSessionV2LiveSnapshot {
                 selection: None,
                 control: GuardedMotorSessionV2Snapshot {
+                    target_policy:
+                        cansim_application::GuardedMotorTargetPolicyV2::DisconnectedFixture,
                     source_state: Some(RxSessionV2State::Capturing),
                     commands: vec![],
                     cycles_started: 1,

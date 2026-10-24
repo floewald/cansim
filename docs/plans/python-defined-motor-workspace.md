@@ -582,3 +582,69 @@ long-duration soak, cross-OS runtime, power-loss or indexed-performance claim.
 No push/merge. User PulseView file stays unchanged. Next eligible product work:
 representative bounded software soak/load, powered-neutral/reduced-range policy
 and fresh hardware preflight; no parked-incident experiment is resumed.
+
+## WT3b3 — host servo restriction, software preparation only
+
+One narrow checkpoint adds an explicit growing-owner attachment that restricts
+targets to the existing ECU servo policy. It is not selected by native Connect:
+that path still requires the actuator disconnected. No preflight checkbox,
+hardware mode, serial open, flash or powered operation is added here.
+
+The restricted owner initially admits only neutral500. Only its correlated
+ControllerSuccess terminal permits subsequent400..600 targets, including500;
+queued/written/Accepted/rejected/Unknown evidence is insufficient. This is host
+controller evidence, not ECU receipt, PWM acceptance or physical neutral. The
+ECU's independent no-boot-pulse/neutral-first guard remains essential, including
+after ECU-only reset (not detectable from gateway capture identity). Existing
+fresh-grant, persisted-intent, settled-Disarm/boundary ACK, fault and byte-budget
+guards remain unchanged. Policy survives history compaction; new attachment
+starts neutral-required. Default finite/repeating/growing APIs stay compatible.
+The selected policy is process-local state; the existing audit retains the
+exact target/dispatch/controller evidence, not a persisted preflight or servo
+policy receipt. No saved configuration or incoming message can select/widen it.
+
+| Claim / boundary | Focused evidence / near miss | Still unproven |
+| --- | --- | --- |
+| Owner admission -> sole audited writer | Real owner/storage with scripted peer: reject399/601 and first400/600 without intent/write or grant consumption; admit500 then400/600 after exact terminal and ordinary new-cycle gates | ECU PWM/shaft motion |
+| Terminal -> restricted policy | Delayed/failed/uncertain neutral cannot unlock; repeated cycles retain restriction after compaction, default owner still admits725 | Physical timing, ECU receipt/reset detection |
+| Lifecycle | Fresh restricted attachment starts neutral-required; no reconnect, auto-neutral or implicit Arm | Native powered UI/preflight and long-duration soak |
+
+TDD, one targeted read-only review of neutral-evidence/authority ordering, focused
+owner/background tests, strict affected Rust lint and docs/diff checks. This is
+an intermediate application checkpoint: no repeat of the unchanged full-core
+suite, no powered native integration claim and no push/merge. Next compose an
+explicit powered-preflight/native-neutral action only after its required facts
+are available; representative soak/load remains pending separately.
+
+### WT3b3 software checkpoint — 2026-10-24
+
+`attach_growing_servo_demo` now opts into the host-only target restriction;
+ordinary attachment APIs and native selection remain disconnected-fixture.
+The application snapshot reports the restriction separately from permission.
+No setter, incoming result or workspace document can select a less restricted
+policy after attachment. Existing command correlation validates the exact
+neutral request/dispatch/Accepted controller identity before success can change
+its restriction. Compaction does not derive this state from evictable rows.
+
+Evidence: the new API regression was red before implementation; three new owner
+scenarios pass, exercising40 cycles/120 audited controls on one source, last64
+historical rows/56 omissions, fresh-owner reset and finalized real audit reopen.
+They cover first-target refusal without intent/write/grant consumption,
+queued/Accepted/cancelled/uncertain/Unknown and all four unsuccessful terminal
+outcomes, plus a blocked persisted cycle boundary. One test initially waited
+without driving the owner after Disarmed; that harness ordering timed out,
+was corrected to poll until boundary admission, and the focused rerun passes.
+
+Final focused owner suite passes23 tests; application library unit suite passes17;
+background contract suite passes26. Strict all-target application/serial Clippy
+and docs/whitespace checks pass. The targeted read-only review reports no
+actionable P1/P2, with the polling-order correction closing its test note.
+No second broad design review or unchanged full-core rerun was performed.
+The WT3b2 full-core receipt remains evidence for that earlier checkpoint; this
+new application checkpoint still needs the final demo/integration gate later.
+
+No native/frontend implementation, powered connection, serial/flash, actual
+servo policy receipt, PWM/shaft verification, long-duration soak, push or merge.
+The existing independent ECU servo guard remains required, especially across
+an ECU reset that the gateway scope cannot identify. No physical preflight
+fact is invented and the user PulseView configuration is preserved.

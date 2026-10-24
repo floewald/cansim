@@ -118,8 +118,15 @@ aggregate pass separately. The earlier failed/interrupted receipts remain
 failed; the current pass clears that outstanding core check for this source.
 Detailed evidence/non-claims are in the workspace plan. Representative
 long-duration/load/HIL soak is still pending.
-WT3b then prepares neutral500/reduced400..600 powered-servo
-policy plus fresh supply/pinout/GPIO/independent-power-off preflight. Saved
+WT3b3 adds the opt-in application host restriction: first500, then400..600
+only after the exact neutral command's correlated ControllerSuccess. It keeps
+all ordinary grant/audit/fault/cycle gates and survives history compaction;
+fresh owners start neutral-required. Native still uses disconnected-only
+attachment: no powered Connect/UI/preflight or firmware operation is added.
+Focused verification and the receipt are in the workspace plan. Next eligible
+software work is representative bounded soak/load and explicit powered-native
+preflight/neutral integration; physical operation additionally needs fresh
+supply/pinout/GPIO/independent-power-off facts and confirmation. Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul

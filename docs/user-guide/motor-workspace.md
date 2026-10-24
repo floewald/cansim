@@ -195,6 +195,15 @@ physically accepted. CAN status is simulated
 position, not measured servo feedback. See the [WT3 plan](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
 and [servo preflight](../../hil/docs/servo-actuator-preflight.md).
 
+The application library now also has an opt-in host restriction prepared for
+that later servo integration: first500, then400..600 only after a matching
+neutral controller-success terminal. It retains the ordinary fresh-grant,
+Disarm/audit and fault guards. **Native Connect does not select it yet** and
+still requires the servo disconnected; do not use this library preparation as
+permission to attach/power a servo. Controller success does not establish ECU
+receipt, PWM acceptance or physical neutral, and cannot detect ECU-only reset.
+The independently guarded ECU output and physical preflight remain necessary.
+
 ## Human and AI authoring checklist
 
 1. Start from the complete `define.py` example and the reference above.

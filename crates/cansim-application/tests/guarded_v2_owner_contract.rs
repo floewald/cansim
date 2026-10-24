@@ -52,6 +52,10 @@ struct Io {
     repeating: Rc<Cell<bool>>,
     cycle: Rc<Cell<u64>>,
     next_sequence: Rc<Cell<u64>>,
+    expected_target: Rc<Cell<u16>>,
+    terminal_unknown: Rc<Cell<bool>>,
+    terminal_outcome:
+        Rc<Cell<Option<cansim_physical::gateway_session_payload_v2::SessionTerminalV2>>>,
     block_disarmed_audit: std::sync::Arc<std::sync::atomic::AtomicBool>,
     block_boundary_audit: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
@@ -78,7 +82,7 @@ impl RxSessionV2Port for Port {
             let reply = match request.control {
                 TxControlV2::Arm => v["mixed.1"].clone(),
                 TxControlV2::MoveTo { target_ticks, .. } => {
-                    assert_eq!(target_ticks, 725);
+                    assert_eq!(target_ticks, self.io.expected_target.get());
                     if self.io.fail_write.get() {
                         return Err("injected uncertain write".into());
                     }
@@ -119,9 +123,19 @@ impl RxSessionV2Port for Port {
                                         *expires_at_us += offset * 100;
                                     }
                                     TxResultBodyV2::Disarmed { grant_id } => *grant_id = token,
-                                    TxResultBodyV2::Accepted { tx_id }
-                                    | TxResultBodyV2::Terminal { tx_id, .. } => *tx_id = cycle,
+                                    TxResultBodyV2::Accepted { tx_id } => *tx_id = cycle,
+                                    TxResultBodyV2::Terminal { tx_id, outcome } => {
+                                        *tx_id = cycle;
+                                        if let Some(injected) = self.io.terminal_outcome.get() {
+                                            *outcome = injected;
+                                        }
+                                    }
                                     _ => (),
+                                }
+                                if self.io.terminal_unknown.get()
+                                    && let TxResultBodyV2::Terminal { tx_id, .. } = result.body
+                                {
+                                    result.body = TxResultBodyV2::Unknown { tx_id };
                                 }
                                 result.to_packet(p.request_id()).unwrap()
                             } else {
@@ -313,6 +327,7 @@ fn parts_with_audit(
     std::fs::create_dir(&dir).unwrap();
     let path = dir.join("commands.csga");
     let io = Io::default();
+    io.expected_target.set(725);
     io.ready_mismatch.set(wrong_ready);
     io.width.set(256);
     *io.path.borrow_mut() = Some(path.clone());
@@ -423,6 +438,190 @@ fn wait_for_audit(owner: &Owner) {
         );
         std::thread::yield_now();
     }
+}
+
+#[test]
+fn servo_restriction_needs_correlated_neutral_success_and_survives_compaction() {
+    use cansim_physical::gateway_tx_payload_v2::TxResultPayloadV2;
+    let (rx, audit, io, _time, entered, release, path) =
+        parts_with_audit(Some(true), false, 64, false, false, Some(1024 * 1024));
+    io.repeating.set(true);
+    io.hold_terminal.set(true);
+    io.block_boundary_audit.store(true, Ordering::SeqCst);
+    let mut owner = Owner::attach_growing_servo_demo(rx, audit).unwrap();
+    let unblock = Release(release);
+    assert_eq!(
+        owner.snapshot().target_policy,
+        GuardedMotorTargetPolicyV2::ServoNeutralRequired
+    );
+    arm(&mut owner);
+    wait_for_audit(&owner);
+    let submitted = owner.audit_status().unwrap().submitted;
+    for target in [0, 399, 400, 499, 501, 600, 601, 1000, 1001] {
+        assert!(owner.request_target(target).is_err());
+        assert_eq!(owner.audit_status().unwrap().submitted, submitted);
+        assert_eq!(tx_count(&io), 1, "refusal precedes audit intent and writer");
+        assert!(
+            owner.snapshot().can_target,
+            "no grant consumption on refusal"
+        );
+    }
+    io.expected_target.set(500);
+    owner.request_target(500).unwrap();
+    assert_eq!(
+        owner.snapshot().target_policy,
+        GuardedMotorTargetPolicyV2::ServoNeutralRequired
+    );
+    advance(&mut owner, |s| {
+        matches!(
+            s.commands.last().unwrap().phase,
+            GuardedCommandPhaseV2::AwaitingController { .. }
+        )
+    });
+    assert_eq!(
+        owner.snapshot().target_policy,
+        GuardedMotorTargetPolicyV2::ServoNeutralRequired,
+        "write/Accepted and unrelated status are not neutral success"
+    );
+    assert!(owner.request_target(400).is_err());
+    let mut terminal =
+        TxResultPayloadV2::decode(&GatewayPacketV2Codec::decode_framed(&g()["mixed.5"]).unwrap())
+            .unwrap();
+    terminal.metadata.stream_sequence = io.next_sequence.get();
+    io.next_sequence.set(io.next_sequence.get() + 1);
+    io.incoming
+        .borrow_mut()
+        .extend(GatewayPacketV2Codec::encode(
+            &terminal.to_packet(GatewayRequestId::new(11)).unwrap(),
+        ));
+    advance(&mut owner, |s| {
+        s.target_policy == GuardedMotorTargetPolicyV2::ServoReducedRange
+    });
+    assert!(
+        !owner.snapshot().can_target && !owner.snapshot().can_arm,
+        "neutral success does not renew permission or replace Disarm/audit barriers"
+    );
+    owner.request_disarm().unwrap();
+    advance(&mut owner, |s| s.disarm_confirmed);
+    // Disarmed can precede its disk ACK. Keep driving the owner until it
+    // actually submits the boundary; blocking here would starve that step.
+    advance(&mut owner, |_| entered.try_recv().is_ok());
+    assert!(
+        !owner.snapshot().can_arm,
+        "neutral success cannot bypass boundary persistence"
+    );
+    assert!(owner.request_arm().is_err());
+    unblock.0.send(()).unwrap();
+    advance(&mut owner, |s| s.can_arm);
+    io.hold_terminal.set(false);
+    for cycle in 2..=40 {
+        arm(&mut owner);
+        wait_for_audit(&owner);
+        let before = owner.audit_status().unwrap().submitted;
+        for outside in [399, 601, 725] {
+            assert!(owner.request_target(outside).is_err());
+        }
+        assert_eq!(owner.audit_status().unwrap().submitted, before);
+        let target = if cycle % 2 == 0 { 400 } else { 600 };
+        io.expected_target.set(target);
+        owner.request_target(target).unwrap();
+        advance(&mut owner, |s| {
+            matches!(
+                s.commands.last().unwrap().phase,
+                GuardedCommandPhaseV2::TerminalObserved { .. }
+            )
+        });
+        owner.request_disarm().unwrap();
+        advance(&mut owner, |s| s.can_arm);
+        assert_eq!(
+            owner.snapshot().target_policy,
+            GuardedMotorTargetPolicyV2::ServoReducedRange
+        );
+    }
+    assert_eq!(tx_count(&io), 120);
+    assert_eq!(owner.snapshot().commands_omitted, 56);
+    assert!(!io.closed.get());
+    owner.close_source().unwrap();
+    owner.finish_audit().unwrap();
+    assert_eq!(
+        open_guarded_audit_page(&path, 0, 128).unwrap().recovery,
+        GuardedAuditRecoveryV1::Finalized
+    );
+
+    // Fresh host state never inherits neutral from another owner/archive.
+    let (rx, audit, _, _, _, _, _) = parts_with_audit(None, false, 64, false, false, Some(65536));
+    let fresh = Owner::attach_growing_servo_demo(rx, audit).unwrap();
+    assert_eq!(
+        fresh.snapshot().target_policy,
+        GuardedMotorTargetPolicyV2::ServoNeutralRequired
+    );
+}
+
+#[test]
+fn unsuccessful_or_uncertain_neutral_never_unlocks_servo_range() {
+    use cansim_physical::gateway_session_payload_v2::SessionTerminalV2;
+    for (outcome, uncertain, unknown) in [
+        (SessionTerminalV2::ArbitrationLost, false, false),
+        (SessionTerminalV2::NoAcknowledgement, false, false),
+        (SessionTerminalV2::BusOff, false, false),
+        (SessionTerminalV2::ControllerError, false, false),
+        (SessionTerminalV2::ControllerSuccess, true, false),
+        (SessionTerminalV2::ControllerSuccess, false, true),
+    ] {
+        let (rx, audit, io, _, _, _, _) =
+            parts_with_audit(None, false, 64, false, false, Some(65536));
+        io.repeating.set(true);
+        io.expected_target.set(500);
+        io.terminal_outcome.set(Some(outcome));
+        io.terminal_unknown.set(unknown);
+        let mut owner = Owner::attach_growing_servo_demo(rx, audit).unwrap();
+        arm(&mut owner);
+        io.fail_write.set(uncertain);
+        owner.request_target(500).unwrap();
+        advance(&mut owner, |s| {
+            s.first_fault.is_some()
+                || matches!(
+                    s.commands.last().unwrap().phase,
+                    GuardedCommandPhaseV2::TerminalObserved { .. }
+                        | GuardedCommandPhaseV2::ControllerUnknown { .. }
+                )
+        });
+        assert_eq!(
+            owner.snapshot().target_policy,
+            GuardedMotorTargetPolicyV2::ServoNeutralRequired
+        );
+        assert!(owner.request_target(400).is_err());
+        assert_eq!(io.tx_attempts.get(), 2);
+    }
+}
+
+#[test]
+fn canceled_neutral_does_not_advance_servo_policy_or_send_a_target() {
+    let (rx, audit, io, _, _, _, _) = parts_with_audit(None, false, 64, false, false, Some(65536));
+    io.repeating.set(true);
+    let mut owner = Owner::attach_growing_servo_demo(rx, audit).unwrap();
+    arm(&mut owner);
+    owner.request_target(500).unwrap();
+    owner.cancel_pending().unwrap();
+    owner.poll();
+    assert_eq!(tx_count(&io), 1);
+    assert_eq!(
+        owner.snapshot().target_policy,
+        GuardedMotorTargetPolicyV2::ServoNeutralRequired
+    );
+    owner.request_disarm().unwrap();
+    advance(&mut owner, |s| s.can_arm);
+    arm(&mut owner);
+    assert!(owner.request_target(400).is_err());
+    assert_eq!(
+        tx_count(&io),
+        3,
+        "only Arm, Disarm, Arm; no implicit neutral/retry"
+    );
+    assert_eq!(
+        owner.snapshot().target_policy,
+        GuardedMotorTargetPolicyV2::ServoNeutralRequired
+    );
 }
 
 #[test]
