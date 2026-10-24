@@ -41,6 +41,56 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   const nextCycle=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-next-cycle.json"),"utf8"));
   const growingHistory=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-growing-history.json"),"utf8"));
   const commandHistory=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-commands.json"),"utf8"));
+  const servoDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-servo-demo.json"),"utf8"));
+  const servo=harness();servo.render();
+  assert.equal(servo.node("select","Actuator policy").props.value,"disconnected");
+  servo.node("select","Actuator policy").props.onChange({target:{value:"servoDemo"}});
+  servo.node("input","Gateway endpoint").props.onChange({target:{value:"fake-endpoint"}});
+  servo.node("input","Isolated Classic CAN bench confirmed").props.onChange({target:{checked:true}});
+  servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"25"}});
+  servo.node("input","Servo ECU image SHA256").props.onChange({target:{value:servoDto.preflight.ecuImageSha256}});
+  const confirmations=["External regulated 5 V / at least 2 A verified","Actual servo connector pinout verified",
+    "External supply and ECU common ground verified","Independent physical servo power-off verified",
+    "Servo mechanism clear verified","Servo-enabled ECU image and GPIO configuration verified"];
+  assert.equal(servo.node("button","Connect capture").props.disabled,true);
+  for(const label of confirmations) {
+    assert.equal(servo.node("input",label).props.checked,false);
+    servo.node("input",label).props.onChange({target:{checked:true}});
+  }
+  servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"21"}});
+  await click(servo,"Connect capture");assert.equal(servo.calls.length,0,"invalid GPIO cannot open");
+  servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"25"}});
+  const servoStart=click(servo,"Connect capture"), servoTwice=click(servo,"Connect capture");
+  assert.equal(servo.calls.length,1);
+  assert.equal(servo.calls[0].args.request.servoDisconnected,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(servo.calls[0].args.request.servoPreflight)),servoDto.preflight);
+  const servoMap={name:"Servo presets",actions:[{id:"direction_1",targetTicks:600},{id:"direction_2",targetTicks:400}]};
+  const servoReady={...fixture,servoDemo:servoDto,workspaceActions:servoMap};
+  servo.pending.shift().resolve(servoReady);await servoStart;await servoTwice;
+  assert.equal(servo.node("select","Actuator policy").props.disabled,true);
+  assert.match(servo.html(),/operator declarations, not measured hardware/);
+  assert.match(servo.html(),/verify safe neutral PWM\/output/);
+  assert.equal(servo.node("button","Workspace target direction_1").props.disabled,true);
+  const servoArm=click(servo,"Arm");
+  const servoGrant={...servoReady,canArm:false,canTarget:true,canDisarm:true,armed:true,selectionToken:"servo-grant"};
+  servo.pending.shift().resolve(servoGrant);await servoArm;
+  await click(servo,"Workspace target direction_1");assert.equal(servo.calls.length,2,"neutral required gates named handler too");
+  assert.equal(servo.node("button","Apply target").props.disabled,true);
+  const neutral=click(servo,"Send neutral500"), neutralTwice=click(servo,"Send neutral500");
+  assert.deepEqual(JSON.parse(JSON.stringify(servo.calls.at(-1).args)),{
+    attemptId:fixture.attemptId,selectionToken:"servo-grant",action:{kind:"neutral"}});
+  assert.equal(servo.calls.length,3);
+  const afterNeutral={...servoGrant,canTarget:false,servoDemo:{...servoDto,neutralRequired:false}};
+  servo.pending.shift().resolve(afterNeutral);await neutral;await neutralTwice;
+  assert.equal(servo.node("button","Workspace target direction_1").props.disabled,true,"controller result does not renew grant");
+  const laterGrant=servo.tick()[0];servo.pending.shift().resolve({...afterNeutral,canTarget:true,selectionToken:"fresh-servo-grant"});await laterGrant;
+  const movement=click(servo,"Workspace target direction_1");
+  assert.deepEqual(JSON.parse(JSON.stringify(servo.calls.at(-1).args.action)),{kind:"workspaceTarget",actionId:"direction_1"});
+  servo.pending.shift().reject(new Error("uncertain servo staging"));await movement;
+  const servoPoll=servo.tick()[0];servo.pending.shift().resolve({...afterNeutral,canTarget:true});await servoPoll;
+  assert.equal(servo.node("button","Send neutral500").props.disabled,true,"passive refresh cannot clear control latch");
+  assert.equal(servo.node("button","Disarm").props.disabled,false);
+  servo.unmount();
   const repeat=harness();repeat.render();
   const recoverCycle=click(repeat,"Refresh owned attempts");
   repeat.pending.shift().resolve([{...fixture,...nextCycle,commands:commandHistory,selectionToken:"next-cycle"}]);await recoverCycle;

@@ -9,7 +9,24 @@ interface Observation {
   recordIndex: string; identifier: string; extended: boolean; frameForm: string;
   payload: number[] | null; deviceTimeUs: string;
 }
+interface ServoPreflight {
+  pwmGpio: number; ecuImageSha256: string;
+  externalPowerVerified: boolean; connectorPinoutVerified: boolean; commonGroundVerified: boolean;
+  independentPowerOffVerified: boolean; mechanicalClearanceVerified: boolean; ecuServoConfigVerified: boolean;
+}
+const servoChecks = [
+  ["externalPowerVerified", "External regulated 5 V / at least 2 A verified"],
+  ["connectorPinoutVerified", "Actual servo connector pinout verified"],
+  ["commonGroundVerified", "External supply and ECU common ground verified"],
+  ["independentPowerOffVerified", "Independent physical servo power-off verified"],
+  ["mechanicalClearanceVerified", "Servo mechanism clear verified"],
+  ["ecuServoConfigVerified", "Servo-enabled ECU image and GPIO configuration verified"],
+] as const;
+type ServoChecks = Record<(typeof servoChecks)[number][0], boolean>;
+const emptyServoChecks = (): ServoChecks => ({externalPowerVerified:false, connectorPinoutVerified:false,
+  commonGroundVerified:false, independentPowerOffVerified:false, mechanicalClearanceVerified:false, ecuServoConfigVerified:false});
 interface Snapshot {
+  servoDemo?: {preflight: ServoPreflight; neutralRequired: boolean};
   workspaceActions?: { name: string; actions: { id: string; targetTicks: number }[] };
   attemptId: string; port: string; destination: string; operation: string;
   configuredNetwork?: string;
@@ -49,6 +66,10 @@ export function GuardedV2Monitor() {
   const [port, setPort] = useState("");
   const [isolated, setIsolated] = useState(false);
   const [servoAbsent, setServoAbsent] = useState(false);
+  const [actuatorPolicy, setActuatorPolicy] = useState("disconnected");
+  const [servoGpio, setServoGpio] = useState("");
+  const [servoImage, setServoImage] = useState("");
+  const [servoVerified, setServoVerified] = useState<ServoChecks>(emptyServoChecks());
   const [recordTraffic, setRecordTraffic] = useState(false);
   const [serialDiagnostics, setSerialDiagnostics] = useState(false);
   const [target, setTarget] = useState("725");
@@ -79,6 +100,10 @@ export function GuardedV2Monitor() {
     if (!Array.isArray(value.observations) || value.observations.length > 128) throw new Error("Invalid bounded guarded snapshot");
     if (value.workspaceActions && (!Array.isArray(value.workspaceActions.actions)
       || value.workspaceActions.actions.length !== 2)) throw new Error("Invalid copied workspace actions");
+    if (value.servoDemo && (typeof value.servoDemo.neutralRequired !== "boolean"
+      || !/^[0-9a-f]{64}$/.test(value.servoDemo.preflight?.ecuImageSha256 ?? "")
+      || ![18,19,23,25,26,27,32,33].includes(value.servoDemo.preflight?.pwmGpio)
+      || !servoChecks.every(([key]) => value.servoDemo!.preflight[key] === true))) throw new Error("Invalid servo declaration snapshot");
     latestReport.current = value; setReport(value); setStatusUnavailable(false);
     // Binding copies data but sends nothing. A fresh exact-attempt snapshot
     // resolves a lost bind reply; it cannot clear the command-failure latch.
@@ -102,7 +127,14 @@ export function GuardedV2Monitor() {
     return () => { canceled = true; window.clearInterval(timer); };
   }, [report?.attemptId, report?.joined]);
   const validTarget = /^(0|[1-9]\d*)$/.test(target) && Number(target) <= 1000;
-  const run = async (command: string, action?: "arm" | "target" | "workspaceTarget" | "disarm" | "cancelPending", configuredSelection?: ConfiguredCanSelection, workspaceActionId?: string) => {
+  const poweredDraft = actuatorPolicy === "servoDemo";
+  const validServoDraft = /^(18|19|23|25|26|27|32|33)$/.test(servoGpio)
+    && /^[0-9a-f]{64}$/.test(servoImage) && servoChecks.every(([key]) => servoVerified[key]);
+  const connectPreflight = isolated && (poweredDraft ? validServoDraft && !servoAbsent : servoAbsent);
+  const servoPreflight: ServoPreflight | undefined = poweredDraft ? {pwmGpio:Number(servoGpio), ecuImageSha256:servoImage, ...servoVerified} : undefined;
+  const frozenDraft = busy || !!(report && !report.joined);
+  const namedTargetsBlocked = !!report?.servoDemo?.neutralRequired;
+  const run = async (command: string, action?: "arm" | "neutral" | "target" | "workspaceTarget" | "disarm" | "cancelPending", configuredSelection?: ConfiguredCanSelection, workspaceActionId?: string) => {
     if (browserPreview || inFlight.current) return;
     const configured = command === "start_configured_guarded_v2_monitor";
     const starting = command === "start_guarded_v2_monitor" || configured, listing = command === "list_guarded_v2_monitors";
@@ -112,7 +144,7 @@ export function GuardedV2Monitor() {
     if (finishingFile && (filesUncertainRef.current || latestReport.current?.attemptId !== report?.attemptId
       || !pendingFileCommands(latestReport.current).includes(command))) return;
     if (starting && ((!configured && (!port.trim() || port !== port.trim())) || (configured && !configuredSelection)
-      || !isolated || !servoAbsent || (report && !report.joined))) return;
+      || !connectPreflight || (report && !report.joined))) return;
     if (!starting && !listing && (!report || report.operation !== "idle")) return;
     if (binding && (!report?.selectionToken || !report.canArm || report.commands.length > 0 || report.workspaceActions
       || !report.connected || report.joined || report.commandWaiting || !workspacePath.trim()
@@ -124,17 +156,18 @@ export function GuardedV2Monitor() {
     if (command === "finish_guarded_v2_trace" && (!report?.joined || !report.recording || report.recording.admissionClosed || report.recording.finishAttempted)) return;
     if (controlling && (!report?.selectionToken || !action || !report.connected || report.joined || report.commandWaiting
       || (action === "arm" && (!report.canArm || statusUnavailable || controlBlocked || bindingUncertain))
-      || (action === "target" && (!report.canTarget || !validTarget || report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain))
-      || (action === "workspaceTarget" && (!report.canTarget || !report.workspaceActions?.actions.some(a => a.id === workspaceActionId) || statusUnavailable || controlBlocked || bindingUncertain))
+      || (action === "neutral" && (!report.servoDemo || !report.canTarget || statusUnavailable || controlBlocked || bindingUncertain))
+      || (action === "target" && (!report.canTarget || !validTarget || report.servoDemo || report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain))
+      || (action === "workspaceTarget" && (!report.canTarget || namedTargetsBlocked || !report.workspaceActions?.actions.some(a => a.id === workspaceActionId) || statusUnavailable || controlBlocked || bindingUncertain))
       || (action === "disarm" && !report.canDisarm) || (action === "cancelPending" && !report.canCancel))) return;
     inFlight.current = true; const request = ++epoch.current;
     setBusy(true); setError(null);
     try {
       const value = await invoke<Snapshot | Snapshot[]>(command, configured ? { request: {
         network: configuredSelection!.network, setupRevision: configuredSelection!.setupRevision,
-        isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic, serialDiagnostics,
+        isolatedBench: isolated, servoDisconnected: servoAbsent, ...(poweredDraft ? {servoPreflight} : {}), recordTraffic, serialDiagnostics,
       } } : starting ? { request: {
-        port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic, serialDiagnostics,
+        port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent, ...(poweredDraft ? {servoPreflight} : {}), recordTraffic, serialDiagnostics,
       } } : listing ? undefined : binding ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken, path: workspacePath.trim()}
         : controlling ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken,
         action: action === "target" ? {kind: action, targetTicks: Number(target)} : action === "workspaceTarget" ? {kind: action, actionId: workspaceActionId} : {kind: action}} : { attemptId: report!.attemptId });
@@ -148,7 +181,12 @@ export function GuardedV2Monitor() {
     } catch (reason: unknown) {
       if (mounted.current && request === epoch.current) { setError(String(reason)); if (controlling) setControlBlocked(true); if (binding) setBindingUncertain(true); if (finishingFile) fileUncertainty(true); }
     } finally {
-      if (mounted.current && request === epoch.current) { inFlight.current = false; setBusy(false); }
+      if (mounted.current && request === epoch.current) {
+        inFlight.current = false; setBusy(false);
+        // Even a failed/lost Connect reply needs fresh declarations. These
+        // draft choices never replace the immutable native attempt's policy.
+        if (starting) {setIsolated(false);setServoAbsent(false);setServoVerified(emptyServoChecks());setServoGpio("");setServoImage("");}
+      }
     }
   };
   const finishFiles = async () => {
@@ -210,21 +248,37 @@ export function GuardedV2Monitor() {
     <p className="signal-source">Adapter 1 · channel 0 · Classic CAN 500,000 bit/s · session-v2-guarded firmware required</p>
     <p>Connect starts capture, not transmit permission. Each Arm authorizes one fixed motor-target command. Confirm Disarm before the next cycle; the connection stays open.</p>
     {browserPreview && <p>Hardware connection is unavailable in browser preview.</p>}
-    <ConfiguredCanConnection disabled={busy || !!(report && !report.joined)} connectAllowed={isolated && servoAbsent}
+    <ConfiguredCanConnection disabled={frozenDraft} connectAllowed={connectPreflight}
       onConnect={selection => run("start_configured_guarded_v2_monitor", undefined, selection)}/>
     <button onClick={() => run("list_guarded_v2_monitors")} disabled={browserPreview || busy}>Refresh owned attempts</button>
     <details><summary>Advanced manual ESP endpoint</summary><div className="toolbar">
       <label>Gateway endpoint <input aria-label="Gateway endpoint" value={port} onChange={e => setPort(e.target.value)} disabled={busy || !!(report && !report.joined)} placeholder="/dev/cu.…" /></label>
-      <button className="wb-command-primary wb-command-start" aria-label="Connect capture" onClick={() => run("start_guarded_v2_monitor")} disabled={browserPreview || busy || !port || !isolated || !servoAbsent || !!(report && !report.joined)}>Connect capture</button>
+      <button className="wb-command-primary wb-command-start" aria-label="Connect capture" onClick={() => run("start_guarded_v2_monitor")} disabled={browserPreview || frozenDraft || !port || !connectPreflight}>Connect capture</button>
     </div></details>
-    <p><label><input type="checkbox" aria-label="Isolated Classic CAN bench confirmed" checked={isolated} onChange={e => setIsolated(e.target.checked)} /> Isolated Classic CAN bench confirmed</label></p>
-    <p><label><input type="checkbox" aria-label="Servo disconnected and unpowered confirmed" checked={servoAbsent} onChange={e => setServoAbsent(e.target.checked)} /> Servo disconnected and unpowered confirmed</label></p>
+    <label>Actuator policy <select aria-label="Actuator policy" value={actuatorPolicy} disabled={frozenDraft}
+      onChange={e => {setActuatorPolicy(e.target.value);setServoAbsent(false);setServoVerified(emptyServoChecks());setServoGpio("");setServoImage("");}}>
+      <option value="disconnected">Servo disconnected (default)</option><option value="servoDemo">Powered servo demo — explicit preflight</option>
+    </select></label>
+    <p><label><input type="checkbox" aria-label="Isolated Classic CAN bench confirmed" checked={isolated} disabled={frozenDraft} onChange={e => setIsolated(e.target.checked)} /> Isolated Classic CAN bench confirmed</label></p>
+    {!poweredDraft && <p><label><input type="checkbox" aria-label="Servo disconnected and unpowered confirmed" checked={servoAbsent} disabled={frozenDraft} onChange={e => setServoAbsent(e.target.checked)} /> Servo disconnected and unpowered confirmed</label></p>}
+    {poweredDraft && <fieldset disabled={frozenDraft}><legend>Powered SM-S2309S preflight · operator declarations</legend>
+      <p>Complete fresh physical checks, not guesses. External regulated 5 V supply, never ESP power. Identify the actual connector and free ECU GPIO, common ground, clear horn and independent power-off. Build/flash the matching optional servo ECU image separately; no boot pulse. No automatic deployment or movement.</p>
+      <label>ECU PWM GPIO <input aria-label="Servo ECU PWM GPIO" inputMode="numeric" value={servoGpio} onChange={e => setServoGpio(e.target.value)} /></label>
+      <label>ECU image SHA256 <input aria-label="Servo ECU image SHA256" value={servoImage} onChange={e => setServoImage(e.target.value)} placeholder="64 lowercase hex characters from verified image" /></label>
+      {servoChecks.map(([key,label]) => <p key={key}><label><input type="checkbox" aria-label={label} checked={servoVerified[key]} onChange={e => setServoVerified({...servoVerified,[key]:e.target.checked})} /> {label}</label></p>)}
+      <p>Disarm, capture Stop or lost connection do not remove servo power. Confirm these checks before connecting; first send neutral500 with a fresh grant, then verify safe neutral PWM/output before selecting a direction.</p>
+    </fieldset>}
     <p><label><input type="checkbox" aria-label="Record traffic from Connect" checked={recordTraffic} onChange={e => setRecordTraffic(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Record traffic from Connect (optional; size limits in Settings)</label></p>
     <p><label><input type="checkbox" aria-label="Capture serial I/O diagnostics" checked={serialDiagnostics} onChange={e => setSerialDiagnostics(e.target.checked)} disabled={busy || !!(report && !report.joined)} /> Capture serial I/O diagnostics (optional, bounded)</label></p>
     {error && <p role="alert" className="error">{error}</p>}
     {busy && <p role="status">Waiting for native operation… No completion assumed.</p>}
     {report && <>
       <p role="status">{statusUnavailable ? "Status unavailable — last snapshot only" : report.joined ? "Resource closed — historical snapshot" : report.connected ? report.sourceState : "Source closed — explicit resource join still required"}</p>
+      {report.servoDemo && <section aria-label="Servo attempt policy"><h3>Restricted servo demo · copied at Connect</h3>
+        <p>ECU GPIO {report.servoDemo.preflight.pwmGpio} · image <code>{report.servoDemo.preflight.ecuImageSha256}</code>. These are operator declarations, not measured hardware or deployment proof. Successful setup saves servo-preflight.json before opening; a setup/storage error may leave it absent or incomplete. Draft edits do not retarget this attempt.</p>
+        <p>{report.servoDemo.neutralRequired ? "Neutral500 controller success required before direction targets." : "Neutral500 controller success observed; reduced targets400–600 only."} This is not ECU/PWM acceptance or measured neutral. Operator must verify safe neutral PWM/output before moving. ECU-only reset is not detected: after a noticed reset, remove servo power and start a freshly preflighted run.</p>
+        <p>Disarm/Stop/link loss is not power-off or actuator-stop proof. Use the independent physical power-off for unexpected motion, chatter, heating or supply trouble.</p>
+      </section>}
       {report.error && <p role="alert" className="error">{report.error}</p>}
       {report.serialDiagnostics && <section aria-label="Serial I/O diagnostic receipt">
         <h3>Serial I/O diagnostics · bounded prefix</h3>
@@ -252,20 +306,21 @@ export function GuardedV2Monitor() {
       </>}
       <div className="toolbar">
         <button onClick={() => run("command_guarded_v2", "arm")} disabled={busy || !report.canArm || statusUnavailable || controlBlocked || bindingUncertain}>Arm</button>
-        <label>Motor target / ticks <input aria-label="Motor target ticks" inputMode="numeric" value={target} onChange={e => setTarget(e.target.value)} disabled={busy || !report.canTarget || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain} /></label>
-        <button onClick={() => run("command_guarded_v2", "target")} disabled={busy || !report.canTarget || !validTarget || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain}>Apply target</button>
+        {report.servoDemo && <button onClick={() => run("command_guarded_v2", "neutral")} disabled={busy || !report.canTarget || statusUnavailable || controlBlocked || bindingUncertain}>Send neutral500</button>}
+        <label>Motor target / ticks <input aria-label="Motor target ticks" inputMode="numeric" value={target} onChange={e => setTarget(e.target.value)} disabled={busy || !report.canTarget || !!report.servoDemo || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain} /></label>
+        <button onClick={() => run("command_guarded_v2", "target")} disabled={busy || !report.canTarget || !validTarget || !!report.servoDemo || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain}>Apply target</button>
         <button onClick={() => run("command_guarded_v2", "disarm")} disabled={busy || !report.canDisarm}>Disarm</button>
         <button onClick={() => run("command_guarded_v2", "cancelPending")} disabled={busy || !report.canCancel}>Cancel pending</button>
       </div>
       <section className="card" aria-label="Guarded workspace action binding">
-        <h3>Copied workspace actions · disconnected actuator only</h3>
-        <p>Explicit binding before the first Arm on this physical attempt, not powered-servo permission. The saved file and virtual run stay virtual. Binding does not Connect or Arm; each cycle still needs its own one-use grant and required audit.</p>
+        <h3>Copied workspace actions · {report.servoDemo ? "restricted400–600 servo presets" : "disconnected actuator only"}</h3>
+        <p>Explicit binding before the first Arm on this physical attempt, not powered-servo permission. The saved file and virtual run stay virtual. Binding does not Connect or Arm; each cycle still needs its own one-use grant and required audit. {report.servoDemo && "Bind reduced400–600 presets before sending neutral; the default750/250 example is refused. Neutral500 has its own explicit button."}</p>
         {!report.workspaceActions && <div className="toolbar">
           <label>Saved JSON path<input aria-label="Guarded workspace file" value={workspacePath} onChange={e => setWorkspacePath(e.target.value)} disabled={busy || !report.canArm || report.commands.length > 0 || statusUnavailable || controlBlocked || bindingUncertain} /></label>
           <button onClick={() => run("bind_guarded_v2_workspace_actions")} disabled={busy || !report.canArm || report.commands.length > 0 || !workspacePath.trim() || statusUnavailable || controlBlocked || bindingUncertain}>Bind workspace actions</button>
         </div>}
         {report.workspaceActions && <><p>Copied from {report.workspaceActions.name}. File edits do not retarget this attempt. The numeric target control is disabled.</p>
-          <div className="toolbar">{report.workspaceActions.actions.map(a => <button key={a.id} aria-label={`Workspace target ${a.id}`} onClick={() => run("command_guarded_v2", "workspaceTarget", undefined, a.id)} disabled={busy || !report.canTarget || statusUnavailable || controlBlocked || bindingUncertain}>{a.id} → {a.targetTicks} ticks</button>)}</div>
+          <div className="toolbar">{report.workspaceActions.actions.map(a => <button key={a.id} aria-label={`Workspace target ${a.id}`} onClick={() => run("command_guarded_v2", "workspaceTarget", undefined, a.id)} disabled={busy || !report.canTarget || namedTargetsBlocked || statusUnavailable || controlBlocked || bindingUncertain}>{a.id} → {a.targetTicks} ticks</button>)}</div>
         </>}
         {bindingUncertain && <p role="alert">Binding reply unavailable; new Arm/targets wait for a fresh passive snapshot. No bind retry or transmission occurs automatically.</p>}
       </section>

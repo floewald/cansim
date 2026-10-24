@@ -94,6 +94,8 @@ pub use can_hardware_setup::{
 };
 mod finite_recording_workspace;
 mod guarded_workspace_actions;
+mod servo_demo_preflight;
+pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
 mod interactive_motor_workspace;
 pub use guarded_workspace_actions::GuardedWorkspaceActions;
 mod latest_message;

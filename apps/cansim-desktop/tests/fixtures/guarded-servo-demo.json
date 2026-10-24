@@ -1,0 +1,13 @@
+{
+  "preflight": {
+    "pwmGpio": 25,
+    "ecuImageSha256": "abababababababababababababababababababababababababababababababab",
+    "externalPowerVerified": true,
+    "connectorPinoutVerified": true,
+    "commonGroundVerified": true,
+    "independentPowerOffVerified": true,
+    "mechanicalClearanceVerified": true,
+    "ecuServoConfigVerified": true
+  },
+  "neutralRequired": true
+}

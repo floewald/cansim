@@ -1,8 +1,9 @@
 # Python-defined virtual motor workspace
 
-The first workspace supports finite command-line execution and a small native
-Bench panel with explicit virtual stepping. It is not an extensible model SDK
-or a physical servo controller.
+The workspace supports finite command-line execution and a small native Bench
+panel with explicit virtual stepping. Its saved definition stays virtual, not
+physical permission or an extensible model SDK. The optional guarded bridge
+below separately copies presets onto an explicitly preflighted physical attempt.
 
 ## Try the desktop panel
 
@@ -141,8 +142,10 @@ The same saved definition can now supply named targets to an **explicitly
 selected guarded-v2 attempt** in Operate. It is an immutable copied action map,
 not a mode change to the virtual run/file and not powered-servo permission.
 Hardware operation still requires a separately authorized isolated-bench
-preflight. The existing Connect requires the servo to be disconnected and
-unpowered; never tick that confirmation for an attached powered servo.
+preflight. The default Connect profile requires the servo to be disconnected
+and unpowered; never tick that confirmation for an attached powered servo.
+The separate opt-in powered profile below does not inherit that confirmation
+or silently retarget a virtual workspace.
 
 After such a separately authorized connection, and **before Arm**, enter the
 absolute generated JSON path under **Copied workspace actions** and choose
@@ -187,22 +190,73 @@ resource close as historical context. Command audit stores exact target intent
 and results; the Python source/action-name mapping is not a persisted project
 catalog or new audit schema.
 
-This first bridge retains the existing0..1000 CAN range **only with the actuator
-disconnected**. A powered demo
-still needs neutral500 first, reduced400..600 targets, verified output/power
-preflight. The same-connection cycle policy is implemented in software, not
+This bridge retains the existing0..1000 CAN range **only with the actuator
+disconnected**. The same-connection cycle policy is implemented in software, not
 physically accepted. CAN status is simulated
 position, not measured servo feedback. See the [WT3 plan](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
 and [servo preflight](../../hil/docs/servo-actuator-preflight.md).
 
-The application library now also has an opt-in host restriction prepared for
-that later servo integration: first500, then400..600 only after a matching
-neutral controller-success terminal. It retains the ordinary fresh-grant,
-Disarm/audit and fault guards. **Native Connect does not select it yet** and
-still requires the servo disconnected; do not use this library preparation as
-permission to attach/power a servo. Controller success does not establish ECU
-receipt, PWM acceptance or physical neutral, and cannot detect ECU-only reset.
-The independently guarded ECU output and physical preflight remain necessary.
+## Optional powered-servo profile — software prepared, HIL pending
+
+No hardware run is authorized by these instructions. Complete the separate
+[physical preflight](../../hil/docs/servo-actuator-preflight.md) first, including
+verified external supply, actual connector pinout, selected free ECU GPIO,
+shared ground, mechanical clearance and independent physical servo power-off.
+Deploy the matching optional servo-enabled ECU image separately under the
+manifest/role/port procedure; the normal default ECU does not output PWM.
+
+For the two reduced-range presets, explicitly generate a **new** virtual file:
+
+```sh
+python3 examples/motor-workspace/define_servo.py --output target/workspace-tracer/servo-presets.json
+cargo run -p cansim-cli -- workspace validate --input target/workspace-tracer/servo-presets.json
+```
+
+It contains `direction_1=600` and `direction_2=400`, not a runtime script or
+physical permission. Existing files are not overwritten. The default750/250
+example remains valid virtually/disconnected but is refused for the servo.
+
+In Operate choose **Actuator policy → Powered servo demo**, then enter the
+verified ECU PWM GPIO and exact lowercase64-hex SHA256 of its deployed image.
+Confirm the six actual preflight checks, including matching servo-enabled ECU
+configuration/no boot pulse and independent power-off. The native validator
+refuses missing/contradictory declarations before opening. Do not guess values
+or use a synthetic test image/hash as physical preflight. Connect only begins
+capture; it neither arms nor moves the servo. Declarations are copied onto this
+attempt; draft edits/file edits cannot retarget it. A failed/lost Connect reply
+requires fresh declarations, not automatic retry; inspect owned attempts.
+
+When a separately authorized run is ready:
+
+1. **Before the first Arm**, bind the absolute path to `servo-presets.json`.
+   The saved file and Bench session remain virtual; only its named targets are
+   copied. Neutral can be tested without a binding, but a binding cannot be
+   installed after any Arm on that attempt.
+2. Explicit **Arm → Send neutral500** uses one grant and the required audit.
+   First direction targets, numeric target calls and named aliases for initial
+   neutral are refused. No neutral command is sent automatically.
+3. Observe the controller terminal, **Disarm**, and verify safe neutral PWM/
+   output independently before movement. ControllerSuccess alone is not ECU
+   receipt, PWM acceptance or measured neutral. The host cannot detect an
+   ECU-only reset; after a noticed reset, remove servo power and use a fresh
+   preflight/run. The ECU's independent neutral-first guard remains required.
+4. After settled Disarm and audit/boundary acknowledgements, explicitly Arm
+   again and select either400/600 preset. The connection stays open. Each new
+   command still needs a fresh grant; no implicit renewals, retries or cyclic
+   output are added. Numeric sending stays disabled in this powered profile.
+
+`servo-preflight.json` is a create-new, synced operator declaration beside the
+audit, written before serial open; setup/storage failure can leave it absent
+or incomplete. It records assertions and intended image/GPIO, **not measured
+hardware or deployment proof**, and is never loaded to restore authority.
+The existing required audit records exact target/dispatch/results separately.
+Disarm, capture Stop, lost communication and resource close do not remove
+servo power or prove zero motion/torque. Unexpected motion/chatter/heating or
+supply trouble requires the independently verified physical power-off.
+
+Software checks use scripted I/O with the real owner/storage and producer DTOs.
+Connected native-window, actual powered operation, timing, motion and long-run
+acceptance remain pending. Do not call simulated status shaft feedback.
 
 ## Human and AI authoring checklist
 

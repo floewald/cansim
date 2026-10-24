@@ -1,6 +1,6 @@
 # Current work — servo workspace demo branch
 
-Updated: 2026-10-24. Inspect Git before acting. No hardware action is authorized
+Updated: 2026-10-25. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
 ## User decision and current branch
@@ -123,10 +123,22 @@ only after the exact neutral command's correlated ControllerSuccess. It keeps
 all ordinary grant/audit/fault/cycle gates and survives history compaction;
 fresh owners start neutral-required. Native still uses disconnected-only
 attachment: no powered Connect/UI/preflight or firmware operation is added.
-Focused verification and the receipt are in the workspace plan. Next eligible
-software work is representative bounded soak/load and explicit powered-native
-preflight/neutral integration; physical operation additionally needs fresh
-supply/pinout/GPIO/independent-power-off facts and confirmation. Saved
+WT3b4 now integrates the separate opt-in native preflight/neutral path in
+software: six explicit declarations, selected ECU GPIO/image hash, create-new
+operator-declaration file before serial open, immutable attempt policy and
+canonical neutral500. Powered numeric and unsafe-map bypasses refuse; named
+targets400..600 require prior neutral controller success. Draft/default/mount
+cannot grant permission; native still defaults to disconnected fixture.
+The actual Python servo-presets generator feeds the real native fake-I/O
+500→600→400/audit test and its serialized DTO feeds the real component test.
+Focused verification and receipt are in the workspace plan. Next eligible
+work is bounded representative soak/load and native visual/physical acceptance;
+physical operation needs freshly confirmed isolated roles/ports/ownership,
+verified servo supply/pinout/GPIO/image/independent-power-off facts. No bench
+configuration, flash, serial or actuator action was done in WT3b4. The current
+native visual check is blocked by the locked Mac; only an availability query
+ran, with no app launch or UI action. Unlock is needed for the offline form/default-off walkthrough;
+hardware preflight and sustained-load acceptance remain separately pending. Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul

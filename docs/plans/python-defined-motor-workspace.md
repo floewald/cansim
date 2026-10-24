@@ -648,3 +648,110 @@ servo policy receipt, PWM/shaft verification, long-duration soak, push or merge.
 The existing independent ECU servo guard remains required, especially across
 an ECU reset that the gateway scope cannot identify. No physical preflight
 fact is invented and the user PulseView configuration is preserved.
+
+## WT3b4 — explicit desktop servo preflight and neutral action
+
+Software-only integration of WT3b3. Keep the default disconnected fixture
+profile and its existing request compatibility. A distinct opt-in servo
+preflight is mutually exclusive with `servoDisconnected`; validate before
+storage/serial open, copy it onto the attempt and persist an operator-declaration
+JSON beside the required audit before opening. It records selected ECU PWM
+GPIO, exact ECU image SHA256 and explicit external regulated5V/at-least2A,
+connector, shared-ground, mechanical-clearance, independent-power-off and
+matching servo-enabled ECU configuration confirmations. These are operator
+assertions, not capability discovery, measured supply or deployment proof.
+Supported candidate GPIOs match the optional ECU adapter; no default is picked.
+
+The application owns validation and safe workspace-range checks; native owns
+the immutable attempt copy, selects the restricted growing owner and projects
+its neutral-required/reduced-range state. The UI never selects/widens policy
+from a result, saved workspace or restored checkbox. Draft preflight cannot
+retarget a running attempt. Defaults and missing fields never opt into servo.
+
+`neutral` is a separate explicit canonical500 action through the same audited
+owner, not an arbitrary numeric bypass. It requires the servo profile and the
+same one-use grant/selection/uncertainty guards. Powered numeric target requests
+are refused; bound direction names resolve server-side and all copied targets
+must be400..600. Binding stays before first Arm; neutral can be sent without
+a workspace, but binding cannot be installed afterward. An engineer binds
+the reduced-range definition first when both directions are wanted. No auto
+Connect/Arm/neutral/Disarm/retry or reconnect between movements.
+
+UI states that the operator must verify safe neutral PWM/output before moving
+on; a ControllerSuccess only narrows the host evidence gap, not that physical
+verification. ECU-only reset remains undetected, so the independent firmware
+guard remains required and any noticed ECU reset requires a fresh preflight/run.
+Disarm/Stop/link loss never means servo power-off. No firmware/local bench
+configuration changes or hardware operation occur during implementation.
+
+| Boundary / claim | Focused evidence / near miss | Non-claim |
+| --- | --- | --- |
+| Preflight -> native opener | Application validation plus native rejection before opener/attempt; contradictory/missing checks, GPIO and hash refuse; saved operator declaration matches copied request | Actual wiring, power or image deployment |
+| Native -> restricted owner | Real fake-I/O composition sends neutral500 then named400/600 on one source; initial direction, numeric bypass, unsafe map, stale selection and uncertain completion refuse | Physical bus/PWM/motion or long-session reliability |
+| Native DTO -> panel | Actual serialized servo snapshot consumed by real component; default-off/missing confirmations, deliberate neutral, grant/fault/duplicate guards and immutable attempt display | Connected native-window/other-OS acceptance |
+
+TDD, one targeted read-only authority/preflight review, focused application and
+native tests, affected strict lint and reference frontend install/build/aggregate
+plus H2 checks. Keep the unmerged demo branch and user PulseView file. The final
+whole-core/demo gate and fresh HIL preflight remain separate; no permission is
+inferred from the ability to render these controls.
+
+### WT3b4 software checkpoint — 2026-10-25
+
+Implemented application-owned `ServoDemoPreflight` validation and map range
+checks, strict native preflight DTO/default compatibility, synced create-new
+`servo-preflight.json` before opener, copied attempt policy and the restricted
+owner attachment. Canonical neutral500 uses the same audited Target operation;
+native refuses both numeric targets and pre-neutral named500 aliases. The
+new snapshot carries declarations and neutral-required host state separately
+from authority. Actual disconnected snapshots omit the new optional field.
+
+Operate defaults to disconnected fixture. Its separate powered draft requires
+all six declarations plus selected ECU GPIO/image SHA256; draft fields freeze
+while an attempt owns resources and reset after any Connect completion/error.
+Current controls consume the native snapshot, never those editable choices.
+Neutral/directions share duplicate/stale/fault/uncertain gates; Disarm remains
+independent. The view states physical neutral must be verified, cannot detect
+ECU-only reset and never calls controller success physical feedback. File
+wording permits absent/incomplete declarations on setup/storage failure.
+
+Red-first application/native/component checks preceded implementation. Focused
+results:
+
+- Two application contracts pass every confirmation, supported/forbidden GPIO,
+  canonical hash and reduced-range/virtual near miss. No physical evidence is
+  inferred from complete input declarations.
+- All28 guarded-native contracts pass, including the original40-cycle audit
+  composition. The new servo composition separately passes three explicit
+  500→600→400 cycles on one Discover/Start, original intent-before-write checks,
+  finalized real audit and exact saved declaration already present at opener.
+  It generates the actual `define_servo.py` file and binds the real reader/map;
+  unsafe750/250, early direction, numeric/stale/one-use and canonical-alias
+  near misses refuse. Final focused3-servo and configured-binding reruns pass
+  after adding actual Python generation and configured-preflight copying.
+  A final malformed-neutral regression caught serde's unit-variant extra-field
+  tolerance: the new no-argument action now uses an empty struct variant, so
+  caller-supplied target fields refuse instead of being silently ignored. Its
+  red/green focused servo rerun is part of this checkpoint, not a wire change.
+- The actual native-produced servo DTO golden is consumed by the real panel.
+  Browserless checks pass default-off/incomplete/invalid-GPIO, explicit neutral,
+  named-handler gating, duplicate prevention and persistent uncertainty latch.
+- Reference Node24.21.0/npm11.19.0 lockfile install, production build and full
+  frontend aggregate (including H2) pass. Existing two high development audit
+  findings remain unchanged; no dependency or lockfile change is included.
+- Strict all-target application/desktop Clippy passes. Formatting/docs/diff
+  checks accompany this checkpoint. One targeted read-only authority review
+  reports no actionable P1/P2 and independently passes the guarded UI check.
+
+No unchanged whole-core rerun at this intermediate demo checkpoint; the final
+branch/demo integration gate remains due. Earlier WT3b2 whole-core evidence is
+not relabelled evidence for these new code paths. No push/merge or HIL action.
+
+The native visual availability check reports **Mac locked**, with no accessible
+native apps. Only the availability query ran; no app launch, explicit unlock
+request, UI operation or serial action was performed.
+The form's native-window/keyboard/layout acceptance is therefore pending; the
+earlier WT2 walkthrough is not evidence for WT3b4. Next: unlock for a bounded
+offline form/default-off check, then separately supply fresh physical role/
+port/owner, power/pinout/GPIO/image/cutoff facts before any powered HIL attempt.
+Representative sustained-load/duration acceptance remains separate and pending.

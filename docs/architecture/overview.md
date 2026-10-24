@@ -532,7 +532,7 @@ recovery repairs presentation after lost replies without granting any new
 authority. Runs are bounded to60 s virtual time/256 commands, not continuous
 real-time execution, physical control or durable recording.
 
-The next [WT3a named-action bridge](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
+The [WT3a named-action bridge](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
 copies a validated definition's two target actions onto an existing explicit
 guarded attempt, before Arm. This changes neither virtual mode nor physical
 permission: the actuator-disconnected preflight, single source, required audit,
@@ -550,9 +550,16 @@ dispatched neutral command has a correlated ControllerSuccess, then400..600.
 It preserves all grant/audit/fault/cycle barriers and survives live-history
 compaction. A new owner starts neutral-required; no saved input can widen it.
 This host state is not ECU receipt, measured neutral or a persisted preflight
-receipt; ECU-only reset is not detected. Native still selects the disconnected
-fixture attachment. Powered native use and physical acceptance remain pending,
-with the independent ECU guard and supply/pinout/GPIO/power-off preflight.
+receipt; ECU-only reset is not detected. Native selects this attachment only
+for the separate complete servo preflight; the default stays disconnected.
+Application validation owns GPIO/image-declaration completeness and copied
+400..600 action limits. Native saves the operator declaration before its
+opener and freezes it on that attempt. Canonical neutral500 and resolved
+names use the same audited worker; powered numeric targets and pre-neutral
+named aliases are refused. UI projects the actual attempt policy, not its
+editable draft; no mounted/restored input opens or arms. Declarations and
+controller success are not hardware/ECU/PWM proof. Physical acceptance stays
+pending with the independent ECU guard and power/pinout/GPIO/cutoff preflight.
 
 ```text
 Desktop UI / local automation clients

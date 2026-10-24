@@ -19,6 +19,9 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::Manager;
+#[path = "guarded_servo.rs"]
+mod servo;
+use servo::{NativeServoDemoSnapshot, NativeServoPreflight};
 
 struct NativePort(Box<dyn RxSessionV2Port + Send>);
 impl RxSessionV2Port for NativePort {
@@ -56,6 +59,8 @@ pub struct NativeGuardedRequest {
     isolated_bench: bool,
     servo_disconnected: bool,
     #[serde(default)]
+    servo_preflight: Option<NativeServoPreflight>,
+    #[serde(default)]
     record_traffic: bool,
     #[serde(default)]
     serial_diagnostics: bool,
@@ -64,16 +69,22 @@ impl NativeGuardedRequest {
     fn validate(&self) -> Result<(), String> {
         if self.profile != "session-v2-guarded"
             || !self.isolated_bench
-            || !self.servo_disconnected
             || self.port.is_empty()
             || self.port.len() > 256
             || self.port.trim() != self.port
             || self.port.chars().any(char::is_control)
         {
-            return Err(
-                "explicit guarded-v2 endpoint, isolated bench and disconnected servo required"
+            return Err("explicit guarded-v2 endpoint and isolated bench required".into());
+        }
+        match (&self.servo_preflight, self.servo_disconnected) {
+            (None, true) => (),
+            (Some(preflight), false) => {
+                preflight.validate()?;
+            }
+            _ => return Err(
+                "choose either disconnected servo or complete powered-servo preflight, never both"
                     .into(),
-            );
+            ),
         }
         Ok(())
     }
@@ -81,6 +92,8 @@ impl NativeGuardedRequest {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NativeGuardedSnapshot {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    servo_demo: Option<NativeServoDemoSnapshot>,
     attempt_id: String,
     port: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -247,6 +260,8 @@ struct NativeStaging {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum NativeAction {
     Arm,
+    // Empty struct, not a unit variant: serde must reject ignored extra fields.
+    Neutral {},
     Target {
         #[serde(rename = "targetTicks")]
         target_ticks: u16,
@@ -269,6 +284,9 @@ impl NativeAction {
             Self::WorkspaceTarget { .. } => {
                 return Err("named target requires a bound workspace".into());
             }
+            Self::Neutral {} => {
+                return Err("neutral requires the explicit servo demo profile".into());
+            }
             Self::Disarm => GuardedMotorSessionV2Action::Disarm,
             Self::CancelPending => GuardedMotorSessionV2Action::CancelPending,
         })
@@ -276,8 +294,21 @@ impl NativeAction {
     fn resolve(
         &self,
         binding: Option<&GuardedWorkspaceActions>,
+        servo_policy: Option<GuardedMotorTargetPolicyV2>,
     ) -> Result<GuardedMotorSessionV2Action, String> {
         match self {
+            Self::Neutral {}
+                if matches!(servo_policy, Some(
+                    GuardedMotorTargetPolicyV2::ServoNeutralRequired
+                    | GuardedMotorTargetPolicyV2::ServoReducedRange
+                )) => { Ok(GuardedMotorSessionV2Action::Target(500)) }
+            Self::Target { .. } if servo_policy.is_some() => {
+                Err("powered servo uses explicit neutral500 or bound reduced-range names, not numeric targets".into())
+            }
+            Self::WorkspaceTarget { .. }
+                if servo_policy.is_some_and(|p| p != GuardedMotorTargetPolicyV2::ServoReducedRange) => {
+                    Err("send the separate neutral500 action before any named servo target".into())
+                }
             Self::WorkspaceTarget { action_id } => Ok(GuardedMotorSessionV2Action::Target(
                 binding
                     .ok_or("no workspace actions bound to this attempt")?
@@ -292,6 +323,7 @@ impl NativeAction {
     }
 }
 struct Attempt {
+    servo_preflight: Option<NativeServoPreflight>,
     workspace_actions: Option<GuardedWorkspaceActions>,
     port: String,
     configured_network: Option<String>,
@@ -411,6 +443,15 @@ impl Attempt {
             )
         };
         Ok(NativeGuardedSnapshot {
+            servo_demo: self
+                .servo_preflight
+                .as_ref()
+                .map(|p| NativeServoDemoSnapshot {
+                    preflight: p.clone(),
+                    neutral_required: view.as_ref().is_none_or(|v| {
+                        v.control.target_policy != GuardedMotorTargetPolicyV2::ServoReducedRange
+                    }),
+                }),
             command_cycles: view.as_ref().map(|v| NativeCommandCycles {
                 started: v.control.cycles_started,
                 limit: (!v.control.audit_growing).then_some(v.control.cycle_limit),
@@ -569,6 +610,25 @@ fn setup(
         .and_then(|_| probe.sync_all())
         .map_err(|e| e.to_string())?;
     drop(probe);
+    if let Some(preflight) = &request.servo_preflight {
+        preflight.validate()?;
+        // Persist operator declarations before the opener, without any native
+        // owner lock. This is separate from immutable command audit evidence.
+        let bytes = serde_json::to_vec_pretty(&serde_json::json!({
+            "version":1, "kind":"operatorDeclarationNotHardwareProof",
+            "profile":"session-v2-guarded-servo-demo", "port":request.port,
+            "configuredNetwork":request.configured_network, "preflight":preflight
+        }))
+        .map_err(|e| e.to_string())?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(destination.join("servo-preflight.json"))
+            .map_err(|e| e.to_string())?;
+        file.write_all(&bytes)
+            .and_then(|_| file.sync_all())
+            .map_err(|e| e.to_string())?;
+    }
     // Keep this handle outside consuming owner/worker constructors so every
     // setup error can export after those constructors have released the source.
     if request.serial_diagnostics {
@@ -673,7 +733,12 @@ fn setup(
     // Consuming attachment/spawn APIs return no receipt on failure. Preserve
     // the original handshake prefix, without inventing a closed whole receipt.
     let prefix = rx.records().to_vec();
-    let owner = match GuardedMotorSessionV2Owner::attach_growing(rx, audit) {
+    let attached = if request.servo_preflight.is_some() {
+        GuardedMotorSessionV2Owner::attach_growing_servo_demo(rx, audit)
+    } else {
+        GuardedMotorSessionV2Owner::attach_growing(rx, audit)
+    };
+    let owner = match attached {
         Ok(o) => o,
         Err(message) => {
             return Err(preserve_trace(
@@ -818,6 +883,7 @@ impl NativeGuardedV2 {
             rows.insert(
                 id.clone(),
                 Attempt {
+                    servo_preflight: request.servo_preflight.clone(),
                     workspace_actions: None,
                     port: request.port.clone(),
                     configured_network: request.configured_network.clone(),
@@ -1097,6 +1163,9 @@ impl NativeGuardedV2 {
                     .into(),
             );
         }
+        if let Some(preflight) = &r.servo_preflight {
+            preflight.validate()?.validate_actions(&binding)?;
+        }
         r.workspace_actions = Some(binding);
         r.snapshot(id)
     }
@@ -1112,7 +1181,19 @@ impl NativeGuardedV2 {
             if r.joined || r.operation != "idle" || r.command_waiting || token.len() > 64 {
                 return Err("guarded source busy, closed or invalid selection".into());
             }
-            let action = action.resolve(r.workspace_actions.as_ref())?;
+            let servo_policy = if r.servo_preflight.is_some() {
+                Some(
+                    r.handle
+                        .as_ref()
+                        .ok_or("no guarded servo source")?
+                        .snapshot()?
+                        .control
+                        .target_policy,
+                )
+            } else {
+                None
+            };
+            let action = action.resolve(r.workspace_actions.as_ref(), servo_policy)?;
             if r.command_uncertain.is_some()
                 && matches!(
                     action,
@@ -1174,6 +1255,8 @@ pub struct ConfiguredGuardedRequest {
     isolated_bench: bool,
     servo_disconnected: bool,
     #[serde(default)]
+    servo_preflight: Option<NativeServoPreflight>,
+    #[serde(default)]
     record_traffic: bool,
     #[serde(default)]
     serial_diagnostics: bool,
@@ -1194,6 +1277,7 @@ fn configured_request(
         configured_network: Some(binding.network().into()),
         isolated_bench: request.isolated_bench,
         servo_disconnected: request.servo_disconnected,
+        servo_preflight: request.servo_preflight,
         record_traffic: request.record_traffic,
         serial_diagnostics: request.serial_diagnostics,
     };
@@ -1369,6 +1453,7 @@ mod tests {
         silent: bool,
         allow_control: bool,
         repeat_control: bool,
+        servo_targets: bool,
         cycle: u64,
         controls: Vec<cansim_physical::gateway_tx_payload_v2::TxControlV2>,
         audit: Option<PathBuf>,
@@ -1434,7 +1519,11 @@ mod tests {
                 let reply = match request.control {
                     TxControlV2::Arm => vector(text, "mixed.1"),
                     TxControlV2::MoveTo { target_ticks, .. } => {
-                        assert_eq!(target_ticks, 725);
+                        if peer.servo_targets {
+                            assert!((400..=600).contains(&target_ticks));
+                        } else {
+                            assert_eq!(target_ticks, 725);
+                        }
                         (2..6)
                             .flat_map(|i| vector(text, &format!("mixed.{i}")))
                             .collect()
@@ -1550,9 +1639,296 @@ mod tests {
             profile: "session-v2-guarded".into(),
             isolated_bench: true,
             servo_disconnected: true,
+            servo_preflight: None,
             record_traffic: false,
             serial_diagnostics: false,
         }
+    }
+    fn servo_preflight() -> NativeServoPreflight {
+        serde_json::from_value(serde_json::json!({
+            "pwmGpio":25,"ecuImageSha256":"ab".repeat(32),
+            "externalPowerVerified":true,"connectorPinoutVerified":true,
+            "commonGroundVerified":true,"independentPowerOffVerified":true,
+            "mechanicalClearanceVerified":true,"ecuServoConfigVerified":true
+        }))
+        .unwrap()
+    }
+    #[test]
+    fn guarded_v2_servo_preflight_refuses_before_attempt_storage_or_open() {
+        let (dir, settings) = fixture();
+        for invalid in 0..4 {
+            let state = NativeGuardedV2::default();
+            let mut req = request();
+            req.servo_preflight = Some(servo_preflight());
+            req.servo_disconnected = false;
+            match invalid {
+                0 => req.servo_disconnected = true,
+                1 => {
+                    req.servo_preflight
+                        .as_mut()
+                        .unwrap()
+                        .independent_power_off_verified = false
+                }
+                2 => req.servo_preflight.as_mut().unwrap().pwm_gpio = 21,
+                _ => req
+                    .servo_preflight
+                    .as_mut()
+                    .unwrap()
+                    .ecu_image_sha256
+                    .clear(),
+            }
+            assert!(
+                state
+                    .start_with(
+                        &GatewayLeases::default(),
+                        &settings,
+                        req,
+                        || panic!("invalid preflight must not open"),
+                        [0x11; 16]
+                    )
+                    .is_err()
+            );
+            assert!(state.lock().unwrap().is_empty());
+        }
+        assert!(!settings.effective_directory().exists());
+        let mut missing = serde_json::to_value(servo_preflight()).unwrap();
+        missing
+            .as_object_mut()
+            .unwrap()
+            .remove("commonGroundVerified");
+        assert!(serde_json::from_value::<NativeServoPreflight>(missing).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_servo_neutral_is_canonical_not_numeric_or_named_alias() {
+        assert!(
+            serde_json::from_str::<NativeAction>(r#"{"kind":"neutral","targetTicks":600}"#)
+                .is_err(),
+            "canonical neutral accepts no caller target fields"
+        );
+        let definition = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
+            version: 1,
+            profile: "motor-target-v1".into(),
+            mode: "virtual".into(),
+            name: "Neutral aliases".into(),
+            status_period_ms: 100,
+            actions: vec![
+                MotorWorkspaceAction {
+                    id: "neutral".into(),
+                    target_ticks: 500,
+                },
+                MotorWorkspaceAction {
+                    id: "other".into(),
+                    target_ticks: 500,
+                },
+            ],
+        })
+        .unwrap();
+        let map = GuardedWorkspaceActions::from_definition(&definition);
+        let required = Some(GuardedMotorTargetPolicyV2::ServoNeutralRequired);
+        assert!(
+            NativeAction::WorkspaceTarget {
+                action_id: "neutral".into()
+            }
+            .resolve(Some(&map), required)
+            .is_err()
+        );
+        assert!(
+            NativeAction::Target { target_ticks: 500 }
+                .resolve(None, required)
+                .is_err()
+        );
+        assert!(NativeAction::Neutral {}.resolve(None, None).is_err());
+        assert_eq!(
+            NativeAction::Neutral {}
+                .resolve(Some(&map), required)
+                .unwrap(),
+            GuardedMotorSessionV2Action::Target(500)
+        );
+    }
+
+    #[test]
+    fn guarded_v2_servo_neutral_and_named_targets_share_one_restricted_audited_owner() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer {
+            allow_control: true,
+            repeat_control: true,
+            servo_targets: true,
+            ..Peer::default()
+        }));
+        let mut req = request();
+        req.servo_disconnected = false;
+        req.servo_preflight = Some(servo_preflight());
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || {
+                    let destination = state
+                        .lock()
+                        .unwrap()
+                        .values()
+                        .next()
+                        .unwrap()
+                        .destination
+                        .clone();
+                    let saved: serde_json::Value = serde_json::from_slice(
+                        &std::fs::read(destination.join("servo-preflight.json")).unwrap(),
+                    )
+                    .unwrap();
+                    assert_eq!(saved["kind"], "operatorDeclarationNotHardwareProof");
+                    assert_eq!(
+                        saved["preflight"],
+                        serde_json::to_value(servo_preflight()).unwrap()
+                    );
+                    Ok(open(peer.clone()))
+                },
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
+        let token = live.selection_token.as_deref().unwrap();
+        let unsafe_path = dir.join("unsafe-actions.json");
+        std::fs::write(
+            &unsafe_path,
+            include_bytes!("../../../../examples/motor-workspace/bench.workspace.json"),
+        )
+        .unwrap();
+        assert!(
+            state
+                .bind_workspace(&live.attempt_id, token, &unsafe_path)
+                .is_err()
+        );
+        let safe_path = dir.join("servo-actions.json");
+        let generated = std::process::Command::new("python3")
+            .arg(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../../examples/motor-workspace/define_servo.py"),
+            )
+            .arg("--output")
+            .arg(&safe_path)
+            .output()
+            .expect("explicit Python generation check requires python3");
+        assert!(
+            generated.status.success(),
+            "{}",
+            String::from_utf8_lossy(&generated.stderr)
+        );
+        state
+            .bind_workspace(&live.attempt_id, token, &safe_path)
+            .unwrap();
+        for (index, action) in [
+            NativeAction::Neutral {},
+            NativeAction::WorkspaceTarget {
+                action_id: "direction_1".into(),
+            },
+            NativeAction::WorkspaceTarget {
+                action_id: "direction_2".into(),
+            },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let ready = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+            if index == 0 {
+                let servo = ready.servo_demo.as_ref().unwrap();
+                assert!(servo.neutral_required);
+                assert_eq!(
+                    serde_json::to_value(servo).unwrap(),
+                    serde_json::from_str::<serde_json::Value>(include_str!(
+                        "../../tests/fixtures/guarded-servo-demo.json"
+                    ))
+                    .unwrap()
+                );
+            }
+            state
+                .command(
+                    &live.attempt_id,
+                    ready.selection_token.as_deref().unwrap(),
+                    NativeAction::Arm,
+                )
+                .unwrap();
+            let armed = wait_view(&state, &live.attempt_id, |s| s.can_target);
+            let grant = armed.selection_token.as_deref().unwrap();
+            if index == 0 {
+                assert!(
+                    state
+                        .command(
+                            &live.attempt_id,
+                            grant,
+                            NativeAction::WorkspaceTarget {
+                                action_id: "direction_1".into()
+                            }
+                        )
+                        .is_err()
+                );
+            }
+            assert!(
+                state
+                    .command(
+                        &live.attempt_id,
+                        grant,
+                        NativeAction::Target { target_ticks: 500 }
+                    )
+                    .is_err()
+            );
+            state.command(&live.attempt_id, grant, action).unwrap();
+            assert!(
+                state
+                    .command(&live.attempt_id, grant, NativeAction::Neutral {})
+                    .is_err(),
+                "one use/stale selection"
+            );
+            let terminal = wait_view(&state, &live.attempt_id, |s| {
+                s.commands
+                    .last()
+                    .is_some_and(|c| c.phase == "terminalObserved")
+            });
+            assert!(!terminal.servo_demo.as_ref().unwrap().neutral_required);
+            state
+                .command(
+                    &live.attempt_id,
+                    terminal.selection_token.as_deref().unwrap(),
+                    NativeAction::Disarm,
+                )
+                .unwrap();
+        }
+        wait_view(&state, &live.attempt_id, |s| s.can_arm);
+        let controls = peer.lock().unwrap().controls.clone();
+        let targets: Vec<_> = controls
+            .iter()
+            .filter_map(|c| match c {
+                cansim_physical::gateway_tx_payload_v2::TxControlV2::MoveTo {
+                    target_ticks,
+                    ..
+                } => Some(*target_ticks),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(targets, vec![500, 600, 400]);
+        assert_eq!(controls.len(), 9);
+        state.stop(&live.attempt_id).unwrap();
+        wait_view(&state, &live.attempt_id, |s| !s.connected);
+        state.close(&live.attempt_id).unwrap();
+        state.finish(&live.attempt_id).unwrap();
+        let audit =
+            open_guarded_audit_page(Path::new(&live.destination).join("commands.audit"), 0, 128)
+                .unwrap();
+        assert_eq!(audit.recovery, GuardedAuditRecoveryV1::Finalized);
+        assert_eq!(
+            peer.lock()
+                .unwrap()
+                .writes
+                .iter()
+                .filter(|s| matches!(s, SessionPayloadV2::Start(_)))
+                .count(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
     fn fixture() -> (std::path::PathBuf, RecordingStorageSettings) {
         let dir = std::env::temp_dir().join(format!("cansim-native-v2-{}", hex_nonce()));
@@ -1988,6 +2364,7 @@ mod tests {
             network: network.into(),
             isolated_bench: true,
             servo_disconnected: true,
+            servo_preflight: None,
             record_traffic: false,
             serial_diagnostics: false,
         };
@@ -2004,6 +2381,15 @@ mod tests {
             "configured Connect cannot override the owned endpoint"
         );
         assert!(configured_request(&setup, request(&saved.revision, "missing")).is_err());
+        let mut powered = request(&saved.revision, "Bench CAN");
+        powered.servo_disconnected = false;
+        powered.servo_preflight = Some(servo_preflight());
+        let resolved_servo = configured_request(&setup, powered).unwrap();
+        assert_eq!(resolved_servo.port, "fake-endpoint");
+        assert_eq!(
+            serde_json::to_value(resolved_servo.servo_preflight).unwrap(),
+            serde_json::to_value(servo_preflight()).unwrap()
+        );
         let native = configured_request(
             &setup,
             serde_json::from_str(include_str!(
