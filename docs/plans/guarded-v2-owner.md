@@ -3,6 +3,11 @@
 Base synchronized `dd84edb`; branch `codex/guarded-v2-owner`. Deep-lane
 software-only continuation of the approved required-audit contract.
 
+This records the original finite default. Native now explicitly opts into the
+[WT3b1 repeated-cycle extension](python-defined-motor-workspace.md#wt3b1--repeated-explicit-cycles-without-reconnecting);
+the original `attach` API still enforces one cycle. Historical receipts below
+are not expanded into physical repeated-cycle or command-soak evidence.
+
 ## Bounded outcome
 
 Compose the existing RX-v2 guarded observer, real audit worker and command

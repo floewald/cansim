@@ -115,7 +115,11 @@ impl GuardedMotorSessionV2Handle {
         {
             return Err("stale, foreign, stopping or closed guarded selection".into());
         }
-        if v.queued.is_some() || v.admitted == 8 {
+        // Legacy finite starts keep their eight-admission contract. Repeating
+        // starts retain only one mailbox/result sender, not a receipt history;
+        // the audited owner's explicit cycle budget is their control bound.
+        let finite = v.snapshot.control.cycle_limit == 1;
+        if v.queued.is_some() || (finite && v.admitted == 8) {
             return Err("guarded mailbox full or finite request budget exhausted".into());
         }
         let (tx, rx) = mpsc::sync_channel(1);
@@ -124,7 +128,9 @@ impl GuardedMotorSessionV2Handle {
             action,
             result: tx,
         });
-        v.admitted += 1;
+        if finite {
+            v.admitted += 1;
+        }
         drop(v);
         self.wake.unpark();
         Ok(rx)
@@ -621,6 +627,9 @@ fn close_view(shared: &Shared, error: Option<&str>) {
         v.snapshot.closed = true;
         v.snapshot.selection = None;
         v.snapshot.control.armed = false;
+        v.snapshot.control.can_arm = false;
+        v.snapshot.control.can_target = false;
+        v.snapshot.control.can_disarm = false;
         v.snapshot.control.source_state = None;
         if let Some(e) = error {
             v.snapshot.worker_failure = Some(e.chars().take(256).collect());

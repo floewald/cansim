@@ -49,6 +49,10 @@ struct Io {
     ready_mismatch: Rc<Cell<bool>>,
     closed: Rc<Cell<bool>>,
     width: Rc<Cell<usize>>,
+    repeating: Rc<Cell<bool>>,
+    cycle: Rc<Cell<u64>>,
+    next_sequence: Rc<Cell<u64>>,
+    block_disarmed_audit: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 struct Port {
     io: Io,
@@ -67,7 +71,7 @@ impl RxSessionV2Port for Port {
                     GuardedAuditEntryV1::Intent { write: RxSessionV2Record::Write {bytes: b, ..} } if b == bytes)),
                     "real persisted intent must precede the only port writer");
             }
-            match request.control {
+            let reply = match request.control {
                 TxControlV2::Arm => v["mixed.1"].clone(),
                 TxControlV2::MoveTo { target_ticks, .. } => {
                     assert_eq!(target_ticks, 725);
@@ -79,7 +83,59 @@ impl RxSessionV2Port for Port {
                         .collect()
                 }
                 TxControlV2::Disarm { .. } => v["mixed.6"].clone(),
+            };
+            if self.io.repeating.get() {
+                use cansim_physical::gateway_evidence_payload_v2::EvidencePayloadV2;
+                use cansim_physical::gateway_tx_payload_v2::{TxResultBodyV2, TxResultPayloadV2};
+                if request.control == TxControlV2::Arm {
+                    self.io.cycle.set(self.io.cycle.get() + 1);
+                }
+                // Re-encode actual C bodies with fresh evidence/request/grant
+                // identities. This is a synthetic repeated peer, not a new C
+                // firmware behavior or physical timing claim.
+                let cycle = self.io.cycle.get();
+                let offset = (cycle - 1) * 6;
+                let mut token = [0u8; 16];
+                token[0] = cycle as u8;
+                return {
+                    let fresh: Vec<u8> = reply
+                        .split_inclusive(|b| *b == 0)
+                        .flat_map(|frame| {
+                            let packet = GatewayPacketV2Codec::decode_framed(frame).unwrap();
+                            let packet = if let Ok(mut result) = TxResultPayloadV2::decode(&packet)
+                            {
+                                result.metadata.stream_sequence = self.io.next_sequence.get();
+                                result.metadata.device_time_us += offset * 100;
+                                match &mut result.body {
+                                    TxResultBodyV2::Grant {
+                                        grant_id,
+                                        expires_at_us,
+                                    } => {
+                                        *grant_id = token;
+                                        *expires_at_us += offset * 100;
+                                    }
+                                    TxResultBodyV2::Disarmed { grant_id } => *grant_id = token,
+                                    TxResultBodyV2::Accepted { tx_id }
+                                    | TxResultBodyV2::Terminal { tx_id, .. } => *tx_id = cycle,
+                                    _ => (),
+                                }
+                                result.to_packet(p.request_id()).unwrap()
+                            } else {
+                                let mut evidence = EvidencePayloadV2::decode(&packet).unwrap();
+                                evidence.metadata.stream_sequence = self.io.next_sequence.get();
+                                evidence.metadata.device_time_us += offset * 100;
+                                evidence.to_packet().unwrap()
+                            };
+                            self.io.next_sequence.set(self.io.next_sequence.get() + 1);
+                            GatewayPacketV2Codec::encode(&packet)
+                        })
+                        .collect();
+                    self.io.writes.borrow_mut().push(bytes.to_vec());
+                    self.io.incoming.borrow_mut().extend(fresh);
+                    Ok(())
+                };
             }
+            reply
         } else {
             match SessionPayloadV2::decode(&p).unwrap() {
                 SessionPayloadV2::Discover => {
@@ -130,6 +186,7 @@ struct Sink {
     inner: GuardedAuditRecordingV1,
     block: Option<(bool, Sender<()>, Receiver<()>)>,
     fail_accepted: bool,
+    block_disarmed: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 impl GuardedAuditSinkV1 for Sink {
     fn context(&self) -> GuardedAuditContextV1 {
@@ -143,18 +200,24 @@ impl GuardedAuditSinkV1 for Sink {
     }
     fn append(&mut self, e: &GuardedAuditEntryV1) -> Result<GuardedAuditAckV1, String> {
         if let Some((target_only, _, _)) = &self.block {
-            let blocks = match e {
-                GuardedAuditEntryV1::Intent {
-                    write: RxSessionV2Record::Write { bytes, .. },
-                } => {
-                    let p = GatewayPacketV2Codec::decode_framed(bytes).unwrap();
-                    !target_only
-                        || matches!(
-                            TxRequestPayloadV2::decode(&p).unwrap().control,
-                            TxControlV2::MoveTo { .. }
-                        )
+            let blocks = if self.block_disarmed.load(Ordering::SeqCst) {
+                matches!(e, GuardedAuditEntryV1::GatewayEvidence { record, .. }
+                    if matches!(record.classification, cansim_physical::gateway_capture_admission_v2::CaptureAdmissionKindV2::TxEvidence { value, .. }
+                        if matches!(value.body, cansim_physical::gateway_tx_payload_v2::TxResultBodyV2::Disarmed { .. })))
+            } else {
+                match e {
+                    GuardedAuditEntryV1::Intent {
+                        write: RxSessionV2Record::Write { bytes, .. },
+                    } => {
+                        let p = GatewayPacketV2Codec::decode_framed(bytes).unwrap();
+                        !target_only
+                            || matches!(
+                                TxRequestPayloadV2::decode(&p).unwrap().control,
+                                TxControlV2::MoveTo { .. }
+                            )
+                    }
+                    _ => false,
                 }
-                _ => false,
             };
             if blocks {
                 let (_, entered, release) = self.block.take().unwrap();
@@ -279,6 +342,7 @@ fn parts(
         inner: sink,
         block: block.map(|target| (target, entered_tx, release_rx)),
         fail_accepted,
+        block_disarmed: io.block_disarmed_audit.clone(),
     };
     let worker = GuardedAuditWorkerV1::start(capacity, sink).unwrap();
     (rx, worker, io, time, entered_rx, release_tx, path)
@@ -324,6 +388,168 @@ fn wait_for_audit(owner: &Owner) {
         );
         std::thread::yield_now();
     }
+}
+
+#[test]
+fn repeating_cycles_keep_one_source_and_every_intent_until_explicit_budget_exhaustion() {
+    let (rx, audit, io, _time, _, _, path) = parts(None, false, 32, false, false);
+    io.repeating.set(true);
+    let mut owner = Owner::attach_repeating(rx, audit).unwrap();
+    for cycle in 1..=32 {
+        advance(&mut owner, |s| s.can_arm);
+        owner.request_arm().unwrap();
+        assert!(owner.request_arm().is_err());
+        advance(&mut owner, |s| s.armed);
+        assert!(
+            !owner.snapshot().disarm_confirmed,
+            "previous Disarm is not this cycle's authority"
+        );
+        owner.request_target(725).unwrap();
+        assert!(owner.request_target(725).is_err());
+        advance(&mut owner, |s| {
+            matches!(s.commands.last().unwrap().phase,
+            GuardedCommandPhaseV2::TerminalObserved { tx_id, .. } if tx_id == cycle)
+        });
+        assert!(owner.request_arm().is_err(), "a terminal is not Disarm");
+        owner.request_disarm().unwrap();
+        advance(&mut owner, |s| s.disarm_confirmed);
+        wait_for_audit(&owner);
+        assert_eq!(owner.snapshot().cycles_started, cycle as usize);
+        assert!(owner.snapshot().first_fault.is_none());
+    }
+    assert!(owner.request_arm().is_err());
+    let snapshot = owner.snapshot();
+    assert_eq!(snapshot.source_state, Some(RxSessionV2State::Capturing));
+    assert!(snapshot.first_fault.is_none() && snapshot.audit_failure.is_none());
+    assert_eq!(snapshot.commands.len(), 96);
+    assert_eq!(tx_count(&io), 96);
+    assert!(!io.closed.get());
+    let mut ids: Vec<_> = snapshot
+        .commands
+        .iter()
+        .map(|c| c.request_id.value())
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), 96);
+    assert!(ids.iter().all(|id| ![1, 99, 100].contains(id)));
+    owner.close_source().unwrap();
+    owner.finish_audit().unwrap();
+    let saved = open_guarded_audit_v1(path).unwrap();
+    assert_eq!(saved.recovery, GuardedAuditRecoveryV1::Finalized);
+    assert!(saved.entries.len() <= 1024);
+    assert_eq!(
+        saved
+            .entries
+            .iter()
+            .filter(|e| matches!(e, GuardedAuditEntryV1::Intent { .. }))
+            .count(),
+        96
+    );
+}
+
+#[test]
+fn repeating_cycle_waits_for_inflight_terminal_and_old_reply_cannot_regrant() {
+    use cansim_physical::gateway_tx_payload_v2::TxResultPayloadV2;
+    let (rx, audit, io, _time, _, _, _) = parts(None, false, 32, false, false);
+    io.repeating.set(true);
+    io.hold_terminal.set(true);
+    let mut owner = Owner::attach_repeating(rx, audit).unwrap();
+    arm(&mut owner);
+    owner.request_target(725).unwrap();
+    advance(&mut owner, |s| {
+        matches!(
+            s.commands.last().unwrap().phase,
+            GuardedCommandPhaseV2::AwaitingController { .. }
+        )
+    });
+    owner.request_disarm().unwrap();
+    advance(&mut owner, |s| s.disarm_confirmed);
+    wait_for_audit(&owner);
+    assert!(!owner.snapshot().can_arm);
+    assert!(
+        owner.request_arm().is_err(),
+        "Disarm does not retire controller work"
+    );
+    let mut terminal =
+        TxResultPayloadV2::decode(&GatewayPacketV2Codec::decode_framed(&g()["mixed.5"]).unwrap())
+            .unwrap();
+    terminal.metadata.stream_sequence = io.next_sequence.get();
+    io.next_sequence.set(io.next_sequence.get() + 1);
+    terminal.metadata.device_time_us = 170;
+    io.incoming
+        .borrow_mut()
+        .extend(GatewayPacketV2Codec::encode(
+            &terminal.to_packet(GatewayRequestId::new(11)).unwrap(),
+        ));
+    advance(&mut owner, |s| s.can_arm);
+    arm(&mut owner);
+    // A valid fresh sequence/time wrapping the first Arm's old grant cannot
+    // resurrect that grant or reset its one-use state in a subsequent cycle.
+    let mut old_grant =
+        TxResultPayloadV2::decode(&GatewayPacketV2Codec::decode_framed(&g()["mixed.1"]).unwrap())
+            .unwrap();
+    old_grant.metadata.stream_sequence = io.next_sequence.get();
+    old_grant.metadata.device_time_us = 800;
+    io.incoming
+        .borrow_mut()
+        .extend(GatewayPacketV2Codec::encode(
+            &old_grant.to_packet(GatewayRequestId::new(10)).unwrap(),
+        ));
+    advance(&mut owner, |s| s.first_fault.is_some());
+    assert!(!owner.snapshot().armed && !owner.snapshot().can_arm);
+    assert!(owner.request_target(725).is_err());
+    assert_eq!(tx_count(&io), 4);
+}
+
+#[test]
+fn repeating_cycle_uncertain_write_never_rearms_or_retries() {
+    let (rx, audit, io, _time, _, _, _) = parts(None, false, 32, false, false);
+    io.repeating.set(true);
+    let mut owner = Owner::attach_repeating(rx, audit).unwrap();
+    arm(&mut owner);
+    io.fail_write.set(true);
+    owner.request_target(725).unwrap();
+    advance(&mut owner, |s| s.first_fault.is_some());
+    let count = io.tx_attempts.get();
+    for _ in 0..10 {
+        assert!(owner.request_arm().is_err());
+        assert!(owner.request_target(725).is_err());
+        owner.poll();
+    }
+    assert_eq!(io.tx_attempts.get(), count);
+}
+
+#[test]
+fn repeating_cycle_requires_previous_outcome_audit_ack_before_new_arm() {
+    let (rx, audit, io, _time, entered, release, _) = parts(Some(false), false, 32, false, false);
+    io.repeating.set(true);
+    io.block_disarmed_audit.store(true, Ordering::SeqCst);
+    let release = Release(release);
+    let mut owner = Owner::attach_repeating(rx, audit).unwrap();
+    arm(&mut owner);
+    owner.request_target(725).unwrap();
+    advance(&mut owner, |s| {
+        matches!(
+            s.commands.last().unwrap().phase,
+            GuardedCommandPhaseV2::TerminalObserved { .. }
+        )
+    });
+    owner.request_disarm().unwrap();
+    advance(&mut owner, |s| s.disarm_confirmed);
+    entered
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    assert!(
+        !owner.snapshot().can_arm,
+        "received Disarm is not its persisted audit ACK"
+    );
+    assert!(owner.request_arm().is_err());
+    assert_eq!(tx_count(&io), 3);
+    drop(release);
+    advance(&mut owner, |s| s.can_arm);
+    arm(&mut owner);
+    assert_eq!(tx_count(&io), 4);
 }
 
 #[test]

@@ -99,10 +99,14 @@ composition, reference frontend install/build/aggregate and affected strict
 Clippy pass. Targeted review: no P1/P2; independent Arm/Close race test passes.
 No physical run or connected native walkthrough was performed for WT3a.
 
-Next is a user decision queued during WT3a: bounded command cycles on one
-connection (recommended, fresh grant/audit per move), or keep one command per
-connection and reconnect for each movement. Do not silently change that current
-limit. After the choice, WT3b prepares neutral500/reduced400..600 powered-servo
+The user rejects reconnect-per-movement and selects repeated cycles on one
+continuous connection, with soak acceptance for longer runs. WT3b1 implements
+the first software checkpoint: native explicitly selects32 audited cycles on
+one source, preserving all prior command/audit facts and current-cycle
+Disarm/settled-outcome/ACK gates before re-arm. The old finite attachment stays
+one-cycle by default. New Arm at the budget is refused without closing capture;
+unlimited command-soak acceptance still needs growing/rotating required audit.
+WT3b then prepares neutral500/reduced400..600 powered-servo
 policy plus fresh supply/pinout/GPIO/independent-power-off preflight. Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
@@ -116,7 +120,8 @@ bounded-memory/limit/failure/reopen and representative load/duration acceptance,
 not rebuilding storage. Physical CAN FD needs suitable hardware; LIN and other
 providers remain separately scoped. WT1/WT2 use no hardware; the bounded macOS
 visual walkthrough is verified, not other OS/accessibility/load acceptance.
-WT3b cycle policy/powered-servo support and physical acceptance remain pending.
+WT3b1 verification is recorded in the workspace plan. Growing command audit,
+powered-servo support and physical/long-run acceptance remain pending.
 
 The existing development dependency audit reports two high-severity findings
 (`vite`, `source-map-js`), with no production-dependency findings. No dependency

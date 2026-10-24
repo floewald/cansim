@@ -116,6 +116,14 @@ pub struct NativeGuardedSnapshot {
     serial_diagnostics: Option<DiagnosticReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
     workspace_actions: Option<NativeWorkspaceActions>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    command_cycles: Option<NativeCommandCycles>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeCommandCycles {
+    started: usize,
+    limit: usize,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -355,7 +363,6 @@ impl Attempt {
                     && v.control.first_fault.is_none()
                     && v.control.audit_failure.is_none()
             });
-        let has_disarm = commands.iter().any(|c| c.action == "disarm");
         let receipt = self
             .setup_receipt
             .as_deref()
@@ -401,6 +408,10 @@ impl Attempt {
             )
         };
         Ok(NativeGuardedSnapshot {
+            command_cycles: view.as_ref().map(|v| NativeCommandCycles {
+                started: v.control.cycles_started,
+                limit: v.control.cycle_limit,
+            }),
             workspace_actions: self
                 .workspace_actions
                 .as_ref()
@@ -448,17 +459,9 @@ impl Attempt {
             selection_token: self.selection.as_ref().map(|(t, _)| t.clone()),
             command_waiting: self.command_waiting,
             command_uncertain: self.command_uncertain.clone(),
-            can_arm: healthy && commands.is_empty() && !pending,
-            can_target: healthy
-                && !pending
-                && !has_disarm
-                && !commands.iter().any(|c| c.action == "target")
-                && view.as_ref().is_some_and(|v| v.control.armed),
-            can_disarm: live
-                && !has_disarm
-                && commands
-                    .iter()
-                    .any(|c| c.action == "arm" && c.phase == "grantObserved"),
+            can_arm: healthy && view.as_ref().is_some_and(|v| v.control.can_arm),
+            can_target: healthy && view.as_ref().is_some_and(|v| v.control.can_target),
+            can_disarm: live && view.as_ref().is_some_and(|v| v.control.can_disarm),
             can_cancel: live && pending,
             commands,
             last_staging: self.last_staging.clone(),
@@ -661,7 +664,7 @@ fn setup(
     // Consuming attachment/spawn APIs return no receipt on failure. Preserve
     // the original handshake prefix, without inventing a closed whole receipt.
     let prefix = rx.records().to_vec();
-    let owner = match GuardedMotorSessionV2Owner::attach(rx, audit) {
+    let owner = match GuardedMotorSessionV2Owner::attach_repeating(rx, audit) {
         Ok(o) => o,
         Err(message) => {
             return Err(preserve_trace(
@@ -1036,6 +1039,7 @@ impl NativeGuardedV2 {
         let current = r.snapshot(id)?;
         if r.workspace_actions.is_some()
             || !current.can_arm
+            || !current.commands.is_empty()
             || current.selection_token.as_deref() != Some(token)
         {
             return Err("workspace binding requires the exact healthy pre-Arm selection and an unbound attempt".into());
@@ -1076,6 +1080,7 @@ impl NativeGuardedV2 {
         // a stale binding pass, including if Arm won the race while reading.
         if r.workspace_actions.is_some()
             || !current.can_arm
+            || !current.commands.is_empty()
             || current.selection_token.as_deref() != Some(token)
         {
             return Err(
@@ -1354,6 +1359,8 @@ mod tests {
         fail_read: bool,
         silent: bool,
         allow_control: bool,
+        repeat_control: bool,
+        cycle: u64,
         controls: Vec<cansim_physical::gateway_tx_payload_v2::TxControlV2>,
         audit: Option<PathBuf>,
         block: Option<(
@@ -1423,6 +1430,48 @@ mod tests {
                     }
                     TxControlV2::Disarm { .. } => vector(text, "mixed.6"),
                 };
+                if peer.repeat_control {
+                    use cansim_physical::gateway_evidence_payload_v2::EvidencePayloadV2;
+                    use cansim_physical::gateway_tx_payload_v2::{
+                        TxResultBodyV2, TxResultPayloadV2,
+                    };
+                    if request.control == TxControlV2::Arm {
+                        peer.cycle += 1;
+                    }
+                    let cycle = peer.cycle;
+                    let offset = (cycle - 1) * 6;
+                    // Actual C body templates, re-encoded for subsequent
+                    // synthetic cycles. First cycle keeps its original golden.
+                    let fresh = reply.split_inclusive(|b| *b == 0).flat_map(|frame| {
+                        let p = GatewayPacketV2Codec::decode_framed(frame).unwrap();
+                        let p = if let Ok(mut v) = TxResultPayloadV2::decode(&p) {
+                            v.metadata.stream_sequence += offset;
+                            v.metadata.device_time_us += offset * 100;
+                            match &mut v.body {
+                                TxResultBodyV2::Grant {
+                                    grant_id,
+                                    expires_at_us,
+                                } => {
+                                    grant_id[0] = cycle as u8;
+                                    *expires_at_us += offset * 100;
+                                }
+                                TxResultBodyV2::Disarmed { grant_id } => grant_id[0] = cycle as u8,
+                                TxResultBodyV2::Accepted { tx_id }
+                                | TxResultBodyV2::Terminal { tx_id, .. } => *tx_id = cycle,
+                                _ => (),
+                            }
+                            v.to_packet(packet.request_id()).unwrap()
+                        } else {
+                            let mut v = EvidencePayloadV2::decode(&p).unwrap();
+                            v.metadata.stream_sequence += offset;
+                            v.metadata.device_time_us += offset * 100;
+                            v.to_packet().unwrap()
+                        };
+                        GatewayPacketV2Codec::encode(&p)
+                    });
+                    self.queued.extend(fresh);
+                    return Ok(());
+                }
                 self.queued.extend(reply);
                 return Ok(());
             }
@@ -1445,7 +1494,27 @@ mod tests {
                 // Only one RX frame was emitted; the guarded-cycle Stop vector
                 // follows TX results too and would contain the wrong horizon.
                 SessionPayloadV2::Stop(_) if self.peer.lock().unwrap().allow_control => {
-                    vector(text, "mixed.7")
+                    let bytes = vector(text, "mixed.7");
+                    let peer = self.peer.lock().unwrap();
+                    if peer.repeat_control {
+                        let packet = GatewayPacketV2Codec::decode_framed(&bytes).unwrap();
+                        let SessionPayloadV2::Stopped { identity, .. } =
+                            SessionPayloadV2::decode(&packet).unwrap()
+                        else {
+                            panic!()
+                        };
+                        GatewayPacketV2Codec::encode(&SessionPayloadV2::Stopped {
+                            identity,
+                            next_sequence: peer.cycle * 6,
+                            device_time_us: 170 + (peer.cycle - 1) * 600,
+                            disposition: cansim_physical::gateway_session_payload_v2::TxDispositionV2::Terminal {
+                                tx_id: peer.cycle,
+                                outcome: cansim_physical::gateway_session_payload_v2::SessionTerminalV2::ControllerSuccess,
+                            },
+                        }.to_packet(packet.request_id()).unwrap())
+                    } else {
+                        bytes
+                    }
                 }
                 SessionPayloadV2::Stop(_) => vector(
                     include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
@@ -2738,6 +2807,39 @@ mod tests {
                 .workspace_actions
                 .is_none()
         );
+        state
+            .command(
+                &live.attempt_id,
+                armed.selection_token.as_deref().unwrap(),
+                NativeAction::Target { target_ticks: 725 },
+            )
+            .unwrap();
+        let terminal = wait_view(&state, &live.attempt_id, |s| {
+            s.commands
+                .last()
+                .is_some_and(|c| c.phase == "terminalObserved")
+        });
+        state
+            .command(
+                &live.attempt_id,
+                terminal.selection_token.as_deref().unwrap(),
+                NativeAction::Disarm,
+            )
+            .unwrap();
+        let ready_again = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+        // New-cycle eligibility must not reopen the pre-FIRST-Arm binding
+        // window, even on this still-unbound owner with a fresh selection.
+        let fresh = ready_again.selection_token.as_deref().unwrap();
+        assert!(
+            state
+                .check_workspace_binding(&live.attempt_id, fresh)
+                .is_err()
+        );
+        assert!(
+            state
+                .install_workspace(&live.attempt_id, fresh, prepared.clone())
+                .is_err()
+        );
         state.close(&live.attempt_id).unwrap();
         assert!(
             state
@@ -2746,7 +2848,7 @@ mod tests {
         );
         assert_eq!(
             peer.lock().unwrap().controls.len(),
-            1,
+            3,
             "binding/closure never invent target or Disarm"
         );
         state.finish(&live.attempt_id).unwrap();
@@ -2760,6 +2862,7 @@ mod tests {
         let (dir, settings) = fixture();
         let peer = Arc::new(Mutex::new(Peer {
             allow_control: true,
+            repeat_control: true,
             ..Peer::default()
         }));
         let mut req = request();
@@ -2901,6 +3004,69 @@ mod tests {
             )
             .unwrap();
         wait_view(&state, &live.attempt_id, |s| s.disarm_confirmed);
+        for cycle in 2..=4 {
+            let ready = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+            assert!(ready.connected && ready.error.is_none());
+            assert_eq!(ready.command_cycles.as_ref().unwrap().started, cycle - 1);
+            if cycle == 2 {
+                assert_eq!(
+                    serde_json::json!({
+                        "commandCycles": ready.command_cycles,
+                        "canArm": ready.can_arm,
+                        "canTarget": ready.can_target,
+                        "canDisarm": ready.can_disarm,
+                        "disarmConfirmed": ready.disarm_confirmed,
+                    }),
+                    serde_json::from_str::<serde_json::Value>(include_str!(
+                        "../../tests/fixtures/guarded-v2-next-cycle.json"
+                    ))
+                    .unwrap()
+                );
+            }
+            assert!(
+                state
+                    .command(&live.attempt_id, &token, NativeAction::Arm)
+                    .is_err(),
+                "first-cycle token is not refreshed implicitly"
+            );
+            state
+                .command(
+                    &live.attempt_id,
+                    ready.selection_token.as_deref().unwrap(),
+                    NativeAction::Arm,
+                )
+                .unwrap();
+            let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
+            assert!(!armed.disarm_confirmed && armed.can_target);
+            state
+                .command(
+                    &live.attempt_id,
+                    armed.selection_token.as_deref().unwrap(),
+                    NativeAction::WorkspaceTarget {
+                        action_id: "direction_1".into(),
+                    },
+                )
+                .unwrap();
+            let terminal = wait_view(&state, &live.attempt_id, |s| {
+                s.commands
+                    .last()
+                    .is_some_and(|c| c.phase == "terminalObserved")
+            });
+            assert!(!terminal.can_arm && !terminal.can_target && terminal.can_disarm);
+            state
+                .command(
+                    &live.attempt_id,
+                    terminal.selection_token.as_deref().unwrap(),
+                    NativeAction::Disarm,
+                )
+                .unwrap();
+            wait_view(&state, &live.attempt_id, |s| s.disarm_confirmed);
+        }
+        assert_eq!(
+            peer.lock().unwrap().writes.len(),
+            2,
+            "one Discover/Start, no reconnect per movement"
+        );
         state.stop(&live.attempt_id).unwrap();
         wait_view(&state, &live.attempt_id, |s| !s.connected);
         let closed = state.close(&live.attempt_id).unwrap();
@@ -2926,9 +3092,9 @@ mod tests {
                 .iter()
                 .filter(|e| matches!(e, GuardedAuditEntryV1::Intent { .. }))
                 .count(),
-            3
+            12
         );
-        assert_eq!(peer.lock().unwrap().controls.len(), 3);
+        assert_eq!(peer.lock().unwrap().controls.len(), 12);
         let _ = std::fs::remove_dir_all(dir);
     }
 

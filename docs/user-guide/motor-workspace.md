@@ -158,6 +158,19 @@ and refused on a bound attempt. Explicit Disarm, capture Stop, resource close
 and file finishing retain their existing distinct meanings. A new connection
 starts unbound. Do not automatically retry an uncertain command.
 
+For another movement, keep that connection open: after confirmed current-cycle
+Disarm **and** a settled command outcome with acknowledged audit, explicitly
+Arm again, then choose a target. No automatic re-arm or resend occurs. The
+copied action map and earlier command history stay on this same attempt.
+Disarm is not actuator-stop proof, and a controller terminal is not shaft
+feedback. Missing/uncertain outcomes or faults block new cycles.
+
+The displayed command budget currently permits32 cycles per connection. At
+that limit new Arm is disabled; receiving/optional growing recording continues
+without reconnecting. This finite required-audit companion is not unlimited
+command-soak support. Sustained command audit rotation/growth and representative
+long-run acceptance remain pending; do not use reconnect loops to hide them.
+
 An unavailable bind reply inhibits new input until a fresh passive snapshot
 resolves which map, if any, was installed. That recovery does not clear an
 observation/command failure latch. The display retains the copied map after
@@ -166,9 +179,10 @@ and results; the Python source/action-name mapping is not a persisted project
 catalog or new audit schema.
 
 This first bridge retains the existing0..1000 CAN range **only with the actuator
-disconnected**, and the one-command-cycle-per-connection limit. A powered demo
+disconnected**. A powered demo
 still needs neutral500 first, reduced400..600 targets, verified output/power
-preflight and a selected bounded multi-cycle policy. CAN status is simulated
+preflight. The same-connection cycle policy is implemented in software, not
+physically accepted. CAN status is simulated
 position, not measured servo feedback. See the [WT3 plan](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
 and [servo preflight](../../hil/docs/servo-actuator-preflight.md).
 

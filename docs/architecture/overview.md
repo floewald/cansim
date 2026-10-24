@@ -360,7 +360,7 @@ that composition. Native binding and HIL remain pending.
 
 The separate [fixed guarded owner](../plans/guarded-v2-owner.md) now consumes
 one healthy scoped guarded observer plus a fresh >=32-slot audit worker. Its
-explicit one-shot Arm/target/Disarm methods stage exact intent; bounded intake
+explicit Arm/target/Disarm methods stage exact intent; bounded intake
 continues while storage is delayed. Only the actual entry ACK, idle/complete
 parser boundary and fresh post-ACK scope/time/fault/audit/grant checks permit
 its private sole writer. Original preparation, local completion and controller
@@ -370,6 +370,15 @@ can retain an explicit unsaved gap. The compact <=32-entry cycle reserves
 first results by kind and reports coalesced repeated/unowned results; full
 bounded raw source receipts are separate. Stop/source close/audit finish remain
 distinct, and source closure precedes storage join, including refused attach.
+Default attachment retains the one-cycle contract. Native explicitly selects
+the [WT3b1 repeated-cycle policy](../plans/python-defined-motor-workspace.md#wt3b1--repeated-explicit-cycles-without-reconnecting):
+up to32 cycles on one source, with fresh distinct request IDs/grants and all
+prior outcome-audit ACKs before re-arm. Current-cycle Disarm and settled
+controller work are both required. All evidence stays bounded and retained
+(<=1024 compact entries,96 command correlations), not reset between moves.
+Application-owned eligibility is projected by native/UI; the mailbox stays
+one slot without the old finite-start eight-lifetime-admission limit. At the
+control budget, capture remains alive. Unlimited command audit/soak is pending.
 Default RX and observer paths remain no-TX. This is scripted-I/O/real-storage
 software composition, not a guarded-image capability certificate, ESP/native
 binding, representative load, indefinite capture or HIL control acceptance.
@@ -513,7 +522,9 @@ The next [WT3a named-action bridge](../plans/python-defined-motor-workspace.md#w
 copies a validated definition's two target actions onto an existing explicit
 guarded attempt, before Arm. This changes neither virtual mode nor physical
 permission: the actuator-disconnected preflight, single source, required audit,
-one-use/one-cycle policy and failure latches remain. Native rechecks the exact
+one-use policy and failure latches remain. The repeated-cycle policy above
+replaces native's old one-cycle lifetime limit, not its pre-first-Arm binding
+restriction. Native rechecks the exact
 attempt/displayed selection after lock-free file I/O; the map is immutable and
 names resolve server-side into the existing target-intent path. A bound attempt
 rejects numeric target bypass. Map provenance is process-local, not a new saved
@@ -834,8 +845,8 @@ settled raw batches only after consuming admissions and settling writes;
 pending correlations and required command audit own separate bounded evidence.
 The compact source receipt is a terminal summary, not full traffic history.
 Trace limit/close/failure does not detach audit or stop source intake; required
-audit failure still inhibits new targets. The one-cycle command/audit bounds
-remain unchanged. More than8192 synthetic raw-read records followed by actual
+audit failure still inhibits new targets. Finite command/audit bounds remain
+separate (native now opts into the32-cycle policy above). More than8192 synthetic raw-read records followed by actual
 C-produced control replies verify composition, not representative CAN load.
 See the [guarded growth checkpoint](../plans/guarded-growing-recording.md).
 
@@ -855,8 +866,9 @@ now drains settled batches with the same bounded display path when native
 traffic recording is off. Its compact terminal receipt retains actual source
 state/counts, not a hidden whole-run journal. Evicted raw observations are no
 longer available without optional recording; display eviction is not source
-loss. Independent required audit, pending correlations and one-cycle control
-permissions remain unchanged. Legacy application `start`/finite recorded APIs
+loss. Independent required audit, pending correlations and one-use control
+permissions remain unchanged. Native opts into bounded repeat cycles; legacy
+application `start`/finite recorded APIs
 still retain bounded whole receipts for their existing CLI consumers. This is
 an internal compatibility boundary, not another user-facing recording mode.
 

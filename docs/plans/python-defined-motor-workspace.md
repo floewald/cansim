@@ -376,9 +376,89 @@ dependency audit warnings are unchanged; no lockfile upgrade was mixed in.
 Full-core and powered demo acceptance remain due at the expanded branch
 boundary; no push/merge.
 
-Next decision queued to the user: preserve one command per connection, or
-extend the host to bounded cycles on the same connection, preserving a fresh
-grant and required audit per move. Recommend bounded cycles for the neutral
-and two target movements; do not silently broaden the current one-cycle
-policy. Then prepare neutral500/reduced400..600 powered preflight, with fresh
-hardware facts/authority before any physical verification.
+The user selects repeated movements on one continuous connection, with soak
+acceptance for longer runs. Reconnect-per-movement is rejected.
+
+## WT3b1 — repeated explicit cycles without reconnecting
+
+Software-only checkpoint: native guarded attempts opt into up to32 explicit
+Arm/target/Disarm cycles using the same observer/port, scope and required audit.
+The original finite CLI owner stays one-cycle by default. Each new cycle needs
+a healthy source/audit, all prior audit entries acknowledged, confirmed current
+Disarm and no dispatched command still awaiting a gateway/controller outcome.
+Faults, uncertain writes and pending cancellation never become retry permission.
+Use distinct request IDs, excluding capture IDs1/99/100; keep all command and
+audit evidence within the existing1024-entry/128-intent/1 MiB v1 bounds. Reserve
+32 entries per admitted cycle and never silently reset history or authority.
+
+Application owns eligibility; native/UI consume it instead of treating any
+historical target/Disarm as a permanent veto. Workspace binding remains only
+before the first Arm, not between cycles. Required-audit budget exhaustion
+refuses new Arm but leaves receive/recording alive; show the32-cycle budget.
+Mailbox remains one slot; its old eight-lifetime-request ceiling must not
+prevent repeated native cycles. No automatic Arm, target, Disarm or cyclic sender.
+
+| Claim / boundary | Evidence and near miss | Still unproven |
+| --- | --- | --- |
+| Application cycle ownership | Multiple cycles through real admission/correlation/store; old pending/in-flight/failed/uncertain cycle cannot re-arm; each intent persists before write | Physical bus/servo effect |
+| Bound and lifetime |32 cycles with unique non-capture IDs, <=1024 audit entries/96 commands; next Arm refused without source close or fault; reopen audit preserves all intents | Unlimited command soak or audit rotation |
+| Native producer -> UI | Same native attempt/binding can re-arm after confirmed completion; stale token/rebind refused; serialized budget consumed by real panel | Native connected-window/HIL acceptance |
+
+TDD and one targeted stale-authority/budget review; focused contracts and
+affected lint/frontend gates, no HIL operation. This is a useful repeated-move
+tracer, **not completed soak acceptance**: continuous traffic already has a
+growing store, but sustained commands beyond32 cycles require a separately
+verified growing/rotating required audit with bounded reopen. Do not reconnect
+automatically or present this finite companion as endless recording. Powered
+neutral500/reduced400..600 policy and fresh supply/pinout/GPIO/power-off
+preflight remain the next separate actuator gate.
+
+### WT3b1 software receipt — 2026-10-24
+
+Application-owned repeated-cycle eligibility, distinct request IDs (excluding
+capture1/99/100), current-cycle Disarm, and native/UI budget projection are
+implemented. Native opts in explicitly; the legacy finite attachment and its
+eight-admission mailbox contract remain compatible. Repeated native attempts
+retain only one pending mailbox/result sender; all96 possible command
+correlations and <=1024 compact audit entries remain bounded in the existing
+finite companion. No history/permission reset or implicit control is added.
+
+Focused evidence:
+
+- The new application API/eligibility regression was red before implementation.
+  All16 owner contracts pass, including32 cycles/96 distinct commands on one
+  source and finalized real-audit reopen; budget refusal leaves Capturing
+  with no invented source/audit fault. Four new regressions cover that limit,
+  Disarm-before-terminal plus delayed previous grant, uncertain-write no retry,
+  and blocked real Disarmed-outcome persistence before re-arm.
+- All26 background,6 audit-worker and10 correlation contracts pass. This is
+  scripted I/O plus actual admission/correlation/worker/store, not physical CAN.
+- All25 guarded native contracts pass. The actual-C-body composition now
+  performs four explicit cycles/12 controls through one Discover/Start, one
+  attempt/action map, required audit and optional growing trace. First-cycle
+  original bodies remain unchanged; later synthetic cycles re-encode fresh
+  request/grant/controller/sequence/time values, not newly measured C/HIL data.
+  A producer-checked next-cycle eligibility DTO is consumed by the real panel.
+  Separate unbound-owner coverage refuses late installation after Arm/Close;
+  additional completed-cycle coverage passes and keeps binding restricted to
+  before first Arm, even when the next Arm is available.
+- Strict application/desktop all-target Clippy, reference Node24.21.0/npm11.19.0
+  lockfile install, frontend production build/full regression aggregate and
+  Markdown/whitespace checks pass. Existing two high development-dependency
+  audit findings remain unchanged; no lockfile upgrade or false clean-audit claim.
+- One targeted read-only review and its focused test closure report no
+  actionable P1/P2. It checks stale results/grants, unsettled outcomes, audit
+  reservation and native binding eligibility. Portable firmware has no lifetime
+  32-cycle ledger limit; its outbox is transient. This is source inspection,
+  not physical repeated-cycle acceptance.
+
+No native connected-window/HIL/servo operation, flash, push or merge. No
+representative duration/load or unlimited command-soak claim. Full core gate
+remains due at the expanded demo/main boundary, not relabelled passed from the
+earlier interrupted receipt. Preserve the user's PulseView file unchanged.
+
+Next: growing/rotating required audit must address the worker's retained ACKs,
+owner command history and bounded verified reopening together—not merely raise
+the numeric cap. Long-run acceptance then uses one continuous connection, with
+explicit duration/load/storage bounds. Powered-neutral/reduced-range policy and
+fresh actuator preflight remain separate prerequisites before servo operation.

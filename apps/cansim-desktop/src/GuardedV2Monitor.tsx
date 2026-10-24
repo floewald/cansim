@@ -20,6 +20,7 @@ interface Snapshot {
   error: string | null; totalRecords: string; displayOmitted: string; observations: Observation[];
   auditFinishAttempted: boolean; selectionToken: string | null; commandWaiting: boolean; commandUncertain: string | null;
   canArm: boolean; canTarget: boolean; canDisarm: boolean; canCancel: boolean;
+  commandCycles?: { started: number; limit: number };
   commands: {requestId: string; action: string; phase: string; preparedAtUs: string;
     dispatchFinishedAtUs: string | null; controllerTxId: string | null; controllerOutcome: string | null;
     lastDeviceTimeUs: string | null; lastHostReceiptUs: string | null; fault: string | null}[];
@@ -113,7 +114,7 @@ export function GuardedV2Monitor() {
     if (starting && ((!configured && (!port.trim() || port !== port.trim())) || (configured && !configuredSelection)
       || !isolated || !servoAbsent || (report && !report.joined))) return;
     if (!starting && !listing && (!report || report.operation !== "idle")) return;
-    if (binding && (!report?.selectionToken || !report.canArm || report.workspaceActions
+    if (binding && (!report?.selectionToken || !report.canArm || report.commands.length > 0 || report.workspaceActions
       || !report.connected || report.joined || report.commandWaiting || !workspacePath.trim()
       || statusUnavailable || controlBlocked || bindingUncertain)) return;
     if (command === "stop_guarded_v2_capture" && (!report?.connected || report.joined || statusUnavailable)) return;
@@ -207,7 +208,7 @@ export function GuardedV2Monitor() {
   return <section className="card" aria-label="Guarded-v2 gateway monitor">
     <h2>Gateway connection · guarded v2</h2>
     <p className="signal-source">Adapter 1 · channel 0 · Classic CAN 500,000 bit/s · session-v2-guarded firmware required</p>
-    <p>Connect starts capture, not transmit permission. Arm authorizes one fixed motor-target command.</p>
+    <p>Connect starts capture, not transmit permission. Each Arm authorizes one fixed motor-target command. Confirm Disarm before the next cycle; the connection stays open.</p>
     {browserPreview && <p>Hardware connection is unavailable in browser preview.</p>}
     <ConfiguredCanConnection disabled={busy || !!(report && !report.joined)} connectAllowed={isolated && servoAbsent}
       onConnect={selection => run("start_configured_guarded_v2_monitor", undefined, selection)}/>
@@ -244,7 +245,8 @@ export function GuardedV2Monitor() {
         <div><dt>Command audit directory</dt><dd>{report.destination}</dd></div>
         <div><dt>Audit</dt><dd>{report.auditFinished ? "Audit finalized" : "Not finalized"} · commands.audit, independent of optional traffic recording</dd></div>
         <div><dt>Source closure evidence</dt><dd>{report.receiptKind} · Capture Stop: {report.captureStopConfirmed === null ? "not confirmed by a closed receipt" : report.captureStopConfirmed ? "confirmed" : "not confirmed"} · omitted records/bytes: {report.sourceOmittedRecords ?? "unknown"}/{report.sourceOmittedBytes ?? "unknown"}</dd></div>
-        <div><dt>Authority</dt><dd>{report.armed && !statusUnavailable ? "Last observed armed" : "No live transmit permission shown"} · Disarm confirmation: {report.disarmConfirmed ? "observed, historical after close" : "not observed"}</dd></div></dl>
+        <div><dt>Authority</dt><dd>{report.armed && !statusUnavailable ? "Last observed armed" : "No live transmit permission shown"} · Current-cycle Disarm confirmation: {report.disarmConfirmed ? "observed, historical after close" : "not observed"}</dd></div></dl>
+      {report.commandCycles && <p>Command cycles started: {report.commandCycles.started}/{report.commandCycles.limit}. Each new cycle needs a fresh grant and settled previous cycle. At the finite audit limit, new Arm is unavailable; capture/recording stays connected. Unlimited command-soak support is not yet implemented.</p>}
       <div className="toolbar">
         <button onClick={() => run("command_guarded_v2", "arm")} disabled={busy || !report.canArm || statusUnavailable || controlBlocked || bindingUncertain}>Arm</button>
         <label>Motor target / ticks <input aria-label="Motor target ticks" inputMode="numeric" value={target} onChange={e => setTarget(e.target.value)} disabled={busy || !report.canTarget || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain} /></label>
@@ -254,10 +256,10 @@ export function GuardedV2Monitor() {
       </div>
       <section className="card" aria-label="Guarded workspace action binding">
         <h3>Copied workspace actions · disconnected actuator only</h3>
-        <p>Explicit binding to this physical attempt, not powered-servo permission. The saved file and virtual run stay virtual. Binding does not Connect or Arm; the existing one-command cycle and required audit still apply.</p>
+        <p>Explicit binding before the first Arm on this physical attempt, not powered-servo permission. The saved file and virtual run stay virtual. Binding does not Connect or Arm; each cycle still needs its own one-use grant and required audit.</p>
         {!report.workspaceActions && <div className="toolbar">
-          <label>Saved JSON path<input aria-label="Guarded workspace file" value={workspacePath} onChange={e => setWorkspacePath(e.target.value)} disabled={busy || !report.canArm || statusUnavailable || controlBlocked || bindingUncertain} /></label>
-          <button onClick={() => run("bind_guarded_v2_workspace_actions")} disabled={busy || !report.canArm || !workspacePath.trim() || statusUnavailable || controlBlocked || bindingUncertain}>Bind workspace actions</button>
+          <label>Saved JSON path<input aria-label="Guarded workspace file" value={workspacePath} onChange={e => setWorkspacePath(e.target.value)} disabled={busy || !report.canArm || report.commands.length > 0 || statusUnavailable || controlBlocked || bindingUncertain} /></label>
+          <button onClick={() => run("bind_guarded_v2_workspace_actions")} disabled={busy || !report.canArm || report.commands.length > 0 || !workspacePath.trim() || statusUnavailable || controlBlocked || bindingUncertain}>Bind workspace actions</button>
         </div>}
         {report.workspaceActions && <><p>Copied from {report.workspaceActions.name}. File edits do not retarget this attempt. The numeric target control is disabled.</p>
           <div className="toolbar">{report.workspaceActions.actions.map(a => <button key={a.id} aria-label={`Workspace target ${a.id}`} onClick={() => run("command_guarded_v2", "workspaceTarget", undefined, a.id)} disabled={busy || !report.canTarget || statusUnavailable || controlBlocked || bindingUncertain}>{a.id} → {a.targetTicks} ticks</button>)}</div>

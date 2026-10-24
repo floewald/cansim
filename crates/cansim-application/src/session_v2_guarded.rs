@@ -1,4 +1,5 @@
-//! Fixed one-cycle owner; see docs/plans/guarded-v2-owner.md. Child module of
+//! Audited fixed-command cycles; see docs/plans/python-defined-motor-workspace.md.
+//! The default finite owner remains one-cycle. Child module of
 //! RX owner so the only new writer stays private, not a public raw-send bypass.
 use super::*;
 use crate::{
@@ -13,12 +14,19 @@ use cansim_physical::gateway_tx_payload_v2::{
 };
 
 const AUDIT_RESERVE: usize = 32;
+const REPEATING_CYCLES: usize = 32;
 const PENDING_US: u64 = 1_500_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardedMotorSessionV2Snapshot {
     pub source_state: Option<RxSessionV2State>,
     pub commands: Vec<GuardedCommandSnapshotV2>,
+    pub cycles_started: usize,
+    pub cycle_limit: usize,
+    /// Current application policy, never inferred from all historical rows.
+    pub can_arm: bool,
+    pub can_target: bool,
+    pub can_disarm: bool,
     pub pending: Option<GatewayRequestId>,
     /// Unused target permission at the last sampled time. False does not mean
     /// Disarm was confirmed or an actuator stopped; the revoke token may remain.
@@ -58,6 +66,11 @@ pub struct GuardedMotorSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     seen: usize,
     entries: Vec<GuardedAuditEntryV1>,
     commands: Vec<Command>,
+    cycle_limit: usize,
+    cycles_started: usize,
+    cycle_start: usize,
+    cycle_entry_start: usize,
+    request_base: u32,
     pending: Option<usize>,
     grant: Option<Grant>,
     latest_device_time: u64,
@@ -77,6 +90,21 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         self.rx.as_ref().map(|rx| rx._lease.clone())
     }
     pub fn attach(rx: RxSessionV2Owner<P, C>, audit: GuardedAuditWorkerV1) -> Result<Self, String> {
+        Self::attach_with_limit(rx, audit, 1)
+    }
+    /// Explicit repeated-command policy. Finite required audit is preserved,
+    /// not reset/reopened between movements; capture remains independent.
+    pub fn attach_repeating(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+    ) -> Result<Self, String> {
+        Self::attach_with_limit(rx, audit, REPEATING_CYCLES)
+    }
+    fn attach_with_limit(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+        cycle_limit: usize,
+    ) -> Result<Self, String> {
         let (context, device_time) = match Self::validate_attachment(&rx, &audit) {
             Ok(value) => value,
             Err(e) => {
@@ -95,6 +123,11 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
             seen,
             entries: Vec::with_capacity(AUDIT_RESERVE),
             commands: Vec::with_capacity(3),
+            cycle_limit,
+            cycles_started: 0,
+            cycle_start: 0,
+            cycle_entry_start: 0,
+            request_base: 10,
             pending: None,
             grant: None,
             latest_device_time: device_time,
@@ -187,9 +220,12 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         }
     }
     fn record(&mut self, e: GuardedAuditEntryV1) -> Option<GuardedAuditSubmissionV1> {
-        // The full one-shot cycle was reserved at attachment. Periodic frames
-        // never consume this budget; failure retains bounded unsaved facts.
-        if self.entries.len() == AUDIT_RESERVE {
+        // Reserve a whole cycle, not unbounded history. Repeated cycles share
+        // the existing v1 store's <=1024 entries/96 intents/<1MiB envelope.
+        // Ordinary periodic frames never consume required audit capacity.
+        if self.entries.len() == AUDIT_RESERVE * self.cycle_limit
+            || self.entries.len() - self.cycle_entry_start == AUDIT_RESERVE
+        {
             self.audit_failure
                 .get_or_insert("reserved audit budget exhausted".into());
             self.audit_gap = true;
@@ -267,10 +303,78 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     pub fn request_arm(&mut self) -> Result<(), String> {
         self.audit_health();
         let now = self.now()?;
-        if !self.commands.is_empty() || self.first_fault.is_some() || self.audit_failure.is_some() {
-            return Err("one-shot Arm unavailable".into());
+        if !self.can_arm() {
+            return Err(
+                "Arm unavailable: cycle unsettled, audit pending, fault or cycle budget exhausted"
+                    .into(),
+            );
         }
-        self.stage(TxControlV2::Arm, 10, now)
+        let base = 10 + self.cycles_started as u32 * 3;
+        // Capture reserves IDs1/99/100. Do not reuse command identities or
+        // allow a delayed previous-cycle result to correlate to a new move.
+        let base = if base >= 97 { base + 4 } else { base };
+        self.cycle_start = self.commands.len();
+        self.cycle_entry_start = self.entries.len();
+        self.request_base = base;
+        self.stage(TxControlV2::Arm, base, now)?;
+        self.cycles_started += 1;
+        Ok(())
+    }
+    fn current_commands(&self) -> &[Command] {
+        &self.commands[self.cycle_start..]
+    }
+    fn current_disarm_confirmed(&self) -> bool {
+        self.current_commands()
+            .iter()
+            .any(|c| c.correlation.snapshot().phase == GuardedCommandPhaseV2::DisableObserved)
+    }
+    fn can_arm(&self) -> bool {
+        self.source_healthy()
+            && self.pending.is_none()
+            && self.first_fault.is_none()
+            && self.audit_failure.is_none()
+            && self.cycles_started < self.cycle_limit
+            && self.audit.handle().snapshot().is_ok_and(|a| {
+                a.accepting && a.first_failure.is_none() && a.acknowledged == a.submitted
+            })
+            && (self.cycles_started == 0
+                || (self.current_disarm_confirmed()
+                    && self.current_commands().iter().all(|c| {
+                        // A deliberate Disarm can arrive before an in-flight
+                        // target's terminal. That does NOT permit replacement.
+                        let s = c.correlation.snapshot();
+                        s.dispatch_finished_at.is_none()
+                            || matches!(
+                                s.phase,
+                                GuardedCommandPhaseV2::GrantObserved { .. }
+                                    | GuardedCommandPhaseV2::TerminalObserved { .. }
+                                    | GuardedCommandPhaseV2::Rejected { .. }
+                                    | GuardedCommandPhaseV2::DisableObserved
+                            )
+                    })))
+    }
+    fn can_target(&self, now: u64) -> bool {
+        self.source_healthy()
+            && self.pending.is_none()
+            && self.first_fault.is_none()
+            && self.audit_failure.is_none()
+            && self.grant_valid(now)
+            && !self.current_commands().iter().any(|c| {
+                matches!(
+                    c.correlation.snapshot().request.control,
+                    TxControlV2::MoveTo { .. } | TxControlV2::Disarm { .. }
+                )
+            })
+    }
+    fn can_disarm(&self) -> bool {
+        self.source_healthy()
+            && self.grant.is_some()
+            && !self.current_commands().iter().any(|c| {
+                matches!(
+                    c.correlation.snapshot().request.control,
+                    TxControlV2::Disarm { .. }
+                )
+            })
     }
     fn grant_valid(&self, now: u64) -> bool {
         self.grant.is_some_and(|g| {
@@ -280,17 +384,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     pub fn request_target(&mut self, target_ticks: u16) -> Result<(), String> {
         self.audit_health();
         let now = self.now()?;
-        if target_ticks > 1000
-            || self.first_fault.is_some()
-            || self.audit_failure.is_some()
-            || !self.grant_valid(now)
-            || self.commands.iter().any(|c| {
-                matches!(
-                    c.correlation.snapshot().request.control,
-                    TxControlV2::MoveTo { .. } | TxControlV2::Disarm { .. }
-                )
-            })
-        {
+        if target_ticks > 1000 || !self.can_target(now) {
             return Err("target unavailable: permission, expiry, one-use or audit".into());
         }
         self.stage(
@@ -298,7 +392,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                 grant_id: self.grant.unwrap().id,
                 target_ticks,
             },
-            11,
+            self.request_base + 1,
             now,
         )
     }
@@ -306,18 +400,15 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         let now = self.now()?;
         self.audit_health();
         let g = self.grant.ok_or("no correlated grant to revoke")?;
-        if !self.source_healthy()
-            || self.commands.iter().any(|c| {
-                matches!(
-                    c.correlation.snapshot().request.control,
-                    TxControlV2::Disarm { .. }
-                )
-            })
-        {
+        if !self.can_disarm() {
             return Err("Disarm unavailable on this source/cycle".into());
         }
         self.cancel(GuardedAuditReasonV1::Canceled, now);
-        self.stage(TxControlV2::Disarm { grant_id: g.id }, 12, now)
+        self.stage(
+            TxControlV2::Disarm { grant_id: g.id },
+            self.request_base + 2,
+            now,
+        )
     }
     pub fn cancel_pending(&mut self) -> Result<(), String> {
         let now = self.now()?;
@@ -415,7 +506,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                         frame,
                     } = &value.body
                     && cansim_motor_target_v1::decode_motor_status(frame).is_ok()
-                    && let Some(i) = self.commands.iter().position(|c| {
+                    && let Some(i) = self.commands.iter().rposition(|c| {
                         matches!(
                             c.correlation.snapshot().request.control,
                             TxControlV2::MoveTo { .. }
@@ -551,6 +642,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
             TxControlV2::MoveTo { .. }
         ) {
             self.grant.as_mut().unwrap().used = true;
+            self.later_status = false;
         }
         self.pending = None;
         let result = rx.port.as_mut().unwrap().write_frame(bytes);
@@ -661,6 +753,11 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                 .iter()
                 .map(|c| c.correlation.snapshot())
                 .collect(),
+            cycles_started: self.cycles_started,
+            cycle_limit: self.cycle_limit,
+            can_arm: self.can_arm(),
+            can_target: self.can_target(self.rx.as_ref().and_then(|r| r.last_clock).unwrap_or(0)),
+            can_disarm: self.can_disarm(),
             pending: self
                 .pending
                 .map(|i| self.commands[i].correlation.snapshot().request_id),
@@ -676,10 +773,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                             .and_then(|r| r.last_clock)
                             .is_some_and(|t| t < g.host_deadline)
                 }),
-            disarm_confirmed: self
-                .commands
-                .iter()
-                .any(|c| c.correlation.snapshot().phase == GuardedCommandPhaseV2::DisableObserved),
+            disarm_confirmed: self.current_disarm_confirmed(),
             grant_host_deadline_us: self.grant.map(|g| g.host_deadline),
             first_fault: self.first_fault.clone(),
             audit_failure: self.audit_failure.clone(),
