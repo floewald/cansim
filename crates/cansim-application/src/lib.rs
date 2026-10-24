@@ -92,7 +92,9 @@ pub use can_hardware_setup::{
     CanChannelBinding, CanHardwareSetup, CanSetupError, CanSetupProvider, MAX_CAN_SETUP_BINDINGS,
 };
 mod finite_recording_workspace;
+mod guarded_workspace_actions;
 mod interactive_motor_workspace;
+pub use guarded_workspace_actions::GuardedWorkspaceActions;
 mod latest_message;
 mod live_motor_h2;
 mod live_physical_feed;

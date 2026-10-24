@@ -114,6 +114,35 @@ pub struct NativeGuardedSnapshot {
     capture_origin_device_us: Option<String>,
     motor_samples: Vec<NativeMotorSample>,
     serial_diagnostics: Option<DiagnosticReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    workspace_actions: Option<NativeWorkspaceActions>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeWorkspaceActions {
+    name: String,
+    actions: Vec<NativeWorkspaceAction>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeWorkspaceAction {
+    id: String,
+    target_ticks: u16,
+}
+impl From<&GuardedWorkspaceActions> for NativeWorkspaceActions {
+    fn from(value: &GuardedWorkspaceActions) -> Self {
+        Self {
+            name: value.name().into(),
+            actions: value
+                .actions()
+                .iter()
+                .map(|a| NativeWorkspaceAction {
+                    id: a.id.clone(),
+                    target_ticks: a.target_ticks,
+                })
+                .collect(),
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -211,6 +240,10 @@ pub enum NativeAction {
         #[serde(rename = "targetTicks")]
         target_ticks: u16,
     },
+    WorkspaceTarget {
+        #[serde(rename = "actionId")]
+        action_id: String,
+    },
     Disarm,
     CancelPending,
 }
@@ -222,12 +255,33 @@ impl NativeAction {
                 GuardedMotorSessionV2Action::Target(target_ticks)
             }
             Self::Target { .. } => return Err("target must be 0..1000 ticks".into()),
+            Self::WorkspaceTarget { .. } => {
+                return Err("named target requires a bound workspace".into());
+            }
             Self::Disarm => GuardedMotorSessionV2Action::Disarm,
             Self::CancelPending => GuardedMotorSessionV2Action::CancelPending,
         })
     }
+    fn resolve(
+        &self,
+        binding: Option<&GuardedWorkspaceActions>,
+    ) -> Result<GuardedMotorSessionV2Action, String> {
+        match self {
+            Self::WorkspaceTarget { action_id } => Ok(GuardedMotorSessionV2Action::Target(
+                binding
+                    .ok_or("no workspace actions bound to this attempt")?
+                    .target_for(action_id)
+                    .map_err(|e| e.to_string())?,
+            )),
+            Self::Target { .. } if binding.is_some() => {
+                Err("use a named workspace action on this bound attempt".into())
+            }
+            _ => self.action(),
+        }
+    }
 }
 struct Attempt {
+    workspace_actions: Option<GuardedWorkspaceActions>,
     port: String,
     configured_network: Option<String>,
     destination: PathBuf,
@@ -347,6 +401,10 @@ impl Attempt {
             )
         };
         Ok(NativeGuardedSnapshot {
+            workspace_actions: self
+                .workspace_actions
+                .as_ref()
+                .map(NativeWorkspaceActions::from),
             attempt_id: id.into(),
             port: self.port.clone(),
             configured_network: self.configured_network.clone(),
@@ -748,6 +806,7 @@ impl NativeGuardedV2 {
             rows.insert(
                 id.clone(),
                 Attempt {
+                    workspace_actions: None,
                     port: request.port.clone(),
                     configured_network: request.configured_network.clone(),
                     destination: destination.clone(),
@@ -971,19 +1030,75 @@ impl NativeGuardedV2 {
         r.worker = Some(worker);
         r.snapshot(id)
     }
+    fn check_workspace_binding(&self, id: &str, token: &str) -> Result<(), String> {
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        let current = r.snapshot(id)?;
+        if r.workspace_actions.is_some()
+            || !current.can_arm
+            || current.selection_token.as_deref() != Some(token)
+        {
+            return Err("workspace binding requires the exact healthy pre-Arm selection and an unbound attempt".into());
+        }
+        Ok(())
+    }
+    fn bind_workspace(
+        &self,
+        id: &str,
+        token: &str,
+        path: &Path,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        self.check_workspace_binding(id, token)?;
+        if !path.is_absolute() || path.as_os_str().len() > 4096 {
+            return Err(
+                "workspace requires an absolute local JSON path of at most4096 bytes".into(),
+            );
+        }
+        // File I/O never holds the source/attempt lock. The map is copied once;
+        // later file edits or a virtual run cannot retarget admitted actions.
+        let definition = cansim_workspace_local::read_motor_workspace(path)?;
+        self.install_workspace(
+            id,
+            token,
+            GuardedWorkspaceActions::from_definition(&definition),
+        )
+    }
+    fn install_workspace(
+        &self,
+        id: &str,
+        token: &str,
+        binding: GuardedWorkspaceActions,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        let current = r.snapshot(id)?;
+        // Revalidate atomically after I/O. Do not obtain a fresh token to make
+        // a stale binding pass, including if Arm won the race while reading.
+        if r.workspace_actions.is_some()
+            || !current.can_arm
+            || current.selection_token.as_deref() != Some(token)
+        {
+            return Err(
+                "workspace binding selection changed or attempt is no longer unbound/pre-Arm"
+                    .into(),
+            );
+        }
+        r.workspace_actions = Some(binding);
+        r.snapshot(id)
+    }
     fn command(
         &self,
         id: &str,
         token: &str,
         action: NativeAction,
     ) -> Result<NativeGuardedSnapshot, String> {
-        let action = action.action()?;
         let receive = {
             let mut rows = self.lock()?;
             let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
             if r.joined || r.operation != "idle" || r.command_waiting || token.len() > 64 {
                 return Err("guarded source busy, closed or invalid selection".into());
             }
+            let action = action.resolve(r.workspace_actions.as_ref())?;
             if r.command_uncertain.is_some()
                 && matches!(
                     action,
@@ -1143,6 +1258,23 @@ pub async fn finish_guarded_v2_audit(
     tauri::async_runtime::spawn_blocking(move || app.state::<NativeGuardedV2>().finish(&attempt_id))
         .await
         .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn bind_guarded_v2_workspace_actions(
+    app: tauri::AppHandle,
+    attempt_id: String,
+    selection_token: String,
+    path: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>().bind_workspace(
+            &attempt_id,
+            &selection_token,
+            Path::new(&path),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn command_guarded_v2(
@@ -2551,6 +2683,77 @@ mod tests {
         );
     }
     #[test]
+    fn guarded_v2_workspace_install_revalidates_an_unbound_attempt_after_arm_or_close() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer {
+            allow_control: true,
+            ..Peer::default()
+        }));
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                request(),
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
+        let token = live.selection_token.as_deref().unwrap();
+        state
+            .check_workspace_binding(&live.attempt_id, token)
+            .unwrap();
+        let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+            "../../../../examples/motor-workspace/bench.workspace.json"
+        ))
+        .unwrap();
+        let prepared = GuardedWorkspaceActions::from_definition(&definition);
+        // Simulate file reading finishing only after an independent Arm wins.
+        // No prior binding exists, so this proves phase/selection revalidation,
+        // not merely the easy bind-once branch exercised by the full cycle.
+        state
+            .command(&live.attempt_id, token, NativeAction::Arm)
+            .unwrap();
+        let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
+        assert!(
+            state
+                .install_workspace(&live.attempt_id, token, prepared.clone())
+                .is_err()
+        );
+        assert!(
+            state
+                .install_workspace(
+                    &live.attempt_id,
+                    armed.selection_token.as_deref().unwrap(),
+                    prepared.clone()
+                )
+                .is_err()
+        );
+        assert!(
+            state
+                .status(&live.attempt_id)
+                .unwrap()
+                .workspace_actions
+                .is_none()
+        );
+        state.close(&live.attempt_id).unwrap();
+        assert!(
+            state
+                .install_workspace(&live.attempt_id, token, prepared)
+                .is_err()
+        );
+        assert_eq!(
+            peer.lock().unwrap().controls.len(),
+            1,
+            "binding/closure never invent target or Disarm"
+        );
+        state.finish(&live.attempt_id).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn guarded_v2_native_displayed_selection_drives_audited_recorded_cycle() {
         let state = NativeGuardedV2::default();
         let leases = GatewayLeases::default();
@@ -2572,6 +2775,39 @@ mod tests {
             .unwrap();
         peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
         let token = live.selection_token.clone().unwrap();
+        // Real saved definition -> immutable named map -> the same audited
+        // owner/actual-C target cycle below. Binding itself must send nothing.
+        let path = dir.join("actions.json");
+        let document = include_str!("../../../../examples/motor-workspace/bench.workspace.json")
+            .replace("750", "725");
+        std::fs::write(&path, &document).unwrap();
+        assert!(
+            state
+                .bind_workspace(&live.attempt_id, "foreign", &path)
+                .is_err()
+        );
+        let bound = state
+            .bind_workspace(&live.attempt_id, &token, &path)
+            .unwrap();
+        assert_eq!(
+            bound.workspace_actions.as_ref().unwrap().actions[0].target_ticks,
+            725
+        );
+        assert_eq!(peer.lock().unwrap().controls.len(), 0);
+        let golden: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/guarded-workspace-actions.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(bound.workspace_actions.as_ref().unwrap()).unwrap(),
+            golden
+        );
+        std::fs::write(&path, document.replace("725", "750")).unwrap();
+        assert!(
+            state
+                .bind_workspace(&live.attempt_id, &token, &path)
+                .is_err()
+        );
         assert!(
             state
                 .command(
@@ -2598,11 +2834,38 @@ mod tests {
         );
         let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
         assert!(armed.can_target && armed.can_disarm);
+        assert!(
+            state
+                .bind_workspace(
+                    &live.attempt_id,
+                    armed.selection_token.as_deref().unwrap(),
+                    &path
+                )
+                .is_err()
+        );
+        for refused in [
+            NativeAction::Target { target_ticks: 725 },
+            NativeAction::WorkspaceTarget {
+                action_id: "unknown".into(),
+            },
+        ] {
+            assert!(
+                state
+                    .command(
+                        &live.attempt_id,
+                        armed.selection_token.as_deref().unwrap(),
+                        refused
+                    )
+                    .is_err()
+            );
+        }
         state
             .command(
                 &live.attempt_id,
                 armed.selection_token.as_deref().unwrap(),
-                NativeAction::Target { target_ticks: 725 },
+                NativeAction::WorkspaceTarget {
+                    action_id: "direction_1".into(),
+                },
             )
             .unwrap();
         let terminal = wait_view(&state, &live.attempt_id, |s| {

@@ -10,6 +10,7 @@ interface Observation {
   payload: number[] | null; deviceTimeUs: string;
 }
 interface Snapshot {
+  workspaceActions?: { name: string; actions: { id: string; targetTicks: number }[] };
   attemptId: string; port: string; destination: string; operation: string;
   configuredNetwork?: string;
   connected: boolean; joined: boolean; sourceState: string | null;
@@ -50,6 +51,8 @@ export function GuardedV2Monitor() {
   const [recordTraffic, setRecordTraffic] = useState(false);
   const [serialDiagnostics, setSerialDiagnostics] = useState(false);
   const [target, setTarget] = useState("725");
+  const [workspacePath, setWorkspacePath] = useState("");
+  const [bindingUncertain, setBindingUncertain] = useState(false);
   const [controlBlocked, setControlBlocked] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [report, setReport] = useState<Snapshot | null>(null);
@@ -73,7 +76,12 @@ export function GuardedV2Monitor() {
   const accept = (value: Snapshot, expected?: string) => {
     if (expected && value.attemptId !== expected) throw new Error("Reply belongs to a different guarded attempt");
     if (!Array.isArray(value.observations) || value.observations.length > 128) throw new Error("Invalid bounded guarded snapshot");
+    if (value.workspaceActions && (!Array.isArray(value.workspaceActions.actions)
+      || value.workspaceActions.actions.length !== 2)) throw new Error("Invalid copied workspace actions");
     latestReport.current = value; setReport(value); setStatusUnavailable(false);
+    // Binding copies data but sends nothing. A fresh exact-attempt snapshot
+    // resolves a lost bind reply; it cannot clear the command-failure latch.
+    setBindingUncertain(false);
   };
   const fileUncertainty = (value: boolean) => { filesUncertainRef.current = value; setFilesUncertain(value); };
   useEffect(() => {
@@ -93,25 +101,30 @@ export function GuardedV2Monitor() {
     return () => { canceled = true; window.clearInterval(timer); };
   }, [report?.attemptId, report?.joined]);
   const validTarget = /^(0|[1-9]\d*)$/.test(target) && Number(target) <= 1000;
-  const run = async (command: string, action?: "arm" | "target" | "disarm" | "cancelPending", configuredSelection?: ConfiguredCanSelection) => {
+  const run = async (command: string, action?: "arm" | "target" | "workspaceTarget" | "disarm" | "cancelPending", configuredSelection?: ConfiguredCanSelection, workspaceActionId?: string) => {
     if (browserPreview || inFlight.current) return;
     const configured = command === "start_configured_guarded_v2_monitor";
     const starting = command === "start_guarded_v2_monitor" || configured, listing = command === "list_guarded_v2_monitors";
     const controlling = command === "command_guarded_v2";
+    const binding = command === "bind_guarded_v2_workspace_actions";
     const finishingFile = command === "finish_guarded_v2_audit" || command === "finish_guarded_v2_trace";
     if (finishingFile && (filesUncertainRef.current || latestReport.current?.attemptId !== report?.attemptId
       || !pendingFileCommands(latestReport.current).includes(command))) return;
     if (starting && ((!configured && (!port.trim() || port !== port.trim())) || (configured && !configuredSelection)
       || !isolated || !servoAbsent || (report && !report.joined))) return;
     if (!starting && !listing && (!report || report.operation !== "idle")) return;
+    if (binding && (!report?.selectionToken || !report.canArm || report.workspaceActions
+      || !report.connected || report.joined || report.commandWaiting || !workspacePath.trim()
+      || statusUnavailable || controlBlocked || bindingUncertain)) return;
     if (command === "stop_guarded_v2_capture" && (!report?.connected || report.joined || statusUnavailable)) return;
     if (command === "close_guarded_v2_monitor" && report?.joined) return;
     if (command === "finish_guarded_v2_audit" && (!report?.joined || report.auditFinishAttempted)) return;
     if (command === "close_guarded_v2_trace_admission" && (!report?.recording || report.joined || report.recording.admissionClosed)) return;
     if (command === "finish_guarded_v2_trace" && (!report?.joined || !report.recording || report.recording.admissionClosed || report.recording.finishAttempted)) return;
     if (controlling && (!report?.selectionToken || !action || !report.connected || report.joined || report.commandWaiting
-      || (action === "arm" && (!report.canArm || statusUnavailable || controlBlocked))
-      || (action === "target" && (!report.canTarget || !validTarget || statusUnavailable || controlBlocked))
+      || (action === "arm" && (!report.canArm || statusUnavailable || controlBlocked || bindingUncertain))
+      || (action === "target" && (!report.canTarget || !validTarget || report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain))
+      || (action === "workspaceTarget" && (!report.canTarget || !report.workspaceActions?.actions.some(a => a.id === workspaceActionId) || statusUnavailable || controlBlocked || bindingUncertain))
       || (action === "disarm" && !report.canDisarm) || (action === "cancelPending" && !report.canCancel))) return;
     inFlight.current = true; const request = ++epoch.current;
     setBusy(true); setError(null);
@@ -121,8 +134,9 @@ export function GuardedV2Monitor() {
         isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic, serialDiagnostics,
       } } : starting ? { request: {
         port, profile: "session-v2-guarded", isolatedBench: isolated, servoDisconnected: servoAbsent, recordTraffic, serialDiagnostics,
-      } } : listing ? undefined : controlling ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken,
-        action: action === "target" ? {kind: action, targetTicks: Number(target)} : {kind: action}} : { attemptId: report!.attemptId });
+      } } : listing ? undefined : binding ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken, path: workspacePath.trim()}
+        : controlling ? {attemptId: report!.attemptId, selectionToken: report!.selectionToken,
+        action: action === "target" ? {kind: action, targetTicks: Number(target)} : action === "workspaceTarget" ? {kind: action, actionId: workspaceActionId} : {kind: action}} : { attemptId: report!.attemptId });
       if (!mounted.current || request !== epoch.current) return;
       if (listing) {
         const rows = value as Snapshot[];
@@ -131,7 +145,7 @@ export function GuardedV2Monitor() {
       } else accept(value as Snapshot, starting ? undefined : report!.attemptId);
       if (starting) { setIsolated(false); setServoAbsent(false); setControlBlocked(false); setSelected(null); fileUncertainty(false); }
     } catch (reason: unknown) {
-      if (mounted.current && request === epoch.current) { setError(String(reason)); if (controlling) setControlBlocked(true); if (finishingFile) fileUncertainty(true); }
+      if (mounted.current && request === epoch.current) { setError(String(reason)); if (controlling) setControlBlocked(true); if (binding) setBindingUncertain(true); if (finishingFile) fileUncertainty(true); }
     } finally {
       if (mounted.current && request === epoch.current) { inFlight.current = false; setBusy(false); }
     }
@@ -232,12 +246,24 @@ export function GuardedV2Monitor() {
         <div><dt>Source closure evidence</dt><dd>{report.receiptKind} · Capture Stop: {report.captureStopConfirmed === null ? "not confirmed by a closed receipt" : report.captureStopConfirmed ? "confirmed" : "not confirmed"} · omitted records/bytes: {report.sourceOmittedRecords ?? "unknown"}/{report.sourceOmittedBytes ?? "unknown"}</dd></div>
         <div><dt>Authority</dt><dd>{report.armed && !statusUnavailable ? "Last observed armed" : "No live transmit permission shown"} · Disarm confirmation: {report.disarmConfirmed ? "observed, historical after close" : "not observed"}</dd></div></dl>
       <div className="toolbar">
-        <button onClick={() => run("command_guarded_v2", "arm")} disabled={busy || !report.canArm || statusUnavailable || controlBlocked}>Arm</button>
-        <label>Motor target / ticks <input aria-label="Motor target ticks" inputMode="numeric" value={target} onChange={e => setTarget(e.target.value)} disabled={busy || !report.canTarget || statusUnavailable || controlBlocked} /></label>
-        <button onClick={() => run("command_guarded_v2", "target")} disabled={busy || !report.canTarget || !validTarget || statusUnavailable || controlBlocked}>Apply target</button>
+        <button onClick={() => run("command_guarded_v2", "arm")} disabled={busy || !report.canArm || statusUnavailable || controlBlocked || bindingUncertain}>Arm</button>
+        <label>Motor target / ticks <input aria-label="Motor target ticks" inputMode="numeric" value={target} onChange={e => setTarget(e.target.value)} disabled={busy || !report.canTarget || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain} /></label>
+        <button onClick={() => run("command_guarded_v2", "target")} disabled={busy || !report.canTarget || !validTarget || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain}>Apply target</button>
         <button onClick={() => run("command_guarded_v2", "disarm")} disabled={busy || !report.canDisarm}>Disarm</button>
         <button onClick={() => run("command_guarded_v2", "cancelPending")} disabled={busy || !report.canCancel}>Cancel pending</button>
       </div>
+      <section className="card" aria-label="Guarded workspace action binding">
+        <h3>Copied workspace actions · disconnected actuator only</h3>
+        <p>Explicit binding to this physical attempt, not powered-servo permission. The saved file and virtual run stay virtual. Binding does not Connect or Arm; the existing one-command cycle and required audit still apply.</p>
+        {!report.workspaceActions && <div className="toolbar">
+          <label>Saved JSON path<input aria-label="Guarded workspace file" value={workspacePath} onChange={e => setWorkspacePath(e.target.value)} disabled={busy || !report.canArm || statusUnavailable || controlBlocked || bindingUncertain} /></label>
+          <button onClick={() => run("bind_guarded_v2_workspace_actions")} disabled={busy || !report.canArm || !workspacePath.trim() || statusUnavailable || controlBlocked || bindingUncertain}>Bind workspace actions</button>
+        </div>}
+        {report.workspaceActions && <><p>Copied from {report.workspaceActions.name}. File edits do not retarget this attempt. The numeric target control is disabled.</p>
+          <div className="toolbar">{report.workspaceActions.actions.map(a => <button key={a.id} aria-label={`Workspace target ${a.id}`} onClick={() => run("command_guarded_v2", "workspaceTarget", undefined, a.id)} disabled={busy || !report.canTarget || statusUnavailable || controlBlocked || bindingUncertain}>{a.id} → {a.targetTicks} ticks</button>)}</div>
+        </>}
+        {bindingUncertain && <p role="alert">Binding reply unavailable; new Arm/targets wait for a fresh passive snapshot. No bind retry or transmission occurs automatically.</p>}
+      </section>
       {report.commandUncertain && <p role="alert" className="error">{report.commandUncertain}</p>}
       {controlBlocked && <p className="error">New Arm/target blocked after an observation or command-call failure. A healthy poll does not clear this latch; deliberate Disarm and resource close remain available under the gateway policy.</p>}
       {report.lastStaging && <p role="status">{report.lastStaging.outcome === "intentStaged" ? `Intent staged · request ${report.lastStaging.requestId} — not persistence or controller success` : "Pending cancellation processed — not an emergency stop"}</p>}

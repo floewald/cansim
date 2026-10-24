@@ -298,3 +298,87 @@ injected failures in this walkthrough.
 Next: WT3 explicit guarded workspace binding and fresh actuator preflight.
 Full core, physical demo, load/pacing and Windows/Linux runtime remain pending.
 No source behavior changed, no push/merge, main remains unchanged.
+
+## WT3a — named workspace actions on the existing disconnected-actuator bench
+
+Next bounded software outcome: explicitly bind a saved version1 virtual
+definition's two fixed targets to an already selected guarded-v2 attempt in
+Operate. This is a copied action map, **not** retargeting the virtual run or
+changing the saved file's mode. It opens no connection, arms nothing and creates
+no new sender. The existing explicit isolated/servo-disconnected Connect,
+selection token, required audit, one-use grant and one-cycle limit remain.
+
+Application owns the immutable named-target map. Native reads the same strict
+bounded file outside the owner lock, then checks the exact displayed physical
+attempt/selection again. Bind once, only while healthy and before Arm/pending
+commands; stale/closed/started attempts refuse without replacing evidence.
+After binding, native numeric-target submission is refused: named dispatch
+resolves inside the native owner, never by trusting target bytes from the UI.
+Arm/Disarm/cancel remain existing operations; names do not grant authority.
+No file IO, binding or dispatch occurs on mount/navigation/poll.
+
+UI exposes a deliberate path/bind action and labels copied targets/name on the
+selected physical attempt. Bound named buttons obey the existing target guard
+and error latch. Copy survives source-file edits and is retained as historical
+display after close; replacement attempts begin unbound. Existing unbound
+numeric controls remain compatible. Workspace-name provenance is process-local;
+the existing command audit still records exact native target intent/results,
+not the Python source or a persisted workspace catalog.
+
+| Boundary / claim | Smallest evidence / near miss | Non-claim |
+| --- | --- | --- |
+| Definition -> named map | Actual validated definition; exact ID lookup, preserved name/target, unknown ID refusal | Generic models or signals |
+| Named map -> native guarded owner | Actual-C target725 cycle via copied named action and required audit; stale/armed/rebind/unknown/numeric bypass refused | Serial or physical effect |
+| Native DTO -> UI | Producer-checked binding DTO consumed by component; explicit bind, exact physical token, duplicate/error/stale guards, numeric control disabled after bind | Native physical connection or powered actuator |
+
+TDD, focused application/native/component checks, one targeted stale-binding/
+authority review, affected strict lint and frontend final gate. Same branch;
+no push/merge or hardware action. No firmware change or repeat of parked USB
+investigation. The existing0..1000 CAN range is unchanged **only with actuator
+disconnected**. Powered-servo support is WT3b: explicit neutral500 first,
+400..600 targets, verified external power/GPIO/independent power-off, and an
+explicit answer to the current one-command-cycle-per-connection limit. WT3a
+does not weaken those gates or claim the servo demo is ready.
+
+### WT3a software receipt — 2026-10-24
+
+Application-owned immutable action map, native bind-once saved-file command,
+server-side name resolution and the existing Operate renderer are implemented.
+The virtual definition/session remains unchanged. Native numeric-target calls
+on a bound attempt are refused; unbound legacy behavior is unchanged. The
+existing servo-disconnected/isolated Connect confirmations remain mandatory.
+
+Acceptance evidence:
+
+- New application contract passes exact/case-sensitive lookup, unknown-name
+  near misses and unchanged inert virtual definition. Its missing API test was
+  red before implementation; the new component controls likewise failed before
+  their implementation.
+- All25 guarded native contracts pass, including the actual-C target725 cycle
+  through copied names, original transport, required audit and optional trace.
+  File edit after binding still dispatches725; foreign/repeated/armed bindings,
+  unknown names and numeric-target bypass produce no target write. A separate
+  prepared-but-unbound map loses an Arm/Close race and cannot install, even
+  with a fresh post-Arm token. Native binding DTO equality feeds the real panel
+  test, not an independently matching mock shape.
+- Browserless component test passes duplicate bind, exact attempt/selection,
+  explicit names-only dispatch, disabled numeric path, bind-reply recovery and
+  retained command-failure latch/Disarm. No mount or poll binds/dispatches.
+- Reference Node24.21.0/npm11.19.0 lockfile install, frontend production build
+  and full regression aggregate pass. Affected application/desktop all-target
+  Clippy passes with warnings denied. Docs/diff checks accompany the receipt.
+- One targeted read-only review of actual application/native/frontend diff
+  reports no P1/P2; requested independent unbound-owner race coverage passes.
+
+No hardware/serial/flash/actuator action, native connected-window acceptance,
+new firmware or general rest-bus authority is claimed. Existing development
+dependency audit warnings are unchanged; no lockfile upgrade was mixed in.
+Full-core and powered demo acceptance remain due at the expanded branch
+boundary; no push/merge.
+
+Next decision queued to the user: preserve one command per connection, or
+extend the host to bounded cycles on the same connection, preserving a fresh
+grant and required audit per move. Recommend bounded cycles for the neutral
+and two target movements; do not silently broaden the current one-cycle
+policy. Then prepare neutral500/reduced400..600 powered preflight, with fresh
+hardware facts/authority before any physical verification.

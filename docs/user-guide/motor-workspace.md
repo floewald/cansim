@@ -135,6 +135,43 @@ integers are decimal strings to preserve precision for JavaScript consumers.
 No status is invented before a configured publication. The separate final
 simulated plant position is model state, not a received status sample.
 
+## Guarded named-action bridge (actuator disconnected only)
+
+The same saved definition can now supply named targets to an **explicitly
+selected guarded-v2 attempt** in Operate. It is an immutable copied action map,
+not a mode change to the virtual run/file and not powered-servo permission.
+Hardware operation still requires a separately authorized isolated-bench
+preflight. The existing Connect requires the servo to be disconnected and
+unpowered; never tick that confirmation for an attached powered servo.
+
+After such a separately authorized connection, and **before Arm**, enter the
+absolute generated JSON path under **Copied workspace actions** and choose
+**Bind workspace actions**. Opening/binding never executes Python, connects,
+arms or sends a command. Native validates the same bounded version1 input as
+the CLI and copies its name/targets into this exact attempt. Binding is once
+per attempt; file edits cannot silently change it afterward.
+
+Then the existing Arm grants one command. Choose the displayed named target;
+the UI sends only its action ID, and native resolves the copied target under
+the same selection/audit/grant rules. Numeric target submission is disabled
+and refused on a bound attempt. Explicit Disarm, capture Stop, resource close
+and file finishing retain their existing distinct meanings. A new connection
+starts unbound. Do not automatically retry an uncertain command.
+
+An unavailable bind reply inhibits new input until a fresh passive snapshot
+resolves which map, if any, was installed. That recovery does not clear an
+observation/command failure latch. The display retains the copied map after
+resource close as historical context. Command audit stores exact target intent
+and results; the Python source/action-name mapping is not a persisted project
+catalog or new audit schema.
+
+This first bridge retains the existing0..1000 CAN range **only with the actuator
+disconnected**, and the one-command-cycle-per-connection limit. A powered demo
+still needs neutral500 first, reduced400..600 targets, verified output/power
+preflight and a selected bounded multi-cycle policy. CAN status is simulated
+position, not measured servo feedback. See the [WT3 plan](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
+and [servo preflight](../../hil/docs/servo-actuator-preflight.md).
+
 ## Human and AI authoring checklist
 
 1. Start from the complete `define.py` example and the reference above.

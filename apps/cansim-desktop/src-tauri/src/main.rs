@@ -1574,6 +1574,7 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
             virtual_motor_workspace::get_virtual_motor_workspace,
             virtual_motor_workspace::control_virtual_motor_workspace,

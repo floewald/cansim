@@ -509,6 +509,16 @@ recovery repairs presentation after lost replies without granting any new
 authority. Runs are bounded to60 s virtual time/256 commands, not continuous
 real-time execution, physical control or durable recording.
 
+The next [WT3a named-action bridge](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
+copies a validated definition's two target actions onto an existing explicit
+guarded attempt, before Arm. This changes neither virtual mode nor physical
+permission: the actuator-disconnected preflight, single source, required audit,
+one-use/one-cycle policy and failure latches remain. Native rechecks the exact
+attempt/displayed selection after lock-free file I/O; the map is immutable and
+names resolve server-side into the existing target-intent path. A bound attempt
+rejects numeric target bypass. Map provenance is process-local, not a new saved
+workspace catalog/audit schema. Powered servo support remains separate.
+
 ```text
 Desktop UI / local automation clients
                 ↓

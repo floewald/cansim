@@ -89,9 +89,22 @@ Exact build/hash/steps are in the workspace plan. Caveat: native automation's
 accessibility tree omitted the pane after Settings although the visible UI
 continued working; screen-reader acceptance/cause remain a follow-up.
 
-Next: WT3's explicit guarded workspace
-binding/preflight on this branch. The saved version1 remains virtual-only;
-no automatic retargeting of its buttons. WT3 separately gates guarded
+WT3a now implements explicit saved-file named-action binding to the existing
+guarded attempt, **actuator disconnected only**. It copies validated targets,
+checks the same pre-Arm physical attempt/selection after file I/O, refuses
+numeric bypass and submits names through the unchanged audited one-cycle
+owner. No virtual retargeting, auto-Connect/Arm or powered-servo enablement.
+New application contract, all25 guarded-native tests, real DTO/component
+composition, reference frontend install/build/aggregate and affected strict
+Clippy pass. Targeted review: no P1/P2; independent Arm/Close race test passes.
+No physical run or connected native walkthrough was performed for WT3a.
+
+Next is a user decision queued during WT3a: bounded command cycles on one
+connection (recommended, fresh grant/audit per move), or keep one command per
+connection and reconnect for each movement. Do not silently change that current
+limit. After the choice, WT3b prepares neutral500/reduced400..600 powered-servo
+policy plus fresh supply/pinout/GPIO/independent-power-off preflight. Saved
+version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul
 is not a prerequisite. After a useful virtual workspace/panel, return to
@@ -103,7 +116,7 @@ bounded-memory/limit/failure/reopen and representative load/duration acceptance,
 not rebuilding storage. Physical CAN FD needs suitable hardware; LIN and other
 providers remain separately scoped. WT1/WT2 use no hardware; the bounded macOS
 visual walkthrough is verified, not other OS/accessibility/load acceptance.
-WT3 guarded ESP/servo acceptance remains pending.
+WT3b cycle policy/powered-servo support and physical acceptance remain pending.
 
 The existing development dependency audit reports two high-severity findings
 (`vite`, `source-map-js`), with no production-dependency findings. No dependency
