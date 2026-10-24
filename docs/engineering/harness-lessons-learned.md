@@ -1,5 +1,22 @@
 # Harness lessons learned
 
+## 2026-10: Audit retirement is an asynchronous lifecycle phase
+
+The growing command-audit review found two boundary risks: admitting Arm near
+capacity without reserving a complete cycle, and linking late old evidence after
+an already queued retirement boundary. Reserve worst-case outcome/boundary bytes
+before new control. At boundary submission enter an explicit retiring state;
+keep intake alive but retain late old TX evidence unlinked and faulted, and
+compact/re-arm only after the exact boundary ACK. Test both a blocked boundary
+with late input and clean near-capacity refusal, not only sequential cycles.
+
+The forty-cycle native test also caught passive audit byte accounting changing
+selection revision before Disarm staging. Keep accounting out of the authority
+comparison while retaining actual can-Arm/target/Disarm eligibility and faults.
+A lower-layer semantic regression protects that distinction. These are software
+ordering/memory checks, not long-duration hardware-reliability evidence. See
+[WT3b2](../plans/python-defined-motor-workspace.md#wt3b2--growing-required-audit-and-bounded-live-command-history).
+
 ## 2026-10: Recover ownership after an uncertain token-changing action
 
 The virtual workspace review found that lost New-run/reload replies strand a

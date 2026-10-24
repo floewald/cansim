@@ -30,6 +30,7 @@ impl RxSessionV2Port for NativePort {
     }
 }
 type Clock = Box<dyn FnMut() -> u64 + Send>;
+const REQUIRED_AUDIT_BYTES: usize = 64 * 1024 * 1024;
 fn observed_port<P: std::io::Read + Write + Send + 'static>(
     port: cansim_esp32_serial::SessionV2GuardedSerial<P>,
     capture: Option<cansim_esp32_serial::DiagnosticCapture>,
@@ -123,7 +124,9 @@ pub struct NativeGuardedSnapshot {
 #[serde(rename_all = "camelCase")]
 struct NativeCommandCycles {
     started: usize,
-    limit: usize,
+    limit: Option<usize>,
+    history_omitted: String,
+    budget_reached: bool,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -410,7 +413,9 @@ impl Attempt {
         Ok(NativeGuardedSnapshot {
             command_cycles: view.as_ref().map(|v| NativeCommandCycles {
                 started: v.control.cycles_started,
-                limit: v.control.cycle_limit,
+                limit: (!v.control.audit_growing).then_some(v.control.cycle_limit),
+                history_omitted: v.control.commands_omitted.to_string(),
+                budget_reached: v.control.control_budget_reached,
             }),
             workspace_actions: self
                 .workspace_actions
@@ -648,7 +653,11 @@ fn setup(
             configuration: ready.configuration,
         },
     };
-    let sink = match GuardedAuditRecordingV1::create(destination.join("commands.audit"), context) {
+    let sink = match GuardedAuditRecordingV1::create_growing(
+        destination.join("commands.audit"),
+        context,
+        REQUIRED_AUDIT_BYTES,
+    ) {
         Ok(s) => s,
         Err(e) => {
             return Err(preserve_trace(
@@ -657,14 +666,14 @@ fn setup(
             ));
         }
     };
-    let audit = match GuardedAuditWorkerV1::start(32, sink) {
+    let audit = match GuardedAuditWorkerV1::start(64, sink) {
         Ok(a) => a,
         Err(e) => return Err(preserve_trace(recording, failed(rx, e))),
     };
     // Consuming attachment/spawn APIs return no receipt on failure. Preserve
     // the original handshake prefix, without inventing a closed whole receipt.
     let prefix = rx.records().to_vec();
-    let owner = match GuardedMotorSessionV2Owner::attach_repeating(rx, audit) {
+    let owner = match GuardedMotorSessionV2Owner::attach_growing(rx, audit) {
         Ok(o) => o,
         Err(message) => {
             return Err(preserve_trace(
@@ -1416,7 +1425,9 @@ mod tests {
                     peer.allow_control,
                     "observation-only peer cannot receive controls"
                 );
-                let audit = open_guarded_audit_v1(peer.audit.as_ref().unwrap()).unwrap();
+                let path = peer.audit.as_ref().unwrap();
+                let total = open_guarded_audit_page(path, 0, 1).unwrap().total_entries;
+                let audit = open_guarded_audit_page(path, total.saturating_sub(128), 128).unwrap();
                 let bytes = GatewayPacketV2Codec::encode(&packet);
                 assert!(audit.entries.iter().any(|e|matches!(e,GuardedAuditEntryV1::Intent{write:RxSessionV2Record::Write{bytes:b,..}} if *b==bytes)),"actual persisted intent required at actual transport dispatch");
                 peer.controls.push(request.control);
@@ -2189,8 +2200,10 @@ mod tests {
         assert!(state.close(&first.attempt_id).is_err());
         let finished = state.finish(&first.attempt_id).unwrap();
         assert!(finished.audit_finished);
-        let reopened = open_guarded_audit_v1(
+        let reopened = open_guarded_audit_page(
             std::path::Path::new(&finished.destination).join("commands.audit"),
+            0,
+            128,
         )
         .unwrap();
         assert!(
@@ -3004,10 +3017,15 @@ mod tests {
             )
             .unwrap();
         wait_view(&state, &live.attempt_id, |s| s.disarm_confirmed);
-        for cycle in 2..=4 {
+        for cycle in 2..=40 {
             let ready = wait_view(&state, &live.attempt_id, |s| s.can_arm);
             assert!(ready.connected && ready.error.is_none());
             assert_eq!(ready.command_cycles.as_ref().unwrap().started, cycle - 1);
+            assert!(ready.commands.len() <= 64);
+            assert_eq!(
+                ready.command_cycles.as_ref().unwrap().history_omitted,
+                ((cycle - 1) * 3).saturating_sub(64).to_string()
+            );
             if cycle == 2 {
                 assert_eq!(
                     serde_json::json!({
@@ -3067,6 +3085,15 @@ mod tests {
             2,
             "one Discover/Start, no reconnect per movement"
         );
+        let ready = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+        assert_eq!(ready.commands.len(), 64);
+        assert_eq!(
+            serde_json::to_value(ready.command_cycles.unwrap()).unwrap(),
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/guarded-v2-growing-history.json"
+            ))
+            .unwrap()
+        );
         state.stop(&live.attempt_id).unwrap();
         wait_view(&state, &live.attempt_id, |s| !s.connected);
         let closed = state.close(&live.attempt_id).unwrap();
@@ -3079,22 +3106,29 @@ mod tests {
         state.finish(&live.attempt_id).unwrap();
         let finished = state.finish_trace(&live.attempt_id).unwrap();
         assert!(finished.audit_finished && finished.recording.unwrap().finished);
-        let audit =
-            open_guarded_audit_v1(Path::new(&live.destination).join("commands.audit")).unwrap();
-        let trace = open_trace(Path::new(&live.destination).join("capture.csrs"));
-        assert!(matches!(
-            trace.recovery,
-            RxSessionV2ArchiveRecovery::Finalized
-        ));
-        assert_eq!(
-            audit
+        let path = Path::new(&live.destination).join("commands.audit");
+        let mut next = Some(0);
+        let mut intents = 0;
+        while let Some(offset) = next {
+            let page = open_guarded_audit_page(&path, offset, 128).unwrap();
+            assert_eq!(page.recovery, GuardedAuditRecoveryV1::Finalized);
+            intents += page
                 .entries
                 .iter()
                 .filter(|e| matches!(e, GuardedAuditEntryV1::Intent { .. }))
-                .count(),
-            12
-        );
-        assert_eq!(peer.lock().unwrap().controls.len(), 12);
+                .count();
+            next = page.next_entry;
+        }
+        let trace = open_growing_rx_session_v2_page(
+            Path::new(&live.destination).join("capture.csrs"),
+            0,
+            128,
+        )
+        .unwrap();
+        assert!(trace.verified_records > 256 && trace.records.len() <= 128);
+        assert!(matches!(trace.recovery, SegmentedPrefixRecovery::Finalized));
+        assert_eq!(intents, 120);
+        assert_eq!(peer.lock().unwrap().controls.len(), 120);
         let _ = std::fs::remove_dir_all(dir);
     }
 

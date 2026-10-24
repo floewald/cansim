@@ -29,8 +29,8 @@ mod guarded_audit;
 mod physical_snapshot;
 mod session_v2_archive;
 pub use guarded_audit::{
-    GuardedAuditAckV1, GuardedAuditWriterIdV1, GuardedAuditWriterV1, read_guarded_audit_v1,
-    validate_guarded_audit_entry_v1,
+    GuardedAuditAckV1, GuardedAuditWriterIdV1, GuardedAuditWriterV1, read_guarded_audit_page,
+    read_guarded_audit_v1, validate_guarded_audit_entry_v1,
 };
 pub use physical_snapshot::{
     MAX_PHYSICAL_SNAPSHOT_FACTS, MAX_PHYSICAL_STREAM_FACTS, PhysicalRecordingDisposition,

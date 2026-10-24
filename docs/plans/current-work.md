@@ -105,7 +105,19 @@ the first software checkpoint: native explicitly selects32 audited cycles on
 one source, preserving all prior command/audit facts and current-cycle
 Disarm/settled-outcome/ACK gates before re-arm. The old finite attachment stays
 one-cycle by default. New Arm at the budget is refused without closing capture;
-unlimited command-soak acceptance still needs growing/rotating required audit.
+WT3b2 now replaces native's32-cycle bound with a growing64 MiB audit and
+bounded live state: last64 historical commands plus3 active, ticket-owned ACK
+slots, streaming full-prefix/page reopen. Re-arm additionally waits for the
+exact persisted cycle-boundary ACK; whole-cycle bytes are reserved before Arm.
+Capacity refusal leaves capture healthy. V1 finite profiles remain compatible.
+App160-cycle/480-intent and native40-cycle/120-intent tests pass. Full selected
+core gate passes713 Rust tests, format/lint/doc-tests and266 Markdown files on
+a frozen feature worktree; receipt `target/cansim/validation/1792875401274782000-77943-0/`.
+Native strict lint/25 guarded checks and reference frontend install/build/full
+aggregate pass separately. The earlier failed/interrupted receipts remain
+failed; the current pass clears that outstanding core check for this source.
+Detailed evidence/non-claims are in the workspace plan. Representative
+long-duration/load/HIL soak is still pending.
 WT3b then prepares neutral500/reduced400..600 powered-servo
 policy plus fresh supply/pinout/GPIO/independent-power-off preflight. Saved
 version1 stays virtual-only. WT3 separately gates guarded
@@ -120,8 +132,8 @@ bounded-memory/limit/failure/reopen and representative load/duration acceptance,
 not rebuilding storage. Physical CAN FD needs suitable hardware; LIN and other
 providers remain separately scoped. WT1/WT2 use no hardware; the bounded macOS
 visual walkthrough is verified, not other OS/accessibility/load acceptance.
-WT3b1 verification is recorded in the workspace plan. Growing command audit,
-powered-servo support and physical/long-run acceptance remain pending.
+WT3b1/WT3b2 verification is recorded in the workspace plan. Powered-servo support
+and representative physical/long-run acceptance remain pending.
 
 The existing development dependency audit reports two high-severity findings
 (`vite`, `source-map-js`), with no production-dependency findings. No dependency

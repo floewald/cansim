@@ -20,7 +20,7 @@ interface Snapshot {
   error: string | null; totalRecords: string; displayOmitted: string; observations: Observation[];
   auditFinishAttempted: boolean; selectionToken: string | null; commandWaiting: boolean; commandUncertain: string | null;
   canArm: boolean; canTarget: boolean; canDisarm: boolean; canCancel: boolean;
-  commandCycles?: { started: number; limit: number };
+  commandCycles?: { started: number; limit: number | null; historyOmitted?: string; budgetReached?: boolean };
   commands: {requestId: string; action: string; phase: string; preparedAtUs: string;
     dispatchFinishedAtUs: string | null; controllerTxId: string | null; controllerOutcome: string | null;
     lastDeviceTimeUs: string | null; lastHostReceiptUs: string | null; fault: string | null}[];
@@ -246,7 +246,10 @@ export function GuardedV2Monitor() {
         <div><dt>Audit</dt><dd>{report.auditFinished ? "Audit finalized" : "Not finalized"} · commands.audit, independent of optional traffic recording</dd></div>
         <div><dt>Source closure evidence</dt><dd>{report.receiptKind} · Capture Stop: {report.captureStopConfirmed === null ? "not confirmed by a closed receipt" : report.captureStopConfirmed ? "confirmed" : "not confirmed"} · omitted records/bytes: {report.sourceOmittedRecords ?? "unknown"}/{report.sourceOmittedBytes ?? "unknown"}</dd></div>
         <div><dt>Authority</dt><dd>{report.armed && !statusUnavailable ? "Last observed armed" : "No live transmit permission shown"} · Current-cycle Disarm confirmation: {report.disarmConfirmed ? "observed, historical after close" : "not observed"}</dd></div></dl>
-      {report.commandCycles && <p>Command cycles started: {report.commandCycles.started}/{report.commandCycles.limit}. Each new cycle needs a fresh grant and settled previous cycle. At the finite audit limit, new Arm is unavailable; capture/recording stays connected. Unlimited command-soak support is not yet implemented.</p>}
+      {report.commandCycles && <><p>Command cycles started: {report.commandCycles.started}{report.commandCycles.limit === null ? " · growing required audit (64 MiB budget), no fixed cycle count" : `/${report.commandCycles.limit}`}. Each new cycle needs a fresh grant, settled previous cycle and acknowledged audit boundary; capture/recording stays connected. Long-run hardware/load acceptance remains pending.</p>
+        {report.commandCycles.budgetReached && <p role="status">Required command-audit capacity reached: no new Arm. Capture and optional recording continue; no automatic reconnect.</p>}
+        {report.commandCycles.historyOmitted && report.commandCycles.historyOmitted !== "0" && <p>Earlier command rows omitted from this live display: {report.commandCycles.historyOmitted}. Saved required audit retains the history; these are not missing CAN frames.</p>}
+      </>}
       <div className="toolbar">
         <button onClick={() => run("command_guarded_v2", "arm")} disabled={busy || !report.canArm || statusUnavailable || controlBlocked || bindingUncertain}>Arm</button>
         <label>Motor target / ticks <input aria-label="Motor target ticks" inputMode="numeric" value={target} onChange={e => setTarget(e.target.value)} disabled={busy || !report.canTarget || !!report.workspaceActions || statusUnavailable || controlBlocked || bindingUncertain} /></label>

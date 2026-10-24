@@ -165,11 +165,20 @@ copied action map and earlier command history stay on this same attempt.
 Disarm is not actuator-stop proof, and a controller terminal is not shaft
 feedback. Missing/uncertain outcomes or faults block new cycles.
 
-The displayed command budget currently permits32 cycles per connection. At
-that limit new Arm is disabled; receiving/optional growing recording continues
-without reconnecting. This finite required-audit companion is not unlimited
-command-soak support. Sustained command audit rotation/growth and representative
-long-run acceptance remain pending; do not use reconnect loops to hide them.
+Native now uses a growing required audit, not a32-cycle lifetime limit. The
+current profile reserves64 MiB for `commands.audit`, independently of optional
+traffic recording Settings. It reserves a whole next cycle before Arm; when
+that capacity cannot be reserved, new Arm is unavailable while receiving and
+optional recording continue. There is no automatic reconnect, deletion or retry.
+
+The live table keeps the last64 historical commands plus at most3 active ones.
+Its exact omitted-row count is display eviction, not missing CAN frames; saved
+audit retains the original history. Growing audit can be reopened through the
+bounded application page reader; the old finite whole-archive reader deliberately
+refuses it. A general saved-audit UI is not yet provided. Full-prefix verification
+is sequential, not instant indexed seeking. Representative long-duration/load
+and physical soak acceptance remain pending; do not treat storage support as
+a hardware-reliability guarantee.
 
 An unavailable bind reply inhibits new input until a fresh passive snapshot
 resolves which map, if any, was installed. That recovery does not clear an

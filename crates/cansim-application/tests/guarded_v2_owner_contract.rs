@@ -53,6 +53,7 @@ struct Io {
     cycle: Rc<Cell<u64>>,
     next_sequence: Rc<Cell<u64>>,
     block_disarmed_audit: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    block_boundary_audit: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 struct Port {
     io: Io,
@@ -65,8 +66,11 @@ impl RxSessionV2Port for Port {
             self.io.tx_attempts.set(self.io.tx_attempts.get() + 1);
             if !(matches!(request.control, TxControlV2::Disarm { .. }) && self.io.gap_disarm.get())
             {
+                let path = self.io.path.borrow();
+                let path = path.as_ref().unwrap();
+                let total = open_guarded_audit_page(path, 0, 1).unwrap().total_entries;
                 let archive =
-                    open_guarded_audit_v1(self.io.path.borrow().as_ref().unwrap()).unwrap();
+                    open_guarded_audit_page(path, total.saturating_sub(128), 128).unwrap();
                 assert!(archive.entries.iter().any(|e| matches!(e,
                     GuardedAuditEntryV1::Intent { write: RxSessionV2Record::Write {bytes: b, ..} } if b == bytes)),
                     "real persisted intent must precede the only port writer");
@@ -187,8 +191,15 @@ struct Sink {
     block: Option<(bool, Sender<()>, Receiver<()>)>,
     fail_accepted: bool,
     block_disarmed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    block_boundary: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 impl GuardedAuditSinkV1 for Sink {
+    fn is_growing(&self) -> bool {
+        self.inner.is_growing()
+    }
+    fn remaining_bytes(&self) -> Option<u64> {
+        Some(self.inner.remaining_bytes())
+    }
     fn context(&self) -> GuardedAuditContextV1 {
         self.inner.context()
     }
@@ -200,7 +211,9 @@ impl GuardedAuditSinkV1 for Sink {
     }
     fn append(&mut self, e: &GuardedAuditEntryV1) -> Result<GuardedAuditAckV1, String> {
         if let Some((target_only, _, _)) = &self.block {
-            let blocks = if self.block_disarmed.load(Ordering::SeqCst) {
+            let blocks = if self.block_boundary.load(Ordering::SeqCst) {
+                matches!(e, GuardedAuditEntryV1::CycleBoundary { .. })
+            } else if self.block_disarmed.load(Ordering::SeqCst) {
                 matches!(e, GuardedAuditEntryV1::GatewayEvidence { record, .. }
                     if matches!(record.classification, cansim_physical::gateway_capture_admission_v2::CaptureAdmissionKindV2::TxEvidence { value, .. }
                         if matches!(value.body, cansim_physical::gateway_tx_payload_v2::TxResultBodyV2::Disarmed { .. })))
@@ -274,6 +287,23 @@ fn parts(
     wrong_scope: bool,
     wrong_ready: bool,
 ) -> Parts {
+    parts_with_audit(
+        block,
+        fail_accepted,
+        capacity,
+        wrong_scope,
+        wrong_ready,
+        None,
+    )
+}
+fn parts_with_audit(
+    block: Option<bool>,
+    fail_accepted: bool,
+    capacity: usize,
+    wrong_scope: bool,
+    wrong_ready: bool,
+    growing_bytes: Option<usize>,
+) -> Parts {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = std::env::temp_dir().join(format!(
         "cansim-guarded-owner-{}-{}",
@@ -335,7 +365,11 @@ fn parts(
     if wrong_scope || wrong_ready {
         context.scope.configuration ^= 1;
     }
-    let sink = GuardedAuditRecordingV1::create(&path, context).unwrap();
+    let sink = if let Some(max_bytes) = growing_bytes {
+        GuardedAuditRecordingV1::create_growing(&path, context, max_bytes).unwrap()
+    } else {
+        GuardedAuditRecordingV1::create(&path, context).unwrap()
+    };
     let (entered_tx, entered_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel();
     let sink = Sink {
@@ -343,6 +377,7 @@ fn parts(
         block: block.map(|target| (target, entered_tx, release_rx)),
         fail_accepted,
         block_disarmed: io.block_disarmed_audit.clone(),
+        block_boundary: io.block_boundary_audit.clone(),
     };
     let worker = GuardedAuditWorkerV1::start(capacity, sink).unwrap();
     (rx, worker, io, time, entered_rx, release_tx, path)
@@ -550,6 +585,203 @@ fn repeating_cycle_requires_previous_outcome_audit_ack_before_new_arm() {
     advance(&mut owner, |s| s.can_arm);
     arm(&mut owner);
     assert_eq!(tx_count(&io), 4);
+}
+
+#[test]
+fn growing_cycles_pass_finite_bounds_with_bounded_history_and_preserved_file() {
+    let (rx, audit, io, _time, _, _, path) =
+        parts_with_audit(None, false, 64, false, false, Some(1024 * 1024));
+    io.repeating.set(true);
+    let mut owner = Owner::attach_growing(rx, audit).unwrap();
+    for cycle in 1..=160 {
+        advance(&mut owner, |s| s.can_arm);
+        arm(&mut owner);
+        owner.request_target(725).unwrap();
+        advance(
+            &mut owner,
+            |s| matches!(s.commands.last().unwrap().phase, GuardedCommandPhaseV2::TerminalObserved {tx_id,..} if tx_id==cycle),
+        );
+        owner.request_disarm().unwrap();
+        advance(&mut owner, |s| s.can_arm);
+        let s = owner.snapshot();
+        assert!(s.commands.len() <= 64);
+        assert_eq!(s.commands_omitted, (cycle * 3).saturating_sub(64));
+        assert!(owner.audit_entries().is_empty());
+        assert!(owner.snapshot().first_fault.is_none());
+    }
+    assert_eq!(tx_count(&io), 480);
+    assert!(!io.closed.get());
+    assert!(owner.audit_status().unwrap().acknowledged > 1024);
+    owner.close_source().unwrap();
+    owner.finish_audit().unwrap();
+    let first = open_guarded_audit_page(&path, 0, 128).unwrap();
+    assert_eq!(first.recovery, GuardedAuditRecoveryV1::Finalized);
+    let mut next = Some(0);
+    let mut intents = 0;
+    while let Some(offset) = next {
+        let p = open_guarded_audit_page(&path, offset, 128).unwrap();
+        intents += p
+            .entries
+            .iter()
+            .filter(|e| matches!(e, GuardedAuditEntryV1::Intent { .. }))
+            .count();
+        next = p.next_entry;
+    }
+    assert_eq!(intents, 480);
+}
+
+#[test]
+fn growing_byte_budget_refuses_new_cycle_without_losing_outcomes_or_capture() {
+    let (rx, audit, io, _time, _, _, path) =
+        parts_with_audit(None, false, 64, false, false, Some(32768));
+    io.repeating.set(true);
+    let mut owner = Owner::attach_growing(rx, audit).unwrap();
+    for _ in 0..100 {
+        if owner.snapshot().control_budget_reached {
+            break;
+        }
+        advance(&mut owner, |s| s.can_arm || s.control_budget_reached);
+        if owner.snapshot().control_budget_reached {
+            break;
+        }
+        arm(&mut owner);
+        owner.request_target(725).unwrap();
+        advance(&mut owner, |s| {
+            matches!(
+                s.commands.last().unwrap().phase,
+                GuardedCommandPhaseV2::TerminalObserved { .. }
+            )
+        });
+        owner.request_disarm().unwrap();
+        advance(&mut owner, |s| s.disarm_confirmed);
+        wait_for_audit(&owner);
+    }
+    let s = owner.snapshot();
+    assert!(s.control_budget_reached && !s.can_arm && s.disarm_confirmed);
+    assert!(s.cycles_started > 1 && s.cycles_started < 100);
+    assert!(s.first_fault.is_none() && s.audit_failure.is_none() && !s.audit_gap);
+    assert_eq!(s.source_state, Some(RxSessionV2State::Capturing));
+    assert!(s.audit_remaining_bytes.unwrap() < 40 * (512 + 12));
+    let writes = tx_count(&io);
+    assert_eq!(writes, s.cycles_started * 3);
+    assert!(owner.request_arm().is_err());
+    assert_eq!(tx_count(&io), writes);
+    owner.close_source().unwrap();
+    owner.finish_audit().unwrap();
+    assert_eq!(
+        open_guarded_audit_page(path, 0, 128).unwrap().recovery,
+        GuardedAuditRecoveryV1::Finalized
+    );
+}
+
+#[test]
+fn growing_and_finite_attachment_modes_refuse_incompatible_sink_or_reservation() {
+    let (rx, audit, io, _, _, _, _) = parts(None, false, 64, false, false);
+    assert!(Owner::attach_growing(rx, audit).is_err());
+    assert!(io.closed.get());
+    let (rx, audit, io, _, _, _, _) =
+        parts_with_audit(None, false, 64, false, false, Some(1024 * 1024));
+    assert!(Owner::attach_repeating(rx, audit).is_err());
+    assert!(io.closed.get());
+    let (rx, audit, io, _, _, _, _) =
+        parts_with_audit(None, false, 32, false, false, Some(1024 * 1024));
+    assert!(
+        Owner::attach_growing(rx, audit).is_err(),
+        "growing mode reserves40 slots, not the finite32"
+    );
+    assert!(io.closed.get());
+}
+
+#[test]
+fn blocked_boundary_keeps_intake_live_and_late_results_unlinked_without_rearm() {
+    use cansim_physical::gateway_tx_payload_v2::TxResultPayloadV2;
+    for late in [false, true] {
+        let (rx, audit, io, _time, entered, release, path) =
+            parts_with_audit(Some(false), false, 64, false, false, Some(1024 * 1024));
+        io.repeating.set(true);
+        io.block_boundary_audit.store(true, Ordering::SeqCst);
+        let release = Release(release);
+        let mut owner = Owner::attach_growing(rx, audit).unwrap();
+        arm(&mut owner);
+        owner.request_target(725).unwrap();
+        advance(&mut owner, |s| {
+            matches!(
+                s.commands.last().unwrap().phase,
+                GuardedCommandPhaseV2::TerminalObserved { .. }
+            )
+        });
+        owner.request_disarm().unwrap();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !matches!(
+            owner.audit_entries().last(),
+            Some(GuardedAuditEntryV1::CycleBoundary { .. })
+        ) {
+            owner.poll();
+            assert!(std::time::Instant::now() < until);
+            std::thread::yield_now();
+        }
+        entered
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
+        assert!(!owner.snapshot().can_arm && owner.snapshot().commands.len() == 3);
+        assert!(owner.request_arm().is_err());
+        if late {
+            let mut old = TxResultPayloadV2::decode(
+                &GatewayPacketV2Codec::decode_framed(&g()["mixed.1"]).unwrap(),
+            )
+            .unwrap();
+            old.metadata.stream_sequence = io.next_sequence.get();
+            old.metadata.device_time_us = 180;
+            io.incoming
+                .borrow_mut()
+                .extend(GatewayPacketV2Codec::encode(
+                    &old.to_packet(GatewayRequestId::new(10)).unwrap(),
+                ));
+            advance(&mut owner, |s| s.first_fault.is_some());
+        } else {
+            // A later ordinary frame still passes intake during blocked disk,
+            // but must not create a reference after the retirement boundary.
+            use cansim_physical::gateway_evidence_payload_v2::EvidencePayloadV2;
+            let mut f = EvidencePayloadV2::decode(
+                &GatewayPacketV2Codec::decode_framed(&g()["mixed.4"]).unwrap(),
+            )
+            .unwrap();
+            f.metadata.stream_sequence = io.next_sequence.get();
+            f.metadata.device_time_us = 180;
+            io.incoming
+                .borrow_mut()
+                .extend(GatewayPacketV2Codec::encode(&f.to_packet().unwrap()));
+            let before = owner.source_records().len();
+            owner.poll();
+            assert!(owner.source_records().len() > before);
+        }
+        drop(release);
+        if late {
+            wait_for_audit(&owner);
+            owner.poll();
+            assert!(owner.snapshot().first_fault.is_some() && !owner.snapshot().can_arm);
+        } else {
+            advance(&mut owner, |s| s.can_arm);
+            assert!(owner.audit_entries().is_empty());
+        }
+        owner.close_source().unwrap();
+        owner.finish_audit().unwrap();
+        let saved = open_guarded_audit_page(path, 0, 128).unwrap();
+        assert_eq!(saved.recovery, GuardedAuditRecoveryV1::Finalized);
+        let boundary = saved
+            .entries
+            .iter()
+            .position(|e| matches!(e, GuardedAuditEntryV1::CycleBoundary { .. }))
+            .unwrap();
+        assert!(saved.entries[boundary + 1..].iter().all(|e| !matches!(
+            e,
+            GuardedAuditEntryV1::GatewayEvidence {
+                intent: Some(_),
+                ..
+            }
+        )));
+        assert_eq!(tx_count(&io), 3);
+    }
 }
 
 #[test]

@@ -41,8 +41,9 @@ mod guarded_audit;
 mod guarded_audit_worker;
 pub use guarded_audit::{
     GuardedAuditAckV1, GuardedAuditArchiveV1, GuardedAuditCloseV1, GuardedAuditClosureV1,
-    GuardedAuditContextV1, GuardedAuditEntryV1, GuardedAuditReasonV1, GuardedAuditRecordingV1,
-    GuardedAuditRecoveryV1, GuardedAuditWriterIdV1, open_guarded_audit_v1,
+    GuardedAuditContextV1, GuardedAuditEntryV1, GuardedAuditPageV2, GuardedAuditReasonV1,
+    GuardedAuditRecordingV1, GuardedAuditRecoveryV1, GuardedAuditWriterIdV1,
+    open_guarded_audit_page, open_guarded_audit_v1,
 };
 pub use guarded_audit_worker::{
     GuardedAuditSinkV1, GuardedAuditSubmissionV1, GuardedAuditWorkerHandleV1,

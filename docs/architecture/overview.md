@@ -371,14 +371,28 @@ first results by kind and reports coalesced repeated/unowned results; full
 bounded raw source receipts are separate. Stop/source close/audit finish remain
 distinct, and source closure precedes storage join, including refused attach.
 Default attachment retains the one-cycle contract. Native explicitly selects
-the [WT3b1 repeated-cycle policy](../plans/python-defined-motor-workspace.md#wt3b1--repeated-explicit-cycles-without-reconnecting):
-up to32 cycles on one source, with fresh distinct request IDs/grants and all
-prior outcome-audit ACKs before re-arm. Current-cycle Disarm and settled
-controller work are both required. All evidence stays bounded and retained
-(<=1024 compact entries,96 command correlations), not reset between moves.
-Application-owned eligibility is projected by native/UI; the mailbox stays
-one slot without the old finite-start eight-lifetime-admission limit. At the
-control budget, capture remains alive. Unlimited command audit/soak is pending.
+the [WT3b2 growing repeated-cycle policy](../plans/python-defined-motor-workspace.md#wt3b2--growing-required-audit-and-bounded-live-command-history):
+fresh distinct request IDs/grants and all prior outcome-audit ACKs before
+re-arm. Current-cycle Disarm and settled controller work are both required.
+One exact persisted CycleBoundary ACK permits retirement of active correlations;
+keep last64 historical command snapshots plus at most3 active commands, with
+exact display omissions. Never clear faults or reuse wire IDs. Late retired
+results are unlinked audit evidence and fault, not renewed authority. Application
+eligibility is projected by native/UI; passive byte accounting does not change
+selection revision unless actual eligibility changes. The mailbox remains one
+slot without the old finite-start eight-lifetime-admission limit.
+
+Native command audit uses private `CSGAV002`, one growing file with explicit
+64 MiB capacity, <=512-byte bodies and a bounded intent-link table retired by
+CycleBoundary. Reserve worst-case40*(512+12) bytes before each Arm, excluding
+an already reserved footer; normal capacity refusal leaves capture healthy.
+Worker ACK lifetime follows ticket-owned slots, not an ever-growing vector.
+Full-prefix readers/finish validate chain/references while retaining only a page
+of at most128 entries. Sequential verification is not indexed-seek performance
+or power-loss proof. V1 finite files/readers and the explicit32-cycle finite
+owner remain compatible; the v1 whole-run reader refuses growing files. Source
+release precedes storage finish/join. Representative long-run/load/HIL acceptance
+remains pending; growing storage is not unlimited disk or control authority.
 Default RX and observer paths remain no-TX. This is scripted-I/O/real-storage
 software composition, not a guarded-image capability certificate, ESP/native
 binding, representative load, indefinite capture or HIL control acceptance.
@@ -846,7 +860,7 @@ pending correlations and required command audit own separate bounded evidence.
 The compact source receipt is a terminal summary, not full traffic history.
 Trace limit/close/failure does not detach audit or stop source intake; required
 audit failure still inhibits new targets. Finite command/audit bounds remain
-separate (native now opts into the32-cycle policy above). More than8192 synthetic raw-read records followed by actual
+separate (native now opts into the growing policy above). More than8192 synthetic raw-read records followed by actual
 C-produced control replies verify composition, not representative CAN load.
 See the [guarded growth checkpoint](../plans/guarded-growing-recording.md).
 
@@ -867,7 +881,7 @@ traffic recording is off. Its compact terminal receipt retains actual source
 state/counts, not a hidden whole-run journal. Evicted raw observations are no
 longer available without optional recording; display eviction is not source
 loss. Independent required audit, pending correlations and one-use control
-permissions remain unchanged. Native opts into bounded repeat cycles; legacy
+permissions remain unchanged. Native opts into growing audit/bounded live command history; legacy
 application `start`/finite recorded APIs
 still retain bounded whole receipts for their existing CLI consumers. This is
 an internal compatibility boundary, not another user-facing recording mode.

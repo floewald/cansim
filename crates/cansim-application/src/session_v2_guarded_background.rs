@@ -541,8 +541,12 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> Drop for BackgroundGuardedMotorSessi
     }
 }
 fn semantic(mut value: GuardedMotorSessionV2Snapshot) -> GuardedMotorSessionV2Snapshot {
-    // Repeated evidence coalescing is display/audit metadata, not authority.
+    // Persistence accounting is passive metadata. Only the resulting can_*
+    // eligibility may revoke authority; an unrelated outcome ACK must not
+    // invalidate a displayed Disarm selection while it waits in the mailbox.
     value.coalesced_audit_evidence = 0;
+    value.audit_remaining_bytes = None;
+    value.control_budget_reached = false;
     value
 }
 fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
@@ -709,6 +713,37 @@ mod startup_tests {
     use cansim_physical::{
         gateway_packet_v2::GatewayPacketV2Codec, gateway_session_payload_v2::SessionPayloadV2,
     };
+
+    #[test]
+    fn audit_byte_accounting_is_not_selection_authority_but_eligibility_is() {
+        let before = GuardedMotorSessionV2Snapshot {
+            source_state: Some(RxSessionV2State::Capturing),
+            commands: vec![],
+            cycles_started: 0,
+            cycle_limit: 32,
+            audit_growing: true,
+            audit_remaining_bytes: Some(30000),
+            control_budget_reached: false,
+            commands_omitted: 0,
+            can_arm: true,
+            can_target: false,
+            can_disarm: false,
+            pending: None,
+            armed: false,
+            disarm_confirmed: false,
+            grant_host_deadline_us: None,
+            first_fault: None,
+            audit_failure: None,
+            audit_gap: false,
+            coalesced_audit_evidence: 0,
+        };
+        let mut accounting = before.clone();
+        accounting.audit_remaining_bytes = Some(10000);
+        accounting.control_budget_reached = true;
+        assert_eq!(semantic(before.clone()), semantic(accounting.clone()));
+        accounting.can_arm = false;
+        assert_ne!(semantic(before), semantic(accounting));
+    }
 
     fn vector(text: &str, key: &str) -> Vec<u8> {
         let hex = text

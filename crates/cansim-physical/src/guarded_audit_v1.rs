@@ -21,7 +21,8 @@ pub enum GuardedAuditReasonV1 {
     AuditUnavailable = 4,
     ConnectionClosed = 5,
 }
-/// References are earlier Intent entry indices within the enclosing audit run.
+/// References are earlier Intent entry indices within the enclosing audit run;
+/// CSGAV002 retires those links at a CycleBoundary, never resets global indexes.
 /// GatewayEvidence relates an observation to intent context, never proves an ACK.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GuardedAuditEntryV1 {
@@ -41,6 +42,12 @@ pub enum GuardedAuditEntryV1 {
         at: HostReceiptTimeUs,
         reason: GuardedAuditReasonV1,
         detail: String,
+    },
+    /// CSGAV002 only. Historical link retirement, never live permission or
+    /// actuator-stop proof. V1 finite files reject this extension.
+    CycleBoundary {
+        at: HostReceiptTimeUs,
+        last_request_id: u32,
     },
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +74,19 @@ pub enum GuardedAuditRecoveryV1 {
 pub struct GuardedAuditArchiveV1 {
     pub context: GuardedAuditContextV1,
     pub entries: Vec<GuardedAuditEntryV1>,
+    pub closed: Option<GuardedAuditCloseV1>,
+    pub recovery: GuardedAuditRecoveryV1,
+}
+
+/// Bounded historical page after full-prefix verification; no append ACK.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GuardedAuditPageV2 {
+    pub context: GuardedAuditContextV1,
+    pub entries: Vec<GuardedAuditEntryV1>,
+    pub first_entry: u64,
+    pub total_entries: u64,
+    pub next_entry: Option<u64>,
+    pub growing: bool,
     pub closed: Option<GuardedAuditCloseV1>,
     pub recovery: GuardedAuditRecoveryV1,
 }

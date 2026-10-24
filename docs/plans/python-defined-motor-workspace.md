@@ -462,3 +462,123 @@ owner command history and bounded verified reopening together—not merely raise
 the numeric cap. Long-run acceptance then uses one continuous connection, with
 explicit duration/load/storage bounds. Powered-neutral/reduced-range policy and
 fresh actuator preflight remain separate prerequisites before servo operation.
+
+## WT3b2 — growing required audit and bounded live command history
+
+Software-only continuation from `3eb19a5`, same unmerged demo branch. Remove
+native's32-cycle lifetime restriction without changing firmware, transport,
+one-use grants, per-move explicit actions or failure latches. No HIL access.
+
+Use a new private `CSGAV002` growing companion, same74-byte scoped/CRC header
+and indexed length/body/CRC chain as v1. Existing data tags0..3/footer255 stay;
+tag4 is CycleBoundary: host time `u64`, last request ID `u32`. It is a storage
+reference-retirement fact, not a confirmed bus/actuator stop. V1 rejects tag4
+and keeps all original bounds/readers. Growing requests strictly increase;
+boundary matches the highest request ID and clears only the reader/writer's
+bounded intent-link table. References to retired intents and reused IDs refuse.
+Bodies stay<=512 bytes, live link table<=128, pages1..128; file limit is explicit
+4096 bytes..1 GiB (native64 MiB for this tracer), u32 indexes never wrap.
+This is bounded disk capacity, not infinite recording or power-loss assurance.
+The instance byte reservation is writer policy; this header identifies growing
+format but does not attest the historical native64 MiB selection. The reader
+enforces the format's1 GiB maximum and returns history, not a policy receipt.
+Reserve a worst-case40*(512+12) cycle bytes before Arm (remaining capacity
+already excludes the footer); expected capacity refusal stays healthy with
+capture alive. Unexpected storage errors retain the existing required-audit
+fault/gap behavior. Boundary submission enters an explicit retiring state:
+subsequent old-cycle results are unlinked and faulted, status stops linking,
+and only its exact ACK plus healthy state allows compaction.
+
+Keep exact opaque ACKs in ticket-owned slots rather than an ever-growing worker
+ACK vector. Queue/status remain bounded and no lock spans sink I/O. Growing
+owner admits a boundary only after current-cycle Disarm, settled controller work
+and all preceding ACKs. Only its exact boundary ACK permits compaction/re-arm.
+Keep last64 historical command snapshots plus at most3 active correlations,
+exact omitted-row count, monotonic cycle/request/audit indexes; never reuse IDs
+or clear faults. Late retired results retain unlinked evidence and fault; they
+cannot restore authority. Boundary delays do not block intake. Source closes
+before audit finish/join; interrupted prefixes remain historical/uncertain.
+
+Reader verifies full prefix with bounded link state and returns only the
+requested page. Growing finish uses the same zero-output streaming verifier,
+not a whole-run Vec. No indexed seek/performance guarantee. Legacy finite
+whole-archive reader refuses v2 rather than allocating/returning a partial run.
+Native/UI show growing audit policy and exact command-display omissions; copied
+workspace binding remains before first Arm, not before each cycle. Optional
+trace settings/limits remain independent of required audit.
+
+| Boundary / claim | Focused evidence and near miss | Still unproven |
+| --- | --- | --- |
+| Store -> reader | >1024 entries/>128 lifetime intents via boundaries, paged equality and full-prefix corruption/partial/sidecar/byte-limit tests; old-reference/reused-ID reject | Indexed performance, filesystem power loss |
+| Worker -> owner | Exact ticket ACK survives dropped unrelated tickets, foreign/wrong ACK refuse; blocked boundary cannot re-arm or stall source | OS deadlines/high-load fairness |
+| Owner -> native/UI | >32 cycles on one connection, bounded recent history with exact omissions, actual saved intents before every write; stale/late/fault paths stay inhibited | Physical movements or representative long-duration soak |
+
+TDD, one targeted read-only review of bounded memory/ACK identity/retirement
+ordering and recovery truth. Focused checkpoint tests, strict affected Rust and
+frontend checks at the composed boundary. Full core remains due before demo
+integration. Next is a bounded software soak/load receipt, then separately
+gated powered-neutral policy/preflight; no automatic hardware trial.
+
+### WT3b2 software checkpoint — 2026-10-24
+
+Growing writer/reader, ticket-owned ACKs, explicit retirement state, bounded
+history and native/UI integration are implemented on the same demo branch.
+`attach`/`attach_repeating` keep their finite one/32-cycle contracts; native
+selects the growing64 MiB companion with64 queue slots and40-entry whole-cycle
+reservation. A CycleBoundary is storage history, not a physical-stop fact.
+
+Focused checks pass:
+
+- Nine private audit storage checks plus ten existing companion contracts:
+  1200 entries/400 lifetime intents via boundaries, bounded page and streaming
+  finish, retired-reference/reused-ID refusal, corruption outside a requested
+  page, actual byte limit, partial-write/sync/seal recovery and v1 compatibility.
+- Twenty owner contracts, including the attachment-mode near miss:
+  160 cycles/480 unique intents preserved in a finalized real file, last64
+  historical command rows, whole-cycle capacity refusal with healthy capture,
+  and blocked-boundary late-TX/ordinary-RX input. Prior source/audit/uncertain
+  dispatch guards remain covered. Explicit finite/growing/capacity mismatches
+  refuse before attachment and release the source without a command.
+- 26 background,6 audit-worker and10 command-correlation contracts pass.
+  New unit checks prove ACK slots release while the worker remains alive and
+  passive accounting does not change selection authority; actual eligibility
+  changes still do. Example CLI synthetic simultaneous-success/audit-failure
+  check passes after updating its test-only snapshot fields.
+- All25 guarded native contracts pass, including40 cycles/120 controls on one
+  Discover/Start with saved copied actions and a growing optional trace. Real
+  serialized history reports64 retained rows/56 display omissions; the real
+  panel consumes that golden and shows budget refusal without reconnect.
+- Reference Node24.21.0/npm11.19.0 install, production build and full frontend
+  aggregate pass; desktop strict all-target Clippy passes. Existing two high
+  development dependency audit findings are unchanged, not a clean-audit claim.
+- One targeted review closes both P2 plan findings: reserve full cycle bytes
+  before Arm; unlink old evidence from boundary admission, not only its ACK.
+  Completed-diff review has no remaining actionable P1/P2. The40-cycle test
+  caught a separate passive-byte-accounting selection invalidation, now fixed
+  with a lowest-layer semantic regression and passing native rerun. Its old
+  short-trace helper was replaced by real bounded growing-page verification.
+
+The first broad core attempt at
+`target/cansim/validation/1792874982390720000-74837-0/` is **failed**, not a pass:
+it caught the legacy serial example's test-only snapshot initializer missing
+new fields. It also reports changed Git state while documentation was being
+updated. The initializer is repaired and its focused test passes. This failed
+attempt remains failed, not relabelled by the successful rerun below.
+
+Final selected core gate **PASS** on the frozen feature worktree based on
+`3eb19a5`: `cargo xtask report core`,713 Rust tests, format/strict core lint,
+doc-tests and266 Markdown files. Receipt/log:
+`target/cansim/validation/1792875401274782000-77943-0/`. It records
+`sampled-git-state unchanged` and `final passed`; unselected profiles are not
+claimed run. Desktop strict lint,25 guarded-native checks and frontend gates
+are the separate evidence above. The full run took2210450 ms; this is validation
+wall time, not an application throughput measurement. Subsequent changes are
+documentation-only receipt/handoff updates, followed by docs/diff checks.
+This current core pass supersedes the outstanding core gate at WT1/WT3b1 for
+the present source; earlier interrupted/failed receipts remain unchanged.
+
+No HIL/serial/analyser/flash, connected native-window, physical timing/motion,
+long-duration soak, cross-OS runtime, power-loss or indexed-performance claim.
+No push/merge. User PulseView file stays unchanged. Next eligible product work:
+representative bounded software soak/load, powered-neutral/reduced-range policy
+and fresh hardware preflight; no parked-incident experiment is resumed.
