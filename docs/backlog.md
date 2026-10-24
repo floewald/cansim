@@ -10,11 +10,24 @@ delivery resumes from synchronized `main`, not a merge of experimental tooling.
 Exact source/image state and the next action are in the
 [current-work handoff](plans/current-work.md).
 
-Return to the usable monitor/record/Stop/reopen demo workflow; repair demonstrated
-software blockers with focused regressions. Then select the first declarative
-rest-bus/panel slice and discuss the CAPL-replacement authoring boundary. CAN FD,
-LIN and native platform acceptance retain their existing separate scope/gates.
-No hardware action, feature language choice or gateway rewrite is selected here.
+User clarification: the ESP bench should work; a packaged company demo is not
+the next prerequisite. Approved near-term order, using the existing anchors:
+
+1. One bounded normal-firmware ESP/analyser check, then stop physical trials.
+2. Discuss CAPL replacement and panels together: **F4/M4, W4/W5, L3a/L3i**.
+   Select events/timers, typed actions/signals and the first example before code.
+3. Implement one small rest-bus/panel vertical slice in the existing engine;
+   panel rendering/bindings before a full editor. No language or DSL selected yet.
+4. Complete continuous-recording acceptance: **M2a/R2L, L1/L2**. Growing storage
+   and Settings-bound size limits already exist; finish Stop/limit/failure/reopen,
+   bounded-memory and representative duration/load evidence, not another rewrite.
+5. CAN FD and LIN retain their separate typed/hardware scopes. Physical FD needs
+   suitable hardware; packaging and broad platform rollout are deferred, not
+   hidden gates before CAPL/panel discussion.
+
+The separately requested single post-flash check now
+[passes](../hil/fixtures/main-gateway-check-2026-10-24.md); no further hardware
+action, gateway rewrite or scripting-language choice follows from that result.
 
 ### Previous ordering — 2026-10-19 (historical)
 

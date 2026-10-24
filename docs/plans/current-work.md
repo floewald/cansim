@@ -37,23 +37,30 @@ Preserve untracked `hil/config/pulseview/20261020-uart-can-en-gpio25.pvs`.
 
 ## Product return point
 
-Existing recording growth, Settings-bound size limits and bounded unrecorded
-monitoring are already integrated; do not reimplement them. Use the
-[backlog](../backlog.md) and [demo checkpoint](demo-delivery-checkpoint.md): finish
-the usable monitor → record → Stop → reopen workflow and regress demonstrated
-software blockers, without a visual redesign or another watchdog investigation.
-Native/HIL walkthrough remains separately scoped, not a new run here.
+The requested [single normal-firmware ESP/analyser check](../../hil/fixtures/main-gateway-check-2026-10-24.md)
+passes:60frames, Ready/clean confirmed Stop, no fault/omissions,50M clean samples,
+5478read/112write bytes equal wire. Normal image unchanged, both ports free;
+no retry/control/reset/reflash. Stop hardware trials; incident#86 stays unresolved.
 
-After the demo, discuss/select the first small declarative rest-bus behavior and
-panel bindings before their implementation; CAPL replacement language/editor
-choices remain open. Physical CAN FD needs suitable hardware; initial LIN and
-other providers stay separately scoped. They are not folded into this cleanup.
+User approves this order, matching the [backlog](../backlog.md): CAPL/panel design
+discussion now (**F4/M4, W4/W5, L3a/L3i**), then one small rest-bus/panel example,
+then continuous-recording acceptance (**M2a/R2L, L1/L2**). A packaged demo or broad
+UI overhaul is not a prerequisite. Discuss events/timers, actions/signals and
+declarative panels versus optional code extension before implementation; no
+scripting language, custom DSL or full visual editor has been selected.
+
+Growing recording, Settings-bound size limits and bounded unrecorded monitoring
+are already integrated. Remaining continuous-recording work is user workflow,
+bounded-memory/limit/failure/reopen and representative load/duration acceptance,
+not rebuilding storage. Physical CAN FD needs suitable hardware; LIN and other
+providers remain separately scoped. No new feature code on this cleanup branch.
 
 ## Cleanup acceptance and integration
 
 - Product code remains byte-identical to baseline; only handoff/backlog docs change.
 - Diagnostic branch/raw artifacts and the user's PulseView file remain intact.
-- Investigation is parked, not falsely resolved; no hardware mutation occurs.
+- Investigation is parked, not falsely resolved; the separately approved
+  restoration/check above authorize no further physical action.
 - Validate docs/whitespace and commit this bounded closeout before a new feature.
   Push/merge are separate actions; no unrelated feature is stacked on this branch.
 
