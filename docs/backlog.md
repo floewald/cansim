@@ -14,10 +14,12 @@ User clarification: the ESP bench should work; a packaged company demo is not
 the next prerequisite. Approved near-term order, using the existing anchors:
 
 1. One bounded normal-firmware ESP/analyser check, then stop physical trials.
-2. Discuss CAPL replacement and panels together: **F4/M4, W4/W5, L3a/L3i**.
-   Select events/timers, typed actions/signals and the first example before code.
+2. CAPL/panel discussion and three-role adversarial review are complete for the
+   first direction: **F4/M4, W4/W5, L3a/L3i/L3j**. Python defines/generates
+   inert workspace material; the Rust engine executes supported behavior.
 3. Implement one small rest-bus/panel vertical slice in the existing engine;
-   panel rendering/bindings before a full editor. No language or DSL selected yet.
+   panel rendering/bindings before a full editor. Python definition generation
+   is selected; runtime extension language/ABI and an own DSL remain unselected.
 4. Complete continuous-recording acceptance: **M2a/R2L, L1/L2**. Growing storage
    and Settings-bound size limits already exist; finish Stop/limit/failure/reopen,
    bounded-memory and representative duration/load evidence, not another rewrite.
@@ -28,6 +30,32 @@ the next prerequisite. Approved near-term order, using the existing anchors:
 The separately requested single post-flash check now
 [passes](../hil/fixtures/main-gateway-check-2026-10-24.md); no further hardware
 action, gateway rewrite or scripting-language choice follows from that result.
+
+### Workspace-to-servo tracer bullets — approved direction, not implemented
+
+The subsequent authoring discussion selects Python for **definition and code
+generation**, not live Python control or Python-to-Rust translation. Files can
+be authored in any editor. A small Cansim-owned, versioned definition is the
+native execution boundary; generation/loading grants no physical permission.
+Rust remains the engine; later custom C/Rust models do not own another clock.
+The [first workspace tracer plan](plans/python-defined-motor-workspace.md)
+records the concrete acceptance scope and integration gate. Review its actual
+boundary/tests once during delivery; another broad language review is not needed.
+
+| Item / existing anchors | Bounded outcome and acceptance | Dependency / intentional limit |
+| --- | --- | --- |
+| WT1 — F4/M4, W4/W5, L3i/L3j | Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect actual command/status evidence. Reuse `motor-target-v1`; keep sampled 10 ms input/plant semantics. A changed supported status period changes native publication timing. Invalid references/periods/targets fail before a run. | First implementation after integrating the return-to-backlog closeout. Technical CLI tracer, not the complete desktop workspace or physical servo proof. No runtime Python callbacks. |
+| WT2 — L3a, W4/W5 | Open the saved workspace in the desktop; render two predefined direction/action buttons and separate requested target, reported simulated position and status. Explicit Start/Stop/reset-to-new-run; passive UI reads never advance simulation. Save/reopen preserves definitions, not live authority. | WT1. Renderer/bindings only, no drag-and-drop designer, general widget library or broad UI overhaul. Define the two buttons' fixed-target semantics visibly; no implicit held-button motion. |
+| WT3 — H2b/H2c, A2, L3a | Bind the workspace's supported named actions to the existing fixed guarded ESP profile. Preserve explicit target/interface selection, one-use grants, audit and fault rules; show dispatch, controller result and ECU-reported state separately. Then separately verify bounded servo movement. | WT2 plus fresh hardware identity/ownership and [servo preflight](../hil/docs/servo-actuator-preflight.md), neutral-first/reduced-range and independent power-off. No generic rest-bus TX, auto-arm, hardware access or motion authorized by this backlog. Reported model position is not shaft feedback. |
+| WT4 — L3i/L3j, M4 | Extend generation only against the next concrete example: reusable signal/message declarations, supported receive rules and repetitive native-model/codec scaffolding. Generated and user-authored files stay distinct; document arguments, units, errors and runnable golden examples for human/AI use. | WT1/WT2 feedback. No arbitrary Python expression compiler, live Python runtime, unsupported DBC promise, RAG service or new scheduler. Event-driven versus sampled execution becomes configuration only after its native semantics and bounded reaction behavior are specified/tested. |
+| WT5 — L3a/L3j | Later authoring convenience: drag-and-drop panel builder, VS Code completion/help/templates/validation, then an optional integrated editor if useful. All target the same supported definitions. | A useful workspace first. No arbitrary Python-source round-trip or editor/framework prerequisite for WT1/WT2. |
+| WT6 — L3b, M4/M5 | Later custom native-model tracer: typed inputs/outputs, parameters, initialization/reset and explicit step timing; prove one C or Rust model before selecting an ABI/loader. Keep architectural awareness of external/generated models such as MATLAB models. | A concrete behavior not covered by built-ins. No C/Rust plugin parity, MATLAB importer, model compiler or hard-real-time guarantee selected now. |
+
+After the first useful virtual workspace/panel, return to continuous-recording
+acceptance (**M2a/R2L**) rather than making WT4–WT6 prerequisites. WT3 physical
+preparation can proceed only within its own safety/authority gates. Physical
+CAN FD/LIN retain their separate existing scopes; a Classic-only motor example
+does not narrow the core's CAN-FD support or flatten future LIN semantics.
 
 ### Previous ordering — 2026-10-19 (historical)
 
@@ -335,7 +363,7 @@ not prove the new native binding. No new hardware evidence is claimed.
 | --- | --- | --- |
 | M2/H2d | Native recording start/stop, health and offline reopen. | Finite first capture profile, storage/admission bounds, stop/drain/failure semantics and supported evidence export. Long-duration capture is separate; physical recording needs an ESP run. |
 | F4/M4, W4/W5 | Minimal saved virtual project and one periodic/receive-triggered rest-bus example. | Schema/import references, runtime start/pause/step/stop, supported rules, deterministic ordering and validation. Physical rest-bus TX stays outside this virtual slice. |
-| L3a/L3i | One reusable panel: target input/action, observed position and status. | Versioned widget/binding format, command versus observed feedback, validation and virtual preview. Renderer before drag-and-drop editor. Python/another scripting extension and a DSL remain undecided. |
+| L3a/L3i | One reusable panel: target input/action, observed position and status; WT1/WT2 above. | Versioned widget/binding format, command versus observed feedback, validation and virtual preview. Python definition generation is the selected first authoring tracer; live scripting/native plugins and a DSL remain unselected. Renderer before designer. |
 | H3a/L3c/L3j | Small read-only diagnostic export; curated authoring docs/examples. | Bounded schema and private/unavailable-data handling; API/MCP access policy before external transport. Panel authoring docs need neither Python nor embedded chat. Generated content grants no authority. |
 | A1/A2/H2a/L4 | Generic CAN sender and one second-adapter acceptance profile. | Intent, capabilities, rate/queue limits, cancellation, authority/audit and controller-versus-ECU evidence. Vector needs exact device/SDK/licence/OS discovery; no macOS support assumption. Generic physical TX requires separate HIL. |
 | D8/L10 | Original-ESP32 debugger experiment: matching symbols and ESP-Prog-2/OpenOCD/GDB candidate. | Purchased probe/firmware, wiring, tools, debug eligibility, watchdog/halt effects. Standalone debugging first; Cansim read-only backend before breakpoint controls. Product integration remains after usable CAN workbench/initial LIN. |
@@ -463,8 +491,8 @@ use are stable enough to reveal a concrete need.
 | L1 | Physical CAN FD, then CAN XL, adapter and HIL validation—one explicit capability profile at a time, only with suitable controller/transceiver hardware. | M1, a suitable FD/XL-capable interface/bench |
 | L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
 | L3a | Declarative panels and declarative ECU/scenario rules. Start with a small versioned Cansim-owned panel definition and typed signal/action bindings; later add a drag-and-drop editor with explicit wiring. Keep the editor and running panel separate from the rest-bus engine. Panel actions use application commands and existing authority/audit policy, never direct adapter access. | M4, M5 |
-| L3b | Evaluate a documented scripting SDK and deterministic tracer bullet; Python is a candidate, not a locked language choice. Panels and common periodic/receive-triggered rest-bus behavior should not require scripts. Select an extension against one concrete behavior that declarative rules cannot express clearly. | F5, M5, L3i |
-| L3i | CAPL-replacement authoring experience. | D6, L3a | Define the smallest approachable model for event, periodic, panel, simulation and test behavior: declarative rules/panels first, then evaluate a documented scripting SDK with deterministic virtual tests. Compare human and AI authoring, error diagnostics, virtual-time control, packaging and physical-action policy before selecting a language. Consider a constrained Cansim DSL only if repeated authoring patterns prove a stable syntax and safety benefit; do not create an own language merely to imitate CAPL. |
+| L3b | Later runtime scripting/custom-model extension evaluation, separate from WT1's selected Python definition generator. Common panels/periodic/receive rules execute natively and saved generated definitions run without Python. Choose an extension against one concrete unmet behavior; no live Python runtime or native ABI selected. | F5, M5, L3i, WT6 |
+| L3i | CAPL-replacement authoring experience: WT1–WT4 use Python as a definition/generation frontend and Rust as the behavior engine. No Python-to-native translator; no user async requirement for basic definitions or panels. Validate the small generated definition and native semantics through one virtual tracer before expanding its vocabulary. | D6, L3a; see WT1–WT6 above. |
 | L3c | MCP-style local AI diagnostic and artifact review/preview workflow. | F5, M5 | A model can query typed, bounded Cansim facts—workspace configuration, adapter capabilities, command/audit state, recording health, trace ranges, and diagnostic run summaries—without scraping the GUI or treating console logs as protocol truth. Virtual actions remain separate from explicitly authorized physical actions. |
 | L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |

@@ -42,12 +42,20 @@ passes:60frames, Ready/clean confirmed Stop, no fault/omissions,50M clean sample
 5478read/112write bytes equal wire. Normal image unchanged, both ports free;
 no retry/control/reset/reflash. Stop hardware trials; incident#86 stays unresolved.
 
-User approves this order, matching the [backlog](../backlog.md): CAPL/panel design
-discussion now (**F4/M4, W4/W5, L3a/L3i**), then one small rest-bus/panel example,
-then continuous-recording acceptance (**M2a/R2L, L1/L2**). A packaged demo or broad
-UI overhaul is not a prerequisite. Discuss events/timers, actions/signals and
-declarative panels versus optional code extension before implementation; no
-scripting language, custom DSL or full visual editor has been selected.
+The CAPL/panel discussion and three-role adversarial review now select Python
+for definition/code generation, not runtime control or Python-to-native
+translation. Rust remains the engine; future C/Rust models share its scheduling
+boundary. The user asks to backlog the tracer bullets and begin implementation.
+See **WT1–WT6** in the [backlog](../backlog.md) and the bounded
+[Python-defined workspace tracer](python-defined-motor-workspace.md).
+
+Next: integrate this closeout before new feature code, then WT1 generates,
+validates and runs a saved virtual `motor-target-v1` workspace through real
+native behavior. WT2 adds the small desktop panel; WT3 separately gates guarded
+ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
+plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul
+is not a prerequisite. After a useful virtual workspace/panel, return to
+continuous-recording acceptance (**M2a/R2L**), not a scripting-platform detour.
 
 Growing recording, Settings-bound size limits and bounded unrecorded monitoring
 are already integrated. Remaining continuous-recording work is user workflow,
@@ -57,7 +65,8 @@ providers remain separately scoped. No new feature code on this cleanup branch.
 
 ## Cleanup acceptance and integration
 
-- Product code remains byte-identical to baseline; only handoff/backlog docs change.
+- Product code remains byte-identical to baseline; only docs/receipts and the
+  next bounded implementation plan change.
 - Diagnostic branch/raw artifacts and the user's PulseView file remain intact.
 - Investigation is parked, not falsely resolved; the separately approved
   restoration/check above authorize no further physical action.

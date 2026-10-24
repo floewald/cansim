@@ -72,6 +72,11 @@ for the technical background and realistic fault examples.
   no-drift periodic timing ([ADR 0009](../adr/0009-session-owned-virtual-scheduler.md)).
 - No early CAPL clone, general plugin framework, embedded chat, or physical
   transmission by default.
+- Python definition/code generation is the selected first authoring tracer;
+  generated, validated definitions execute through the Rust engine without
+  runtime Python callbacks. This is an approved target, not implemented
+  authoring/runtime support. See the [workspace tracer](../plans/python-defined-motor-workspace.md)
+  and WT1–WT6 in the [backlog](../backlog.md).
 
 ## Decisions still genuinely open
 
@@ -80,7 +85,7 @@ for the technical background and realistic fault examples.
 | Physical adapter semantics (F1b.2b) | Different capture/echo, capability, timestamp, and diagnostic vocabularies. | Determines what future adapters can claim honestly without changing the virtual transport truth. |
 | Replay semantics (F2b.2) | Deterministic re-run, analysis replay, seed policy, and hardware-clock correlation. | Determines what a replay means without weakening the implemented scheduler order. |
 | Simulation fidelity | Stop at controlled logical faults; add bus-aware load/arbitration; pursue wire/controller fidelity. | Controls effort, realism, and what the tool may truthfully claim. |
-| CAPL replacement path | Declarative rules only; then Python SDK; later a small constrained DSL. | Controls approachability versus expressiveness and safety. |
+| CAPL extension path beyond the selected definition generator | Extend supported native building blocks; later evaluate a native-model or runtime-scripting SDK against unmet behavior. | Python generation is the initial authoring target; live scripting, C/Rust ABI and any own DSL remain unselected. |
 | UI shell | Tauri/React; Electron/React; Qt/QML. | Affects desktop integration and trace performance; the tracer bullet must measure it. |
 | Artifact priorities | DBC/ASC first; ARXML; BLF/MF4; LDF/LIN later. | Controls which real workflows become useful earliest. |
 | Hardware path | ESP32 learning bench; SocketCAN; professional CAN/CAN FD interfaces. | Controls physical proof, timestamp quality, and cost. |
