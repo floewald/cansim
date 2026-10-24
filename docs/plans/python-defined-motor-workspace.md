@@ -1,15 +1,15 @@
 # Python-defined motor workspace — first tracer
 
 Status: user-approved direction and bounded implementation plan, 2026-10-24.
-WT1 implementation in progress on `codex/servo-workspace-demo`. The user now
+WT1/WT2 implementation on `codex/servo-workspace-demo`. The user now
 requests keeping the work on a branch until the workspace is demo-ready, with
 the servo as the eventual demonstration. This explicitly supersedes the prior
 closeout-first integration gate: one expanded demo outcome carries the local
 documentation checkpoint `ca03b7a`, based on synchronized `main`/`origin/main`
 `0ef2118`. The old closeout pointer remains preserved; no stacked feature PR,
 diagnostic-branch merge, push or merge to main. Keep verified local checkpoints
-on this one branch; do not merge merely because WT1 finishes. WT2 and the
-separately gated WT3 remain pending. This plan is the resumption point for WT1
+on this one branch; do not merge merely because a virtual checkpoint finishes.
+The separately gated WT3 remains pending. This plan is the resumption point
 in the [backlog](../backlog.md).
 
 ## Outcome and scope
@@ -54,7 +54,7 @@ hardware mode, arbitrary CAN sender, callback, import path, expression language
 or general project topology is accepted by this profile. Unknown fields and
 unsupported versions fail closed rather than being ignored.
 
-The CLI handles bounded local-file reading and serialization; application types
+The shared local-workspace adapter handles bounded file reading; application types
 own semantic validation and action selection. The application uses the real
 fixture/scenario, whose strict codec and one session scheduler own execution.
 Do not route raw frame choices or physical adapter handles into Python.
@@ -138,7 +138,8 @@ workspace/panel, not blocked on later editor or plugin work.
 The checked fixture constructor, validated application definition/finite runner,
 strict local JSON adapter/CLI and explicit standard-library Python example are
 implemented on the demo branch. See the [user walkthrough and narrow reference](../user-guide/motor-workspace.md).
-WT2 desktop panel/session control and WT3 physical binding remain unimplemented.
+WT2 desktop panel/session control is recorded below; WT3 physical binding remains
+unimplemented.
 
 Red-first evidence: missing fixture/application APIs and unsupported CLI command
 failed before implementation. Focused application tests pass (4), including the
@@ -168,6 +169,79 @@ The documented explicit generation/validate/run path also passes at
 100 ms virtual duration, one command and five statuses at20/40/60/80/100 ms;
 reported actual2/4/6/8/10 ticks versus target750. No hardware was involved.
 
-Next checkpoint: WT2 application-owned interactive virtual session and small
-desktop panel, on this same unmerged branch. Do not merge/push or claim demo
-readiness from the finite CLI alone.
+WT2 below is the next local checkpoint on this same unmerged branch. Do not
+merge/push or claim physical demo readiness from virtual software evidence.
+
+## WT2 — interactive virtual panel checkpoint
+
+Scope: open the existing saved WT1 definition in Bench, explicitly Start a
+fresh virtual run, select either named fixed target, Advance100 ms, inspect
+requested target versus raw-linked reported position/status, Stop, and create
+a new run. This first panel uses **manual virtual stepping**, not a background
+pacer or a UI timer. Merely rendering, refreshing or hiding it cannot advance
+time, transmit, start Python or close a running session. Labels state this.
+
+The application owns the lifecycle and real fixture. Stop freezes history and
+refuses further commands/advancement; a new run creates fresh state. Retain the
+60 s virtual-time cap and add a 256-command/run cap so repeated clicks at one
+timestamp cannot grow history indefinitely. Native snapshots expose the last64
+logical observations with exact display omissions and the latest raw-linked
+status separately. No received status exists before publication; do not display
+the requested target or internal plant state as received feedback.
+
+CLI and native share one coarse local-workspace adapter for the versioned file
+reader, avoiding duplicate permissive JSON parsers. Native file I/O runs outside
+the session mutex; a running session cannot be replaced on load/reset. Owned
+canonical decimal tokens reject stale session commands and reads after reload
+or New run. The frontend serializes explicit actions, rejects mismatched/late
+replies and performs no mount/unmount lifecycle mutation. Browser preview
+refuses these commands. Explicit passive current-owner recovery restores
+presentation after a lost replacement reply/webview reload; ordinary token
+checks remain strict. Uncertain replies inhibit new input until Refresh/recovery.
+No file editing, general panel schema or saved live
+state is introduced: the two-action built-in renderer consumes WT1's definition.
+
+| Boundary / claim | Smallest check and near miss | Still unproven |
+| --- | --- | --- |
+| Definition -> interactive model | Start/action/advance/stop/new-state tests using the actual fixture; stopped/unknown/excessive actions preserve state. Reverse toward a lower target in the same run, not by restarting at0. | Host pacing, physical motion. |
+| Shared file reader -> native owned session | Open actual Python-generated JSON via the shared strict reader; passive snapshots do not change time. Unknown token, running replacement and invalid file leave the old session intact. | Native window/file-dialog experience; adversarial filesystem sandbox. |
+| Native DTO -> panel | Real native-serialized Ready/100 ms golden checked in Rust and consumed by the real component; controlled missing/mismatched replies, lost-token recovery, double/stale actions and intent/status/omission labels. | Native window, physical use and live timing. |
+
+Use TDD, then one targeted lifecycle/producer-consumer review of the actual
+diff before final checks. Inner checks are the new application contract, focused
+native module tests and new browserless panel test. At the completed WT2 boundary
+run strict affected Rust lint, frontend install/build/aggregate and documentation
+checks. The complete core gate remains required before the demo/main integration;
+do not repeatedly run the full repository suite for each intermediate checkpoint.
+No hardware open, firmware mutation, physical command or push/merge is authorized.
+
+### WT2 software checkpoint — 2026-10-24
+
+Implemented application session, shared strict file adapter, native owned
+commands/bundled example and Bench panel. Red-first application/session and
+frontend checks precede implementation. The actual JSON boundary test exposed
+extra fields ignored on no-argument serde unit variants; empty struct variants
+now reject them. The targeted lifecycle reviewer found lost replacement replies
+could strand the old token. Passive explicit current-owner recovery plus
+lost-New-run/reload regressions close that P2; reviewer independently confirms
+the browserless test and producer-fixture consumption. No second design review.
+
+Evidence:3 interactive application tests,3 native tests and4 shared-reader CLI
+composition tests pass. Native tests use actual Python generation and the real
+fixture/serializer. Node24.21.0/npm11.19.0 lockfile install, TypeScript/Vite build
+and full fail-fast frontend aggregate pass, as does affected all-target strict
+Clippy (application/local adapter/CLI/desktop). Docs/whitespace gate accompanies
+the checkpoint. The full Rust-core gate interrupted at WT1 remains incomplete;
+it is still due before demo/main integration, not silently relabelled passed.
+
+Install audit reports two high-severity findings in existing development
+dependencies (`vite`, `source-map-js`); `npm audit --omit=dev` reports0. No
+dependency/lockfile repair is included here. Resolve in a separately reviewed
+tooling patch before promoting/distributing a draft or exposing the dev server.
+Native-window walkthrough, other OS runtime, pacing/load and physical servo
+acceptance remain unproven. HIL is untouched. No push or merge.
+
+Next: native-window walkthrough of **Bench → Open example**, then WT3's explicit
+guarded workspace/action binding and fresh actuator preflight. The version1
+definition remains virtual-only; do not silently retarget its buttons to ESPs.
+Continue related software on this branch; physical actions need fresh authority.

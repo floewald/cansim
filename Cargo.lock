@@ -259,7 +259,7 @@ dependencies = [
  "cansim-core",
  "cansim-esp32-serial",
  "cansim-physical",
- "serde",
+ "cansim-workspace-local",
  "serde_json",
 ]
 
@@ -282,6 +282,7 @@ dependencies = [
  "cansim-core",
  "cansim-esp32-serial",
  "cansim-physical",
+ "cansim-workspace-local",
  "serde",
  "serde_json",
  "serialport",
@@ -328,6 +329,15 @@ version = "0.1.0"
 dependencies = [
  "cansim-core",
  "cansim-physical",
+]
+
+[[package]]
+name = "cansim-workspace-local"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

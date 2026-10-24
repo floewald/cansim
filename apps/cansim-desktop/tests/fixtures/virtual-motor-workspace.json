@@ -1,0 +1,19 @@
+{
+  "ready": {
+    "token": "1", "name": "Virtual motor bench", "phase": "ready", "virtualTimeNs": "0", "statusPeriodMs": 100,
+    "actions": [{ "id": "direction_1", "targetTicks": 750 }, { "id": "direction_2", "targetTicks": 250 }],
+    "admittedCommands": 0, "requestedTargetTicks": null, "latestStatus": null, "observations": [],
+    "omittedObservations": "0", "totalObservations": "0", "fault": null
+  },
+  "observed": {
+    "token": "1", "name": "Virtual motor bench", "phase": "running", "virtualTimeNs": "100000000", "statusPeriodMs": 100,
+    "actions": [{ "id": "direction_1", "targetTicks": 750 }, { "id": "direction_2", "targetTicks": 250 }],
+    "admittedCommands": 1, "requestedTargetTicks": 750,
+    "latestStatus": { "rawSequence": "7", "atNs": "100000000", "targetTicks": 750, "actualTicks": 10, "moving": true },
+    "observations": [
+      { "sequence": "3", "atNs": "0", "identifier": 256, "data": [238, 2, 1] },
+      { "sequence": "7", "atNs": "100000000", "identifier": 257, "data": [10, 0, 238, 2, 3, 0, 100, 0] }
+    ],
+    "omittedObservations": "0", "totalObservations": "2", "fault": null
+  }
+}

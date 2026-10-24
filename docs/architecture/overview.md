@@ -495,6 +495,20 @@ gateway lease and existing confirmation/authority/audit guards are unchanged.
 
 ## Ownership and dependency direction
 
+The [target workspace tracer](../plans/python-defined-motor-workspace.md) now
+adds a separate application-owned `motor-target-v1` virtual session. Validated
+inert definitions feed its real fixture; Python runs only during explicit code
+generation. The coarse `cansim-workspace-local` adapter shares bounded strict
+local-file parsing between CLI and desktop, separate from imported definitions.
+Native ownership serializes lifecycle operations, assigns process-local tokens
+and refuses stale input/running replacement; file I/O stays outside that lock.
+Bench renders its two fixed-target actions, requested versus raw-linked reported
+state and last64 original observations. Start/target/Advance/Stop/New run are
+explicit; reads and navigation cannot advance time. Passive current-owner
+recovery repairs presentation after lost replies without granting any new
+authority. Runs are bounded to60 s virtual time/256 commands, not continuous
+real-time execution, physical control or durable recording.
+
 ```text
 Desktop UI / local automation clients
                 ↓

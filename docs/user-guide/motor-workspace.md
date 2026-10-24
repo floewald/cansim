@@ -1,7 +1,48 @@
 # Python-defined virtual motor workspace
 
-WT1 is a finite command-line authoring/execution tracer. It is not yet the
-desktop panel, an extensible model SDK or a physical servo controller.
+The first workspace supports finite command-line execution and a small native
+Bench panel with explicit virtual stepping. It is not an extensible model SDK
+or a physical servo controller.
+
+## Try the desktop panel
+
+Open **Bench → Open example** in the native desktop app. No generation step is
+required for the bundled example. Or paste the absolute path to your generated
+JSON below and choose **Open generated workspace**. This reads the same strict
+definition as the CLI; it never executes Python. Browser preview refuses the
+interactive commands.
+
+1. **Start virtual run** creates the model; virtual time remains0.
+2. Select `direction_1 → target750 ticks`. Requested target changes, but no
+   reported status exists yet.
+3. **Advance100 ms** explicitly advances the native engine. With the example's
+   100 ms status period, reported actual becomes10 ticks and reported target750.
+   The status includes its original raw sequence and virtual timestamp.
+4. Select another target and advance again within this same run. Both default
+   presets initially increase position from0. To demonstrate reversal quickly,
+   generate a definition with the second target0; it then reverses toward0 from
+   the position reached by the first action.
+5. **Stop virtual run** freezes the run, refusing further targets/advancement.
+   **New virtual run** creates fresh state/history from the same definition.
+
+Time advances only through the explicit Advance button: there is no wall-clock
+pacer, UI timer or continuous background motion. Refresh, navigation and Settings
+do not advance/start/stop the run. Stop here is a simulation lifecycle action,
+not a CAN Stop command or an actuator-stop claim. Runs end at60 s virtual time;
+at most256 target commands are admitted per run. New run discards the previous
+in-memory run; neither live state nor its trace is saved to the definition.
+
+The last64 original logical observations are displayed, with exact omitted-row
+counts—not CAN loss. Latest status stays separately available even if its raw
+row has left that window. Requested input and ECU-reported simulated feedback
+remain distinct; ticks are not degrees or measured shaft position.
+
+After a failed command reply, Refresh is required before more input. Stop stays
+available for a displayed running run. If a replacement reply was lost or the
+webview reloaded, **Recover current virtual workspace** explicitly reads the
+native owner's current token/snapshot. It never starts or replaces a run and
+is also available without a displayed token. There is no automatic reconnect,
+retry or mount-time workspace access.
 
 ## First run
 
@@ -45,8 +86,8 @@ These objects describe a built-in Rust model. They are not callbacks, an async
 API, or a compiler for arbitrary Python calculations. `direction_1` and
 `direction_2` are fixed target presets, not held-button velocity controls. From
 position0, either preset initially increases position; the second name does
-not prove reverse motion. The upcoming interactive panel must make this meaning
-visible and allow a later command within the same run.
+not prove reverse motion. The interactive panel labels the fixed target
+and allows a later command within the same run.
 
 Regenerate to a new filename, validate, then run it. For a quick timing change:
 

@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Recover ownership after an uncertain token-changing action
+
+The virtual workspace review found that lost New-run/reload replies strand a
+UI that can refresh only its old token. Keep stale-token mutation refusal, but
+offer explicit passive current-owner recovery, including after webview reload.
+Test successful native replacement plus lost response, then recover and act on
+the new token. Recovery must neither start nor replace a run and must not happen
+on mount. The same boundary check found serde internally tagged unit variants
+ignore extra keys despite `deny_unknown_fields`; empty struct variants preserve
+the strict no-extra-input contract. Exercise actual JSON, not only Rust enums.
+
 ## 2026-10: Place async test barriers at publication boundaries
 
 The growing-RX blocked-writer test could overflow its capacity1 queue before

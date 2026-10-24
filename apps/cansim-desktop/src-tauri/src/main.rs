@@ -18,6 +18,7 @@ mod latest_messages;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
+mod virtual_motor_workspace;
 
 use latest_messages::{DesktopLatestMessages, desktop_latest_messages};
 use physical_latest_messages::{DesktopPhysicalLatestMessages, desktop_physical_latest_messages};
@@ -1561,6 +1562,7 @@ fn main() {
         .manage(guarded_v2::NativeGuardedV2::default())
         .manage(hardware_setup::NativeCanSetup::default())
         .manage(hardware_setup_storage::CanSetupStorageIo::default())
+        .manage(virtual_motor_workspace::NativeVirtualMotorWorkspace::default())
         .manage(DesktopState {
             gateway_leases: gateway_lease::GatewayLeases::default(),
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
@@ -1572,6 +1574,9 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            virtual_motor_workspace::load_virtual_motor_workspace,
+            virtual_motor_workspace::get_virtual_motor_workspace,
+            virtual_motor_workspace::control_virtual_motor_workspace,
             hardware_setup::get_can_hardware_setup,
             hardware_setup::save_can_hardware_binding,
             hardware_setup::remove_can_hardware_binding,

@@ -146,8 +146,11 @@ non-claims. Before changing its backend mapping, run
 
 The first window shell opens **Analysis** by default. Its toolbar selects the
 virtual motor or development recording inspector. **Operate** contains the
-existing fake Motor Bench and explicit-port H1/H2 tools. Hardware and Bench
-are clearly labelled placeholders; they cannot apply settings. The narrow
+existing fake Motor Bench and explicit-port H1/H2 tools. **Bench** now offers
+the [virtual motor workspace](../user-guide/motor-workspace.md): explicitly load
+a saved definition/bundled example, Start, choose targets and manually Advance
+the native virtual clock. It has no hardware authority. Hardware offers explicit
+read-only discovery and separately saved CAN bindings, not a device editor. The narrow
 left activity bar switches workspaces; **Settings** at its bottom opens a
 separate full-width view, with Appearance offering System, Dark and Light.
 Settings starts closed; **Back to workspace** or a workspace button returns

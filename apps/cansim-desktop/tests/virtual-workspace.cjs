@@ -1,0 +1,120 @@
+// Real panel with controlled replies; native/application composition is tested in Rust.
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const assert = require('node:assert/strict'), ts = require('typescript'), React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/VirtualMotorWorkspace.tsx'), 'utf8'), {
+  compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+function harness(preview = false) {
+  let cursor = 0; const hooks = [], effects = [], calls = [], pending = [], exports = {};
+  vm.runInNewContext(compiled, { exports, require(name) {
+    if (name === 'react') return { ...React,
+      useState(initial) { const i = cursor++; if (!(i in hooks)) hooks[i] = initial;
+        return [hooks[i], v => { hooks[i] = typeof v === 'function' ? v(hooks[i]) : v; }]; },
+      useRef(initial) { const i = cursor++; return hooks[i] ??= { current: initial }; },
+      useEffect(callback, deps) { const i = cursor++; const old = hooks[i];
+        if (!old || deps.some((d, j) => d !== old.deps[j])) {
+          old?.cleanup?.(); const entry = { deps, callback }; hooks[i] = entry;
+          effects.push(() => { entry.cleanup = callback(); });
+        } },
+    };
+    if (name === './desktopBridge') return { browserPreview: preview, invoke(command, args) {
+      calls.push({ command, args }); return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+    } };
+    return require(name);
+  } });
+  const render = () => { cursor = 0; const tree = exports.VirtualMotorWorkspace();
+    while (effects.length) effects.shift()(); return tree; };
+  const all = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
+  return { calls, pending, render, html: () => renderToStaticMarkup(render()),
+    node: (type, label) => all(render()).find(n => n.type === type && (n.props['aria-label'] === label || n.props.children === label)),
+    unmount: () => hooks.forEach(h => h?.cleanup?.()),
+    replay: () => { hooks.forEach(h => h?.cleanup?.()); hooks.forEach(h => { if (h?.callback) h.cleanup = h.callback(); }); },
+    state: () => JSON.stringify(hooks),
+  };
+}
+// Produced by the real native session/serializer. The Rust panel_contract test
+// checks this exact fixture on every run, not an independently matching fake.
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/virtual-motor-workspace.json'), 'utf8'));
+const ready = fixture.ready;
+const running = { ...ready, phase: 'running' };
+const click = (h, label) => h.node('button', label).props.onClick();
+async function reply(h, action, report) { const request = click(h, action); h.pending.shift().resolve(report); await request; }
+(async () => {
+  const h = harness(); h.render(); h.render(); assert.equal(h.calls.length, 0);
+  const open = click(h, 'Open example'); const duplicate = click(h, 'Open example');
+  assert.equal(h.calls.length, 1); assert.equal(h.calls[0].command, 'load_virtual_motor_workspace');
+  assert.equal(h.calls[0].args.path, null); assert.equal(h.node('button', 'Open example').props.disabled, true);
+  h.pending.shift().resolve(ready); await open; await duplicate;
+  assert.match(h.html(), /manual stepping/); assert.match(h.html(), /No status received yet/);
+  assert.equal(h.node('button', 'Target direction_1').props.disabled, true);
+  await click(h, 'Target direction_1'); assert.equal(h.calls.length, 1, 'handler refuses target before Start');
+  await reply(h, 'Start virtual run', running);
+  assert.equal(h.node('button', 'Open example').props.disabled, true);
+  await click(h, 'Open example'); assert.equal(h.calls.length, 2, 'cannot replace a running run');
+  const target = click(h, 'Target direction_1');
+  assert.equal(h.calls.at(-1).args.token, '1'); assert.equal(h.calls.at(-1).args.action.kind, 'target');
+  assert.equal(h.calls.at(-1).args.action.actionId, 'direction_1');
+  h.pending.shift().resolve({ ...running, requestedTargetTicks: 750, admittedCommands: 1 }); await target;
+  assert.match(h.html(), /Requested target<\/dt><dd>750 ticks/); assert.match(h.html(), /No status received yet/);
+  const observed = { ...running, virtualTimeNs: '100000000', requestedTargetTicks: 750, admittedCommands: 1,
+    latestStatus: { rawSequence: '8', atNs: '100000000', targetTicks: 750, actualTicks: 10, moving: true },
+    observations: [{ sequence: '8', atNs: '100000000', identifier: 257, data: [10, 0, 238, 2, 3, 0, 100, 0] }], totalObservations: '65', omittedObservations: '64' };
+  await reply(h, 'Advance 100 ms', observed);
+  assert.equal(h.calls.at(-1).args.action.deltaMs, 100);
+  assert.match(h.html(), /Reported actual<\/dt><dd>10 ticks/); assert.match(h.html(), /raw #8/);
+  assert.match(h.html(), /64 earlier observations omitted from this display/); assert.match(h.html(), /not CAN loss/);
+  assert.match(h.html(), /0x101/); assert.match(h.html(), /0a 00 ee 02 03 00 64 00/);
+  const composed = harness(); composed.render(); await reply(composed, 'Open example', ready);
+  await reply(composed, 'Start virtual run', running);
+  await reply(composed, 'Advance 100 ms', fixture.observed);
+  assert.match(composed.html(), /Reported actual<\/dt><dd>10 ticks/);
+  assert.match(composed.html(), /raw #7/); assert.match(composed.html(), /0a 00 ee 02 03 00 64 00/);
+  // An uncertain command completion must not authorize more input using the previous snapshot.
+  const failed = click(h, 'Target direction_2'); h.pending.shift().reject('reply lost'); await failed;
+  assert.match(h.html(), /reply lost/); assert.equal(h.node('button', 'Advance 100 ms').props.disabled, true);
+  await click(h, 'Advance 100 ms'); assert.equal(h.calls.length, 5);
+  assert.equal(h.node('button', 'Stop virtual run').props.disabled, false, 'Stop remains available for recovery');
+  await reply(h, 'Refresh virtual snapshot', observed);
+  assert.equal(h.calls.at(-1).command, 'get_virtual_motor_workspace');
+  assert.equal(h.node('button', 'Advance 100 ms').props.disabled, false);
+  const wrong = click(h, 'Advance 100 ms'); h.pending.shift().resolve({ ...observed, token: '2' }); await wrong;
+  assert.match(h.html(), /different virtual run/); assert.match(h.html(), /100 ms/);
+  await reply(h, 'Stop virtual run', { ...observed, phase: 'stopped' });
+  assert.equal(h.node('button', 'Target direction_1').props.disabled, true);
+  await reply(h, 'New virtual run', { ...ready, token: '2' });
+  assert.match(h.html(), /No status received yet/); assert.ok(!h.html().includes('raw #8'));
+  h.node('input', 'Generated workspace path').props.onChange({ target: { value: '/tmp/my-workspace.json' } });
+  await reply(h, 'Open generated workspace', { ...ready, token: '3' });
+  assert.equal(h.calls.at(-1).args.path, '/tmp/my-workspace.json');
+  await reply(h, 'Start virtual run', { ...running, token: '3', admittedCommands: 256 });
+  assert.equal(h.node('button', 'Target direction_1').props.disabled, true);
+  await reply(h, 'Refresh virtual snapshot', { ...ready, token: '3', phase: 'completed', virtualTimeNs: '60000000000' });
+  assert.equal(h.node('button', 'Advance 100 ms').props.disabled, true);
+  assert.equal(h.node('button', 'New virtual run').props.disabled, false);
+  const gone = harness(); gone.render(); const late = click(gone, 'Open example'), pending = gone.pending.shift();
+  gone.unmount(); const before = gone.state(); pending.resolve(ready); await late; assert.equal(gone.state(), before);
+  const replayed = harness(); replayed.render(); const stale = click(replayed, 'Open example'), old = replayed.pending.shift();
+  replayed.replay(); old.resolve(ready); await stale;
+  assert.ok(!replayed.html().includes('Start virtual run')); assert.equal(replayed.node('button', 'Open example').props.disabled, false);
+  const preview = harness(true); assert.match(preview.html(), /unavailable in browser preview/); assert.equal(preview.calls.length, 0);
+  const retry = harness(); retry.render(); const failedLoad = click(retry, 'Open example');
+  retry.pending.shift().reject('invalid file'); await failedLoad;
+  assert.equal(retry.node('button', 'Open example').props.disabled, false, 'initial load failure must not strand a tokenless panel');
+  await reply(retry, 'Open example', ready);
+  // Native replacement can succeed even when the reply is lost. Recover the
+  // current owner explicitly, without issuing another replacement or Start.
+  await reply(retry, 'Start virtual run', running);
+  await reply(retry, 'Stop virtual run', { ...running, phase: 'stopped' });
+  const lostNew = click(retry, 'New virtual run'); retry.pending.shift().reject('new run reply lost'); await lostNew;
+  await reply(retry, 'Recover current virtual workspace', { ...ready, token: '2' });
+  assert.equal(retry.calls.at(-1).command, 'get_virtual_motor_workspace');
+  assert.equal(retry.calls.at(-1).args.token, null);
+  await reply(retry, 'Start virtual run', { ...running, token: '2' });
+  assert.equal(retry.calls.at(-1).args.token, '2');
+  const reloaded = harness(); reloaded.render();
+  await reply(reloaded, 'Recover current virtual workspace', running);
+  assert.equal(reloaded.calls.length, 1, 'explicit recovery is passive, never mount I/O or implicit Start');
+  assert.equal(reloaded.node('button', 'Stop virtual run').props.disabled, false);
+  console.log('Virtual workspace panel passed: manual lifecycle, intent/status separation, uncertainty and lifetime isolation.');
+})().catch(e => { console.error(e); process.exitCode = 1; });

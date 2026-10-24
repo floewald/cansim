@@ -66,8 +66,21 @@ was deliberately interrupted during broad tests after successful fmt/Clippy;
 it is failed/incomplete, not passing merge evidence. Full gates remain due at
 the expanded demo boundary. See plan for exact evidence/non-claims.
 
-Next implement WT2 on this branch: the application-owned interactive virtual
-session and small desktop panel. WT3 separately gates guarded
+WT2 is now implemented as a local software checkpoint: Bench opens a bundled
+or saved definition, Start/target/Advance100 ms/Stop/New run operate one real
+application-owned virtual session. Manual stepping only; requested input stays
+distinct from raw-linked received status. Bound:60 s virtual/256 commands,
+last64 observations with display omissions. Explicit passive current-owner
+recovery handles lost replacement replies/webview reload; no mount I/O.
+Three application +3 native +4 CLI composition tests pass, including native
+serialized DTOs consumed by the real panel and actual Python file input.
+Affected strict Clippy, Node24.21.0/npm11.19.0 install/build/full frontend
+aggregate pass. The lifecycle review's one P2 is fixed and closed. Full core
+gate remains due before demo/main integration, not a WT2 pass claim.
+
+Next: native-window Bench walkthrough, then WT3's explicit guarded workspace
+binding/preflight on this branch. The saved version1 remains virtual-only;
+no automatic retargeting of its buttons. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul
 is not a prerequisite. After a useful virtual workspace/panel, return to
@@ -77,8 +90,13 @@ Growing recording, Settings-bound size limits and bounded unrecorded monitoring
 are already integrated. Remaining continuous-recording work is user workflow,
 bounded-memory/limit/failure/reopen and representative load/duration acceptance,
 not rebuilding storage. Physical CAN FD needs suitable hardware; LIN and other
-providers remain separately scoped. WT1 uses no hardware; WT2 panel and WT3
-guarded ESP/servo acceptance remain pending.
+providers remain separately scoped. WT1/WT2 use no hardware; native-window
+walkthrough and WT3 guarded ESP/servo acceptance remain pending.
+
+The existing development dependency audit reports two high-severity findings
+(`vite`, `source-map-js`), with no production-dependency findings. No dependency
+upgrade was mixed into WT2; a focused tooling repair is due before promotion
+or dev-server exposure. See the workspace plan for the receipt and non-claims.
 
 ## Local checkpoints and integration
 

@@ -230,7 +230,7 @@ pub struct MotorWorkspaceError {
     pub detail: String,
 }
 
-fn invalid(field: impl Into<String>, detail: impl Into<String>) -> MotorWorkspaceError {
+pub(super) fn invalid(field: impl Into<String>, detail: impl Into<String>) -> MotorWorkspaceError {
     MotorWorkspaceError {
         field: field.into(),
         detail: detail.into(),

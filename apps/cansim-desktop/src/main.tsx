@@ -7,7 +7,8 @@ import type { PhysicalBenchSample } from "./physicalChartModel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GuardedV2Monitor } from "./GuardedV2Monitor";
 import { createRoot } from "react-dom/client";
-import { WorkbenchShell, BenchPlaceholder } from "./WorkbenchShell";
+import { WorkbenchShell } from "./WorkbenchShell";
+import { VirtualMotorWorkspace } from "./VirtualMotorWorkspace";
 import { HardwareWorkspace } from "./HardwareWorkspace";
 import { CanHardwareSetup } from "./CanHardwareSetup";
 import { LatestMessages } from "./LatestMessages";
@@ -290,7 +291,7 @@ export function App() {
     onRestorePanes={() => { setChartsVisible(true); setTracesVisible(true); }}
     physicalToolsVisited={physicalToolsVisited} toolbar={toolbar}>
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /><CanHardwareSetup /></section>
-    <section data-workspace="bench" hidden={workspace !== "bench"}><BenchPlaceholder /></section>
+    <section data-workspace="bench" hidden={workspace !== "bench"}><VirtualMotorWorkspace /></section>
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
     <h1>{mode === "motor" ? "Virtual workbench" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
     {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}

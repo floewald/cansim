@@ -92,12 +92,16 @@ pub use can_hardware_setup::{
     CanChannelBinding, CanHardwareSetup, CanSetupError, CanSetupProvider, MAX_CAN_SETUP_BINDINGS,
 };
 mod finite_recording_workspace;
+mod interactive_motor_workspace;
 mod latest_message;
 mod live_motor_h2;
 mod live_physical_feed;
 mod motor_dbc_trace;
 mod motor_trace;
 mod motor_workspace;
+pub use interactive_motor_workspace::{
+    MotorWorkspacePhase, MotorWorkspaceSession, MotorWorkspaceSessionSnapshot,
+};
 mod physical_diagnostics;
 mod physical_motor_bench;
 mod physical_motor_command;
