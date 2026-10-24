@@ -14,6 +14,21 @@ const PLANT_TICK_NANOS: u64 = 10_000_000;
 const STATUS_PERIOD_NANOS: u64 = 100_000_000;
 const HEARTBEAT_PERIOD_NANOS: u64 = 500_000_000;
 
+/// Conservative saved-workspace profile: align status with the fixed plant tick.
+pub const MIN_STATUS_PERIOD_MS: u64 = 10;
+/// Largest supported publication period in the first configurable fixture.
+pub const MAX_STATUS_PERIOD_MS: u64 = 1_000;
+
+/// Checks the publication setting without constructing or advancing a scenario.
+pub fn validate_status_period_ms(period_ms: u64) -> Result<(), MotorTargetScenarioError> {
+    if !(MIN_STATUS_PERIOD_MS..=MAX_STATUS_PERIOD_MS).contains(&period_ms)
+        || !period_ms.is_multiple_of(10)
+    {
+        return Err(MotorTargetScenarioError::InvalidStatusPeriodMs { period_ms });
+    }
+    Ok(())
+}
+
 /// The selected virtual CAN endpoint for this fixture.
 pub const MOTOR_TARGET_V1_ENDPOINT: CanEndpointId = CanEndpointId::new(2);
 /// Virtual controller actor that originates motor commands.
@@ -41,6 +56,14 @@ impl MotorTargetScenario {
     /// Creates an isolated virtual controller/motor network at time zero.
     #[must_use]
     pub fn new() -> Self {
+        Self::with_status_period_ms(STATUS_PERIOD_NANOS / 1_000_000)
+            .expect("the default status period is in the supported fixture profile")
+    }
+
+    /// Creates the same fixture with a checked 10..=1000 ms status period in
+    /// 10 ms increments. Plant/input and heartbeat semantics do not change.
+    pub fn with_status_period_ms(period_ms: u64) -> Result<Self, MotorTargetScenarioError> {
+        validate_status_period_ms(period_ms)?;
         let mut session = VirtualCanSession::new();
         session
             .add_bus(MOTOR_TARGET_V1_ENDPOINT)
@@ -61,8 +84,8 @@ impl MotorTargetScenario {
             .expect("fresh target scenario can schedule plant ticks");
         let status_schedule = session
             .schedule_periodic_at(
-                VirtualInstant::from_nanos(STATUS_PERIOD_NANOS),
-                cansim_core::VirtualDuration::from_nanos(STATUS_PERIOD_NANOS),
+                VirtualInstant::from_nanos(period_ms * 1_000_000),
+                cansim_core::VirtualDuration::from_nanos(period_ms * 1_000_000),
                 VirtualPhase::Publish,
             )
             .expect("fresh target scenario can schedule status");
@@ -74,14 +97,14 @@ impl MotorTargetScenario {
             )
             .expect("fresh target scenario can schedule heartbeat");
 
-        Self {
+        Ok(Self {
             session,
             ecu: MotorEcu::new(),
             plant_schedule,
             status_schedule,
             heartbeat_schedule,
             pending_input: None,
-        }
+        })
     }
 
     /// Returns current virtual time.
@@ -224,6 +247,7 @@ impl Default for MotorTargetScenario {
 /// Failure while executing the target fixture on the virtual bus.
 #[derive(Debug)]
 pub enum MotorTargetScenarioError {
+    InvalidStatusPeriodMs { period_ms: u64 },
     VirtualSession(VirtualCanSessionError),
     NextPlantTickOverflow { now: VirtualInstant },
     UnexpectedSchedule { schedule_id: VirtualScheduleId },
@@ -232,6 +256,10 @@ pub enum MotorTargetScenarioError {
 impl fmt::Display for MotorTargetScenarioError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidStatusPeriodMs { period_ms } => write!(
+                formatter,
+                "status_period_ms must be 10..=1000 in 10 ms increments, got {period_ms}"
+            ),
             Self::VirtualSession(error) => {
                 write!(formatter, "target motor virtual-session error: {error}")
             }
@@ -253,7 +281,9 @@ impl Error for MotorTargetScenarioError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::VirtualSession(error) => Some(error),
-            Self::NextPlantTickOverflow { .. } | Self::UnexpectedSchedule { .. } => None,
+            Self::InvalidStatusPeriodMs { .. }
+            | Self::NextPlantTickOverflow { .. }
+            | Self::UnexpectedSchedule { .. } => None,
         }
     }
 }

@@ -1,9 +1,16 @@
 # Python-defined motor workspace — first tracer
 
 Status: user-approved direction and bounded implementation plan, 2026-10-24.
-Not implemented. First integrate the verified `codex/return-to-product-backlog`
-closeout; do not stack feature code on that branch. This plan is the resumption
-point for WT1 in the [backlog](../backlog.md).
+WT1 implementation in progress on `codex/servo-workspace-demo`. The user now
+requests keeping the work on a branch until the workspace is demo-ready, with
+the servo as the eventual demonstration. This explicitly supersedes the prior
+closeout-first integration gate: one expanded demo outcome carries the local
+documentation checkpoint `ca03b7a`, based on synchronized `main`/`origin/main`
+`0ef2118`. The old closeout pointer remains preserved; no stacked feature PR,
+diagnostic-branch merge, push or merge to main. Keep verified local checkpoints
+on this one branch; do not merge merely because WT1 finishes. WT2 and the
+separately gated WT3 remain pending. This plan is the resumption point for WT1
+in the [backlog](../backlog.md).
 
 ## Outcome and scope
 
@@ -55,7 +62,9 @@ Do not route raw frame choices or physical adapter handles into Python.
 Expose the status period through a checked fixture configuration preserving
 existing default behavior and tests. Keep the plant tick at 10 ms and heartbeat
 at its existing 500 ms. Select conservative period/duration/action-count/file
-bounds in the implementation; document their units and near misses. No
+bounds in the implementation; document their units and near misses. WT1 selects
+16 KiB input, exactly two actions, 10..1000 ms status in 10 ms steps and
+1..60000 ms finite duration. No
 unbounded run, journal or live display is introduced by this finite tracer.
 
 The first command-line operations are validate and finite run with an explicit
@@ -123,3 +132,42 @@ than reserving unused schema fields now. WT3 uses the separately reviewed
 does not grant physical permission or prove shaft position. Continuous-recording
 acceptance remains the next independent backlog priority after a useful virtual
 workspace/panel, not blocked on later editor or plugin work.
+
+## WT1 checkpoint — local implementation
+
+The checked fixture constructor, validated application definition/finite runner,
+strict local JSON adapter/CLI and explicit standard-library Python example are
+implemented on the demo branch. See the [user walkthrough and narrow reference](../user-guide/motor-workspace.md).
+WT2 desktop panel/session control and WT3 physical binding remain unimplemented.
+
+Red-first evidence: missing fixture/application APIs and unsupported CLI command
+failed before implementation. Focused application tests pass (4), including the
+maximum 60 s virtual run; fixture tests pass (16); CLI composition passes (4),
+including actual Python generation, overwrite refusal, strict near misses and
+linked native observations. These are virtual-only checks, not physical time.
+
+The targeted runtime reviewer found one special-file ordering defect: metadata
+was checked after open. A local FIFO regression first timed out, then passed
+after rejecting nonregular paths/symlinks before open and retaining the
+descriptor check. The reviewer closed the finding against the stated
+non-adversarial local-file contract; concurrent path replacement is not claimed
+safe. No physical file/device was opened by that regression.
+
+WT1 is a verified local checkpoint, not the complete demo/merge boundary.
+`cargo xtask report core` completed formatting and strict all-target Clippy,
+then entered the broad test suite. It was deliberately interrupted after
+460098 ms to reserve the full gate for the expanded demo outcome; its receipt
+is **failed/incomplete, not a pass**. There was no assertion failure in that
+run before interruption. Original log/receipt:
+`target/cansim/validation/1792856249780645000-45812-0/`.
+Focused 4 application + 4 CLI + 16 fixture tests pass. Final full core/native/
+frontend gates remain due at the affected completed demo boundary.
+
+The documented explicit generation/validate/run path also passes at
+`target/cansim/workspace-example-QN4yiJ/bench.json`:20 ms publication,
+100 ms virtual duration, one command and five statuses at20/40/60/80/100 ms;
+reported actual2/4/6/8/10 ticks versus target750. No hardware was involved.
+
+Next checkpoint: WT2 application-owned interactive virtual session and small
+desktop panel, on this same unmerged branch. Do not merge/push or claim demo
+readiness from the finite CLI alone.

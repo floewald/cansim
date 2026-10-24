@@ -670,3 +670,13 @@ prefix it was meant to report. A real delayed-overflow regression reproduced
 this. Join cleanup, retain the original failure, and obtain the independent
 passive snapshot; do not equate cleanup failure with missing source evidence.
 Success-only or mutated-report tests cannot prove this failure-reporting path.
+
+## 2026-10: File validation must not open a device before rejecting its type
+
+The workspace reader initially checked `is_file` only after `File::open`.
+That can open a serial device (and disturb control lines) or block on a FIFO
+despite a later rejection. A local FIFO regression with a bounded test-child
+timeout fails before the fix. Preflight regular-file metadata, reject symlinks
+and retain a descriptor check; a nearby valid file still succeeds. Metadata
+checks alone are not an adversarial pathname-race sandbox. Never use actual
+serial hardware as the negative test for an offline file reader.

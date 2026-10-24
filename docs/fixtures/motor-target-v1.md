@@ -12,6 +12,14 @@ Classic-CAN codecs, a small ECU state holder, byte-contract tests, and a
 deterministic virtual-bus scenario. A desktop panel, serial gateway, physical
 recording, and ESP32 firmware remain future H1 slices.
 
+The [WT1 workspace tracer](../plans/python-defined-motor-workspace.md) now adds
+an opt-in checked virtual status period of 10..1000 ms in 10 ms increments.
+The default remains 100 ms; plant/input stays 10 ms and heartbeat 500 ms. It
+changes no CAN payload or ESP firmware setting. The remaining H1/H2 product
+status above is historical; consult [current-work](../plans/current-work.md)
+for deployed/guarded progress rather than inferring pending firmware from this
+original fixture foundation description.
+
 ## Mechanical meaning
 
 - Position has the inclusive range `0..=1000` visible ticks.

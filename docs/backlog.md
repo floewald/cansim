@@ -31,7 +31,7 @@ The separately requested single post-flash check now
 [passes](../hil/fixtures/main-gateway-check-2026-10-24.md); no further hardware
 action, gateway rewrite or scripting-language choice follows from that result.
 
-### Workspace-to-servo tracer bullets — approved direction, not implemented
+### Workspace-to-servo tracer bullets — direction and checkpoint status
 
 The subsequent authoring discussion selects Python for **definition and code
 generation**, not live Python control or Python-to-Rust translation. Files can
@@ -39,12 +39,15 @@ be authored in any editor. A small Cansim-owned, versioned definition is the
 native execution boundary; generation/loading grants no physical permission.
 Rust remains the engine; later custom C/Rust models do not own another clock.
 The [first workspace tracer plan](plans/python-defined-motor-workspace.md)
-records the concrete acceptance scope and integration gate. Review its actual
+records the concrete acceptance scope. The user subsequently requests one local
+`codex/servo-workspace-demo` branch carrying the closeout checkpoint, with main
+integration deferred until demo-ready; this supersedes closeout-first merging.
+Review its actual
 boundary/tests once during delivery; another broad language review is not needed.
 
 | Item / existing anchors | Bounded outcome and acceptance | Dependency / intentional limit |
 | --- | --- | --- |
-| WT1 — F4/M4, W4/W5, L3i/L3j | Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect actual command/status evidence. Reuse `motor-target-v1`; keep sampled 10 ms input/plant semantics. A changed supported status period changes native publication timing. Invalid references/periods/targets fail before a run. | First implementation after integrating the return-to-backlog closeout. Technical CLI tracer, not the complete desktop workspace or physical servo proof. No runtime Python callbacks. |
+| WT1 — F4/M4, W4/W5, L3i/L3j | **Implemented local checkpoint:** Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect raw-linked status. Reuses `motor-target-v1` sampled 10 ms semantics; configurable native status period, strict invalid-input rejection. Focused 24 tests and actual generation/run pass. | Local unmerged demo branch. Technical finite CLI tracer, not desktop/servo proof. Full core gate deliberately interrupted after fmt/Clippy; full demo-boundary acceptance pending. No runtime Python callbacks. |
 | WT2 — L3a, W4/W5 | Open the saved workspace in the desktop; render two predefined direction/action buttons and separate requested target, reported simulated position and status. Explicit Start/Stop/reset-to-new-run; passive UI reads never advance simulation. Save/reopen preserves definitions, not live authority. | WT1. Renderer/bindings only, no drag-and-drop designer, general widget library or broad UI overhaul. Define the two buttons' fixed-target semantics visibly; no implicit held-button motion. |
 | WT3 — H2b/H2c, A2, L3a | Bind the workspace's supported named actions to the existing fixed guarded ESP profile. Preserve explicit target/interface selection, one-use grants, audit and fault rules; show dispatch, controller result and ECU-reported state separately. Then separately verify bounded servo movement. | WT2 plus fresh hardware identity/ownership and [servo preflight](../hil/docs/servo-actuator-preflight.md), neutral-first/reduced-range and independent power-off. No generic rest-bus TX, auto-arm, hardware access or motion authorized by this backlog. Reported model position is not shaft feedback. |
 | WT4 — L3i/L3j, M4 | Extend generation only against the next concrete example: reusable signal/message declarations, supported receive rules and repetitive native-model/codec scaffolding. Generated and user-authored files stay distinct; document arguments, units, errors and runnable golden examples for human/AI use. | WT1/WT2 feedback. No arbitrary Python expression compiler, live Python runtime, unsupported DBC promise, RAG service or new scheduler. Event-driven versus sampled execution becomes configuration only after its native semantics and bounded reaction behavior are specified/tested. |

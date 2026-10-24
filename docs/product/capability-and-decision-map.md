@@ -73,9 +73,10 @@ for the technical background and realistic fault examples.
 - No early CAPL clone, general plugin framework, embedded chat, or physical
   transmission by default.
 - Python definition/code generation is the selected first authoring tracer;
-  generated, validated definitions execute through the Rust engine without
-  runtime Python callbacks. This is an approved target, not implemented
-  authoring/runtime support. See the [workspace tracer](../plans/python-defined-motor-workspace.md)
+  WT1 now implements the finite virtual CLI checkpoint on the local demo branch:
+  generated, validated target-motor definitions execute through Rust without
+  runtime Python callbacks. General authoring, desktop panel and physical-servo
+  support are not proved by that checkpoint. See the [workspace tracer](../plans/python-defined-motor-workspace.md)
   and WT1–WT6 in the [backlog](../backlog.md).
 
 ## Decisions still genuinely open

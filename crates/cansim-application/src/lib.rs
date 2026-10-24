@@ -97,6 +97,7 @@ mod live_motor_h2;
 mod live_physical_feed;
 mod motor_dbc_trace;
 mod motor_trace;
+mod motor_workspace;
 mod physical_diagnostics;
 mod physical_motor_bench;
 mod physical_motor_command;
@@ -107,6 +108,11 @@ mod physical_session;
 mod physical_stream_recording;
 mod recording_storage_settings;
 mod workbench_project;
+pub use motor_workspace::{
+    MAX_MOTOR_WORKSPACE_DOCUMENT_BYTES, MAX_MOTOR_WORKSPACE_DURATION_MS, MOTOR_WORKSPACE_PROFILE,
+    MOTOR_WORKSPACE_VERSION, MotorWorkspaceAction, MotorWorkspaceDefinition, MotorWorkspaceError,
+    MotorWorkspaceObservation, MotorWorkspaceReport, MotorWorkspaceSpec, MotorWorkspaceStatus,
+};
 
 pub use finite_recording_workspace::{
     FinitePhysicalRecordingWorkspace, FiniteRecordingWorkspaceError, MAX_FINITE_RECORDING_ATTEMPTS,
