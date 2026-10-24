@@ -78,12 +78,18 @@ Affected strict Clippy, Node24.21.0/npm11.19.0 install/build/full frontend
 aggregate pass. The lifecycle review's one P2 is fixed and closed. Full core
 gate remains due before demo/main integration, not a WT2 pass claim.
 
-The native-window walkthrough is blocked: computer-use inventory reports the
-Mac is locked and native applications are inaccessible. No app was launched,
-unlocked or operated; no HIL action occurred. Resume after manual unlock with
-the virtual-only **Bench → Open example** workflow, not a physical connection.
+The user unlocked the Mac; the bounded macOS native visual walkthrough now
+passes on the rebuilt local debug bundle from `a0c56c5`. Bundled100 ms and
+actual Python-generated20 ms definitions work through real native commands;
+intent/status separation, passive Refresh/Settings, Stop and New run are
+visibly verified. Left Bench open on run3 Stopped at200 ms, actual20/target250,
+12 original observations. No physical tool/serial/flash/servo action occurred.
+The initial old registered bundle was rebuilt, not mistaken for current source.
+Exact build/hash/steps are in the workspace plan. Caveat: native automation's
+accessibility tree omitted the pane after Settings although the visible UI
+continued working; screen-reader acceptance/cause remain a follow-up.
 
-Next: native-window Bench walkthrough, then WT3's explicit guarded workspace
+Next: WT3's explicit guarded workspace
 binding/preflight on this branch. The saved version1 remains virtual-only;
 no automatic retargeting of its buttons. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
@@ -95,8 +101,9 @@ Growing recording, Settings-bound size limits and bounded unrecorded monitoring
 are already integrated. Remaining continuous-recording work is user workflow,
 bounded-memory/limit/failure/reopen and representative load/duration acceptance,
 not rebuilding storage. Physical CAN FD needs suitable hardware; LIN and other
-providers remain separately scoped. WT1/WT2 use no hardware; native-window
-walkthrough and WT3 guarded ESP/servo acceptance remain pending.
+providers remain separately scoped. WT1/WT2 use no hardware; the bounded macOS
+visual walkthrough is verified, not other OS/accessibility/load acceptance.
+WT3 guarded ESP/servo acceptance remains pending.
 
 The existing development dependency audit reports two high-severity findings
 (`vite`, `source-map-js`), with no production-dependency findings. No dependency

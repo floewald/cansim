@@ -238,8 +238,10 @@ Install audit reports two high-severity findings in existing development
 dependencies (`vite`, `source-map-js`); `npm audit --omit=dev` reports0. No
 dependency/lockfile repair is included here. Resolve in a separately reviewed
 tooling patch before promoting/distributing a draft or exposing the dev server.
-Native-window walkthrough, other OS runtime, pacing/load and physical servo
-acceptance remain unproven. HIL is untouched. No push or merge.
+At that software checkpoint, native-window walkthrough, other OS runtime,
+pacing/load and physical servo acceptance remained unproven. The bounded macOS
+walkthrough below adds native visual evidence only. HIL is untouched. No push
+or merge.
 
 Next: native-window walkthrough of **Bench → Open example**, then WT3's explicit
 guarded workspace/action binding and fresh actuator preflight. The version1
@@ -251,3 +253,48 @@ read-only surface-availability check: the Mac is locked, so native applications
 are inaccessible. No launch/unlock/UI operation or hardware action was attempted.
 Manual unlock is the next external prerequisite; software evidence above is
 not relabelled native-window acceptance. Main remains unchanged.
+
+### WT2 native visual walkthrough — 2026-10-24
+
+The user unlocked the Mac. The registered app initially resolved to an old
+Oct17 bundle with the Bench placeholder; it was not used as WT2 evidence.
+Built the current clean source at `a0c56c5` with Node24.21.0/npm11.19.0:
+`npm run tauri -- build --debug --bundles app`. Frontend and macOS debug bundle
+build pass. Used the exact rebuilt local bundle at
+`target/debug/bundle/macos/Cansim.app`; executable SHA256
+`e023f2448002a5f4618e39704471593447a6fb05bedb7afa8b550e01e0536548`.
+Environment: macOS26.6.2, build25G83. This is a local debug app, not a packaged
+distribution/release or another-platform claim.
+
+Observed through the real native window/accessibility and screenshots:
+
+- Bench → Open example produces Ready at0 ms, zero observations and no received
+  status; target/Advance/Stop are disabled. Start leaves time0.
+- Target750 changes requested input only. Advance100 ms yields reported
+  actual10/target750, status raw#7 and `0a 00 ee 02 03 00 64 00` at100 ms.
+- Refresh and Settings → Back preserve the running session at100 ms.
+- Stop freezes100 ms and disables target/Advance. New run changes token1→2,
+  Ready at0 with empty history and no received status.
+- Open generated workspace reads the actual earlier Python output
+  `target/cansim/workspace-example-QN4yiJ/bench.json`, not Python itself. Run3
+  reports the selected20 ms period. One100 ms advance shows five status rows
+  at20/40/60/80/100 ms, actual2/4/6/8/10, plus command raw#3.
+- The second target250 at100 ms leaves reported target750/actual10 until
+  Advance. At200 ms reported actual20/target250 links raw#47. The visible
+  table contains12 observations: two commands and ten20 ms statuses.
+- Left the native app open in Bench, run3 **Stopped at200 ms**. No physical
+  tool was visited, no serial connection/control/flash/servo action occurred;
+  pre-existing development processes were not terminated.
+
+Visual labels/controls/table are readable and scrollable in the tested native
+window. Caveat: after returning from Settings the automation accessibility
+tree omitted the visible Bench contents. Screenshot-guided interactions still
+worked and verified native results. Cause and screen-reader behavior are not
+established; retain this as a native accessibility follow-up, not a functional
+session failure or fully passed accessibility acceptance. Passive current-owner
+recovery/lost-reply cases remain the automated software evidence, not manually
+injected failures in this walkthrough.
+
+Next: WT3 explicit guarded workspace binding and fresh actuator preflight.
+Full core, physical demo, load/pacing and Windows/Linux runtime remain pending.
+No source behavior changed, no push/merge, main remains unchanged.
