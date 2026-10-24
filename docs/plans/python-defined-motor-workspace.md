@@ -755,3 +755,39 @@ earlier WT2 walkthrough is not evidence for WT3b4. Next: unlock for a bounded
 offline form/default-off check, then separately supply fresh physical role/
 port/owner, power/pinout/GPIO/image/cutoff facts before any powered HIL attempt.
 Representative sustained-load/duration acceptance remains separate and pending.
+
+### WT3b4 bounded native form check — 2026-10-25
+
+The user unlocks the Mac and requests UI verification plus one separately gated
+analyser check, with12% session budget remaining. The first registered window
+was still the older bundled app: its Operate screenshot lacked the actuator
+selector. It is not evidence against current source. After confirming both
+serial ports unowned, quit that old test bundle through its UI and rebuild from
+clean tracked source `1c1422f` using the reference Node/npm:
+`npm run tauri -- build --debug --bundles app`. Frontend/native bundle builds
+pass; this is a debug app, not a distributed release. Exact launched executable:
+`target/debug/bundle/macos/Cansim.app/Contents/MacOS/cansim-desktop`, SHA256
+`873202c790c12d7c011638bb2cc60f053a54cfea595043a0f7312946f3fceb07`.
+macOS26.6.2/build25G83.
+
+Native observations through the actual window/AX tree and screenshots:
+
+- Operate shows the new same-connection wording and actuator selector,
+  disconnected by default; isolation/servo/record/diagnostic checks are off.
+- Selecting powered demo reveals blank ECU GPIO/image fields, all six unchecked
+  declarations, clear power/neutral/cutoff warnings and no implicit connection.
+- Configured Connect stays disabled. Expanding manual endpoint shows a blank
+  endpoint and disabled Connect. No confirmations, fake hardware facts or
+  connection/control actions were entered.
+- The entire preflight scrolls into view; six labels and bottom warning remain
+  readable/reachable. The AX tree includes the fields and checkboxes. This is
+  bounded visual evidence, not full accessibility or connected-control proof.
+- Return to disconnected default and verify both confirmations remain unchecked
+  and both Connect controls disabled. Leave Operate open in that safe state.
+
+Both gateway0001/ECU6 ports remain unowned afterwards. No Connect/Arm/neutral/
+target/reset/flash or firmware change occurred. This closes the offline form
+visual gate, not the connected native/HIL/servo or sustained-load gate.
+The saved one-shot analyser/receive tools are prepared unchanged in new local
+directory `target/cansim/watchdog-check-20261025-7y5eI0/`; fresh physical bench
+confirmation is requested separately before execution. Preparation is not a run.

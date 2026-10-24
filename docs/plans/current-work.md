@@ -136,9 +136,14 @@ work is bounded representative soak/load and native visual/physical acceptance;
 physical operation needs freshly confirmed isolated roles/ports/ownership,
 verified servo supply/pinout/GPIO/image/independent-power-off facts. No bench
 configuration, flash, serial or actuator action was done in WT3b4. The current
-native visual check is blocked by the locked Mac; only an availability query
-ran, with no app launch or UI action. Unlock is needed for the offline form/default-off walkthrough;
-hardware preflight and sustained-load acceptance remain separately pending. Saved
+native form check now passes after the user unlocks the Mac: rebuilt the old
+bundle from1c1422f, verified powered form/default-off controls/scrolling and
+returned Operate to disconnected, with all declarations unchecked and no port
+opened. Exact build/hash/evidence are in the workspace plan. Connected native,
+hardware preflight and sustained-load acceptance remain separately pending.
+The requested one-shot analyser/RX check is prepared using unchanged saved
+tools under `target/cansim/watchdog-check-20261025-7y5eI0/`, not run until fresh
+gateway0001/ECU6/isolated500k/servo-absent/probe/owner confirmation. Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul
