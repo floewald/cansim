@@ -66,7 +66,7 @@ was deliberately interrupted during broad tests after successful fmt/Clippy;
 it is failed/incomplete, not passing merge evidence. Full gates remain due at
 the expanded demo boundary. See plan for exact evidence/non-claims.
 
-WT2 is now implemented as a local software checkpoint: Bench opens a bundled
+WT2 is committed locally as `b49bf1d`: Bench opens a bundled
 or saved definition, Start/target/Advance100 ms/Stop/New run operate one real
 application-owned virtual session. Manual stepping only; requested input stays
 distinct from raw-linked received status. Bound:60 s virtual/256 commands,
@@ -77,6 +77,11 @@ serialized DTOs consumed by the real panel and actual Python file input.
 Affected strict Clippy, Node24.21.0/npm11.19.0 install/build/full frontend
 aggregate pass. The lifecycle review's one P2 is fixed and closed. Full core
 gate remains due before demo/main integration, not a WT2 pass claim.
+
+The native-window walkthrough is blocked: computer-use inventory reports the
+Mac is locked and native applications are inaccessible. No app was launched,
+unlocked or operated; no HIL action occurred. Resume after manual unlock with
+the virtual-only **Bench → Open example** workflow, not a physical connection.
 
 Next: native-window Bench walkthrough, then WT3's explicit guarded workspace
 binding/preflight on this branch. The saved version1 remains virtual-only;

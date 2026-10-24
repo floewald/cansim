@@ -245,3 +245,9 @@ Next: native-window walkthrough of **Bench → Open example**, then WT3's explic
 guarded workspace/action binding and fresh actuator preflight. The version1
 definition remains virtual-only; do not silently retarget its buttons to ESPs.
 Continue related software on this branch; physical actions need fresh authority.
+
+Local feature commit: `b49bf1d`. Native walkthrough was attempted only as a
+read-only surface-availability check: the Mac is locked, so native applications
+are inaccessible. No launch/unlock/UI operation or hardware action was attempted.
+Manual unlock is the next external prerequisite; software evidence above is
+not relabelled native-window acceptance. Main remains unchanged.
