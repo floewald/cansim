@@ -21,11 +21,23 @@ vulnerabilities. Targeted review PASS. See the
 No hardware, Rust behavior, native window, global toolchain or install-script
 approval change; no push/merge. Preserve the user's untracked PulseView file.
 
-Next software outcome to scope: representative continuous-session/recording
-acceptance, including slow writer/limit/Stop/reopen and retained-memory evidence.
-Existing growing storage, workspace generation and panels are implemented;
-do not recreate them. SPI recording belongs to later L8 instrument work with
-its own transaction/source contract, not a CAN-frame variant or this repair.
+WT3b5's combined native acceptance now passes: interrupt optional trace by
+explicit close or256KiB limit after35 cycles, then complete40 cycles/120 audit
+intents on one Discover/Start. Required audit stays Finalized; partial traffic
+reopens Incomplete with no summary despite actual confirmed source Stop.
+Live history stays64 commands/56 omissions and source receipt has no retained
+whole-history Vec. Original full-trace baseline remains Finalized. All30
+guarded-native tests, existing blocked/failing application trace regression,
+strict desktop lint, formatting/docs/diff and targeted review pass. Tests/docs
+only; no runtime repair was needed. See
+[WT3b5 receipt](python-defined-motor-workspace.md#wt3b5-checkpoint--2026-10-25).
+
+Next software outcome to scope: a named representative rate/duration/storage
+budget and allocator/RSS evidence. Small-cycle correctness, basic slow-writer
+barriers and bounded-history counts are already covered; do not relabel them
+as a long soak. Existing growing storage, workspace generation and panels are
+implemented; do not recreate them. SPI recording belongs to later L8 instrument
+work with its own transaction/source contract, not a CAN-frame variant.
 
 ## User decision and current branch
 

@@ -3256,9 +3256,35 @@ mod tests {
 
     #[test]
     fn guarded_v2_native_displayed_selection_drives_audited_recorded_cycle() {
+        recorded_native_cycles(TraceInterruption::None);
+    }
+
+    #[test]
+    fn guarded_v2_trace_close_after_history_compaction_keeps_cycles_and_audit() {
+        recorded_native_cycles(TraceInterruption::ExplicitClose);
+    }
+
+    #[test]
+    fn guarded_v2_trace_limit_after_history_compaction_keeps_cycles_and_audit() {
+        recorded_native_cycles(TraceInterruption::SizeLimit);
+    }
+
+    #[derive(Clone, Copy)]
+    enum TraceInterruption {
+        None,
+        ExplicitClose,
+        SizeLimit,
+    }
+
+    fn recorded_native_cycles(interruption: TraceInterruption) {
+        use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
         let state = NativeGuardedV2::default();
         let leases = GatewayLeases::default();
         let (dir, settings) = fixture();
+        let settings = settings.with_size_policy(
+            RecordingSizePolicy::new(256 * 1024, 1024 * 1024, TraceLimitBehavior::StopRecording)
+                .unwrap(),
+        );
         let peer = Arc::new(Mutex::new(Peer {
             allow_control: true,
             repeat_control: true,
@@ -3433,6 +3459,53 @@ mod tests {
                     .is_err(),
                 "first-cycle token is not refreshed implicitly"
             );
+            if cycle == 36 {
+                // Interrupt between cycles, not during an expiring grant.
+                // This crosses both old finite limits before stressing the
+                // independent trace lifetime. Delimiters are raw reads, not CAN.
+                assert!(ready.recording.as_ref().unwrap().accepting);
+                match interruption {
+                    TraceInterruption::None => {}
+                    TraceInterruption::ExplicitClose => {
+                        state.close_trace_admission(&live.attempt_id).unwrap();
+                    }
+                    TraceInterruption::SizeLimit => {
+                        for _ in 0..128 {
+                            let before = state.status(&live.attempt_id).unwrap();
+                            let recording = before.recording.as_ref().unwrap();
+                            assert!(recording.failure.is_none(), "{recording:?}");
+                            if recording.limit_reason.is_some() {
+                                break;
+                            }
+                            let count = before.total_records.parse::<u64>().unwrap();
+                            peer.lock().unwrap().incoming.extend(vec![0; 4096]);
+                            wait_view(&state, &live.attempt_id, |s| {
+                                s.total_records.parse::<u64>().unwrap() >= count + 16
+                            });
+                            // This is a correctness fixture, paced to actual
+                            // persistence instead of relying on writer speed.
+                            wait_view(&state, &live.attempt_id, |s| {
+                                s.recording.as_ref().is_some_and(|r| {
+                                    r.acknowledged == s.total_records || !r.accepting
+                                })
+                            });
+                        }
+                    }
+                }
+                if !matches!(interruption, TraceInterruption::None) {
+                    let stopped = wait_view(&state, &live.attempt_id, |s| {
+                        s.recording.as_ref().is_some_and(|r| !r.accepting)
+                    });
+                    assert!(stopped.connected && stopped.can_arm && stopped.error.is_none());
+                    let recording = stopped.recording.unwrap();
+                    assert!(recording.failure.is_none());
+                    assert_eq!(
+                        recording.limit_reason.as_deref(),
+                        matches!(interruption, TraceInterruption::SizeLimit)
+                            .then_some("TraceSizeLimit")
+                    );
+                }
+            }
             state
                 .command(
                     &live.attempt_id,
@@ -3490,8 +3563,22 @@ mod tests {
                 .is_err()
         );
         state.finish(&live.attempt_id).unwrap();
-        let finished = state.finish_trace(&live.attempt_id).unwrap();
-        assert!(finished.audit_finished && finished.recording.unwrap().finished);
+        let finished = if matches!(interruption, TraceInterruption::ExplicitClose) {
+            // Explicit trace Stop has already closed admission. Native refuses
+            // a second finish rather than inventing a whole-source commitment.
+            assert!(state.finish_trace(&live.attempt_id).is_err());
+            wait_view(&state, &live.attempt_id, |s| {
+                s.recording.as_ref().is_some_and(|r| r.closed)
+            })
+        } else {
+            state.finish_trace(&live.attempt_id).unwrap()
+        };
+        assert!(finished.audit_finished);
+        let recording = finished.recording.unwrap();
+        assert_eq!(
+            recording.finished,
+            matches!(interruption, TraceInterruption::None)
+        );
         let path = Path::new(&live.destination).join("commands.audit");
         let mut next = Some(0);
         let mut intents = 0;
@@ -3512,7 +3599,37 @@ mod tests {
         )
         .unwrap();
         assert!(trace.verified_records > 256 && trace.records.len() <= 128);
-        assert!(matches!(trace.recovery, SegmentedPrefixRecovery::Finalized));
+        assert_eq!(
+            trace.verified_records.to_string(),
+            recording.acknowledged,
+            "reopened prefix equals actual persistence, not total source intake"
+        );
+        if matches!(interruption, TraceInterruption::None) {
+            assert!(matches!(trace.recovery, SegmentedPrefixRecovery::Finalized));
+            assert!(trace.summary.unwrap().stop_confirmed);
+        } else {
+            assert!(matches!(
+                trace.recovery,
+                SegmentedPrefixRecovery::Incomplete
+            ));
+            assert!(
+                trace.summary.is_none(),
+                "source Stop cannot seal a partial trace"
+            );
+        }
+        let rows = state.lock().unwrap();
+        assert!(
+            rows[&live.attempt_id]
+                .worker
+                .as_ref()
+                .unwrap()
+                .receipt()
+                .unwrap()
+                .records
+                .is_empty(),
+            "optional trace interruption must not restore whole-history retention"
+        );
+        drop(rows);
         assert_eq!(intents, 120);
         assert_eq!(peer.lock().unwrap().controls.len(), 120);
         let _ = std::fs::remove_dir_all(dir);

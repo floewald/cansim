@@ -838,6 +838,81 @@ Native observations through the actual window/AX tree and screenshots:
 Both gateway0001/ECU6 ports remain unowned afterwards. No Connect/Arm/neutral/
 target/reset/flash or firmware change occurred. This closes the offline form
 visual gate, not the connected native/HIL/servo or sustained-load gate.
+
+## WT3b5 — adverse optional trace after repeated native cycles
+
+User selects the next software recording acceptance checkpoint,2026-10-25.
+Continue this unmerged demo outcome from `c784687`; no new feature branch,
+push/merge, physical operation, format change or recording rewrite.
+
+Compose the existing real native owner, immutable saved workspace actions,
+growing required audit, optional trace and C-derived scripted replies. Reuse
+the existing40-cycle baseline rather than inventing a second simulation. Add
+two adverse cases after35 complete cycles, beyond finite32-cycle capacity and
+64-command display history: explicitly close optional trace admission, or
+reach its configured trace-size limit. Then complete all40 cycles on the same
+connection and explicitly Stop, close, finish and reopen both evidence lanes.
+Pace synthetic delimiter growth to storage; this is not a throughput test.
+
+| Claim | Acceptance / near miss | Not proved |
+| --- | --- | --- |
+| Trace lifetime remains independent after history compaction |40 cycles/120 audited intents, one Discover/Start, last64 commands with56 omissions; old selection token still refused after optional stop/limit | Physical transmission or movement |
+| Source Stop does not turn a partial trace into a complete recording | Actual confirmed source Stop and finalized required audit, but explicit-close/limited trace reopens Incomplete without terminal summary; baseline stays Finalized | Crash/power-loss durability |
+| No hidden whole-history fallback or manufactured storage failure | No trace queue/I/O failure during paced size growth, empty growing source receipt, real bounded-page reopen with exact persisted count | Allocator/RSS bounds, representative rate or elapsed soak |
+
+This adds missing combined acceptance evidence, not a speculative runtime fix.
+Focused new cases first; final relevant gate: all guarded-native contracts,
+strict desktop all-target Clippy, formatting and Markdown/diff checks. No
+frontend or core behavior changes, so do not repeat their unrelated full suites.
+One targeted read-only review owns false finalization, fixture pacing and
+post-compaction evidence/permission independence; stop at PASS/resolved findings.
+Slow-writer/fault barrier coverage already exists at the application boundary;
+do not relabel this test as new slow-disk or long-duration acceptance.
+
+### WT3b5 checkpoint — 2026-10-25
+
+The shared native fixture now runs three cases: its original complete trace,
+explicit optional-trace admission close after35 cycles, and a256KiB trace
+limit after35 cycles. All finish40 cycles/120 persisted Arm/Target/Disarm
+intents through one Discover/Start. The saved action map, original first-cycle
+DTO golden, stale-token refusals and intent-before-write assertions are retained.
+Live commands remain64 with56 historical omissions; the growing source receipt
+has no whole-history records Vec after optional recording stops.
+
+Both adverse traces reopen as Incomplete without terminal summary, with the
+verified disk record count exactly matching the recorder's acknowledged count.
+The actual source still reports confirmed Stop and the separately paged audit
+is Finalized with all120 intents. The baseline remains Finalized with confirmed
+Stop. Delimiter intake is explicitly paced to persistence and is not a CAN-rate
+or throughput measurement.
+
+The first focused run exposed a fixture assumption, not a runtime defect:
+native deliberately refuses `finish_trace` after explicit admission close.
+The test now asserts that existing refusal and waits for the writer's passive
+closed state, rather than weakening the guard or claiming finalization. No
+production behavior was changed.
+
+Final relevant evidence PASS:
+
+- `cargo test --locked -p cansim-desktop guarded_v2 --offline`:30 native
+  contracts, including both new cases and the original full-trace baseline.
+- Existing application blocked/failing growing-trace/source-release regression
+  passes separately via `guarded_v2_background_contract` and the exact filter
+  `blocked_or_failed_growing_trace_releases_source_before_storage_join`.
+- Strict desktop all-target offline Clippy with warnings denied; formatting
+  and Markdown/diff checks. Full core/frontend suites are not selected for this
+  tests-only change, and earlier results are not relabelled as new acceptance.
+- One targeted read-only review PASS, no actionable P1/P2; it checked the real
+  producer/consumer lifecycle and retained baseline assertions.
+
+This closes the combined post-compaction optional-trace acceptance gap only.
+Representative throughput, allocator/RSS, long elapsed duration, other-OS,
+native-window, crash durability and physical bench acceptance remain pending.
+No physical I/O, firmware, authority policy, wire/schema, dependency or runtime
+change; no push/merge. Next scope a named rate/duration/storage budget for
+representative software load/RSS evidence, not another small-cycle correctness
+test or a storage rewrite. Compact local receipt directory:
+`target/cansim/recording-cycle-acceptance-0DPgzg/`.
 The saved one-shot analyser/receive tools are prepared unchanged in new local
 directory `target/cansim/watchdog-check-20261025-7y5eI0/`; fresh physical bench
 confirmation is requested separately before execution. Preparation is not a run.
