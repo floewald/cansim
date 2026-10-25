@@ -158,9 +158,17 @@ assertions disabled by inherited optimization) is fixed and closed. Source
 classification retains raw warnings while full sample/transfer/byte/Stop checks
 remain required. Historical offline replay matches5478read/112write bytes and
 60frames; the passive-only attempt is correctly rejected as an incomplete pair.
-No new physical action occurred. Next eligible hardware step is one separately
-approved check with fresh HIL preflight, not an automatic repeat or incident#86
-closure. Exact command/limits are in the [host guide](../../hil/host/README.md#prepared-single-paired-check). Saved
+After fresh unchanged-HIL confirmation, the one [paired opening](../../hil/fixtures/paired-gateway-deadline-2026-10-25.md)
+now reproduces the handshake deadline: complete25s acquisition,48host-write
+bytes exactly on RX0, but TX0 silent/zero host reads. Main digital EN low161us,
+GPIO0 low5.5us; no UART watchdog signature, so watchdog reset is not confirmed.
+The helper's three bounded Discover retransmissions belong to one opening;
+no second connection/reset/flash/Arm/ECU action occurred. Resources close and
+ports are free; recovery is unknown. Raw evidence is local under
+`target/cansim/paired-check-20261025-19f4d9d-once/`. Stop hardware trials: next
+is offline successful/failed trace comparison and a separately scoped experiment,
+not automatic retry or incident#86 closure. Exact procedure limits are in the
+[host guide](../../hil/host/README.md#prepared-single-paired-check). Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul

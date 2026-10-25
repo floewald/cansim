@@ -107,4 +107,10 @@ misses, bad bytes/Stop/requests, source identity and optimized-parent metadata
 guards. They require no saved physical trace or installed analyser. A separate
 offline replay of the original successful pair additionally checks the real
 prepared UART decoder; see the [receipt](../fixtures/workspace-analyser-check-2026-10-25.md#paired-wrapper-and-final-verification-preparation).
-Original scripts/logs are unchanged. No physical repeat has been performed.
+Original scripts/logs are unchanged. The subsequent separately approved
+[physical run](../fixtures/paired-gateway-deadline-2026-10-25.md) reproduces the
+handshake deadline, not a confirmed watchdog reset. It remains failed; no retry
+or successful-verification override is performed. The observer may retransmit
+bounded Discover/Start requests inside one opening: “no run retry” does not mean
+one wire transmission. Successful acceptance still requires the exact three
+Discover/Start/Stop requests specified above.
