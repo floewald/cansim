@@ -118,6 +118,48 @@ fn real_python_example_produces_native_input_and_refuses_to_overwrite_it() {
 }
 
 #[test]
+fn split_python_panel_workspace_generates_valid_native_input_without_runtime_python() {
+    let temp = Directory::new();
+    let path = temp.0.join("workspace.json");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/motor-workspace");
+    let authoring = Command::new("python3")
+        .args(["-m", "unittest", "discover", "-s"])
+        .arg(&examples)
+        .args(["-p", "test_definitions.py"])
+        .output()
+        .unwrap();
+    assert!(
+        authoring.status.success(),
+        "{}",
+        String::from_utf8_lossy(&authoring.stderr)
+    );
+    let result = Command::new("python3")
+        .arg(examples.join("generate.py"))
+        .arg("--workspace")
+        .arg(examples.join("servo"))
+        .arg("--output")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(cli(&path, "validate", &[]).status.success());
+    let result = cli(&path, "run", &["--action", "high", "--duration-ms", "100"]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["requested_target_ticks"], 600);
+    assert_eq!(report["status_samples"][0]["actual_ticks"], 10);
+    assert_eq!(report["hardware_access"], false);
+}
+
+#[test]
 fn malformed_unknown_duplicate_and_hardware_definitions_never_run() {
     let temp = Directory::new();
     let path = temp.0.join("workspace.json");

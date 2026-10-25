@@ -104,8 +104,13 @@ mod live_physical_feed;
 mod motor_dbc_trace;
 mod motor_trace;
 mod motor_workspace;
+mod motor_workspace_panel;
 pub use interactive_motor_workspace::{
     MotorWorkspacePhase, MotorWorkspaceSession, MotorWorkspaceSessionSnapshot,
+};
+pub use motor_workspace_panel::{
+    MotorWorkspaceIndicatorSource, MotorWorkspacePanel, MotorWorkspaceValueSource,
+    MotorWorkspaceWidget,
 };
 mod physical_diagnostics;
 mod physical_motor_bench;

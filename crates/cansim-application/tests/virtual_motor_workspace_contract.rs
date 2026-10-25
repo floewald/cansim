@@ -3,6 +3,7 @@ use cansim_application::{MotorWorkspaceAction, MotorWorkspaceDefinition, MotorWo
 fn spec() -> MotorWorkspaceSpec {
     MotorWorkspaceSpec {
         version: 1,
+        panel: None,
         profile: "motor-target-v1".into(),
         mode: "virtual".into(),
         name: "Motor bench".into(),
@@ -48,6 +49,31 @@ fn named_action_runs_real_codec_and_native_model_with_raw_linked_status() {
         2,
         "another run starts at zero, not from the preceding run's position"
     );
+}
+
+#[test]
+fn application_validates_panel_labels_and_action_identity_before_session_creation() {
+    use cansim_application::{MotorWorkspacePanel, MotorWorkspaceWidget};
+    let mut input = spec();
+    input.version = 2;
+    input.panel = Some(MotorWorkspacePanel {
+        title: "Controls".into(),
+        widgets: vec![MotorWorkspaceWidget::Button {
+            label: "Go".into(),
+            action_id: "direction_1".into(),
+        }],
+    });
+    assert!(MotorWorkspaceDefinition::validate(input.clone()).is_ok());
+    for (label, action_id) in [("Go", "unknown"), ("\n", "direction_1")] {
+        let mut invalid = input.clone();
+        invalid.panel.as_mut().unwrap().widgets[0] = MotorWorkspaceWidget::Button {
+            label: label.into(),
+            action_id: action_id.into(),
+        };
+        assert!(MotorWorkspaceDefinition::validate(invalid).is_err());
+    }
+    input.version = 1;
+    assert!(MotorWorkspaceDefinition::validate(input).is_err());
 }
 
 #[test]

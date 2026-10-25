@@ -6,6 +6,7 @@ use cansim_application::{
 fn definition() -> MotorWorkspaceDefinition {
     MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
         version: 1,
+        panel: None,
         profile: "motor-target-v1".into(),
         mode: "virtual".into(),
         name: "Panel bench".into(),

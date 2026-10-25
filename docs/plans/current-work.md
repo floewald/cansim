@@ -42,16 +42,21 @@ strict desktop lint, formatting/docs/diff and targeted review pass. Tests/docs
 only; no runtime repair was needed. See
 [WT3b5 receipt](python-defined-motor-workspace.md#wt3b5-checkpoint--2026-10-25).
 
-Latest user-selected planning step: an intuitive Python-defined servo-panel
-proposal is now written at
-[Python-defined servo panel](python-defined-servo-panel.md). It builds on the
-recorded generator/Rust boundary with a small button/value/indicator builder,
-inert version2 proposal and unchanged version1 behavior. P1 proposes virtual
-validation/rendering first; P2 separately binds the same panel to the guarded
-attempt without moving preflight/Arm/Disarm/neutral into user configuration.
-No proposed API/schema is implemented yet. Next is discussion/acceptance of
-that concrete P1 scope, then its red-first provider/consumer implementation;
-do not repeat language selection or start a general editor/model platform.
+Latest user-selected implementation: P1 virtual
+[Python-defined servo panels](python-defined-servo-panel.md) now adds separate
+`config/workspace.py` and `panels/main.py`, no-import authoring entrypoints,
+action/source object references and explicit trusted generation of inert
+version2 JSON. Strict validation/native projection/Bench renderer retain
+version1 behavior and the same passive-token/manual lifecycle. Focused
+Python/reader/application/CLI/native/React composition and targeted review pass;
+frontend clean install/build/aggregate, strict native lint and all99 native
+tests pass. A timestamp-collision regression repaired only a diagnostic test
+helper; no runtime diagnostic change. Full `cargo xtask check` now also passes,
+including workspace tests/doc-tests and272-file docs validation. A CLI-validated
+ready example/logs are at `target/cansim/servo-panel-ePEfJr/`. No hardware access
+or changes to the user's HIL-document/PulseView edits. P1 software receipt is
+complete; next is P2 guarded panel copy/projections without
+moving preflight/Arm/Disarm/neutral into the layout. No editor/model platform.
 
 Representative recording rate/duration/storage budget and allocator/RSS
 evidence remain pending. Small-cycle correctness, basic slow-writer barriers

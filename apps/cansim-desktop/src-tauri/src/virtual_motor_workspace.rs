@@ -1,8 +1,8 @@
 //! Explicit virtual-only workspace adapter; no physical lease or adapter handle.
 
 use cansim_application::{
-    MotorWorkspaceDefinition, MotorWorkspacePhase, MotorWorkspaceSession,
-    MotorWorkspaceSessionSnapshot,
+    MotorWorkspaceDefinition, MotorWorkspacePanel, MotorWorkspacePhase, MotorWorkspaceSession,
+    MotorWorkspaceSessionSnapshot, MotorWorkspaceValueSource, MotorWorkspaceWidget,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -168,6 +168,8 @@ pub(crate) struct Snapshot {
     virtual_time_ns: String,
     status_period_ms: u64,
     actions: Vec<Action>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    panel: Option<Panel>,
     requested_target_ticks: Option<u16>,
     latest_status: Option<Status>,
     observations: Vec<Observation>,
@@ -181,6 +183,76 @@ pub(crate) struct Snapshot {
 struct Action {
     id: String,
     target_ticks: u16,
+}
+#[derive(Debug, Serialize)]
+struct Panel {
+    title: String,
+    widgets: Vec<Widget>,
+}
+#[derive(Debug, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum Widget {
+    Button {
+        label: String,
+        action_id: String,
+    },
+    Value {
+        label: String,
+        source: &'static str,
+        value: Option<u16>,
+    },
+    Indicator {
+        label: String,
+        source: &'static str,
+        value: bool,
+    },
+}
+impl Panel {
+    fn from_application(
+        panel: &MotorWorkspacePanel,
+        report: &MotorWorkspaceSessionSnapshot,
+    ) -> Self {
+        let widgets = panel
+            .widgets
+            .iter()
+            .map(|widget| match widget {
+                MotorWorkspaceWidget::Button { label, action_id } => Widget::Button {
+                    label: label.clone(),
+                    action_id: action_id.clone(),
+                },
+                MotorWorkspaceWidget::Value { label, source } => Widget::Value {
+                    label: label.clone(),
+                    source: source.id(),
+                    value: match source {
+                        MotorWorkspaceValueSource::RequestedTargetTicks => {
+                            report.requested_target_ticks
+                        }
+                        MotorWorkspaceValueSource::ReportedTargetTicks => report
+                            .latest_status
+                            .as_ref()
+                            .map(|status| status.target_ticks),
+                        MotorWorkspaceValueSource::ReportedActualTicks => report
+                            .latest_status
+                            .as_ref()
+                            .map(|status| status.actual_ticks),
+                    },
+                },
+                MotorWorkspaceWidget::Indicator { label, source } => Widget::Indicator {
+                    label: label.clone(),
+                    source: source.id(),
+                    value: report.latest_status.is_some(),
+                },
+            })
+            .collect();
+        Self {
+            title: panel.title.clone(),
+            widgets,
+        }
+    }
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -210,6 +282,12 @@ impl Snapshot {
             MotorWorkspacePhase::Faulted => "faulted",
         };
         Self {
+            // Resolve widget values from this exact native snapshot, never
+            // from button echoes, a previous token or the displayed raw page.
+            panel: report
+                .panel
+                .as_ref()
+                .map(|panel| Panel::from_application(panel, &report)),
             token: id.to_string(),
             name: report.name,
             phase,
@@ -286,6 +364,124 @@ pub(crate) fn control_virtual_motor_workspace(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn defined_virtual_panel_python_native_dto_and_lifecycle_contract() {
+        use std::{fs, process::Command};
+        let temp = std::env::temp_dir().join(format!("cansim-native-panel-{}", std::process::id()));
+        fs::create_dir(&temp).unwrap();
+        let path = temp.join("workspace.json");
+        let examples =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
+        let generated = Command::new("python3")
+            .arg(examples.join("generate.py"))
+            .arg("--workspace")
+            .arg(examples.join("servo"))
+            .arg("--output")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            generated.status.success(),
+            "{}",
+            String::from_utf8_lossy(&generated.stderr)
+        );
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load(Some(path.to_str().unwrap())).unwrap();
+        assert_eq!(ready.phase, "ready");
+        assert_eq!(ready.total_observations, "0");
+        native.control(&ready.token, Control::Start {}).unwrap();
+        native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        let requested = native.get(&ready.token).unwrap();
+        assert!(
+            requested.latest_status.is_none(),
+            "intent must not fabricate received state"
+        );
+        native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let observed = native.get(&ready.token).unwrap();
+        let golden: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/defined-virtual-motor-workspace.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            serde_json::json!({"ready":ready,"observed":observed}),
+            golden
+        );
+        // Status/projections do not disappear when subsequent command frames
+        // evict its original raw row from the bounded presentation window.
+        for _ in 0..70 {
+            native
+                .control(
+                    &ready.token,
+                    Control::Target {
+                        action_id: "low".into(),
+                    },
+                )
+                .unwrap();
+        }
+        let evicted = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
+        assert_eq!(evicted["omittedObservations"], "8");
+        assert_eq!(evicted["panel"]["widgets"][2]["value"], 400);
+        assert_eq!(evicted["panel"]["widgets"][3]["value"], 600);
+        assert_eq!(evicted["panel"]["widgets"][4]["value"], 10);
+        assert_eq!(evicted["latestStatus"]["rawSequence"], "7");
+        assert!(
+            !evicted["observations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|raw| raw["sequence"] == "7")
+        );
+        // The panel uses the same admission gates and native token; no new command API.
+        assert!(
+            native
+                .control(
+                    "999",
+                    Control::Target {
+                        action_id: "high".into()
+                    }
+                )
+                .is_err()
+        );
+        native.control(&ready.token, Control::Stop {}).unwrap();
+        let stopped = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
+        assert!(
+            native
+                .control(
+                    &ready.token,
+                    Control::Target {
+                        action_id: "high".into()
+                    }
+                )
+                .is_err()
+        );
+        fs::write(
+            &path,
+            r#"{"version":2,"panel":{"title":"bad","widgets":[]}}"#,
+        )
+        .unwrap();
+        assert!(native.load(Some(path.to_str().unwrap())).is_err());
+        assert_eq!(
+            serde_json::to_value(native.current().unwrap()).unwrap(),
+            stopped
+        );
+        let fresh = native.control(&ready.token, Control::NewRun {}).unwrap();
+        assert_ne!(fresh.token, ready.token);
+        assert_eq!(fresh.panel.unwrap().widgets.len(), 6);
+        assert!(fresh.latest_status.is_none());
+        assert!(native.get(&ready.token).is_err());
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(temp).unwrap();
+    }
 
     #[test]
     fn virtual_motor_workspace_panel_contract() {

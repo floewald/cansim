@@ -5,7 +5,8 @@
 
 use cansim_application::{
     MAX_MOTOR_WORKSPACE_DOCUMENT_BYTES, MotorWorkspaceAction, MotorWorkspaceDefinition,
-    MotorWorkspaceSpec,
+    MotorWorkspaceIndicatorSource, MotorWorkspacePanel, MotorWorkspaceSpec,
+    MotorWorkspaceValueSource, MotorWorkspaceWidget,
 };
 use serde::Deserialize;
 use std::{fs::File, io::Read, path::Path};
@@ -21,6 +22,43 @@ struct WorkspaceDocument {
     name: String,
     status_period_ms: u64,
     actions: Vec<ActionDocument>,
+    #[serde(default, deserialize_with = "deserialize_panel")]
+    panel: Option<PanelDocument>,
+}
+// Missing is v1-compatible; explicit null is not a valid panel document.
+fn deserialize_panel<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<PanelDocument>, D::Error> {
+    PanelDocument::deserialize(deserializer).map(Some)
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PanelDocument {
+    title: String,
+    widgets: Vec<WidgetDocument>,
+}
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum WidgetDocument {
+    Button { label: String, action_id: String },
+    Value { label: String, source: String },
+    Indicator { label: String, source: String },
+}
+impl PanelDocument {
+    fn into_application(self) -> Result<MotorWorkspacePanel, String> {
+        let widgets = self.widgets.into_iter().enumerate().map(|(index, widget)| {
+            let unknown = || format!("panel.widgets[{index}].source: unknown source or wrong catalogue type; use motor.requested_target_ticks, motor.reported_target_ticks or motor.reported_actual_ticks for value; motor.status_available for indicator");
+            Ok(match widget {
+                WidgetDocument::Button { label, action_id } => MotorWorkspaceWidget::Button { label, action_id },
+                WidgetDocument::Value { label, source } => MotorWorkspaceWidget::Value { label, source: MotorWorkspaceValueSource::from_id(&source).ok_or_else(unknown)? },
+                WidgetDocument::Indicator { label, source } => MotorWorkspaceWidget::Indicator { label, source: MotorWorkspaceIndicatorSource::from_id(&source).ok_or_else(unknown)? },
+            })
+        }).collect::<Result<Vec<_>, String>>()?;
+        Ok(MotorWorkspacePanel {
+            title: self.title,
+            widgets,
+        })
+    }
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -67,6 +105,10 @@ pub fn parse_motor_workspace_json(bytes: &[u8]) -> Result<MotorWorkspaceDefiniti
         profile: document.profile,
         mode: document.mode,
         name: document.name,
+        panel: document
+            .panel
+            .map(PanelDocument::into_application)
+            .transpose()?,
         status_period_ms: document.status_period_ms,
         actions: document
             .actions

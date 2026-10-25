@@ -1,9 +1,9 @@
-# Python-defined servo panel proposal
+# Python-defined servo panels
 
-Status: **proposal, not implemented**,2026-10-25. The user requests a concrete
+Status: **P1 implemented and software-verified**,2026-10-25. The user accepts the concrete
 continuation of the recorded Python-definition approach, not a new language
 selection. Related demo work stays on `codex/servo-workspace-demo`, current
-checkpoint `0563c4a`. No push/merge, hardware operation or SDK installation.
+implementation base `cd99461`. No push/merge, hardware operation or SDK installation.
 
 ## What is already agreed
 
@@ -12,40 +12,50 @@ and backlog L3a/L3i/L3j select Python as a definition/code-generation frontend.
 Rust executes supported behavior; React renders application-owned state. No
 Python-to-Rust translation, live Python callbacks, user async programming or
 second scheduler. Current `definitions.py`/`define_servo.py` already generate
-two named targets; Bench/Operate currently have fixed presentation.
+two named targets. P1 adds configurable Bench presentation; Operate retains its
+fixed presentation until the separately scoped P2 binding.
 
-This proposal makes the small panel configurable without requiring a designer,
+This slice makes the small panel configurable without requiring a designer,
 editor extension or generic model SDK. It does not replace the accepted
 execution, recording, authority or physical preflight contracts.
 
-## Proposed author experience
+## Accepted author experience
 
 Keep the existing `MotorWorkspace` and `TargetAction` vocabulary. Add one
-`Panel` builder with ordinary method calls. The following is **proposed syntax**;
-`Panel` and the `panel=` argument do not exist yet:
+`Panel` builder with ordinary method calls. The accepted P1 layout separates
+`config/workspace.py` from `panels/main.py` inside the authoring workspace.
+An explicit `generate.py --workspace DIR --output NEW_JSON` runs exactly these
+two entrypoints, in that order, not an implicit recursive directory scan.
+It supplies definition names so these small files need no imports:
 
 ```python
-from pathlib import Path
-from definitions import MotorWorkspace, TargetAction, Panel
-
+# config/workspace.py
+low = TargetAction(id="low", target_ticks=400)
+high = TargetAction(id="high", target_ticks=600)
 workspace = MotorWorkspace(
     name="Servo bench",
     status_period_ms=100,
-    actions=(
-        TargetAction(id="low", target_ticks=400),
-        TargetAction(id="high", target_ticks=600),
-    ),
+    actions=(low, high),
 )
-
-panel = Panel(title="Servo controls")
-panel.button("Low preset", action="low")
-panel.button("High preset", action="high")
-panel.value("Requested target", source="motor.requested_target_ticks")
-panel.value("ECU-reported model position", source="motor.reported_actual_ticks")
-panel.indicator("Status received", source="motor.status_available")
-
-workspace.write(Path("servo.workspace.json"), panel=panel)
 ```
+
+```python
+# panels/main.py (receives Panel, actions, motor)
+panel = Panel(title="Servo controls")
+panel.button("Low preset", action=actions.low)
+panel.button("High preset", action=actions.high)
+panel.value("Requested target", source=motor.requested_target_ticks)
+panel.value("ECU-reported model position", source=motor.reported_actual_ticks)
+panel.indicator("Status received", source=motor.status_available)
+```
+
+The config exports one `workspace`; the panel exports one `panel`. Their
+namespaces are separate. `actions` exposes the exact configured action objects
+by ID; the writer refuses a foreign action even if its ID matches. The `motor`
+catalogue exposes typed source references. Stable IDs remain in generated JSON
+for native validation/binding, not as repeated author-facing action strings.
+The old explicit-import scripts and version1 writer remain supported. Ordinary
+Python imports/helpers are still allowed: this convenience is not a sandbox.
 
 An engineer edits names, presets and the list of widgets in any editor, runs
 generation explicitly to a **new** file, validates it, then opens it in Cansim.
@@ -58,9 +68,9 @@ may simplify generation, but generated artifacts contain no executable code.
 
 | Widget | Authored fields | Runtime meaning |
 | --- | --- | --- |
-| `button(label, action=...)` | Plain label and an existing named action ID | Requests the same application action as current target buttons; does not own a target value, port or permission |
-| `value(label, source=...)` | Plain label and an approved numeric source ID | Shows a typed value, authoritative units and availability/provenance; no expression evaluator or unit override |
-| `indicator(label, source=...)` | Plain label and an approved boolean source ID | Shows the actual state or unavailable state; no script/condition string |
+| `button(label, action=...)` | Plain label and an existing action object | Requests the same application action as current target buttons; does not own a target value, port or permission |
+| `value(label, source=...)` | Plain label and an approved numeric source reference | Shows a typed value, authoritative units and availability/provenance; no expression evaluator or unit override |
+| `indicator(label, source=...)` | Plain label and an approved boolean source reference | Shows whether supported status was received; no script/condition string |
 
 Start with this fixed `motor-target-v1` source catalogue, not a promise that
 arbitrary signal names already exist:
@@ -84,16 +94,16 @@ coordinates, charts-as-widgets, sliders, editable numeric targets, drag-and-drop
 and arbitrary CSS are later requests against a concrete example. A slider is
 not needed to prove two safe fixed presets and would widen action semantics.
 
-## Schema proposal and compatibility
+## Implemented schema and compatibility
 
 Keep version1 definitions and their behavior unchanged. Their existing fixed
-panel remains available. Proposed version2 contains the same execution fields
+panel remains available. Version2 contains the same execution fields
 and two named actions, plus a required `panel` with `title` and ordered
 `widgets`. Do not add a second nested schema version for this first tracer.
 `write(output)` continues to emit version1; explicit `panel=` emits version2.
 Old readers may reject version2 honestly; new readers must retain version1.
 
-Proposed bounds: keep the existing16KiB regular-file input limit, exactly two
+Implemented bounds: keep the existing16KiB regular-file input limit, exactly two
 actions, action/target/status-period bounds and virtual-only mode. Permit1..16
 widgets. Titles/labels are nonblank plain text, at most120 UTF-8 bytes without
 control characters. Button action IDs must resolve to the validated action
@@ -103,11 +113,12 @@ before installing/replacing any owner or binding. No silent partial rendering.
 The two-action limit is inherited from this existing tracer, not a permanent
 panel-platform restriction; expand it only with a concrete next use case.
 
-For example, native validation should explain:
+For example, native validation identifies the widget/source field:
 
 ```text
-panel.widgets[2].source: unknown motor source 'motor.angle_degrees';
-use a supported catalogue entry such as 'motor.reported_actual_ticks'
+panel.widgets[2].source: unknown source or wrong catalogue type; use
+motor.requested_target_ticks, motor.reported_target_ticks or
+motor.reported_actual_ticks for value; motor.status_available for indicator
 ```
 
 Imported DBC/ARXML definitions remain separate. Their future decoding can
@@ -135,7 +146,7 @@ status period does not reconfigure physical ECU firmware on binding.
 
 ## Small implementation sequence
 
-1. **P1: virtual panel definition and renderer.** Extend the current generator,
+1. **P1: virtual panel definition and renderer (implemented).** Extend the current generator,
    strict native reader/application types and DTO, then render the three widget
    types in Bench from actual native projections. Preserve version1 behavior,
    existing owner tokens, manual stepping and passive recovery. No hardware.
@@ -145,15 +156,15 @@ status period does not reconfigure physical ECU firmware on binding.
    stage explicitly; do not infer values from clicks or reuse a virtual run.
    Reuse the renderer with host-owned eligibility gates. Prove with actual
    owner/storage and scripted I/O before any separately authorized HIL run.
-3. **P3: author walkthrough.** One complete example, the small catalogue,
+3. **P3: author walkthrough (first virtual walkthrough included with P1).** One complete example, the small catalogue,
    signatures/units/errors and an edit/generate/validate/preview exercise.
    These are the first AI-friendly authoring resources; no RAG service needed.
 
-P1 is the next proposed implementation checkpoint, not a commitment to complete
+P1 is the accepted current implementation checkpoint, not a commitment to complete
 a general panel platform before the servo can move. Existing fixed controls
 already suffice for the first separately verified physical demonstration.
 
-## Acceptance and review before implementation
+## Acceptance and review
 
 Use lowest-layer TDD, then real producer/consumer composition:
 
@@ -169,7 +180,65 @@ One targeted deep-lane review owns generator/validator/renderer agreement,
 source identity and preservation of the host control strip. Stop at PASS or
 resolved concrete findings; no repeat of the broad language-selection review.
 Select relevant core/native/frontend gates at the completed implementation
-boundary. A proposal/docs gate is not evidence these APIs or widgets exist.
+boundary. Software composition is not native-window or physical evidence.
 
-Planning checkpoint: decisions, example and staged acceptance only; no runtime,
-generator, UI, firmware or hardware changes. Markdown/diff validation applies.
+P1 non-goals: guarded panel binding (P2), physical execution, runtime Python,
+generic plugins/editor integration, timing changes and arbitrary source types.
+Performance contract: retain the16KiB input and1..16-widget bounds; no new
+background work, polling or scheduler. Existing run/history limits are unchanged.
+
+| Changed boundary | Producer / consumer agreement | Failure rule / composition |
+| --- | --- | --- |
+| Explicit Python generator → local native reader | Inert version2, ordered widgets, stable action/source IDs, catalogue types | Create-new output; actual Python output consumed by strict reader, malformed near misses rejected |
+| Validated application session → native DTO → React | Optional panel on same run token; values from existing intent/status snapshot, no inferred zeros | Native-produced fixture consumed by real component; lifecycle/uncertainty controls unchanged |
+
+## P1 evidence —2026-10-25
+
+- Red-first checks: Python import fails before `Panel` exists; valid version2
+  reader contract fails on unknown `panel` before extension. Both are green
+  after implementation, with foreign-action/type/version/bounds/duplicate-key
+  near misses retained.
+- Four Python authoring tests cover direct writing, split entrypoints, separate
+  namespaces/no recursive scan, catalogue types, exact action-object identity,
+  labels/widget bounds and create-new output. The normal CLI composition test
+  runs these tests and the actual folder generator, then validates/runs its JSON
+  in the real native reader/fixture without runtime Python.
+- Local reader contracts compare raw observations/status for version1 versus
+  version2 and changed labels/order. Valid16-widget/120-byte bounds and invalid
+  17-widget/oversized/null/unknown/duplicate inputs are explicit.
+- Application contracts retain passive snapshots, sampled timing, stale-order
+  refusals, finite limits, guarded action/servo preflight boundaries. No fixture
+  execution or transport semantics changed.
+- Native `defined_virtual_panel_python_native_dto_and_lifecycle_contract`
+  generates the actual example and checks ready/observed serialized DTOs against
+  the fixture consumed by the real React component. It also verifies that70
+  later commands evict the raw status row without losing status/projection,
+  malformed loading cannot replace the old owner, and New run clears evidence.
+- The existing real component test now also checks custom labels/actions,
+  unavailable versus zero, intent versus status, raw linkage, stale-token
+  uncertainty, passive render/refresh, stopped runs and new-run clearing.
+- One read-only adversarial review of generator/validator/DTO/renderer agreement
+  and host lifecycle preservation: **PASS**, no actionable findings. No extra
+  language/framework review or physical operation.
+- The first full native run had97 passes and one unrelated temporary-directory
+  collision in the diagnostic test helper. Fixed-clock reproduction is red with
+  timestamp-only names; adding a process-local atomic sequence makes the four
+  focused diagnostic tests green. This changes only test isolation, not runtime
+  diagnostics. The parallel full-suite follow-up is part of the final receipt.
+- [Author walkthrough and catalogue](../user-guide/motor-workspace.md#define-your-own-panel-without-imports)
+  include entrypoints, signatures, units, errors and explicit commands.
+
+Final gate: Node24.21.0/npm11.19.0 clean install, build and full frontend
+aggregate **PASS**; strict desktop Clippy **PASS**; full parallel native suite
+**99 passed /0 failed** after the test-helper repair. Full `cargo xtask check`
+**PASS** (formatting, strict core lint, workspace tests/doc-tests and272-file
+documentation validation). No suppressed/skipped failing test or serial retry.
+The regular generator also produced a CLI-validated, not-started ready example
+at `target/cansim/servo-panel-ePEfJr/servo-panel.json`; local Rust/red-green logs
+are retained alongside it. Node install-script approval warnings remain unchanged;
+no global toolchain/dependency/approval change. Final docs/diff checks also pass.
+Still unproven: native-window
+visual usability of this new layout, physical panel binding/P2, servo effect,
+representative rate/load and the independent intermittent gateway incident.
+Next smallest implementation: P2 immutable copied panel and source-correct
+guarded projections through existing grants/audit/preflight, software-first.

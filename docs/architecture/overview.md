@@ -525,8 +525,16 @@ generation. The coarse `cansim-workspace-local` adapter shares bounded strict
 local-file parsing between CLI and desktop, separate from imported definitions.
 Native ownership serializes lifecycle operations, assigns process-local tokens
 and refuses stale input/running replacement; file I/O stays outside that lock.
-Bench renders its two fixed-target actions, requested versus raw-linked reported
-state and last64 original observations. Start/target/Advance/Stop/New run are
+Bench renders its fixed version1 controls or a validated version2 ordered
+button/value/indicator panel, requested versus raw-linked reported state and
+last64 original observations. The explicit folder generator separates config
+and panel entrypoints, supplying action/catalogue object references without
+requiring imports; native loading never executes Python. Typed catalogue
+bindings resolve from the exact native snapshot, not a UI cache or click echo.
+The host owns lifecycle controls, units, provenance and fault/uncertainty text
+outside the configurable layout. Operate still copies only presets, not the
+custom panel. See the [panel slice](../plans/python-defined-servo-panel.md).
+Start/target/Advance/Stop/New run are
 explicit; reads and navigation cannot advance time. Passive current-owner
 recovery repairs presentation after lost replies without granting any new
 authority. Runs are bounded to60 s virtual time/256 commands, not continuous

@@ -63,18 +63,21 @@ integration deferred until demo-ready; this supersedes closeout-first merging.
 Review its actual
 boundary/tests once during delivery; another broad language review is not needed.
 
-The user now requests the concrete intuitive-Python panel proposal. See
+The user accepts the concrete intuitive-Python panel slice. See
 [Python-defined servo panel](plans/python-defined-servo-panel.md): retain the
 existing workspace/actions, add a small `Panel` builder and versioned inert
 button/value/indicator definitions, virtual renderer first and separately
-guarded binding second. **Proposed API/schema, not implemented.** Existing
+guarded binding second. **P1 virtual implementation:** separate `config/` and
+`panels/` entrypoints, no-import authoring, action/source object references,
+strict version2 input and native-backed Bench widgets; version1 stays supported.
+P2 guarded custom-layout binding remains pending. Existing
 host lifecycle/preflight/neutral/authority controls remain outside the layout;
 no callbacks, runtime Python, designer or new scheduler. This continues
 L3a/L3i/L3j against the same demo, not general signal/model support under WT4.
 
 | Item / existing anchors | Bounded outcome and acceptance | Dependency / intentional limit |
 | --- | --- | --- |
-| WT1 — F4/M4, W4/W5, L3i/L3j | **Implemented local checkpoint:** Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect raw-linked status. Reuses `motor-target-v1` sampled 10 ms semantics; configurable native status period, strict invalid-input rejection. Focused 24 tests and actual generation/run pass. | Local unmerged demo branch. Technical finite CLI tracer, not desktop/servo proof. Full core gate deliberately interrupted after fmt/Clippy; full demo-boundary acceptance pending. No runtime Python callbacks. |
+| WT1 — F4/M4, W4/W5, L3i/L3j | **Implemented local checkpoint:** Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect raw-linked status. Reuses `motor-target-v1` sampled 10 ms semantics; configurable native status period, strict invalid-input rejection. Focused 24 tests and actual generation/run pass. | Local unmerged demo branch. Technical finite CLI tracer, not desktop/servo proof. Full core gate now passes at the P1 panel checkpoint; full demo/servo acceptance remains pending. No runtime Python callbacks. |
 | WT2 — L3a, W4/W5 | **Implemented local checkpoint:** Bench loads saved/bundled virtual workspace; fixed-target buttons separate requested/reported position and raw-linked status. Explicit Start/Advance100 ms/Stop/New run; reads/navigation never advance time. Bounded60 s/256 commands, last64 display and explicit passive recovery after lost replies. | WT1; focused tests/build/aggregate/review plus bounded macOS native visual walkthrough pass. Settings-return accessibility-tree omission remains a follow-up; physical/other-OS/load acceptance pending. Manual stepping, not host pacing. No designer or broad UI overhaul. |
 | WT3 — H2b/H2c, A2, L3a | **WT3a software implemented:** copied named targets bound before first Arm, native resolution and numeric-bypass refusal. **WT3b2:** growing required audit on one continuous connection, bounded live command history/ACK state and full-prefix paged reopening; fresh grant/audit boundary per move, current-cycle Disarm/settled outcome before re-arm. Native64 MiB budget reserves a whole cycle; capacity refusal leaves capture connected. **WT3b3/b4:** opt-in host/native neutral500→400..600 policy, explicit saved operator preflight, canonical neutral button and generated reduced-range presets. Default disconnected and virtual profiles stay separate. Next: representative long-run/native visual acceptance and separately authorized servo verification. | WT2 plus fresh hardware identity/ownership and [servo preflight](../hil/docs/servo-actuator-preflight.md), verified power/pinout/GPIO/image and independent power-off. No hardware action, auto-arm or motion authorized here. Reported model position is not shaft feedback. |
 | WT4 — L3i/L3j, M4 | Extend generation only against the next concrete example: reusable signal/message declarations, supported receive rules and repetitive native-model/codec scaffolding. Generated and user-authored files stay distinct; document arguments, units, errors and runnable golden examples for human/AI use. | WT1/WT2 feedback. No arbitrary Python expression compiler, live Python runtime, unsupported DBC promise, RAG service or new scheduler. Event-driven versus sampled execution becomes configuration only after its native semantics and bounded reaction behavior are specified/tested. |

@@ -280,16 +280,35 @@ mod tests {
     }
 
     fn directory() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "cansim-native-diag-{}-{}",
-            std::process::id(),
+        directory_at(
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+        )
+    }
+
+    fn directory_at(timestamp: u128) -> std::path::PathBuf {
+        // SystemTime precision is not a uniqueness guarantee: parallel tests
+        // can receive the same sample, even when expressed as nanoseconds.
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "cansim-native-diag-{}-{}-{}",
+            std::process::id(),
+            timestamp,
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         ));
         std::fs::create_dir(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn diagnostic_test_directories_are_unique_even_with_the_same_clock_sample() {
+        let first = directory_at(0);
+        let second = directory_at(0);
+        assert_ne!(first, second);
+        std::fs::remove_dir(first).unwrap();
+        std::fs::remove_dir(second).unwrap();
     }
 
     #[test]

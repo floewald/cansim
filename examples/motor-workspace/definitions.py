@@ -7,6 +7,15 @@ the native workspace reader is the authoritative validator before execution.
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
+import unicodedata
+
+
+def _text(value: str, field: str) -> None:
+    if not isinstance(value, str) or not value.strip() or len(value.encode("utf-8")) > 120 or any(
+        unicodedata.category(character) == "Cc" for character in value
+    ):
+        raise ValueError(f"{field}: use nonblank plain text, at most 120 UTF-8 bytes, no controls")
 
 
 @dataclass(frozen=True)
@@ -18,6 +27,63 @@ class TargetAction:
 
 
 @dataclass(frozen=True)
+class _Source:
+    id: str
+    kind: str
+
+
+@dataclass(frozen=True)
+class _MotorSources:
+    requested_target_ticks: _Source = _Source("motor.requested_target_ticks", "value")
+    reported_target_ticks: _Source = _Source("motor.reported_target_ticks", "value")
+    reported_actual_ticks: _Source = _Source("motor.reported_actual_ticks", "value")
+    status_available: _Source = _Source("motor.status_available", "indicator")
+
+
+motor = _MotorSources()
+
+
+class Panel:
+    """Ordered plain-text widgets; bindings are references, never callbacks."""
+
+    def __init__(self, title: str):
+        _text(title, "panel.title")
+        self.title = title
+        self._widgets = []
+
+    def button(self, label: str, *, action: TargetAction) -> None:
+        _text(label, "button.label")
+        if not isinstance(action, TargetAction):
+            raise ValueError("button.action: use a configured action object, not a string")
+        self._widgets.append(("button", label, action))
+
+    def _source(self, kind: str, label: str, source: _Source) -> None:
+        _text(label, f"{kind}.label")
+        if not any(source is entry for entry in vars(motor).values()) or source.kind != kind:
+            raise ValueError(f"{kind}.source: use a supported {kind} reference from motor")
+        self._widgets.append((kind, label, source))
+
+    def value(self, label: str, *, source: _Source) -> None:
+        self._source("value", label, source)
+
+    def indicator(self, label: str, *, source: _Source) -> None:
+        self._source("indicator", label, source)
+
+    def _document(self, actions: tuple[TargetAction, TargetAction]) -> dict:
+        _text(self.title, "panel.title")
+        if not 1 <= len(self._widgets) <= 16:
+            raise ValueError("panel.widgets: use 1..16 widgets")
+        widgets = []
+        for kind, label, reference in self._widgets:
+            _text(label, "panel.widget.label")
+            if kind == "button" and not any(reference is action for action in actions):
+                raise ValueError("button.action: use the exact configured action object")
+            widgets.append({"kind": kind, "label": label,
+                            "action_id" if kind == "button" else "source": reference.id})
+        return {"title": self.title, "widgets": widgets}
+
+
+@dataclass(frozen=True)
 class MotorWorkspace:
     """The small built-in native model; no Python callbacks run during simulation."""
 
@@ -25,8 +91,9 @@ class MotorWorkspace:
     status_period_ms: int
     actions: tuple[TargetAction, TargetAction]
 
-    def write(self, output: Path) -> None:
+    def write(self, output: Path, *, panel: Panel | None = None) -> None:
         """Create a new definition, never overwrite user material or execute it."""
+        _text(self.name, "name")
         if type(self.status_period_ms) is not int or not (
             10 <= self.status_period_ms <= 1000 and self.status_period_ms % 10 == 0
         ):
@@ -34,10 +101,16 @@ class MotorWorkspace:
         if len(self.actions) != 2:
             raise ValueError("actions: exactly two named targets are supported")
         for action in self.actions:
+            if not isinstance(action, TargetAction) or not isinstance(action.id, str) or not re.fullmatch(
+                r"[A-Za-z][A-Za-z0-9_-]{0,63}", action.id, flags=re.ASCII
+            ):
+                raise ValueError("actions.id: use 1..64 ASCII letters/digits/'_'/'-', starting with a letter")
             if type(action.target_ticks) is not int or not 0 <= action.target_ticks <= 1000:
                 raise ValueError(f"{action.id}.target_ticks: use 0..1000 fixture ticks")
+        if self.actions[0].id == self.actions[1].id:
+            raise ValueError("actions.id: duplicate action ID")
         document = {
-            "version": 1,
+            "version": 1 if panel is None else 2,
             "profile": "motor-target-v1",
             "mode": "virtual",
             "name": self.name,
@@ -47,6 +120,12 @@ class MotorWorkspace:
                 for action in self.actions
             ],
         }
+        if panel is not None:
+            if not isinstance(panel, Panel):
+                raise ValueError("panel: use a Panel definition")
+            document["panel"] = panel._document(self.actions)
         encoded = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+        if len(encoded.encode("utf-8")) > 16_384:
+            raise ValueError("workspace document exceeds 16384 bytes")
         with output.open("x", encoding="utf-8") as destination:
             destination.write(encoded)

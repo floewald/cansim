@@ -68,6 +68,87 @@ time 0 and applies at the next strictly future 10 ms plant tick. Plant state
 advances before status at a shared instant. No physical wall-clock delay or
 measured shaft position is implied.
 
+## Define your own panel without imports
+
+The example authoring workspace now separates behavior and layout:
+
+```text
+examples/motor-workspace/servo/
+  config/workspace.py    # workspace, status period, two fixed presets
+  panels/main.py         # ordered buttons, numeric values and indicators
+```
+
+The generator supplies `MotorWorkspace`/`TargetAction` to the config file, and
+`Panel`/`actions`/`motor` to the panel file. These are two separate namespaces;
+neither file needs boilerplate imports. `config/workspace.py` must export
+`workspace`; `panels/main.py` must export `panel`. Exactly these entrypoints run,
+not every Python file in those folders. Normal Python helpers/imports remain
+possible during **explicit trusted generation**, never in the running engine.
+Run the generator, not `python3 config/workspace.py` or `python3 panels/main.py`
+directly. Ordinary editor checks may flag the supplied names as undefined;
+completion/stubs and the editor extension remain later authoring work.
+
+For example, `panels/main.py` contains:
+
+```python
+panel = Panel(title="Servo controls")
+panel.button("Low preset", action=actions.low)
+panel.button("High preset", action=actions.high)
+panel.value("Requested target", source=motor.requested_target_ticks)
+panel.value("ECU-reported model position", source=motor.reported_actual_ticks)
+panel.indicator("Status received", source=motor.status_available)
+```
+
+`actions.low` references the exact object declared in the config, not a repeated
+string or a new target. Use `actions["my-preset"]` for an ID containing a hyphen.
+The writer rejects a newly constructed action even if its ID/target match.
+The stable ID is still serialized for native binding; there is no callback.
+
+From the repository root:
+
+```sh
+mkdir -p target/workspace-tracer
+python3 examples/motor-workspace/generate.py --workspace examples/motor-workspace/servo --output target/workspace-tracer/servo-panel.json
+cargo run -p cansim-cli -- workspace validate --input target/workspace-tracer/servo-panel.json
+```
+
+Open that file's **absolute path** in Bench, Start, select High preset and
+Advance100 ms. Requested/reported target becomes600; reported model position
+is10 ticks. The model starts at0, so both400/600 initially move upward; these
+are position presets, not direction controls. Change a label/order or preset,
+generate a **new output filename**, then Stop before loading it. Config/layout
+edits are not watched or automatically executed. Version1 scripts and the
+bundled fixed panel still work unchanged.
+
+Supported Python signatures:
+
+| Call / reference | Meaning |
+| --- | --- |
+| `Panel(title)` | Nonblank title, at most120 UTF-8 bytes, no control characters |
+| `panel.button(label, action=actions.low)` | Existing configured action object; host Start/Stop remain separate |
+| `panel.value(label, source=motor.requested_target_ticks)` | Latest admitted intent; `None` before a target, not dispatch/controller proof |
+| `motor.reported_target_ticks` / `motor.reported_actual_ticks` | Numeric value sources from actual supported simulated status; unavailable before receipt, never fabricated zero |
+| `panel.indicator(label, source=motor.status_available)` | Whether supported status has been received; retained historical evidence, not freshness/health |
+| `workspace.write(output, panel=panel)` | Explicit-import alternative to the folder runner; creates version2 JSON |
+
+Value/indicator source types cannot be interchanged. Use1..16 widgets in
+declaration order; labels obey the title bounds. Numeric units and raw status
+sequence/virtual-clock provenance remain host-owned. UI refresh/navigation do
+not advance time. Stopped runs retain historical readouts; New run clears them.
+After an uncertain reply the same Refresh/Stop recovery rules apply to custom
+buttons. No lifecycle widget, executable expression, arbitrary HTML, editable
+target or hardware endpoint is accepted.
+
+Examples of actionable errors: `actions.missing: no configured action with this
+ID`, `button.action: use the exact configured action object`, or
+`panel.widgets[2].source: unknown source or wrong catalogue type`. Correct the
+definition and regenerate; native validation remains authoritative.
+
+This first configurable panel is **virtual Bench only**. Operate still uses its
+fixed host controls and copies only the name/presets from a validated definition,
+not its custom layout. Guarded panel binding is a separate next slice; no file
+grants hardware access, Arm, neutral-first satisfaction or permission to move.
+
 ## Change a definition in any editor
 
 Edit `examples/motor-workspace/define.py`:
@@ -109,7 +190,7 @@ unknown/duplicate fields. Version 1 has only these fields:
 
 | Field | Required meaning and constraints |
 | --- | --- |
-| `version` | Integer 1; other versions rejected. |
+| `version` | Integer1 without `panel`, or2 with a required `panel`; other versions rejected. |
 | `profile` | Exactly `motor-target-v1`; this is not the older FD-status `motor-v1`. |
 | `mode` | Exactly `virtual`; no physical profile or port field is accepted. |
 | `name` | Nonblank, at most 120 UTF-8 bytes, no control characters. |
@@ -117,6 +198,13 @@ unknown/duplicate fields. Version 1 has only these fields:
 | `actions` | Exactly two objects, each with only `id` and `target_ticks`. |
 | `actions[].id` | Unique 1..64 ASCII characters; first a letter, then letters/digits/underscore/hyphen. |
 | `actions[].target_ticks` | Integer 0..1000 inclusive, fixture ticks—not degrees. |
+
+Version2 has the same execution fields plus `panel: {title, widgets}`. Each
+widget has only `kind`, `label` and either `action_id` (`button`) or `source`
+(`value`/`indicator`). Source IDs are the four `motor.*` names listed above.
+Titles/labels are bounded plain text,1..16 widgets, and all references must
+resolve with the correct type. Unknown/duplicate keys, null/missing version2
+panels and version1 panels reject the whole input before owner replacement.
 
 The run command requires an exact existing action ID and integer duration
 1..60000 virtual milliseconds. Files with callbacks, arbitrary frames, paths,
@@ -150,7 +238,7 @@ or silently retarget a virtual workspace.
 After such a separately authorized connection, and **before Arm**, enter the
 absolute generated JSON path under **Copied workspace actions** and choose
 **Bind workspace actions**. Opening/binding never executes Python, connects,
-arms or sends a command. Native validates the same bounded version1 input as
+arms or sends a command. Native validates the same bounded version1/version2 input as
 the CLI and copies its name/targets into this exact attempt. Binding is once
 per attempt; file edits cannot silently change it afterward.
 

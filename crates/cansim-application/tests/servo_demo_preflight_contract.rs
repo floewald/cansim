@@ -57,6 +57,7 @@ fn servo_workspace_range_is_independent_of_virtual_validity_and_does_not_add_neu
     let preflight = ServoDemoPreflight::validate(spec()).unwrap();
     let definition = |low, high| {
         MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
+            panel: None,
             version: 1,
             profile: "motor-target-v1".into(),
             mode: "virtual".into(),

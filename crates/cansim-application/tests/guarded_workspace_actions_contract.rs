@@ -5,6 +5,7 @@ use cansim_application::{
 #[test]
 fn copied_workspace_actions_resolve_exact_names_without_granting_or_running() {
     let definition = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
+        panel: None,
         version: 1,
         profile: "motor-target-v1".into(),
         mode: "virtual".into(),

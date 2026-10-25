@@ -5,12 +5,14 @@
 
 use std::{error::Error, fmt};
 
+use crate::{MotorWorkspacePanel, motor_workspace_panel::validate_text};
 use cansim_core::{CanFrameObserved, CanIdentifier, CanJournalPayload, VirtualInstant};
 use cansim_motor_target_v1::{
     MOTOR_STATUS_CLASSIC_ID, MotorTargetScenario, TargetCommand, decode_motor_status,
     validate_status_period_ms,
 };
 
+/// Original schema, retained for callers generating the no-panel definition.
 pub const MOTOR_WORKSPACE_VERSION: u32 = 1;
 pub const MOTOR_WORKSPACE_PROFILE: &str = "motor-target-v1";
 pub const MAX_MOTOR_WORKSPACE_DOCUMENT_BYTES: usize = 16_384;
@@ -25,6 +27,7 @@ pub struct MotorWorkspaceSpec {
     pub name: String,
     pub status_period_ms: u64,
     pub actions: Vec<MotorWorkspaceAction>,
+    pub panel: Option<MotorWorkspacePanel>,
 }
 
 /// A named, fixed target, not an arbitrary frame sender or physical permission.
@@ -42,8 +45,11 @@ pub struct MotorWorkspaceDefinition {
 impl MotorWorkspaceDefinition {
     /// Validates the entire supported profile without constructing a session.
     pub fn validate(spec: MotorWorkspaceSpec) -> Result<Self, MotorWorkspaceError> {
-        if spec.version != MOTOR_WORKSPACE_VERSION {
-            return Err(invalid("version", "only workspace version 1 is supported"));
+        if !matches!((spec.version, &spec.panel), (1, None) | (2, Some(_))) {
+            return Err(invalid(
+                "version/panel",
+                "use version 1 without a panel, or version 2 with a panel",
+            ));
         }
         if spec.profile != MOTOR_WORKSPACE_PROFILE {
             return Err(invalid(
@@ -57,15 +63,7 @@ impl MotorWorkspaceDefinition {
                 "only virtual workspaces are supported; no physical permission",
             ));
         }
-        if spec.name.trim().is_empty()
-            || spec.name.len() > 120
-            || spec.name.chars().any(char::is_control)
-        {
-            return Err(invalid(
-                "name",
-                "use a nonblank name of at most 120 UTF-8 bytes without control characters",
-            ));
-        }
+        validate_text(&spec.name, "name")?;
         validate_status_period_ms(spec.status_period_ms)
             .map_err(|error| invalid("status_period_ms", error.to_string()))?;
         if spec.actions.len() != 2 {
@@ -93,6 +91,9 @@ impl MotorWorkspaceDefinition {
             TargetCommand::move_to(action.target_ticks).map_err(|error| {
                 invalid(format!("actions[{index}].target_ticks"), error.to_string())
             })?;
+        }
+        if let Some(panel) = &spec.panel {
+            panel.validate(&spec.actions)?;
         }
         Ok(Self { spec })
     }

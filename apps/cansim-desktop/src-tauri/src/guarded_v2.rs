@@ -1708,6 +1708,7 @@ mod tests {
             "canonical neutral accepts no caller target fields"
         );
         let definition = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
+            panel: None,
             version: 1,
             profile: "motor-target-v1".into(),
             mode: "virtual".into(),

@@ -116,5 +116,44 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   await reply(reloaded, 'Recover current virtual workspace', running);
   assert.equal(reloaded.calls.length, 1, 'explicit recovery is passive, never mount I/O or implicit Start');
   assert.equal(reloaded.node('button', 'Stop virtual run').props.disabled, false);
+  // Actual Python -> native DTO producer fixture, checked by the Rust test.
+  // Layout consumes native values, while host lifecycle/uncertainty gates stay fixed.
+  const defined = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/defined-virtual-motor-workspace.json'), 'utf8'));
+  const panel = harness(); panel.render(); assert.equal(panel.calls.length, 0);
+  await reply(panel, 'Open example', defined.ready);
+  assert.match(panel.html(), /Servo controls/);
+  assert.match(panel.html(), /ECU-reported model position<\/dt><dd>No status received/);
+  assert.match(panel.html(), /Status received<\/dt><dd>No status received/);
+  assert.equal(panel.node('button', 'High preset').props.disabled, true);
+  await click(panel, 'High preset'); assert.equal(panel.calls.length, 1);
+  const panelRunning = { ...defined.ready, phase: 'running' };
+  await reply(panel, 'Start virtual run', panelRunning);
+  const intent = { ...panelRunning, requestedTargetTicks: 600, admittedCommands: 1,
+    panel: { ...panelRunning.panel, widgets: panelRunning.panel.widgets.map(w =>
+      w.source === 'motor.requested_target_ticks' ? { ...w, value: 600 } : w) } };
+  await reply(panel, 'High preset', intent);
+  assert.equal(panel.calls.at(-1).args.action.actionId, 'high');
+  assert.match(panel.html(), /Requested target<\/dt><dd>600 ticks/);
+  assert.match(panel.html(), /ECU-reported model position<\/dt><dd>No status received/);
+  await reply(panel, 'Advance 100 ms', defined.observed);
+  assert.match(panel.html(), /ECU-reported model position<\/dt><dd>10 ticks/);
+  assert.match(panel.html(), /Status received<\/dt><dd>Received \(historical status\)/);
+  assert.match(panel.html(), /raw #7/);
+  const beforePassive = panel.calls.length;
+  panel.render(); panel.render(); assert.equal(panel.calls.length, beforePassive);
+  const lateWrong = click(panel, 'Low preset');
+  panel.pending.shift().resolve({ ...defined.observed, token: '2' }); await lateWrong;
+  assert.match(panel.html(), /different virtual run/);
+  assert.equal(panel.node('button', 'High preset').props.disabled, true);
+  assert.equal(panel.node('button', 'Stop virtual run').props.disabled, false);
+  const evicted = { ...defined.observed, observations: [], omittedObservations: '72', totalObservations: '72' };
+  await reply(panel, 'Refresh virtual snapshot', evicted);
+  assert.match(panel.html(), /ECU-reported model position<\/dt><dd>10 ticks/);
+  assert.match(panel.html(), /raw #7/);
+  await reply(panel, 'Stop virtual run', { ...evicted, phase: 'stopped' });
+  assert.equal(panel.node('button', 'High preset').props.disabled, true);
+  await reply(panel, 'New virtual run', { ...defined.ready, token: '2' });
+  assert.match(panel.html(), /ECU-reported model position<\/dt><dd>No status received/);
+  assert.ok(!panel.html().includes('raw #7'));
   console.log('Virtual workspace panel passed: manual lifecycle, intent/status separation, uncertainty and lifetime isolation.');
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -3,7 +3,7 @@
 use crate::motor_workspace::invalid;
 use crate::{
     MAX_MOTOR_WORKSPACE_DURATION_MS, MotorWorkspaceAction, MotorWorkspaceDefinition,
-    MotorWorkspaceError, MotorWorkspaceObservation, MotorWorkspaceStatus,
+    MotorWorkspaceError, MotorWorkspaceObservation, MotorWorkspacePanel, MotorWorkspaceStatus,
 };
 use cansim_core::{CanIdentifier, CanJournalPayload, VirtualInstant};
 use cansim_motor_target_v1::{
@@ -207,6 +207,7 @@ impl MotorWorkspaceSession {
                 .map_or(0, |scenario| scenario.now().as_nanos()),
             status_period_ms: self.definition.spec().status_period_ms,
             actions: self.definition.spec().actions.clone(),
+            panel: self.definition.spec().panel.clone(),
             requested_target_ticks: self.requested,
             latest_status,
             omitted_observations: total - observations.len(),
@@ -226,6 +227,7 @@ pub struct MotorWorkspaceSessionSnapshot {
     pub virtual_time_ns: u64,
     pub status_period_ms: u64,
     pub actions: Vec<MotorWorkspaceAction>,
+    pub panel: Option<MotorWorkspacePanel>,
     pub requested_target_ticks: Option<u16>,
     pub latest_status: Option<MotorWorkspaceStatus>,
     pub observations: Vec<MotorWorkspaceObservation>,

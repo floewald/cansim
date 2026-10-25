@@ -1,0 +1,84 @@
+"""Authoring contracts; run with python3 -m unittest discover in this folder."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from definitions import MotorWorkspace, Panel, TargetAction, motor
+from generate import generate
+
+
+class PanelDefinitions(unittest.TestCase):
+    def test_explicit_entrypoints_and_separate_namespaces(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "panels").mkdir()
+            (root / "config" / "workspace.py").write_text(
+                'low = TargetAction("low", 400)\nhigh = TargetAction("high", 600)\n'
+                'workspace = MotorWorkspace("Bench", 100, (low, high))\n'
+            )
+            panel_path = root / "panels" / "main.py"
+            panel_path.write_text('assert "low" not in globals()\npanel = Panel("Controls")\npanel.button("Low", action=actions.low)\n')
+            (root / "panels" / "ignored.py").write_text('raise RuntimeError("must not scan")\n')
+            generate(root, root / "out.json")
+            self.assertEqual(json.loads((root / "out.json").read_text())["panel"]["widgets"][0]["action_id"], "low")
+            panel_path.write_text('panel = Panel("Controls")\npanel.button("Oops", action=actions.missing)\n')
+            with self.assertRaisesRegex(ValueError, "no configured action"):
+                generate(root, root / "bad.json")
+            self.assertFalse((root / "bad.json").exists())
+
+    def test_references_emit_inert_v2_and_preserve_v1(self):
+        low, high = TargetAction("low", 400), TargetAction("high", 600)
+        workspace = MotorWorkspace("Bench", 100, (low, high))
+        panel = Panel("Controls")
+        panel.button("Low", action=low)
+        panel.value("Model position", source=motor.reported_actual_ticks)
+        panel.indicator("Received", source=motor.status_available)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "panel.json"
+            workspace.write(path, panel=panel)
+            generated = json.loads(path.read_text())
+            self.assertEqual(generated["version"], 2)
+            self.assertEqual(generated["panel"]["widgets"][0]["action_id"], "low")
+            self.assertEqual(generated["panel"]["widgets"][1]["source"], "motor.reported_actual_ticks")
+            with self.assertRaises(FileExistsError):
+                workspace.write(path, panel=panel)
+            workspace.write(Path(directory) / "old.json")
+            self.assertEqual(json.loads((Path(directory) / "old.json").read_text())["version"], 1)
+
+    def test_foreign_action_and_wrong_catalogue_type_never_create_output(self):
+        low, high = TargetAction("low", 400), TargetAction("high", 600)
+        workspace = MotorWorkspace("Bench", 100, (low, high))
+        panel = Panel("Controls")
+        panel.button("Forged", action=TargetAction("low", 900))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bad.json"
+            with self.assertRaisesRegex(ValueError, "configured action object"):
+                workspace.write(path, panel=panel)
+            self.assertFalse(path.exists())
+        with self.assertRaises(ValueError):
+            Panel("Controls").value("Wrong", source=motor.status_available)
+        with self.assertRaises(ValueError):
+            Panel("Controls").indicator("Wrong", source=motor.reported_actual_ticks)
+        with self.assertRaises(ValueError):
+            Panel("Controls").button("String", action="low")
+
+    def test_bounds_and_labels_are_checked_before_output(self):
+        workspace = MotorWorkspace("Bench", 100, (TargetAction("low", 400), TargetAction("high", 600)))
+        for label in ("", " \t", "x\n", "é" * 61):
+            with self.assertRaises(ValueError):
+                Panel(label)
+        for count in (0, 17):
+            panel = Panel("Controls")
+            for _ in range(count):
+                panel.value("Position", source=motor.reported_actual_ticks)
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "bad.json"
+                with self.assertRaises(ValueError):
+                    workspace.write(path, panel=panel)
+                self.assertFalse(path.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,11 +4,15 @@ import { browserPreview, invoke } from "./desktopBridge";
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
 interface Observation { sequence: string; atNs: string; identifier: number; data: number[]; }
+type Widget = { kind: "button"; label: string; actionId: string }
+  | { kind: "value"; label: string; source: string; value: number | null }
+  | { kind: "indicator"; label: string; source: string; value: boolean };
 interface Snapshot {
   token: string; name: string; phase: "ready" | "running" | "stopped" | "completed" | "faulted";
   virtualTimeNs: string; statusPeriodMs: number; actions: Action[];
   requestedTargetTicks: number | null; latestStatus: Status | null; observations: Observation[];
   totalObservations: string; omittedObservations: string; admittedCommands: number; fault: string | null;
+  panel?: { title: string; widgets: Widget[] };
 }
 type Control = { kind: "start" | "stop" | "newRun" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
@@ -93,13 +97,13 @@ export function VirtualMotorWorkspace() {
     </div>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; Stop remains available for a running virtual run.</p>}
-    {!report && <p>Open the bundled example or a generated version1 motor-target-v1 workspace. Opening does not start it.</p>}
+    {!report && <p>Open the bundled example or a generated version1/version2 motor-target-v1 workspace. Opening does not start it.</p>}
     {report && <>
       <h3>{report.name}</h3>
       <p>Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
-      <div className="filters">
+      <div className="filters" aria-label="Host virtual run controls">
         <button onClick={() => control({ kind: "start" })} disabled={!mayStart}>Start virtual run</button>
-        {report.actions.map(action => <button key={action.id} aria-label={`Target ${action.id}`} onClick={() => control({ kind: "target", actionId: action.id })} disabled={!mayTarget}>{action.id} → target {action.targetTicks} ticks</button>)}
+        {!report.panel && report.actions.map(action => <button key={action.id} aria-label={`Target ${action.id}`} onClick={() => control({ kind: "target", actionId: action.id })} disabled={!mayTarget}>{action.id} → target {action.targetTicks} ticks</button>)}
         <button onClick={() => control({ kind: "advance", deltaMs: 100 })} disabled={!mayAdvance}>Advance 100 ms</button>
         <button onClick={() => control({ kind: "stop" })} disabled={busy || !running}>Stop virtual run</button>
         <button onClick={() => control({ kind: "newRun" })} disabled={!mayReset}>New virtual run</button>
@@ -107,11 +111,24 @@ export function VirtualMotorWorkspace() {
       </div>
       <p className="subtitle">Targets are fixed positions, not held direction buttons. Input applies at the next 10 ms plant tick. Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 commands.</p>
       {report.fault && <p className="error">Run fault: {report.fault}</p>}
-      <dl>
+      {report.panel ? <section aria-label="Defined workspace panel">
+        <h4>{report.panel.title}</h4>
+        <div className="filters">
+          {report.panel.widgets.map((widget, index) => <div key={index}>
+            {widget.kind === "button" ? <button aria-label={widget.label} disabled={!mayTarget}
+              onClick={() => control({ kind: "target", actionId: widget.actionId })}>{widget.label}</button>
+              : <dl data-source={widget.source}><dt>{widget.label}</dt><dd>{widget.kind === "indicator"
+                ? (widget.value ? "Received (historical status)" : "No status received")
+                : widget.value === null ? (widget.source === "motor.requested_target_ticks" ? "None" : "No status received") : `${widget.value} ticks`}</dd></dl>}
+          </div>)}
+        </div>
+        <p className="subtitle">Readouts belong to this run. Reported values are retained simulated status, not live freshness or measured shaft feedback.</p>
+      </section> : <dl>
         <dt>Requested target</dt><dd>{report.requestedTargetTicks === null ? "None" : `${report.requestedTargetTicks} ticks`}</dd>
         <dt>Reported target</dt><dd>{report.latestStatus ? `${report.latestStatus.targetTicks} ticks` : "No status received yet"}</dd>
         <dt>Reported actual</dt><dd>{report.latestStatus ? `${report.latestStatus.actualTicks} ticks` : "No status received yet"}</dd>
-      </dl>
+      </dl>}
+      <p className="subtitle">All numeric readouts use fixture ticks0..1000, not degrees or measured shaft feedback. Status availability is historical receipt, not live health.</p>
       {report.latestStatus && <p>Simulated status at {ms(report.latestStatus.atNs)} ms · raw #{report.latestStatus.rawSequence} · {report.latestStatus.moving ? "moving" : "not moving"}. Ticks0..1000, not degrees or measured shaft feedback.</p>}
       <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted commands.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
