@@ -42,12 +42,23 @@ strict desktop lint, formatting/docs/diff and targeted review pass. Tests/docs
 only; no runtime repair was needed. See
 [WT3b5 receipt](python-defined-motor-workspace.md#wt3b5-checkpoint--2026-10-25).
 
-Next software outcome to scope: a named representative rate/duration/storage
-budget and allocator/RSS evidence. Small-cycle correctness, basic slow-writer
-barriers and bounded-history counts are already covered; do not relabel them
-as a long soak. Existing growing storage, workspace generation and panels are
-implemented; do not recreate them. SPI recording belongs to later L8 instrument
-work with its own transaction/source contract, not a CAN-frame variant.
+Latest user-selected planning step: an intuitive Python-defined servo-panel
+proposal is now written at
+[Python-defined servo panel](python-defined-servo-panel.md). It builds on the
+recorded generator/Rust boundary with a small button/value/indicator builder,
+inert version2 proposal and unchanged version1 behavior. P1 proposes virtual
+validation/rendering first; P2 separately binds the same panel to the guarded
+attempt without moving preflight/Arm/Disarm/neutral into user configuration.
+No proposed API/schema is implemented yet. Next is discussion/acceptance of
+that concrete P1 scope, then its red-first provider/consumer implementation;
+do not repeat language selection or start a general editor/model platform.
+
+Representative recording rate/duration/storage budget and allocator/RSS
+evidence remain pending. Small-cycle correctness, basic slow-writer barriers
+and bounded-history counts are already covered, not a long soak. Existing
+growing storage, workspace generation and fixed panels are implemented; do not
+recreate them. SPI recording belongs to later L8 instrument work with its own
+transaction/source contract, not a CAN-frame variant.
 
 ## User decision and current branch
 

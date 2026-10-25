@@ -9,6 +9,11 @@ slice plan. Use the [MVP milestone roadmap](mvp-milestone-roadmap.md) for the
 broader delivery sketch. The [backlog](../backlog.md) remains the authoritative
 item index; do not read every historical plan before a bounded change.
 
+The [Python-defined servo-panel proposal](python-defined-servo-panel.md)
+continues the existing workspace generator/Rust execution direction with a
+small configurable renderer. Its API/schema and staged acceptance are proposed,
+not implemented; host-owned lifecycle and physical authority remain separate.
+
 The active [shared-session track](shared-live-session.md) now includes the
 [connection ownership/stress checkpoint](connection-ownership-foundation.md)
 before duplex workers, followed by the

@@ -63,6 +63,15 @@ integration deferred until demo-ready; this supersedes closeout-first merging.
 Review its actual
 boundary/tests once during delivery; another broad language review is not needed.
 
+The user now requests the concrete intuitive-Python panel proposal. See
+[Python-defined servo panel](plans/python-defined-servo-panel.md): retain the
+existing workspace/actions, add a small `Panel` builder and versioned inert
+button/value/indicator definitions, virtual renderer first and separately
+guarded binding second. **Proposed API/schema, not implemented.** Existing
+host lifecycle/preflight/neutral/authority controls remain outside the layout;
+no callbacks, runtime Python, designer or new scheduler. This continues
+L3a/L3i/L3j against the same demo, not general signal/model support under WT4.
+
 | Item / existing anchors | Bounded outcome and acceptance | Dependency / intentional limit |
 | --- | --- | --- |
 | WT1 — F4/M4, W4/W5, L3i/L3j | **Implemented local checkpoint:** Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect raw-linked status. Reuses `motor-target-v1` sampled 10 ms semantics; configurable native status period, strict invalid-input rejection. Focused 24 tests and actual generation/run pass. | Local unmerged demo branch. Technical finite CLI tracer, not desktop/servo proof. Full core gate deliberately interrupted after fmt/Clippy; full demo-boundary acceptance pending. No runtime Python callbacks. |
