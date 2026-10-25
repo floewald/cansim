@@ -27,6 +27,26 @@ inferred. The previous request to integrate the closeout first is superseded.
 
 ## Last hardware observation and installed state
 
+**Latest installed-state override,2026-10-25:** user explicitly approves
+temporary exact task-witness redeployment and freshly confirms unchanged HIL.
+One flash succeeds with all three image hashes verified and normal hard reset;
+gateway now runs diagnostic sourcece68040/app42d26756, **not normal-main**.
+ECU6 remains untouched. One passive25s baseline is complete/clean:228GPIO26
+edges at110ms,300 decoded CAN frames all acknowledged, no EN/BOOT or console
+activity. See [redeployment receipt](../../hil/fixtures/task-witness-redeployment-2026-10-25.md).
+After scope re-arm/Running confirmation, the one approved bounded opening
+succeeds:60frames/clean Stop,5478read/112write bytes equal wire, complete25s
+capture and300 CAN ACKs. EN still sags; scope HOLD photo retained. GPIO26 has
+an unexplained8us pulse next to EN, while regular task cadence continues;
+no console/watchdog text or prolonged progress gap. Do not filter that pulse
+into a strict witness pass or claim firmware instrumentation fixes the fault.
+Ports free, scope frozen; no extra opening/reset/retry or motor action.
+Separate passive baseline is not the strict continuous live progress/timing gate.
+Next discriminator needs supply/reference or DTR/RTS probe setup, not another
+identical opening. New setup/physical action requires its own scoped approval.
+Restoration has not been performed; exact artifacts/logs remain locally under
+`target/cansim/task-witness-redeploy-20261025-mo05swu1/`.
+
 The ten warm-reconnect trials passed:605frames, clean confirmed Stop, complete
 paired byte evidence, no reported boot change or task-progress loss. Root cause,
 cold-start and long-session reliability remain unproven. Original run/index:
