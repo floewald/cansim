@@ -101,3 +101,91 @@ not forced past the helper fault. No raw physical data is committed.
 
 Waveform SHA256:
 `0d21bd49e42220aae9a52b85fb4813e6ee26355b142443653257ad748a0f0652`.
+
+## Offline comparison and observation gate
+
+The user subsequently authorizes continuing until blocked or a HIL adaptation
+is needed. This follow-on uses saved files and source only: no new capture,
+port access, firmware change, reset, command or probe movement. Original waves
+are unchanged. Derived scripts/excerpts/decoder output/JSON remain local under
+`target/cansim/opening-comparison-20261025-SO3uX6/`, including
+`compare_saved_can.py` and `decode_ack_transition.py` for reproducibility.
+
+### Request and CAN comparison
+
+All three16-byte Discover requests in the failed wave are byte-identical to
+the first Discover from the successful normal-image pair. Their decoded data
+intervals are2.0825125–2.083888s,2.6208765–2.622252s and3.1039805–3.105356s
+on the failed waveform's nominal clock. Wrong request bytes/framing on the
+probed RX lane do not explain the contrast.
+
+File-only sigrok CAN decoding uses explicit500k/70percent sample point on CRX.
+The2MHz recording gives only4samples per nominal CAN bit; clipped initial
+frames are excluded and decoder interpretation is not analogue validation.
+In the2.8–3.02s excerpt:
+
+- The successful run has two decoded `0x101`, DLC8 frames with ACK and no
+  selected decoder warnings, consistent with regular100ms traffic.
+- The failed run's last decoded ACK is at2.8190675s. It matches the final CTX
+  ACK pulse, whose last edge is2.8190695s. The next `0x101`, DLC8 frame has NACK
+  at2.9190735s, followed by repeated same-identifier/same-CRC attempts.
+- This excerpt has370NACK candidates:16with ACK-delimiter/EOF warnings and
+ 354without selected warnings; the latter have no reported CRC error. Initial
+  clipped-frame artefacts in other excerpts are not counted as a new bus fault.
+
+This narrows the dense late CRX activity to unacknowledged retransmission-like
+traffic, not healthy high-volume reception. On the reported two-node bench,
+gateway CAN participation is lost as well as UART response. It does not identify
+whether reset, CPU/driver state, transceiver/power state or another controller
+condition removed that participation.
+
+### Source and historical comparison
+
+Gateway source is unchanged from the restored0ef2118 image. UART0 flow control
+is disabled and its pins are explicitly GPIO1/3; no application EN/DTR/RTS
+operation is added. The ordinary Source-failure path retains one bounded
+read-only Failed discovery reply. Rebuilding the existing portable target and
+running `h1_guarded_v2_platform_tests --failed-discovery-regression` passes its
+fault/diagnostic guards and healthy-Idle near miss. This is fake-SDK software
+evidence, not proof that the failed physical MCU reached that code. Other
+failure domains/blocked SDK calls remain possible.
+
+The retained deployment manifest/sdkconfig show application console and
+bootloader logging disabled, interrupt watchdog enabled at300ms, task watchdog
+enabled with5s timeout and task-watchdog panic disabled. Consequently absence
+of application diagnostic text is weak negative evidence; do not infer a reset
+reason from silence or assume every watchdog has the same behavior. The pinned
+SDK interrupt-watchdog source configures an interrupt stage and a later system
+reset stage; it does not show which stage executed in this physical run.
+
+Read-only reference to the parked branch, without checkout/cherry-pick:
+`20932b5:hil/fixtures/serial-opening-2026-10-20.md`. The historical diagnostic
+image shows TG1WDT_SYS_RESET at7.559660125s after EN6.659637375s: about900.023ms.
+This run loses ACK participation between815.071and915.077ms after EN. That
+interval contains the older900ms signature, so a similar watchdog/reset path
+is plausible again. Different profiles/instrumentation and absent current reset
+text prevent identifying this as a confirmed watchdog or common root cause.
+
+| Hypothesis | Current evidence | Next discriminator |
+| --- | --- | --- |
+| UI or bad request/host-only reply loss | Headless failure, known-good request bytes arrive at RX; TX is silent | Not sufficient to explain this run |
+| Ordinary latched CAN Source fault alone | Existing Failed-discovery path remains testable; physical execution unknown | Internal startup/runtime/reset evidence |
+| Opening-related reset/control or power interaction | EN/GPIO0 events, loss of UART and later CAN participation; historical timing match | DTR/RTS versus EN and3V3 observation |
+| Exact driver/electrical cause | Not measured; no analogue margins or actual USB control requests | New observability, not identical reconnect trials |
+
+### Stop condition reached
+
+Further cause discrimination needs an agreed observation change: accessible
+DTR/RTS probe points (potentially reusing the inactive GPIO25/26 analyser lanes,
+without moving them yet), analogue EN/3V3 measurement, or separately scoped USB
+control-request tracing with suitable access. Existing GPIO0 is now observed;
+historical notes saying it was inaccessible describe the older setup only.
+The DSO138 is single-channel, so it cannot measure both analogue rails at once;
+any scope/probe plan must respect the actual available equipment.
+
+No diagnostic reflash is proposed merely to recapture a known signature. The
+present evidence cannot justify a firmware fix, removal of safety latches,
+watchdog timeout change, capacitor addition or forced control-line policy.
+Stop at this observation/HIL gate; do not spend further attempts on identical
+openings. Software-only workspace and recording backlog work can continue
+independently if selected by the user.

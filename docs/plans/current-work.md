@@ -166,8 +166,19 @@ The helper's three bounded Discover retransmissions belong to one opening;
 no second connection/reset/flash/Arm/ECU action occurred. Resources close and
 ports are free; recovery is unknown. Raw evidence is local under
 `target/cansim/paired-check-20261025-19f4d9d-once/`. Stop hardware trials: next
-is offline successful/failed trace comparison and a separately scoped experiment,
-not automatic retry or incident#86 closure. Exact procedure limits are in the
+is offline successful/failed trace comparison and a separately scoped experiment.
+That comparison is now complete: all failed Discover bytes equal the successful
+request; file-only CAN decode finds the last ACK at2.8190675s and first NACK
+at2.9190735s, then repeated0x101/DLC8 traffic. Loss of ACK participation is
+815–915ms after EN, consistent with the older diagnostic900ms TG1 signature
+but not current reset-cause proof. The existing portable Failed-discovery
+regression passes; gateway firmware is unchanged. No hardware action occurred
+in this follow-on. **Observation gate reached:** next cause discriminator needs
+accessible DTR/RTS and/or analogue EN/3V3 evidence, or separately scoped USB
+control tracing. No probe moves, reflash, timeout workaround or identical
+reconnect trial is justified/authorized by this result. See the run receipt's
+offline comparison; unrelated software backlog may proceed if selected.
+This is not automatic retry or incident#86 closure. Exact procedure limits are in the
 [host guide](../../hil/host/README.md#prepared-single-paired-check). Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
