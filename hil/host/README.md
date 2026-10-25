@@ -64,16 +64,47 @@ Focused final gate (standard Python library only, fake processes/time):
 python3 -m unittest discover -s hil/host/tests -p 'test_analyser_*.py'
 ```
 
-The13tests cover the fallback regression, closest invalid paths/failures,
+The focused tests cover the fallback regression, closest invalid paths/failures,
 partial lines, transfer errors, readiness/deadline limits, actual classifier
 through supervisor admission, one helper, busy owner, attempt reuse and child
 ownership. No installed analyser, serial device or waveform is required.
 See the [repair receipt](../fixtures/workspace-analyser-check-2026-10-25.md#offline-readiness-repair).
 
-Original saved scripts/logs remain unchanged. A future paired-check wrapper must
-also use the typed classifier for final source assessment while retaining raw
-concerns: the old byte verifier asserts that the old analyser's broad concern
-list is empty, so it cannot be reused unchanged for a firmware-search fallback.
-Keep full sample/transfer/byte-equality/Stop checks; do not erase a concern list
-to make that assertion pass. No new paired wrapper or physical repeat is part
-of this software-only checkpoint.
+## Prepared single paired check
+
+`paired_analyser_check.py` now connects that supervisor to the versioned offline
+`analyser_pair_verification.py`. It requires an explicit approval flag and a new
+child directory under `target/cansim`, records source revision/dirty tracked
+files/source hashes and the installed-image basis, and preserves a failure
+receipt on an incomplete attempt. The pinned analyser/helper binaries remain
+checked by the supervisor. Import, `--help` and offline tests open no hardware.
+
+Only after fresh confirmation of gateway0001/ECU6, isolated500k/shared GND/
+termination, servo absent/unpowered, same eight probes, PulseView closed and
+free ownership may the selected one-shot procedure invoke:
+
+```sh
+python3 hil/host/paired_analyser_check.py --approved-single-rx-check --output target/cansim/NEW-APPROVED-ATTEMPT
+```
+
+That flag records the chosen invocation, not operator permission by itself.
+There is no retry/reset/flash/Arm/ECU action, and no automatic run is part of
+software preparation. This is the prepared macOS bench profile, not Windows/
+Linux hardware acceptance or a portable replacement for ownership checks.
+
+Final verification retains the original analyser's broad concern list alongside
+typed source classification; it never clears warnings to satisfy the old
+verifier's empty-list assertion. It separately requires a successful single
+helper/capture completion, all50M samples at2MHz, clean source transfers,
+finished/untruncated I/O diagnostics, exact Discover1/Start99/Stop100 requests,
+nonzero frames and confirmed Stop without faults/omissions. Both file-only UART
+decodes must equal the original retained host bytes with no warnings/stderr.
+The saved waveform analyser remains source-hash-pinned and runs with Python
+optimization explicitly disabled so its metadata assertions cannot disappear.
+
+The24offline tests include real verifier/wrapper composition, final-source near
+misses, bad bytes/Stop/requests, source identity and optimized-parent metadata
+guards. They require no saved physical trace or installed analyser. A separate
+offline replay of the original successful pair additionally checks the real
+prepared UART decoder; see the [receipt](../fixtures/workspace-analyser-check-2026-10-25.md#paired-wrapper-and-final-verification-preparation).
+Original scripts/logs are unchanged. No physical repeat has been performed.

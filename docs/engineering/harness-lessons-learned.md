@@ -13,6 +13,13 @@ guards in the actual supervisor, not only its isolated parser test. Offline
 replay is not a rerun of hardware or closure of a watchdog incident. See the
 [bounded receipt](../../hil/fixtures/workspace-analyser-check-2026-10-25.md#offline-readiness-repair).
 
+The final-verifier review also found that a hash-pinned saved Python analyser
+relied on metadata assertions: an inherited `PYTHONOPTIMIZE` could disable them
+while leaving hardcoded output labels unchanged. Source identity alone does not
+preserve execution semantics. Force the intended child interpreter settings and
+test the actual child under an optimized parent; keep acceptance guards enabled
+independently of Python's `assert` mode.
+
 ## 2026-10: Audit retirement is an asynchronous lifecycle phase
 
 The growing command-audit review found two boundary risks: admitting Arm near

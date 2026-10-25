@@ -152,11 +152,15 @@ does not test opening-triggered failure. Raw evidence stays under
 repair now has13passing offline classifier/supervisor composition tests and a
 targeted review with no P1/P2. Versioned gate modules live in `hil/host/`; saved
 scripts/raw evidence remain unchanged, and no new physical action occurred.
-Before another approved paired check, prepare a fresh wrapper using this gate
-and a typed final source assessment: the saved byte verifier's old broad
-empty-concern assertion cannot be reused unchanged. Preserve byte/sample/Stop
-checks and require fresh HIL preflight; no automatic repeat or incident#86
-closure. Exact command/limits are in the [host guide](../../hil/host/README.md#prepared-bounded-analyser-opening-gate). Saved
+The follow-on paired wrapper/final verifier are now prepared:24offline tests
+pass normally and with optimized Python; the targeted review P2 (saved metadata
+assertions disabled by inherited optimization) is fixed and closed. Source
+classification retains raw warnings while full sample/transfer/byte/Stop checks
+remain required. Historical offline replay matches5478read/112write bytes and
+60frames; the passive-only attempt is correctly rejected as an incomplete pair.
+No new physical action occurred. Next eligible hardware step is one separately
+approved check with fresh HIL preflight, not an automatic repeat or incident#86
+closure. Exact command/limits are in the [host guide](../../hil/host/README.md#prepared-single-paired-check). Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul

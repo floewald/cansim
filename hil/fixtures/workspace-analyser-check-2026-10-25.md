@@ -105,3 +105,43 @@ recording these source hashes. Its final source check must classify retained
 raw concerns rather than reuse the old verifier's empty-concern assertion;
 all sample/transfer/byte/Stop checks remain required. No wrapper execution,
 gateway opening, retry, reset, flash, Arm or motion occurred in this repair.
+
+## Paired wrapper and final verification preparation
+
+The user notes that the watchdog has not been captured again and asks to
+continue. This follow-on is software preparation only, starting at `7b9b735`
+on the same demo branch; no fresh physical permission is inferred. The watchdog
+is not newly observed, reproduced or declared fixed by this work.
+
+`hil/host/paired_analyser_check.py` connects the existing repaired supervisor to
+`analyser_pair_verification.py`. It records the actual execution revision,
+tracked dirtiness and source hashes, requires a fresh ignored output directory
+and explicit invocation flag, and reports failure without retry. Final source
+assessment shares the classifier but has no opening-clock/liveness claim.
+Raw concerns remain alongside that assessment, not rewritten out of originals.
+
+| Acceptance claim | Evidence / near miss | Not established |
+| --- | --- | --- |
+| Valid fallback may pass final verification without warning erasure | Red-first source test and typed assessment retaining unchanged original concerns; actual-log error refuses even with an empty concern projection | New physical opening |
+| Original paired checks remain mandatory | Full sample/rate/transfer, helper completion, exact requests, Stop/omissions, original bytes and both UART-lane comparison tests; warning/mismatch refuses | Watchdog root cause or long-run reliability |
+| Wrapper composes real verification once | Fake physical boundary plus actual wrapper/classifier/verifier; reused output and changed saved-source identity refuse | Hardware ownership/reception on a new run |
+| Saved metadata checks cannot vanish under optimization | Review P2: child inherited PYTHONOPTIMIZE could disable assertions. Real Python subprocess regression fails before forcing child optimization0, passes after | General safety of arbitrary scripts |
+
+Final focused suite:24tests pass normally and under `PYTHONOPTIMIZE=1`, with no
+hardware or saved physical artifacts required. One targeted adversarial review
+has its P2 fixed and closed; no remaining P1/P2 findings. Documentation/diff
+checks pass. Product runtime, ESP firmware and previous raw evidence are unchanged.
+
+Additional **historical offline replay**, not a new capture: the new verifier
+reads the original successful `main-gateway-check-20261024-934TWP` pair and uses
+the prepared sigrok CLI with `--dont-scan -i` only. Both lanes match all5478read
+and112write bytes;60frames and confirmed Stop remain verified. Derived outputs
+are new files under `target/cansim/paired-verifier-replay-20261025-KHrzGw/`;
+originals are not modified. The passive-only25October attempt is correctly
+refused for missing helper-launch evidence, before any decoder invocation.
+
+The [host guide](../host/README.md#prepared-single-paired-check) records the exact
+opt-in command and pending fresh bench confirmation. No capture, serial open,
+reset, flash, Arm or motion occurs during this preparation. After one separately
+authorized check, return to workspace/servo and recording acceptance rather than
+restarting an open-ended diagnostic campaign.

@@ -22,6 +22,18 @@ def assess(log: str, elapsed: float, capture_exited: bool = False) -> Readiness:
         return Readiness("refuse", "opening deadline or clock invalid")
     if capture_exited:
         return Readiness("refuse", "capture exited before opening")
+    result = assess_source(log)
+    if result.state == "ready" and elapsed < 2:
+        return Readiness("wait", "await opening window", result.clean_receipts)
+    return result
+
+
+def assess_source(log: str) -> Readiness:
+    """Assess retained source receipts without pretending a final log is live.
+
+    Used by offline final verification as well as the opening-window decision.
+    A successful final assessment says nothing about when the helper opened.
+    """
     if len(log) > 8 * 1024 * 1024:
         return Readiness("refuse", "readiness log bound exceeded")
     receipts = 0
@@ -53,6 +65,6 @@ def assess(log: str, elapsed: float, capture_exited: bool = False) -> Readiness:
         logic = logic or "Received SR_DF_LOGIC" in line
     if pending_firmware:
         return Readiness("wait", "unresolved firmware search", receipts)
-    if elapsed >= 2 and receipts >= 10 and logic:
+    if receipts >= 10 and logic:
         return Readiness("ready", "bounded source receipts", receipts)
     return Readiness("wait", "await source receipts", receipts)
