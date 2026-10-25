@@ -27,6 +27,22 @@ inferred. The previous request to integrate the closeout first is superseded.
 
 ## Last hardware observation and installed state
 
+**Newest observation,2026-10-25:** after all analyser leads/ground are removed
+with power off, operator observes regular GPIO26 toggling on scopeAUTO20ms/div
+and approves one opening by confirming they are watching. That [single no-analyser
+opening](../../hil/fixtures/no-analyser-progress-loss-2026-10-25.md) fails:
+same discovery deadline,48accepted host bytes/zero reads, no frames, export
+complete/untruncated. During opening operator reports GPIO26 stops and stays
+LOW; post-event AUTO photo supports the steady-low observation. Not a
+watchdog/reset or full UART/CAN-mechanism proof. An attached analyser is not
+necessary for these symptoms, but its influence on earlier EN dips is not
+excluded. Helper closes normally, both ports free, no reset/retry/flash or ECU
+access. **Retain failed state:** gateway diagnostic app42d26756, analyser
+removed, scopeGPIO26 LOW, servo absent/unpowered, CAN/shared ground unchanged.
+Next discriminator needs retained-state EN/power/execution evidence with a
+separately scoped safe measurement; do not automatically move probes or reopen.
+Raw/movie/photo/host receipts: `target/cansim/no-analyser-gpio26-20261025-dm41ap6v/`.
+
 **Latest installed-state override,2026-10-25:** user explicitly approves
 temporary exact task-witness redeployment and freshly confirms unchanged HIL.
 One flash succeeds with all three image hashes verified and normal hard reset;
