@@ -65,6 +65,23 @@ image's wire/ACK observations for this run's missing channels.
 
 ## Result and next boundary
 
+### Retained-state DC voltage check
+
+After a separately requested live DC-voltage check (no reset, rewire or serial
+opening), operator reports EN-to-GND3.36V and3V3-to-GND3.36V. Meter reference is
+the gateway board GND, also connected to scope GND. Operator confirms GPIO26
+still does not toggle and the scope still shows LOW. No recovery is reported
+when the meter touches EN.
+
+These readings argue against EN being held low or a sustained3V3-rail collapse
+at measurement time. They cannot exclude an earlier short supply/EN transient
+or an internal watchdog/reset/boot event. The witness is called after each
+returned application step/delay regardless of ordinary Source-fault state;
+its absence is not explained merely by a normal returned protocol rejection.
+Blocked execution, reset followed by failure to resume the loop, and witness/
+observation failure remain distinct unknowns. No new CPU-state/reset evidence
+has been obtained. No additional physical action is authorized by these readings.
+
 The same host deadline symptom and reported progress-signal loss occur with
 the analyser entirely disconnected. An attached analyser is therefore not
 necessary for these observed symptoms. This does not prove it never affected
@@ -75,10 +92,11 @@ the diagnostic-image success did not establish a permanent mitigation.
 Stop after this one opening. Diagnostic firmware remains installed, ECU/CAN
 wiring unchanged, analyser removed and scopeGPIO26 still showing LOW. Do not
 reconnect/reset/reflash, move probes or erase this state automatically. The
-next useful discriminator is retained-state reset/power/execution evidence
-(for example whether EN is presently held low versus high), with separately
-scoped safe measurement access; internal crash breadcrumbs or DTR/RTS observation
-remain later options, not speculative fixes authorized by this finding.
+next useful discriminator is reset/boot versus blocked execution evidence,
+using the existing diagnostic console and/or narrowly scoped internal progress
+observation. The static EN/power check above is completed, not a reason for
+another identical opening. Internal crash breadcrumbs or DTR/RTS observation
+remain separately scoped options, not speculative fixes authorized by this finding.
 
 ## Retention
 

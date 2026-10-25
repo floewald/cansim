@@ -39,8 +39,12 @@ necessary for these symptoms, but its influence on earlier EN dips is not
 excluded. Helper closes normally, both ports free, no reset/retry/flash or ECU
 access. **Retain failed state:** gateway diagnostic app42d26756, analyser
 removed, scopeGPIO26 LOW, servo absent/unpowered, CAN/shared ground unchanged.
-Next discriminator needs retained-state EN/power/execution evidence with a
-separately scoped safe measurement; do not automatically move probes or reopen.
+Subsequent operator DC check: EN3.36V and3V3 rail3.36V relative to board/scope
+GND, GPIO26 remains LOW. Not currently held through EN and no sustained rail
+collapse measured; earlier transients/internal reset remain unknown. Static
+EN/power discriminator is complete. Next needs reset/boot versus blocked-loop
+evidence, not repeated EN checks or another identical opening. Do not
+automatically move probes, reconnect, reset, reflash or access a debugger.
 Raw/movie/photo/host receipts: `target/cansim/no-analyser-gpio26-20261025-dm41ap6v/`.
 
 **Latest installed-state override,2026-10-25:** user explicitly approves
