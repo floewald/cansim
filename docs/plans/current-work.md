@@ -179,7 +179,19 @@ control tracing. No probe moves, reflash, timeout workaround or identical
 reconnect trial is justified/authorized by this result. See the run receipt's
 offline comparison; unrelated software backlog may proceed if selected.
 This is not automatic retry or incident#86 closure. Exact procedure limits are in the
-[host guide](../../hil/host/README.md#prepared-single-paired-check). Saved
+[host guide](../../hil/host/README.md#prepared-single-paired-check).
+After powering/arming the existing EN scope and fresh remaining-HIL confirmation,
+the user separately approves one [powered-scope opening](../../hil/fixtures/paired-powered-en-scope-2026-10-25.md).
+It again times out with48correct request bytes at RX and silent TX; complete
+25s capture, resources closed/ports free, no second opening/reset/flash/control.
+The scope HOLD photo shows an EN sag/recovery (rough1.2V minimum estimate,
+uncalibrated). Crucially CTX is already silent and CRX dense from capture start:
+this is not a new healthy-to-failed transition. Next fault-inception experiment
+needs an explicitly established healthy baseline and electrical/internal
+observability, not another opening into the retained failed state. User asks
+for focused FTA/instrumentation options and installation requirements; no new
+firmware/ISR/driver/security change is authorized or made. Wireshark viewer is
+optional; missing Mac USB capture access remains a separate gate. Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul
