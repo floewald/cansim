@@ -11,6 +11,16 @@ operator shutdown has **not** been confirmed. The last measured state below
 and installed diagnostic image remain historical evidence, not live readiness.
 Debugger wiring will need an unpowered preflight and a fresh fault reproduction.
 
+User clarification: stay on the private laptop/ESP bench for now. A workplace
+four-slot Vector interface (believed two CAN piggies/one LIN piggy) and Windows
+work PC may be available later; model/population/driver eligibility remain
+unconfirmed. No Vector SDK, company-bus or workplace access is authorized now.
+ARXML CAN definitions and trace/chart analysis are a required later workflow:
+scope L2/F7 with a supported release/content profile and approved toy/anonymized
+sample, independent of the Vector adapter. Not implemented and not a blocker
+for the first servo example. See the
+[backlog clarification](../backlog.md#workspace-to-servo-tracer-bullets--direction-and-checkpoint-status).
+
 Related demo-readiness dependency repair on this same unmerged branch is
 complete: Vite7.3.6->7.3.7 and source-map-js1.2.1->1.2.2 only, plus the direct
 Vite floor. Real-consumer oversized-offset regression is red before/green

@@ -33,6 +33,24 @@ action, gateway rewrite or scripting-language choice follows from that result.
 
 ### Workspace-to-servo tracer bullets — direction and checkpoint status
 
+**2026-10-25 workflow clarification:** continue on the private laptop with the
+ESP bench first. Vector integration and testing on the Windows work PC are
+later, after confidence in the small workflow. The user can later make a
+workplace four-slot interface available, believed to contain two CAN piggies
+and one LIN piggy; exact interface/model, population and capabilities remain
+unconfirmed. This is availability planning, not permission to access a company
+bus or install/use its SDK now.
+
+ARXML support is explicitly required for the later work workflow, including
+CAN network/message/signal definitions and their supported trace/chart
+analysis. Prioritize a narrowly specified ARXML CAN import profile under L2/F7,
+independently of the Vector adapter. Select supported AUTOSAR release/content,
+reference handling and unsupported-feature diagnostics against an approved
+anonymized or Cansim-owned toy example before implementation. Imported data
+remains separate from owned workspace definitions and raw recordings. This is
+not full AUTOSAR-project execution/code generation, arbitrary ARXML support,
+or a prerequisite for the first servo demo. BLF/MF4 remain separate profiles.
+
 The subsequent authoring discussion selects Python for **definition and code
 generation**, not live Python control or Python-to-Rust translation. Files can
 be authored in any editor. A small Cansim-owned, versioned definition is the
@@ -492,7 +510,7 @@ use are stable enough to reveal a concrete need.
 | A2 | **Receive-intent assessment and local setup implemented:** desired adapter/channel/nonzero nominal bitrate stay separate from observed capability; missing/wrong evidence has typed results. A historical match grants no live readiness or TX. [CAN setup](plans/provider-neutral-hardware-setup.md) adds revision-guarded network/provider/endpoint/channel bindings, a Hardware editor and explicit Operate selection through the existing fixed ESP guarded profile. [Explicit local Save/Load](plans/saved-can-bindings.md) retains one validated setup across restarts without automatic load or connection; it is not a portable full-project format. A simulated non-USB provider verifies independence; Vector/custom backends remain unavailable. Full projects, discovered identity, device reconfiguration, concurrent physical adapters and FD negotiation remain open. Settings/import/reconnect never auto-arm. | A1, F4, W2; generic TX remains H2a |
 | A2a | **Read-only candidate inventory and Hardware list implemented:** application-owned discovery port, serial OS metadata provider, `devices serial` CLI and manual desktop Refresh/inspection. Missing/duplicate USB serial numbers stay explicit; empty, failed, ambiguous and oversized results are distinct. Refresh clears previous selection; stale replies cannot restore it. No automatic probe, role/capability inference, connection or TX. macOS CLI listing checked; native walkthrough, Windows/Linux enumeration, real-board identity and general provider binding remain open. The separate A2 process-local binding editor does not infer targets from discovery. See the [discovery checkpoint](plans/read-only-device-discovery.md) and [Hardware slice](plans/hardware-device-list.md). | A2 discovery subset; professional providers remain L4 |
 | L1 | Physical CAN FD, then CAN XL, adapter and HIL validation—one explicit capability profile at a time, only with suitable controller/transceiver hardware. | M1, a suitable FD/XL-capable interface/bench |
-| L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
+| L2 | **Requested priority: ARXML CAN definition import and trace/chart analysis**, independent of the selected CAN adapter. First specify a supported release/content profile using an approved anonymized or owned toy example, including reference/unsupported-content diagnostics and raw-linked decoding. Not implemented; not full AUTOSAR-project execution. BLF and MF4 remain separate later compatibility profiles. | D1, F7; first servo demo does not depend on this importer |
 | L3a | Declarative panels and declarative ECU/scenario rules. Start with a small versioned Cansim-owned panel definition and typed signal/action bindings; later add a drag-and-drop editor with explicit wiring. Keep the editor and running panel separate from the rest-bus engine. Panel actions use application commands and existing authority/audit policy, never direct adapter access. | M4, M5 |
 | L3b | Later runtime scripting/custom-model extension evaluation, separate from WT1's selected Python definition generator. Common panels/periodic/receive rules execute natively and saved generated definitions run without Python. Choose an extension against one concrete unmet behavior; no live Python runtime or native ABI selected. | F5, M5, L3i, WT6 |
 | L3i | CAPL-replacement authoring experience: WT1–WT4 use Python as a definition/generation frontend and Rust as the behavior engine. No Python-to-native translator; no user async requirement for basic definitions or panels. Validate the small generated definition and native semantics through one virtual tracer before expanding its vocabulary. | D6, L3a; see WT1–WT6 above. |
