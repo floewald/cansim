@@ -141,9 +141,16 @@ bundle from1c1422f, verified powered form/default-off controls/scrolling and
 returned Operate to disconnected, with all declarations unchecked and no port
 opened. Exact build/hash/evidence are in the workspace plan. Connected native,
 hardware preflight and sustained-load acceptance remain separately pending.
-The requested one-shot analyser/RX check is prepared using unchanged saved
-tools under `target/cansim/watchdog-check-20261025-7y5eI0/`, not run until fresh
-gateway0001/ECU6/isolated500k/servo-absent/probe/owner confirmation. Saved
+The user freshly confirmed the requested one-shot analyser/RX check. Its
+[run receipt](../../hil/fixtures/workspace-analyser-check-2026-10-25.md) records
+a complete25s passive capture, but **no serial opening**: the saved supervisor
+mistakes sigrok's successful firmware-search fallback for a source fault and
+refuses the helper. No retry/reset/ESP flash/control was performed; both ports
+remain free. No EN/BOOT transitions or UART reset output were observed, which
+does not test opening-triggered failure. Raw evidence stays under
+`target/cansim/watchdog-check-20261025-7y5eI0/`. Before another approved paired
+check, prepare an offline classifier regression/repair; do not repeat the run
+or mark incident#86 resolved. Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul
