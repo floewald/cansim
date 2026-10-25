@@ -148,9 +148,15 @@ mistakes sigrok's successful firmware-search fallback for a source fault and
 refuses the helper. No retry/reset/ESP flash/control was performed; both ports
 remain free. No EN/BOOT transitions or UART reset output were observed, which
 does not test opening-triggered failure. Raw evidence stays under
-`target/cansim/watchdog-check-20261025-7y5eI0/`. Before another approved paired
-check, prepare an offline classifier regression/repair; do not repeat the run
-or mark incident#86 resolved. Saved
+`target/cansim/watchdog-check-20261025-7y5eI0/`. The subsequent software-only
+repair now has13passing offline classifier/supervisor composition tests and a
+targeted review with no P1/P2. Versioned gate modules live in `hil/host/`; saved
+scripts/raw evidence remain unchanged, and no new physical action occurred.
+Before another approved paired check, prepare a fresh wrapper using this gate
+and a typed final source assessment: the saved byte verifier's old broad
+empty-concern assertion cannot be reused unchanged. Preserve byte/sample/Stop
+checks and require fresh HIL preflight; no automatic repeat or incident#86
+closure. Exact command/limits are in the [host guide](../../hil/host/README.md#prepared-bounded-analyser-opening-gate). Saved
 version1 stays virtual-only. WT3 separately gates guarded
 ESP/servo use. Drag-and-drop, VS Code/integrated editor support, general model
 plugins and MATLAB integration stay later. A packaged demo/broad UI overhaul

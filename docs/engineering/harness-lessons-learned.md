@@ -1,5 +1,18 @@
 # Harness lessons learned
 
+## 2026-10: A search-path miss is not an acquisition failure
+
+A one-shot analyser check refused its gateway opening because the original
+supervisor treated every `failed` substring as a source fault. The FX2 firmware
+was absent in the first search directory but successfully loaded from the next.
+Recognize only that exact startup sequence, require the matching successful
+open/upload and ordinary transfer receipts, and retain the original messages.
+Test unresolved/wrong-file fallback and genuine acquisition errors alongside
+the valid case. A parser repair must preserve deadline, ownership and no-retry
+guards in the actual supervisor, not only its isolated parser test. Offline
+replay is not a rerun of hardware or closure of a watchdog incident. See the
+[bounded receipt](../../hil/fixtures/workspace-analyser-check-2026-10-25.md#offline-readiness-repair).
+
 ## 2026-10: Audit retirement is an asynchronous lifecycle phase
 
 The growing command-audit review found two boundary risks: admitting Arm near

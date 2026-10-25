@@ -75,3 +75,33 @@ repair the bounded readiness classifier without allowing genuine transfer errors
 or missed deadlines. That tooling repair and any new physical opening are not
 performed by this receipt. Product/servo HIL acceptance remains pending; the
 separately recorded native form walkthrough is unaffected.
+
+## Offline readiness repair
+
+The subsequent user request authorizes the classifier repair, not a new physical
+run. Related checkpoint stays on `codex/servo-workspace-demo`, starting from
+`ec186bc`; no ESP firmware/product/runtime code changes. Versioned
+`hil/host/analyser_readiness.py` and `analyser_opening_gate.py` prepare the repaired
+decision and actual one-shot consumer without editing saved originals.
+
+| Claim | Evidence / near miss | Still unproven |
+| --- | --- | --- |
+| Completed startup fallback may qualify | Red-first fallback test fails with old substring rule, passes with matching open/upload; unresolved/wrong-file/permission-denied cases cannot qualify | Physical capture/startup success |
+| Real faults and deadlines remain refusal | Non-completed/zero/malformed transfers, generic errors, post-data search failure, exited capture and parsing past5s | Historical watchdog cause |
+| Supervisor uses the actual classifier once | Fake-process/time composition launches one exact RX helper only after readiness; busy owner, attempt reuse, capture deadline and uncertain helper covered | New paired HIL run or byte match |
+
+Final focused gate:13offline Python tests pass. One targeted read-only adversarial
+review of classifier, supervisor and tests reports no P1/P2 findings. No live tool
+or serial device is executed by tests/review. Markdown/diff validation passes.
+
+Offline replay of this run's original log prefixes gives Wait at2.0log seconds
+(no transfer receipts), Ready at2.5(44clean receipts) and Refuse beyond5seconds.
+Those are classifier inputs, **not** host/sample clock-alignment evidence or a
+claim that the old physical attempt actually opened. Original receipt still
+records no opening and remains failed/incomplete for its paired acceptance.
+
+Next physical use needs fresh operator preflight and a new one-shot wrapper
+recording these source hashes. Its final source check must classify retained
+raw concerns rather than reuse the old verifier's empty-concern assertion;
+all sample/transfer/byte/Stop checks remain required. No wrapper execution,
+gateway opening, retry, reset, flash, Arm or motion occurred in this repair.
