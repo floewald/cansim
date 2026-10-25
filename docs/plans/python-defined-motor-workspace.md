@@ -12,6 +12,56 @@ on this one branch; do not merge merely because a virtual checkpoint finishes.
 The separately gated WT3 remains pending. This plan is the resumption point
 in the [backlog](../backlog.md).
 
+## Related desktop dependency repair — 2026-10-25
+
+The user authorizes the small demo-readiness dependency repair while the
+gateway investigation waits for ESP-Prog-2 delivery. Keep this related repair
+on the existing unmerged demo branch, starting at `042c09e`; no push/merge,
+hardware operation, SPI implementation, runtime migration or broad update.
+
+Acceptance: reproduce the locked development-dependency audit findings; reject
+the malicious indexed-source-map offset with the real installed consumer while
+preserving ordinary decoding; update only the affected packages and necessary
+dependency closure; pass reference Node/npm clean install, production build,
+full browserless frontend aggregate, fresh audit and Markdown/diff checks.
+Inspect dependency/lockfile drift and preserve the loopback-only dev server.
+No security-completeness, native-window, other-OS, HIL or watchdog-fix claim.
+The downloaded reference runtime and aggregate log stay under ignored
+`target/cansim/frontend-advisory-Go7Ma9/`.
+
+Checkpoint: reference Node24.21.0/npm11.19.0, downloaded from nodejs.org;
+archive SHA256 matches its official SHASUMS256.txt
+(`bed7eea5325e1108f32ce5228ddd6a5f0f08a499ee42aa7442aea583702f6057`).
+The initial lockfile audit confirms two high-severity affected packages:
+Vite7.3.6 and source-map-js1.2.1. The corrected valid-map regression passes on
+the old consumer, then its oversized-offset assertion fails with "Missing
+expected exception" before the repair. Constructor-only rejection does not
+execute the expensive generator expansion.
+
+The only resolved-package changes are Vite7.3.6->7.3.7 and
+source-map-js1.2.1->1.2.2. The direct Vite lower bound is now `^7.3.7`;
+source-map-js remains transitive through PostCSS. Both are development
+dependencies; no direct application-source consumer was found. This narrows
+the observed exposure to build/development tooling, not a proof that hostile
+inputs cannot reach it. The Vite dev server remains loopback-only, and Windows
+editor paths are not exercised on this Mac. Upstream references:
+[source-map fix](https://github.com/7rulnik/source-map-js/pull/79),
+[Vite affected/patched versions](https://github.com/advisories/GHSA-587h-7wmj-h5pm).
+
+Reference clean `npm ci`, focused `test:tooling`, production build and full
+`test:frontend` aggregate pass. Fresh `npm audit --json` and
+`npm audit --omit=dev --json` both report zero known vulnerabilities. Existing
+esbuild/fsevents install-script approval warnings remain; no approval policy
+or global runtime was changed. Aggregate output is `frontend.log` in the
+ignored directory above. One targeted read-only dependency/regression review
+returns PASS, no actionable findings. Markdown/diff validation completes this
+checkpoint; no Rust behavior changed, so no unrelated full Rust gate is added.
+
+This is a local demo-readiness repair, not incident#86 closure, SPI support or
+hardware acceptance. No new source connection, flash, reset or actuator action.
+Next software priority is the representative recording/session acceptance
+already queued below; do not rebuild the existing storage or workspace panel.
+
 ## Outcome and scope
 
 An engineer edits a small Python definition in any editor, explicitly generates

@@ -5,6 +5,25 @@ const { spawnSync } = require("node:child_process");
 const { frontendChanged, changedFiles } = require("../../../scripts/ci/frontend-changes.cjs");
 const pkg = require("../package.json");
 const lock = require("../package-lock.json");
+// Exercise the installed dependency, not only a version string: the old
+// consumer accepted this offset, which could later expand into millions of
+// mapping separators. Constructor-only rejection avoids triggering that DoS.
+const { SourceMapConsumer } = require("source-map-js");
+const indexedMap = line => ({ version: 3, sections: [{
+  offset: { line, column: 0 },
+  map: { version: 3, sources: ["input.ts"], names: [], mappings: "AAAA" },
+}] });
+const consumer = new SourceMapConsumer(indexedMap(2));
+const mappings = [];
+consumer.eachMapping(mapping => mappings.push(mapping));
+assert.deepEqual(mappings, [{
+  source: "input.ts", generatedLine: 3, generatedColumn: 0,
+  originalLine: 1, originalColumn: 0, name: null,
+}], "ordinary indexed source maps must still decode after the security update");
+assert.throws(() => new SourceMapConsumer(indexedMap(10_000_001)),
+  "reject an oversized section offset before mapping expansion");
+assert.equal(pkg.devDependencies.vite, "^7.3.7",
+  "keep the reviewed patched Vite baseline when regenerating the lockfile");
 assert.deepEqual(lock.packages[""].engines, pkg.engines, "lockfile root metadata follows the version contract");
 assert.equal(fs.readFileSync(path.join(__dirname, "../.node-version"), "utf8").trim(), "24.21.0");
 assert.equal(pkg.packageManager, "npm@11.19.0");

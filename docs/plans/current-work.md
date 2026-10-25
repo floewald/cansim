@@ -3,6 +3,30 @@
 Updated: 2026-10-25. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
+## Latest software-only checkpoint / hardware pause
+
+User parks further physical diagnosis until ESP-Prog-2 arrives. Powering down
+the ESPs/scope is permitted and does not need a three-day powered wait; actual
+operator shutdown has **not** been confirmed. The last measured state below
+and installed diagnostic image remain historical evidence, not live readiness.
+Debugger wiring will need an unpowered preflight and a fresh fault reproduction.
+
+Related demo-readiness dependency repair on this same unmerged branch is
+complete: Vite7.3.6->7.3.7 and source-map-js1.2.1->1.2.2 only, plus the direct
+Vite floor. Real-consumer oversized-offset regression is red before/green
+after; ordinary mapping stays valid. Reference clean install/build/full
+frontend aggregate and fresh full/production audits pass with zero known
+vulnerabilities. Targeted review PASS. See the
+[dependency receipt](python-defined-motor-workspace.md#related-desktop-dependency-repair--2026-10-25).
+No hardware, Rust behavior, native window, global toolchain or install-script
+approval change; no push/merge. Preserve the user's untracked PulseView file.
+
+Next software outcome to scope: representative continuous-session/recording
+acceptance, including slow writer/limit/Stop/reopen and retained-memory evidence.
+Existing growing storage, workspace generation and panels are implemented;
+do not recreate them. SPI recording belongs to later L8 instrument work with
+its own transaction/source contract, not a CAN-frame variant or this repair.
+
 ## User decision and current branch
 
 The user stops active gateway investigation and requests cleanup/return to the
@@ -247,10 +271,11 @@ visual walkthrough is verified, not other OS/accessibility/load acceptance.
 WT3b1/WT3b2 verification is recorded in the workspace plan. Powered-servo support
 and representative physical/long-run acceptance remain pending.
 
-The existing development dependency audit reports two high-severity findings
-(`vite`, `source-map-js`), with no production-dependency findings. No dependency
-upgrade was mixed into WT2; a focused tooling repair is due before promotion
-or dev-server exposure. See the workspace plan for the receipt and non-claims.
+The earlier WT2 development dependency audit reported two high-severity findings
+(`vite`, `source-map-js`), with no production-dependency findings. The separate
+related repair at the top of this handoff now clears the current audit on the
+local demo branch; historical WT2 receipts remain unchanged. See the workspace
+plan for the repair evidence and non-claims.
 
 ## Local checkpoints and integration
 
