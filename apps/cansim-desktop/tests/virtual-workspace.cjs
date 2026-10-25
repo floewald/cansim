@@ -8,6 +8,13 @@ const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src
 function harness(preview = false) {
   let cursor = 0; const hooks = [], effects = [], calls = [], pending = [], exports = {};
   vm.runInNewContext(compiled, { exports, require(name) {
+    if (name === './WorkspacePanel') {
+      const shared = {};
+      vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/WorkspacePanel.tsx'), 'utf8'), {
+        compilerOptions: {jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+      }).outputText, {exports:shared, require});
+      return shared;
+    }
     if (name === 'react') return { ...React,
       useState(initial) { const i = cursor++; if (!(i in hooks)) hooks[i] = initial;
         return [hooks[i], v => { hooks[i] = typeof v === 'function' ? v(hooks[i]) : v; }]; },
@@ -25,7 +32,7 @@ function harness(preview = false) {
   } });
   const render = () => { cursor = 0; const tree = exports.VirtualMotorWorkspace();
     while (effects.length) effects.shift()(); return tree; };
-  const all = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
+  const all = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...React.Children.toArray(typeof tree.type === 'function' ? tree.type(tree.props) : tree.props?.children).flatMap(all)];
   return { calls, pending, render, html: () => renderToStaticMarkup(render()),
     node: (type, label) => all(render()).find(n => n.type === type && (n.props['aria-label'] === label || n.props.children === label)),
     unmount: () => hooks.forEach(h => h?.cleanup?.()),

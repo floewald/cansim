@@ -70,7 +70,10 @@ button/value/indicator definitions, virtual renderer first and separately
 guarded binding second. **P1 virtual implementation:** separate `config/` and
 `panels/` entrypoints, no-import authoring, action/source object references,
 strict version2 input and native-backed Bench widgets; version1 stays supported.
-P2 guarded custom-layout binding remains pending. Existing
+**P2 guarded implementation:** optional custom layout is copied onto the same
+pre-first-Arm attempt, sharing the renderer and existing named-action guards.
+Retained staged intent and exact received status carry original provenance,
+separate from authority; physical/native-window acceptance remains pending. Existing
 host lifecycle/preflight/neutral/authority controls remain outside the layout;
 no callbacks, runtime Python, designer or new scheduler. This continues
 L3a/L3i/L3j against the same demo, not general signal/model support under WT4.

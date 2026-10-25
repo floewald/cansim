@@ -118,6 +118,10 @@ pub struct GuardedMotorSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     closed_at: Option<HostReceiptTimeUs>,
 }
 impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
+    /// Immutable captured identity for passive projections, not a control grant.
+    pub(crate) fn presentation_scope(&self) -> TxScopeV2 {
+        self.context.scope
+    }
     /// Background ownership keeps this reservation until explicit worker join,
     /// including after the inner source closes or unwinds. Not a second port.
     pub(crate) fn reservation(&self) -> Option<Arc<ConnectionReservation>> {

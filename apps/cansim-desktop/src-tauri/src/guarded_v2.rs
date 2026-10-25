@@ -5,6 +5,7 @@ use crate::guarded_diagnostics::{DiagnosticReport, NativeDiagnostics};
 use crate::guarded_recording::{
     NativeFrame, NativeMotorSample, NativeSavedRecordingPage, frame, motor_sample, read_page,
 };
+use crate::workspace_panel::{PanelValues, ProjectedWorkspacePanel};
 use cansim_application::*;
 use cansim_physical::{
     gateway_capture_admission_v2::CaptureAdmissionKindV2, gateway_tx_payload_v2::TxScopeV2,
@@ -146,6 +147,34 @@ struct NativeCommandCycles {
 struct NativeWorkspaceActions {
     name: String,
     actions: Vec<NativeWorkspaceAction>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    panel: Option<ProjectedWorkspacePanel>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    panel_evidence: Option<NativePanelEvidence>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativePanelEvidence {
+    requested: Option<NativePanelIntent>,
+    reported: Option<NativePanelStatus>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativePanelIntent {
+    request_id: String,
+    prepared_at_us: String,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativePanelStatus {
+    raw_record_index: String,
+    device_time_us: String,
+    host_receipt_us: String,
+    boot: String,
+    capture_epoch: String,
+    nonce: String,
+    configuration: String,
+    stream_sequence: String,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,9 +182,47 @@ struct NativeWorkspaceAction {
     id: String,
     target_ticks: u16,
 }
-impl From<&GuardedWorkspaceActions> for NativeWorkspaceActions {
-    fn from(value: &GuardedWorkspaceActions) -> Self {
+impl NativeWorkspaceActions {
+    fn from_binding(
+        value: &GuardedWorkspaceActions,
+        evidence: Option<&GuardedMotorPanelEvidence>,
+    ) -> Self {
+        let evidence = evidence.cloned().unwrap_or_default();
+        let values = PanelValues {
+            requested: evidence
+                .requested
+                .as_ref()
+                .map(|intent| intent.target_ticks),
+            reported_target: evidence.reported.as_ref().map(|status| status.target_ticks),
+            reported_actual: evidence.reported.as_ref().map(|status| status.actual_ticks),
+            status_available: evidence.reported.is_some(),
+        };
         Self {
+            panel: value
+                .panel()
+                .map(|panel| ProjectedWorkspacePanel::new(panel, &values)),
+            panel_evidence: value.panel().map(|_| NativePanelEvidence {
+                requested: evidence.requested.map(|intent| NativePanelIntent {
+                    request_id: intent.request_id.value().to_string(),
+                    prepared_at_us: intent.prepared_at.value().to_string(),
+                }),
+                reported: evidence.reported.map(|status| NativePanelStatus {
+                    raw_record_index: status.raw_record_index.to_string(),
+                    device_time_us: status.device_time_us.to_string(),
+                    host_receipt_us: status.received_at.value().to_string(),
+                    boot: status.scope.identity.boot.to_string(),
+                    capture_epoch: status.scope.identity.capture_epoch.to_string(),
+                    nonce: status
+                        .scope
+                        .identity
+                        .nonce
+                        .iter()
+                        .map(|b| format!("{b:02x}"))
+                        .collect(),
+                    configuration: status.scope.configuration.to_string(),
+                    stream_sequence: status.stream_sequence.to_string(),
+                }),
+            }),
             name: value.name().into(),
             actions: value
                 .actions()
@@ -458,10 +525,9 @@ impl Attempt {
                 history_omitted: v.control.commands_omitted.to_string(),
                 budget_reached: v.control.control_budget_reached,
             }),
-            workspace_actions: self
-                .workspace_actions
-                .as_ref()
-                .map(NativeWorkspaceActions::from),
+            workspace_actions: self.workspace_actions.as_ref().map(|binding| {
+                NativeWorkspaceActions::from_binding(binding, view.as_ref().map(|v| &v.motor_panel))
+            }),
             attempt_id: id.into(),
             port: self.port.clone(),
             configured_network: self.configured_network.clone(),
@@ -1751,6 +1817,35 @@ mod tests {
 
     #[test]
     fn guarded_v2_servo_neutral_and_named_targets_share_one_restricted_audited_owner() {
+        servo_workspace_cycle(false);
+    }
+
+    #[test]
+    fn guarded_v2_defined_panel_uses_the_same_restricted_owner_and_retains_staged_intent() {
+        servo_workspace_cycle(true);
+    }
+
+    fn generated_panel(directory: &Path) -> PathBuf {
+        let path = directory.join("defined-panel.json");
+        let examples =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
+        let result = std::process::Command::new("python3")
+            .arg(examples.join("generate.py"))
+            .arg("--workspace")
+            .arg(examples.join("servo"))
+            .arg("--output")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        path
+    }
+
+    fn servo_workspace_cycle(defined_panel: bool) {
         let state = NativeGuardedV2::default();
         let leases = GatewayLeases::default();
         let (dir, settings) = fixture();
@@ -1819,16 +1914,38 @@ mod tests {
             "{}",
             String::from_utf8_lossy(&generated.stderr)
         );
-        state
+        let safe_path = if defined_panel {
+            generated_panel(&dir)
+        } else {
+            safe_path
+        };
+        let bound = state
             .bind_workspace(&live.attempt_id, token, &safe_path)
             .unwrap();
+        let ready_binding =
+            serde_json::to_value(bound.workspace_actions.as_ref().unwrap()).unwrap();
+        // Subsequent edits are not executable input, nor a new binding.
+        if defined_panel {
+            std::fs::write(&safe_path, b"not JSON any more").unwrap();
+            assert!(
+                state
+                    .bind_workspace(&live.attempt_id, token, &safe_path)
+                    .is_err()
+            );
+        }
+        let (high, low) = if defined_panel {
+            ("high", "low")
+        } else {
+            ("direction_1", "direction_2")
+        };
+        let mut neutral_binding = None;
         for (index, action) in [
             NativeAction::Neutral {},
             NativeAction::WorkspaceTarget {
-                action_id: "direction_1".into(),
+                action_id: high.into(),
             },
             NativeAction::WorkspaceTarget {
-                action_id: "direction_2".into(),
+                action_id: low.into(),
             },
         ]
         .into_iter()
@@ -1862,7 +1979,7 @@ mod tests {
                             &live.attempt_id,
                             grant,
                             NativeAction::WorkspaceTarget {
-                                action_id: "direction_1".into()
+                                action_id: high.into()
                             }
                         )
                         .is_err()
@@ -1890,6 +2007,11 @@ mod tests {
                     .is_some_and(|c| c.phase == "terminalObserved")
             });
             assert!(!terminal.servo_demo.as_ref().unwrap().neutral_required);
+            if defined_panel && index == 0 {
+                let mut projection = serde_json::to_value(&terminal.workspace_actions).unwrap();
+                projection["panelEvidence"]["requested"]["preparedAtUs"] = serde_json::json!("0");
+                neutral_binding = Some(projection);
+            }
             state
                 .command(
                     &live.attempt_id,
@@ -1912,6 +2034,29 @@ mod tests {
             .collect();
         assert_eq!(targets, vec![500, 600, 400]);
         assert_eq!(controls.len(), 9);
+        if defined_panel {
+            let mut after = serde_json::to_value(
+                state
+                    .status(&live.attempt_id)
+                    .unwrap()
+                    .workspace_actions
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(after["panel"]["widgets"][2]["value"], 400);
+            assert!(
+                after["panel"]["widgets"][4]["value"].is_null(),
+                "arbitrary C traffic cannot fabricate motor status"
+            );
+            after["panelEvidence"]["requested"]["preparedAtUs"] = serde_json::json!("0");
+            assert_eq!(
+                serde_json::json!({"ready":ready_binding,"neutral":neutral_binding.unwrap(),"after":after}),
+                serde_json::from_str::<serde_json::Value>(include_str!(
+                    "../../tests/fixtures/guarded-defined-panel.json"
+                ))
+                .unwrap()
+            );
+        }
         state.stop(&live.attempt_id).unwrap();
         wait_view(&state, &live.attempt_id, |s| !s.connected);
         state.close(&live.attempt_id).unwrap();
@@ -3174,10 +3319,8 @@ mod tests {
         state
             .check_workspace_binding(&live.attempt_id, token)
             .unwrap();
-        let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
-            "../../../../examples/motor-workspace/bench.workspace.json"
-        ))
-        .unwrap();
+        let definition =
+            cansim_workspace_local::read_motor_workspace(&generated_panel(&dir)).unwrap();
         let prepared = GuardedWorkspaceActions::from_definition(&definition);
         // Simulate file reading finishing only after an independent Arm wins.
         // No prior binding exists, so this proves phase/selection revalidation,
@@ -3836,6 +3979,13 @@ mod tests {
             )
             .unwrap();
         assert_eq!(live.capture_origin_device_us.as_deref(), Some("100"));
+        let bound = state
+            .bind_workspace(
+                &live.attempt_id,
+                live.selection_token.as_deref().unwrap(),
+                &generated_panel(&dir),
+            )
+            .unwrap();
         let seed = GatewayPacketV2Codec::decode_framed(&vector(
             include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
             "read.2",
@@ -3884,6 +4034,68 @@ mod tests {
                 "../../tests/fixtures/guarded-v2-chart.json"
             ))
             .unwrap()
+        );
+        assert_eq!(
+            bound.selection_token, tail.selection_token,
+            "readout changes are not new authority"
+        );
+        let mut panel = serde_json::to_value(tail.workspace_actions.as_ref().unwrap()).unwrap();
+        assert_eq!(panel["panel"]["widgets"][4]["value"], 200);
+        panel["panelEvidence"]["reported"]["hostReceiptUs"] = serde_json::json!("0");
+        assert_eq!(
+            panel,
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/guarded-defined-status.json"
+            ))
+            .unwrap()
+        );
+        let retained = tail
+            .workspace_actions
+            .as_ref()
+            .unwrap()
+            .panel_evidence
+            .as_ref()
+            .unwrap()
+            .reported
+            .as_ref()
+            .unwrap()
+            .raw_record_index
+            .clone();
+        let mut incoming = vec![];
+        for n in 0..200u16 {
+            value.metadata.stream_sequence = 200 + u64::from(n);
+            value.metadata.device_time_us = 20_000_100 + u64::from(n + 1) * 100;
+            value.body = EvidenceBodyV2::Frame {
+                capture_point: CanCapturePoint::AdapterBusCapture,
+                frame: CanFrame::classic_data(CanIdentifier::standard(0x123).unwrap(), &[1, 2])
+                    .unwrap(),
+            };
+            incoming.extend(GatewayPacketV2Codec::encode(&value.to_packet().unwrap()));
+        }
+        peer.lock().unwrap().incoming.extend(incoming);
+        let evicted = wait_view(&state, &live.attempt_id, |s| {
+            s.observations
+                .last()
+                .is_some_and(|raw| serde_json::to_value(raw).unwrap()["deviceTimeUs"] == "20020100")
+        });
+        assert!(evicted.motor_samples.is_empty());
+        assert!(
+            !evicted
+                .observations
+                .iter()
+                .any(|raw| raw.record_index == retained)
+        );
+        assert_eq!(
+            serde_json::to_value(&tail.workspace_actions).unwrap(),
+            serde_json::to_value(&evicted.workspace_actions).unwrap()
+        );
+        peer.lock().unwrap().fail_read = true;
+        let failed = wait_view(&state, &live.attempt_id, |s| !s.connected);
+        assert!(failed.error.is_some() && !failed.can_arm && !failed.can_target);
+        assert_eq!(
+            serde_json::to_value(&evicted.workspace_actions).unwrap(),
+            serde_json::to_value(&failed.workspace_actions).unwrap(),
+            "fault keeps historical receipts, never permission"
         );
         state.close(&live.attempt_id).unwrap();
         let _ = std::fs::remove_dir_all(dir);

@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
+import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
 
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
 interface Observation { sequence: string; atNs: string; identifier: number; data: number[]; }
-type Widget = { kind: "button"; label: string; actionId: string }
-  | { kind: "value"; label: string; source: string; value: number | null }
-  | { kind: "indicator"; label: string; source: string; value: boolean };
 interface Snapshot {
   token: string; name: string; phase: "ready" | "running" | "stopped" | "completed" | "faulted";
   virtualTimeNs: string; statusPeriodMs: number; actions: Action[];
   requestedTargetTicks: number | null; latestStatus: Status | null; observations: Observation[];
   totalObservations: string; omittedObservations: string; admittedCommands: number; fault: string | null;
-  panel?: { title: string; widgets: Widget[] };
+  panel?: ProjectedWorkspacePanel;
 }
 type Control = { kind: "start" | "stop" | "newRun" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
@@ -111,19 +109,10 @@ export function VirtualMotorWorkspace() {
       </div>
       <p className="subtitle">Targets are fixed positions, not held direction buttons. Input applies at the next 10 ms plant tick. Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 commands.</p>
       {report.fault && <p className="error">Run fault: {report.fault}</p>}
-      {report.panel ? <section aria-label="Defined workspace panel">
-        <h4>{report.panel.title}</h4>
-        <div className="filters">
-          {report.panel.widgets.map((widget, index) => <div key={index}>
-            {widget.kind === "button" ? <button aria-label={widget.label} disabled={!mayTarget}
-              onClick={() => control({ kind: "target", actionId: widget.actionId })}>{widget.label}</button>
-              : <dl data-source={widget.source}><dt>{widget.label}</dt><dd>{widget.kind === "indicator"
-                ? (widget.value ? "Received (historical status)" : "No status received")
-                : widget.value === null ? (widget.source === "motor.requested_target_ticks" ? "None" : "No status received") : `${widget.value} ticks`}</dd></dl>}
-          </div>)}
-        </div>
+      {report.panel ? <>
+        <WorkspacePanel panel={report.panel} targetEnabled={!!mayTarget} onAction={actionId => control({kind:"target", actionId})} />
         <p className="subtitle">Readouts belong to this run. Reported values are retained simulated status, not live freshness or measured shaft feedback.</p>
-      </section> : <dl>
+      </> : <dl>
         <dt>Requested target</dt><dd>{report.requestedTargetTicks === null ? "None" : `${report.requestedTargetTicks} ticks`}</dd>
         <dt>Reported target</dt><dd>{report.latestStatus ? `${report.latestStatus.targetTicks} ticks` : "No status received yet"}</dd>
         <dt>Reported actual</dt><dd>{report.latestStatus ? `${report.latestStatus.actualTicks} ticks` : "No status received yet"}</dd>

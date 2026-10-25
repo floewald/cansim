@@ -1,8 +1,9 @@
 //! Explicit virtual-only workspace adapter; no physical lease or adapter handle.
 
+use crate::workspace_panel::{PanelValues, ProjectedWorkspacePanel};
 use cansim_application::{
-    MotorWorkspaceDefinition, MotorWorkspacePanel, MotorWorkspacePhase, MotorWorkspaceSession,
-    MotorWorkspaceSessionSnapshot, MotorWorkspaceValueSource, MotorWorkspaceWidget,
+    MotorWorkspaceDefinition, MotorWorkspacePhase, MotorWorkspaceSession,
+    MotorWorkspaceSessionSnapshot,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -169,7 +170,7 @@ pub(crate) struct Snapshot {
     status_period_ms: u64,
     actions: Vec<Action>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    panel: Option<Panel>,
+    panel: Option<ProjectedWorkspacePanel>,
     requested_target_ticks: Option<u16>,
     latest_status: Option<Status>,
     observations: Vec<Observation>,
@@ -183,76 +184,6 @@ pub(crate) struct Snapshot {
 struct Action {
     id: String,
     target_ticks: u16,
-}
-#[derive(Debug, Serialize)]
-struct Panel {
-    title: String,
-    widgets: Vec<Widget>,
-}
-#[derive(Debug, Serialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-enum Widget {
-    Button {
-        label: String,
-        action_id: String,
-    },
-    Value {
-        label: String,
-        source: &'static str,
-        value: Option<u16>,
-    },
-    Indicator {
-        label: String,
-        source: &'static str,
-        value: bool,
-    },
-}
-impl Panel {
-    fn from_application(
-        panel: &MotorWorkspacePanel,
-        report: &MotorWorkspaceSessionSnapshot,
-    ) -> Self {
-        let widgets = panel
-            .widgets
-            .iter()
-            .map(|widget| match widget {
-                MotorWorkspaceWidget::Button { label, action_id } => Widget::Button {
-                    label: label.clone(),
-                    action_id: action_id.clone(),
-                },
-                MotorWorkspaceWidget::Value { label, source } => Widget::Value {
-                    label: label.clone(),
-                    source: source.id(),
-                    value: match source {
-                        MotorWorkspaceValueSource::RequestedTargetTicks => {
-                            report.requested_target_ticks
-                        }
-                        MotorWorkspaceValueSource::ReportedTargetTicks => report
-                            .latest_status
-                            .as_ref()
-                            .map(|status| status.target_ticks),
-                        MotorWorkspaceValueSource::ReportedActualTicks => report
-                            .latest_status
-                            .as_ref()
-                            .map(|status| status.actual_ticks),
-                    },
-                },
-                MotorWorkspaceWidget::Indicator { label, source } => Widget::Indicator {
-                    label: label.clone(),
-                    source: source.id(),
-                    value: report.latest_status.is_some(),
-                },
-            })
-            .collect();
-        Self {
-            title: panel.title.clone(),
-            widgets,
-        }
-    }
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -284,10 +215,23 @@ impl Snapshot {
         Self {
             // Resolve widget values from this exact native snapshot, never
             // from button echoes, a previous token or the displayed raw page.
-            panel: report
-                .panel
-                .as_ref()
-                .map(|panel| Panel::from_application(panel, &report)),
+            panel: report.panel.as_ref().map(|panel| {
+                ProjectedWorkspacePanel::new(
+                    panel,
+                    &PanelValues {
+                        requested: report.requested_target_ticks,
+                        reported_target: report
+                            .latest_status
+                            .as_ref()
+                            .map(|status| status.target_ticks),
+                        reported_actual: report
+                            .latest_status
+                            .as_ref()
+                            .map(|status| status.actual_ticks),
+                        status_available: report.latest_status.is_some(),
+                    },
+                )
+            }),
             token: id.to_string(),
             name: report.name,
             phase,
@@ -476,7 +420,13 @@ mod tests {
         );
         let fresh = native.control(&ready.token, Control::NewRun {}).unwrap();
         assert_ne!(fresh.token, ready.token);
-        assert_eq!(fresh.panel.unwrap().widgets.len(), 6);
+        assert_eq!(
+            serde_json::to_value(fresh.panel.unwrap()).unwrap()["widgets"]
+                .as_array()
+                .unwrap()
+                .len(),
+            6
+        );
         assert!(fresh.latest_status.is_none());
         assert!(native.get(&ready.token).is_err());
         fs::remove_file(path).unwrap();

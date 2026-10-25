@@ -532,8 +532,11 @@ and panel entrypoints, supplying action/catalogue object references without
 requiring imports; native loading never executes Python. Typed catalogue
 bindings resolve from the exact native snapshot, not a UI cache or click echo.
 The host owns lifecycle controls, units, provenance and fault/uncertainty text
-outside the configurable layout. Operate still copies only presets, not the
-custom panel. See the [panel slice](../plans/python-defined-servo-panel.md).
+outside the configurable layout. Operate now copies the validated optional
+panel with the same immutable pre-first-Arm action map and reuses the plain
+renderer. Panel buttons still resolve named actions through the existing
+guarded owner, never through a new sender. See the
+[panel slice](../plans/python-defined-servo-panel.md).
 Start/target/Advance/Stop/New run are
 explicit; reads and navigation cannot advance time. Passive current-owner
 recovery repairs presentation after lost replies without granting any new
@@ -551,6 +554,18 @@ attempt/displayed selection after lock-free file I/O; the map is immutable and
 names resolve server-side into the existing target-intent path. A bound attempt
 rejects numeric target bypass. Map provenance is process-local, not a new saved
 workspace catalog/audit schema. Powered servo support remains separate.
+
+Guarded panel values come from a constant-space application read model on that
+same worker, before settled raw records are evicted. It retains the latest
+successfully staged target (including canonical neutral), request identity and
+preparation time, separately from the last exact supported AdapterBusCapture
+status, raw index, capture scope and original device/host clocks. Requested
+intent is not dispatch/persistence/controller success; received model position
+is not measured shaft feedback. Receipt remains explicitly historical across
+loss/fault/close, not freshness, continuity or permission. A new attempt starts
+empty. This projection lives outside control's semantic authority comparison:
+ordinary readout changes cannot revoke a displayed selection or clear faults.
+There is no additional reader, poller, recorder or UI-owned evidence cache.
 
 The application additionally prepares an explicit restricted growing-owner
 attachment for the optional servo demo: only target500 until that exact

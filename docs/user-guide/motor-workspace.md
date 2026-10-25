@@ -3,7 +3,8 @@
 The workspace supports finite command-line execution and a small native Bench
 panel with explicit virtual stepping. Its saved definition stays virtual, not
 physical permission or an extensible model SDK. The optional guarded bridge
-below separately copies presets onto an explicitly preflighted physical attempt.
+below separately copies presets and an optional panel onto an explicitly
+preflighted physical attempt.
 
 ## Try the desktop panel
 
@@ -144,10 +145,11 @@ ID`, `button.action: use the exact configured action object`, or
 `panel.widgets[2].source: unknown source or wrong catalogue type`. Correct the
 definition and regenerate; native validation remains authoritative.
 
-This first configurable panel is **virtual Bench only**. Operate still uses its
-fixed host controls and copies only the name/presets from a validated definition,
-not its custom layout. Guarded panel binding is a separate next slice; no file
-grants hardware access, Arm, neutral-first satisfaction or permission to move.
+The same validated panel can also be copied into Operate through the explicit
+guarded binding below. It never replaces host connection/preflight, Arm/Disarm,
+canonical neutral, faults or recording controls. No file grants hardware access,
+Arm, neutral-first satisfaction or permission to move. Physical acceptance of
+this new layout remains pending; software tests do not prove servo motion.
 
 ## Change a definition in any editor
 
@@ -239,8 +241,24 @@ After such a separately authorized connection, and **before Arm**, enter the
 absolute generated JSON path under **Copied workspace actions** and choose
 **Bind workspace actions**. Opening/binding never executes Python, connects,
 arms or sends a command. Native validates the same bounded version1/version2 input as
-the CLI and copies its name/targets into this exact attempt. Binding is once
+the CLI and copies its name/targets and optional panel into this exact attempt. Binding is once
 per attempt; file edits cannot silently change it afterward.
+
+For version2, the custom buttons/readouts replace only the fixed preset area;
+version1 keeps its original named buttons. The panel's requested target means
+the latest successfully **staged** intent, including the host's neutral500,
+not a click echo, queued request, persisted audit or confirmed send. Original
+request ID/preparation time stay visible outside the layout. A refused command
+cannot update it; cancellation or later failure does not erase its history.
+
+Reported values require an actual supported fixture status from this attempt's
+capture scope. Before receipt they show **No status received**, not zero. Once
+received, zero is a real value. The host retains the last supported status,
+its raw index, scope, device time and host receipt time after display eviction
+or source close. This is **historical receipt**, never current freshness,
+continuity, health or command permission. An illuminated status indicator is
+not a connection-health check. A fresh attempt inherits no old readouts.
+Neither these values nor a panel label prove physical shaft position.
 
 Then the existing Arm grants one command. Choose the displayed named target;
 the UI sends only its action ID, and native resolves the copied target under
@@ -317,8 +335,10 @@ requires fresh declarations, not automatic retry; inspect owned attempts.
 When a separately authorized run is ready:
 
 1. **Before the first Arm**, bind the absolute path to `servo-presets.json`.
-   The saved file and Bench session remain virtual; only its named targets are
-   copied. Neutral can be tested without a binding, but a binding cannot be
+   The saved file and Bench session remain virtual; named targets and any
+   version2 panel are copied. The folder-generated `servo-panel.json` above is
+   also valid here with400/600 targets; it does not configure the physical ECU's
+   status period. Neutral can be tested without a binding, but a binding cannot be
    installed after any Arm on that attempt.
 2. Explicit **Arm → Send neutral500** uses one grant and the required audit.
    First direction targets, numeric target calls and named aliases for initial

@@ -19,6 +19,7 @@ mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
 mod virtual_motor_workspace;
+mod workspace_panel;
 
 use latest_messages::{DesktopLatestMessages, desktop_latest_messages};
 use physical_latest_messages::{DesktopPhysicalLatestMessages, desktop_physical_latest_messages};

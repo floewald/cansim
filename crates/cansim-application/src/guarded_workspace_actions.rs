@@ -1,11 +1,14 @@
 //! Inert action-map preparation, not physical permission or a second sender.
 
-use crate::{MotorWorkspaceAction, MotorWorkspaceDefinition, MotorWorkspaceError};
+use crate::{
+    MotorWorkspaceAction, MotorWorkspaceDefinition, MotorWorkspaceError, MotorWorkspacePanel,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuardedWorkspaceActions {
     name: String,
     actions: Vec<MotorWorkspaceAction>,
+    panel: Option<MotorWorkspacePanel>,
 }
 
 impl GuardedWorkspaceActions {
@@ -16,6 +19,7 @@ impl GuardedWorkspaceActions {
         Self {
             name: definition.spec().name.clone(),
             actions: definition.spec().actions.clone(),
+            panel: definition.spec().panel.clone(),
         }
     }
 
@@ -27,6 +31,11 @@ impl GuardedWorkspaceActions {
     #[must_use]
     pub fn actions(&self) -> &[MotorWorkspaceAction] {
         &self.actions
+    }
+
+    #[must_use]
+    pub fn panel(&self) -> Option<&MotorWorkspacePanel> {
+        self.panel.as_ref()
     }
 
     pub fn target_for(&self, id: &str) -> Result<u16, MotorWorkspaceError> {

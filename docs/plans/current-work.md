@@ -1,6 +1,6 @@
 # Current work — servo workspace demo branch
 
-Updated: 2026-10-25. Inspect Git before acting. No hardware action is authorized
+Updated: 2026-10-26. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
 ## Latest software-only checkpoint / hardware pause
@@ -55,8 +55,19 @@ helper; no runtime diagnostic change. Full `cargo xtask check` now also passes,
 including workspace tests/doc-tests and272-file docs validation. A CLI-validated
 ready example/logs are at `target/cansim/servo-panel-ePEfJr/`. No hardware access
 or changes to the user's HIL-document/PulseView edits. P1 software receipt is
-complete; next is P2 guarded panel copy/projections without
-moving preflight/Arm/Disarm/neutral into the layout. No editor/model platform.
+complete. P2 now implements guarded panel copy/projections without moving
+preflight/Arm/Disarm/neutral into the layout. The same worker retains the latest
+staged target and exact supported received status, with original request/raw/
+scope/clocks, outside authority semantics and display eviction. Native/React
+share the renderer; actual Python→owner/storage→DTO→component composition and
+the targeted review pass. All26 background and both binding contracts pass.
+Reference frontend clean install/build/aggregate, strict desktop lint and all100
+native tests pass. Full `cargo xtask check` also passes: formatting, strict core
+lint, workspace tests/doc-tests and272-file docs validation. Final docs/diff
+checks pass; logs are under
+`target/cansim/guarded-panel-gbYDyZ/`. No hardware access. After this software
+receipt, next is a bounded virtual native-window walkthrough; connected/servo
+acceptance remains separately authorized and pending. No editor/model platform.
 
 Representative recording rate/duration/storage budget and allocator/RSS
 evidence remain pending. Small-cycle correctness, basic slow-writer barriers

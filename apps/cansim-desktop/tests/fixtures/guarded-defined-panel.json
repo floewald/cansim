@@ -1,0 +1,35 @@
+{
+  "ready": {
+    "name":"Servo panel bench","actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+    "panel":{"title":"Servo controls","widgets":[
+      {"kind":"button","label":"Low preset","actionId":"low"},
+      {"kind":"button","label":"High preset","actionId":"high"},
+      {"kind":"value","label":"Requested target","source":"motor.requested_target_ticks","value":null},
+      {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":null},
+      {"kind":"value","label":"ECU-reported model position","source":"motor.reported_actual_ticks","value":null},
+      {"kind":"indicator","label":"Status received","source":"motor.status_available","value":false}
+    ]},"panelEvidence":{"requested":null,"reported":null}
+  },
+  "neutral": {
+    "name":"Servo panel bench","actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+    "panel":{"title":"Servo controls","widgets":[
+      {"kind":"button","label":"Low preset","actionId":"low"},
+      {"kind":"button","label":"High preset","actionId":"high"},
+      {"kind":"value","label":"Requested target","source":"motor.requested_target_ticks","value":500},
+      {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":null},
+      {"kind":"value","label":"ECU-reported model position","source":"motor.reported_actual_ticks","value":null},
+      {"kind":"indicator","label":"Status received","source":"motor.status_available","value":false}
+    ]},"panelEvidence":{"requested":{"requestId":"11","preparedAtUs":"0"},"reported":null}
+  },
+  "after": {
+    "name":"Servo panel bench","actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+    "panel":{"title":"Servo controls","widgets":[
+      {"kind":"button","label":"Low preset","actionId":"low"},
+      {"kind":"button","label":"High preset","actionId":"high"},
+      {"kind":"value","label":"Requested target","source":"motor.requested_target_ticks","value":400},
+      {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":null},
+      {"kind":"value","label":"ECU-reported model position","source":"motor.reported_actual_ticks","value":null},
+      {"kind":"indicator","label":"Status received","source":"motor.status_available","value":false}
+    ]},"panelEvidence":{"requested":{"requestId":"17","preparedAtUs":"0"},"reported":null}
+  }
+}

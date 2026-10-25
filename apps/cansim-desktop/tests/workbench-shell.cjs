@@ -51,6 +51,7 @@ const load = file => {
       if (name === "./PhysicalLatestMessages") return { PhysicalLatestMessages: () => null };
       if (name === "./RecordingStorageSettings") return recordingSettings;
       if (name === "./FiniteRecordingControls") return finiteRecordings;
+      if (name === "./WorkspacePanel") return workspacePanel;
       if (name === "./VirtualMotorWorkspace") return virtualWorkspace;
       if (name.endsWith(".css")) return {};
       return require(name);
@@ -72,6 +73,7 @@ const physicalChart = load("PhysicalMotorChart.tsx");
 const hardware = load("HardwareWorkspace.tsx");
 const latest = load("LatestMessages.tsx");
 const finiteRecordings = load("FiniteRecordingControls.tsx");
+const workspacePanel = load("WorkspacePanel.tsx");
 const virtualWorkspace = load("VirtualMotorWorkspace.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];

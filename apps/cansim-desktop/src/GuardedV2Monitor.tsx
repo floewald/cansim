@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
 import { GuardedV2Chart } from "./GuardedV2Chart";
 import { GuardedSavedRecording } from "./GuardedSavedRecording";
+import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
 import { ConfiguredCanConnection, type ConfiguredCanSelection } from "./CanHardwareSetup";
 import type { PhysicalBenchSample } from "./physicalChartModel";
 
@@ -27,7 +28,12 @@ const emptyServoChecks = (): ServoChecks => ({externalPowerVerified:false, conne
   commonGroundVerified:false, independentPowerOffVerified:false, mechanicalClearanceVerified:false, ecuServoConfigVerified:false});
 interface Snapshot {
   servoDemo?: {preflight: ServoPreflight; neutralRequired: boolean};
-  workspaceActions?: { name: string; actions: { id: string; targetTicks: number }[] };
+  workspaceActions?: { name: string; actions: { id: string; targetTicks: number }[];
+    panel?: ProjectedWorkspacePanel;
+    panelEvidence?: { requested: {requestId:string; preparedAtUs:string} | null;
+      reported: {rawRecordIndex:string; deviceTimeUs:string; hostReceiptUs:string;
+        boot:string; captureEpoch:string; nonce:string; configuration:string; streamSequence:string} | null };
+  };
   attemptId: string; port: string; destination: string; operation: string;
   configuredNetwork?: string;
   connected: boolean; joined: boolean; sourceState: string | null;
@@ -320,7 +326,21 @@ export function GuardedV2Monitor() {
           <button onClick={() => run("bind_guarded_v2_workspace_actions")} disabled={busy || !report.canArm || report.commands.length > 0 || !workspacePath.trim() || statusUnavailable || controlBlocked || bindingUncertain}>Bind workspace actions</button>
         </div>}
         {report.workspaceActions && <><p>Copied from {report.workspaceActions.name}. File edits do not retarget this attempt. The numeric target control is disabled.</p>
-          <div className="toolbar">{report.workspaceActions.actions.map(a => <button key={a.id} aria-label={`Workspace target ${a.id}`} onClick={() => run("command_guarded_v2", "workspaceTarget", undefined, a.id)} disabled={busy || !report.canTarget || namedTargetsBlocked || statusUnavailable || controlBlocked || bindingUncertain}>{a.id} → {a.targetTicks} ticks</button>)}</div>
+          {report.workspaceActions.panel ? <>
+            <WorkspacePanel panel={report.workspaceActions.panel}
+              targetEnabled={!busy && report.canTarget && !namedTargetsBlocked && !statusUnavailable && !controlBlocked && !bindingUncertain}
+              onAction={id => run("command_guarded_v2", "workspaceTarget", undefined, id)} />
+            <p className="signal-source">Physical attempt {report.attemptId} · fixture ticks0..1000, not degrees or measured shaft position. Readouts are retained historical evidence, not freshness, continuity, health or permission. Fault/closure does not erase history.</p>
+            <p>Latest staged target intent: {report.workspaceActions.panelEvidence?.requested
+              ? `request ${report.workspaceActions.panelEvidence.requested.requestId} · host preparation ${report.workspaceActions.panelEvidence.requested.preparedAtUs} µs`
+              : "None"}. Staged is not persistence, dispatch, controller success or ECU receipt; cancellation/failure leaves intent history.</p>
+            {report.workspaceActions.panelEvidence?.reported ? <p>Last supported received status · raw record #{report.workspaceActions.panelEvidence.reported.rawRecordIndex} (may be outside the display)
+              · device {report.workspaceActions.panelEvidence.reported.deviceTimeUs} µs · host receipt {report.workspaceActions.panelEvidence.reported.hostReceiptUs} µs
+              · boot {report.workspaceActions.panelEvidence.reported.boot} / epoch {report.workspaceActions.panelEvidence.reported.captureEpoch}
+              / nonce {report.workspaceActions.panelEvidence.reported.nonce} / configuration {report.workspaceActions.panelEvidence.reported.configuration}
+              / stream sequence {report.workspaceActions.panelEvidence.reported.streamSequence}. Adapter bus capture · exact motor-target-v1 decoding.</p>
+              : <p>No supported status received in this attempt.</p>}
+          </> : <div className="toolbar">{report.workspaceActions.actions.map(a => <button key={a.id} aria-label={`Workspace target ${a.id}`} onClick={() => run("command_guarded_v2", "workspaceTarget", undefined, a.id)} disabled={busy || !report.canTarget || namedTargetsBlocked || statusUnavailable || controlBlocked || bindingUncertain}>{a.id} → {a.targetTicks} ticks</button>)}</div>}
         </>}
         {bindingUncertain && <p role="alert">Binding reply unavailable; new Arm/targets wait for a fresh passive snapshot. No bind retry or transmission occurs automatically.</p>}
       </section>

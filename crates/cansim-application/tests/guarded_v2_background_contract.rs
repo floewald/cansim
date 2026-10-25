@@ -267,7 +267,11 @@ fn autonomous_cycle_persists_before_writes_and_closes_before_audit_finish() {
         h.submit(stale, GuardedMotorSessionV2Action::Target(725))
             .is_err()
     );
+    assert!(h.snapshot().unwrap().motor_panel.requested.is_none());
     submit(&h, GuardedMotorSessionV2Action::Target(725));
+    let staged = h.snapshot().unwrap().motor_panel.requested.unwrap();
+    assert_eq!(staged.target_ticks, 725);
+    assert_eq!(staged.request_id.value(), 11);
     wait_state(&h, |s| {
         s.control
             .commands
@@ -278,6 +282,10 @@ fn autonomous_cycle_persists_before_writes_and_closes_before_audit_finish() {
     wait_state(&h, |s| s.control.disarm_confirmed);
     h.request_capture_stop();
     wait_state(&h, |s| s.closed);
+    assert_eq!(
+        h.snapshot().unwrap().motor_panel.requested.as_ref(),
+        Some(&staged)
+    );
     assert!(b.closed.load(Ordering::SeqCst));
     assert!(
         b.registry
@@ -410,6 +418,14 @@ fn ordinary_observations_advance_without_ui_polls_and_preserve_selection() {
     // Derived near miss/variation, not a new hardware fixture: the first
     // ordinary frame precedes Arm, hence its sequence is zero in this session.
     e.metadata.stream_sequence = 0;
+    e.body = cansim_physical::gateway_evidence_payload_v2::EvidenceBodyV2::Frame {
+        capture_point: cansim_core::CanCapturePoint::AdapterBusCapture,
+        frame: cansim_core::CanFrame::classic_data(
+            cansim_core::CanIdentifier::standard(0x101).unwrap(),
+            &[0, 0, 0xd5, 2, 3, 0, 100, 0],
+        )
+        .unwrap(),
+    };
     let bytes = GatewayPacketV2Codec::encode(&e.to_packet().unwrap());
     let (entered, seen) = mpsc::sync_channel(1);
     let (release, resume) = mpsc::channel();
@@ -423,13 +439,35 @@ fn ordinary_observations_advance_without_ui_polls_and_preserve_selection() {
     let after = h.snapshot().unwrap();
     assert!(after.total_records > before.total_records);
     assert_eq!(before.selection, after.selection);
+    let retained = after.motor_panel.reported.clone().unwrap();
+    assert_eq!(retained.actual_ticks, 0, "received zero is not unavailable");
+    assert_eq!(retained.target_ticks, 725);
     assert_eq!(b.writes.load(Ordering::SeqCst), 0);
     let p = h.page(None, 2).unwrap();
     assert!(p.omitted_before_page > 0);
     assert_eq!(h.page(Some(p.next), 2).unwrap().records.len(), 0);
+    release.send(()).unwrap();
+    // Two later original reads evict the status row from capacity two, but
+    // cannot erase the inward-owned scalar or change the selection revision.
+    b.actions.send(Action::Bytes(vec![0; 10])).unwrap();
+    b.actions.send(Action::Bytes(vec![0; 10])).unwrap();
+    let (entered, seen) = mpsc::sync_channel(1);
+    let (release, resume) = mpsc::channel();
+    b.actions
+        .send(Action::Block(entered, resume, false))
+        .unwrap();
+    seen.recv_timeout(Duration::from_secs(5)).unwrap();
+    let evicted = h.snapshot().unwrap();
+    assert_eq!(evicted.motor_panel.reported.as_ref(), Some(&retained));
+    assert_eq!(evicted.selection, after.selection);
+    assert!(h.page(None, 2).unwrap().omitted_before_page > retained.raw_record_index);
     h.request_shutdown();
     release.send(()).unwrap();
     bg.close().unwrap();
+    assert_eq!(
+        h.snapshot().unwrap().motor_panel.reported.as_ref(),
+        Some(&retained)
+    );
 }
 
 #[test]

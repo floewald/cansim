@@ -93,7 +93,11 @@ pub use can_hardware_setup::{
     CanChannelBinding, CanHardwareSetup, CanSetupError, CanSetupProvider, MAX_CAN_SETUP_BINDINGS,
 };
 mod finite_recording_workspace;
+mod guarded_motor_panel;
 mod guarded_workspace_actions;
+pub use guarded_motor_panel::{
+    GuardedMotorPanelEvidence, GuardedMotorPanelIntent, GuardedMotorPanelStatus,
+};
 mod servo_demo_preflight;
 pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
 mod interactive_motor_workspace;

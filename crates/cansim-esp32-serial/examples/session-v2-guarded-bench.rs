@@ -591,6 +591,7 @@ mod synthetic {
         #[test]
         fn simultaneous_success_and_audit_failure_refuses_before_next_cycle_action() {
             let s = GuardedMotorSessionV2LiveSnapshot {
+                motor_panel: Default::default(),
                 selection: None,
                 control: GuardedMotorSessionV2Snapshot {
                     target_policy:

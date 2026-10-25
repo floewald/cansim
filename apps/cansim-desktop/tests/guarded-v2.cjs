@@ -7,6 +7,13 @@ const compiled = ts.transpileModule(source,{ compilerOptions:{jsx:ts.JsxEmit.Rea
 function harness(preview=false) {
   let cursor=0; const hooks=[], effects=[], calls=[], pending=[], exports={}, timers=new Set();
   vm.runInNewContext(compiled,{exports,window:{setInterval:f=>{timers.add(f);return f;},clearInterval:f=>timers.delete(f)}, require(name){
+    if(name === "./WorkspacePanel") {
+      const shared = {};
+      vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,"../src/WorkspacePanel.tsx"),"utf8"),{
+        compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+      }).outputText,{exports:shared,require});
+      return shared;
+    }
     if(name==="react") return {...React,
       useState(initial){const i=cursor++;if(!(i in hooks))hooks[i]=initial;return[hooks[i],v=>{hooks[i]=typeof v==="function"?v(hooks[i]):v;}];},
       useRef(initial){const i=cursor++;return hooks[i]??={current:initial};},
@@ -18,7 +25,7 @@ function harness(preview=false) {
     if(name==="./CanHardwareSetup")return{ConfiguredCanConnection:function ConfiguredCanConnection(){return null;}};
     return require(name);
   }});
-  const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(t.props?.children).flatMap(all)];
+  const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(typeof t.type === "function" ? t.type(t.props) : t.props?.children).flatMap(all)];
   const render=()=>{cursor=0;const t=exports.GuardedV2Monitor();while(effects.length)effects.shift()();return t;};
   return{calls,pending,render,html:()=>renderToStaticMarkup(render()),configured:()=>all(render()).find(n=>n.type?.name==="ConfiguredCanConnection"),inspector:()=>all(render()).find(n=>n.type?.name==="GuardedSavedRecording"),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
 }
@@ -306,5 +313,49 @@ const click=(h,label)=>h.node("button",label).props.onClick();
     assert.ok(instance.calls.every(call=>["list_guarded_v2_monitors","finish_guarded_v2_audit","finish_guarded_v2_trace"].includes(call.command)),"combined finish never invokes transport or control");instance.unmount();
   }
   const p=harness(true);assert.match(p.html(),/unavailable in browser preview/);await click(p,"Connect capture");assert.equal(p.calls.length,0);
+  // Shared renderer receives real native-produced v2 binding projections.
+  const panelDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-defined-panel.json"),"utf8"));
+  const statusDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-defined-status.json"),"utf8"));
+  const custom=harness();custom.render();assert.equal(custom.calls.length,0);
+  const recoverPanel=click(custom,"Refresh owned attempts");
+  const customReady={...fixture,servoDemo:servoDto,workspaceActions:panelDto.ready};
+  custom.pending.shift().resolve([customReady]);await recoverPanel;
+  assert.match(custom.html(),/Servo controls/);assert.match(custom.html(),/No supported status received in this attempt/);
+  assert.equal(custom.node("button","High preset").props.disabled,true);
+  const armPanel=click(custom,"Arm");
+  const panelGrant={...customReady,armed:true,canArm:false,canTarget:true,canDisarm:true,selectionToken:"panel-first-grant"};
+  custom.pending.shift().resolve(panelGrant);await armPanel;
+  await click(custom,"High preset");assert.equal(custom.calls.length,2,"custom handler preserves neutral-first policy");
+  const neutralPanel=click(custom,"Send neutral500");
+  const neutralReport={...panelGrant,canTarget:false,workspaceActions:panelDto.neutral,servoDemo:{...servoDto,neutralRequired:false}};
+  custom.pending.shift().resolve(neutralReport);await neutralPanel;
+  assert.match(custom.html(),/Requested target<\/dt><dd>500 ticks/);
+  assert.match(custom.html(),/Staged is not persistence, dispatch/);
+  assert.equal(custom.node("button","Low preset").props.disabled,true,"no grant renewed by a readout");
+  const disarmPanel=click(custom,"Disarm");
+  custom.pending.shift().resolve({...neutralReport,canArm:true,canDisarm:false,armed:false});await disarmPanel;
+  const armAgain=click(custom,"Arm");
+  const nextPanelGrant={...neutralReport,canTarget:true,selectionToken:"panel-next-grant"};
+  custom.pending.shift().resolve(nextPanelGrant);await armAgain;
+  const low=click(custom,"Low preset"), lowTwice=click(custom,"Low preset");
+  assert.deepEqual(JSON.parse(JSON.stringify(custom.calls.at(-1).args)),{
+    attemptId:fixture.attemptId,selectionToken:"panel-next-grant",action:{kind:"workspaceTarget",actionId:"low"}});
+  assert.equal(custom.calls.length,6,"one click pair cannot stage twice");
+  custom.pending.shift().resolve({...nextPanelGrant,workspaceActions:panelDto.after,attemptId:"foreign-panel"});await low;await lowTwice;
+  assert.match(custom.html(),/different guarded attempt/);
+  assert.match(custom.html(),/Requested target<\/dt><dd>500 ticks/,"foreign reply cannot replace displayed evidence");
+  const [recoverProjection]=custom.tick();
+  custom.pending.shift().resolve({...nextPanelGrant,workspaceActions:panelDto.after});await recoverProjection;
+  assert.match(custom.html(),/Requested target<\/dt><dd>400 ticks/);
+  assert.equal(custom.node("button","Low preset").props.disabled,true,"healthy poll cannot clear command uncertainty latch");
+  assert.equal(custom.node("button","Disarm").props.disabled,false);
+  const received=harness();received.render();const restoreReceived=click(received,"Refresh owned attempts");
+  received.pending.shift().resolve([{...fixture,workspaceActions:statusDto,connected:false,joined:true,canArm:false,canTarget:false,error:"source failed"}]);await restoreReceived;
+  assert.match(received.html(),/ECU-reported model position<\/dt><dd>200 ticks/);
+  assert.match(received.html(),/raw record #275/);assert.match(received.html(),/device 20000100 µs/);
+  assert.match(received.html(),/boot 7 \/ epoch 1/);assert.match(received.html(),/not freshness, continuity, health or permission/);
+  assert.equal(received.node("button","High preset").props.disabled,true);
+  const beforeRead=received.calls.length;received.render();received.render();received.unmount();assert.equal(received.calls.length,beforeRead);
+  custom.unmount();
   console.log("Guarded-v2 monitor: explicit connection, native DTO, passive bounded polls, stale replies and separate closure/audit.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

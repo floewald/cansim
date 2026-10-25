@@ -1,9 +1,9 @@
 # Python-defined servo panels
 
-Status: **P1 implemented and software-verified**,2026-10-25. The user accepts the concrete
+Status: **P1/P2 implemented and software-verified**,2026-10-26. The user accepts the concrete
 continuation of the recorded Python-definition approach, not a new language
-selection. Related demo work stays on `codex/servo-workspace-demo`, current
-implementation base `cd99461`. No push/merge, hardware operation or SDK installation.
+selection. Related demo work stays on `codex/servo-workspace-demo`; P1 started
+at `cd99461`, P2 at `f4ee9a7`. No push/merge, hardware operation or SDK installation.
 
 ## What is already agreed
 
@@ -12,8 +12,9 @@ and backlog L3a/L3i/L3j select Python as a definition/code-generation frontend.
 Rust executes supported behavior; React renders application-owned state. No
 Python-to-Rust translation, live Python callbacks, user async programming or
 second scheduler. Current `definitions.py`/`define_servo.py` already generate
-two named targets. P1 adds configurable Bench presentation; Operate retains its
-fixed presentation until the separately scoped P2 binding.
+two named targets. P1 adds configurable Bench presentation; P2 now copies that
+validated panel onto an existing guarded Operate attempt without moving its
+host-owned lifecycle or permission controls into the layout.
 
 This slice makes the small panel configurable without requiring a designer,
 editor extension or generic model SDK. It does not replace the accepted
@@ -150,7 +151,7 @@ status period does not reconfigure physical ECU firmware on binding.
    strict native reader/application types and DTO, then render the three widget
    types in Bench from actual native projections. Preserve version1 behavior,
    existing owner tokens, manual stepping and passive recovery. No hardware.
-2. **P2: guarded panel binding.** Copy the validated panel onto the existing
+2. **P2: guarded panel binding (implemented and software-verified).** Copy the validated panel onto the existing
    guarded attempt alongside its action map, after the same file-I/O/selection
    revalidation. Specify each physical projection's availability and intent
    stage explicitly; do not infer values from clicks or reuse a virtual run.
@@ -160,7 +161,7 @@ status period does not reconfigure physical ECU firmware on binding.
    signatures/units/errors and an edit/generate/validate/preview exercise.
    These are the first AI-friendly authoring resources; no RAG service needed.
 
-P1 is the accepted current implementation checkpoint, not a commitment to complete
+P1/P2 are bounded implementation checkpoints, not a commitment to complete
 a general panel platform before the servo can move. Existing fixed controls
 already suffice for the first separately verified physical demonstration.
 
@@ -242,3 +243,106 @@ visual usability of this new layout, physical panel binding/P2, servo effect,
 representative rate/load and the independent intermittent gateway incident.
 Next smallest implementation: P2 immutable copied panel and source-correct
 guarded projections through existing grants/audit/preflight, software-first.
+
+## P2 acceptance —2026-10-25
+
+Authorized continuation from `f4ee9a7` on the same unmerged demo branch. Use
+delivery and HIL-verification workflows for software preparation only; no ESP
+open/reset/flash, motor command or native connected walkthrough is authorized.
+Preserve the user's unrelated HIL/PulseView edits.
+
+- Copy the validated optional panel with the existing immutable action map.
+  Reuse exact pre-first-Arm selection validation before and after file I/O,
+  including unsafe servo presets and Arm/Close/foreign-attempt races. No new
+  command endpoint, grant, neutral alias or editable numeric target path.
+- Native Bench and Operate share a plain widget renderer/projection shape.
+  Operate's buttons request only existing named actions with unchanged native
+  resolution, audit, neutral-first, fault, uncertainty and one-use gates.
+  All lifecycle/preflight/neutral/fault/recording controls remain host-owned.
+- An inward-owned, constant-space background projection consumes the same
+  settled records before display eviction; it does not add a reader, poller,
+  recorder, clock or permission reducer. It retains only one staged target and
+  one supported received status. Reading a view is passive.
+- Requested means latest successfully **staged** target intent, including the
+  host's canonical neutral, with original request ID/preparation time. It is
+  not queue submission, audit persistence, dispatch/controller/ECU success;
+  rejected calls cannot change it. Later cancellation/failure leaves history.
+- Reported means last concern-free, packet-anchored exact fixture status at
+  AdapterBusCapture in the same captured scope. Keep original record index,
+  device/host clocks and boot/epoch/nonce/configuration. Do not substitute chart
+  pages, virtual values, local echoes or malformed/foreign traffic.
+- Every received value/indicator is explicitly **historical receipt**, not
+  current continuity/freshness/health. Loss/fault/close does not erase that
+  history or turn it into permission; a fresh attempt starts unavailable.
+  `status_available=false` means no supported status has been received in this
+  attempt, not offline/failed. Units stay fixture ticks, not shaft degrees.
+- Read-only panel metadata must not change the worker's authority revision.
+  Bounds remain1..16 widgets, existing64 command/128 native raw display rows,
+  constant extra retained state and O(batch) projection; no performance claim.
+
+| Boundary / claim | Composition / nearest invalid | Still unproven |
+| --- | --- | --- |
+| Validated file → copied binding | Real Python v2 output; same post-I/O races/unsafe-map refusal as v1; later edits cannot change labels or targets | Authenticated firmware identity or powered preflight |
+| Existing worker → retained panel evidence | Actual admitted status and successfully staged intent survive raw/command eviction without UI queries; packet/scope/form/echo near misses refuse; readout updates do not revoke selection | Freshness, measured shaft position, representative rates |
+| Native DTO → shared renderer → existing request | Producer fixture consumed by actual component; passive mount/poll, neutral/fault/uncertainty/stale attempt/one-use guards, v1 fallback | Native-window/HIL motion or actuator-stop proof |
+
+One targeted read-only review covers source provenance/retention versus
+authority and the shared renderer's unchanged gates. Stop at PASS or resolved
+actionable findings. Focused red-first checks first, then affected Rust/native,
+reference frontend and docs/diff gates; record whole-workspace gate scope
+honestly rather than inheriting P1's pass for new source.
+
+## P2 evidence —2026-10-26
+
+Implementation/review began2026-10-25; final verification completed2026-10-26.
+
+- Red-first action-binding contract failed before the panel accessor/copy
+  existed; it now passes for both version1/no panel and exact version2 metadata.
+  The strict reader remains the only file-definition admission boundary.
+- `guarded_motor_panel` tests verify real prepared request ID/time, target
+  retention beyond a simulated command window, exact packet/scope/codec checks,
+  original clocks beyond JavaScript's exact-number range, and refusal of
+  foreign/echo/extended/malformed/concerned/unanchored observations. New state is
+  empty; staging never fabricates received status.
+- All26 background-owner contracts and both binding contracts pass. The actual
+  worker retains a successfully staged target across closure and refuses stale
+  intent without changing it. A synchronized source publishes supported status
+  without UI queries; later raw eviction preserves its scalar/provenance and
+  the same authority selection. Intent/control publication shares one lock.
+- The native `guarded_v2_defined_panel_uses_the_same_restricted_owner_and_retains_staged_intent`
+  test runs the real folder generator, copies its validated output and uses the
+  actual owner with C-produced replies/real audit storage. Neutral500, high600
+  and low400 complete on one connection through the existing barriers. Later
+  file edits cannot retarget it; custom binding uses the same Arm/Close race
+  refusals and numeric bypass/neutral-first checks as the old map.
+- Native `guarded_v2_chart_uses_real_admission_and_retains_ready_origin_after_eviction`
+  also binds the generated panel, admits200 exact status packets on the actual
+  C-established capture scope, then evicts every status row with unrelated
+  traffic. The retained last status/provenance survives eviction and source
+  failure; neither phase restores command authority.
+- `guarded-defined-panel.json` and `guarded-defined-status.json` are producer
+  fixtures consumed by the actual shared React renderer. Only nondeterministic
+  host times are normalized; raw/device/scope/value identity is preserved.
+  Browserless checks cover passive mount/poll, real custom action IDs,
+  neutral-first/duplicate/stale reply/uncertainty/fault guards and historical
+  receipt after close. Version1 and original virtual fixtures stay unchanged.
+- One targeted read-only review of retained evidence versus authority and
+  shared-renderer gates: **PASS**, no actionable findings. Final frontend
+  aggregation exposed one test-loader import gap after sharing the renderer;
+  the shell harness now loads the real module, not a stub. Runtime behavior
+  did not require a repair.
+
+Reference Node24.21.0/npm11.19.0 clean install/build and the full frontend
+aggregate **PASS** after that test-loader correction. Strict desktop Clippy
+**PASS**; all100 native tests **PASS**. The first full core gate exposed an old
+example-test snapshot literal missing the new read-only field; its empty
+initialization is updated and all7 example tests pass, with no example
+runtime/authority change. Final `cargo xtask check` **PASS**: formatting, strict
+core lint, all workspace targets/tests/doc-tests and272-file documentation
+validation. Final docs/diff checks also pass. Logs are local under
+`target/cansim/guarded-panel-gbYDyZ/`. No serial access, firmware change,
+actuator command or user HIL/PulseView edit. Still unproven: native-window
+usability of the shared layout, physical control/motion/stop, representative
+load and resolution of the independently parked gateway incident. The next
+smallest acceptance step is a bounded **virtual** native-window walkthrough;
+any physical step needs its own fresh preflight and authorization.

@@ -42,6 +42,9 @@ pub enum GuardedMotorSessionV2ActionResult {
 }
 #[derive(Debug, Clone)]
 pub struct GuardedMotorSessionV2LiveSnapshot {
+    /// Constant-space history independent of raw/command display eviction.
+    /// Deliberately outside `control`: readout changes cannot revise authority.
+    pub motor_panel: crate::GuardedMotorPanelEvidence,
     pub selection: Option<GuardedMotorSessionV2Selection>,
     /// Historical only after closed; `armed=false` is not Disarm confirmation.
     pub control: GuardedMotorSessionV2Snapshot,
@@ -333,6 +336,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                 queued: None,
                 records: VecDeque::new(),
                 snapshot: GuardedMotorSessionV2LiveSnapshot {
+                    motor_panel: crate::GuardedMotorPanelEvidence::default(),
                     selection: Some(GuardedMotorSessionV2Selection {
                         session,
                         revision: 1,
@@ -609,7 +613,26 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
     } else {
         owner.source_records().len() as u64
     };
-    for r in records {
+    let first = total - records.len() as u64;
+    // Publish staged intent and its control snapshot atomically. The pending
+    // command is prepared by the owner, not inferred from a queued UI action;
+    // repeats preserve the same request/time and non-targets leave history.
+    if let Some(request_id) = control.pending
+        && let Some(command) = control
+            .commands
+            .iter()
+            .find(|command| command.request_id == request_id)
+    {
+        v.snapshot
+            .motor_panel
+            .staged(owner.presentation_scope(), *command);
+    }
+    for (offset, r) in records.into_iter().enumerate() {
+        // Observe original settled input before eviction, even when no UI is
+        // mounted and optional recording is absent/closed/failed.
+        v.snapshot
+            .motor_panel
+            .observe(owner.presentation_scope(), first + offset as u64, &r);
         if v.records.len() == v.capacity {
             v.records.pop_front();
         }
@@ -690,12 +713,13 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
                     GuardedMotorSessionV2Action::CancelPending => {
                         GuardedMotorSessionV2ActionResult::PendingCanceled
                     }
-                    _ => GuardedMotorSessionV2ActionResult::IntentStaged {
-                        request_id: owner
+                    _ => {
+                        let request_id = owner
                             .snapshot()
                             .pending
-                            .expect("successful staging has request identity"),
-                    },
+                            .expect("successful staging has request identity");
+                        GuardedMotorSessionV2ActionResult::IntentStaged { request_id }
+                    }
                 })
             };
             publish(owner, shared, recording.as_mut(), producer)?;

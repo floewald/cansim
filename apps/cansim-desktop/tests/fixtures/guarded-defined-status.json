@@ -1,0 +1,16 @@
+{
+  "name":"Servo panel bench","actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+  "panel":{"title":"Servo controls","widgets":[
+    {"kind":"button","label":"Low preset","actionId":"low"},
+    {"kind":"button","label":"High preset","actionId":"high"},
+    {"kind":"value","label":"Requested target","source":"motor.requested_target_ticks","value":null},
+    {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":725},
+    {"kind":"value","label":"ECU-reported model position","source":"motor.reported_actual_ticks","value":200},
+    {"kind":"indicator","label":"Status received","source":"motor.status_available","value":true}
+  ]},
+  "panelEvidence":{"requested":null,"reported":{
+    "rawRecordIndex":"275","deviceTimeUs":"20000100","hostReceiptUs":"0",
+    "boot":"7","captureEpoch":"1","nonce":"11111111111111111111111111111111",
+    "configuration":"11","streamSequence":"199"
+  }}
+}
