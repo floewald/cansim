@@ -17,13 +17,20 @@ no truncation. Local originals:`hil/artifacts/rust-rx-first-20261026-bpB9Zy/`.
 Gateway0001 is left on Rust RX; ECU6 untouched, servo disconnected, analyser
 removed, scope off, serial ports released. No TX, restoration, push or merge.
 This behavior-only result does not close incident#86 or establish reset/EN
-timing. R2 guarded-send software now implemented with24 passing native tests,
-strict lint/format, actual audited-host composition and a guarded ESP32
-development build. One review finding is repaired and closed. Next: clean
-source-bound three-profile packaging, then the user's authorized unchanged-HIL
-gateway-only flash, bounded RX and one audited500-tick cycle. No fault retries,
-ECU flash, actuator power or automatic restoration. Older records below remain
-historical, not live readiness.
+timing. R2 is now software/HIL verified at`c8f849a`:24 native tests, strict
+lint/format, actual audited-host composition,3 packaging tests, clean three-
+profile bundles and targeted review closure. One authorized guarded flash,
+5s RX (60 frames) and one audited500-tick cycle all pass first attempt.
+ControllerSuccess, Disarm and clean Stop;3 CAN frames,74 source records;
+audit11/11 and trace74/74 finalize and independently reopen. No reported
+fault/omissions. Local originals:`hil/artifacts/rust-guarded-first-20261026-fuKajn/`.
+Gateway0001 now has Rust guarded app`e03f5bd5`; ECU6 unchanged, servo disconnected,
+analyser removed, scope off, ports released. No extra resets/control retries,
+actuator power, ECU access or restoration. No more hardware work scheduled.
+Incident#86 remains open; this is not soak/motion/native-UI/reset-timing proof.
+Next: discuss integration and a separately bounded longer comparison/servo-demo
+acceptance. Push/merge and any new physical run need their own authorization.
+Older records below remain historical, not live readiness.
 
 ## Latest HIL observation — preserve before more work
 

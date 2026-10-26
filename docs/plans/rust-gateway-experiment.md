@@ -1,6 +1,6 @@
 # Rust gateway comparison experiment
 
-Status: R1 behavior-only HIL pass; R2 software verified, clean image/HIL pending.
+Status: R1 RX and R2 first guarded hardware cycle pass,2026-10-26.
 
 ## Outcome and branch
 
@@ -176,6 +176,27 @@ The guarded ESP32 development image compiles and fits the partition. One
 targeted review found an SDK-error diagnostic retry; its red-first regression,
 permanent lane-close fix and the same reviewer's closure pass are complete.
 
-Next: commit reviewed R2, generate clean source-bound safe/RX/guarded bundles,
-then execute only the authorized bounded flash/RX/audited500-tick sequence.
-No R2 physical result, historical cause, timing or actuator claim yet.
+Reviewed R2 source`c8f849a` has clean source-bound safe/RX/guarded bundles;
+all actual final Rust images fit and pass offline format checks. Only guarded
+links TWAI transmit. Guarded app SHA256 begins`e03f5bd5`,417872 bytes. CPU/
+watchdogs remain unchanged; no global toolchain or normal product default change.
+
+Under the user's unchanged-HIL flash/TX authorization, one gateway0001 flash,
+five-second receive check and one audited500-tick cycle all exit0 first attempt.
+RX:60 frames, clean Stop, no fault/omissions/truncation. Guarded cycle:
+Grant→Accepted→ControllerSuccess→Disarmed→clean Stopped;3 CAN frames and74
+original owner records, no reported fault/omissions. Required audit11/11 and
+optional trace74/74 finalize. Existing offline readers independently reopen
+Finalized11-entry audit (3 intents/3 dispatches and the four TX outcomes) and
+all74 trace records with clean source summary. Retained status target500 ticks
+is ECU CAN observation, not measured shaft position or independent command ACK.
+Same reported boot/epoch1→2 is scope evidence, not analogue reset timing.
+
+Raw local originals remain ignored in
+`hil/artifacts/rust-guarded-first-20261026-fuKajn/`; no bench bytes promoted.
+Gateway is left on the exact guarded image; ECU6 untouched, servo disconnected,
+analyser removed, scope off, serial ports released. No retry, extra reset,
+restoration or further hardware action. This is one low-rate fixed-target
+acceptance, not arbitrary TX/native UI/soak/actuator proof or incident#86 closure.
+The silence did not reproduce; cause remains unknown. Next decision: integration
+and separately bounded comparison/servo-demo acceptance, not more automatic runs.
