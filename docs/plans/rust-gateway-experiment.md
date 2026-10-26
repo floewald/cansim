@@ -1,6 +1,6 @@
 # Rust gateway comparison experiment
 
-Status: authorized software preparation,2026-10-26. No deployment or HIL result.
+Status: R1 software and first behavior-only HIL pass,2026-10-26; R2 next.
 
 ## Outcome and branch
 
@@ -117,10 +117,20 @@ Generated watchdog/CPU settings match saved C; task stack and loop/HAL behavior
 remain explicit comparison differences. Linker output includes ldproxy's
 informational stderr warning; no warning-free cross-build claim is made.
 
-Next software closeout: commit this verified slice, then run the README's
-build-only packager from clean HEAD for both profiles without `--development`.
-Its create-new manifests bind source and all images; verify final app partition
-fit rather than the SDK link-helper's size. Ignored artifacts are not HIL proof.
-Fresh bench/probe/ownership confirmation and separately agreed RX procedure
-are still required before flash/open. R2 and incident root cause remain open.
+Clean source-bound safe/RX bundles now pass at`1615a70`, including final Rust
+app partition fit and image-format validation. Their manifests bind source and
+all images. The RX app SHA256 begins`f2e9b76f`; saved C inputs remain unchanged.
+
+Fresh operator confirmation permits one gateway0001 flash and one20s RX
+opening with ECU6 unchanged, isolated500k/shared ground, servo disconnected,
+analyser removed and scope off. Both exit0:240 frames, confirmed Stopped,
+no host-reported fault or omitted records/bytes. Original I/O retains1718
+events/21430 bytes, truncation=None, export finished. Local raw artifacts stay
+ignored at`hil/artifacts/rust-rx-first-20261026-bpB9Zy/`; no raw bench bytes
+are promoted. Ports released; gateway left on the exact Rust RX image.
+This single behavior-only run does not reproduce the old silence, establish
+EN/reset timing, validate GPIO26 liveness or prove the intermittent fault fixed.
+No ECU opening/flash, Arm, application CAN TX, retry or restoration occurred.
+R2 software is now eligible; new physical actions need their own preflight.
+R2 and incident root cause remain open.
 The servo-demo worktree and saved C restoration inputs are preserved separately.

@@ -9,13 +9,17 @@ then a later guarded-TX replacement. See the
 [bounded experiment plan](rust-gateway-experiment.md). Branch
 `codex/rust-gateway-experiment` is an independent worktree from synchronized
 main`0ef2118`, not stacked on the unmerged servo-demo branch`e879147`.
-That original worktree and its HIL/PulseView edits remain untouched. No
-push/merge, flash, serial opening, ECU change or CAN command yet. Project-local
-compiler and standalone R1 RX runtime are implemented. Native tests/lint,
-safe/RX ESP32 compilation and development image checks passed; strict clean
-source-bound bundles are the final software closeout. Guarded sending is R2,
-not implemented here. HIL needs fresh exact bench/probe/ownership confirmation;
-old hardware records below are historical, not live readiness.
+That original worktree and its HIL/PulseView edits remain untouched. R1 software
+and clean source-bound safe/RX bundles passed at`1615a70`. On fresh operator
+confirmation one Rust RX flash and one20s opening pass:240 frames, confirmed
+Stopped, no reported fault/omissions,1718 original I/O events/21430 bytes with
+no truncation. Local originals:`hil/artifacts/rust-rx-first-20261026-bpB9Zy/`.
+Gateway0001 is left on Rust RX; ECU6 untouched, servo disconnected, analyser
+removed, scope off, serial ports released. No TX, restoration, push or merge.
+This behavior-only result does not close incident#86 or establish reset/EN
+timing. Next eligible step is R2 guarded-send software implementation/tests;
+no new hardware action without fresh approval/preflight. Older records below
+remain historical, not live readiness.
 
 ## Latest HIL observation — preserve before more work
 
