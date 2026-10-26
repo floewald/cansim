@@ -252,6 +252,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cansim-automation"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+ "cansim-core",
+ "cansim-workspace-local",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cansim-cli"
 version = "0.1.0"
 dependencies = [

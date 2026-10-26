@@ -1,0 +1,229 @@
+use cansim_automation::{McpServer, serve};
+use serde_json::{Value, json};
+
+fn server(control: bool) -> McpServer {
+    McpServer::new(
+        cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+            "../../../examples/motor-workspace/bench.workspace.json"
+        ))
+        .unwrap(),
+        control,
+    )
+}
+fn call(server: &mut McpServer, id: u64, method: &str, params: Value) -> Value {
+    server
+        .handle_line(
+            &serde_json::to_vec(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
+                .unwrap(),
+        )
+        .unwrap()
+}
+fn initialize(s: &mut McpServer) {
+    assert_eq!(
+        call(
+            s,
+            1,
+            "initialize",
+            json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"contract","version":"1"}})
+        )["result"]["protocolVersion"],
+        "2025-11-25"
+    );
+    assert!(
+        s.handle_line(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+            .is_none()
+    );
+}
+fn tool(s: &mut McpServer, id: u64, name: &str, args: Value) -> Value {
+    call(s, id, "tools/call", json!({"name":name,"arguments":args}))
+}
+
+#[test]
+fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
+    let mut s = server(false);
+    assert!(call(&mut s, 0, "tools/list", json!({}))["error"].is_object());
+    initialize(&mut s);
+    let list = call(&mut s, 2, "tools/list", json!({}));
+    let names: Vec<_> = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "cansim_capabilities",
+            "cansim_workspace_validate",
+            "cansim_session_inspect"
+        ]
+    );
+    let initial = tool(&mut s, 3, "cansim_session_inspect", json!({}));
+    let token = initial["result"]["structuredContent"]["session_token"].clone();
+    assert_eq!(initial["result"]["structuredContent"]["phase"], "ready");
+    assert!(
+        tool(
+            &mut s,
+            4,
+            "cansim_virtual_start",
+            json!({"session_token":token})
+        )["error"]
+            .is_object()
+    );
+    assert!(
+        tool(
+            &mut s,
+            5,
+            "cansim_session_inspect",
+            json!({"port":"/dev/fake"})
+        )["error"]
+            .is_object()
+    );
+    assert!(
+        tool(
+            &mut s,
+            6,
+            "cansim_capabilities",
+            json!({"allow_virtual_control":true})
+        )["error"]
+            .is_object()
+    );
+    let after = tool(&mut s, 7, "cansim_session_inspect", json!({}));
+    assert_eq!(initial["result"], after["result"]);
+    let replay = tool(&mut s, 7, "cansim_session_inspect", json!({}));
+    assert!(replay["error"].is_object());
+}
+
+#[test]
+fn token_replacement_cross_process_and_notification_never_execute_control() {
+    let mut s = server(true);
+    initialize(&mut s);
+    let invalid_id = s
+        .handle_line(br#"{"jsonrpc":"2.0","id":null,"method":"tools/list"}"#)
+        .unwrap();
+    assert_eq!(invalid_id["error"]["code"], -32600);
+    let token = tool(&mut s, 2, "cansim_session_inspect", json!({}))["result"]["structuredContent"]
+        ["session_token"]
+        .clone();
+    assert!(s.handle_line(&serde_json::to_vec(&json!({"jsonrpc":"2.0","method":"tools/call","params":{"name":"cansim_virtual_start","arguments":{"session_token":token}}})).unwrap()).is_none());
+    assert_eq!(
+        tool(&mut s, 3, "cansim_session_inspect", json!({}))["result"]["structuredContent"]["phase"],
+        "ready"
+    );
+    let fresh = tool(
+        &mut s,
+        4,
+        "cansim_virtual_new_run",
+        json!({"session_token":token}),
+    );
+    assert_ne!(fresh["result"]["structuredContent"]["session_token"], token);
+    assert_eq!(
+        tool(
+            &mut s,
+            5,
+            "cansim_virtual_start",
+            json!({"session_token":token})
+        )["result"]["isError"],
+        true
+    );
+    let mut other = server(true);
+    initialize(&mut other);
+    assert_eq!(
+        tool(
+            &mut other,
+            2,
+            "cansim_virtual_start",
+            json!({"session_token":fresh["result"]["structuredContent"]["session_token"]})
+        )["result"]["isError"],
+        true
+    );
+}
+
+#[test]
+fn transport_is_bounded_and_stdout_is_only_protocol() {
+    let mut output = Vec::new();
+    serve(&mut server(false), &b"{broken}\n"[..], &mut output).unwrap();
+    let parsed: Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(parsed["error"]["code"], -32700);
+    assert!(serve(&mut server(false), &vec![b'x'; 65537][..], &mut Vec::new()).is_err());
+    let mut s = server(true);
+    initialize(&mut s);
+    // Raw nested arguments must reject duplicate keys, not collapse them.
+    let response = s.handle_line(br#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"cansim_virtual_advance","arguments":{"session_token":"x","delta_ms":1,"delta_ms":2}}}"#).unwrap();
+    assert!(response["error"].is_object());
+}
+
+#[test]
+fn full_run_returns_bounded_original_rows_receipts_and_explicit_omissions() {
+    let mut s = server(true);
+    initialize(&mut s);
+    let token = tool(&mut s, 2, "cansim_session_inspect", json!({}))["result"]["structuredContent"]
+        ["session_token"]
+        .clone();
+    tool(
+        &mut s,
+        3,
+        "cansim_virtual_start",
+        json!({"session_token":token}),
+    );
+    tool(
+        &mut s,
+        4,
+        "cansim_virtual_action",
+        json!({"session_token":token,"action_id":"high"}),
+    );
+    let mut last = Value::Null;
+    for id in 5..65 {
+        last = tool(
+            &mut s,
+            id,
+            "cansim_virtual_advance",
+            json!({"session_token":token,"delta_ms":1000}),
+        );
+        assert_eq!(last["result"]["isError"], false);
+        assert!(last.to_string().len() < 65536);
+    }
+    let state = &last["result"]["structuredContent"];
+    assert_eq!(state["phase"], "completed");
+    assert_eq!(state["virtual_time_ns"], "60000000000");
+    assert_eq!(state["observations"].as_array().unwrap().len(), 64);
+    assert!(
+        state["omitted_observations"]
+            .as_str()
+            .unwrap()
+            .parse::<u64>()
+            .unwrap()
+            > 0
+    );
+    for sample in state["status_samples"].as_array().unwrap() {
+        assert!(
+            state["observations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["sequence"] == sample["raw_sequence"])
+        );
+    }
+    for id in 65..70 {
+        assert_eq!(
+            tool(
+                &mut s,
+                id,
+                "cansim_virtual_advance",
+                json!({"session_token":token,"delta_ms":1})
+            )["result"]["isError"],
+            true
+        );
+    }
+    let final_state = tool(&mut s, 70, "cansim_session_inspect", json!({}));
+    assert_eq!(
+        final_state["result"]["structuredContent"]["operation_receipts"]
+            .as_array()
+            .unwrap()
+            .len(),
+        64
+    );
+    assert_eq!(
+        final_state["result"]["structuredContent"]["omitted_operations"],
+        "3"
+    );
+}

@@ -7,10 +7,15 @@
 //! same application operation instead of owning simulation timing or CAN truth.
 
 use std::collections::BTreeMap;
+mod virtual_automation;
 use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+pub use virtual_automation::{
+    VirtualAutomationOperation, VirtualAutomationReceipt, VirtualAutomationSnapshot,
+    VirtualAutomationWorkspace,
+};
 
 use cansim_core::{
     CanEndpointId, CanFdFlags, CanFrameForm, CanFrameObserved, CanIdentifier, ErrorStateIndicator,

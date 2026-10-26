@@ -1,0 +1,238 @@
+#![forbid(unsafe_code)]
+
+//! Local stdio adapter for the version1 virtual application API. No device or
+//! filesystem tool is exposed. See docs/plans/virtual-automation-mcp.md.
+
+mod projection;
+mod tools;
+
+use cansim_application::{MotorWorkspaceDefinition, VirtualAutomationWorkspace};
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::{Value, json, value::RawValue};
+use std::{
+    collections::HashSet,
+    io::{self, BufRead, Read, Write},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+pub const MAX_MESSAGE_BYTES: usize = 65536;
+pub const MAX_MESSAGES: usize = 4096;
+pub const PROTOCOL_VERSION: &str = "2025-11-25";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    jsonrpc: String,
+    #[serde(default, deserialize_with = "request_id")]
+    id: Option<Value>,
+    method: String,
+    params: Option<Box<RawValue>>,
+}
+
+fn request_id<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Value>, D::Error> {
+    // Missing means notification. Explicit null remains an invalid request ID,
+    // rather than silently turning a malformed request into a notification.
+    Value::deserialize(deserializer).map(Some)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Initialize {
+    protocol_version: String,
+    capabilities: Value,
+    client_info: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolCall {
+    name: String,
+    #[serde(default = "empty_raw")]
+    arguments: Box<RawValue>,
+}
+fn empty_raw() -> Box<RawValue> {
+    RawValue::from_string("{}".into()).expect("literal")
+}
+fn params<T: DeserializeOwned>(raw: Option<&RawValue>) -> Result<T, String> {
+    serde_json::from_str(raw.map_or("{}", RawValue::get)).map_err(|e| e.to_string())
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Empty {}
+
+/// Single serialized connection. Instance identity separates old-process tokens
+/// without pretending that an opaque token authenticates a hostile local peer.
+pub struct McpServer {
+    pub(crate) owner: VirtualAutomationWorkspace,
+    pub(crate) allow_control: bool,
+    pub(crate) instance: String,
+    initialized: bool,
+    ready: bool,
+    seen_ids: HashSet<String>,
+    messages: usize,
+}
+
+impl McpServer {
+    #[must_use]
+    pub fn new(definition: MotorWorkspaceDefinition, allow_control: bool) -> Self {
+        static INSTANCE: AtomicU64 = AtomicU64::new(0);
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        Self {
+            owner: VirtualAutomationWorkspace::new(definition, allow_control),
+            allow_control,
+            instance: format!(
+                "{}-{nonce}-{}",
+                std::process::id(),
+                INSTANCE.fetch_add(1, Ordering::Relaxed)
+            ),
+            initialized: false,
+            ready: false,
+            seen_ids: HashSet::new(),
+            messages: 0,
+        }
+    }
+
+    /// A notification never invokes a tool. Validation keeps raw argument JSON
+    /// until its strict typed parser, preserving duplicate-field rejection.
+    pub fn handle_line(&mut self, bytes: &[u8]) -> Option<Value> {
+        self.messages = self.messages.saturating_add(1);
+        if bytes.len() > MAX_MESSAGE_BYTES || self.messages > MAX_MESSAGES {
+            return Some(error(
+                Value::Null,
+                -32000,
+                "connection message/size limit exceeded",
+            ));
+        }
+        let request: Request = match serde_json::from_slice(bytes) {
+            Ok(value) => value,
+            Err(_) => {
+                let code = if serde_json::from_slice::<Box<RawValue>>(bytes).is_ok() {
+                    -32600
+                } else {
+                    -32700
+                };
+                return Some(error(Value::Null, code, "invalid JSON-RPC message"));
+            }
+        };
+        let id = request.id.clone().unwrap_or(Value::Null);
+        if request.jsonrpc != "2.0" || request.method.len() > 128 {
+            return Some(error(id, -32600, "invalid JSON-RPC request"));
+        }
+        if request.id.is_none() {
+            if request.method == "notifications/initialized"
+                && self.initialized
+                && params::<Empty>(request.params.as_deref()).is_ok()
+            {
+                self.ready = true;
+            }
+            // There is no pending asynchronous task. Cancellation cannot undo
+            // a completed synchronous call and must not advance the simulation.
+            return None;
+        }
+        if !(id.as_str().is_some_and(|s| s.len() <= 128)
+            || id.as_i64().is_some()
+            || id.as_u64().is_some())
+        {
+            return Some(error(
+                Value::Null,
+                -32600,
+                "id must be a bounded string or integer",
+            ));
+        }
+        if !self.seen_ids.insert(id.to_string()) {
+            return Some(error(
+                id,
+                -32600,
+                "request id reused; no automatic command retry",
+            ));
+        }
+        let result = self.dispatch(&request);
+        Some(match result {
+            Ok(value) => json!({"jsonrpc":"2.0","id":id,"result":value}),
+            Err((code, message)) => error(id, code, &message),
+        })
+    }
+
+    fn dispatch(&mut self, request: &Request) -> Result<Value, (i32, String)> {
+        let invalid = |message| (-32602, message);
+        if request.method == "ping" {
+            params::<Empty>(request.params.as_deref()).map_err(invalid)?;
+            return Ok(json!({}));
+        }
+        if request.method == "initialize" {
+            if self.initialized {
+                return Err((-32600, "already initialized".into()));
+            }
+            let input: Initialize = params(request.params.as_deref()).map_err(invalid)?;
+            if input.protocol_version.len() > 32
+                || !input.capabilities.is_object()
+                || !input.client_info["name"].is_string()
+                || !input.client_info["version"].is_string()
+            {
+                return Err(invalid("invalid initialization metadata".into()));
+            }
+            self.initialized = true;
+            return Ok(json!({
+                "protocolVersion":PROTOCOL_VERSION, "capabilities":{"tools":{"listChanged":false}},
+                "serverInfo":{"name":"cansim-virtual","version":env!("CARGO_PKG_VERSION")},
+                "instructions":"Cansim API v1. Separate, finite virtual session only; not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique request IDs; do not automatically retry mutations."
+            }));
+        }
+        if !self.ready {
+            return Err((-32000, "initialize and notify initialized first".into()));
+        }
+        match request.method.as_str() {
+            "tools/list" => {
+                params::<Empty>(request.params.as_deref()).map_err(invalid)?;
+                Ok(json!({"tools":tools::catalogue(self.allow_control)}))
+            }
+            "tools/call" => {
+                let call: ToolCall = params(request.params.as_deref()).map_err(invalid)?;
+                self.call_tool(&call.name, &call.arguments).map_err(invalid)
+            }
+            _ => Err((-32601, "method unavailable".into())),
+        }
+    }
+}
+
+fn error(id: Value, code: i32, message: &str) -> Value {
+    json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
+}
+
+/// Bounds allocation before parsing; an oversized/unterminated peer message
+/// ends this local connection. stdout contains newline-delimited JSON only.
+pub fn serve(
+    server: &mut McpServer,
+    mut input: impl BufRead,
+    mut output: impl Write,
+) -> io::Result<()> {
+    for _ in 0..MAX_MESSAGES {
+        let mut bytes = Vec::new();
+        let count = input
+            .by_ref()
+            .take((MAX_MESSAGE_BYTES + 1) as u64)
+            .read_until(b'\n', &mut bytes)?;
+        if count == 0 {
+            return Ok(());
+        }
+        if count > MAX_MESSAGE_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "MCP message exceeds65536bytes",
+            ));
+        }
+        if let Some(response) = server.handle_line(&bytes) {
+            serde_json::to_writer(&mut output, &response)?;
+            output.write_all(b"\n")?;
+            output.flush()?;
+        }
+    }
+    Err(io::Error::other(
+        "4096-message connection limit reached; start a fresh process",
+    ))
+}

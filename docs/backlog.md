@@ -19,10 +19,15 @@ editor/docking polish or broader model support. Reuse application services:
   Python execution, filesystem access, automatic Arm or reset/flash endpoint.
   Local access/trust and sensitive-data export policy precede transport exposure.
 
-Status: **approved priority, not implemented**. MCP is the preferred first
-client adapter to evaluate, not a claim that every AI supports it. External
-automation does not require embedded chat, RAG or a cloud upload. The current
-Python examples are authoring material, not an automation server.
+Status: **first bounded virtual API/MCP tracer implemented**, see the
+[slice plan](plans/virtual-automation-mcp.md) and
+[client guide](user-guide/virtual-ai-automation.md). Read-only by default;
+operator launch permission enables explicit virtual controls through the same
+application engine as Bench. Separate process-owned session, not GUI attachment.
+Recording inspection/save/reopen, richer catalogues and multi-client/HTTP remain
+pending. Compatible MCP clients only, not a claim that every AI supports it.
+No embedded chat, RAG, runtime Python, physical tools or cloud upload dependency.
+The user selects this slice before WT4b managed virtual recording.
 
 The user parks the gateway investigation after10/10 successful warm reconnects
 and requests cleanup/return to implementation. Root cause remains unknown;

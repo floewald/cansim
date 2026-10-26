@@ -3,7 +3,31 @@
 Updated: 2026-10-26. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
-## Active software checkpoint — WT4a / Python guide and AI backlog
+## Active software checkpoint — local virtual API/MCP
+
+User explicitly prioritizes the first AI slice before WT4b recording, then asks
+for the next step and merge recommendation. Same unmerged demo branch from
+`778d384`; no push/merge or hardware action. See the
+[bounded automation plan](virtual-automation-mcp.md). New local stdio adapter
+uses the same application engine as Bench with a separate process-owned virtual
+session, read-only by default and virtual-control launch permission. No GUI
+owner attachment, external files/device tools, physical control or saved virtual
+recording. All9 new application/protocol/subprocess tests pass; targeted plan/
+implementation authority review PASS. Full `cargo xtask check` now passes:
+743 executable tests, doctests, formatting, strict lint and278 Markdown files.
+This supersedes the prior incomplete core-gate receipt for the unchanged WT4a
+code on this branch. A final tool-description-only correction is verified by
+the focused MCP contracts; no execution/authority semantics changed. Exact logs
+and non-claims are in the plan. Preserve the user's HIL-document/PulseView edits.
+
+Next: one real compatible-AI-client setup/walkthrough, then WT4b managed virtual
+recording/save/reopen and read-only recording tools. Recommend cutting a
+software-only integration milestone now; the promised physical-servo demo and
+parked ESP incident are not accepted by these tests. No push/merge is inferred
+from the user's request for a recommendation. GUI attachment, real AI-client
+compatibility, native-window and HIL acceptance remain unproven by this slice.
+
+## Prior software checkpoint — WT4a / Python guide and AI backlog
 
 User authorizes the [cyclic virtual workspace](python-cyclic-motor-workspace.md)
 after adding high-priority client-independent API/MCP automation to the backlog
@@ -23,8 +47,9 @@ software-edit preflight, and none was opened by this slice.
 
 Managed cyclic recording/save/reopen is explicitly WT4b, not implemented by
 copying display rows. First MCP/API transport remains priority planned work,
-not server implementation. Next: managed virtual recording/save/reopen, then
-the first bounded AI/API/MCP slice. Do not rerun completed focused checks merely
+not server implementation at that checkpoint. User now selects the first
+bounded AI/API/MCP slice before managed virtual recording/save/reopen.
+Do not rerun completed focused checks merely
 for resumption; use the full gate at the completed feature/integration boundary.
 Native-window rendering and all physical behavior remain untested. The parked
 gateway incident stays parked.

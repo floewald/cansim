@@ -90,6 +90,7 @@ to a physical attempt uses the separate [guarded workflow](motor-workspace.md#gu
 and optional servo preflight. A model position is never shaft-position proof.
 
 An AI can help author the same files and interpret validation results today.
-A client-independent API/MCP server is an important
-[planned automation item](../backlog.md#current-ordering--2026-10-24), not an
-implemented capability. No embedded chat or upload is needed for this example.
+The first [local API/MCP server](virtual-ai-automation.md) can inspect and,
+with operator launch permission, operate its own finite virtual workspace using
+the same engine as Bench. It does not attach to the GUI or expose physical
+control. No embedded chat or upload is needed for this example.

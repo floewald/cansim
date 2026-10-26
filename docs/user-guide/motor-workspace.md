@@ -449,7 +449,10 @@ acceptance remain pending. Do not call simulated status shaft feedback.
    only the fixed motor command above, not a general message database/codec.
 
 Curated API/reference/examples and real validation feedback are the initial
-AI-friendly interface. RAG, a VS Code extension, drag-and-drop design, native
+AI-friendly interface. The [local MCP tracer](virtual-ai-automation.md) now
+adds bounded virtual inspection/control for compatible clients, in its own
+process-owned session using this same application engine. RAG, a VS Code
+extension, drag-and-drop design, native
 plugins and generated model scaffolding are later items—not prerequisites.
 Physical use requires its own guarded application binding and
 [servo preflight](../../hil/docs/servo-actuator-preflight.md).
