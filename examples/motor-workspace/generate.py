@@ -7,7 +7,7 @@ from pathlib import Path
 import runpy
 from types import MappingProxyType
 
-from definitions import MotorWorkspace, Panel, TargetAction, motor
+from definitions import MotorWorkspace, Panel, TargetAction, Signal, CyclicMessage, motor
 
 
 class ActionReferences:
@@ -27,6 +27,7 @@ class ActionReferences:
 def generate(directory: Path, output: Path) -> None:
     config = runpy.run_path(str(directory / "config" / "workspace.py"), init_globals={
         "MotorWorkspace": MotorWorkspace, "TargetAction": TargetAction,
+        "Signal": Signal, "CyclicMessage": CyclicMessage,
     })
     workspace = config.get("workspace")
     if not isinstance(workspace, MotorWorkspace):

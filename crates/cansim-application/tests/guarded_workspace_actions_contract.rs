@@ -6,6 +6,7 @@ use cansim_application::{
 fn copied_workspace_actions_resolve_exact_names_without_granting_or_running() {
     let definition = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
         panel: None,
+        cyclic_command: None,
         version: 1,
         profile: "motor-target-v1".into(),
         mode: "virtual".into(),
@@ -23,7 +24,7 @@ fn copied_workspace_actions_resolve_exact_names_without_granting_or_running() {
         ],
     })
     .unwrap();
-    let copied = GuardedWorkspaceActions::from_definition(&definition);
+    let copied = GuardedWorkspaceActions::from_definition(&definition).unwrap();
     assert_eq!(copied.name(), "Named bench");
     assert_eq!(copied.actions(), definition.spec().actions);
     assert_eq!(copied.target_for("up").unwrap(), 725);
@@ -65,9 +66,10 @@ fn validated_panel_is_copied_with_its_action_map_not_a_virtual_session() {
             },
         ],
         panel: Some(original.clone()),
+        cyclic_command: None,
     })
     .unwrap();
-    let copied = GuardedWorkspaceActions::from_definition(&definition);
+    let copied = GuardedWorkspaceActions::from_definition(&definition).unwrap();
     assert_eq!(copied.panel(), Some(&original));
     assert_eq!(copied.target_for("low").unwrap(), 400);
     assert_eq!(definition.spec().mode, "virtual");

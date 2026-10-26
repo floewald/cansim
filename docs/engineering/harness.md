@@ -102,6 +102,46 @@ The final handoff for a slice records the changed artifacts, acceptance/gate
 results, intentional non-claims, and the next smallest useful step. This is the
 lessons-learned record for both success and failure.
 
+### Gate scope, time and context budget
+
+Choose the gate before running it, using the current checkpoint's acceptance
+boundary rather than the size of the backlog:
+
+| Boundary | Required evidence |
+| --- | --- |
+| Internal checkpoint | Named focused regressions, the affected producer/consumer composition, formatting/diff and relevant docs checks. Commit only the verified checkpoint with its pending feature work explicit. |
+| Completed feature | One risk-appropriate final gate. A completed deep-lane feature normally runs the full core check, plus the changed desktop/firmware surface. Narrow docs/UI-only work does not acquire unrelated Rust/HIL gates. |
+| Integration/demo milestone | Current feature evidence against the actual head/base and full integration checks where required by scope. Reuse unchanged evidence rather than repeating it merely for a receipt-only edit. Hardware claims retain separate HIL gates. |
+
+At ten minutes of validation, reassess scope and remaining value. This is a
+decision point, not an automatic timeout/pass or permission to skip a failing
+test. Continue a required integration gate with a reason, or interrupt only
+the owned optional/broader checkpoint run and record it **incomplete**. Do not
+kill an unrelated process or hardware owner. If a required gate remains undone,
+the feature/integration is not fully accepted; a narrower verified checkpoint
+may still be committed. Never alter production deadlines to fit this budget.
+
+Keep the gate's model context compact:
+
+- Read each selected contract completely once; reuse it while unchanged rather
+  than repeatedly loading it. Expand only for a newly affected boundary.
+- Keep full logs in the ignored validation directory. Use the existing
+  [compact receipt profiles](../development/local-quality-gate.md#compact-local-receipts-opt-in)
+  for selected final gates. Focused commands can retain equivalent local logs;
+  no new runner, dependency or background automation is needed.
+- Inspect one decisive failure excerpt, or a completion summary with verdict,
+  duration and log path. Do not repeatedly paste passing test names or unchanged
+  log tails into context, or rerun a gate solely to get a smaller output.
+- Reuse a passing check only while its source/dependencies, inputs, command flags
+  and integration boundary remain applicable. Changed behavior gets its affected
+  checks again. Not-run/interrupted/failed remain distinct from passed.
+- Keep one named risk review for a deep lane and a bounded finding closure.
+  A long gate is not a reason for another architecture/review cycle. Give short
+  progress updates without narrating every passing case or polling unchanged logs.
+
+This changes execution discipline, not test semantics, source/HIL evidence,
+permission, push/merge approval, or the existing definition of a completed feature.
+
 ## Test pyramid
 
 For unexpected behavior, use the [diagnostic analysis workflow](diagnostic-analysis.md):

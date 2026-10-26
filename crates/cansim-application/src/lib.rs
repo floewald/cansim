@@ -108,6 +108,8 @@ mod live_physical_feed;
 mod motor_dbc_trace;
 mod motor_trace;
 mod motor_workspace;
+mod motor_workspace_cyclic;
+pub use motor_workspace_cyclic::{MotorWorkspaceCyclicCommand, MotorWorkspaceSignal};
 mod motor_workspace_panel;
 pub use interactive_motor_workspace::{
     MotorWorkspacePhase, MotorWorkspaceSession, MotorWorkspaceSessionSnapshot,

@@ -168,6 +168,8 @@ pub(crate) struct Snapshot {
     phase: &'static str,
     virtual_time_ns: String,
     status_period_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cyclic_command: Option<CyclicCommand>,
     actions: Vec<Action>,
     #[serde(skip_serializing_if = "Option::is_none")]
     panel: Option<ProjectedWorkspacePanel>,
@@ -184,6 +186,15 @@ pub(crate) struct Snapshot {
 struct Action {
     id: String,
     target_ticks: u16,
+}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CyclicCommand {
+    name: String,
+    signal_name: String,
+    period_ms: u64,
+    transmitted_commands: String,
+    status_samples: Vec<Status>,
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -237,6 +248,23 @@ impl Snapshot {
             phase,
             virtual_time_ns: report.virtual_time_ns.to_string(),
             status_period_ms: report.status_period_ms,
+            cyclic_command: report.cyclic_command.map(|command| CyclicCommand {
+                name: command.name,
+                signal_name: command.signal.name,
+                period_ms: command.period_ms,
+                transmitted_commands: report.transmitted_commands.to_string(),
+                status_samples: report
+                    .status_samples
+                    .into_iter()
+                    .map(|status| Status {
+                        raw_sequence: status.raw_sequence.to_string(),
+                        at_ns: status.at_ns.to_string(),
+                        target_ticks: status.target_ticks,
+                        actual_ticks: status.actual_ticks,
+                        moving: status.moving,
+                    })
+                    .collect(),
+            }),
             actions: report
                 .actions
                 .into_iter()
@@ -308,6 +336,78 @@ pub(crate) fn control_virtual_motor_workspace(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cyclic_workspace_real_generator_owner_and_panel_dto_contract() {
+        use std::{fs, process::Command};
+        let directory =
+            std::env::temp_dir().join(format!("cansim-native-cyclic-{}", std::process::id()));
+        fs::create_dir(&directory).unwrap();
+        let path = directory.join("workspace.json");
+        let examples =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
+        let generated = Command::new("python3")
+            .arg(examples.join("generate.py"))
+            .arg("--workspace")
+            .arg(examples.join("cyclic"))
+            .arg("--output")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            generated.status.success(),
+            "{}",
+            String::from_utf8_lossy(&generated.stderr)
+        );
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load(Some(path.to_str().unwrap())).unwrap();
+        native.control(&ready.token, Control::Start {}).unwrap();
+        let staged = native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        assert_eq!(staged.total_observations, "0");
+        assert!(staged.latest_status.is_none());
+        let observed = native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let golden: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/cyclic-virtual-motor-workspace.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            serde_json::json!({"ready": ready, "observed": observed}),
+            golden
+        );
+        let before = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
+        assert_eq!(
+            serde_json::to_value(native.current().unwrap()).unwrap(),
+            before
+        );
+        assert!(
+            native.load(Some(path.to_str().unwrap())).is_err(),
+            "running owner cannot be replaced"
+        );
+        native.control(&ready.token, Control::Stop {}).unwrap();
+        assert!(
+            native
+                .control(&ready.token, Control::Advance { delta_ms: 100 })
+                .is_err()
+        );
+        let fresh = native.control(&ready.token, Control::NewRun {}).unwrap();
+        assert_ne!(fresh.token, ready.token);
+        assert_eq!(
+            fresh.cyclic_command.as_ref().unwrap().transmitted_commands,
+            "0"
+        );
+        assert!(fresh.requested_target_ticks.is_none());
+        assert!(native.control(&ready.token, Control::Start {}).is_err());
+        fs::remove_dir_all(directory).unwrap();
+    }
 
     #[test]
     fn defined_virtual_panel_python_native_dto_and_lifecycle_contract() {

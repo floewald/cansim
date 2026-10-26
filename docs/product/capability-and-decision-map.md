@@ -32,7 +32,7 @@ must be honest about what each layer proves.
 | ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Nominal virtual motor is implemented; declarative network definitions later (M4). |
 | Controlled virtual faults | Test missing, late, wrong, or offline behavior repeatably. | Faults target a named layer and create/suppress/newly derive events with provenance. | Planned after nominal simulation (M6). |
 | Panels and tests | Build a useful operator/test interface without CAPL expertise. | Declarative layouts and scenario rules should use the same engine contract as the UI. | Later (L3a); no CAPL clone. |
-| Local automation | Let scripts or an AI client inspect/control virtual scenarios safely. | Versioned API with capability boundaries, not GUI clicking. | Later (M5, L3b–L3d). |
+| Local automation | Let scripts or compatible AI clients inspect/control virtual scenarios safely. | Client-independent versioned application API with an MCP adapter, bounded facts and explicit capability boundaries. | Approved priority after the bounded WT4 virtual tracer (T5/M5/L3c); server not implemented. Embedded chat remains later. |
 | Physical CAN/HIL | Prove the electrical/controller/adapter parts that a simulator cannot. | Adapter-specific capabilities, arming, timestamp quality, and audit are required. | ESP32 Classic-CAN lane; CAN FD hardware later. |
 | Vector interoperability | Use selected real artifacts alongside Cansim-owned projects. | DBC/ASC, then other formats, each need an explicit compatibility profile. | Discovery and F7; no arbitrary CANoe project compatibility promise. |
 

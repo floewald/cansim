@@ -79,6 +79,10 @@ pub fn render_motor_workspace(report: &MotorWorkspaceReport) -> String {
         "requested_target_ticks": report.requested_target_ticks, "elapsed_ms": report.elapsed_ms,
         "final_simulated_position_ticks": report.final_simulated_position_ticks,
         "position_meaning": "deterministic fixture ticks; not measured shaft feedback",
+        "cyclic_command": report.cyclic_command.as_ref().map(|command| json!({
+            "name": command.name, "signal_name": command.signal.name, "period_ms": command.period_ms,
+            "transmitted_commands": report.observations.iter().filter(|raw| raw.observation.frame().identifier().raw() == 0x100).count().to_string(),
+        })),
         "observations": observations, "status_samples": samples,
     }))
     .expect("workspace report contains serializable values")

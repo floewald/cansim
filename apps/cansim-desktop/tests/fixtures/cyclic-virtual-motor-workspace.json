@@ -1,0 +1,39 @@
+{
+  "ready": {
+    "token":"1", "name":"Cyclic virtual motor bench", "phase":"ready", "virtualTimeNs":"0", "statusPeriodMs":100,
+    "cyclicCommand":{"name":"MotorCommand","signalName":"Target position","periodMs":20,"transmittedCommands":"0","statusSamples":[]},
+    "actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+    "panel":{"title":"Cyclic target input","widgets":[
+      {"kind":"button","label":"Stage low target","actionId":"low"},
+      {"kind":"button","label":"Stage high target","actionId":"high"},
+      {"kind":"value","label":"Staged target","source":"motor.requested_target_ticks","value":null},
+      {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":null},
+      {"kind":"value","label":"Model position","source":"motor.reported_actual_ticks","value":null},
+      {"kind":"indicator","label":"Status received","source":"motor.status_available","value":false}
+    ]},
+    "requestedTargetTicks":null,"latestStatus":null,"observations":[],"totalObservations":"0","omittedObservations":"0","admittedCommands":0,"fault":null
+  },
+  "observed": {
+    "token":"1", "name":"Cyclic virtual motor bench", "phase":"running", "virtualTimeNs":"100000000", "statusPeriodMs":100,
+    "cyclicCommand":{"name":"MotorCommand","signalName":"Target position","periodMs":20,"transmittedCommands":"5","statusSamples":[{"rawSequence":"23","atNs":"100000000","targetTicks":600,"actualTicks":8,"moving":true}]},
+    "actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+    "panel":{"title":"Cyclic target input","widgets":[
+      {"kind":"button","label":"Stage low target","actionId":"low"},
+      {"kind":"button","label":"Stage high target","actionId":"high"},
+      {"kind":"value","label":"Staged target","source":"motor.requested_target_ticks","value":600},
+      {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":600},
+      {"kind":"value","label":"Model position","source":"motor.reported_actual_ticks","value":8},
+      {"kind":"indicator","label":"Status received","source":"motor.status_available","value":true}
+    ]},
+    "requestedTargetTicks":600,"latestStatus":{"rawSequence":"23","atNs":"100000000","targetTicks":600,"actualTicks":8,"moving":true},
+    "observations":[
+      {"sequence":"3","atNs":"20000000","identifier":256,"data":[88,2,1]},
+      {"sequence":"7","atNs":"40000000","identifier":256,"data":[88,2,1]},
+      {"sequence":"11","atNs":"60000000","identifier":256,"data":[88,2,1]},
+      {"sequence":"15","atNs":"80000000","identifier":256,"data":[88,2,1]},
+      {"sequence":"19","atNs":"100000000","identifier":256,"data":[88,2,1]},
+      {"sequence":"23","atNs":"100000000","identifier":257,"data":[8,0,88,2,3,0,100,0]}
+    ],
+    "totalObservations":"6","omittedObservations":"0","admittedCommands":1,"fault":null
+  }
+}

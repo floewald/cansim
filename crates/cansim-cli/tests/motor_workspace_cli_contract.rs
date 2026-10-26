@@ -160,6 +160,97 @@ fn split_python_panel_workspace_generates_valid_native_input_without_runtime_pyt
 }
 
 #[test]
+fn cyclic_python_generator_native_validation_and_finite_execution_compose() {
+    let temp = Directory::new();
+    let path = temp.0.join("cyclic.json");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/motor-workspace");
+    let generated = Command::new("python3")
+        .arg(examples.join("generate.py"))
+        .arg("--workspace")
+        .arg(examples.join("cyclic"))
+        .arg("--output")
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    let original = std::fs::read(&path).unwrap();
+    assert!(cli(&path, "validate", &[]).status.success());
+    let first = cli(&path, "run", &["--action", "high", "--duration-ms", "100"]);
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let report: Value = serde_json::from_slice(&first.stdout).unwrap();
+    assert_eq!(report["cyclic_command"]["period_ms"], 20);
+    assert_eq!(report["cyclic_command"]["transmitted_commands"], "5");
+    assert_eq!(report["status_samples"][0]["actual_ticks"], 8);
+    assert_eq!(report["hardware_access"], false);
+    assert_eq!(
+        first.stdout,
+        cli(&path, "run", &["--action", "high", "--duration-ms", "100"]).stdout
+    );
+    // Strict native validation remains authoritative for hand-edited generated data.
+    let valid: Value = serde_json::from_slice(&original).unwrap();
+    let mut invalid = Vec::new();
+    for version in [1, 2, 4] {
+        let mut d = valid.clone();
+        d["version"] = json!(version);
+        invalid.push(d.to_string());
+    }
+    for field in ["panel", "cyclic_command"] {
+        let mut missing = valid.clone();
+        missing.as_object_mut().unwrap().remove(field);
+        invalid.push(missing.to_string());
+        let mut null = valid.clone();
+        null[field] = Value::Null;
+        invalid.push(null.to_string());
+    }
+    for (pointer, value) in [
+        ("/cyclic_command/extended", json!(true)),
+        ("/cyclic_command/can_id", json!(0x101)),
+        ("/cyclic_command/dlc", json!(8)),
+        ("/cyclic_command/period_ms", json!(true)),
+        ("/cyclic_command/frame_form", json!("classic_remote")),
+        ("/cyclic_command/signal/start_bit", json!(1)),
+        ("/cyclic_command/signal/byte_order", json!("big_endian")),
+    ] {
+        let mut d = valid.clone();
+        *d.pointer_mut(pointer).unwrap() = value;
+        invalid.push(d.to_string());
+    }
+    let mut unknown = valid.clone();
+    unknown["cyclic_command"]["signal"]["callback"] = json!("python");
+    invalid.push(unknown.to_string());
+    let mut unknown = valid.clone();
+    unknown["cyclic_command"]["port"] = json!("forbidden");
+    invalid.push(unknown.to_string());
+    invalid.push(valid.to_string().replacen(
+        "\"period_ms\":20",
+        "\"period_ms\":20,\"period_ms\":20",
+        1,
+    ));
+    invalid.push(valid.to_string().replacen(
+        "\"start_bit\":0",
+        "\"start_bit\":0,\"start_bit\":0",
+        1,
+    ));
+    for document in invalid {
+        std::fs::write(&path, document).unwrap();
+        let result = cli(&path, "validate", &[]);
+        assert!(
+            !result.status.success(),
+            "invalid cyclic input was accepted"
+        );
+        assert!(result.stdout.is_empty());
+    }
+}
+
+#[test]
 fn malformed_unknown_duplicate_and_hardware_definitions_never_run() {
     let temp = Directory::new();
     let path = temp.0.join("workspace.json");
@@ -223,10 +314,7 @@ fn malformed_unknown_duplicate_and_hardware_definitions_never_run() {
 #[cfg(unix)]
 #[test]
 fn special_paths_and_symlinks_are_rejected_before_open_without_hardware() {
-    use std::{
-        process::Stdio,
-        time::{Duration, Instant},
-    };
+    use std::{sync::mpsc, time::Duration};
     let temp = Directory::new();
     let fifo = temp.0.join("not-a-workspace.fifo");
     assert!(
@@ -236,31 +324,18 @@ fn special_paths_and_symlinks_are_rejected_before_open_without_hardware() {
             .unwrap()
             .success()
     );
-    // A metadata-after-open implementation blocks forever on this harmless
-    // local FIFO. Only our own test child may be terminated on timeout.
-    let mut child = Command::new(env!("CARGO_BIN_EXE_cansim-cli"))
-        .args(["workspace", "validate", "--input"])
-        .arg(&fifo)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        if child.try_wait().unwrap().is_some() {
-            break;
-        }
-        if Instant::now() >= deadline {
-            child.kill().unwrap();
-            child.wait().unwrap();
-            panic!("validation opened a FIFO instead of rejecting its file type");
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    let output = child.wait_with_output().unwrap();
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("regular local file"));
+    // Test the actual CLI's shared reader in an already-started process. OS
+    // executable admission/startup can exceed5s and is not FIFO-open evidence.
+    // An open-before-metadata implementation still blocks this worker and fails
+    // the deadline. Dropping an unjoined test thread cannot hold process exit.
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(cansim_workspace_local::read_motor_workspace(&fifo));
+    });
+    let result = receiver
+        .recv_timeout(Duration::from_secs(5))
+        .expect("workspace reader blocked on a FIFO instead of rejecting it");
+    assert!(result.unwrap_err().contains("regular local file"));
     let regular = temp.0.join("workspace.json");
     std::fs::write(&regular, definition().to_string()).unwrap();
     let link = temp.0.join("linked.json");

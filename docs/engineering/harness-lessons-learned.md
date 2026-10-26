@@ -728,3 +728,23 @@ timeout fails before the fix. Preflight regular-file metadata, reject symlinks
 and retain a descriptor check; a nearby valid file still succeeds. Metadata
 checks alone are not an adversarial pathname-race sandbox. Never use actual
 serial hardware as the negative test for an offline file reader.
+
+The later cyclic-workspace gate exposed a blind spot in that test's timeout:
+executable startup can consume its budget before the reader runs. The bounded
+FIFO check now calls the exact shared reader on a worker inside the already
+started test process. Regular-file/symlink CLI cases remain end-to-end. This
+keeps blocking detection at the file boundary without equating process startup
+latency with a device open; runtime validation is unchanged.
+
+## 2026-10: Scheduler phases do not replace receipt eligibility
+
+The cyclic motor plan review identified same-phase registration order as a
+trap: a new periodic Input transmission can run before an older Input receive
+wake-up at the same timestamp. Draining a whole mailbox there can apply the
+new frame one plant tick too early. Group commands by their strictly-future
+eligible tick, and drain only that wake-up's batch. The period10 regression
+sends A at10, stages B, then requires raw B at20 while status still reports A;
+B applies at30. Check coincident deadlines as well as ordinary period spacing.
+One scheduler/phase order remains necessary, but it does not alone prove every
+fixture's sample-and-apply semantics. This is virtual software evidence, not
+wire timing or historical ESP fault diagnosis.

@@ -3,9 +3,35 @@
 Updated: 2026-10-26. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
-## Latest software-only checkpoint / hardware pause
+## Active software checkpoint — WT4a / Python guide and AI backlog
 
-Current delivery is the authorized
+User authorizes the [cyclic virtual workspace](python-cyclic-motor-workspace.md)
+after adding high-priority client-independent API/MCP automation to the backlog
+and updating the presentation/guide. Work continues on the same unmerged
+`codex/servo-workspace-demo` from0f71644; no push/merge or hardware action.
+The [quickstart](../user-guide/python-panel-quickstart.md) and12-slide local
+presentation are ready. Python declarations/strict v3 parser/native scheduler/
+existing panel/raw-linked chart are implemented. Focused tests, reference
+frontend install/build/aggregate,103 native tests and strict core/native lint
+pass. The broad core gate was stopped after about27 minutes (exit130), with
+no reported failure; it is incomplete, not a full-feature/integration pass.
+Logs: `target/cansim/cyclic-workspace-check.log`. No gate process remains.
+The user's requested efficiency clarification now aligns checkpoint-vs-feature
+gates and compact logging in the harness/quality-gate guide. Preserve
+the user's HIL-document/PulseView edits. No app/dev server was running at the
+software-edit preflight, and none was opened by this slice.
+
+Managed cyclic recording/save/reopen is explicitly WT4b, not implemented by
+copying display rows. First MCP/API transport remains priority planned work,
+not server implementation. Next: managed virtual recording/save/reopen, then
+the first bounded AI/API/MCP slice. Do not rerun completed focused checks merely
+for resumption; use the full gate at the completed feature/integration boundary.
+Native-window rendering and all physical behavior remain untested. The parked
+gateway incident stays parked.
+
+## Prior software checkpoint — measurement workspace / hardware pause
+
+The completed prior delivery is the authorized
 [measurement workspace usability](measurement-workspace-usability.md) slice,
 starting at `e879147` on this same unmerged demo branch. No hardware action:
 the user confirmed app/dev-server closure before source edits. Compact

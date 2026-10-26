@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
+import { EngineeringChart } from "./EngineeringChart";
+import type { ChartSeries } from "./chartModel";
 
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
@@ -11,6 +13,7 @@ interface Snapshot {
   requestedTargetTicks: number | null; latestStatus: Status | null; observations: Observation[];
   totalObservations: string; omittedObservations: string; admittedCommands: number; fault: string | null;
   panel?: ProjectedWorkspacePanel;
+  cyclicCommand?: { name: string; signalName: string; periodMs: number; transmittedCommands: string; statusSamples: Status[]; };
 }
 type Control = { kind: "start" | "stop" | "newRun" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
@@ -21,6 +24,7 @@ export function VirtualMotorWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
+  const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
   const pending = useRef(false);
   const generation = useRef(0);
   const mounted = useRef(false);
@@ -44,6 +48,7 @@ export function VirtualMotorWorkspace() {
       if (!/^[1-9]\d*$/.test(next.token) || (expectedToken !== undefined && next.token !== expectedToken)) {
         throw new Error("Reply belongs to a different virtual run; refresh before continuing.");
       }
+      if (report?.token !== next.token) setSelectedRaw(null);
       setReport(next); setUncertain(false);
     } catch (reason: unknown) {
       if (mounted.current && epoch === generation.current) {
@@ -95,7 +100,7 @@ export function VirtualMotorWorkspace() {
     </div>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; Stop remains available for a running virtual run.</p>}
-    {!report && <p>Open the bundled example or a generated version1/version2 motor-target-v1 workspace. Opening does not start it.</p>}
+    {!report && <p>Open the bundled example or a generated version1/version2/version3 motor-target-v1 workspace. Opening does not start it.</p>}
     {report && <>
       <h3>{report.name}</h3>
       <p>Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
@@ -107,7 +112,9 @@ export function VirtualMotorWorkspace() {
         <button onClick={() => control({ kind: "newRun" })} disabled={!mayReset}>New virtual run</button>
         <button onClick={refresh} disabled={busy}>Refresh virtual snapshot</button>
       </div>
-      <p className="subtitle">Targets are fixed positions, not held direction buttons. Input applies at the next 10 ms plant tick. Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 commands.</p>
+      <p className="subtitle">Targets are fixed positions, not held direction buttons. {report.cyclicCommand
+        ? `${report.cyclicCommand.name} stages the latest input for each ${report.cyclicCommand.periodMs} ms deadline, with no transmission until an input is staged. Receipt applies at the next strictly future 10 ms plant tick.`
+        : "Input applies at the next 10 ms plant tick."} Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 input actions.</p>
       {report.fault && <p className="error">Run fault: {report.fault}</p>}
       {report.panel ? <>
         <WorkspacePanel panel={report.panel} targetEnabled={!!mayTarget} onAction={actionId => control({kind:"target", actionId})} />
@@ -119,7 +126,15 @@ export function VirtualMotorWorkspace() {
       </dl>}
       <p className="subtitle">All numeric readouts use fixture ticks0..1000, not degrees or measured shaft feedback. Status availability is historical receipt, not live health.</p>
       {report.latestStatus && <p>Simulated status at {ms(report.latestStatus.atNs)} ms · raw #{report.latestStatus.rawSequence} · {report.latestStatus.moving ? "moving" : "not moving"}. Ticks0..1000, not degrees or measured shaft feedback.</p>}
-      <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted commands.</p>
+      {report.cyclicCommand && <>
+        <p>{report.cyclicCommand.signalName} · standard Classic CAN 0x100 / DLC3 · {report.cyclicCommand.transmittedCommands} cyclic command frames. Actions stage input; they are not sent-frame receipts.</p>
+        <EngineeringChart key={`cyclic:${report.token}`} series={([['actualTicks', 'Reported model position', '#4c94ff'], ['targetTicks', 'Reported target', '#e9b44c']] as const).map(([field, label, colour]): ChartSeries => ({
+          id: field, label, colour, unit: 'ticks', minimum: 0, maximum: 1000, interpolation: 'step',
+          samples: report.cyclicCommand!.statusSamples.map(sample => ({timeMs: ms(sample.atNs), value: sample[field], rawSequence: sample.rawSequence, segment: report.token})),
+        }))} selectedSequence={selectedRaw} onSelect={setSelectedRaw} sourceLabel="Virtual ECU-reported status · bounded raw window · no hardware" timeLabel="Virtual time (ms)" />
+        {selectedRaw && <p>Selected raw #{selectedRaw}{report.observations.some(raw => raw.sequence === selectedRaw) ? ' in the trace below.' : ' is outside this display window.'}</p>}
+      </>}
+      <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted {report.cyclicCommand ? 'input actions' : 'commands'}.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
       <div className="table-wrap"><table><caption>Original logical observations · standard Classic CAN · motor-target-v1</caption><thead><tr><th>Raw sequence</th><th>Virtual time</th><th>CAN ID</th><th>Data (hex)</th></tr></thead><tbody>
         {report.observations.map(raw => <tr key={raw.sequence}><td>#{raw.sequence}</td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}

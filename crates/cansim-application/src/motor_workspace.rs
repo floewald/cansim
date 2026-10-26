@@ -5,7 +5,9 @@
 
 use std::{error::Error, fmt};
 
-use crate::{MotorWorkspacePanel, motor_workspace_panel::validate_text};
+use crate::{
+    MotorWorkspaceCyclicCommand, MotorWorkspacePanel, motor_workspace_panel::validate_text,
+};
 use cansim_core::{CanFrameObserved, CanIdentifier, CanJournalPayload, VirtualInstant};
 use cansim_motor_target_v1::{
     MOTOR_STATUS_CLASSIC_ID, MotorTargetScenario, TargetCommand, decode_motor_status,
@@ -28,6 +30,7 @@ pub struct MotorWorkspaceSpec {
     pub status_period_ms: u64,
     pub actions: Vec<MotorWorkspaceAction>,
     pub panel: Option<MotorWorkspacePanel>,
+    pub cyclic_command: Option<MotorWorkspaceCyclicCommand>,
 }
 
 /// A named, fixed target, not an arbitrary frame sender or physical permission.
@@ -45,10 +48,13 @@ pub struct MotorWorkspaceDefinition {
 impl MotorWorkspaceDefinition {
     /// Validates the entire supported profile without constructing a session.
     pub fn validate(spec: MotorWorkspaceSpec) -> Result<Self, MotorWorkspaceError> {
-        if !matches!((spec.version, &spec.panel), (1, None) | (2, Some(_))) {
+        if !matches!(
+            (spec.version, &spec.panel, &spec.cyclic_command),
+            (1, None, None) | (2, Some(_), None) | (3, Some(_), Some(_))
+        ) {
             return Err(invalid(
-                "version/panel",
-                "use version 1 without a panel, or version 2 with a panel",
+                "version/panel/cyclic_command",
+                "use version1 without panel/cyclic, version2 with panel only, or version3 with panel and cyclic_command",
             ));
         }
         if spec.profile != MOTOR_WORKSPACE_PROFILE {
@@ -95,12 +101,27 @@ impl MotorWorkspaceDefinition {
         if let Some(panel) = &spec.panel {
             panel.validate(&spec.actions)?;
         }
+        if let Some(command) = &spec.cyclic_command {
+            command.validate()?;
+        }
         Ok(Self { spec })
     }
 
     #[must_use]
     pub const fn spec(&self) -> &MotorWorkspaceSpec {
         &self.spec
+    }
+
+    pub(super) fn create_scenario(&self) -> Result<MotorTargetScenario, MotorWorkspaceError> {
+        let result = if let Some(command) = &self.spec.cyclic_command {
+            MotorTargetScenario::with_cyclic_command_ms(
+                self.spec.status_period_ms,
+                command.period_ms,
+            )
+        } else {
+            MotorTargetScenario::with_status_period_ms(self.spec.status_period_ms)
+        };
+        result.map_err(|error| invalid("start", error.to_string()))
     }
 
     /// Runs one fresh finite scenario. There are no threads, clocks, callbacks,
@@ -130,14 +151,18 @@ impl MotorWorkspaceDefinition {
                 "must be 1..=60000 virtual milliseconds",
             ));
         }
-        let mut scenario = MotorTargetScenario::with_status_period_ms(self.spec.status_period_ms)
-            .map_err(|error| invalid("status_period_ms", error.to_string()))?;
-        scenario
-            .send_controller_command(
-                TargetCommand::move_to(action.target_ticks)
-                    .map_err(|error| invalid("action", error.to_string()))?,
-            )
-            .map_err(|error| invalid("execution", error.to_string()))?;
+        let mut scenario = self.create_scenario()?;
+        let command = TargetCommand::move_to(action.target_ticks)
+            .map_err(|error| invalid("action", error.to_string()))?;
+        if self.spec.cyclic_command.is_some() {
+            scenario
+                .stage_cyclic_command(command)
+                .map_err(|error| invalid("execution", error.to_string()))?;
+        } else {
+            scenario
+                .send_controller_command(command)
+                .map_err(|error| invalid("execution", error.to_string()))?;
+        }
         scenario
             .advance_to(VirtualInstant::from_nanos(duration_ms * 1_000_000))
             .map_err(|error| invalid("execution", error.to_string()))?;
@@ -180,6 +205,7 @@ impl MotorWorkspaceDefinition {
             final_simulated_position_ticks: scenario.motor_state().position_ticks(),
             observations,
             statuses,
+            cyclic_command: self.spec.cyclic_command.clone(),
         })
     }
 }
@@ -223,6 +249,7 @@ pub struct MotorWorkspaceReport {
     pub final_simulated_position_ticks: u16,
     pub observations: Vec<MotorWorkspaceObservation>,
     pub statuses: Vec<MotorWorkspaceStatus>,
+    pub cyclic_command: Option<MotorWorkspaceCyclicCommand>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

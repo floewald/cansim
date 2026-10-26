@@ -14,13 +14,22 @@ pub struct GuardedWorkspaceActions {
 impl GuardedWorkspaceActions {
     /// Copy validated definitions only. The physical owner must separately
     /// validate its displayed selection, grant, audit and actuator policy.
-    #[must_use]
-    pub fn from_definition(definition: &MotorWorkspaceDefinition) -> Self {
-        Self {
+    pub fn from_definition(
+        definition: &MotorWorkspaceDefinition,
+    ) -> Result<Self, MotorWorkspaceError> {
+        // A physical action map cannot honor virtual periodic execution. Refuse
+        // rather than silently stripping behavior or enabling a hidden sender.
+        if definition.spec().cyclic_command.is_some() {
+            return Err(crate::motor_workspace::invalid(
+                "cyclic_command",
+                "cyclic workspaces are virtual-only and cannot bind to physical attempts",
+            ));
+        }
+        Ok(Self {
             name: definition.spec().name.clone(),
             actions: definition.spec().actions.clone(),
             panel: definition.spec().panel.clone(),
-        }
+        })
     }
 
     #[must_use]

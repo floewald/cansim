@@ -2,6 +2,28 @@
 
 ## Current ordering — 2026-10-24
 
+**Priority update, 2026-10-26:** client-independent AI connectivity is important
+product work, not an optional embedded-chat feature. After the bounded WT4
+virtual tracer below, take the first **T5/M5/L3c automation** slice before
+editor/docking polish or broader model support. Reuse application services:
+
+- A versioned local API exposes bounded workspace/schema discovery, validation,
+  session state, raw-linked trace/signal pages and recording results.
+- An MCP adapter lets compatible AI clients use that API without GUI clicking
+  or a provider-specific runtime. Other scripts/clients use the same services.
+- Start with read-only inspection, then explicit virtual Start/action/Advance/
+  Stop and recording inspection. Test equal UI/API sequences for equal evidence,
+  stale owner tokens, invalid arguments, bounded responses and cancellation.
+- Physical operations remain separately scoped and explicitly authorized, with
+  the same ownership, preflight, audit and fault latches. No arbitrary shell,
+  Python execution, filesystem access, automatic Arm or reset/flash endpoint.
+  Local access/trust and sensitive-data export policy precede transport exposure.
+
+Status: **approved priority, not implemented**. MCP is the preferred first
+client adapter to evaluate, not a claim that every AI supports it. External
+automation does not require embedded chat, RAG or a cloud upload. The current
+Python examples are authoring material, not an automation server.
+
 The user parks the gateway investigation after10/10 successful warm reconnects
 and requests cleanup/return to implementation. Root cause remains unknown;
 incident#86 stays open, with no further trial/instrumentation/rewrite implied.
@@ -83,7 +105,7 @@ L3a/L3i/L3j against the same demo, not general signal/model support under WT4.
 | WT1 — F4/M4, W4/W5, L3i/L3j | **Implemented local checkpoint:** Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect raw-linked status. Reuses `motor-target-v1` sampled 10 ms semantics; configurable native status period, strict invalid-input rejection. Focused 24 tests and actual generation/run pass. | Local unmerged demo branch. Technical finite CLI tracer, not desktop/servo proof. Full core gate now passes at the P1 panel checkpoint; full demo/servo acceptance remains pending. No runtime Python callbacks. |
 | WT2 — L3a, W4/W5 | **Implemented local checkpoint:** Bench loads saved/bundled virtual workspace; fixed-target buttons separate requested/reported position and raw-linked status. Explicit Start/Advance100 ms/Stop/New run; reads/navigation never advance time. Bounded60 s/256 commands, last64 display and explicit passive recovery after lost replies. | WT1; focused tests/build/aggregate/review plus bounded macOS native visual walkthrough pass. Settings-return accessibility-tree omission remains a follow-up; physical/other-OS/load acceptance pending. Manual stepping, not host pacing. No designer or broad UI overhaul. |
 | WT3 — H2b/H2c, A2, L3a | **WT3a software implemented:** copied named targets bound before first Arm, native resolution and numeric-bypass refusal. **WT3b2:** growing required audit on one continuous connection, bounded live command history/ACK state and full-prefix paged reopening; fresh grant/audit boundary per move, current-cycle Disarm/settled outcome before re-arm. Native64 MiB budget reserves a whole cycle; capacity refusal leaves capture connected. **WT3b3/b4:** opt-in host/native neutral500→400..600 policy, explicit saved operator preflight, canonical neutral button and generated reduced-range presets. Default disconnected and virtual profiles stay separate. Next: representative long-run/native visual acceptance and separately authorized servo verification. | WT2 plus fresh hardware identity/ownership and [servo preflight](../hil/docs/servo-actuator-preflight.md), verified power/pinout/GPIO/image and independent power-off. No hardware action, auto-arm or motion authorized here. Reported model position is not shaft feedback. |
-| WT4 — L3i/L3j, M4 | Extend generation only against the next concrete example: reusable signal/message declarations, supported receive rules and repetitive native-model/codec scaffolding. Generated and user-authored files stay distinct; document arguments, units, errors and runnable golden examples for human/AI use. | WT1/WT2 feedback. No arbitrary Python expression compiler, live Python runtime, unsupported DBC promise, RAG service or new scheduler. Event-driven versus sampled execution becomes configuration only after its native semantics and bounded reaction behavior are specified/tested. |
+| WT4 — L3i/L3j, M4 | **WT4a focused-verified local checkpoint:** [one cyclic virtual motor workspace](plans/python-cyclic-motor-workspace.md), split Python signal/message/panel definitions, strict version3 JSON, native periodic execution and raw-linked chart. Versions1/2 remain one-shot; physical copying refuses cyclic input. Broad core gate interrupted/incomplete, not integration acceptance. **WT4b next checkpoint:** managed virtual recording/save/reopen, not display-row export. Later expand only against concrete receive rules/native scaffolding. | Only exact standard Classic0x100/DLC3 target-u16 layout, manual virtual time60s/256 input actions. No arbitrary Python expression compiler, live Python runtime, generic codec, physical cyclic sender or second scheduler. Broader timing/rule semantics need their own bounded contract. |
 | WT5 — L3a/L3j | Later authoring convenience: drag-and-drop panel builder, VS Code completion/help/templates/validation, then an optional integrated editor if useful. All target the same supported definitions. | A useful workspace first. No arbitrary Python-source round-trip or editor/framework prerequisite for WT1/WT2. |
 | WT6 — L3b, M4/M5 | Later custom native-model tracer: typed inputs/outputs, parameters, initialization/reset and explicit step timing; prove one C or Rust model before selecting an ABI/loader. Keep architectural awareness of external/generated models such as MATLAB models. | A concrete behavior not covered by built-ins. No C/Rust plugin parity, MATLAB importer, model compiler or hard-real-time guarantee selected now. |
 

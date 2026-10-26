@@ -21,14 +21,22 @@ cargo xtask docs
 cargo xtask check
 ```
 
-`check` is the pre-commit standard: it runs formatting, linting, the normal
-deterministic Rust/Rustdoc test suite, and documentation validation. The
+`check` is the full Rust feature/integration gate: it runs formatting, linting,
+the normal deterministic Rust/Rustdoc test suite, and documentation validation. The
 documentation task checks final newlines, trailing whitespace, and simple
 local-relative link targets; it rejects local absolute paths and workspace
 escapes, ignores fenced/inline code examples, and intentionally does not
 validate anchors, external URLs, reference-style links, or every Markdown
 feature. Also run `git diff --check` and inspect `git status --short` before a
 commit, especially for new files.
+
+It is not mandatory before every internal checkpoint or docs-only commit.
+Follow the [harness gate boundaries](../engineering/harness.md#gate-scope-time-and-context-budget):
+focused regressions/composition at checkpoints, one relevant final gate at the
+completed feature, current integration evidence at merge/demo readiness.
+After ten minutes, reassess rather than waiting indefinitely. An interrupted
+full gate is incomplete, not green; narrower evidence cannot substitute for a
+required full-feature/integration gate.
 
 It scans source Markdown, not generated output or the ignored local HIL SDK and
 build roots. Installing an optional ESP-IDF toolchain must therefore neither
@@ -51,7 +59,9 @@ hooks, normal checks, and any default CI run.
 
 ## Compact local receipts (opt-in)
 
-Run exactly one explicitly chosen profile:
+Choose the profile before running it. Prefer these compact receipts for the
+selected final gates; they remain an explicit choice, not an automatic policy
+that runs every profile for every change:
 
 ```text
 cargo xtask report core
@@ -129,8 +139,11 @@ An optional hook installer may be added later, but it must run the same local
 ## Commit workflow
 
 Use a short-lived `codex/<slice-name>` branch for the next meaningful slice.
-Before committing, run the narrow relevant tests, `cargo xtask check`, and any
-explicit desktop/HIL check changed by that slice. Then inspect:
+Before a checkpoint commit, run its named focused tests/composition and
+formatting/docs checks. Run `cargo xtask check` once at the completed deep-lane
+feature/integration boundary, plus the applicable changed desktop/HIL checks;
+do not repeat every profile for each checkpoint. Record any incomplete required
+gate and keep feature/integration acceptance pending. Then inspect:
 
 ```text
 git diff --check

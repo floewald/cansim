@@ -543,6 +543,16 @@ recovery repairs presentation after lost replies without granting any new
 authority. Runs are bounded to60 s virtual time/256 commands, not continuous
 real-time execution, physical control or durable recording.
 
+The opt-in [WT4a cyclic tracer](../plans/python-cyclic-motor-workspace.md) adds
+version3 with one named target signal and periodic motor command. Native
+validation admits only the exact existing motor wire identity/layout. Panel
+actions stage the latest input; periodic Input wake-ups use the same session
+scheduler and receipt-eligibility batches preserve strictly-future plant ticks.
+Versions1/2 keep immediate one-shot semantics. The bounded chart consumes
+raw-linked status from that same snapshot, not a second simulation. Physical
+action-map preparation refuses cyclic definitions. Managed virtual recording
+integration, arbitrary codecs/rules and real-time pacing remain pending.
+
 The [WT3a named-action bridge](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
 copies a validated definition's two target actions onto an existing explicit
 guarded attempt, before Arm. This changes neither virtual mode nor physical

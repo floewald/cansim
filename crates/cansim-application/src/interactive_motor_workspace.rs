@@ -2,8 +2,9 @@
 
 use crate::motor_workspace::invalid;
 use crate::{
-    MAX_MOTOR_WORKSPACE_DURATION_MS, MotorWorkspaceAction, MotorWorkspaceDefinition,
-    MotorWorkspaceError, MotorWorkspaceObservation, MotorWorkspacePanel, MotorWorkspaceStatus,
+    MAX_MOTOR_WORKSPACE_DURATION_MS, MotorWorkspaceAction, MotorWorkspaceCyclicCommand,
+    MotorWorkspaceDefinition, MotorWorkspaceError, MotorWorkspaceObservation, MotorWorkspacePanel,
+    MotorWorkspaceStatus,
 };
 use cansim_core::{CanIdentifier, CanJournalPayload, VirtualInstant};
 use cansim_motor_target_v1::{
@@ -58,10 +59,7 @@ impl MotorWorkspaceSession {
                 "Start requires a fresh Ready run; create New run after Stop",
             ));
         }
-        self.scenario = Some(
-            MotorTargetScenario::with_status_period_ms(self.definition.spec().status_period_ms)
-                .map_err(|error| invalid("start", error.to_string()))?,
-        );
+        self.scenario = Some(self.definition.create_scenario()?);
         self.phase = MotorWorkspacePhase::Running;
         Ok(())
     }
@@ -94,12 +92,13 @@ impl MotorWorkspaceSession {
         let target = action.target_ticks;
         let command =
             TargetCommand::move_to(target).map_err(|error| invalid("action", error.to_string()))?;
-        if let Err(error) = self
-            .scenario
-            .as_mut()
-            .expect("Running owns a scenario")
-            .send_controller_command(command)
-        {
+        let scenario = self.scenario.as_mut().expect("Running owns a scenario");
+        let result = if self.definition.spec().cyclic_command.is_some() {
+            scenario.stage_cyclic_command(command)
+        } else {
+            scenario.send_controller_command(command).map(|_| ())
+        };
+        if let Err(error) = result {
             return Err(self.latch_fault(error.to_string()));
         }
         self.commands += 1;
@@ -166,26 +165,34 @@ impl MotorWorkspaceSession {
         let mut total = 0;
         let mut observations = Vec::new();
         let mut latest_status = None;
+        let mut status_samples = Vec::new();
+        let mut transmitted_commands = 0;
         if let Some(scenario) = &self.scenario {
             for entry in scenario.journal().entries().iter().rev() {
                 let CanJournalPayload::FrameObserved(observation) = entry.payload() else {
                     continue;
                 };
                 total += 1;
-                if observations.len() < RAW_WINDOW {
+                if observation.frame().identifier()
+                    == CanIdentifier::standard(0x100).expect("fixture command ID")
+                {
+                    transmitted_commands += 1;
+                }
+                let in_window = observations.len() < RAW_WINDOW;
+                if in_window {
                     observations.push(MotorWorkspaceObservation {
                         sequence: entry.sequence().value(),
                         at_ns: entry.at().as_nanos(),
                         observation: observation.clone(),
                     });
                 }
-                if latest_status.is_none()
+                if (latest_status.is_none() || in_window)
                     && observation.frame().identifier()
                         == CanIdentifier::standard(MOTOR_STATUS_CLASSIC_ID).expect("fixture ID")
                 {
                     let status = decode_motor_status(observation.frame())
                         .map_err(|error| invalid("status", error.to_string()))?;
-                    latest_status = Some(MotorWorkspaceStatus {
+                    let sample = MotorWorkspaceStatus {
                         raw_sequence: entry.sequence().value(),
                         at_ns: entry.at().as_nanos(),
                         target_ticks: status.target_position_ticks(),
@@ -193,11 +200,18 @@ impl MotorWorkspaceSession {
                         enabled: status.enabled(),
                         moving: status.moving(),
                         rolling_counter: status.rolling_counter(),
-                    });
+                    };
+                    if in_window {
+                        status_samples.push(sample.clone());
+                    }
+                    if latest_status.is_none() {
+                        latest_status = Some(sample);
+                    }
                 }
             }
         }
         observations.reverse();
+        status_samples.reverse();
         Ok(MotorWorkspaceSessionSnapshot {
             name: self.definition.spec().name.clone(),
             phase: self.phase,
@@ -206,10 +220,13 @@ impl MotorWorkspaceSession {
                 .as_ref()
                 .map_or(0, |scenario| scenario.now().as_nanos()),
             status_period_ms: self.definition.spec().status_period_ms,
+            cyclic_command: self.definition.spec().cyclic_command.clone(),
             actions: self.definition.spec().actions.clone(),
             panel: self.definition.spec().panel.clone(),
             requested_target_ticks: self.requested,
             latest_status,
+            status_samples,
+            transmitted_commands,
             omitted_observations: total - observations.len(),
             total_observations: total,
             observations,
@@ -226,10 +243,14 @@ pub struct MotorWorkspaceSessionSnapshot {
     pub phase: MotorWorkspacePhase,
     pub virtual_time_ns: u64,
     pub status_period_ms: u64,
+    pub cyclic_command: Option<MotorWorkspaceCyclicCommand>,
     pub actions: Vec<MotorWorkspaceAction>,
     pub panel: Option<MotorWorkspacePanel>,
     pub requested_target_ticks: Option<u16>,
     pub latest_status: Option<MotorWorkspaceStatus>,
+    /// Samples whose original rows are in the bounded raw window, oldest first.
+    pub status_samples: Vec<MotorWorkspaceStatus>,
+    pub transmitted_commands: usize,
     pub observations: Vec<MotorWorkspaceObservation>,
     pub total_observations: usize,
     pub omitted_observations: usize,

@@ -49,7 +49,11 @@ pub struct MotorTargetScenario {
     plant_schedule: VirtualScheduleId,
     status_schedule: VirtualScheduleId,
     heartbeat_schedule: VirtualScheduleId,
-    pending_input: Option<(VirtualInstant, VirtualScheduleId)>,
+    // Frames are grouped by their strictly-future eligible plant tick. A
+    // same-time cyclic send must not leak into an older input wake-up's drain.
+    pending_inputs: Vec<(VirtualInstant, VirtualScheduleId, Vec<CanFrame>)>,
+    cyclic_schedule: Option<VirtualScheduleId>,
+    cyclic_command: Option<TargetCommand>,
 }
 
 impl MotorTargetScenario {
@@ -103,8 +107,42 @@ impl MotorTargetScenario {
             plant_schedule,
             status_schedule,
             heartbeat_schedule,
-            pending_input: None,
+            pending_inputs: Vec::new(),
+            cyclic_schedule: None,
+            cyclic_command: None,
         })
+    }
+
+    /// Opt-in finite virtual rest-bus command. Deadlines use this session's
+    /// scheduler; absent staged input emits nothing, including at Start.
+    pub fn with_cyclic_command_ms(
+        status_period_ms: u64,
+        command_period_ms: u64,
+    ) -> Result<Self, MotorTargetScenarioError> {
+        validate_status_period_ms(command_period_ms).map_err(|_| {
+            MotorTargetScenarioError::InvalidCommandPeriodMs {
+                period_ms: command_period_ms,
+            }
+        })?;
+        let mut scenario = Self::with_status_period_ms(status_period_ms)?;
+        scenario.cyclic_schedule = Some(scenario.session.schedule_periodic_at(
+            VirtualInstant::from_nanos(command_period_ms * 1_000_000),
+            cansim_core::VirtualDuration::from_nanos(command_period_ms * 1_000_000),
+            VirtualPhase::Input,
+        )?);
+        Ok(scenario)
+    }
+
+    /// Replaces input for later deadlines; never transmits at the call site.
+    pub fn stage_cyclic_command(
+        &mut self,
+        command: TargetCommand,
+    ) -> Result<(), MotorTargetScenarioError> {
+        if self.cyclic_schedule.is_none() {
+            return Err(MotorTargetScenarioError::CyclicCommandUnavailable);
+        }
+        self.cyclic_command = Some(command);
+        Ok(())
     }
 
     /// Returns current virtual time.
@@ -178,14 +216,16 @@ impl MotorTargetScenario {
 
     fn ensure_input_wakeup(&mut self) -> Result<(), MotorTargetScenarioError> {
         let due = self.next_plant_tick_after_now()?;
-        if self
-            .pending_input
-            .is_some_and(|(pending_due, _)| pending_due == due)
+        let frames = self
+            .session
+            .drain_received_by(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR)?;
+        if let Some((_, _, pending)) = self.pending_inputs.iter_mut().find(|(at, _, _)| *at == due)
         {
+            pending.extend(frames);
             return Ok(());
         }
         let schedule_id = self.session.schedule_at(due, VirtualPhase::Input)?;
-        self.pending_input = Some((due, schedule_id));
+        self.pending_inputs.push((due, schedule_id, frames));
         Ok(())
     }
 
@@ -204,7 +244,11 @@ impl MotorTargetScenario {
         &mut self,
         schedule_id: VirtualScheduleId,
     ) -> Result<(), MotorTargetScenarioError> {
-        if schedule_id == self.plant_schedule {
+        if self.cyclic_schedule == Some(schedule_id) {
+            if let Some(command) = self.cyclic_command {
+                self.send_controller_command(command)?;
+            }
+        } else if schedule_id == self.plant_schedule {
             self.ecu.tick_10ms();
         } else if schedule_id == self.status_schedule {
             let status = self.ecu.next_status_frame();
@@ -220,17 +264,15 @@ impl MotorTargetScenario {
                 MOTOR_TARGET_V1_MOTOR_ACTOR,
                 heartbeat,
             )?;
-        } else if self
-            .pending_input
-            .is_some_and(|(_, input_schedule)| input_schedule == schedule_id)
+        } else if let Some(index) = self
+            .pending_inputs
+            .iter()
+            .position(|(_, id, _)| *id == schedule_id)
         {
-            let frames = self
-                .session
-                .drain_received_by(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR)?;
+            let (_, _, frames) = self.pending_inputs.remove(index);
             for frame in frames {
                 self.ecu.receive_command_frame(&frame);
             }
-            self.pending_input = None;
         } else {
             return Err(MotorTargetScenarioError::UnexpectedSchedule { schedule_id });
         }
@@ -248,6 +290,8 @@ impl Default for MotorTargetScenario {
 #[derive(Debug)]
 pub enum MotorTargetScenarioError {
     InvalidStatusPeriodMs { period_ms: u64 },
+    InvalidCommandPeriodMs { period_ms: u64 },
+    CyclicCommandUnavailable,
     VirtualSession(VirtualCanSessionError),
     NextPlantTickOverflow { now: VirtualInstant },
     UnexpectedSchedule { schedule_id: VirtualScheduleId },
@@ -256,6 +300,13 @@ pub enum MotorTargetScenarioError {
 impl fmt::Display for MotorTargetScenarioError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidCommandPeriodMs { period_ms } => write!(
+                formatter,
+                "command period must be 10..=1000 in 10 ms increments, got {period_ms}"
+            ),
+            Self::CyclicCommandUnavailable => {
+                formatter.write_str("this scenario has no cyclic command schedule")
+            }
             Self::InvalidStatusPeriodMs { period_ms } => write!(
                 formatter,
                 "status_period_ms must be 10..=1000 in 10 ms increments, got {period_ms}"
@@ -282,6 +333,8 @@ impl Error for MotorTargetScenarioError {
         match self {
             Self::VirtualSession(error) => Some(error),
             Self::InvalidStatusPeriodMs { .. }
+            | Self::InvalidCommandPeriodMs { .. }
+            | Self::CyclicCommandUnavailable
             | Self::NextPlantTickOverflow { .. }
             | Self::UnexpectedSchedule { .. } => None,
         }

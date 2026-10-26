@@ -4,9 +4,9 @@
 //! Imported DBC material remains separate in `cansim-definition`.
 
 use cansim_application::{
-    MAX_MOTOR_WORKSPACE_DOCUMENT_BYTES, MotorWorkspaceAction, MotorWorkspaceDefinition,
-    MotorWorkspaceIndicatorSource, MotorWorkspacePanel, MotorWorkspaceSpec,
-    MotorWorkspaceValueSource, MotorWorkspaceWidget,
+    MAX_MOTOR_WORKSPACE_DOCUMENT_BYTES, MotorWorkspaceAction, MotorWorkspaceCyclicCommand,
+    MotorWorkspaceDefinition, MotorWorkspaceIndicatorSource, MotorWorkspacePanel,
+    MotorWorkspaceSignal, MotorWorkspaceSpec, MotorWorkspaceValueSource, MotorWorkspaceWidget,
 };
 use serde::Deserialize;
 use std::{fs::File, io::Read, path::Path};
@@ -24,6 +24,54 @@ struct WorkspaceDocument {
     actions: Vec<ActionDocument>,
     #[serde(default, deserialize_with = "deserialize_panel")]
     panel: Option<PanelDocument>,
+    #[serde(default, deserialize_with = "deserialize_cyclic")]
+    cyclic_command: Option<CyclicDocument>,
+}
+fn deserialize_cyclic<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<CyclicDocument>, D::Error> {
+    CyclicDocument::deserialize(deserializer).map(Some)
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CyclicDocument {
+    name: String,
+    can_id: u32,
+    extended: bool,
+    frame_form: String,
+    dlc: u8,
+    period_ms: u64,
+    signal: SignalDocument,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SignalDocument {
+    name: String,
+    start_bit: u16,
+    bit_length: u16,
+    byte_order: String,
+    minimum: u16,
+    maximum: u16,
+}
+impl CyclicDocument {
+    fn into_application(self) -> MotorWorkspaceCyclicCommand {
+        MotorWorkspaceCyclicCommand {
+            name: self.name,
+            can_id: self.can_id,
+            extended: self.extended,
+            frame_form: self.frame_form,
+            dlc: self.dlc,
+            period_ms: self.period_ms,
+            signal: MotorWorkspaceSignal {
+                name: self.signal.name,
+                start_bit: self.signal.start_bit,
+                bit_length: self.signal.bit_length,
+                byte_order: self.signal.byte_order,
+                minimum: self.signal.minimum,
+                maximum: self.signal.maximum,
+            },
+        }
+    }
 }
 // Missing is v1-compatible; explicit null is not a valid panel document.
 fn deserialize_panel<'de, D: serde::Deserializer<'de>>(
@@ -105,6 +153,9 @@ pub fn parse_motor_workspace_json(bytes: &[u8]) -> Result<MotorWorkspaceDefiniti
         profile: document.profile,
         mode: document.mode,
         name: document.name,
+        cyclic_command: document
+            .cyclic_command
+            .map(CyclicDocument::into_application),
         panel: document
             .panel
             .map(PanelDocument::into_application)

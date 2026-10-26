@@ -20,6 +20,13 @@ status above is historical; consult [current-work](../plans/current-work.md)
 for deployed/guarded progress rather than inferring pending firmware from this
 original fixture foundation description.
 
+The opt-in [cyclic workspace](../plans/python-cyclic-motor-workspace.md) adds
+one periodic controller wake-up on the same virtual scheduler. It stages the
+latest target, sends at period-aligned deadlines only after input exists, and
+groups received frames by their strictly-future eligible plant tick. A new
+command sent exactly on a tick cannot enter an older eligible receive batch.
+Default one-shot behavior/wire bytes and physical firmware stay unchanged.
+
 ## Mechanical meaning
 
 - Position has the inclusive range `0..=1000` visible ticks.

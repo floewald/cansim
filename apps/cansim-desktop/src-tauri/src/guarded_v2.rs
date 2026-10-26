@@ -1285,7 +1285,8 @@ impl NativeGuardedV2 {
         self.install_workspace(
             id,
             token,
-            GuardedWorkspaceActions::from_definition(&definition),
+            GuardedWorkspaceActions::from_definition(&definition)
+                .map_err(|error| error.to_string())?,
         )
     }
     fn install_workspace(
@@ -1866,6 +1867,7 @@ mod tests {
         );
         let definition = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
             panel: None,
+            cyclic_command: None,
             version: 1,
             profile: "motor-target-v1".into(),
             mode: "virtual".into(),
@@ -1883,7 +1885,7 @@ mod tests {
             ],
         })
         .unwrap();
-        let map = GuardedWorkspaceActions::from_definition(&definition);
+        let map = GuardedWorkspaceActions::from_definition(&definition).unwrap();
         let required = Some(GuardedMotorTargetPolicyV2::ServoNeutralRequired);
         assert!(
             NativeAction::WorkspaceTarget {
@@ -1917,13 +1919,17 @@ mod tests {
     }
 
     fn generated_panel(directory: &Path) -> PathBuf {
-        let path = directory.join("defined-panel.json");
+        generated_workspace(directory, "servo")
+    }
+
+    fn generated_workspace(directory: &Path, example: &str) -> PathBuf {
+        let path = directory.join(format!("{example}-panel.json"));
         let examples =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
         let result = std::process::Command::new("python3")
             .arg(examples.join("generate.py"))
             .arg("--workspace")
-            .arg(examples.join("servo"))
+            .arg(examples.join(example))
             .arg("--output")
             .arg(&path)
             .output()
@@ -3515,7 +3521,7 @@ mod tests {
             .unwrap();
         let definition =
             cansim_workspace_local::read_motor_workspace(&generated_panel(&dir)).unwrap();
-        let prepared = GuardedWorkspaceActions::from_definition(&definition);
+        let prepared = GuardedWorkspaceActions::from_definition(&definition).unwrap();
         // Simulate file reading finishing only after an independent Arm wins.
         // No prior binding exists, so this proves phase/selection revalidation,
         // not merely the easy bind-once branch exercised by the full cycle.
@@ -3641,6 +3647,20 @@ mod tests {
             .unwrap();
         peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
         let token = live.selection_token.clone().unwrap();
+        let cyclic_path = generated_workspace(&dir, "cyclic");
+        let before_binding = peer.lock().unwrap().controls.len();
+        let refused = state
+            .bind_workspace(&live.attempt_id, &token, &cyclic_path)
+            .unwrap_err();
+        assert!(refused.contains("virtual-only"));
+        assert!(
+            state
+                .status(&live.attempt_id)
+                .unwrap()
+                .workspace_actions
+                .is_none()
+        );
+        assert_eq!(peer.lock().unwrap().controls.len(), before_binding);
         // Real saved definition -> immutable named map -> the same audited
         // owner/actual-C target cycle below. Binding itself must send nothing.
         let path = dir.join("actions.json");

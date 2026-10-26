@@ -8,6 +8,9 @@ preflighted physical attempt.
 
 ## Try the desktop panel
 
+For a shorter complete config/layout walkthrough, start with the
+[Python panel quickstart](python-panel-quickstart.md).
+
 Open **Bench → Open example** in the native desktop app. No generation step is
 required for the bundled example. Or paste the absolute path to your generated
 JSON below and choose **Open generated workspace**. This reads the same strict
@@ -31,7 +34,8 @@ Time advances only through the explicit Advance button: there is no wall-clock
 pacer, UI timer or continuous background motion. Refresh, navigation and Settings
 do not advance/start/stop the run. Stop here is a simulation lifecycle action,
 not a CAN Stop command or an actuator-stop claim. Runs end at60 s virtual time;
-at most256 target commands are admitted per run. New run discards the previous
+at most256 target input actions are admitted per run. Periodic frames in the
+cyclic example below do not consume that input-action budget. New run discards the previous
 in-memory run; neither live state nor its trace is saved to the definition.
 
 The last64 original logical observations are displayed, with exact omitted-row
@@ -130,7 +134,7 @@ Supported Python signatures:
 | `panel.value(label, source=motor.requested_target_ticks)` | Latest admitted intent; `None` before a target, not dispatch/controller proof |
 | `motor.reported_target_ticks` / `motor.reported_actual_ticks` | Numeric value sources from actual supported simulated status; unavailable before receipt, never fabricated zero |
 | `panel.indicator(label, source=motor.status_available)` | Whether supported status has been received; retained historical evidence, not freshness/health |
-| `workspace.write(output, panel=panel)` | Explicit-import alternative to the folder runner; creates version2 JSON |
+| `workspace.write(output, panel=panel)` | Explicit-import alternative to the folder runner; creates version2 one-shot JSON or version3 when `cyclic_command` is supplied |
 
 Value/indicator source types cannot be interchanged. Use1..16 widgets in
 declaration order; labels obey the title bounds. Numeric units and raw status
@@ -184,6 +188,73 @@ Expect five status observations at 20/40/60/80/100 virtual milliseconds. The
 plant remains 10 ms: actual positions are 2/4/6/8/10 ticks, not the target 750.
 Each run starts fresh; this command does not resume the previous motor state.
 
+## First cyclic rest-bus example (virtual only)
+
+The `examples/motor-workspace/cyclic/` folder uses the same config/panel runner.
+Its config adds named signal/message declarations:
+
+```python
+target = Signal(name="Target position")
+command = CyclicMessage(name="MotorCommand", signal=target, period_ms=20)
+low = TargetAction(id="low", target_ticks=400)
+high = TargetAction(id="high", target_ticks=600)
+workspace = MotorWorkspace(
+    name="Cyclic virtual motor bench",
+    status_period_ms=100,
+    actions=(low, high),
+    cyclic_command=command,
+)
+```
+
+The panel still binds `actions.low` and `actions.high`. Here buttons **stage**
+input for future deadlines, rather than sending immediately. Generate to a
+new output and validate as usual:
+
+```sh
+mkdir -p target/workspace-tracer
+python3 examples/motor-workspace/generate.py --workspace examples/motor-workspace/cyclic --output target/workspace-tracer/cyclic.json
+cargo run -p cansim-cli -- workspace validate --input target/workspace-tracer/cyclic.json
+cargo run -p cansim-cli -- workspace run --input target/workspace-tracer/cyclic.json --action high --duration-ms 100
+```
+
+In Bench, open its absolute path, Start, **Stage high target**, then
+**Advance100 ms**. Expect five command frames at20/40/60/80/100 ms and one
+status at100 ms reporting target600/model position8. First transmission is at
+20 ms, so the first eligible plant tick is30 ms. Compare this with the original
+one-shot example's position10. The chart plots received status only and links
+markers to raw sequences, using the bounded last64-observation window. Input
+action count and cyclic sent-frame count are deliberately different.
+
+Start alone emits no command without a staged input. Several actions before a
+deadline select the last input. Changing input after a completed deadline cannot
+rewrite it. Later deadlines keep their original phase, without host-clock
+drift. Refresh/navigation emit nothing. Stop freezes simulation, not a CAN Stop
+or actuator power-off. New run clears staged input/history. Time stays manually
+advanced, bounded to60 s/256 input actions; periodic sends do not consume that
+input-action budget. At a10 ms minimum period there are at most6000 command
+frames, plus fixture status/heartbeat. The journal is finite, not an indefinite
+bounded-memory or real-time system.
+
+This first declaration supports exactly the existing motor command: standard
+Classic CAN data `0x100`, DLC3, unsigned16-bit little-endian target at bit0,
+range0..1000 ticks. The encoder supplies byte2=`0x01` and reserved fields.
+`Signal` exposes `name`, `start_bit=0`, `bit_length=16`,
+`byte_order="little_endian"`, `minimum=0`, `maximum=1000`.
+`CyclicMessage` exposes `name`, `signal`, `period_ms` (10..1000 in10 ms steps),
+`can_id=0x100`, `extended=False`, `frame_form="classic_data"`, `dlc=3`.
+Alternate layouts/identities are rejected, not a general database codec or
+arbitrary sender. Future examples can expand this supported vocabulary.
+
+Cyclic files use version3 with required `panel` and `cyclic_command`; missing/
+null/unknown/duplicate fields and version1/2 cyclic fields reject. Both the CLI
+and desktop use native validation. The guarded physical binding refuses these
+files entirely: it cannot silently drop periodic behavior or authorize cyclic
+hardware traffic. Version1/2 behavior remains unchanged.
+
+The current cyclic Bench trace is in-memory. The CLI output is a report, not a
+canonical recording. Managed recording/save/reopen is a follow-up checkpoint;
+loading a workspace does not restore runtime state or old authority.
+
 ## Supported definition reference
 
 The generated JSON is the Cansim-owned execution input. It can also be written
@@ -192,7 +263,7 @@ unknown/duplicate fields. Version 1 has only these fields:
 
 | Field | Required meaning and constraints |
 | --- | --- |
-| `version` | Integer1 without `panel`, or2 with a required `panel`; other versions rejected. |
+| `version` | Integer1 without `panel`,2 with required `panel`, or3 with required `panel` and `cyclic_command` as described above. Other combinations rejected. |
 | `profile` | Exactly `motor-target-v1`; this is not the older FD-status `motor-v1`. |
 | `mode` | Exactly `virtual`; no physical profile or port field is accepted. |
 | `name` | Nonblank, at most 120 UTF-8 bytes, no control characters. |
@@ -374,7 +445,8 @@ acceptance remain pending. Do not call simulated status shaft feedback.
 4. Run the finite virtual example; inspect raw-linked status, not just a target
    echoed into a display. Unsupported fields are errors, not extension hooks.
 5. Use the [workspace plan](../plans/python-defined-motor-workspace.md) for
-   pending panel/model extensions. There is no general `defineSignal` API yet.
+   pending panel/model extensions. `Signal`/`CyclicMessage` currently describe
+   only the fixed motor command above, not a general message database/codec.
 
 Curated API/reference/examples and real validation feedback are the initial
 AI-friendly interface. RAG, a VS Code extension, drag-and-drop design, native

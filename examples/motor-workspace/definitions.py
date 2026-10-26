@@ -43,6 +43,51 @@ class _MotorSources:
 motor = _MotorSources()
 
 
+@dataclass(frozen=True)
+class Signal:
+    """WT4a target-signal declaration. Other codecs/layouts are not supported."""
+
+    name: str
+    start_bit: int = 0
+    bit_length: int = 16
+    byte_order: str = "little_endian"
+    minimum: int = 0
+    maximum: int = 1000
+
+
+@dataclass(frozen=True)
+class CyclicMessage:
+    """One virtual motor command; Rust owns encoding and periodic execution."""
+
+    name: str
+    signal: Signal
+    period_ms: int
+    can_id: int = 0x100
+    extended: bool = False
+    frame_form: str = "classic_data"
+    dlc: int = 3
+
+    def _document(self) -> dict:
+        from dataclasses import asdict
+        _text(self.name, "cyclic_command.name")
+        if not isinstance(self.signal, Signal):
+            raise ValueError("cyclic_command.signal: use a Signal definition")
+        _text(self.signal.name, "cyclic_command.signal.name")
+        if type(self.period_ms) is not int or not (10 <= self.period_ms <= 1000 and self.period_ms % 10 == 0):
+            raise ValueError("cyclic_command.period_ms: use 10..1000 in 10 ms increments")
+        if (type(self.can_id) is not int or self.can_id != 0x100 or
+                type(self.extended) is not bool or self.extended or
+                self.frame_form != "classic_data" or type(self.dlc) is not int or self.dlc != 3):
+            raise ValueError("cyclic_command: this tracer supports standard Classic CAN data 0x100, DLC3 only")
+        for field, expected in [("start_bit", 0), ("bit_length", 16), ("minimum", 0), ("maximum", 1000)]:
+            value = getattr(self.signal, field)
+            if type(value) is not int or value != expected:
+                raise ValueError(f"cyclic_command.signal.{field}: this tracer requires {expected}")
+        if self.signal.byte_order != "little_endian":
+            raise ValueError("cyclic_command.signal.byte_order: this tracer requires little_endian")
+        return asdict(self)
+
+
 class Panel:
     """Ordered plain-text widgets; bindings are references, never callbacks."""
 
@@ -90,6 +135,7 @@ class MotorWorkspace:
     name: str
     status_period_ms: int
     actions: tuple[TargetAction, TargetAction]
+    cyclic_command: CyclicMessage | None = None
 
     def write(self, output: Path, *, panel: Panel | None = None) -> None:
         """Create a new definition, never overwrite user material or execute it."""
@@ -109,8 +155,13 @@ class MotorWorkspace:
                 raise ValueError(f"{action.id}.target_ticks: use 0..1000 fixture ticks")
         if self.actions[0].id == self.actions[1].id:
             raise ValueError("actions.id: duplicate action ID")
+        cyclic = None
+        if self.cyclic_command is not None:
+            if not isinstance(self.cyclic_command, CyclicMessage) or panel is None:
+                raise ValueError("cyclic_command: use a CyclicMessage and provide a panel")
+            cyclic = self.cyclic_command._document()
         document = {
-            "version": 1 if panel is None else 2,
+            "version": 3 if cyclic is not None else (1 if panel is None else 2),
             "profile": "motor-target-v1",
             "mode": "virtual",
             "name": self.name,
@@ -124,6 +175,8 @@ class MotorWorkspace:
             if not isinstance(panel, Panel):
                 raise ValueError("panel: use a Panel definition")
             document["panel"] = panel._document(self.actions)
+        if cyclic is not None:
+            document["cyclic_command"] = cyclic
         encoded = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
         if len(encoded.encode("utf-8")) > 16_384:
             raise ValueError("workspace document exceeds 16384 bytes")

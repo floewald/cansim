@@ -58,6 +58,7 @@ fn servo_workspace_range_is_independent_of_virtual_validity_and_does_not_add_neu
     let definition = |low, high| {
         MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
             panel: None,
+            cyclic_command: None,
             version: 1,
             profile: "motor-target-v1".into(),
             mode: "virtual".into(),
@@ -76,7 +77,7 @@ fn servo_workspace_range_is_independent_of_virtual_validity_and_does_not_add_neu
         })
         .unwrap()
     };
-    let safe = GuardedWorkspaceActions::from_definition(&definition(400, 600));
+    let safe = GuardedWorkspaceActions::from_definition(&definition(400, 600)).unwrap();
     preflight.validate_actions(&safe).unwrap();
     assert_eq!(
         safe.actions().len(),
@@ -88,9 +89,9 @@ fn servo_workspace_range_is_independent_of_virtual_validity_and_does_not_add_neu
         assert_eq!(virtual_definition.spec().mode, "virtual");
         assert!(
             preflight
-                .validate_actions(&GuardedWorkspaceActions::from_definition(
-                    &virtual_definition
-                ))
+                .validate_actions(
+                    &GuardedWorkspaceActions::from_definition(&virtual_definition).unwrap()
+                )
                 .is_err()
         );
     }

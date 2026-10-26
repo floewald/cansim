@@ -4,11 +4,44 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from definitions import MotorWorkspace, Panel, TargetAction, motor
+from definitions import MotorWorkspace, Panel, TargetAction, Signal, CyclicMessage, motor
+from dataclasses import replace
 from generate import generate
 
 
 class PanelDefinitions(unittest.TestCase):
+    def test_cyclic_entrypoints_and_type_identity_near_misses(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "cyclic.json"
+            generate(Path(__file__).parent / "cyclic", output)
+            document = json.loads(output.read_text())
+            self.assertEqual(document["version"], 3)
+            self.assertEqual(document["cyclic_command"]["period_ms"], 20)
+            self.assertEqual(document["cyclic_command"]["signal"]["name"], "Target position")
+            with self.assertRaises(FileExistsError):
+                generate(Path(__file__).parent / "cyclic", output)
+        low, high = TargetAction("low", 400), TargetAction("high", 600)
+        panel = Panel("Inputs")
+        panel.button("High", action=high)
+        signal = Signal("Target")
+        command = CyclicMessage("MotorCommand", signal, 20)
+        invalid = [replace(command, period_ms=value) for value in (True, 0, 11, 1001)]
+        invalid += [replace(command, can_id=True), replace(command, can_id=0x101),
+                    replace(command, extended=True), replace(command, extended=0),
+                    replace(command, frame_form="fd_data"), replace(command, dlc=8),
+                    replace(command, signal="target")]
+        invalid += [replace(command, signal=replace(signal, **{key: value})) for key, value in
+                    [("start_bit", False), ("start_bit", 1), ("bit_length", 15),
+                     ("byte_order", "big_endian"), ("minimum", 1), ("maximum", 1001)]]
+        with tempfile.TemporaryDirectory() as directory:
+            for index, message in enumerate(invalid):
+                output = Path(directory) / f"bad-{index}.json"
+                with self.assertRaises(ValueError):
+                    MotorWorkspace("Bench", 100, (low, high), message).write(output, panel=panel)
+                self.assertFalse(output.exists())
+            with self.assertRaises(ValueError):
+                MotorWorkspace("Bench", 100, (low, high), command).write(Path(directory) / "no-panel.json")
+
     def test_explicit_entrypoints_and_separate_namespaces(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

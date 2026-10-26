@@ -8,6 +8,9 @@ const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src
 function harness(preview = false) {
   let cursor = 0; const hooks = [], effects = [], calls = [], pending = [], exports = {};
   vm.runInNewContext(compiled, { exports, require(name) {
+    if (name === './EngineeringChart') return { EngineeringChart: props => React.createElement('div', {
+      'data-chart-series': JSON.stringify(props.series), 'aria-label': 'Cyclic received-status chart',
+    }) };
     if (name === './WorkspacePanel') {
       const shared = {};
       vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/WorkspacePanel.tsx'), 'utf8'), {
@@ -162,5 +165,32 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   await reply(panel, 'New virtual run', { ...defined.ready, token: '2' });
   assert.match(panel.html(), /ECU-reported model position<\/dt><dd>No status received/);
   assert.ok(!panel.html().includes('raw #7'));
+  // This exact DTO comes from the real Python -> native owner test. Only chart
+  // rendering is stubbed here; chart geometry/gestures have their own suite.
+  const cyclic = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/cyclic-virtual-motor-workspace.json'), 'utf8'));
+  const cycle = harness(); cycle.render();
+  await reply(cycle, 'Open example', cyclic.ready);
+  assert.match(cycle.html(), /20 ms deadline/);
+  assert.match(cycle.html(), /no transmission until an input is staged/);
+  assert.match(cycle.html(), /Model position<\/dt><dd>No status received/);
+  assert.equal(cycle.node('button', 'Stage high target').props.disabled, true);
+  await reply(cycle, 'Start virtual run', {...cyclic.ready, phase:'running'});
+  await reply(cycle, 'Stage high target', {...cyclic.ready, phase:'running', requestedTargetTicks:600, admittedCommands:1});
+  assert.equal(cycle.calls.at(-1).args.action.actionId, 'high');
+  await reply(cycle, 'Advance 100 ms', cyclic.observed);
+  assert.match(cycle.html(), /Model position<\/dt><dd>8 ticks/);
+  assert.match(cycle.html(), /5 cyclic command frames/);
+  assert.match(cycle.html(), /1 admitted input actions/);
+  const chart = JSON.parse(cycle.node('div', 'Cyclic received-status chart').props['data-chart-series']);
+  assert.equal(chart[0].samples[0].rawSequence, '23');
+  assert.equal(chart[0].samples[0].timeMs, 100);
+  assert.equal(chart[0].samples[0].value, 8);
+  assert.equal(chart[1].samples[0].value, 600);
+  const requests = cycle.calls.length;
+  cycle.render(); cycle.render(); assert.equal(cycle.calls.length, requests);
+  await reply(cycle, 'Stop virtual run', {...cyclic.observed, phase:'stopped'});
+  assert.equal(cycle.node('button', 'Stage high target').props.disabled, true);
+  await reply(cycle, 'New virtual run', {...cyclic.ready, token:'2'});
+  assert.equal(JSON.parse(cycle.node('div', 'Cyclic received-status chart').props['data-chart-series'])[0].samples.length, 0);
   console.log('Virtual workspace panel passed: manual lifecycle, intent/status separation, uncertainty and lifetime isolation.');
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -7,6 +7,7 @@ fn definition() -> MotorWorkspaceDefinition {
     MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
         version: 1,
         panel: None,
+        cyclic_command: None,
         profile: "motor-target-v1".into(),
         mode: "virtual".into(),
         name: "Panel bench".into(),
