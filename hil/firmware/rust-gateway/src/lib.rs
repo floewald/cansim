@@ -14,6 +14,9 @@ use cansim_physical::{
 };
 use std::collections::VecDeque;
 
+mod guarded;
+pub use guarded::Guarded;
+
 /// The HAL reports ordinary idle as an error code. Do not turn every empty
 /// UART/CAN poll into a fatal source fault, or hide a different SDK failure.
 pub fn sdk_idle<T>(result: Result<T, i32>, timeout_code: i32) -> Result<Option<T>, i32> {
@@ -68,6 +71,7 @@ enum Completion {
     Ready,
     Stopped,
 }
+#[derive(Clone)]
 struct Pending {
     packet: GatewayPacketV2,
     completion: Completion,
@@ -166,28 +170,50 @@ impl Runtime {
     pub fn receive_byte(&mut self, byte: u8, now: u64) -> Result<(), Fault> {
         self.clock(now)?;
         for packet in self.decoder.push(&[byte]).into_iter().flatten() {
-            // Unsupported TX/server replies and malformed bodies have no
-            // state-changing interpretation in this receive-only profile.
-            let Ok(message) = SessionPayloadV2::decode(&packet) else {
-                continue;
-            };
-            match message {
-                SessionPayloadV2::Discover => {
-                    let reply = SessionPayloadV2::DiscoveryReport(DiscoveryReportV2 {
-                        boot: self.boot,
-                        configuration: self.configuration,
-                        capture_epoch: self.epoch,
-                        state: self.state,
-                        nominal_bitrate_bps: 500_000,
-                    })
-                    .to_packet(packet.request_id())
-                    .expect("valid discovery snapshot");
-                    self.enqueue(reply, Completion::None)?;
-                }
-                SessionPayloadV2::Start(proposal) => self.start(&packet, proposal, now)?,
-                SessionPayloadV2::Stop(identity) => self.stop(&packet, identity, now)?,
-                _ => {}
+            self.receive_packet(&packet, now)?;
+        }
+        Ok(())
+    }
+    // The guarded owner preflights the actual RX reducer on bounded state, not
+    // a second set of transition rules. The input parser is deliberately fresh.
+    fn transition_preview(&self) -> Self {
+        Self {
+            boot: self.boot,
+            configuration: self.configuration,
+            epoch: self.epoch,
+            sequence: self.sequence,
+            last_time: self.last_time,
+            state: self.state,
+            failure: self.failure,
+            identity: self.identity,
+            ready: self.ready,
+            stopped: self.stopped.clone(),
+            decoder: GatewayPacketV2StreamDecoder::new(),
+            output: self.output.clone(),
+        }
+    }
+    fn receive_packet(&mut self, packet: &GatewayPacketV2, now: u64) -> Result<(), Fault> {
+        // Unsupported TX/server replies and malformed bodies have no
+        // state-changing interpretation in this receive-only profile.
+        let Ok(message) = SessionPayloadV2::decode(packet) else {
+            return Ok(());
+        };
+        match message {
+            SessionPayloadV2::Discover => {
+                let reply = SessionPayloadV2::DiscoveryReport(DiscoveryReportV2 {
+                    boot: self.boot,
+                    configuration: self.configuration,
+                    capture_epoch: self.epoch,
+                    state: self.state,
+                    nominal_bitrate_bps: 500_000,
+                })
+                .to_packet(packet.request_id())
+                .expect("valid discovery snapshot");
+                self.enqueue(reply, Completion::None)?;
             }
+            SessionPayloadV2::Start(proposal) => self.start(packet, proposal, now)?,
+            SessionPayloadV2::Stop(identity) => self.stop(packet, identity, now)?,
+            _ => {}
         }
         Ok(())
     }

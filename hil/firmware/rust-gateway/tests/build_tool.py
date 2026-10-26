@@ -8,6 +8,14 @@ spec.loader.exec_module(module)
 
 
 class BuildInputs(unittest.TestCase):
+    def test_only_explicit_guarded_elf_may_link_controller_transmit(self):
+        module.validate_symbols(set(), "safe")
+        module.validate_symbols({"twai_start"}, "physical-rx")
+        module.validate_symbols({"twai_start", "twai_transmit"}, "physical-guarded")
+        for profile, names in [("safe", {"twai_start"}), ("physical-rx", {"twai_start", "twai_transmit"}),
+                               ("physical-guarded", {"twai_start"}), ("physical-guarded", {"twai_transmit"})]:
+            with self.assertRaises(ValueError): module.validate_symbols(names, profile)
+
     def test_flash_layout_is_exact_not_any_three_images(self):
         value = {"flash_files": module.EXPECTED_FLASH,
                  "flash_settings": {"flash_mode": "dio", "flash_size": "2MB", "flash_freq": "40m"}}

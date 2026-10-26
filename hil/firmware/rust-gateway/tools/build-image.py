@@ -57,9 +57,17 @@ def validate_config(text):
             raise ValueError(f"generated sdkconfig mismatch: {item}")
 
 
+def validate_symbols(names, profile):
+    if profile not in ("safe", "physical-rx", "physical-guarded"):
+        raise ValueError("unknown profile")
+    if (("twai_transmit" in names) != (profile == "physical-guarded") or
+            ("twai_start" in names) != (profile != "safe")):
+        raise ValueError("ELF profile/TWAI symbol mismatch")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", required=True, choices=("safe", "physical-rx"))
+    parser.add_argument("--profile", required=True, choices=("safe", "physical-rx", "physical-guarded"))
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--compiler-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -89,7 +97,7 @@ def main(argv=None):
     for name in ("ESP_IDF_VERSION", "ESP_IDF_SDKCONFIG", "ESP_IDF_SDKCONFIG_DEFAULTS", "CARGO_TARGET_DIR",
                  "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_TARGET"):
         env.pop(name, None)  # Never silently use inherited alternate build inputs.
-    features = "esp" if args.profile == "safe" else "physical-rx"
+    features = "esp" if args.profile == "safe" else args.profile
     command = ["bash", "-c", '. "$1"; shift; exec "$@"', "rust-build",
         str(compiler / "export-esp.sh"), shutil.which("cargo"), "build", "--locked",
         "--release", "--target", "xtensa-esp32-espidf", "--features", features, "--message-format=json"]
@@ -119,8 +127,7 @@ def main(argv=None):
     validate_config(config.read_text())
     symbols = run([description["c_compiler"].removesuffix("gcc") + "nm", "--defined-only", str(elf)])
     names = {line.split()[-1] for line in symbols.splitlines() if line.split()}
-    if "twai_transmit" in names or (("twai_start" in names) != (args.profile == "physical-rx")):
-        raise ValueError("ELF profile/TWAI symbol mismatch")
+    validate_symbols(names, args.profile)
     shutil.copyfile(elf, destination / "gateway.elf")
     shutil.copyfile(config, destination / "sdkconfig")
     python = list((compiler / "espressif/python_env").glob("idf5.5*_env/bin/python"))
@@ -148,8 +155,8 @@ def main(argv=None):
         "source_bound": not args.development and not dirty, "hardware_authorized": False,
         "source_sha256": before, "idf_revision": SDK_REVISION, "rustc": version,
         "sdkconfig_sha256": digest(config), "elf_sha256": digest(destination / "gateway.elf"),
-        "application_can_tx": False, "images": images,
-        "twai_transmit_linked": False,
+        "application_can_tx": args.profile == "physical-guarded", "images": images,
+        "twai_transmit_linked": "twai_transmit" in names,
         "flash_settings": {"flash_mode": "dio", "flash_size": "2MB", "flash_freq": "40m"}}
     with (destination / "manifest.json").open("x") as file:
         json.dump(manifest, file, indent=2, sort_keys=True)

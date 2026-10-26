@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: First-fault preservation must not keep an uncertain writer open
+
+The Rust guarded gateway review found that preserving an initial Source fault
+also preserved an enabled diagnostic lane after a later SDK write error. That
+could retry the same uncertain Failed report. The SDK-error regression failed
+before `write_failed` permanently closed the lane; the existing short-count
+test alone did not cover this path. Preserve the first reason and the retained
+packet, but separately latch every output lane closed on uncertain writes.
+Repeated source notifications must not re-enable it. This software finding is
+not a demonstrated cause of the historical watchdog/silence incident.
+
 ## 2026-10: Compare clock monotonicity at every sample, not only emitted edges
 
 The experimental Rust GPIO26 witness checked time against its last emitted

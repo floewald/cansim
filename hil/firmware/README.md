@@ -2,10 +2,10 @@
 
 ESP32 firmware belongs here, isolated from desktop/simulator code.
 
-The separate [Rust RX experiment](rust-gateway/README.md) is a standalone
-Rust-on-ESP-IDF receive-session implementation, not a replacement default for
-the guarded C gateway. Its build-only tooling never flashes or opens serial;
-guarded sending and physical acceptance remain separate later steps.
+The separate [Rust gateway experiment](rust-gateway/README.md) has standalone
+Rust-on-ESP-IDF RX and explicit guarded-target profiles, not a replacement
+default for the C gateway. Its build-only tooling never flashes or opens
+serial; exact deployment and physical acceptance require their own procedure.
 
 The three projects ship their baseline `sdkconfig.defaults` (ESP32 target,
 FreeRTOS 1000 Hz). Generated `sdkconfig*`, build output and local observed

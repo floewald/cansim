@@ -1,6 +1,6 @@
 # Rust gateway comparison experiment
 
-Status: R1 software and first behavior-only HIL pass,2026-10-26; R2 next.
+Status: R1 behavior-only HIL pass; R2 software verified, clean image/HIL pending.
 
 ## Outcome and branch
 
@@ -89,7 +89,7 @@ matching their manifests in the original worktree's local evidence:
 These files are available restoration inputs, not proof of current device state
 or a newly tested restoration. The new worktree does not copy/overwrite them.
 
-## R2 — guarded sending, deliberately later
+## R2 — guarded sending
 
 After R1 software and separately authorized receive HIL, implement the existing
 full-scope Start/Arm/grant/expiry/one-target/Disarm/Stop contract, final enqueue
@@ -97,8 +97,39 @@ checks, single-shot controller outcomes and truthful Unknown quarantine. Reuse
 the existing host mandatory audit; no generic CAN sender or relaxed guards.
 Actual producer/consumer tests and controller-admission near misses precede
 any physical TX. HIL transmission requires its own fresh explicit approval;
-servo output remains disconnected. R2 is a next stage, not part of R1's image
-or an already implemented/verified replacement.
+servo output remains disconnected. R2 is a distinct profile, never part of
+R1's RX image or an inferred TX capability from discovery.
+
+### R2 execution scope — authorized after R1,2026-10-26
+
+User now authorizes implementation, reviewed source-bound flash and unattended
+verification with the HIL unchanged. Keep the same branch/outcome; no push/merge
+or ECU changes. No retry-until-green: stop/preserve an unexpected physical fault.
+Use one explicit `physical-guarded` profile, mutually exclusive with RX, while
+safe/RX remain no-application-TX. Software state and fixed output stay Rust;
+ESP-IDF remains the pinned driver underneath. No arbitrary-frame sender.
+
+Reuse RX transition/outbox ownership, with real staged-transition preflight,
+one pending intent, one controller identity and at most one failed-Discover
+slot. Add30s scoped counter/epoch grants, one-use intent, final fresh-time expiry,
+old-intent cancellation before Ready/Stopped, and Unknown that never retires
+controller work. Source failure alone may report Failed through the sole UART
+owner; partial ordinary/diagnostic writes cannot reopen output. Preserve the
+between-edge witness guard and retain explicit first-error/alert diagnostics.
+
+Deep-lane software acceptance: red-first policy/fence/clock/capacity/unknown
+near misses, actual guarded host/admission composition, single-shot controller
+binding and old-alert draining before dispatch, then one targeted adversarial
+review and focused native/cross-build/image/docs gates. Build receipts bind
+TX-enabled profile separately; no profile substitution or relaxed audit.
+
+Authorized hardware sequence after software acceptance: validate exact guarded
+bundle, role/port/ownership and unchanged isolated500k bench with servo absent;
+one gateway-only flash, one bounded receive check, then one existing audited
+500-tick fixed cycle if healthy. ECU6 untouched, analyser removed, scope off.
+No motor-motion/EN/reset-timing claim; retain original bounded host evidence,
+required audit and Stop disposition. No extra reset/reflash/open after a fault.
+Restoration needs explicit agreement; leave/report the actual installed image.
 
 ## Current checkpoint
 
@@ -134,3 +165,17 @@ No ECU opening/flash, Arm, application CAN TX, retry or restoration occurred.
 R2 software is now eligible; new physical actions need their own preflight.
 R2 and incident root cause remain open.
 The servo-demo worktree and saved C restoration inputs are preserved separately.
+
+R2 software now implements Rust-owned grants/controller fences and source-only
+Failed diagnostics through the shared RX reducer/outbox.24 native tests cover
+the actual audited host/storage with the real Rust peer, semantic malformed
+requests, final expiry, cancellation/floors, one-use and wrong completion IDs,
+Unknown, first-fault and partial/SDK write errors. Three packaging tests check
+profile-symbol/config/layout refusal; strict native Clippy/format pass.
+The guarded ESP32 development image compiles and fits the partition. One
+targeted review found an SDK-error diagnostic retry; its red-first regression,
+permanent lane-close fix and the same reviewer's closure pass are complete.
+
+Next: commit reviewed R2, generate clean source-bound safe/RX/guarded bundles,
+then execute only the authorized bounded flash/RX/audited500-tick sequence.
+No R2 physical result, historical cause, timing or actuator claim yet.

@@ -17,9 +17,13 @@ no truncation. Local originals:`hil/artifacts/rust-rx-first-20261026-bpB9Zy/`.
 Gateway0001 is left on Rust RX; ECU6 untouched, servo disconnected, analyser
 removed, scope off, serial ports released. No TX, restoration, push or merge.
 This behavior-only result does not close incident#86 or establish reset/EN
-timing. Next eligible step is R2 guarded-send software implementation/tests;
-no new hardware action without fresh approval/preflight. Older records below
-remain historical, not live readiness.
+timing. R2 guarded-send software now implemented with24 passing native tests,
+strict lint/format, actual audited-host composition and a guarded ESP32
+development build. One review finding is repaired and closed. Next: clean
+source-bound three-profile packaging, then the user's authorized unchanged-HIL
+gateway-only flash, bounded RX and one audited500-tick cycle. No fault retries,
+ECU flash, actuator power or automatic restoration. Older records below remain
+historical, not live readiness.
 
 ## Latest HIL observation — preserve before more work
 

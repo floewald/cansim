@@ -1,13 +1,13 @@
-# Experimental Rust gateway — RX only
+# Experimental Rust gateway — RX and guarded target
 
-Independent experiment, not the production guarded gateway, servo firmware or
+Independent experiment, not the default production gateway, servo firmware or
 an explanation/fix for incident#86. Rust owns protocol/session/output state;
 the existing pure Rust codecs are shared with the host. ESP-IDF C drivers and
 FreeRTOS remain underneath the Rust HAL. Safe Rust does not eliminate timing
 races, deadlock, starvation or FFI/driver errors.
 
 See the [experiment plan](../../../docs/plans/rust-gateway-experiment.md) for
-acceptance, comparison limits and the later guarded-TX stage. Nothing here
+acceptance, comparison limits and the guarded-TX stage. Nothing in this guide
 opens serial, flashes a device or authorizes a physical trial.
 
 ## Software tests
@@ -59,6 +59,9 @@ python3.12 hil/firmware/rust-gateway/tools/build-image.py \
 
 Safe builds start no gateway peripherals. Replacing`safe` with the explicit
 `physical-rx` profile compiles the RX experiment, but still does not flash/open.
+The separately named`physical-guarded` profile includes the fixed guarded TX
+path. RX and guarded Cargo features are mutually exclusive. Packaging checks
+that TWAI transmit is linked exactly in guarded images, never safe/RX.
 `--development` permits a dirty compile with`source_bound=false`; such output
 is not an approved deployment image. Create-new output is never overwritten.
 A failed build leaves its log/prefix, not a successful manifest. Manifest
@@ -97,8 +100,36 @@ park, broken instrumentation, task stall or reset—not necessarily a watchdog.
 Initialization failures may drop partially created drivers; the same retained
 error symbol distinguishes that path. GPIO failure disables only the witness.
 
+## Guarded profile
+
+The Rust guarded owner shares the real RX reducer/outbox, not a C runtime shim.
+It adds full capture/configuration scope,30-second grants, one pending intent,
+one-use dispatch and one outstanding controller ID. Only standard Classic data
+`0x100`/DLC3 with enabled target0..1000 exists; there is no arbitrary CAN sender.
+Ready grants no permission. Fresh Start/Stop/Disarm cancel pre-controller intent
+with old-scope sequenced evidence before the new boundary. Controller-admitted
+work blocks replacement and holds Stop pending until a known terminal. Unknown
+does not retire it or authorize retry. Disarm never proves actuator stop.
+
+The platform consumes alerts before UART and again before final fresh-time
+dispatch. Hardware submission uses single-shot, zero software TX queue slots,
+and no retransmission loop. Only controller-success or controller-error is
+reported from unambiguous terminal alerts; no ECU/shaft success is invented.
+Source fault retains Unknown when capacity permits, freezes ordinary output,
+invalidates grants and disables the task witness. The same UART owner can
+service only a bounded passive Discover/Failed lane. An uncertain ordinary or
+diagnostic write permanently closes output, preserving the first error and
+packet. Other faults remain silent; no automatic recovery or reset occurs.
+
+Native tests compose the actual Rust peer with the actual audited host and
+real audit storage, including byte fragmentation and Unknown refusal. External
+UART/CAN/time are scripted; this is not wire or motor proof. Physical validation
+must use the existing explicit session-v2 guarded host/audit path, not a raw
+serial sender or legacy protocol. RX-only host tooling remains no-TX.
+
 Before any hardware action follow the [HIL safety contract](../../../docs/safety/physical-bus-and-automation.md)
-and fresh role/port/wiring/actuator/probe/ownership preflight. Do not use the
-guarded Operate panel with this RX-only image. Later sending must preserve the
-existing full-scope grants, expiry, one-use target, audit and controller-Unknown
-guards, not expose an unrestricted CAN writer.
+and fresh role/port/wiring/actuator/probe/ownership preflight. Do not use a
+guarded host with the RX-only image, or infer guarded capability from an RX
+handshake. The explicit guarded image/host selection and mandatory audit are
+required before the fixed command. Physical acceptance belongs in the plan;
+build receipts never authorize a flash or command.
