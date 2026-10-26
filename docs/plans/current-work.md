@@ -1,6 +1,21 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-20. Inspect Git before acting. This is not hardware permission.
+Updated: 2026-10-26. Inspect Git before acting. This is not hardware permission.
+
+## Active override — isolated Rust gateway experiment
+
+User approves a separate Rust-on-ESP-IDF receive-only gateway experiment,
+then a later guarded-TX replacement. See the
+[bounded experiment plan](rust-gateway-experiment.md). Branch
+`codex/rust-gateway-experiment` is an independent worktree from synchronized
+main`0ef2118`, not stacked on the unmerged servo-demo branch`e879147`.
+That original worktree and its HIL/PulseView edits remain untouched. No
+push/merge, flash, serial opening, ECU change or CAN command yet. Project-local
+compiler and standalone R1 RX runtime are implemented. Native tests/lint,
+safe/RX ESP32 compilation and development image checks passed; strict clean
+source-bound bundles are the final software closeout. Guarded sending is R2,
+not implemented here. HIL needs fresh exact bench/probe/ownership confirmation;
+old hardware records below are historical, not live readiness.
 
 ## Latest HIL observation — preserve before more work
 

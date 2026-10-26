@@ -1,5 +1,18 @@
 # Harness lessons learned
 
+## 2026-10: Compare clock monotonicity at every sample, not only emitted edges
+
+The experimental Rust GPIO26 witness checked time against its last emitted
+edge, missing a regression between edges (`0→90000→80000→100000us`). Its
+targeted review found that it could emit an apparently valid edge afterward.
+The red-first `witness_latches_backwards_time_even_between_edges` regression
+now requires permanent disable. Separate last-sample and last-edge timestamps
+preserve both monotonicity checking and the100ms emission gate.
+Reusable rule: an output cadence is not the clock-observation horizon; test
+backwards steps within a period as well as across output boundaries. Safe Rust
+does not eliminate these timing-logic defects. No historical gateway cause or
+physical timing claim follows from this software repair.
+
 ## 2026-10: Place async test barriers at publication boundaries
 
 The growing-RX blocked-writer test could overflow its capacity1 queue before

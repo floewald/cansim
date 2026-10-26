@@ -215,6 +215,8 @@ fn is_excluded_markdown_directory(workspace_root: &Path, path: &Path) -> bool {
         workspace_root.join("hil/.toolchains"),
         workspace_root.join("hil/firmware/.pio"),
         workspace_root.join("hil/firmware/build"),
+        workspace_root.join("hil/firmware/rust-gateway/target"),
+        workspace_root.join("hil/firmware/rust-gateway/.embuild"),
         workspace_root.join("hil/host/target"),
         workspace_root.join("hil/artifacts"),
     ];
@@ -578,6 +580,21 @@ mod tests {
 
         assert_eq!(files, vec![documentation_file]);
         fs::remove_dir_all(directory).expect("test directory can be removed");
+    }
+
+    #[test]
+    fn rust_gateway_sources_are_checked_but_sdk_outputs_are_not() {
+        let directory = temporary_directory("rust-gateway-build-output");
+        let project = directory.join("hil/firmware/rust-gateway");
+        fs::create_dir_all(project.join("target")).unwrap();
+        fs::create_dir_all(project.join(".embuild")).unwrap();
+        fs::write(project.join("README.md"), "# Source guide\n").unwrap();
+        fs::write(project.join("target/README.md"), "# Generated\n").unwrap();
+        fs::write(project.join(".embuild/README.md"), "# Third party\n").unwrap();
+        let mut files = Vec::new();
+        collect_markdown_files(&directory, &project, &mut files).unwrap();
+        assert_eq!(files, vec![project.join("README.md")]);
+        fs::remove_dir_all(directory).unwrap();
     }
 
     fn temporary_directory(name: &str) -> PathBuf {

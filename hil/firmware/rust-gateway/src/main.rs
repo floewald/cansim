@@ -1,0 +1,207 @@
+fn main() {
+    esp_idf_hal::sys::link_patches();
+    #[cfg(feature = "physical-rx")]
+    if let Err(error) = physical::run() {
+        physical::CANSIM_RUST_GATEWAY_ERROR.store(error, std::sync::atomic::Ordering::Relaxed);
+    }
+    // Safe build never starts a peripheral. Failed initialization never resets
+    // or retries until it appears healthy; retain debugger-visible fault data.
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+#[cfg(feature = "physical-rx")]
+mod physical {
+    use cansim_rust_gateway_experiment::{Fault, Runtime, Witness, capture_frame, sdk_idle};
+    use esp_idf_hal::{
+        can::{self, Alert, CanDriver},
+        delay::FreeRtos,
+        gpio::{AnyIOPin, PinDriver},
+        peripherals::Peripherals,
+        uart::{self, UartDriver},
+        units::Hertz,
+    };
+    use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+
+    #[unsafe(no_mangle)]
+    pub static CANSIM_RUST_GATEWAY_STAGE: AtomicU32 = AtomicU32::new(0);
+    #[unsafe(no_mangle)]
+    pub static CANSIM_RUST_GATEWAY_ERROR: AtomicI32 = AtomicI32::new(0);
+    #[unsafe(no_mangle)]
+    pub static CANSIM_RUST_GATEWAY_ALERTS: AtomicU32 = AtomicU32::new(0);
+    #[unsafe(no_mangle)]
+    pub static CANSIM_RUST_WITNESS_ERROR: AtomicI32 = AtomicI32::new(0);
+
+    fn stage(value: u32) {
+        CANSIM_RUST_GATEWAY_STAGE.store(value, Ordering::Relaxed);
+    }
+    fn now() -> Result<u64, i32> {
+        // SAFETY: read-only SDK monotonic clock; no pointers or owned resources.
+        u64::try_from(unsafe { esp_idf_hal::sys::esp_timer_get_time() }).map_err(|_| -1000)
+    }
+    fn failure(error: Fault) -> i32 {
+        -1100 - error as i32
+    }
+    fn park(error: i32) -> ! {
+        CANSIM_RUST_GATEWAY_ERROR.store(error, Ordering::Relaxed);
+        loop {
+            FreeRtos::delay_ms(100);
+        }
+    }
+    fn step(runtime: &mut Runtime, uart: &UartDriver<'_>, can: &CanDriver<'_>) -> Result<(), i32> {
+        stage(10);
+        for i in 0..256 {
+            let mut byte = [0];
+            match sdk_idle(
+                uart.read(&mut byte, if i == 0 { 10 } else { 0 })
+                    .map_err(|e| e.code()),
+                esp_idf_hal::sys::ESP_ERR_TIMEOUT,
+            )? {
+                None | Some(0) => break,
+                Some(_) => runtime.receive_byte(byte[0], now()?).map_err(failure)?,
+            }
+        }
+        stage(20);
+        match can.read_alerts(0) {
+            Ok(alerts) => {
+                CANSIM_RUST_GATEWAY_ALERTS.store(alerts.as_repr(), Ordering::Relaxed);
+                if [
+                    Alert::BusOffline,
+                    Alert::BusError,
+                    Alert::ErrorPass,
+                    Alert::ReceiveQueueFull,
+                    Alert::ReceiveFifoOverflow,
+                    Alert::PeripheralReset,
+                ]
+                .iter()
+                .any(|alert| alerts.contains(*alert))
+                {
+                    return Err(-1200);
+                }
+            }
+            Err(e) if e.code() == esp_idf_hal::sys::ESP_ERR_TIMEOUT => {}
+            Err(e) => return Err(e.code()),
+        }
+        stage(30);
+        for _ in 0..32 {
+            match can.receive(0) {
+                Ok(frame) => {
+                    // Check DLC before the HAL's data() slice. Unsupported or
+                    // damaged driver values must not panic into a false status.
+                    if frame.dlc() > 8 {
+                        return Err(-1201);
+                    }
+                    let value = capture_frame(
+                        frame.identifier(),
+                        frame.is_extended(),
+                        frame.is_remote_frame(),
+                        frame.dlc(),
+                        if frame.is_remote_frame() {
+                            &[]
+                        } else {
+                            frame.data()
+                        },
+                    )
+                    .map_err(failure)?;
+                    runtime.observe(value, now()?).map_err(failure)?;
+                }
+                Err(e) if e.code() == esp_idf_hal::sys::ESP_ERR_TIMEOUT => break,
+                Err(e) => return Err(e.code()),
+            }
+        }
+        stage(40);
+        for _ in 0..6 {
+            let Some(bytes) = runtime.output() else { break };
+            // No retry, write_all or second reader: a partial/failed acceptance
+            // permanently freezes this runtime's original output prefix.
+            let n = uart.write(&bytes).map_err(|e| e.code())?;
+            runtime.complete_write(n).map_err(failure)?;
+        }
+        stage(50);
+        Ok(())
+    }
+    pub fn run() -> Result<(), i32> {
+        stage(1);
+        let p = Peripherals::take().map_err(|e| e.code())?;
+        // SAFETY: SDK RNG returns scalar values, no aliases or pointers escape.
+        let boot = unsafe {
+            (u64::from(esp_idf_hal::sys::esp_random()) << 32)
+                | u64::from(esp_idf_hal::sys::esp_random())
+        };
+        let mut runtime = Runtime::new(boot, 1);
+        let mut witness = Witness::new(now()?);
+        let mut pin = match PinDriver::output(p.pins.gpio26) {
+            Ok(mut pin) => match pin.set_low() {
+                Ok(()) => Some(pin),
+                Err(e) => {
+                    CANSIM_RUST_WITNESS_ERROR.store(e.code(), Ordering::Relaxed);
+                    None
+                }
+            },
+            Err(e) => {
+                CANSIM_RUST_WITNESS_ERROR.store(e.code(), Ordering::Relaxed);
+                None
+            }
+        };
+        if pin.is_none() {
+            witness.disable();
+        }
+        stage(2);
+        let uart = UartDriver::new(
+            p.uart0,
+            p.pins.gpio1,
+            p.pins.gpio3,
+            Option::<AnyIOPin>::None,
+            Option::<AnyIOPin>::None,
+            &uart::config::Config::default()
+                .baudrate(Hertz(115200))
+                .rx_fifo_size(1024)
+                .tx_fifo_size(0)
+                .queue_size(0),
+        )
+        .map_err(|e| e.code())?;
+        stage(3);
+        let config = can::config::Config::new()
+            .timing(can::config::Timing::B500K)
+            .tx_queue_len(0)
+            .rx_queue_len(16)
+            .alerts(
+                [
+                    Alert::Received,
+                    Alert::BusOffline,
+                    Alert::BusError,
+                    Alert::ErrorPass,
+                    Alert::ReceiveQueueFull,
+                    Alert::ReceiveFifoOverflow,
+                    Alert::PeripheralReset,
+                ]
+                .into_iter()
+                .collect(),
+            );
+        let mut can =
+            CanDriver::new(p.can, p.pins.gpio21, p.pins.gpio22, &config).map_err(|e| e.code())?;
+        can.start().map_err(|e| e.code())?;
+        loop {
+            if let Err(error) = step(&mut runtime, &uart, &can) {
+                runtime.fail(Fault::Source);
+                // Keep drivers/state alive, no destructor-induced controller
+                // reset/recovery. A stopped witness can also mean this deliberate
+                // error park, not necessarily a watchdog or hung task.
+                park(error);
+            }
+            let time = now().unwrap_or_else(|error| park(error));
+            if let Some(level) = witness.after_step(time)
+                && let Some(pin) = pin.as_mut()
+            {
+                let result = if level { pin.set_high() } else { pin.set_low() };
+                if let Err(e) = result {
+                    witness.disable();
+                    CANSIM_RUST_WITNESS_ERROR.store(e.code(), Ordering::Relaxed);
+                }
+            }
+            stage(60);
+            FreeRtos::delay_ms(1);
+        }
+    }
+}

@@ -1,0 +1,36 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("build_image", Path(__file__).parents[1] / "tools/build-image.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class BuildInputs(unittest.TestCase):
+    def test_flash_layout_is_exact_not_any_three_images(self):
+        value = {"flash_files": module.EXPECTED_FLASH,
+                 "flash_settings": {"flash_mode": "dio", "flash_size": "2MB", "flash_freq": "40m"}}
+        module.validate_flash(value)
+        for key in ("0x1000", "0x8000", "0x10000"):
+            bad = dict(value, flash_files=dict(module.EXPECTED_FLASH))
+            bad["flash_files"][key] = "foreign.bin"
+            with self.assertRaises(ValueError): module.validate_flash(bad)
+        with self.assertRaises(ValueError): module.validate_flash({})
+
+    def test_actual_sdkconfig_requires_binary_lane_and_same_clock_target(self):
+        text = '\n'.join(['CONFIG_IDF_TARGET="esp32"', 'CONFIG_FREERTOS_HZ=1000',
+            'CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384', 'CONFIG_ESP_CONSOLE_NONE=y',
+            'CONFIG_LOG_DEFAULT_LEVEL=0', 'CONFIG_BOOTLOADER_LOG_LEVEL=0',
+            'CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=160', 'CONFIG_BOOTLOADER_WDT_ENABLE=y',
+            'CONFIG_BOOTLOADER_WDT_TIME_MS=9000', 'CONFIG_ESP_INT_WDT=y',
+            'CONFIG_ESP_INT_WDT_TIMEOUT_MS=300', 'CONFIG_ESP_INT_WDT_CHECK_CPU1=y',
+            'CONFIG_ESP_TASK_WDT_EN=y', 'CONFIG_ESP_TASK_WDT_INIT=y',
+            'CONFIG_ESP_TASK_WDT_TIMEOUT_S=5', 'CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=y',
+            'CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=y', '# CONFIG_ESP_TASK_WDT_PANIC is not set'])
+        module.validate_config(text)
+        for line in text.splitlines():
+            with self.assertRaises(ValueError): module.validate_config(text.replace(line, ""))
+
+
+if __name__ == "__main__": unittest.main()

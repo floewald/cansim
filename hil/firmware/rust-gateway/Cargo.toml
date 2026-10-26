@@ -1,0 +1,41 @@
+[package]
+name = "cansim-rust-gateway-experiment"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+# Deliberately outside the product workspace and its normal toolchain/gates.
+[workspace]
+
+[features]
+default = []
+esp = ["dep:esp-idf-hal", "dep:embuild"]
+physical-rx = ["esp"]
+
+[dependencies]
+cansim-core = { path = "../../../crates/cansim-core" }
+cansim-physical = { path = "../../../crates/cansim-physical" }
+esp-idf-hal = { version = "=0.47.0", optional = true }
+
+[build-dependencies]
+embuild = { version = "=0.33.5", features = ["espidf"], optional = true }
+
+[dev-dependencies]
+cansim-application = { path = "../../../crates/cansim-application" }
+
+[[bin]]
+name = "cansim-rust-gateway-rx"
+path = "src/main.rs"
+required-features = ["esp"]
+test = false
+bench = false
+
+[profile.release]
+opt-level = "s"
+debug = true
+panic = "abort"
+
+[package.metadata.esp-idf-sys]
+esp_idf_version = "v5.5.5"
+esp_idf_sdkconfig_defaults = ["sdkconfig.defaults"]
