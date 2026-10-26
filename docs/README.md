@@ -28,6 +28,7 @@ protocol semantics or authority do.
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
+| Start/stop the ESP measurement and find its charts | [Measurement workspace](user-guide/measurement-workspace.md): configured Start review, live panes, development evidence defaults and independent completion outcomes. |
 | Define and run the first saved virtual motor workspace | [Python-defined workspace](user-guide/motor-workspace.md): explicit generation, native validation, finite CLI execution and a manually stepped Bench panel; physical servo remains separate. |
 | Present the physical CAN learning demo | [Presenter checklist](user-guide/live-can-demo.md): code tour, expected telemetry, gateway probes, bounded live acquisition and labelled historical fallback. Fresh operator confirmation required. |
 | Change future recording destination/size limits | [Recording storage settings](user-guide/recording-storage.md). Bound at guarded-v2 Connect; no change to active writers or command audit. |

@@ -1590,6 +1590,7 @@ fn main() {
             guarded_v2::list_guarded_v2_monitors,
             guarded_v2::get_guarded_v2_monitor,
             guarded_v2::stop_guarded_v2_capture,
+            guarded_v2::stop_guarded_v2_measurement,
             guarded_v2::close_guarded_v2_monitor,
             guarded_v2::finish_guarded_v2_audit,
             guarded_v2::command_guarded_v2,

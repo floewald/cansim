@@ -5,6 +5,20 @@ by this pointer.
 
 ## Latest software-only checkpoint / hardware pause
 
+Current delivery is the authorized
+[measurement workspace usability](measurement-workspace-usability.md) slice,
+starting at `e879147` on this same unmerged demo branch. No hardware action:
+the user confirmed app/dev-server closure before source edits. Compact
+Start-review/Stop toolbar, live chart/control/trace panes, separate recordings
+and diagnostics, bounded development evidence defaults and endpoint picking are
+software-verified with the full frontend suite/build, all102 native tests and
+strict native lint. The extra whole-core gate was interrupted after20+ minutes
+without a reported failure: incomplete, not passed. Actual React reconciliation reproduced 301 inspectors
+after 300 polls with duplicate sibling keys; distinct pane/source keys retain one.
+The native Stop path preserves independent source/Disarm/storage results.
+Gate/review receipts and native-window/HIL non-claims belong in the plan;
+do not restart fault diagnosis or repeat already completed Rust HIL experiments.
+
 User parks further physical diagnosis until ESP-Prog-2 arrives. Powering down
 the ESPs/scope is permitted and does not need a three-day powered wait; actual
 operator shutdown has **not** been confirmed. The last measured state below

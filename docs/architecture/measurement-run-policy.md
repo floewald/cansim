@@ -4,6 +4,15 @@ Status: approved product direction from the 2026-10-16 discussion; runtime
 migration is pending. This contract does not rename wire operations, remove
 current guards, grant hardware access or select a general physical transmitter.
 
+The fixed guarded-v2 Operate UI now implements a scoped
+[measurement workspace](../user-guide/measurement-workspace.md): fresh Start
+review, capture-only Start and native Stop/join/eligible file completion. It
+does not implement the general Active simulation permission/orchestration below;
+explicit one-use Arm/target/Disarm remains. Native Stop rejects concurrent staging,
+closes further admission, waits up to 2 s for source completion before requesting
+resource release, and retains actual Stop/Disarm/storage outcomes. This wait is
+not an upper bound on OS I/O join. Pane switching remains passive.
+
 ## Vocabulary and user workflow
 
 Use **Start measurement / Stop measurement** for the operator's run lifecycle.

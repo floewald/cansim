@@ -22,7 +22,7 @@ function harness(preview=false) {
     if(name==="./desktopBridge")return{browserPreview:preview,invoke(command,args){calls.push({command,args});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
     if(name==="./GuardedV2Chart")return{GuardedV2Chart:()=>null};
     if(name==="./GuardedSavedRecording")return{GuardedSavedRecording:function GuardedSavedRecording(){return null;}};
-    if(name==="./CanHardwareSetup")return{ConfiguredCanConnection:function ConfiguredCanConnection(){return null;}};
+    if(name==="./CanHardwareSetup")return{ConfiguredCanConnection:function ConfiguredCanConnection(){return null;},SerialEndpointPicker:()=>null};
     return require(name);
   }});
   const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(typeof t.type === "function" ? t.type(t.props) : t.props?.children).flatMap(all)];
@@ -30,20 +30,55 @@ function harness(preview=false) {
   return{calls,pending,render,html:()=>renderToStaticMarkup(render()),configured:()=>all(render()).find(n=>n.type?.name==="ConfiguredCanConnection"),inspector:()=>all(render()).find(n=>n.type?.name==="GuardedSavedRecording"),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
 }
 const click=(h,label)=>h.node("button",label).props.onClick();
+// An unexpectedly issued fake IPC call must fail the suite, not leave an
+// unresolved Promise that lets Node exit successfully without a test verdict.
+const deadline=setTimeout(()=>{console.error("Guarded component test did not settle");process.exit(1);},10000);
 (async()=>{
   const h=harness(); h.render(); assert.equal(h.calls.length,0,"mount cannot open or enumerate");
-  assert.match(h.node("button","Connect capture").props.className, /wb-command-primary/);
-  assert.equal(h.node("button","Connect capture").props.disabled,true,"primary styling cannot bypass preflight");
+  assert.match(h.node("button","Start measurement").props.className, /wb-command-primary/);
+  assert.equal(h.node("button","Start measurement").props.disabled,true,"missing endpoint cannot open");
   const diagnostics=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-diagnostics.json"),"utf8"));
-  assert.equal(h.node("input","Capture serial I/O diagnostics").props.checked,false);
-  await click(h,"Connect capture"); assert.equal(h.calls.length,0,"handler enforces fresh explicit preflight");
+  assert.equal(h.node("input","Capture serial I/O diagnostics"),undefined,"development diagnostics need no repeated checkbox");
+  assert.equal(h.node("input","Isolated Classic CAN bench confirmed"),undefined,"technical configuration is not a repeated checkbox");
+  await click(h,"Start measurement"); assert.equal(h.calls.length,0,"empty draft cannot open");
   h.node("input","Gateway endpoint").props.onChange({target:{value:"fake-endpoint"}});
-  for(const label of ["Isolated Classic CAN bench confirmed","Servo disconnected and unpowered confirmed"])h.node("input",label).props.onChange({target:{checked:true}});
-  h.node("input","Capture serial I/O diagnostics").props.onChange({target:{checked:true}});
-  const start=click(h,"Connect capture"), duplicate=click(h,"Connect capture");assert.equal(h.calls.length,1);
+  await click(h,"Start measurement");assert.equal(h.calls.length,0,"Start review is not a serial opening");
+  const staleConfirm=h.node("button","Start on this isolated bench").props.onClick;
+  await click(h,"Cancel start");await staleConfirm();assert.equal(h.calls.length,0,"cancelled review cannot be submitted later");
+  await click(h,"Start measurement");
+  h.render();
+  const oldConfirm=staleConfirm();assert.equal(h.calls.length,0,"an old confirmation cannot approve a replacement review");await oldConfirm;
+  const confirm=h.node("button","Start on this isolated bench").props.onClick;
+  const start=confirm(), duplicate=confirm();assert.equal(h.calls.length,1);
   assert.equal(h.calls[0].args.request.profile,"session-v2-guarded");
   assert.equal(h.calls[0].args.request.serialDiagnostics,true,"diagnostics selection belongs to this explicit Connect");
+  assert.equal(h.calls[0].args.request.recordTraffic,true,"development traffic recording defaults on within native budgets");
   const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-native.json"),"utf8"));
+  const workflow=harness();workflow.render();const recover=click(workflow,"Refresh owned attempts");
+  workflow.pending.shift().resolve([fixture]);await recover;
+  const callsBeforeView=workflow.calls.length;
+  for(const label of ["Diagnostics","Recordings","Charts and controls"])await click(workflow,label);
+  workflow.node("input","Control panel width").props.onChange({target:{value:"40"}});
+  workflow.node("input","Trace height").props.onChange({target:{value:"260"}});
+  assert.equal(workflow.calls.length,callsBeforeView,"pane navigation and resizing are passive");
+  const layout=workflow.html();
+  assert.ok(layout.indexOf('measurement-chart-pane')<layout.indexOf('measurement-detail-pane'),"chart precedes detailed evidence in the actual tree");
+  const stop=click(workflow,"Stop measurement"),stopTwice=click(workflow,"Stop measurement");
+  assert.equal(workflow.calls.at(-1).command,"stop_guarded_v2_measurement");
+  assert.equal(workflow.calls.length,callsBeforeView+1,"one native operation owns stop, join and finish");
+  workflow.pending.shift().reject("lost Stop reply");await stop;await stopTwice;
+  assert.equal(workflow.node("button","Stop measurement").props.disabled,true,"uncertain Stop must not be retried from an old snapshot");
+  const stopPoll=workflow.tick()[0];workflow.pending.shift().resolve(fixture);await stopPoll;
+  assert.equal(workflow.node("button","Arm").props.disabled,true,"a healthy poll cannot undo Stop intent/uncertainty");
+  assert.match(workflow.html(),/No retry or actuator stop assumed/);
+  workflow.unmount();
+  const cleanStop=harness();cleanStop.render();const recoverClean=click(cleanStop,"Refresh owned attempts");
+  cleanStop.pending.shift().resolve([fixture]);await recoverClean;
+  const stoppingClean=click(cleanStop,"Stop measurement");
+  cleanStop.pending.shift().resolve({...fixture,connected:false,joined:true,canArm:false,captureStopConfirmed:true,auditFinished:true});await stoppingClean;
+  assert.doesNotMatch(cleanStop.html(),/blocked after an observation or command-call failure/,"a normal Stop is not a command failure");
+  assert.equal(cleanStop.node("button","Arm").props.disabled,true);
+  cleanStop.unmount();
   const workspaceMap=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-workspace-actions.json"),"utf8"));
   const nextCycle=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-next-cycle.json"),"utf8"));
   const growingHistory=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-growing-history.json"),"utf8"));
@@ -53,21 +88,22 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   assert.equal(servo.node("select","Actuator policy").props.value,"disconnected");
   servo.node("select","Actuator policy").props.onChange({target:{value:"servoDemo"}});
   servo.node("input","Gateway endpoint").props.onChange({target:{value:"fake-endpoint"}});
-  servo.node("input","Isolated Classic CAN bench confirmed").props.onChange({target:{checked:true}});
   servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"25"}});
   servo.node("input","Servo ECU image SHA256").props.onChange({target:{value:servoDto.preflight.ecuImageSha256}});
   const confirmations=["External regulated 5 V / at least 2 A verified","Actual servo connector pinout verified",
     "External supply and ECU common ground verified","Independent physical servo power-off verified",
     "Servo mechanism clear verified","Servo-enabled ECU image and GPIO configuration verified"];
-  assert.equal(servo.node("button","Connect capture").props.disabled,true);
+  assert.equal(servo.node("button","Start measurement").props.disabled,true);
   for(const label of confirmations) {
     assert.equal(servo.node("input",label).props.checked,false);
     servo.node("input",label).props.onChange({target:{checked:true}});
   }
   servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"21"}});
-  await click(servo,"Connect capture");assert.equal(servo.calls.length,0,"invalid GPIO cannot open");
+  await click(servo,"Start measurement");assert.equal(servo.calls.length,0,"invalid GPIO cannot open");
   servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"25"}});
-  const servoStart=click(servo,"Connect capture"), servoTwice=click(servo,"Connect capture");
+  await click(servo,"Start measurement");
+  const confirmServo=servo.node("button","Start on this isolated bench").props.onClick;
+  const servoStart=confirmServo(), servoTwice=confirmServo();
   assert.equal(servo.calls.length,1);
   assert.equal(servo.calls[0].args.request.servoDisconnected,false);
   assert.deepEqual(JSON.parse(JSON.stringify(servo.calls[0].args.request.servoPreflight)),servoDto.preflight);
@@ -143,11 +179,10 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   assert.equal(w.node("button","Disarm").props.disabled,false);
   w.unmount();
   const configured=harness();configured.render();
-  assert.equal(configured.configured().props.connectAllowed,false);
+  assert.equal(configured.configured().props.connectAllowed,true);
   await configured.configured().props.onConnect({network:"Bench CAN",setupRevision:"1"});
-  assert.equal(configured.calls.length,0,"configured connection cannot bypass explicit confirmations");
-  for(const label of ["Isolated Classic CAN bench confirmed","Servo disconnected and unpowered confirmed"])configured.node("input",label).props.onChange({target:{checked:true}});
-  const configuredStart=configured.configured().props.onConnect({network:"Bench CAN",setupRevision:"1"});
+  assert.equal(configured.calls.length,0,"configured selection opens review, not a port");
+  const configuredStart=click(configured,"Start on this isolated bench");
   assert.equal(configured.calls[0].command,"start_configured_guarded_v2_monitor");
   assert.equal(configured.calls[0].args.request.network,"Bench CAN");
   assert.deepEqual(JSON.parse(JSON.stringify(configured.calls[0].args.request)),JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/can-configured-connect.json"),"utf8")),"actual UI request is the exact fixture consumed by native configured setup");
@@ -312,7 +347,7 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   for(const instance of [files,absent,partial]){
     assert.ok(instance.calls.every(call=>["list_guarded_v2_monitors","finish_guarded_v2_audit","finish_guarded_v2_trace"].includes(call.command)),"combined finish never invokes transport or control");instance.unmount();
   }
-  const p=harness(true);assert.match(p.html(),/unavailable in browser preview/);await click(p,"Connect capture");assert.equal(p.calls.length,0);
+  const p=harness(true);assert.match(p.html(),/unavailable in browser preview/);await click(p,"Start measurement");assert.equal(p.calls.length,0);
   // Shared renderer receives real native-produced v2 binding projections.
   const panelDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-defined-panel.json"),"utf8"));
   const statusDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-defined-status.json"),"utf8"));
@@ -358,4 +393,4 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   const beforeRead=received.calls.length;received.render();received.render();received.unmount();assert.equal(received.calls.length,beforeRead);
   custom.unmount();
   console.log("Guarded-v2 monitor: explicit connection, native DTO, passive bounded polls, stale replies and separate closure/audit.");
-})().catch(e=>{console.error(e);process.exitCode=1;});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>clearTimeout(deadline));

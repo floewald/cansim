@@ -1084,6 +1084,86 @@ impl NativeGuardedV2 {
         r.handle.as_ref().ok_or("no source")?.request_capture_stop();
         r.snapshot(id)
     }
+    fn stop_measurement(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
+        self.stop_measurement_with_wait(id, Duration::from_secs(2))
+    }
+    fn stop_measurement_with_wait(
+        &self,
+        id: &str,
+        wait: Duration,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        // Take the worker and mark this attempt busy atomically. Other windows
+        // can still read snapshots, but cannot stage commands or join/finish it.
+        let (mut worker, handle, diagnostics) = {
+            let mut rows = self.lock()?;
+            let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+            if r.operation != "idle" || r.joined || r.command_waiting {
+                return Err("measurement is busy or already closed".into());
+            }
+            let handle = r.handle.clone().ok_or("no source")?;
+            let worker = r.worker.take().ok_or("no guarded worker")?;
+            r.operation = "stoppingMeasurement";
+            // The worker's stop flag rejects queued and newly submitted work.
+            // This is capture Stop, not a fabricated Disarm/actuator-stop receipt.
+            handle.request_capture_stop();
+            (worker, handle, r.diagnostics.clone())
+        };
+        let deadline = Instant::now() + wait;
+        while Instant::now() < deadline {
+            match handle.snapshot() {
+                Ok(s) if s.closed => break,
+                Err(_) => break,
+                _ => std::thread::sleep(Duration::from_millis(2)),
+            }
+        }
+        // A missing Stop reply does not prevent resource release. close retains
+        // the actual failed/unconfirmed receipt, without a second UI Stop action.
+        let close_error = worker.close().err();
+        if let Some(d) = diagnostics {
+            d.finish();
+        }
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        r.joined = true;
+        r.error = r.error.clone().or(close_error);
+        // Keep this busy across file joins too, with no registry lock over I/O.
+        r.audit_finish_attempted = true;
+        let has_recording = r.recording.is_some();
+        let finish_trace =
+            r.recording.is_some() && !r.trace_admission_closed && !r.trace_finish_attempted;
+        if finish_trace {
+            r.trace_finish_attempted = true;
+        }
+        drop(rows);
+        let audit = worker.finish_audit();
+        let trace = if finish_trace {
+            let result = worker.finish_recording();
+            if result.is_err() {
+                // Release the failed writer too, retaining an unfinalized prefix.
+                // Do not retry finish or convert optional failure into Stop truth.
+                let _ = worker.close_recording();
+            }
+            Some(result)
+        } else if has_recording {
+            Some(worker.close_recording())
+        } else {
+            None
+        };
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        match audit {
+            Ok(s) => r.audit_finished = s.finished,
+            Err(e) => {
+                r.error.get_or_insert(e);
+            }
+        }
+        if let Some(Err(e)) = trace {
+            r.trace_finish_error = Some(e);
+        }
+        r.worker = Some(worker);
+        r.operation = "idle";
+        r.snapshot(id)
+    }
     fn take_worker(
         &self,
         id: &str,
@@ -1404,6 +1484,17 @@ pub fn stop_guarded_v2_capture(
     attempt_id: String,
 ) -> Result<NativeGuardedSnapshot, String> {
     state.stop(&attempt_id)
+}
+#[tauri::command]
+pub async fn stop_guarded_v2_measurement(
+    app: tauri::AppHandle,
+    attempt_id: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>().stop_measurement(&attempt_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn close_guarded_v2_monitor(
@@ -2549,11 +2640,11 @@ mod tests {
         let (dir, settings) = fixture();
         let peer = Arc::new(Mutex::new(Peer::default()));
         let live = state
-            .start_with(
+            .start_observed(
                 &leases,
                 &settings,
                 native,
-                || Ok(open(peer.clone())),
+                |capture| Ok(open_observed(peer.clone(), capture)),
                 [0x11; 16],
             )
             .unwrap();
@@ -3295,6 +3386,109 @@ mod tests {
             "test owner did not reach expected state: {:?}",
             state.status(id).unwrap()
         );
+    }
+    #[test]
+    fn measurement_stop_joins_and_finishes_independent_files_without_control_or_retry() {
+        for fail_read in [false, true] {
+            let state = NativeGuardedV2::default();
+            let leases = GatewayLeases::default();
+            let (dir, settings) = fixture();
+            let peer = Arc::new(Mutex::new(Peer::default()));
+            let mut req = request();
+            req.record_traffic = true;
+            req.serial_diagnostics = true;
+            let live = state
+                .start_observed(
+                    &leases,
+                    &settings,
+                    req,
+                    |c| Ok(open_observed(peer.clone(), c)),
+                    [0x11; 16],
+                )
+                .unwrap();
+            peer.lock().unwrap().incoming.extend(vector(
+                include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+                "read.2",
+            ));
+            wait_view(&state, &live.attempt_id, |s| !s.observations.is_empty());
+            peer.lock().unwrap().fail_read = fail_read;
+            if fail_read {
+                wait_view(&state, &live.attempt_id, |s| !s.connected);
+            }
+            let stopped = state.stop_measurement(&live.attempt_id).unwrap();
+            assert!(stopped.joined && stopped.audit_finished);
+            assert_eq!(stopped.capture_stop_confirmed, Some(!fail_read));
+            assert_eq!(
+                stopped.disarm_confirmed, live.disarm_confirmed,
+                "capture Stop cannot manufacture Disarm evidence"
+            );
+            assert!(stopped.recording.as_ref().unwrap().finished);
+            assert_eq!(
+                stopped.serial_diagnostics.as_ref().unwrap().status,
+                "exported"
+            );
+            let saved = state.inspect_recording(&live.attempt_id, "0").unwrap();
+            assert_eq!(
+                serde_json::to_value(saved).unwrap()["summary"]["stopConfirmed"],
+                !fail_read
+            );
+            let before = peer.lock().unwrap().writes.len();
+            assert!(state.stop_measurement(&live.attempt_id).is_err());
+            assert_eq!(
+                peer.lock().unwrap().writes.len(),
+                before,
+                "no repeated stop or reopen"
+            );
+            assert!(peer.lock().unwrap().controls.is_empty());
+            assert!(peer.lock().unwrap().closed);
+            assert!(leases.claim("released before files finish").is_ok());
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+    #[test]
+    fn measurement_stop_preserves_missing_reply_and_independent_trace_close() {
+        for close_trace in [false, true] {
+            let state = NativeGuardedV2::default();
+            let leases = GatewayLeases::default();
+            let (dir, settings) = fixture();
+            let peer = Arc::new(Mutex::new(Peer::default()));
+            let mut req = request();
+            req.record_traffic = true;
+            let live = state
+                .start_with(
+                    &leases,
+                    &settings,
+                    req,
+                    || Ok(open(peer.clone())),
+                    [0x11; 16],
+                )
+                .unwrap();
+            if close_trace {
+                state.close_trace_admission(&live.attempt_id).unwrap();
+            }
+            // Silence only after a valid Ready. Expiring the orchestration wait
+            // closes resources; it must not invent a Stopped or Disarmed reply.
+            peer.lock().unwrap().silent = true;
+            let stopped = state
+                .stop_measurement_with_wait(&live.attempt_id, Duration::from_millis(10))
+                .unwrap();
+            assert!(stopped.joined && stopped.audit_finished);
+            assert_eq!(stopped.capture_stop_confirmed, Some(false));
+            assert_eq!(stopped.disarm_confirmed, live.disarm_confirmed);
+            assert_eq!(stopped.recording.as_ref().unwrap().finished, !close_trace);
+            let saved =
+                serde_json::to_value(state.inspect_recording(&live.attempt_id, "0").unwrap())
+                    .unwrap();
+            if close_trace {
+                assert_eq!(saved["recovery"], "Incomplete");
+                assert!(saved["summary"].is_null());
+            } else {
+                assert_eq!(saved["summary"]["stopConfirmed"], false);
+            }
+            assert!(peer.lock().unwrap().controls.is_empty());
+            assert!(leases.claim("stop timeout released source").is_ok());
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
     #[test]
     fn guarded_v2_workspace_install_revalidates_an_unbound_attempt_after_arm_or_close() {
