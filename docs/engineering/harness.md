@@ -11,6 +11,42 @@
 - Visible module boundaries, comments explaining *why*, and measurements before
   optimization.
 
+## AI/API impact check
+
+AI-operable workflows are a [product requirement](../product/vision-and-scope.md#ai-operable-by-design),
+not a one-off MCP feature. For each meaningful slice, put one short automation
+impact entry in its existing plan/acceptance evidence; do not create a separate
+review process or run extra full gates merely for this entry:
+
+- **Coverage:** identify the user intent, observable state/result and structured
+  application operation an AI/script client needs. Default to delivering that
+  access in the same vertical slice. Record `covered`, `presentation-only`,
+  `no product capability change` (with a reason), or an explicit bounded
+  deferral with a named backlog item and missing acceptance.
+  Presentation-only means gestures/visual styling, not hiding configuration,
+  panel definitions, analysis or execution behind GUI-only actions.
+- **Shared truth:** UI and API call the same application services and resolve
+  explicit workspace/session identity. Do not duplicate engine rules or silently
+  act on a different run. Existing separate-owner limitations must stay visible.
+- **Contract and documentation:** update affected schemas/tool descriptions,
+  reference/guide and a small working example in the same change. Describe
+  inputs, outcomes/errors, units/clocks/raw references, bounds, ownership,
+  cancellation/retry semantics and permissions where affected. Keep unsupported
+  capabilities and client/privacy assumptions explicit; do not require RAG or
+  embedded chat to understand supported operations.
+- **Evidence:** exercise the actual API-to-application boundary for changed
+  behavior, reusing existing composition tests. Check equivalent user intent
+  gives equivalent evidence, plus the relevant invalid/stale/unauthorized case.
+  A manual GUI success does not establish API coverage, or vice versa.
+- **Authority:** AI capability is not permission. Keep the same preflight,
+  resource ownership, explicit approval, required audit and fault latches as
+  human operation. No automatic physical access, Arm, reset, flash or retry is
+  authorized by API parity. Pure UI polish needs no hardware/API control tool.
+
+Review this entry during the already-required scope/review and docs checks.
+Closing a slice updates its coverage/gap status, examples and backlog together;
+do not leave an implemented UI feature indefinitely labelled "AI later".
+
 ## Explanatory comments
 
 Code should leave the next maintainer enough context to change it safely.

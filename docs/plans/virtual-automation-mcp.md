@@ -100,3 +100,25 @@ of the physical servo demonstration or incident#86. The user asked for a
 recommendation, not a push/merge; keep that decision explicit. The current full
 pass replaces the need to repeat the earlier interrupted WT4a gate on unchanged
 code; historical interrupted logs remain incomplete, not retroactively green.
+
+## Cross-cutting delivery rule — 2026-10-26
+
+User elevates AI operability to a core product pillar across the whole workbench.
+Related documentation-only checkpoint from `a2c9483` on the same branch: product
+vision owns the target; the harness owns one AI/API impact entry per slice;
+AGENTS and the PR checklist route contributors to it. Backlog explicitly retains
+the separate-owner and broader workflow gaps. No runtime, tool permissions,
+HIL authority, skill selection or gate command changes.
+
+Acceptance checks: a new recording feature needs shared-service API access or
+an explicit named deferral plus its contracts/examples/tests; a CSS-only change
+can record presentation-only without inventing a tool; physical API parity
+cannot grant Arm/open/reset authority. These policy walkthroughs and focused
+Markdown/diff validation replace any unnecessary rerun of the unchanged743-test
+runtime gate. No extra reviewer or presentation rebuild is required for this
+workflow clarification. Documentation verification receipt:
+`target/cansim/ai-delivery-policy-docs.log`.
+
+Verification: all three policy walkthroughs pass manual inspection; the
+278-file documentation check and full diff whitespace check pass. No product
+capability/API behavior changed, so the existing runtime evidence is reused.

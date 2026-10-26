@@ -18,6 +18,8 @@
 - [ ] Acceptance scope is complete and required findings are closed.
 - [ ] Evidence applies to the current intended code and integration base.
 - [ ] Docs/backlog/handoff agree with the implementation and its non-claims.
+- [ ] AI/API impact is recorded: shared-service access and affected schemas,
+      examples/docs/tests are current, or a scoped gap/deferral is linked.
 - [ ] No unintended changes, confidential artifacts or unresolved conflicts.
 
 Ready is not approval. Obtain approval for this PR/head before merging through

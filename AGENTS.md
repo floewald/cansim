@@ -26,6 +26,9 @@ HIL work to these sources. They supplement this guide; they do not replace it.
 ## Non-negotiables
 
 - Preserve the dependency direction: UI -> application -> domain -> adapters.
+- AI/API usability is a first-class delivery requirement, not a later MCP
+  add-on. Apply the [automation impact check](docs/engineering/harness.md#aiapi-impact-check)
+  to feature plans, tests and documentation; record explicit coverage gaps.
 - The virtual network is the default test and demo environment; hardware tests
   are opt-in.
 - Use TDD for non-trivial behavior, especially timing, recording, decoding,

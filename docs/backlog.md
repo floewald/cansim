@@ -29,6 +29,21 @@ pending. Compatible MCP clients only, not a claim that every AI supports it.
 No embedded chat, RAG, runtime Python, physical tools or cloud upload dependency.
 The user selects this slice before WT4b managed virtual recording.
 
+**Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,
+not an optional endpoint added after GUI work. Every new slice applies the
+[AI/API impact check](engineering/harness.md#aiapi-impact-check), with maintained
+contracts/docs/examples and boundary tests. Default: expose supported user intent
+through the same application service in the same slice; explicitly scope/link
+any deferral. Pure visual gestures need no separate tool.
+
+Coverage gaps under **T5/M5/L3c** include shared desktop-owned workspace/
+session access (the current MCP process owns a separate virtual run),
+structured configuration/panel authoring, measurement lifecycle, recording/
+analysis and test/report workflows. Grow these with their owning feature slices,
+starting with WT4b recording; do not build a parallel AI engine or reader.
+Existing operations are not declared API-complete by this requirement. Physical
+tools still need separately selected scope, authorization, audit and HIL evidence.
+
 The user parks the gateway investigation after10/10 successful warm reconnects
 and requests cleanup/return to implementation. Root cause remains unknown;
 incident#86 stays open, with no further trial/instrumentation/rewrite implied.

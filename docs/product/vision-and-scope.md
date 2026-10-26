@@ -10,6 +10,24 @@ The product is simulator-first. A fully virtual CAN network is a first-class
 environment for exploration, tests, demos, and AI-assisted automation. The
 ESP32 bench then verifies the same behavior on a physical bus.
 
+## AI-operable by design
+
+AI-driven operation is a core product pillar, alongside the human workbench.
+The target is that an authorized client can configure workspaces and panels,
+operate simulations/measurements, inspect original evidence, analyze recordings,
+run tests and produce results through structured application services. It must
+not depend on screen scraping or a provider-specific chat implementation.
+Human UI and automation use the same semantics, owned sessions and evidence;
+MCP is a client adapter, not a second engine or a separate business-logic layer.
+
+This is a product target, not a claim of complete current API coverage. The
+first MCP tracer owns a separate finite virtual session; shared desktop-session
+access and broader workflows remain pending. Every new feature applies the
+[AI/API impact check](../engineering/harness.md#aiapi-impact-check), including
+its supported contract, tests and maintained documentation. Automation never
+creates permission: sensitive data and physical actions retain explicit scope,
+human approval where required, ownership, audit and fault guards.
+
 ## Initial product wedge
 
 - Connect to a virtual CAN bus and show a live trace.
@@ -38,6 +56,8 @@ should make that possible without pretending to clone every CANoe feature.
 
 - A new user can learn CAN through the virtual example network without wiring.
 - A known trace produces the same decoded output every run.
+- A supported engineering workflow can be performed by a human or authorized
+  AI client through the same application semantics, with documented exceptions.
 - The ESP32 bench validates a documented end-to-end scenario.
 - A user can move common interchange artifacts between Cansim and Vector where
   format support is explicitly promised.

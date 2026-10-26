@@ -3,6 +3,12 @@
 Updated: 2026-10-26. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
+AI operability is now a cross-cutting product/delivery rule, not just the first
+MCP slice. See the [harness impact check](../engineering/harness.md#aiapi-impact-check)
+and the [policy receipt](virtual-automation-mcp.md#cross-cutting-delivery-rule--2026-10-26).
+This docs-only clarification from `a2c9483` changes no runtime/permission or gate;
+keep current coverage gaps visible rather than claiming full API parity.
+
 ## Active software checkpoint — local virtual API/MCP
 
 User explicitly prioritizes the first AI slice before WT4b recording, then asks
