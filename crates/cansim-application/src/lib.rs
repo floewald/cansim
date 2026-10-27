@@ -13,8 +13,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 pub use virtual_automation::{
-    VirtualAutomationOperation, VirtualAutomationReceipt, VirtualAutomationSnapshot,
-    VirtualAutomationWorkspace,
+    SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,
+    VirtualAutomationSnapshot, VirtualAutomationWorkspace,
 };
 
 use cansim_core::{
