@@ -22,8 +22,12 @@ codec, immutable platform snapshot, passive guarded query and explicit CLI/raw/
 JSON reader are implemented.39 experimental tests and690 root-gate tests,
 strict lint/format,3 packaging contracts and264 Markdown checks PASS.
 One targeted review's non-write-lane and clock-provenance findings had failing
-regressions then repairs; closure PASS. ESP development compile passed; final
-source-bound packaging is the next software-only step after source commit.
+regressions then repairs; closure PASS. Source9d2d7f6 clean guarded build PASS:
+`hil/artifacts/rust-r4-20261027-f0AiSx/guarded-image/`, app4521d274/422576bytes.
+72 source hashes/3 images/ELF/config independently match; source_bound=true,
+hardware_authorized=false. No serial/hardware action or push/merge. Software
+slice is complete; next is explicit gateway-only flash permission and one
+read-only query with servo OFF, not movement. Flash loses the old RAM fault.
 Native/MCP auto-query and default C support are explicit gaps. Installed board
 remains R3; do not attempt the new query until a separately approved R4 flash.
 

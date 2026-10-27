@@ -261,6 +261,31 @@ not a deployment input. Next: commit verified source, package one clean
 source-bound guarded bundle, then stop before any flash/open. The board remains
 R3 with its existing fault; R4 cannot retroactively extract that old RAM cause.
 
+### R4 source-bound build — ready, not deployed
+
+Verified source commit9d2d7f699ae5d6c0a4bca7d150e9929045c18f3f was packaged
+from a clean checkout with pinned ESP-IDF5.5.5/Xtensa Rust1.97.0.0. Guarded
+bundle: `hil/artifacts/rust-r4-20261027-f0AiSx/guarded-image/` (ignored/local).
+Manifest profile rust-physical-guarded, role gateway, source_bound=true and
+hardware_authorized=false. SDK/compiler/clock/watchdogs/flash layout unchanged.
+Actual final Rust app fits the1MiB partition:422576bytes.
+
+Application SHA2564521d2749ab90f9a94ea53023fddd3937a950cf39353c2b81a185b50a8cd7d02;
+ELF0358e582bdad9b5c2798acd385b9e5615bf8c81736de535578419b2d9d12d5fa.
+Bootloader/partition/config match the prior pinned inputs. Independent read-back
+hash checks match all72 source inputs,3 images, ELF and sdkconfig. Build log:
+`/tmp/cansim-r4-source-build.log`; later documentation-only commits do not replace
+this build identity. Main remains96e1ac5; its three user HIL file hashes match
+the prior receipt. No serial open, flash/reset, CAN command or HIL change.
+
+Next needs separate permission/current role/port/ownership/power confirmation:
+flash only gateway0001 with this exact bundle, then one explicit read-only
+diagnostic query with servo power OFF. No analyser required. Flash loses the
+old in-memory fault; this instruments future occurrences, not retroactive
+extraction or a repair. Do not resume movement, reset/retry to green or treat
+a healthy/absent report as incident closure. Native/MCP auto-query and C parity
+remain outside this slice. No push/merge performed.
+
 ## R3 — delayed Disarm revocation repair (2026-10-27)
 
 Resume this related repair on existing `codex/rust-gateway-experiment`, head
