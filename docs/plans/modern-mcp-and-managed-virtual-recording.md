@@ -313,3 +313,16 @@ finite virtual time, not real-time pacing, replay, HIL/servo acceptance or a
 fix for incident#86. User HIL edits, physical permissions and the unmerged
 demo-branch exception remain unchanged. Next after software acceptance is the
 separately scoped physical servo/debugger preflight, not automatic transmission.
+
+### User-requested efficiency follow-up
+
+Recording implementation checkpoint: `1d5b67c`. The user then requests a harness
+update preferring GPT-6.1 Terra over routine Astra use. The harness now records
+that working preference, explicit escalation, compact fresh-context delegation
+only when authorized, unchanged quality/safety gates and honest usage telemetry.
+It makes no universal quality-equivalence or account-quota claim. Docs-only
+validation is Markdown/diff checking; no runtime suite or further agent review
+is needed. Model routing does not alter skill selection or action authority:
+diagnosis still cannot repair, absent HIL confirmation still blocks hardware,
+and a guide edit still uses the narrow documentation lane. No app settings,
+running model, hardware, push or merge is changed by a repository instruction.

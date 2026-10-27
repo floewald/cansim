@@ -87,6 +87,28 @@ Engineering time and context are finite resources. A slice should obtain enough
 evidence to make its next decision, then move forward; it must not turn routine
 implementation into unbounded rediscovery.
 
+### Model and context budget
+
+User-selected working preference: use **GPT-6.1 Terra** for scoped implementation,
+UI work, tests, documentation and bounded reviews when available. Reserve
+**GPT-6 Astra** for a named difficult reasoning risk or a demonstrated failure
+of the lighter model; explain escalation before spending another agent pass.
+This is a routing preference, not proof of equal quality on every task. Keep
+the same acceptance tests and independent-review requirements. Use the lightest
+reasoning setting that meets them; do not default every job to maximum effort.
+
+When delegation is authorized, prefer a fresh-context agent with the bounded
+task, owning contracts and exact paths instead of cloning the entire chat.
+Do not launch agents just to monitor tests. Read stable instructions once,
+keep full logs out of chat and return compact evidence rather than repeated
+passing output. Waiting on tests is not itself model work; avoid repeatedly
+reanalyzing unchanged state. Preserve a concise on-disk handoff before a limit
+or session transition. Report measured usage only when telemetry is available;
+do not invent a token/cost breakdown or equate API prices with plan allowance.
+
+Compare representative accepted outcomes, rework and elapsed time before
+claiming model equivalence. See [official OpenAI model-selection guidance](https://developers.openai.com/api/docs/guides/model-selection).
+
 Start with the [documentation routes](../README.md) and, for resumed work, the
 [current-work handoff](../plans/current-work.md). Load the selected contracts,
 not the entire documentation tree. Read selected instructions completely and

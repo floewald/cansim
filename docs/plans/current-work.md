@@ -25,7 +25,10 @@ Named owner/admission/revocation/terminal-truth implementation review PASS.
 Final core/native/reference frontend gates PASS, including786 Rust tests and
 doctests,107 native tests/strict lint, clean frontend install/build/aggregate
 and280 Markdown files. Exact frozen-tree receipts are in the plan and ignored
-`background-final-*.log` files. Native
+`background-final-*.log` files. Recording implementation checkpoint: `1d5b67c`.
+The user-requested [model/context budget](../engineering/harness.md#model-and-context-budget)
+now prefers Terra for scoped work and requires a reason for Astra escalation;
+docs-only change, not a running-model/settings change. Native
 visual walkthrough is blocked by the locked Mac; no app was launched. A new
 bridge Hello timeout appeared once during a parallel test; filtered diagnostic
 passed without deadline changes, cause unknown. Next: unlock for the bounded
