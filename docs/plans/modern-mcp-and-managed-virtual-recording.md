@@ -326,3 +326,31 @@ is needed. Model routing does not alter skill selection or action authority:
 diagnosis still cannot repair, absent HIL confirmation still blocks hardware,
 and a guide edit still uses the narrow documentation lane. No app settings,
 running model, hardware, push or merge is changed by a repository instruction.
+
+### Native acceptance and integration approval — 2026-10-27
+
+User unlocks the Mac and authorizes merging the software milestone before
+dockable/UI work and a later real servo workspace demonstration. This explicitly
+supersedes the older demo-ready-before-main hold, not physical safety gates.
+
+Fresh native development build `c1f0cbf` passes Open example→Start→direction_1→
+Advance100ms→Stop→Save→Open owned recording. Visible jobs progress through
+writing/complete at1/5/9 facts, with controls disabled while busy. Save reports9
+finalized facts; the immutable `motor-target-v1` reader displays original raw4
+command at0ns (`0x100`, `ee 02 01`) and raw8 status at100000000ns (`0x101`,
+`0a 00 ee 02 03 00 64 00`), target750/model10. Compact controls and collapsible
+evidence are legible at the tested window size. Screenshots are ignored local
+`target/cansim/virtual-recording-native-{controls,walkthrough}.png`.
+
+The first CUA app selection launched an older installed bundle; its virtual run
+was stopped and it was closed, excluded from acceptance. The actual acceptance
+uses a temporary app bundle containing the exact freshly built development
+executable and local development URL. Owned app/server are now closed. No port,
+hardware control, firmware or AI grant was touched. Other OS/native scale/load
+profiles and physical-servo behavior remain unverified.
+
+Fresh remote main remains tested base `0ef2118`. Final scope audit contains no
+new firmware rewrite or binary capture artifacts. Unrelated HIL files are not
+staged. Only documentation receipts follow the gated implementation; run the
+Markdown/diff check, not another full unchanged runtime suite. Preserve known
+startup/Hello timeout caveats in the PR and leave incident#86 open.

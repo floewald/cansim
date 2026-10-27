@@ -21,8 +21,10 @@ Human UI and automation use the same semantics, owned sessions and evidence;
 MCP is a client adapter, not a second engine or a separate business-logic layer.
 
 This is a product target, not a claim of complete current API coverage. The
-first MCP tracer owns a separate finite virtual session; shared desktop-session
-access and broader workflows remain pending. Every new feature applies the
+MCP adapter supports a separate finite virtual session or explicit shared
+desktop attachment, including managed virtual recording jobs and original-fact
+inspection. Broader authoring/measurement/test workflows remain pending.
+Every new feature applies the
 [AI/API impact check](../engineering/harness.md#aiapi-impact-check), including
 its supported contract, tests and maintained documentation. Automation never
 creates permission: sensitive data and physical actions retain explicit scope,

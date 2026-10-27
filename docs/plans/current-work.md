@@ -28,12 +28,18 @@ and280 Markdown files. Exact frozen-tree receipts are in the plan and ignored
 `background-final-*.log` files. Recording implementation checkpoint: `1d5b67c`.
 The user-requested [model/context budget](../engineering/harness.md#model-and-context-budget)
 now prefers Terra for scoped work and requires a reason for Astra escalation;
-docs-only change, not a running-model/settings change. Native
-visual walkthrough is blocked by the locked Mac; no app was launched. A new
+docs-only change, not a running-model/settings change. The final native virtual
+walkthrough now PASSes on fresh development build `c1f0cbf`: Start/action/100ms/
+Stop/Save/Open,9 finalized original facts and matching raw bytes. The owned app
+and server are closed; hardware and AI grants were untouched. A new
 bridge Hello timeout appeared once during a parallel test; filtered diagnostic
-passed without deadline changes, cause unknown. Next: unlock for the bounded
-virtual-only native visual check; no hardware, push or merge. App/dev-server
-absent at software preflight. Preserve the user's HIL edits.
+passed without deadline changes, cause unknown. User now explicitly authorizes
+merging this **software-only** milestone, then dockable views/UI improvement,
+then a real servo workspace demonstration. The earlier demo-before-main hold
+is superseded; incident#86 and physical-servo acceptance stay pending. Next:
+publish/merge the verified PR, synchronize main in a clean worktree while
+preserving the user's three HIL edits, then begin W2a/UI on a fresh branch.
+No physical action is part of this integration.
 
 ## Completed software milestone — shared desktop / MCP virtual session
 
