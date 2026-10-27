@@ -114,7 +114,8 @@ Arm, drain frozen evidence or retire Unknown. Uncertain writes close all output
 permanently. Default C and existing native/MCP paths are unchanged. One explicit
 R4 flash and healthy/no-retained-fault query now have hardware evidence in the
 [R4 deployment receipt](../../../docs/plans/rust-gateway-experiment.md#r4-authorized-deployment-and-one-query--2026-10-27).
-Fault-path retrieval, CAN capture and incident closure remain unproven.
+Later healthy receive/neutral command-path checks are recorded in that plan.
+Fault-path retrieval and incident closure remain unproven.
 
 Offline decoder (no serial opening), from the repository root:
 
@@ -147,6 +148,38 @@ The directory/files are create-new; failed setup/query can leave empty or
 incomplete files, which are never a successful report. Old images do not answer;
 a missing reply is an error, not proof of health. Initialization and terminal
 clock park cannot be retrieved through this path; a debugger may still be needed.
+
+### Same-open receive diagnostics (experimental host, offline verified only)
+
+This separate harness keeps one port/reservation from opening through capture
+and failure-query. It never exposes Arm or target control. With fresh explicit
+bench permission and external servo supply OFF only:
+
+```sh
+cargo run --offline --manifest-path hil/firmware/rust-gateway/Cargo.toml \
+  --example same-open-diagnostics -- \
+  --port /dev/cu.EXACT-GATEWAY --rust-r4 --isolated-bench --servo-power-off \
+  --seconds 2 --out /absolute/path/NEW-observation-directory
+```
+
+Exactly one Discover/Start/Stop per needed operation, no protocol retry. Capture
+lasts1..10 seconds after Ready; normal reply deadlines remain unchanged. The
+overall budget is seconds+6 and20000 polls, plus at most one2s/256read/8192byte
+fault query on failure. Reads use50ms timeout; OS open/write/flush and disk work
+are not hard-deadline guarantees. An uncertain write or unusable reader inhibits
+querying; old partial-frame tail cannot establish a diagnostic reply. No cleanup
+Stop/reset/re-open/retry follows failure. Healthy Stop needs no query.
+
+Output directory is create-new. After port release: `serial.diag` (4096events/
+64KiB/30s bounded prefix with explicit truncation), `capture.rxv2` (unchanged
+original source receipt) and `observation.json` (original failure versus query
+outcome/export errors, report u64 values as decimal strings). Failed sources
+remain failed even when report retrieval/export succeeds; required export
+failure also makes overall `ok=false`. Empty/incomplete artifacts can remain
+after setup/export failure. No crash durability or complete bus capture claim.
+No app/desktop/MCP path enables this automatically; default C lacks the query.
+Do not flash again merely to run this harness on the already installed R4.
+The command above is preparation, not physical-run authority or a reproducer.
 
 ### Existing guarded control
 

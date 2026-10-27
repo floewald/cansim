@@ -936,6 +936,12 @@ explicit CLI pairs original I/O with historical JSON; normal native/MCP and C
 firmware support are not claimed. First-cause retention and a permanent output-
 uncertainty fence are separate: a diagnostic reply cannot recover a source,
 drain frozen evidence or retire controller work. On-device use remains opt-in.
+An experimental same-open receive harness now uses an explicit consuming
+application inspection seam to freeze the original source receipt and retain
+port/reservation through one failure query. It suppresses capture retries only
+in that selected harness and keeps source, diagnostic and export outcomes
+separate in JSON. Default native/C/MCP behavior and wire grammar are unchanged;
+offline actual-peer composition is not an on-device reproducer or fault fix.
 
 The approved [measurement-run policy](measurement-run-policy.md) uses normal
 Start/Stop measurement with virtual, monitor-only and active-simulation modes.

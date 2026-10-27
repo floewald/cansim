@@ -79,6 +79,35 @@ errors, not readiness, recovery or absence of the underlying problem.
 
 ## Automation and evidence
 
+### Experimental same-open receive harness
+
+The explicit `same-open-diagnostics` example composes the actual application
+receive owner with a capture-only port. Its opt-in `single_attempt()` policy
+keeps the current reply deadlines but suppresses identical discovery/Start
+retries; default owners retain their existing behavior. The consuming
+`close_with_diagnostics` seam first freezes the original receipt, then runs a
+caller-bounded inspection against the same owned port, before transport drop
+and reservation release. It never resumes that consumed session or modifies
+its receipt. No background/native path invokes it automatically.
+
+After discovery/Start/intake/Stop failure, that harness requests one historical
+report. No new CAN control, reset, re-open or cleanup Stop follows failure.
+Uncertain writes or unusable reads inhibit the query. A partial old frame is
+discarded through its delimiter only in the diagnostic parser; original bytes
+remain in the raw attachment. Wrong IDs, conflicting/malformed reports,
+different known boot identity, byte/read/time bounds or silence produce
+unavailable diagnostics, never recovery. A healthy stopped run sends no query.
+Diagnostic success cannot change original failure or the nonzero exit status.
+
+The harness saves a separate unchanged owner archive, full bounded serial
+attachment and versioned `observation.json` after source release. `source_ok`
+describes capture; overall `ok` additionally requires successful raw/archive
+exports. Failed source receipts can be structurally finalized archives without
+becoming healthy. The standalone `fault-diagnostics --decode` reader can decode
+a clean original prefix, but is not a general damaged-capture resynchronizer;
+the same-open parser's tail disposition is separate from the untouched raw log.
+No hardware result, confirmed reproducer or native/MCP integration is implied.
+
 The pure codec and collector expose the same typed data without GUI automation.
 The CLI saves request ID/outcome, original serial diagnostics and versioned JSON.
 u64 identity/time values are decimal strings, preserving browser/AI precision;

@@ -4,6 +4,25 @@ Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
 
 ## Active R4 override — 2026-10-27
 
+### R4b active — same-open receive diagnostic harness, software only
+
+User approves host diagnostic tooling after a healthy post-neutral query; the
+historical reproducer is still UNKNOWN. Existing experiment branch, no hardware
+opening/flash/reset/control/wiring change. Implemented experimental
+`same-open-diagnostics`: one receive-only Start/Stop attempt; on failure, one
+fault query on the SAME owned port before drop/reservation release. Preserve
+original failure independently of diagnostic/export results; uncertain I/O
+inhibits querying. Default native/C/MCP paths unchanged; no new firmware image.
+See [R4b scope/evidence](rust-gateway-experiment.md#r4b--same-open-receive-diagnostic-harness-authorized-offline).
+Acceptance PASS:46 standalone all-target tests,2 focused application ownership/
+retry/unwind tests,strict standalone lint/format,and full root gate692 tests
+plus264 Markdown checks. One targeted review closes reservation/retry risks
+and a red-first overall-export-status regression. Logs `/tmp/cansim-r4b-*.log`.
+No native UI/MCP integration,HIL retrieval or confirmed reproducer. Next is one
+separately authorized bounded receive-only harness trial, not more neutral or
+movement tests. No firmware rebuild/flash needed. Leave servo supply OFF and
+analyser disconnected; if UART proves unusable, consider scoped instrumentation.
+
 ### R4 deployed — healthy diagnostic query and command path verified
 
 **Latest check:** After the successful neutral cycle, user approves one

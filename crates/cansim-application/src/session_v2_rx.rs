@@ -72,6 +72,7 @@ pub struct RxSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     waiting: Option<GatewayPacketV2>,
     first_dispatch: Option<u64>,
     attempts: u8,
+    max_attempts: u8,
     observe_guarded_results: bool,
 }
 fn detail(text: impl Into<String>) -> String {
@@ -195,11 +196,20 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
             waiting: None,
             first_dispatch: None,
             attempts: 0,
+            max_attempts: 3,
             observe_guarded_results,
         })
     }
     pub const fn state(&self) -> RxSessionV2State {
         self.state
+    }
+    /// Opt-in diagnostic procedure: suppress identical discovery/Start retries
+    /// without fabricating a write receipt or shortening the reply deadline.
+    /// This can only reduce traffic; the normal owner retains its three tries.
+    #[must_use]
+    pub fn single_attempt(mut self) -> Self {
+        self.max_attempts = 1;
+        self
     }
     pub const fn frames(&self) -> u64 {
         self.frames
@@ -407,7 +417,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
         } else if matches!(
             self.state,
             RxSessionV2State::Discovering | RxSessionV2State::AwaitingReady
-        ) && self.attempts < 3
+        ) && self.attempts < self.max_attempts
             && now - self.first_dispatch.unwrap() >= u64::from(self.attempts) * 500_000
             && !self.send(self.waiting.clone().unwrap(), now)
         {
@@ -561,6 +571,23 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> RxSessionV2Owner<P, C> {
         self.send(packet, now);
     }
     pub fn close(mut self) -> RxSessionV2Receipt {
+        self.take_receipt()
+    }
+    /// Explicit profile-specific diagnostic work on the SAME source before
+    /// destruction. The historical receipt is immutable; inspection cannot
+    /// resume this consumed session. Caller must bound inspection I/O and keep
+    /// diagnostic failure separate. Port drop precedes lease release even on
+    /// unwind, so no competing application opener can enter during inspection.
+    /// Default close/background/native paths never invoke a diagnostic query.
+    pub fn close_with_diagnostics<T>(
+        mut self,
+        inspect: impl FnOnce(&mut P, &RxSessionV2Receipt) -> T,
+    ) -> (RxSessionV2Receipt, T) {
+        let receipt = self.take_receipt();
+        let diagnostic = inspect(self.port.as_mut().expect("owned port"), &receipt);
+        (receipt, diagnostic)
+    }
+    fn take_receipt(&mut self) -> RxSessionV2Receipt {
         RxSessionV2Receipt {
             state: self.state,
             stop_confirmed: self.state == RxSessionV2State::Stopped && self.first_fault.is_none(),

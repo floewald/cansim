@@ -694,6 +694,11 @@ prefix it was meant to report. A real delayed-overflow regression reproduced
 this. Join cleanup, retain the original failure, and obtain the independent
 passive snapshot; do not equate cleanup failure with missing source evidence.
 Success-only or mutated-report tests cannot prove this failure-reporting path.
+The same-open diagnostic harness additionally exposed an overall JSON success
+flag that ignored required raw/archive export failures while the process exited
+nonzero. Its regression now distinguishes source success from overall evidence
+export success. Structured status and exit semantics must agree for AI/CLI
+consumers; diagnostic success must never replace the original source failure.
 
 ## 2026-10: Reserve evidence for the request's actual effects
 

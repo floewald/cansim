@@ -203,6 +203,77 @@ and separately bounded comparison/servo-demo acceptance, not more automatic runs
 
 ## R4 — first-fault USB diagnostics (offline authorization,2026-10-27)
 
+### R4b — same-open receive diagnostic harness (authorized offline)
+
+User approves continuing diagnostics; the reproducer remains UNKNOWN. Keep the
+existing investigation branch; no firmware change, flash, physical opening,
+movement or retry campaign in this slice. Outcome: opt-in experimental host
+harness using the real application receive owner over one owned serial
+stream. On discovery/Start/intake/Stop failure, consume capture into an immutable
+receipt while retaining its port/reservation for one explicit diagnostic
+inspection; query the first fault once before releasing that same stream.
+Preserve original owner receipt/error separately from diagnostic
+success/unavailability. No Arm/target API is exposed. Default native/C paths
+stay unchanged; this is a harness tracer before desktop integration.
+
+The application owner retains port/reservation through final query and drop.
+Capture writes are strict Discover/Start/Stop, once per operation; an explicit
+single_attempt policy suppresses the owner's duplicate dispatches without
+fabricated adapter write results. Default retry/deadline behavior is unchanged.
+Diagnostic write is one exact
+query with no partial/flush-error replay. Uncertain prior writes or an unusable
+read path inhibit querying; mark unavailable instead. Query parsing must handle
+any already-consumed partial frame tail without treating old bytes as a reply.
+Bound capture to1..10 seconds after Ready, handshake/Stop via current owner,
+overall polls/time, raw retention and diagnostic2s/256reads/8192bytes. No claim
+of hard OS/storage deadlines. Stop on first failure; no automatic cleanup Stop
+after failure, reset, re-open, re-arm or fallback. Save create-new raw/owner
+archive and machine-readable summary after port release; no raw bytes committed.
+
+| Claim | Focused evidence / near miss | Still unproven |
+| --- | --- | --- |
+| One source and no recovery/control | Actual Rust peer and real Rx owner, fragmented replies, fault before discovery/after Start/during intake; opener/drop/query ordering and exact writes | Physical reproducer or causal USB timing |
+| First failure survives retrieval | Query success/failure/unavailable with original Failed receipt and nonzero command outcome unchanged; healthy path sends no query | On-device retrieval after a fault |
+| Bounded original evidence survives | DiagnosticSerial plus original receipt/archive reopen and JSON; partial-frame tail, wrong ID, absent reply, retention/error cases | Native UI/MCP integration and crash durability |
+
+AI/API impact: explicit CLI and versioned JSON/raw-linked report, no GUI-only
+feature or new physical MCP authority. Add exact usage/limits to Rust guide.
+Use red-first tests, one targeted review for retained lifetime/no-extra-writes/
+first-error fidelity, focused standalone tests/lint and docs plus final relevant
+root gate only if product sources change. Do not rebuild the deployed image.
+
+#### R4b software acceptance
+
+Application seam regression first fails because no single-attempt/retained-port
+inspection exists, then passes. Default three-attempt behavior, actual stream
+drop before lease release and inspection-unwind cleanup also pass. Real Rust
+peer + real receive owner cover pre-discovery Failed, Start timeout, post-Ready
+fault/Stop timeout and an already-consumed partial frame at1/7/256-byte widths.
+Exactly one opener, no TxRequest, no duplicate capture writes; successful query
+retains original Failed receipt. Absent/wrong-ID/foreign-boot/byte-budget/partial
+query replies stay unavailable. Uncertain capture write/flush/read inhibits
+query. Healthy Stop sends none. Original DiagnosticSerial bytes and unchanged
+archive reopen retain Failed; the existing offline decoder reconstructs the
+same report JSON from the clean raw prefix. These are synthetic fault scenarios,
+NOT reproduction of the historical bench incident.
+
+One targeted review closes the planned ownership/retry hazards by keeping the
+actual stream inside the application owner through inspection and suppressing
+dispatch at owner policy, not by fabricating adapter outcomes. Its export-status
+finding fails red before overall JSON `ok` includes required raw/archive export
+success; separate `source_ok` remains source-only. Focused closure PASS; lesson
+recorded in the existing harness lessons. No new review tier.
+
+46 standalone all-target tests, strict Clippy/format and root `cargo xtask check`
+(692 tests,264 Markdown files) PASS. Focused root seam tests2 PASS. Logs:
+`/tmp/cansim-r4b-{owner-red,owner-green,composition-red,export-red,final-focused,all-targets,final-lint,core-gate,docs}.log`.
+Only host/example/application seam/tests/docs changed; deployed R4 firmware is
+unchanged, not rebuilt/flashed. Primary main/user HIL edits remain untouched.
+No serial opening, CAN command, powered movement or analyser/wiring change in
+this slice. Default native/C/physical MCP paths remain unchanged. Next needs
+fresh authorization for one bounded receive-only harness attempt. Hardware
+fault-path retrieval and historical cause remain open; no push/merge.
+
 Continue this related investigation on the existing Rust experiment branch,
 head69ba8f2; main/user HIL edits remain untouched. After the successful R3
 gateway-only session, a same-boot/epoch1 DiscoveryReport reports Failed before
