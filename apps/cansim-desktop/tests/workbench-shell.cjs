@@ -53,11 +53,15 @@ const load = file => {
       if (name === "./FiniteRecordingControls") return finiteRecordings;
       if (name === "./WorkspacePanel") return workspacePanel;
       if (name === "./VirtualWorkspaceRecordings") return virtualRecordings;
+      if (name === "./dockLayout") return dockLayout;
+      if (name === "./VirtualGraphics") return virtualGraphics;
+      if (name === "./DetachedVirtualGraphics") return detachedGraphics;
       if (name === "./VirtualMotorWorkspace") return virtualWorkspace;
       if (name.endsWith(".css")) return {};
       return require(name);
     },
     document: { getElementById: () => ({}) },
+    window: {location: {search: ""}}, URLSearchParams,
   }, { filename: file });
   return exports;
 };
@@ -76,6 +80,9 @@ const latest = load("LatestMessages.tsx");
 const finiteRecordings = load("FiniteRecordingControls.tsx");
 const workspacePanel = load("WorkspacePanel.tsx");
 const virtualRecordings = load("VirtualWorkspaceRecordings.tsx");
+const dockLayout = load("dockLayout.ts");
+const virtualGraphics = load("VirtualGraphics.tsx");
+const detachedGraphics = load("DetachedVirtualGraphics.tsx");
 const virtualWorkspace = load("VirtualMotorWorkspace.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];

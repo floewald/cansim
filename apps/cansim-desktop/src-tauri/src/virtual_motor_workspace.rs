@@ -44,6 +44,14 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    fn pinned(&self, source: &GraphicsSource) -> Result<Snapshot, String> {
+        let snapshot = self.get(&source.token)?;
+        if snapshot.instance_id != source.instance_id || snapshot.session_ref != source.session_ref
+        {
+            return Err("Graphics source is unavailable; the run was replaced".into());
+        }
+        Ok(snapshot)
+    }
     fn bind_storage(&self, directory: PathBuf) -> Result<(), String> {
         self.0
             .lock()
@@ -174,6 +182,138 @@ impl NativeVirtualMotorWorkspace {
         let revision = self.0.lock().unwrap().revision().to_string();
         self.control_at(token, &revision, action)
     }
+}
+
+#[derive(Clone, Debug)]
+struct GraphicsSource {
+    instance_id: String,
+    session_ref: String,
+    token: String,
+    invalid: bool,
+}
+
+#[derive(Default)]
+struct GraphicsState {
+    source: Option<GraphicsSource>,
+    opening: bool,
+}
+impl GraphicsState {
+    fn reserve(&mut self, source: GraphicsSource, window_exists: bool) -> Result<(), String> {
+        if self.opening || window_exists {
+            return Err("Graphics is already detached".into());
+        }
+        self.source = Some(source);
+        self.opening = true;
+        Ok(())
+    }
+    fn finish_open(&mut self, succeeded: bool) {
+        self.opening = false;
+        if !succeeded {
+            self.source = None;
+        }
+    }
+}
+#[derive(Default)]
+pub(crate) struct NativeGraphics(Mutex<GraphicsState>);
+
+#[tauri::command]
+pub(crate) async fn open_virtual_graphics(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    workspace: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    graphics: tauri::State<'_, NativeGraphics>,
+    instance_id: String,
+    session_ref: String,
+    token: String,
+) -> Result<(), String> {
+    use tauri::Manager;
+    if window.label() != "main" {
+        return Err("Only the main workbench can detach graphics".into());
+    }
+    let source = GraphicsSource {
+        instance_id,
+        session_ref,
+        token,
+        invalid: false,
+    };
+    workspace.pinned(&source)?;
+    let mut selected = graphics.0.lock().map_err(|_| "graphics lock unavailable")?;
+    selected.reserve(source, app.get_webview_window("virtual-graphics").is_some())?;
+    drop(selected);
+    let result = tauri::WebviewWindowBuilder::new(
+        &app,
+        "virtual-graphics",
+        tauri::WebviewUrl::App("index.html?view=virtual-graphics".into()),
+    )
+    .title("Cansim · virtual graphics")
+    .inner_size(800.0, 600.0)
+    .build();
+    let mut selected = graphics.0.lock().map_err(|_| "graphics lock unavailable")?;
+    selected.finish_open(result.is_ok());
+    result.map(|_| ()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub(crate) fn get_detached_virtual_graphics(
+    window: tauri::WebviewWindow,
+    workspace: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    graphics: tauri::State<'_, NativeGraphics>,
+) -> Result<Snapshot, String> {
+    if window.label() != "virtual-graphics" {
+        return Err("Not the detached graphics window".into());
+    }
+    let mut selected = graphics.0.lock().map_err(|_| "graphics lock unavailable")?;
+    let source = selected
+        .source
+        .as_mut()
+        .ok_or("Graphics source unavailable")?;
+    if source.invalid {
+        return Err("Graphics source is unavailable; the run was replaced".into());
+    }
+    match workspace.pinned(source) {
+        Ok(snapshot) => Ok(snapshot),
+        Err(_) => {
+            source.invalid = true;
+            Err("Graphics source is unavailable; the run was replaced".into())
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) fn redock_virtual_graphics(window: tauri::WebviewWindow) -> Result<(), String> {
+    if window.label() != "virtual-graphics" {
+        return Err("Not the detached graphics window".into());
+    }
+    window.close().map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub(crate) fn virtual_graphics_detached(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    graphics: tauri::State<'_, NativeGraphics>,
+) -> Result<Option<GraphicsDescriptor>, String> {
+    use tauri::Manager;
+    if window.label() != "main" {
+        return Err("Only the main workbench can inspect layout".into());
+    }
+    if app.get_webview_window("virtual-graphics").is_none() {
+        return Ok(None);
+    }
+    let selected = graphics.0.lock().map_err(|_| "graphics lock unavailable")?;
+    Ok(selected.source.as_ref().map(|source| GraphicsDescriptor {
+        instance_id: source.instance_id.clone(),
+        session_ref: source.session_ref.clone(),
+        token: source.token.clone(),
+    }))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GraphicsDescriptor {
+    instance_id: String,
+    session_ref: String,
+    token: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -641,6 +781,48 @@ pub(crate) async fn disable_virtual_ai_access(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn graphics_source_pins_owner_and_run_without_mutation() {
+        let owner = NativeVirtualMotorWorkspace::default();
+        let first = owner.load(None).unwrap();
+        let source = GraphicsSource {
+            instance_id: first.instance_id.clone(),
+            session_ref: first.session_ref.clone(),
+            token: first.token.clone(),
+            invalid: false,
+        };
+        let mut windows = GraphicsState::default();
+        windows.reserve(source.clone(), false).unwrap();
+        assert!(
+            windows.reserve(source.clone(), false).is_err(),
+            "concurrent opens are bounded"
+        );
+        windows.finish_open(true);
+        assert!(
+            windows.reserve(source.clone(), true).is_err(),
+            "existing window is bounded"
+        );
+        windows.reserve(source.clone(), false).unwrap();
+        windows.finish_open(false);
+        assert!(
+            windows.source.is_none(),
+            "failed creation cannot retain a source"
+        );
+        let again = owner.pinned(&source).unwrap();
+        assert_eq!(again.revision, first.revision);
+        assert_eq!(again.virtual_time_ns, first.virtual_time_ns);
+        let foreign = GraphicsSource {
+            instance_id: "foreign".into(),
+            ..source.clone()
+        };
+        assert!(owner.pinned(&foreign).is_err());
+        owner.control(&first.token, Control::Start {}).unwrap();
+        owner.control(&first.token, Control::Stop {}).unwrap();
+        let replacement = owner.control(&first.token, Control::NewRun {}).unwrap();
+        assert_ne!(replacement.session_ref, source.session_ref);
+        assert!(owner.pinned(&source).is_err());
+    }
 
     fn fixture(snapshot: &Snapshot) -> serde_json::Value {
         assert!(!snapshot.instance_id.is_empty());

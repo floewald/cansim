@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "virtual-graphics",
+  "description": "Detached virtual graphics uses only host commands.",
+  "windows": ["virtual-graphics"],
+  "permissions": []
+}

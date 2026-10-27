@@ -29,6 +29,7 @@ function harness({preview = false} = {}) {
       return current;
     }
     if (command === 'get_virtual_ai_access') return access;
+    if (command === 'virtual_graphics_detached') return null;
     if (command === 'enable_virtual_ai_access') {
       access = {enabled:true, mode:args.mode, endpoint:'127.0.0.1:12345', token:'PRIVATE', config:'SECRET CONFIG'};
       return access;
@@ -44,6 +45,13 @@ function harness({preview = false} = {}) {
   }
   vm.runInNewContext(compile('VirtualMotorWorkspace.tsx'), {exports:out, window, navigator, require(name) {
     if (name === './desktopBridge') return {browserPreview:preview, invoke};
+    if (name === './dockLayout' || name === './VirtualGraphics') {
+      const module = {};
+      vm.runInNewContext(compile(name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), {exports:module, require(child) {
+        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('button', {onClick:() => props.onSelect('23')}, 'Select raw chart point')};
+        return require(child);
+      }}); return module;
+    }
     if (name === './EngineeringChart') return {EngineeringChart: props => React.createElement('button', {onClick:() => props.onSelect('23')}, 'Select raw chart point')};
     if (name === './WorkspacePanel' || name === './VirtualWorkspaceRecordings') {
       const panel = {};
@@ -66,6 +74,9 @@ function harness({preview = false} = {}) {
     async mount() {await React.act(async () => {root.render(React.createElement(out.VirtualMotorWorkspace)); await flush();});},
     async click(label) {await React.act(async () => {await props(element('BUTTON', label)).onClick(); await flush();});},
     async change(tag, label, value) {await React.act(async () => props(element(tag, label)).onChange({target:{value}}));},
+    async drag(from, to) {await React.act(async () => {props(element('HEADER', from)).onDragStart({dataTransfer:{setData(){}}}); props(element('HEADER', to)).onDrop({preventDefault(){}});});},
+    async cancelDragAndDrop(from, to) {await React.act(async () => {const source=props(element('HEADER', from)); source.onDragStart({dataTransfer:{setData(){}}}); source.onDragEnd(); props(element('HEADER', to)).onDrop({preventDefault(){}});});},
+    paneOrder: label => element('HEADER', label).parentNode.style.order,
     async tick() {await React.act(async () => {await Promise.all([...timers].map(f => f())); await flush();});},
     async startClick(label) {await React.act(async () => {props(element('BUTTON', label)).onClick(); await flush();});},
     async startTick() {await React.act(async () => {for (const f of [...timers]) f(); await flush();});},
@@ -77,7 +88,7 @@ function harness({preview = false} = {}) {
 module.exports = {harness,snapshot,fixture};
 if (require.main === module) (async () => {
   const h = harness(); await h.mount();
-  assert.deepEqual(h.calls.map(c => c.command).sort(), ['get_virtual_ai_access', 'get_virtual_motor_workspace']);
+  assert.deepEqual(h.calls.map(c => c.command).sort(), ['get_virtual_ai_access', 'get_virtual_motor_workspace', 'virtual_graphics_detached']);
   assert.ok(!h.text().includes('no virtual workspace is open'), 'empty startup is quiet');
   await h.click('Open example'); assert.equal(h.calls.at(-1).args.expectedRevision, '0');
   assert.match(h.text(), /desktop-instance:1/, 'UI exposes the same session reference as MCP');
@@ -86,6 +97,13 @@ if (require.main === module) (async () => {
   assert.match(h.text(), /100 ms virtual time/); assert.match(h.text(), /8 ticks/);
   assert.equal(h.calls.at(-1).command, 'get_virtual_motor_workspace', 'poll is passive, never Advance');
   await h.click('Select raw chart point'); assert.match(h.text(), /Selected raw #23/);
+  let open = null;
+  h.on('open_virtual_graphics', args => { assert.deepEqual(JSON.parse(JSON.stringify(args)), {instanceId:'desktop-instance',sessionRef:'desktop-instance:1',token:'1'}); open=args; });
+  h.on('virtual_graphics_detached', () => open);
+  const beforeDetach=h.calls.length;
+  await h.click('Detach graphics'); assert.match(h.text(), /Graphics is detached/);
+  open=null; await h.tick(); assert.ok(!h.text().includes('Graphics is detached'));
+  assert.ok(h.calls.slice(beforeDetach).every(c=>['open_virtual_graphics','virtual_graphics_detached','get_virtual_motor_workspace'].includes(c.command)),'view lifecycle never controls the owner');
   h.setCurrent(snapshot(5, {token:'2', sessionRef:'desktop-instance:2'})); await h.tick();
   assert.ok(!h.text().includes('Selected raw #23'), 'external replacement clears old selection');
   await h.click('Start virtual run'); assert.equal(h.calls.at(-1).args.token, '2');
@@ -127,6 +145,24 @@ if (require.main === module) (async () => {
   await h.click('Disable AI access'); assert.ok(!h.text().includes('SECRET CONFIG'));
   assert.equal(h.calls.at(-1).command, 'disable_virtual_ai_access', 'disable does not Stop simulation');
   await h.unmount(); assert.equal(timers.size,0);
+  const pinned = harness(); let child={instanceId:'desktop-instance',sessionRef:'desktop-instance:1',token:'1'};
+  pinned.setCurrent(snapshot(9)); pinned.on('virtual_graphics_detached',()=>child); await pinned.mount();
+  assert.match(pinned.text(),/Graphics is detached/);
+  assert.equal(pinned.props('DIV','Inline virtual graphics').hidden,true);
+  pinned.setCurrent(snapshot(10,{token:'2'})); await pinned.tick();
+  assert.match(pinned.text(),/remains pinned to desktop-instance:1/, 'replacement shows the new run and retains the old child source');
+  assert.equal(pinned.props('DIV','Inline virtual graphics').hidden,false);
+  assert.equal(pinned.props('BUTTON','Detach graphics').disabled,true);
+  await pinned.unmount();
+  const reloaded=harness(); reloaded.setCurrent(snapshot(10,{token:'2'})); reloaded.on('virtual_graphics_detached',()=>child); await reloaded.mount();
+  assert.match(reloaded.text(),/remains pinned to desktop-instance:1/, 'reload preserves old child source');
+  assert.equal(reloaded.props('DIV','Inline virtual graphics').hidden,false);
+  child=null; await reloaded.tick(); assert.ok(!reloaded.text().includes('remains pinned'));
+  assert.equal(reloaded.props('BUTTON','Detach graphics').disabled,false);
+  reloaded.on('open_virtual_graphics', args=>{child=args;}); await reloaded.click('Detach graphics');
+  assert.equal(child.sessionRef,'desktop-instance:2','reopening explicitly selects the current run');
+  assert.match(reloaded.text(),/Graphics is detached/);
+  await reloaded.unmount();
   const stopped = harness(); stopped.setCurrent(snapshot(20,{phase:'running'})); await stopped.mount();
   const lostAction = stopped.defer('control_virtual_motor_workspace'); await stopped.startClick('Advance 100 ms');
   await stopped.settle(lostAction,'lost',true);

@@ -1564,6 +1564,7 @@ fn main() {
         .manage(hardware_setup::NativeCanSetup::default())
         .manage(hardware_setup_storage::CanSetupStorageIo::default())
         .manage(virtual_motor_workspace::NativeVirtualMotorWorkspace::default())
+        .manage(virtual_motor_workspace::NativeGraphics::default())
         .manage(virtual_motor_workspace::NativeVirtualAiAccess::default())
         .manage(DesktopState {
             gateway_leases: gateway_lease::GatewayLeases::default(),
@@ -1579,6 +1580,10 @@ fn main() {
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
             virtual_motor_workspace::get_virtual_motor_workspace,
+            virtual_motor_workspace::open_virtual_graphics,
+            virtual_motor_workspace::get_detached_virtual_graphics,
+            virtual_motor_workspace::redock_virtual_graphics,
+            virtual_motor_workspace::virtual_graphics_detached,
             virtual_motor_workspace::control_virtual_motor_workspace,
             virtual_motor_workspace::list_virtual_recordings,
             virtual_motor_workspace::get_virtual_workspace_job,

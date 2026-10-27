@@ -9,6 +9,7 @@ import { GuardedV2Monitor } from "./GuardedV2Monitor";
 import { createRoot } from "react-dom/client";
 import { WorkbenchShell } from "./WorkbenchShell";
 import { VirtualMotorWorkspace } from "./VirtualMotorWorkspace";
+import { DetachedVirtualGraphics } from "./DetachedVirtualGraphics";
 import { HardwareWorkspace } from "./HardwareWorkspace";
 import { CanHardwareSetup } from "./CanHardwareSetup";
 import { LatestMessages } from "./LatestMessages";
@@ -346,4 +347,5 @@ export function App() {
     </section>
   </WorkbenchShell>;
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(window.location.search === "?view=virtual-graphics" ? <DetachedVirtualGraphics />
+  : window.location.search === "" || window.location.search === "?preview=1" ? <App /> : <main>Unsupported view.</main>);
