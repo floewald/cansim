@@ -24,6 +24,36 @@ use std::time::{Duration, Instant};
 fn main() {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     match parse_arguments(&arguments) {
+        Ok(CliCommand::ValidateMotorWorkspace { input }) => {
+            match cansim_cli::read_motor_workspace(&input) {
+                Ok(definition) => println!(
+                    "Valid virtual motor workspace: {} (no run started; no hardware access)",
+                    definition.spec().name
+                ),
+                Err(error) => {
+                    eprintln!("Workspace validation failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Ok(CliCommand::RunMotorWorkspace {
+            input,
+            action,
+            duration_ms,
+        }) => {
+            let result = cansim_cli::read_motor_workspace(&input).and_then(|definition| {
+                definition
+                    .run(&action, duration_ms)
+                    .map_err(|error| error.to_string())
+            });
+            match result {
+                Ok(report) => println!("{}", cansim_cli::render_motor_workspace(&report)),
+                Err(error) => {
+                    eprintln!("Virtual workspace run failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Ok(CliCommand::ListSerialDevices) => match discover_devices(&SerialDeviceDiscovery) {
             Ok(inventory) => print!("{}", render_device_inventory(&inventory)),
             Err(error) => {

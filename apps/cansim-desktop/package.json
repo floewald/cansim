@@ -10,8 +10,8 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test:frontend": "npm run test:guarded-v2 && npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:layout-preview && npm run test:tooling",
-    "test:guarded-v2": "node tests/guarded-v2.cjs && node tests/guarded-saved-recording.cjs",
+    "test:frontend": "npm run test:guarded-v2 && npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:virtual-workspace && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:layout-preview && npm run test:tooling",
+    "test:guarded-v2": "node tests/guarded-v2.cjs && node tests/guarded-saved-recording.cjs && node tests/guarded-reconciliation.cjs",
     "test:layout-preview": "node tests/layout-preview.cjs",
     "test:tooling": "node tests/devops-contract.cjs",
     "test:h2": "node tests/h2-observation.cjs",
@@ -19,6 +19,7 @@
     "test:shell": "node tests/workbench-shell.cjs",
     "test:settings": "node tests/recording-storage-settings.cjs",
     "test:finite-recordings": "node tests/finite-recordings.cjs",
+    "test:virtual-workspace": "node tests/dock-layout.cjs && node tests/detached-entry.cjs && node tests/virtual-workspace.cjs && node tests/virtual-workspace-shared.cjs && node tests/virtual-workspace-recording.cjs",
     "test:hardware": "node tests/hardware-device-list.cjs && node tests/can-hardware-setup.cjs",
     "test:chart": "node tests/engineering-chart.cjs",
     "test:chart-viewport": "node tests/chart-viewport.cjs",
@@ -41,6 +42,6 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
     "typescript": "^5.0.0",
-    "vite": "^7.0.0"
+    "vite": "^7.3.7"
   }
 }

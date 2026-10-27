@@ -2,6 +2,7 @@
 members = [
     "apps/cansim-desktop/src-tauri",
     "crates/cansim-application",
+    "crates/cansim-automation",
     "crates/cansim-cli",
     "crates/cansim-core",
     "crates/cansim-definition",
@@ -10,6 +11,7 @@ members = [
     "crates/cansim-motor-target-v1",
     "crates/cansim-physical",
     "crates/cansim-recording-local",
+    "crates/cansim-workspace-local",
     "xtask",
 ]
 resolver = "3"

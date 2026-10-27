@@ -24,6 +24,109 @@ backwards steps within a period as well as across output boundaries. Safe Rust
 does not eliminate these timing-logic defects. No historical gateway cause or
 physical timing claim follows from this software repair.
 
+## 2026-10: A detached view must not mount an execution-owning entry point
+
+Sharing the intended session backend is insufficient if the new window mounts
+the whole application: an unrelated startup effect may create/run a fixture.
+Use an explicit passive entry and test open/reload through its real bootstrap,
+not just the child component. Keep window permissions source/label scoped and
+reject delayed replies after view/source invalidation. This is view-lifetime
+evidence, not a new engine or a same-account security sandbox.
+
+## 2026-10: Freeze admission receipts before launching background work
+
+A worker can update an atomic progress counter before its admitting call
+returns. Re-reading that counter while projecting an otherwise pre-operation
+snapshot makes the accepted receipt scheduling-dependent. Capture the pending
+job and recording metadata before launch; expose live counters only through
+later inspection. Keep a deterministic near-miss test that changes live
+progress before projecting admission. A real native producer fixture should
+retain those counters, clocks and raw bytes rather than normalizing away the
+race. Synchronous spawn failure must still return its actual terminal failure.
+
+## 2026-10: Recording admission is not a whole-fixture transaction
+
+Managed transmission admission protects one transport operation, not previously
+dispatched scheduler time, plant changes or earlier emissions. Stage a recorded
+session through its initial durable drain before installing Running; test a
+failure after `RecordingStarted`, not only directory creation. Later emission/
+write failure must retain admitted evidence and latch clean-Save refusal. Test
+the actual partial prefix and clock, not assumed rollback. Measure the real
+writer inside the intended request budget before wiring UI/API controls; a
+successful tiny trace does not prove a maximum-rate step fits a client deadline.
+
+## 2026-10: Verify a protocol revision with its actual consumer schema
+
+The modern MCP path passed direct discovery/tool tests but the official current
+SDK refused its first tool list: the new cacheable-result fields were missing.
+Discovery has the same requirement even though the probe accepted its minimal
+shape. Add required-field regressions against the authoritative schema and run
+the real client through discovery, list and tool execution—not only connection.
+Use zero-TTL/private catalogues so an access grant never leaks through a shared
+cache. This is wire compatibility, not additional application permission or
+every vendor host's UI acceptance.
+
+## 2026-10: Preserve raw JSON through the actual transport envelope
+
+The shared-desktop bridge's first real Tool request failed before dispatch:
+Serde's internally tagged enum buffers its variant and cannot deserialize
+`serde_json::RawValue` directly. An externally tagged private envelope preserves
+the direct parser and duplicate-field rejection. Keep an actual socket and
+stdio-to-owner composition test; compiling structs or passing only Hello does
+not establish Tool compatibility. The independent SDK reproduced the failure
+and passed after rebuilding the fixed host and adapter. This changes no physical
+authority or client trust boundary.
+
+## 2026-10: A search-path miss is not an acquisition failure
+
+A one-shot analyser check refused its gateway opening because the original
+supervisor treated every `failed` substring as a source fault. The FX2 firmware
+was absent in the first search directory but successfully loaded from the next.
+Recognize only that exact startup sequence, require the matching successful
+open/upload and ordinary transfer receipts, and retain the original messages.
+Test unresolved/wrong-file fallback and genuine acquisition errors alongside
+the valid case. A parser repair must preserve deadline, ownership and no-retry
+guards in the actual supervisor, not only its isolated parser test. Offline
+replay is not a rerun of hardware or closure of a watchdog incident. See the
+[bounded receipt](../../hil/fixtures/workspace-analyser-check-2026-10-25.md#offline-readiness-repair).
+
+The final-verifier review also found that a hash-pinned saved Python analyser
+relied on metadata assertions: an inherited `PYTHONOPTIMIZE` could disable them
+while leaving hardcoded output labels unchanged. Source identity alone does not
+preserve execution semantics. Force the intended child interpreter settings and
+test the actual child under an optimized parent; keep acceptance guards enabled
+independently of Python's `assert` mode.
+
+## 2026-10: Audit retirement is an asynchronous lifecycle phase
+
+The growing command-audit review found two boundary risks: admitting Arm near
+capacity without reserving a complete cycle, and linking late old evidence after
+an already queued retirement boundary. Reserve worst-case outcome/boundary bytes
+before new control. At boundary submission enter an explicit retiring state;
+keep intake alive but retain late old TX evidence unlinked and faulted, and
+compact/re-arm only after the exact boundary ACK. Test both a blocked boundary
+with late input and clean near-capacity refusal, not only sequential cycles.
+
+The forty-cycle native test also caught passive audit byte accounting changing
+selection revision before Disarm staging. Keep accounting out of the authority
+comparison while retaining actual can-Arm/target/Disarm eligibility and faults.
+A lower-layer semantic regression protects that distinction. These are software
+ordering/memory checks, not long-duration hardware-reliability evidence. See
+[WT3b2](../plans/python-defined-motor-workspace.md#wt3b2--growing-required-audit-and-bounded-live-command-history).
+
+## 2026-10: Recover ownership after an uncertain token-changing action
+
+The virtual workspace review found that lost New-run/reload replies strand a
+UI that can refresh only its old token. Keep stale-token mutation refusal, but
+offer explicit passive current-owner recovery, including after webview reload.
+Test successful native replacement plus lost response, then recover and act on
+the new token. Recovery must neither start nor replace a run. The later shared
+desktop/MCP slice permits passive current-owner following on mount, but never
+uses it to acknowledge a lost-mutation uncertainty latch. The same boundary
+check found serde internally tagged unit variants
+ignore extra keys despite `deny_unknown_fields`; empty struct variants preserve
+the strict no-extra-input contract. Exercise actual JSON, not only Rust enums.
+
 ## 2026-10: Place async test barriers at publication boundaries
 
 The growing-RX blocked-writer test could overflow its capacity1 queue before
@@ -722,3 +825,33 @@ permanent uncertain-output fence prevents later calls from reopening a failed
 write. Label handler time and post-detection counters honestly, rather than
 claiming electrical-event timestamps. This improves observability, not fault
 recovery or proof of the historical physical trigger.
+
+## 2026-10: File validation must not open a device before rejecting its type
+
+The workspace reader initially checked `is_file` only after `File::open`.
+That can open a serial device (and disturb control lines) or block on a FIFO
+despite a later rejection. A local FIFO regression with a bounded test-child
+timeout fails before the fix. Preflight regular-file metadata, reject symlinks
+and retain a descriptor check; a nearby valid file still succeeds. Metadata
+checks alone are not an adversarial pathname-race sandbox. Never use actual
+serial hardware as the negative test for an offline file reader.
+
+The later cyclic-workspace gate exposed a blind spot in that test's timeout:
+executable startup can consume its budget before the reader runs. The bounded
+FIFO check now calls the exact shared reader on a worker inside the already
+started test process. Regular-file/symlink CLI cases remain end-to-end. This
+keeps blocking detection at the file boundary without equating process startup
+latency with a device open; runtime validation is unchanged.
+
+## 2026-10: Scheduler phases do not replace receipt eligibility
+
+The cyclic motor plan review identified same-phase registration order as a
+trap: a new periodic Input transmission can run before an older Input receive
+wake-up at the same timestamp. Draining a whole mailbox there can apply the
+new frame one plant tick too early. Group commands by their strictly-future
+eligible tick, and drain only that wake-up's batch. The period10 regression
+sends A at10, stages B, then requires raw B at20 while status still reports A;
+B applies at30. Check coincident deadlines as well as ordinary period spacing.
+One scheduler/phase order remains necessary, but it does not alone prove every
+fixture's sample-and-apply semantics. This is virtual software evidence, not
+wire timing or historical ESP fault diagnosis.

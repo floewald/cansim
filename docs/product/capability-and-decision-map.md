@@ -31,8 +31,8 @@ must be honest about what each layer proves.
 | Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | F1a journal shape is decided; recording truth/performance remains F3. |
 | ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Nominal virtual motor is implemented; declarative network definitions later (M4). |
 | Controlled virtual faults | Test missing, late, wrong, or offline behavior repeatably. | Faults target a named layer and create/suppress/newly derive events with provenance. | Planned after nominal simulation (M6). |
-| Panels and tests | Build a useful operator/test interface without CAPL expertise. | Declarative layouts and scenario rules should use the same engine contract as the UI. | Later (L3a); no CAPL clone. |
-| Local automation | Let scripts or an AI client inspect/control virtual scenarios safely. | Versioned API with capability boundaries, not GUI clicking. | Later (M5, L3b–L3d). |
+| Panels and tests | Build a useful operator/test interface without CAPL expertise. | Declarative layouts and scenario rules should use the same engine contract as the UI. | Python-defined fixed motor panels and bounded virtual execution are implemented. General rules, editors and models remain later work; no CAPL clone. |
+| Local automation | Let scripts or compatible AI clients inspect/control virtual scenarios safely. | Version1 application-owned virtual API and local MCP stdio adapter; bounded facts, read-only default and launch-only virtual-control permission. | First bounded tracer implemented; separate session using Bench's engine. No GUI attachment, recording tools or physical capabilities. See the [client guide](../user-guide/virtual-ai-automation.md). Embedded chat remains later. |
 | Physical CAN/HIL | Prove the electrical/controller/adapter parts that a simulator cannot. | Adapter-specific capabilities, arming, timestamp quality, and audit are required. | ESP32 Classic-CAN lane; CAN FD hardware later. |
 | Vector interoperability | Use selected real artifacts alongside Cansim-owned projects. | DBC/ASC, then other formats, each need an explicit compatibility profile. | Discovery and F7; no arbitrary CANoe project compatibility promise. |
 
@@ -72,6 +72,12 @@ for the technical background and realistic fault examples.
   no-drift periodic timing ([ADR 0009](../adr/0009-session-owned-virtual-scheduler.md)).
 - No early CAPL clone, general plugin framework, embedded chat, or physical
   transmission by default.
+- Python definition/code generation is the selected first authoring tracer;
+  WT1 now implements the finite virtual CLI checkpoint on the local demo branch:
+  generated, validated target-motor definitions execute through Rust without
+  runtime Python callbacks. General authoring, desktop panel and physical-servo
+  support are not proved by that checkpoint. See the [workspace tracer](../plans/python-defined-motor-workspace.md)
+  and WT1–WT6 in the [backlog](../backlog.md).
 
 ## Decisions still genuinely open
 
@@ -80,7 +86,7 @@ for the technical background and realistic fault examples.
 | Physical adapter semantics (F1b.2b) | Different capture/echo, capability, timestamp, and diagnostic vocabularies. | Determines what future adapters can claim honestly without changing the virtual transport truth. |
 | Replay semantics (F2b.2) | Deterministic re-run, analysis replay, seed policy, and hardware-clock correlation. | Determines what a replay means without weakening the implemented scheduler order. |
 | Simulation fidelity | Stop at controlled logical faults; add bus-aware load/arbitration; pursue wire/controller fidelity. | Controls effort, realism, and what the tool may truthfully claim. |
-| CAPL replacement path | Declarative rules only; then Python SDK; later a small constrained DSL. | Controls approachability versus expressiveness and safety. |
+| CAPL extension path beyond the selected definition generator | Extend supported native building blocks; later evaluate a native-model or runtime-scripting SDK against unmet behavior. | Python generation is the initial authoring target; live scripting, C/Rust ABI and any own DSL remain unselected. |
 | UI shell | Tauri/React; Electron/React; Qt/QML. | Affects desktop integration and trace performance; the tracer bullet must measure it. |
 | Artifact priorities | DBC/ASC first; ARXML; BLF/MF4; LDF/LIN later. | Controls which real workflows become useful earliest. |
 | Hardware path | ESP32 learning bench; SocketCAN; professional CAN/CAN FD interfaces. | Controls physical proof, timestamp quality, and cost. |

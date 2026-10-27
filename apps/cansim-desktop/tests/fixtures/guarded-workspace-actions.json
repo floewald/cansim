@@ -1,0 +1,7 @@
+{
+  "name": "Virtual motor bench",
+  "actions": [
+    { "id": "direction_1", "targetTicks": 725 },
+    { "id": "direction_2", "targetTicks": 250 }
+  ]
+}

@@ -1,6 +1,187 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-19
+## Current ordering — 2026-10-27
+
+**User-selected integration/order, 2026-10-27:** software workspace milestone
+[PR107](https://github.com/floewald/cansim/pull/107) is merged. Next is **W2a**
+dockable/source-aware workbench views and UI improvement, beginning with the
+[virtual pane/graphics tracer](plans/dockable-workbench.md). Then use the
+Python-defined configuration/panel as a real servo workspace demonstration,
+with separate physical preflight and acceptance. The earlier servo-demo-before-
+main hold is superseded; incident86 remains unresolved, not closed by the merge.
+
+W2a's first virtual pane/Graphics-window implementation is merged in
+[PR108](https://github.com/floewald/cansim/pull/108), with software gates and a
+native two-window walkthrough. Native drag remains unproven; native Move
+controls work. Full multi-monitor/physical-pane acceptance is not claimed.
+
+**Next user-selected workflow tracer:** use a beginner end-to-end exercise as
+the usability benchmark, rather than expanding UI features in isolation. The
+[bounded plan](plans/beginner-engineering-workflow.md) adds contextual next-step
+guidance and a complete Python-panel→run→observe→save/read exercise, with AI
+equivalents. That exercise is merged in [PR109](https://github.com/floewald/cansim/pull/109).
+The next [compact workbench slice](plans/compact-workbench.md) reduces routine
+setup/status chrome and adds passive guarded chart/control placement/Restore;
+physical servo demonstration still requires fresh HIL preflight. Later jobs:
+linked trace selection, authoring assistance and a restart recording catalog.
+
+**Priority update, 2026-10-26:** client-independent AI connectivity is important
+product work, not an optional embedded-chat feature. After the bounded WT4
+virtual tracer below, take the first **T5/M5/L3c automation** slice before
+editor/docking polish or broader model support. Reuse application services:
+
+- A versioned local API exposes bounded workspace/schema discovery, validation,
+  session state, raw-linked trace/signal pages and recording results.
+- An MCP adapter lets compatible AI clients use that API without GUI clicking
+  or a provider-specific runtime. Other scripts/clients use the same services.
+- Start with read-only inspection, then explicit virtual Start/action/Advance/
+  Stop and recording inspection. Test equal UI/API sequences for equal evidence,
+  stale owner tokens, invalid arguments, bounded responses and cancellation.
+- Physical operations remain separately scoped and explicitly authorized, with
+  the same ownership, preflight, audit and fault latches. No arbitrary shell,
+  Python execution, filesystem access, automatic Arm or reset/flash endpoint.
+  Local access/trust and sensitive-data export policy precede transport exposure.
+
+Status: **first bounded virtual API/MCP tracer implemented**, see the
+[slice plan](plans/virtual-automation-mcp.md) and
+[client guide](user-guide/virtual-ai-automation.md). Read-only by default;
+operator launch permission enables explicit virtual controls through the same
+application engine as Bench. Shared-desktop attachment is software-verified in
+the [shared-owner slice](plans/shared-desktop-mcp-session.md), with one owner,
+explicit access/revocation and revision guards; standalone remains separate.
+Desktop-owned recording inspection/save/reopen is now implemented through the
+same background owner; richer catalogues and public/MCP HTTP remain pending.
+Compatible MCP clients only, not a claim that every AI supports it.
+No embedded chat, RAG, runtime Python, physical tools or cloud upload dependency.
+The user selects this slice before WT4b managed virtual recording. Shared SDK,
+native composition/walkthrough and final gates pass; package-scoped subprocess
+startup timeouts are a retained verification caveat in that plan, not a resolved
+runtime fault. WT4b's current acceptance is tracked below.
+
+Compatibility checkpoint2026-10-27: dual-era MCP2026-07-28 discovery/per-request
+metadata plus legacy2025-11-25 initialization pass the current official
+TypeScript client2.4.0 in standalone and exact shared-owner modes. Required
+cache metadata is regression-covered; client metadata never widens permission.
+See the [recording continuation plan](plans/modern-mcp-and-managed-virtual-recording.md).
+The WT4b lower-level recording foundation routes real fixture emissions through
+managed admission, persists its fixture profile and separates Stop/Save/failure.
+The user-approved background extension now wires Bench/MCP to one application
+facade: Start records by default, storage jobs expose progress, Stop is distinct
+from Save, and owned reader jobs return original typed pages. Blocked-worker,
+failure/quarantine, actual native-producer/React-consumer and official SDK
+composition have focused evidence; final gate/visual receipts belong in the
+plan. The4.3s maximum-rate drain is not hidden by a larger client deadline.
+Finite limits remain:8 attempts,16 job results,4 inspections,256 facts/page.
+Close/forget handles, restart discovery/import and representative long-history
+storage/reader load remain future work, not permission to delete old artifacts.
+
+**Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,
+not an optional endpoint added after GUI work. Every new slice applies the
+[AI/API impact check](engineering/harness.md#aiapi-impact-check), with maintained
+contracts/docs/examples and boundary tests. Default: expose supported user intent
+through the same application service in the same slice; explicitly scope/link
+any deferral. Pure visual gestures need no separate tool.
+
+Coverage gaps under **T5/M5/L3c** include structured configuration/panel
+authoring, measurement lifecycle, recording/
+analysis and test/report workflows. Grow these with their owning feature slices,
+after shared-desktop acceptance, starting with WT4b recording; do not build a
+parallel AI engine or reader.
+Existing operations are not declared API-complete by this requirement. Physical
+tools still need separately selected scope, authorization, audit and HIL evidence.
+
+The user parks the gateway investigation after10/10 successful warm reconnects
+and requests cleanup/return to implementation. Root cause remains unknown;
+incident#86 stays open, with no further trial/instrumentation/rewrite implied.
+The unmerged diagnostic branch and all original evidence are preserved; product
+delivery resumes from synchronized `main`, not a merge of experimental tooling.
+Exact source/image state and the next action are in the
+[current-work handoff](plans/current-work.md).
+
+User clarification: the ESP bench should work; a packaged company demo is not
+the next prerequisite. Approved near-term order, using the existing anchors:
+
+1. One bounded normal-firmware ESP/analyser check, then stop physical trials.
+2. CAPL/panel discussion and three-role adversarial review are complete for the
+   first direction: **F4/M4, W4/W5, L3a/L3i/L3j**. Python defines/generates
+   inert workspace material; the Rust engine executes supported behavior.
+3. Implement one small rest-bus/panel vertical slice in the existing engine;
+   panel rendering/bindings before a full editor. Python definition generation
+   is selected; runtime extension language/ABI and an own DSL remain unselected.
+4. Complete continuous-recording acceptance: **M2a/R2L, L1/L2**. Growing storage
+   and Settings-bound size limits already exist; finish Stop/limit/failure/reopen,
+   bounded-memory and representative duration/load evidence, not another rewrite.
+5. CAN FD and LIN retain their separate typed/hardware scopes. Physical FD needs
+   suitable hardware; packaging and broad platform rollout are deferred, not
+   hidden gates before CAPL/panel discussion.
+
+The separately requested single post-flash check now
+[passes](../hil/fixtures/main-gateway-check-2026-10-24.md); no further hardware
+action, gateway rewrite or scripting-language choice follows from that result.
+
+### Workspace-to-servo tracer bullets — direction and checkpoint status
+
+**2026-10-25 workflow clarification:** continue on the private laptop with the
+ESP bench first. Vector integration and testing on the Windows work PC are
+later, after confidence in the small workflow. The user can later make a
+workplace four-slot interface available, believed to contain two CAN piggies
+and one LIN piggy; exact interface/model, population and capabilities remain
+unconfirmed. This is availability planning, not permission to access a company
+bus or install/use its SDK now.
+
+ARXML support is explicitly required for the later work workflow, including
+CAN network/message/signal definitions and their supported trace/chart
+analysis. Prioritize a narrowly specified ARXML CAN import profile under L2/F7,
+independently of the Vector adapter. Select supported AUTOSAR release/content,
+reference handling and unsupported-feature diagnostics against an approved
+anonymized or Cansim-owned toy example before implementation. Imported data
+remains separate from owned workspace definitions and raw recordings. This is
+not full AUTOSAR-project execution/code generation, arbitrary ARXML support,
+or a prerequisite for the first servo demo. BLF/MF4 remain separate profiles.
+
+The subsequent authoring discussion selects Python for **definition and code
+generation**, not live Python control or Python-to-Rust translation. Files can
+be authored in any editor. A small Cansim-owned, versioned definition is the
+native execution boundary; generation/loading grants no physical permission.
+Rust remains the engine; later custom C/Rust models do not own another clock.
+The [first workspace tracer plan](plans/python-defined-motor-workspace.md)
+records the concrete acceptance scope. The user subsequently requests one local
+`codex/servo-workspace-demo` branch carrying the closeout checkpoint, with main
+integration deferred until demo-ready; this supersedes closeout-first merging.
+Review its actual
+boundary/tests once during delivery; another broad language review is not needed.
+
+The user accepts the concrete intuitive-Python panel slice. See
+[Python-defined servo panel](plans/python-defined-servo-panel.md): retain the
+existing workspace/actions, add a small `Panel` builder and versioned inert
+button/value/indicator definitions, virtual renderer first and separately
+guarded binding second. **P1 virtual implementation:** separate `config/` and
+`panels/` entrypoints, no-import authoring, action/source object references,
+strict version2 input and native-backed Bench widgets; version1 stays supported.
+**P2 guarded implementation:** optional custom layout is copied onto the same
+pre-first-Arm attempt, sharing the renderer and existing named-action guards.
+Retained staged intent and exact received status carry original provenance,
+separate from authority; physical/native-window acceptance remains pending. Existing
+host lifecycle/preflight/neutral/authority controls remain outside the layout;
+no callbacks, runtime Python, designer or new scheduler. This continues
+L3a/L3i/L3j against the same demo, not general signal/model support under WT4.
+
+| Item / existing anchors | Bounded outcome and acceptance | Dependency / intentional limit |
+| --- | --- | --- |
+| WT1 — F4/M4, W4/W5, L3i/L3j | **Implemented local checkpoint:** Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect raw-linked status. Reuses `motor-target-v1` sampled 10 ms semantics; configurable native status period, strict invalid-input rejection. Focused 24 tests and actual generation/run pass. | Local unmerged demo branch. Technical finite CLI tracer, not desktop/servo proof. Full core gate now passes at the P1 panel checkpoint; full demo/servo acceptance remains pending. No runtime Python callbacks. |
+| WT2 — L3a, W4/W5 | **Implemented local checkpoint:** Bench loads saved/bundled virtual workspace; fixed-target buttons separate requested/reported position and raw-linked status. Explicit Start/Advance100 ms/Stop/New run; reads/navigation never advance time. Bounded60 s/256 commands, last64 display and explicit passive recovery after lost replies. | WT1; focused tests/build/aggregate/review plus bounded macOS native visual walkthrough pass. Settings-return accessibility-tree omission remains a follow-up; physical/other-OS/load acceptance pending. Manual stepping, not host pacing. No designer or broad UI overhaul. |
+| WT3 — H2b/H2c, A2, L3a | **WT3a software implemented:** copied named targets bound before first Arm, native resolution and numeric-bypass refusal. **WT3b2:** growing required audit on one continuous connection, bounded live command history/ACK state and full-prefix paged reopening; fresh grant/audit boundary per move, current-cycle Disarm/settled outcome before re-arm. Native64 MiB budget reserves a whole cycle; capacity refusal leaves capture connected. **WT3b3/b4:** opt-in host/native neutral500→400..600 policy, explicit saved operator preflight, canonical neutral button and generated reduced-range presets. Default disconnected and virtual profiles stay separate. Next: representative long-run/native visual acceptance and separately authorized servo verification. | WT2 plus fresh hardware identity/ownership and [servo preflight](../hil/docs/servo-actuator-preflight.md), verified power/pinout/GPIO/image and independent power-off. No hardware action, auto-arm or motion authorized here. Reported model position is not shaft feedback. |
+| WT4 — L3i/L3j, M4 | **WT4a implemented:** [one cyclic virtual motor workspace](plans/python-cyclic-motor-workspace.md), split Python signal/message/panel definitions, strict version3 JSON, native periodic execution and raw-linked chart. Versions1/2 remain one-shot; physical copying refuses cyclic input. Later shared-owner core acceptance supersedes the old interrupted gate. **WT4b implemented, final acceptance tracked in plan:** managed background virtual recording/Save/owned reopen in Bench and MCP, not display-row export. Later expand only against concrete receive rules/native scaffolding. | Only exact standard Classic0x100/DLC3 target-u16 layout, manual virtual time60s/256 input actions. No arbitrary Python expression compiler, live Python runtime, generic codec, physical cyclic sender or second scheduler. Broader timing/rule semantics need their own bounded contract. |
+| WT5 — L3a/L3j | Later authoring convenience: drag-and-drop panel builder, VS Code completion/help/templates/validation, then an optional integrated editor if useful. All target the same supported definitions. | A useful workspace first. No arbitrary Python-source round-trip or editor/framework prerequisite for WT1/WT2. |
+| WT6 — L3b, M4/M5 | Later custom native-model tracer: typed inputs/outputs, parameters, initialization/reset and explicit step timing; prove one C or Rust model before selecting an ABI/loader. Keep architectural awareness of external/generated models such as MATLAB models. | A concrete behavior not covered by built-ins. No C/Rust plugin parity, MATLAB importer, model compiler or hard-real-time guarantee selected now. |
+
+After the first useful virtual workspace/panel, return to continuous-recording
+acceptance (**M2a/R2L**) rather than making WT4–WT6 prerequisites. WT3 physical
+preparation can proceed only within its own safety/authority gates. Physical
+CAN FD/LIN retain their separate existing scopes; a Classic-only motor example
+does not narrow the core's CAN-FD support or flatten future LIN semantics.
+
+### Previous ordering — 2026-10-19 (historical)
 
 Current user decision: merge verified diagnostic tooling and synthetic fault
 coverage as a software-only outcome; keep [physical incident #86 OPEN](https://github.com/floewald/cansim/issues/86).
@@ -306,7 +487,7 @@ not prove the new native binding. No new hardware evidence is claimed.
 | --- | --- | --- |
 | M2/H2d | Native recording start/stop, health and offline reopen. | Finite first capture profile, storage/admission bounds, stop/drain/failure semantics and supported evidence export. Long-duration capture is separate; physical recording needs an ESP run. |
 | F4/M4, W4/W5 | Minimal saved virtual project and one periodic/receive-triggered rest-bus example. | Schema/import references, runtime start/pause/step/stop, supported rules, deterministic ordering and validation. Physical rest-bus TX stays outside this virtual slice. |
-| L3a/L3i | One reusable panel: target input/action, observed position and status. | Versioned widget/binding format, command versus observed feedback, validation and virtual preview. Renderer before drag-and-drop editor. Python/another scripting extension and a DSL remain undecided. |
+| L3a/L3i | One reusable panel: target input/action, observed position and status; WT1/WT2 above. | Versioned widget/binding format, command versus observed feedback, validation and virtual preview. Python definition generation is the selected first authoring tracer; live scripting/native plugins and a DSL remain unselected. Renderer before designer. |
 | H3a/L3c/L3j | Small read-only diagnostic export; curated authoring docs/examples. | Bounded schema and private/unavailable-data handling; API/MCP access policy before external transport. Panel authoring docs need neither Python nor embedded chat. Generated content grants no authority. |
 | A1/A2/H2a/L4 | Generic CAN sender and one second-adapter acceptance profile. | Intent, capabilities, rate/queue limits, cancellation, authority/audit and controller-versus-ECU evidence. Vector needs exact device/SDK/licence/OS discovery; no macOS support assumption. Generic physical TX requires separate HIL. |
 | D8/L10 | Original-ESP32 debugger experiment: matching symbols and ESP-Prog-2/OpenOCD/GDB candidate. | Purchased probe/firmware, wiring, tools, debug eligibility, watchdog/halt effects. Standalone debugging first; Cansim read-only backend before breakpoint controls. Product integration remains after usable CAN workbench/initial LIN. |
@@ -351,7 +532,7 @@ AI chat/RAG infrastructure and custom hardware are outside row 1.
 | F4 | ADR: workspace and simulation configuration. | D1 | Owned file format, schema/migrations, path rules, imported artifact policy, and fixture provenance are defined. |
 | F5 | ADR: automation, privacy, and physical-bus safety. | F1, D6 | Virtual versus hardware capabilities, arming/disarm, session expiry, rate/ID limits, audit record, local API access, script boundaries, workspace trust, and data-sharing rules are defined. |
 | F6 | Toolchain and local-validation contract. | D3 | F6a is decided and implemented by [ADR 0006](adr/0006-rust-core-bootstrap-and-local-quality-gate.md): pinned Rust, Cargo workspace, `cargo xtask`, deterministic tests, and offline docs checks for the Rust core. **F6b subset implemented:** verified Node 24.21.0/npm 11.19.0 reference, lockfile installs, complete browserless frontend gate and statically validated optional PR/main CI mirror, deliberately disabled to preserve free minutes. See the [DevOps checkpoint](plans/devops-local-gates.md). Native/platform/load acceptance, coverage when justified and later opt-in hardware integration remain open; no hosted pass is claimed. |
-| F6d | Dependency advisory triage, separate from reproducible tooling. | F6b | The 2026-10-10 clean install/audit reports high-severity `source-map-js` advisory [GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q), affecting the locked 1.2.1. Assess reachable impact, then update narrowly with lockfile/build/regression evidence; do not run automatic audit fixes or claim the existing frontend gate proves dependency security. Dependabot remains a separate user-controlled repository setting. |
+| F6d | Dependency advisory triage, separate from reproducible tooling. | F6b | **Local demo-branch checkpoint,2026-10-25:** update only source-map-js1.2.1->1.2.2 and Vite7.3.6->7.3.7, with red/green real-consumer regression, reference clean install/build/full frontend suite and zero known findings in fresh full/production audits. [Receipt and exposure limits](plans/python-defined-motor-workspace.md#related-desktop-dependency-repair--2026-10-25). Unmerged; not a security-completeness guarantee. Future audits and Dependabot remain separate from reproducible tooling; no automatic audit fix or repository-setting change. |
 | F6c | Draft version/release identity — deferred. | First shareable testable draft; F6b | Before distributing the draft, agree product pre-release naming, tags/changelog, platform artifacts and firmware/protocol/schema compatibility reporting. Until then use exact commit/dirty provenance, not new release branches or version automation. See the [Git workflow](engineering/git-workflow.md#versioning--deferred-until-the-first-shareable-draft). |
 | F7 | DBC and ASC compatibility profiles. | D1, F1 | Supported semantics, import/export failure behavior, round-trip meaning, and licensed fixture rules are published. |
 | F6e | Local error/support-report export; later crash/error persistence. | Existing bounded diagnostics; privacy/corpus policy | **Requested, not implemented.** Export build/process identity, structured attempt errors and explicit evidence limits; missing firmware identity stays unknown. Local create-new bounded output, sanitized metadata by default, explicit raw attachments/sharing, no automatic upload or hardware side effects. Tests cover limits, missing artifacts, privacy and storage failures. Hard-kill/OS crash collection is separate. See the [bounded proposal](plans/native-handshake-diagnostics.md#requested-follow-up--not-implemented). |
@@ -432,10 +613,10 @@ use are stable enough to reveal a concrete need.
 | A2 | **Receive-intent assessment and local setup implemented:** desired adapter/channel/nonzero nominal bitrate stay separate from observed capability; missing/wrong evidence has typed results. A historical match grants no live readiness or TX. [CAN setup](plans/provider-neutral-hardware-setup.md) adds revision-guarded network/provider/endpoint/channel bindings, a Hardware editor and explicit Operate selection through the existing fixed ESP guarded profile. [Explicit local Save/Load](plans/saved-can-bindings.md) retains one validated setup across restarts without automatic load or connection; it is not a portable full-project format. A simulated non-USB provider verifies independence; Vector/custom backends remain unavailable. Full projects, discovered identity, device reconfiguration, concurrent physical adapters and FD negotiation remain open. Settings/import/reconnect never auto-arm. | A1, F4, W2; generic TX remains H2a |
 | A2a | **Read-only candidate inventory and Hardware list implemented:** application-owned discovery port, serial OS metadata provider, `devices serial` CLI and manual desktop Refresh/inspection. Missing/duplicate USB serial numbers stay explicit; empty, failed, ambiguous and oversized results are distinct. Refresh clears previous selection; stale replies cannot restore it. No automatic probe, role/capability inference, connection or TX. macOS CLI listing checked; native walkthrough, Windows/Linux enumeration, real-board identity and general provider binding remain open. The separate A2 process-local binding editor does not infer targets from discovery. See the [discovery checkpoint](plans/read-only-device-discovery.md) and [Hardware slice](plans/hardware-device-list.md). | A2 discovery subset; professional providers remain L4 |
 | L1 | Physical CAN FD, then CAN XL, adapter and HIL validation—one explicit capability profile at a time, only with suitable controller/transceiver hardware. | M1, a suitable FD/XL-capable interface/bench |
-| L2 | ARXML, BLF, or MF4—one format at a time with its own profile. | D1, F7 |
+| L2 | **Requested priority: ARXML CAN definition import and trace/chart analysis**, independent of the selected CAN adapter. First specify a supported release/content profile using an approved anonymized or owned toy example, including reference/unsupported-content diagnostics and raw-linked decoding. Not implemented; not full AUTOSAR-project execution. BLF and MF4 remain separate later compatibility profiles. | D1, F7; first servo demo does not depend on this importer |
 | L3a | Declarative panels and declarative ECU/scenario rules. Start with a small versioned Cansim-owned panel definition and typed signal/action bindings; later add a drag-and-drop editor with explicit wiring. Keep the editor and running panel separate from the rest-bus engine. Panel actions use application commands and existing authority/audit policy, never direct adapter access. | M4, M5 |
-| L3b | Evaluate a documented scripting SDK and deterministic tracer bullet; Python is a candidate, not a locked language choice. Panels and common periodic/receive-triggered rest-bus behavior should not require scripts. Select an extension against one concrete behavior that declarative rules cannot express clearly. | F5, M5, L3i |
-| L3i | CAPL-replacement authoring experience. | D6, L3a | Define the smallest approachable model for event, periodic, panel, simulation and test behavior: declarative rules/panels first, then evaluate a documented scripting SDK with deterministic virtual tests. Compare human and AI authoring, error diagnostics, virtual-time control, packaging and physical-action policy before selecting a language. Consider a constrained Cansim DSL only if repeated authoring patterns prove a stable syntax and safety benefit; do not create an own language merely to imitate CAPL. |
+| L3b | Later runtime scripting/custom-model extension evaluation, separate from WT1's selected Python definition generator. Common panels/periodic/receive rules execute natively and saved generated definitions run without Python. Choose an extension against one concrete unmet behavior; no live Python runtime or native ABI selected. | F5, M5, L3i, WT6 |
+| L3i | CAPL-replacement authoring experience: WT1–WT4 use Python as a definition/generation frontend and Rust as the behavior engine. No Python-to-native translator; no user async requirement for basic definitions or panels. Validate the small generated definition and native semantics through one virtual tracer before expanding its vocabulary. | D6, L3a; see WT1–WT6 above. |
 | L3c | MCP-style local AI diagnostic and artifact review/preview workflow. | F5, M5 | A model can query typed, bounded Cansim facts—workspace configuration, adapter capabilities, command/audit state, recording health, trace ranges, and diagnostic run summaries—without scraping the GUI or treating console logs as protocol truth. Virtual actions remain separate from explicitly authorized physical actions. |
 | L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |

@@ -1,0 +1,7 @@
+{
+  "commandCycles": {"started": 1, "limit": null, "historyOmitted": "0", "budgetReached": false},
+  "canArm": true,
+  "canTarget": false,
+  "canDisarm": false,
+  "disarmConfirmed": true
+}

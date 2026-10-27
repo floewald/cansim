@@ -7,10 +7,19 @@
 //! same application operation instead of owning simulation timing or CAN truth.
 
 use std::collections::BTreeMap;
+mod background_virtual_workspace;
+mod virtual_automation;
+pub use background_virtual_workspace::{
+    BackgroundVirtualWorkspace, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
+};
 use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+pub use virtual_automation::{
+    SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,
+    VirtualAutomationSnapshot, VirtualAutomationWorkspace,
+};
 
 use cansim_core::{
     CanEndpointId, CanFdFlags, CanFrameForm, CanFrameObserved, CanIdentifier, ErrorStateIndicator,
@@ -41,8 +50,9 @@ mod guarded_audit;
 mod guarded_audit_worker;
 pub use guarded_audit::{
     GuardedAuditAckV1, GuardedAuditArchiveV1, GuardedAuditCloseV1, GuardedAuditClosureV1,
-    GuardedAuditContextV1, GuardedAuditEntryV1, GuardedAuditReasonV1, GuardedAuditRecordingV1,
-    GuardedAuditRecoveryV1, GuardedAuditWriterIdV1, open_guarded_audit_v1,
+    GuardedAuditContextV1, GuardedAuditEntryV1, GuardedAuditPageV2, GuardedAuditReasonV1,
+    GuardedAuditRecordingV1, GuardedAuditRecoveryV1, GuardedAuditWriterIdV1,
+    open_guarded_audit_page, open_guarded_audit_v1,
 };
 pub use guarded_audit_worker::{
     GuardedAuditSinkV1, GuardedAuditSubmissionV1, GuardedAuditWorkerHandleV1,
@@ -82,9 +92,9 @@ pub use session_v2_recording::{
     open_rx_session_v2_archive, open_rx_session_v2_archive_page, save_rx_session_v2_archive,
 };
 pub use session_v2_rx::{
-    GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot, RxSessionV2Limits, RxSessionV2Owner,
-    RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record, RxSessionV2State,
-    RxSessionV2WriteOutcome,
+    GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot, GuardedMotorTargetPolicyV2,
+    RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
+    RxSessionV2State, RxSessionV2WriteOutcome,
 };
 mod can_hardware_setup;
 mod device_discovery;
@@ -92,11 +102,32 @@ pub use can_hardware_setup::{
     CanChannelBinding, CanHardwareSetup, CanSetupError, CanSetupProvider, MAX_CAN_SETUP_BINDINGS,
 };
 mod finite_recording_workspace;
+mod guarded_motor_panel;
+mod guarded_workspace_actions;
+pub use guarded_motor_panel::{
+    GuardedMotorPanelEvidence, GuardedMotorPanelIntent, GuardedMotorPanelStatus,
+};
+mod servo_demo_preflight;
+pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
+mod interactive_motor_workspace;
+pub use guarded_workspace_actions::GuardedWorkspaceActions;
 mod latest_message;
 mod live_motor_h2;
 mod live_physical_feed;
 mod motor_dbc_trace;
 mod motor_trace;
+mod motor_workspace;
+mod motor_workspace_cyclic;
+mod motor_workspace_recording;
+pub use motor_workspace_cyclic::{MotorWorkspaceCyclicCommand, MotorWorkspaceSignal};
+mod motor_workspace_panel;
+pub use interactive_motor_workspace::{
+    MotorWorkspacePhase, MotorWorkspaceSession, MotorWorkspaceSessionSnapshot,
+};
+pub use motor_workspace_panel::{
+    MotorWorkspaceIndicatorSource, MotorWorkspacePanel, MotorWorkspaceValueSource,
+    MotorWorkspaceWidget,
+};
 mod physical_diagnostics;
 mod physical_motor_bench;
 mod physical_motor_command;
@@ -107,6 +138,11 @@ mod physical_session;
 mod physical_stream_recording;
 mod recording_storage_settings;
 mod workbench_project;
+pub use motor_workspace::{
+    MAX_MOTOR_WORKSPACE_DOCUMENT_BYTES, MAX_MOTOR_WORKSPACE_DURATION_MS, MOTOR_WORKSPACE_PROFILE,
+    MOTOR_WORKSPACE_VERSION, MotorWorkspaceAction, MotorWorkspaceDefinition, MotorWorkspaceError,
+    MotorWorkspaceObservation, MotorWorkspaceReport, MotorWorkspaceSpec, MotorWorkspaceStatus,
+};
 
 pub use finite_recording_workspace::{
     FinitePhysicalRecordingWorkspace, FiniteRecordingWorkspaceError, MAX_FINITE_RECORDING_ATTEMPTS,
@@ -230,6 +266,38 @@ pub struct LocalRecordingAnalysisPage {
 }
 
 impl LocalRecordingAnalysis {
+    /// Immutable random-access page within this already-selected recording.
+    /// Selection is an application inspection handle, never an external path.
+    pub fn read_range(
+        &self,
+        first_sequence: u64,
+        limit: usize,
+    ) -> Result<LocalRecordingAnalysisPage, LocalRecordingAnalysisError> {
+        if !(1..=MAX_RECORDING_ANALYSIS_PAGE_FACTS).contains(&limit) {
+            return Err(LocalRecordingAnalysisError::InvalidLimit);
+        }
+        let page = self
+            .reader
+            .page_from(first_sequence, limit)
+            .map_err(LocalRecordingAnalysisError::Reader)?;
+        Ok(LocalRecordingAnalysisPage {
+            recording_id: self.reader.recording_id(),
+            disposition: self.reader.disposition(),
+            next_cursor: page
+                .next_sequence()
+                .map(|next_sequence| LocalRecordingAnalysisCursor {
+                    scope: self.scope,
+                    next_sequence,
+                }),
+            has_more: page.has_more(),
+            facts: page.facts().to_vec(),
+        })
+    }
+    /// Persisted capture/fixture identity; never guess a decoder from CAN ID.
+    #[must_use]
+    pub const fn profile(&self) -> cansim_recording_local::VirtualCaptureProfile {
+        self.reader.profile()
+    }
     /// Opens one private local artifact for inspection only.
     pub fn open(
         directory: impl Into<std::path::PathBuf>,

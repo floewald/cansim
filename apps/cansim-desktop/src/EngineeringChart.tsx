@@ -3,8 +3,8 @@ import { bindChartGestures } from "./chartGestures";
 import { buildLane, type ChartSeries } from "./chartModel";
 import { chartEndMs, chartWindow, initialChartViewport, panChart, pauseChart, zoomChart, type ChartViewportState } from "./chartViewport";
 
-interface Props { series: ChartSeries[]; selectedSequence: string | null; onSelect: (sequence: string) => void; sourceLabel: string; timeLabel?: string; legendLabel?: string; defaultFollowing?: boolean; }
-export function EngineeringChart({ series, selectedSequence, onSelect, sourceLabel, timeLabel = "Time (ms)", legendLabel = "Last loaded · historical", defaultFollowing = false }: Props) {
+interface Props { series: ChartSeries[]; selectedSequence: string | null; onSelect: (sequence: string) => void; sourceLabel: string; timeLabel?: string; legendLabel?: string; defaultFollowing?: boolean; compactLegend?: boolean; }
+export function EngineeringChart({ series, selectedSequence, onSelect, sourceLabel, timeLabel = "Time (ms)", legendLabel = "Last loaded · historical", defaultFollowing = false, compactLegend = false }: Props) {
   const [visibility, setVisibility] = useState<Record<string, boolean>>({});
   const [viewport, setViewport] = useState<ChartViewportState>(() => initialChartViewport(defaultFollowing));
   // Multiple continuity charts can share one window. Their clip IDs must not.
@@ -40,8 +40,7 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   const fit = () => setViewport(current => ({ ...current, mode: "fit", frozen: null }));
   const pan = (fraction: number) => setViewport(current => panChart(current, latest, fraction));
   const zoom = (factor: number) => setViewport(current => zoomChart(current, latest, factor));
-  return <div className="engineering-chart">
-    <aside className="chart-legend" aria-label="Signal legend" tabIndex={0}>
+  const legend = <aside className="chart-legend" aria-label="Signal legend" tabIndex={0}>
       <h3>Signals</h3><input type="search" aria-label="Find signals" placeholder="Find signal…" value={filter} onChange={event => setFilter(event.target.value)}/>
       <p>{legendLabel}</p>
       <table className="chart-signal-table" aria-label="Signal visibility"><thead><tr><th>Show</th><th>Signal</th><th>Last</th></tr></thead>
@@ -53,7 +52,9 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
           </tr>)}
         </tbody>)}
       </table>{catalog.length === 0 && <p>No matching signals. Plotted visibility is unchanged.</p>}
-    </aside>
+    </aside>;
+  return <div className={compactLegend ? "engineering-chart engineering-chart--compact" : "engineering-chart"}>
+    {compactLegend ? <details className="chart-legend-disclosure"><summary>Signals</summary>{legend}</details> : legend}
     <div className="engineering-plot">
       <p className="signal-source">{sourceLabel}</p>
       <div className="chart-controls" role="group" aria-label="Chart time window">

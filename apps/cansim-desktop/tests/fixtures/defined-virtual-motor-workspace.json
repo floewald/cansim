@@ -1,0 +1,37 @@
+{
+  "ready": {
+    "instanceId":"fixture-instance", "sessionRef":"fixture-instance:1", "revision":"1",
+    "token": "1", "name": "Servo panel bench", "phase": "ready", "virtualTimeNs": "0", "statusPeriodMs": 100,
+    "actions": [{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+    "panel": {"title":"Servo controls","widgets":[
+      {"kind":"button","label":"Low preset","actionId":"low"},
+      {"kind":"button","label":"High preset","actionId":"high"},
+      {"kind":"value","label":"Requested target","source":"motor.requested_target_ticks","value":null},
+      {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":null},
+      {"kind":"value","label":"ECU-reported model position","source":"motor.reported_actual_ticks","value":null},
+      {"kind":"indicator","label":"Status received","source":"motor.status_available","value":false}
+    ]},
+    "admittedCommands": 0, "requestedTargetTicks": null, "latestStatus": null, "observations": [],
+    "omittedObservations": "0", "totalObservations": "0", "fault": null
+  },
+  "observed": {
+    "instanceId":"fixture-instance", "sessionRef":"fixture-instance:1", "revision":"4",
+    "token": "1", "name": "Servo panel bench", "phase": "running", "virtualTimeNs": "100000000", "statusPeriodMs": 100,
+    "actions": [{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
+    "panel": {"title":"Servo controls","widgets":[
+      {"kind":"button","label":"Low preset","actionId":"low"},
+      {"kind":"button","label":"High preset","actionId":"high"},
+      {"kind":"value","label":"Requested target","source":"motor.requested_target_ticks","value":600},
+      {"kind":"value","label":"Reported target","source":"motor.reported_target_ticks","value":600},
+      {"kind":"value","label":"ECU-reported model position","source":"motor.reported_actual_ticks","value":10},
+      {"kind":"indicator","label":"Status received","source":"motor.status_available","value":true}
+    ]},
+    "admittedCommands": 1, "requestedTargetTicks": 600,
+    "latestStatus": {"rawSequence":"7","atNs":"100000000","targetTicks":600,"actualTicks":10,"moving":true},
+    "observations": [
+      {"sequence":"3","atNs":"0","identifier":256,"data":[88,2,1]},
+      {"sequence":"7","atNs":"100000000","identifier":257,"data":[10,0,88,2,3,0,100,0]}
+    ],
+    "omittedObservations": "0", "totalObservations": "2", "fault": null
+  }
+}

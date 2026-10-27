@@ -54,8 +54,12 @@ proof.
   second runtime is selected by this direction.
 - A recording from a deterministic fixture must reproduce the same frame order,
   timestamps, and decoded values.
-- Simulators begin declarative. Python or another script extension is for
-  complex behavior only, and must run through the same safety/audit boundary.
+- Simulators begin declarative. The selected first authoring tracer uses
+  Python to define/generate inert workspace material, not execute timed
+  behavior. Native validation precedes a run; generated definitions run without
+  Python. A later runtime script/custom-model extension is a separate decision
+  for unmet complex behavior and retains the same safety/audit boundary. See
+  the [workspace tracer](../plans/python-defined-motor-workspace.md).
 - Virtual faults are explicit, scheduled, and recorded events. They identify
   their layer (plant, ECU, receiver, logical transport, or controller state)
   and may suppress, delay, or derive a new event; they never mutate a frame

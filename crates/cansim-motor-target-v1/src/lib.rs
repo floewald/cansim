@@ -16,6 +16,7 @@ pub use codec::{
 pub use ecu::{MotorEcu, MotorEcuCommandResult};
 pub use plant::{MotorPlant, MotorPlantError, MotorPlantState, TargetCommand, TargetCommandError};
 pub use scenario::{
-    MOTOR_TARGET_V1_CONTROLLER_ACTOR, MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR,
-    MotorTargetScenario, MotorTargetScenarioError,
+    MAX_STATUS_PERIOD_MS, MIN_STATUS_PERIOD_MS, MOTOR_TARGET_V1_CONTROLLER_ACTOR,
+    MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR, MotorTargetScenario,
+    MotorTargetScenarioError, validate_status_period_ms,
 };

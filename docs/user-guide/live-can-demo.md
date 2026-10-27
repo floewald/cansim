@@ -13,6 +13,11 @@ The [render source](../presentations/can-demo/render.mjs) uses the bundled
 presentation runtime. No software, byte-format or firmware change is required
 for this presentation.
 
+The updated deck also includes a separate software-only Python config/panel
+example. Use the [panel quickstart](python-panel-quickstart.md) for those slides:
+trusted generation, native validation, then Bench Start/preset/Advance/Stop.
+That example needs no hardware and its in-memory trace is not a saved recording.
+
 ## 1. Opening explanation — about 90 seconds
 
 Suggested wording:
@@ -66,8 +71,8 @@ identity or authority. Do not terminate another reader or change wiring remotely
 Attach/change probes with all affected devices unpowered under the
 [safety procedure](../safety/physical-bus-and-automation.md).
 
-Use the native Tauri app, not browser preview, and its **Gateway connection ·
-guarded v2** area in Operate. A stale native process/build needs checking before
+Use the native Tauri app, not browser preview, and its measurement toolbar in
+Operate. A stale native process/build needs checking before
 the demo. Existing H1/v1 tools are not interchangeable with this profile.
 
 ### Gateway probes and acquisition settings
@@ -95,24 +100,27 @@ Do not probe CANH/CANL, USB data or supply outputs with these logic leads.
 
 ## 4. Live sequence — about 2 minutes
 
-1. Select the freshly confirmed gateway endpoint/binding. Check the isolated
-   bench/actuator confirmations, **Record traffic from Connect**, and optionally
-   **Capture serial I/O diagnostics**. Check Settings byte limits before Connect.
-   Do not edit settings during the demonstration.
+1. Select the freshly confirmed configured CAN binding. Hardware holds the
+   endpoint/Classic500k settings. Check Settings byte limits before starting;
+   traffic recording and bounded serial diagnostics default on. Review actual
+   isolated-bench/actuator declarations in the single Start review, not routine
+   checkboxes. Do not edit settings during the demonstration.
 2. Start the separately approved analyser acquisition, verify it is progressing
-   and allow about2seconds of context. Click **Connect capture** once.
+   and allow about2seconds of context. Confirm **Start measurement** once.
 3. Observe for about5seconds. Show current-session CAN IDs/payloads and counters
    in Cansim. Keep an eye on independent source, recorder and diagnostic status.
    PulseView is acquiring physical signals; zoom/decoder inspection can follow
    the bounded acquisition. No requirement for smooth live waveform rendering.
-4. Click **Stop capture** once and await the actual outcome, then **Close
-   resources**. If Stop is unconfirmed, retain that uncertainty; do not present
-   it as a clean Stop. Wait for the native operation to finish.
-5. Select **Finish saved files** and verify traffic and command audit statuses
-   separately. The individual finish buttons are an alternative when eligible.
-   Do **not** use **Stop traffic recording** for this whole-attempt run: it closes
-   admission with an unfinalized prefix rather than completing this demonstration.
-6. Select **Open saved recording**. Show historical file recovery plus original
+4. Click **Stop measurement** once and await the independent capture Stop,
+   resource-release and eligible trace/audit finishing outcomes. Its2second
+   capture-completion wait is not a hard OS/storage deadline. Unconfirmed Stop
+   remains uncertain; never present resource closure as clean Stop or servo
+   power-off. Diagnostics retains individual recovery actions, not an automatic
+   retry sequence.
+5. In **Recordings**, verify traffic and command audit statuses separately.
+   Do **not** close traffic recording early for this whole-attempt run: that
+   leaves an incomplete prefix rather than completing this demonstration.
+6. Select **Open saved recording** there. Show historical file recovery plus original
    source frames/Stop/omission summary. Reopening does not contact the gateway.
 7. Save the full analyser acquisition as `waveform.sr` in a new local run folder,
    preserving its companion setup/notes. Never save only the visible zoom or

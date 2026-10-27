@@ -14,6 +14,21 @@ const PLANT_TICK_NANOS: u64 = 10_000_000;
 const STATUS_PERIOD_NANOS: u64 = 100_000_000;
 const HEARTBEAT_PERIOD_NANOS: u64 = 500_000_000;
 
+/// Conservative saved-workspace profile: align status with the fixed plant tick.
+pub const MIN_STATUS_PERIOD_MS: u64 = 10;
+/// Largest supported publication period in the first configurable fixture.
+pub const MAX_STATUS_PERIOD_MS: u64 = 1_000;
+
+/// Checks the publication setting without constructing or advancing a scenario.
+pub fn validate_status_period_ms(period_ms: u64) -> Result<(), MotorTargetScenarioError> {
+    if !(MIN_STATUS_PERIOD_MS..=MAX_STATUS_PERIOD_MS).contains(&period_ms)
+        || !period_ms.is_multiple_of(10)
+    {
+        return Err(MotorTargetScenarioError::InvalidStatusPeriodMs { period_ms });
+    }
+    Ok(())
+}
+
 /// The selected virtual CAN endpoint for this fixture.
 pub const MOTOR_TARGET_V1_ENDPOINT: CanEndpointId = CanEndpointId::new(2);
 /// Virtual controller actor that originates motor commands.
@@ -34,13 +49,25 @@ pub struct MotorTargetScenario {
     plant_schedule: VirtualScheduleId,
     status_schedule: VirtualScheduleId,
     heartbeat_schedule: VirtualScheduleId,
-    pending_input: Option<(VirtualInstant, VirtualScheduleId)>,
+    // Frames are grouped by their strictly-future eligible plant tick. A
+    // same-time cyclic send must not leak into an older input wake-up's drain.
+    pending_inputs: Vec<(VirtualInstant, VirtualScheduleId, Vec<CanFrame>)>,
+    cyclic_schedule: Option<VirtualScheduleId>,
+    cyclic_command: Option<TargetCommand>,
 }
 
 impl MotorTargetScenario {
     /// Creates an isolated virtual controller/motor network at time zero.
     #[must_use]
     pub fn new() -> Self {
+        Self::with_status_period_ms(STATUS_PERIOD_NANOS / 1_000_000)
+            .expect("the default status period is in the supported fixture profile")
+    }
+
+    /// Creates the same fixture with a checked 10..=1000 ms status period in
+    /// 10 ms increments. Plant/input and heartbeat semantics do not change.
+    pub fn with_status_period_ms(period_ms: u64) -> Result<Self, MotorTargetScenarioError> {
+        validate_status_period_ms(period_ms)?;
         let mut session = VirtualCanSession::new();
         session
             .add_bus(MOTOR_TARGET_V1_ENDPOINT)
@@ -61,8 +88,8 @@ impl MotorTargetScenario {
             .expect("fresh target scenario can schedule plant ticks");
         let status_schedule = session
             .schedule_periodic_at(
-                VirtualInstant::from_nanos(STATUS_PERIOD_NANOS),
-                cansim_core::VirtualDuration::from_nanos(STATUS_PERIOD_NANOS),
+                VirtualInstant::from_nanos(period_ms * 1_000_000),
+                cansim_core::VirtualDuration::from_nanos(period_ms * 1_000_000),
                 VirtualPhase::Publish,
             )
             .expect("fresh target scenario can schedule status");
@@ -74,14 +101,48 @@ impl MotorTargetScenario {
             )
             .expect("fresh target scenario can schedule heartbeat");
 
-        Self {
+        Ok(Self {
             session,
             ecu: MotorEcu::new(),
             plant_schedule,
             status_schedule,
             heartbeat_schedule,
-            pending_input: None,
+            pending_inputs: Vec::new(),
+            cyclic_schedule: None,
+            cyclic_command: None,
+        })
+    }
+
+    /// Opt-in finite virtual rest-bus command. Deadlines use this session's
+    /// scheduler; absent staged input emits nothing, including at Start.
+    pub fn with_cyclic_command_ms(
+        status_period_ms: u64,
+        command_period_ms: u64,
+    ) -> Result<Self, MotorTargetScenarioError> {
+        validate_status_period_ms(command_period_ms).map_err(|_| {
+            MotorTargetScenarioError::InvalidCommandPeriodMs {
+                period_ms: command_period_ms,
+            }
+        })?;
+        let mut scenario = Self::with_status_period_ms(status_period_ms)?;
+        scenario.cyclic_schedule = Some(scenario.session.schedule_periodic_at(
+            VirtualInstant::from_nanos(command_period_ms * 1_000_000),
+            cansim_core::VirtualDuration::from_nanos(command_period_ms * 1_000_000),
+            VirtualPhase::Input,
+        )?);
+        Ok(scenario)
+    }
+
+    /// Replaces input for later deadlines; never transmits at the call site.
+    pub fn stage_cyclic_command(
+        &mut self,
+        command: TargetCommand,
+    ) -> Result<(), MotorTargetScenarioError> {
+        if self.cyclic_schedule.is_none() {
+            return Err(MotorTargetScenarioError::CyclicCommandUnavailable);
         }
+        self.cyclic_command = Some(command);
+        Ok(())
     }
 
     /// Returns current virtual time.
@@ -100,6 +161,18 @@ impl MotorTargetScenario {
     #[must_use]
     pub const fn journal(&self) -> &CanJournal {
         self.session.journal()
+    }
+
+    /// Compose a trusted application recorder's create/drain/finalize boundary
+    /// around this exact session without adding storage dependencies here.
+    /// The recorder enforces fresh-start/source continuity. Its caller must
+    /// route all emissions through the `_with` APIs, never transmit from this
+    /// lifecycle callback. This does not reserve or roll back a scheduler tick.
+    pub fn with_recording_session<R, E>(
+        &mut self,
+        operation: impl FnOnce(&mut VirtualCanSession) -> Result<R, E>,
+    ) -> Result<R, E> {
+        operation(&mut self.session)
     }
 
     /// Reads controller mailbox frames without changing canonical journal evidence.
@@ -126,13 +199,50 @@ impl MotorTargetScenario {
         self.send_controller_frame(encode_motor_command(command))
     }
 
+    /// Sends through one application-selected emission boundary. Cyclic input
+    /// and scheduled publication must use the same callback for managed capture.
+    pub fn send_controller_command_with<F>(
+        &mut self,
+        command: TargetCommand,
+        emit: &mut F,
+    ) -> Result<VirtualTransmitResult, MotorTargetScenarioError>
+    where
+        F: FnMut(
+            &mut VirtualCanSession,
+            CanEndpointId,
+            VirtualActorId,
+            CanFrame,
+        ) -> Result<VirtualTransmitResult, MotorTargetScenarioError>,
+    {
+        self.send_controller_frame_with(encode_motor_command(command), emit)
+    }
+
     /// Transmits raw controller input so malformed addressed frames can be
     /// tested as trace evidence without causing a plant mutation.
     pub fn send_controller_frame(
         &mut self,
         frame: CanFrame,
     ) -> Result<VirtualTransmitResult, MotorTargetScenarioError> {
-        let result = self.session.transmit(
+        self.send_controller_frame_with(frame, &mut direct_emission)
+    }
+
+    /// Raw input variant of the same managed emission seam; successful logical
+    /// delivery retains the existing strictly-future input eligibility rule.
+    pub fn send_controller_frame_with<F>(
+        &mut self,
+        frame: CanFrame,
+        emit: &mut F,
+    ) -> Result<VirtualTransmitResult, MotorTargetScenarioError>
+    where
+        F: FnMut(
+            &mut VirtualCanSession,
+            CanEndpointId,
+            VirtualActorId,
+            CanFrame,
+        ) -> Result<VirtualTransmitResult, MotorTargetScenarioError>,
+    {
+        let result = emit(
+            &mut self.session,
             MOTOR_TARGET_V1_ENDPOINT,
             MOTOR_TARGET_V1_CONTROLLER_ACTOR,
             frame,
@@ -145,9 +255,28 @@ impl MotorTargetScenario {
 
     /// Advances deterministic virtual time to `target`.
     pub fn advance_to(&mut self, target: VirtualInstant) -> Result<(), MotorTargetScenarioError> {
+        self.advance_to_with(target, &mut direct_emission)
+    }
+
+    /// Advances on the original scheduler while routing every TX through emit.
+    /// A callback failure is returned immediately, without fallback or retry.
+    /// Already-dispatched clock/plant/ECU work is not transactional or rewound.
+    pub fn advance_to_with<F>(
+        &mut self,
+        target: VirtualInstant,
+        emit: &mut F,
+    ) -> Result<(), MotorTargetScenarioError>
+    where
+        F: FnMut(
+            &mut VirtualCanSession,
+            CanEndpointId,
+            VirtualActorId,
+            CanFrame,
+        ) -> Result<VirtualTransmitResult, MotorTargetScenarioError>,
+    {
         loop {
             match self.session.advance_to_next_due(target)? {
-                VirtualScheduleStep::Due(work) => self.dispatch_due_work(work.id())?,
+                VirtualScheduleStep::Due(work) => self.dispatch_due_work_with(work.id(), emit)?,
                 VirtualScheduleStep::ReachedTarget => return Ok(()),
             }
         }
@@ -155,14 +284,16 @@ impl MotorTargetScenario {
 
     fn ensure_input_wakeup(&mut self) -> Result<(), MotorTargetScenarioError> {
         let due = self.next_plant_tick_after_now()?;
-        if self
-            .pending_input
-            .is_some_and(|(pending_due, _)| pending_due == due)
+        let frames = self
+            .session
+            .drain_received_by(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR)?;
+        if let Some((_, _, pending)) = self.pending_inputs.iter_mut().find(|(at, _, _)| *at == due)
         {
+            pending.extend(frames);
             return Ok(());
         }
         let schedule_id = self.session.schedule_at(due, VirtualPhase::Input)?;
-        self.pending_input = Some((due, schedule_id));
+        self.pending_inputs.push((due, schedule_id, frames));
         Ok(())
     }
 
@@ -177,42 +308,64 @@ impl MotorTargetScenario {
         Ok(VirtualInstant::from_nanos(next_nanos))
     }
 
-    fn dispatch_due_work(
+    fn dispatch_due_work_with<F>(
         &mut self,
         schedule_id: VirtualScheduleId,
-    ) -> Result<(), MotorTargetScenarioError> {
-        if schedule_id == self.plant_schedule {
+        emit: &mut F,
+    ) -> Result<(), MotorTargetScenarioError>
+    where
+        F: FnMut(
+            &mut VirtualCanSession,
+            CanEndpointId,
+            VirtualActorId,
+            CanFrame,
+        ) -> Result<VirtualTransmitResult, MotorTargetScenarioError>,
+    {
+        if self.cyclic_schedule == Some(schedule_id) {
+            if let Some(command) = self.cyclic_command {
+                self.send_controller_command_with(command, emit)?;
+            }
+        } else if schedule_id == self.plant_schedule {
             self.ecu.tick_10ms();
         } else if schedule_id == self.status_schedule {
             let status = self.ecu.next_status_frame();
-            self.session.transmit(
+            emit(
+                &mut self.session,
                 MOTOR_TARGET_V1_ENDPOINT,
                 MOTOR_TARGET_V1_MOTOR_ACTOR,
                 status,
             )?;
         } else if schedule_id == self.heartbeat_schedule {
             let heartbeat = self.ecu.next_heartbeat_frame();
-            self.session.transmit(
+            emit(
+                &mut self.session,
                 MOTOR_TARGET_V1_ENDPOINT,
                 MOTOR_TARGET_V1_MOTOR_ACTOR,
                 heartbeat,
             )?;
-        } else if self
-            .pending_input
-            .is_some_and(|(_, input_schedule)| input_schedule == schedule_id)
+        } else if let Some(index) = self
+            .pending_inputs
+            .iter()
+            .position(|(_, id, _)| *id == schedule_id)
         {
-            let frames = self
-                .session
-                .drain_received_by(MOTOR_TARGET_V1_ENDPOINT, MOTOR_TARGET_V1_MOTOR_ACTOR)?;
+            let (_, _, frames) = self.pending_inputs.remove(index);
             for frame in frames {
                 self.ecu.receive_command_frame(&frame);
             }
-            self.pending_input = None;
         } else {
             return Err(MotorTargetScenarioError::UnexpectedSchedule { schedule_id });
         }
         Ok(())
     }
+}
+
+fn direct_emission(
+    session: &mut VirtualCanSession,
+    endpoint: CanEndpointId,
+    sender: VirtualActorId,
+    frame: CanFrame,
+) -> Result<VirtualTransmitResult, MotorTargetScenarioError> {
+    Ok(session.transmit(endpoint, sender, frame)?)
 }
 
 impl Default for MotorTargetScenario {
@@ -224,14 +377,40 @@ impl Default for MotorTargetScenario {
 /// Failure while executing the target fixture on the virtual bus.
 #[derive(Debug)]
 pub enum MotorTargetScenarioError {
+    /// An application-selected emission boundary refused or failed. This says
+    /// nothing about persistence of preceding successful emissions.
+    Emission(String),
+    InvalidStatusPeriodMs {
+        period_ms: u64,
+    },
+    InvalidCommandPeriodMs {
+        period_ms: u64,
+    },
+    CyclicCommandUnavailable,
     VirtualSession(VirtualCanSessionError),
-    NextPlantTickOverflow { now: VirtualInstant },
-    UnexpectedSchedule { schedule_id: VirtualScheduleId },
+    NextPlantTickOverflow {
+        now: VirtualInstant,
+    },
+    UnexpectedSchedule {
+        schedule_id: VirtualScheduleId,
+    },
 }
 
 impl fmt::Display for MotorTargetScenarioError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Emission(message) => write!(formatter, "target motor emission failed: {message}"),
+            Self::InvalidCommandPeriodMs { period_ms } => write!(
+                formatter,
+                "command period must be 10..=1000 in 10 ms increments, got {period_ms}"
+            ),
+            Self::CyclicCommandUnavailable => {
+                formatter.write_str("this scenario has no cyclic command schedule")
+            }
+            Self::InvalidStatusPeriodMs { period_ms } => write!(
+                formatter,
+                "status_period_ms must be 10..=1000 in 10 ms increments, got {period_ms}"
+            ),
             Self::VirtualSession(error) => {
                 write!(formatter, "target motor virtual-session error: {error}")
             }
@@ -253,7 +432,12 @@ impl Error for MotorTargetScenarioError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::VirtualSession(error) => Some(error),
-            Self::NextPlantTickOverflow { .. } | Self::UnexpectedSchedule { .. } => None,
+            Self::Emission(_)
+            | Self::InvalidStatusPeriodMs { .. }
+            | Self::InvalidCommandPeriodMs { .. }
+            | Self::CyclicCommandUnavailable
+            | Self::NextPlantTickOverflow { .. }
+            | Self::UnexpectedSchedule { .. } => None,
         }
     }
 }

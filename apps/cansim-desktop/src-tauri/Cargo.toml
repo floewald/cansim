@@ -10,6 +10,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 cansim-application = { path = "../../../crates/cansim-application" }
+cansim-automation = { path = "../../../crates/cansim-automation" }
+cansim-workspace-local = { path = "../../../crates/cansim-workspace-local" }
 cansim-core = { path = "../../../crates/cansim-core" }
 cansim-esp32-serial = { path = "../../../crates/cansim-esp32-serial" }
 cansim-physical = { path = "../../../crates/cansim-physical" }

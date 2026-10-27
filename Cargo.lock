@@ -252,6 +252,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cansim-automation"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+ "cansim-core",
+ "cansim-motor-target-v1",
+ "cansim-recording-local",
+ "cansim-workspace-local",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cansim-cli"
 version = "0.1.0"
 dependencies = [
@@ -259,6 +273,7 @@ dependencies = [
  "cansim-core",
  "cansim-esp32-serial",
  "cansim-physical",
+ "cansim-workspace-local",
  "serde_json",
 ]
 
@@ -278,9 +293,11 @@ name = "cansim-desktop"
 version = "0.1.0"
 dependencies = [
  "cansim-application",
+ "cansim-automation",
  "cansim-core",
  "cansim-esp32-serial",
  "cansim-physical",
+ "cansim-workspace-local",
  "serde",
  "serde_json",
  "serialport",
@@ -327,6 +344,15 @@ version = "0.1.0"
 dependencies = [
  "cansim-core",
  "cansim-physical",
+]
+
+[[package]]
+name = "cansim-workspace-local"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

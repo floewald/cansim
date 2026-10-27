@@ -29,8 +29,8 @@ mod guarded_audit;
 mod physical_snapshot;
 mod session_v2_archive;
 pub use guarded_audit::{
-    GuardedAuditAckV1, GuardedAuditWriterIdV1, GuardedAuditWriterV1, read_guarded_audit_v1,
-    validate_guarded_audit_entry_v1,
+    GuardedAuditAckV1, GuardedAuditWriterIdV1, GuardedAuditWriterV1, read_guarded_audit_page,
+    read_guarded_audit_v1, validate_guarded_audit_entry_v1,
 };
 pub use physical_snapshot::{
     MAX_PHYSICAL_SNAPSHOT_FACTS, MAX_PHYSICAL_STREAM_FACTS, PhysicalRecordingDisposition,
@@ -63,18 +63,24 @@ const FORMAT_VERSION: u16 = 1;
 pub enum VirtualCaptureProfile {
     /// The current virtual reference path permits both Classic CAN and CAN FD.
     ClassicAndCanFd,
+    /// Configured target-position fixture, not the distinct motor-v1 decoder.
+    /// This label does not validate payloads; strict decoding remains necessary.
+    /// Persist the identity rather than infer it from identifier0x101.
+    MotorTargetV1,
 }
 
 impl VirtualCaptureProfile {
     const fn code(self) -> u8 {
         match self {
             Self::ClassicAndCanFd => 1,
+            Self::MotorTargetV1 => 2,
         }
     }
 
     fn from_code(code: u8) -> Result<Self, LocalRecoveryError> {
         match code {
             1 => Ok(Self::ClassicAndCanFd),
+            2 => Ok(Self::MotorTargetV1),
             _ => Err(LocalRecoveryError::InvalidHeader),
         }
     }
@@ -529,6 +535,7 @@ pub struct LocalRecordingReader {
     directory: PathBuf,
     recording_id: RecordingId,
     disposition: LocalRecordingDisposition,
+    profile: VirtualCaptureProfile,
 }
 
 impl LocalRecordingReader {
@@ -562,10 +569,16 @@ impl LocalRecordingReader {
         };
         reject_mismatched_health_fact(&directory, recording_id)
             .map_err(LocalRecordingReadError::Recovery)?;
+        let profile = parse_header(
+            &fs::read(directory.join(HEADER_NAME)).map_err(LocalRecordingReadError::Io)?,
+        )
+        .map_err(LocalRecordingReadError::Recovery)?
+        .profile;
         Ok(Self {
             directory,
             recording_id,
             disposition,
+            profile,
         })
     }
 
@@ -576,6 +589,11 @@ impl LocalRecordingReader {
     #[must_use]
     pub const fn disposition(&self) -> LocalRecordingDisposition {
         self.disposition
+    }
+
+    #[must_use]
+    pub const fn profile(&self) -> VirtualCaptureProfile {
+        self.profile
     }
 
     /// Returns at most 256 persisted facts starting at the requested sequence.
@@ -642,7 +660,10 @@ impl LocalRecordingReader {
 
     fn ensure_snapshot_unchanged(&self) -> Result<(), LocalRecordingReadError> {
         let current = Self::open(self.directory.clone())?;
-        if current.recording_id != self.recording_id || current.disposition != self.disposition {
+        if current.recording_id != self.recording_id
+            || current.disposition != self.disposition
+            || current.profile != self.profile
+        {
             return Err(LocalRecordingReadError::ArtifactChanged);
         }
         Ok(())
@@ -1951,6 +1972,43 @@ mod tests {
             VirtualRecordingCapacity::new(32, 4096).unwrap(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn persisted_fixture_profile_is_distinct_and_part_of_reader_snapshot_identity() {
+        let target = unique_directory("target-profile");
+        let generic = unique_directory("generic-profile");
+        for (directory, profile) in [
+            (&target, VirtualCaptureProfile::MotorTargetV1),
+            (&generic, VirtualCaptureProfile::ClassicAndCanFd),
+        ] {
+            let mut source = session();
+            let mut recorder = LocalVirtualRecording::create(
+                &mut source,
+                directory,
+                RecordingId::new(42),
+                profile,
+                VirtualRecordingCapacity::new(32, 4096).unwrap(),
+            )
+            .unwrap();
+            recorder.drain(&mut source).unwrap();
+            recorder.finalize(&mut source).unwrap();
+            assert_eq!(
+                LocalRecordingReader::open(directory).unwrap().profile(),
+                profile
+            );
+        }
+        let reader = LocalRecordingReader::open(&target).unwrap();
+        // Valid header/manifest with equal IDs/counts but another profile must
+        // invalidate an already opened reader, not silently select a new codec.
+        fs::copy(generic.join(HEADER_NAME), target.join(HEADER_NAME)).unwrap();
+        fs::copy(generic.join(MANIFEST_NAME), target.join(MANIFEST_NAME)).unwrap();
+        assert!(matches!(
+            reader.page_from(1, 1),
+            Err(LocalRecordingReadError::ArtifactChanged)
+        ));
+        fs::remove_dir_all(target).unwrap();
+        fs::remove_dir_all(generic).unwrap();
     }
 
     fn finalized_recording(directory: PathBuf) -> Vec<RecordedCanJournalFact> {

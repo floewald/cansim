@@ -60,7 +60,12 @@ The ready implementation plan must specify exact record tags/layout/version,
 byte/count/queue bounds, complete source/command references, integrity checks,
 terminal/pending recovery, and the capacity reserved for terminal/uncertain work.
 Do not silently turn finite bounds into long-running acceptance or rotate/delete
-history. Budget exhaustion is an explicit audit fault, not silent truncation.
+history. Actual append/queue budget exhaustion is an explicit audit fault, not
+silent truncation. The later [growing policy](python-defined-motor-workspace.md#wt3b2--growing-required-audit-and-bounded-live-command-history)
+reserves a full next cycle before Arm: inability to reserve it is a healthy
+pre-admission control refusal, not an unsaved in-flight outcome. Capture stays
+independent; previously admitted results and protocol-valid Disarm keep their
+existing failure/gap treatment.
 
 ## Acknowledgement and revalidation barrier
 

@@ -124,6 +124,13 @@ Supported candidate GPIOs are 18, 19, 23, 25, 26, 27, 32 and 33; a pin shared
 with the configured CAN TX/RX mapping is refused. Safe or gateway builds cannot
 enable this output.
 
+The [native powered-profile preparation](../../docs/user-guide/motor-workspace.md#optional-powered-servo-profile--software-prepared-hil-pending)
+accepts those separately verified facts, including the exact deployed ECU
+image SHA256, as explicit operator declarations. It does not measure the
+supply, inspect the wiring, verify deployment or perform a flash. Its default
+remains disconnected-servo. Do not substitute checked boxes or synthetic
+test values for this physical preflight; powered HIL acceptance is still open.
+
 Boot configures no servo pulses. Send target **500 first**, through the normal
 H2 Arm → Apply → evidence → Disarm workflow. For this initial actuator image,
 subsequent servo targets are **400–600** (1380–1620 µs). Use a fresh grant for

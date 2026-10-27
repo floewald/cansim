@@ -18,10 +18,22 @@ pub trait GuardedAuditSinkV1: Send + 'static {
     fn context(&self) -> GuardedAuditContextV1;
     fn writer_id(&self) -> GuardedAuditWriterIdV1;
     fn is_fresh(&self) -> bool;
+    fn is_growing(&self) -> bool {
+        false
+    }
+    fn remaining_bytes(&self) -> Option<u64> {
+        None
+    }
     fn append(&mut self, entry: &GuardedAuditEntryV1) -> Result<GuardedAuditAckV1, String>;
     fn finish(&mut self, close: GuardedAuditCloseV1) -> Result<(), String>;
 }
 impl GuardedAuditSinkV1 for GuardedAuditRecordingV1 {
+    fn is_growing(&self) -> bool {
+        self.is_growing()
+    }
+    fn remaining_bytes(&self) -> Option<u64> {
+        Some(self.remaining_bytes())
+    }
     fn context(&self) -> GuardedAuditContextV1 {
         self.context()
     }
@@ -47,10 +59,11 @@ pub struct GuardedAuditWorkerSnapshotV1 {
     pub finished: bool,
     pub closed: bool,
     pub first_failure: Option<String>,
+    pub growing: bool,
+    pub remaining_bytes: Option<u64>,
 }
 struct State {
     snapshot: GuardedAuditWorkerSnapshotV1,
-    acknowledgements: Vec<GuardedAuditAckV1>,
     finish: Option<GuardedAuditCloseV1>,
 }
 /// Sealed exact-entry submission, never a persistence receipt or permission.
@@ -59,6 +72,7 @@ pub struct GuardedAuditSubmissionV1 {
     owner: Arc<Mutex<State>>,
     index: usize,
     record: Arc<GuardedAuditEntryV1>,
+    acknowledgement: Arc<Mutex<Option<GuardedAuditAckV1>>>,
 }
 impl GuardedAuditSubmissionV1 {
     pub fn record(&self) -> &GuardedAuditEntryV1 {
@@ -85,13 +99,18 @@ impl GuardedAuditWorkerHandleV1 {
         if !Arc::ptr_eq(&self.0, &ticket.owner) {
             return Err("foreign audit submission".into());
         }
-        Ok(self
-            .0
+        let ack = ticket
+            .acknowledgement
             .lock()
-            .map_err(|_| "audit state poisoned")?
-            .acknowledgements
-            .get(ticket.index)
-            .cloned())
+            .map_err(|_| "audit ticket poisoned")?
+            .clone();
+        if ack
+            .as_ref()
+            .is_some_and(|a| a.entry() as usize != ticket.index)
+        {
+            return Err("mismatched ticket ACK".into());
+        }
+        Ok(ack)
     }
 }
 fn fail(state: &mut State, why: &str) {
@@ -104,6 +123,7 @@ fn fail(state: &mut State, why: &str) {
 struct Work {
     index: usize,
     record: Arc<GuardedAuditEntryV1>,
+    acknowledgement: Arc<Mutex<Option<GuardedAuditAckV1>>>,
 }
 pub struct GuardedAuditWorkerV1 {
     capacity: usize,
@@ -119,6 +139,11 @@ impl GuardedAuditWorkerV1 {
         }
         let context = sink.context();
         let writer = sink.writer_id();
+        let growing = sink.is_growing();
+        let remaining_bytes = sink.remaining_bytes();
+        if growing && remaining_bytes.is_none() {
+            return Err("growing audit needs explicit byte budget".into());
+        }
         let (sender, receiver) = mpsc::sync_channel(capacity);
         let shared = Arc::new(Mutex::new(State {
             snapshot: GuardedAuditWorkerSnapshotV1 {
@@ -129,8 +154,9 @@ impl GuardedAuditWorkerV1 {
                 finished: false,
                 closed: false,
                 first_failure: None,
+                growing,
+                remaining_bytes,
             },
-            acknowledgements: Vec::new(),
             finish: None,
         }));
         let state = shared.clone();
@@ -175,7 +201,8 @@ impl GuardedAuditWorkerV1 {
         if !s.snapshot.accepting {
             return Err("audit closed or failed".into());
         }
-        if s.snapshot.submitted == 1024
+        if s.snapshot.submitted == u32::MAX as usize
+            || (!s.snapshot.growing && s.snapshot.submitted == 1024)
             || cansim_recording_local::validate_guarded_audit_entry_v1(entry).is_err()
         {
             fail(&mut s, "audit finite bound or invalid entry");
@@ -183,10 +210,15 @@ impl GuardedAuditWorkerV1 {
         }
         let record = Arc::new(entry.clone());
         let index = s.snapshot.submitted;
+        // The worker owns only queued/in-flight slots. Completed ACK lifetime
+        // follows retained tickets, not total session duration. A caller may
+        // keep its own historical ticket, without growing worker-owned history.
+        let acknowledgement = Arc::new(Mutex::new(None));
         if self.sender.as_ref().is_none_or(|tx| {
             tx.try_send(Work {
                 index,
                 record: record.clone(),
+                acknowledgement: acknowledgement.clone(),
             })
             .is_err()
         }) {
@@ -198,6 +230,7 @@ impl GuardedAuditWorkerV1 {
             owner: self.handle.0.clone(),
             index,
             record,
+            acknowledgement,
         })
     }
     /// Caller first closes its source/control owner. Drains FIFO then seals
@@ -261,19 +294,24 @@ fn drain(
         }
         // Actual file write/read-back/sync never holds the passive status lock.
         let ack = sink.append(&work.record)?;
+        let remaining_bytes = sink.remaining_bytes();
         let mut s = shared.lock().map_err(|_| "audit state poisoned")?;
         if !ack.matches_entry(&work.record)
             || ack.writer_id() != writer
             || ack.run_id() != s.snapshot.context.run_id
             || ack.entry() as usize != work.index
-            || work.index != s.acknowledgements.len()
+            || work.index != s.snapshot.acknowledged
         {
             return Err("mismatched audit writer/run/index ACK".into());
         }
         // In-flight success remains historically true after concurrent failure;
         // publishing that ACK must not reopen admission or clear the first fault.
-        s.acknowledgements.push(ack);
+        *work
+            .acknowledgement
+            .lock()
+            .map_err(|_| "audit ticket poisoned")? = Some(ack);
         s.snapshot.acknowledged += 1;
+        s.snapshot.remaining_bytes = remaining_bytes;
     }
     let close = {
         let mut s = shared.lock().map_err(|_| "audit state poisoned")?;
@@ -291,4 +329,71 @@ fn drain(
             .finished = true;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod retention_tests {
+    use super::*;
+    #[test]
+    fn completed_ack_slot_is_not_retained_by_worker_after_ticket_drop() {
+        use cansim_physical::{
+            HostReceiptTimeUs,
+            gateway_session_payload_v2::CaptureIdentityV2,
+            gateway_tx_payload_v2::TxScopeV2,
+            session_v2_recording::{RxSessionV2ArchiveOrigin, RxSessionV2ArchiveSource},
+        };
+        let root = std::env::temp_dir().join(format!("cansim-ack-slot-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join(format!(
+            "{}.audit",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let context = GuardedAuditContextV1 {
+            run_id: [1; 16],
+            source: RxSessionV2ArchiveSource {
+                origin: RxSessionV2ArchiveOrigin::SyntheticCFixture,
+                adapter: 1,
+                channel: 0,
+            },
+            scope: TxScopeV2 {
+                identity: CaptureIdentityV2 {
+                    boot: 7,
+                    capture_epoch: 1,
+                    nonce: [1; 16],
+                },
+                configuration: 11,
+            },
+        };
+        let mut worker = GuardedAuditWorkerV1::start(
+            1,
+            GuardedAuditRecordingV1::create_growing(path, context, 4096).unwrap(),
+        )
+        .unwrap();
+        let ticket = worker
+            .submit(&GuardedAuditEntryV1::HostDecision {
+                intent: None,
+                at: HostReceiptTimeUs::new(1),
+                reason: crate::GuardedAuditReasonV1::Canceled,
+                detail: "original fact".into(),
+            })
+            .unwrap();
+        let weak = Arc::downgrade(&ticket.acknowledgement);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while worker.handle().acknowledgement(&ticket).unwrap().is_none() {
+            assert!(std::time::Instant::now() < until);
+            std::thread::yield_now();
+        }
+        drop(ticket);
+        // A worker in the narrow post-publication window may still own Work;
+        // wait for it to return to receive, without requiring close/join.
+        while weak.upgrade().is_some() {
+            assert!(std::time::Instant::now() < until);
+            std::thread::yield_now();
+        }
+        assert!(worker.handle().snapshot().unwrap().accepting);
+        worker.close().unwrap();
+    }
 }

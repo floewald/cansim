@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "profile": "motor-target-v1",
+  "mode": "virtual",
+  "name": "Virtual motor bench",
+  "status_period_ms": 100,
+  "actions": [
+    {"id": "direction_1", "target_ticks": 750},
+    {"id": "direction_2", "target_ticks": 250}
+  ]
+}

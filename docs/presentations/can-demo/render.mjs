@@ -44,6 +44,11 @@ for (const d of source.slides) {
     });
     text(s,d.caption,66,580,1110,52,30,'#5F5F5F');
   }
+  if(d.kind==='source') {
+    text(s,d.filename,66,150,1110,44,31,'#5F5F5F',true);
+    text(s,d.code,66,215,1150,340,29,'#202020',false,'Courier New');
+    text(s,d.caption,66,615,1150,60,27,'#5F5F5F');
+  }
   if(d.kind==='traffic') {
     table(s,d.table,165,[190,230,280,452],210);
     text(s,d.subtitle,66,425,1110,42,31,'#202020',true);

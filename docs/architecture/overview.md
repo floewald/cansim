@@ -360,7 +360,7 @@ that composition. Native binding and HIL remain pending.
 
 The separate [fixed guarded owner](../plans/guarded-v2-owner.md) now consumes
 one healthy scoped guarded observer plus a fresh >=32-slot audit worker. Its
-explicit one-shot Arm/target/Disarm methods stage exact intent; bounded intake
+explicit Arm/target/Disarm methods stage exact intent; bounded intake
 continues while storage is delayed. Only the actual entry ACK, idle/complete
 parser boundary and fresh post-ACK scope/time/fault/audit/grant checks permit
 its private sole writer. Original preparation, local completion and controller
@@ -370,6 +370,29 @@ can retain an explicit unsaved gap. The compact <=32-entry cycle reserves
 first results by kind and reports coalesced repeated/unowned results; full
 bounded raw source receipts are separate. Stop/source close/audit finish remain
 distinct, and source closure precedes storage join, including refused attach.
+Default attachment retains the one-cycle contract. Native explicitly selects
+the [WT3b2 growing repeated-cycle policy](../plans/python-defined-motor-workspace.md#wt3b2--growing-required-audit-and-bounded-live-command-history):
+fresh distinct request IDs/grants and all prior outcome-audit ACKs before
+re-arm. Current-cycle Disarm and settled controller work are both required.
+One exact persisted CycleBoundary ACK permits retirement of active correlations;
+keep last64 historical command snapshots plus at most3 active commands, with
+exact display omissions. Never clear faults or reuse wire IDs. Late retired
+results are unlinked audit evidence and fault, not renewed authority. Application
+eligibility is projected by native/UI; passive byte accounting does not change
+selection revision unless actual eligibility changes. The mailbox remains one
+slot without the old finite-start eight-lifetime-admission limit.
+
+Native command audit uses private `CSGAV002`, one growing file with explicit
+64 MiB capacity, <=512-byte bodies and a bounded intent-link table retired by
+CycleBoundary. Reserve worst-case40*(512+12) bytes before each Arm, excluding
+an already reserved footer; normal capacity refusal leaves capture healthy.
+Worker ACK lifetime follows ticket-owned slots, not an ever-growing vector.
+Full-prefix readers/finish validate chain/references while retaining only a page
+of at most128 entries. Sequential verification is not indexed-seek performance
+or power-loss proof. V1 finite files/readers and the explicit32-cycle finite
+owner remain compatible; the v1 whole-run reader refuses growing files. Source
+release precedes storage finish/join. Representative long-run/load/HIL acceptance
+remains pending; growing storage is not unlimited disk or control authority.
 Default RX and observer paths remain no-TX. This is scripted-I/O/real-storage
 software composition, not a guarded-image capability certificate, ESP/native
 binding, representative load, indefinite capture or HIL control acceptance.
@@ -494,6 +517,82 @@ drivers and concurrent physical sessions remain open. The conservative native
 gateway lease and existing confirmation/authority/audit guards are unchanged.
 
 ## Ownership and dependency direction
+
+The [target workspace tracer](../plans/python-defined-motor-workspace.md) now
+adds a separate application-owned `motor-target-v1` virtual session. Validated
+inert definitions feed its real fixture; Python runs only during explicit code
+generation. The coarse `cansim-workspace-local` adapter shares bounded strict
+local-file parsing between CLI and desktop, separate from imported definitions.
+Native ownership serializes lifecycle operations, assigns process-local tokens
+and refuses stale input/running replacement; file I/O stays outside that lock.
+Bench renders its fixed version1 controls or a validated version2 ordered
+button/value/indicator panel, requested versus raw-linked reported state and
+last64 original observations. The explicit folder generator separates config
+and panel entrypoints, supplying action/catalogue object references without
+requiring imports; native loading never executes Python. Typed catalogue
+bindings resolve from the exact native snapshot, not a UI cache or click echo.
+The host owns lifecycle controls, units, provenance and fault/uncertainty text
+outside the configurable layout. Operate now copies the validated optional
+panel with the same immutable pre-first-Arm action map and reuses the plain
+renderer. Panel buttons still resolve named actions through the existing
+guarded owner, never through a new sender. See the
+[panel slice](../plans/python-defined-servo-panel.md).
+Start/target/Advance/Stop/New run are
+explicit; reads and navigation cannot advance time. Passive current-owner
+recovery repairs presentation after lost replies without granting any new
+authority. Runs are bounded to60 s virtual time/256 commands, not continuous
+real-time execution, physical control or durable recording.
+
+The opt-in [WT4a cyclic tracer](../plans/python-cyclic-motor-workspace.md) adds
+version3 with one named target signal and periodic motor command. Native
+validation admits only the exact existing motor wire identity/layout. Panel
+actions stage the latest input; periodic Input wake-ups use the same session
+scheduler and receipt-eligibility batches preserve strictly-future plant ticks.
+Versions1/2 keep immediate one-shot semantics. The bounded chart consumes
+raw-linked status from that same snapshot, not a second simulation. Physical
+action-map preparation refuses cyclic definitions. Managed virtual recording
+integration, arbitrary codecs/rules and real-time pacing remain pending.
+
+The [WT3a named-action bridge](../plans/python-defined-motor-workspace.md#wt3a--named-workspace-actions-on-the-existing-disconnected-actuator-bench)
+copies a validated definition's two target actions onto an existing explicit
+guarded attempt, before Arm. This changes neither virtual mode nor physical
+permission: the actuator-disconnected preflight, single source, required audit,
+one-use policy and failure latches remain. The repeated-cycle policy above
+replaces native's old one-cycle lifetime limit, not its pre-first-Arm binding
+restriction. Native rechecks the exact
+attempt/displayed selection after lock-free file I/O; the map is immutable and
+names resolve server-side into the existing target-intent path. A bound attempt
+rejects numeric target bypass. Map provenance is process-local, not a new saved
+workspace catalog/audit schema. Powered servo support remains separate.
+
+Guarded panel values come from a constant-space application read model on that
+same worker, before settled raw records are evicted. It retains the latest
+successfully staged target (including canonical neutral), request identity and
+preparation time, separately from the last exact supported AdapterBusCapture
+status, raw index, capture scope and original device/host clocks. Requested
+intent is not dispatch/persistence/controller success; received model position
+is not measured shaft feedback. Receipt remains explicitly historical across
+loss/fault/close, not freshness, continuity or permission. A new attempt starts
+empty. This projection lives outside control's semantic authority comparison:
+ordinary readout changes cannot revoke a displayed selection or clear faults.
+There is no additional reader, poller, recorder or UI-owned evidence cache.
+
+The application additionally prepares an explicit restricted growing-owner
+attachment for the optional servo demo: only target500 until that exact
+dispatched neutral command has a correlated ControllerSuccess, then400..600.
+It preserves all grant/audit/fault/cycle barriers and survives live-history
+compaction. A new owner starts neutral-required; no saved input can widen it.
+This host state is not ECU receipt, measured neutral or a persisted preflight
+receipt; ECU-only reset is not detected. Native selects this attachment only
+for the separate complete servo preflight; the default stays disconnected.
+Application validation owns GPIO/image-declaration completeness and copied
+400..600 action limits. Native saves the operator declaration before its
+opener and freezes it on that attempt. Canonical neutral500 and resolved
+names use the same audited worker; powered numeric targets and pre-neutral
+named aliases are refused. UI projects the actual attempt policy, not its
+editable draft; no mounted/restored input opens or arms. Declarations and
+controller success are not hardware/ECU/PWM proof. Physical acceptance stays
+pending with the independent ECU guard and power/pinout/GPIO/cutoff preflight.
 
 ```text
 Desktop UI / local automation clients
@@ -810,8 +909,8 @@ settled raw batches only after consuming admissions and settling writes;
 pending correlations and required command audit own separate bounded evidence.
 The compact source receipt is a terminal summary, not full traffic history.
 Trace limit/close/failure does not detach audit or stop source intake; required
-audit failure still inhibits new targets. The one-cycle command/audit bounds
-remain unchanged. More than8192 synthetic raw-read records followed by actual
+audit failure still inhibits new targets. Finite command/audit bounds remain
+separate (native now opts into the growing policy above). More than8192 synthetic raw-read records followed by actual
 C-produced control replies verify composition, not representative CAN load.
 See the [guarded growth checkpoint](../plans/guarded-growing-recording.md).
 
@@ -831,8 +930,9 @@ now drains settled batches with the same bounded display path when native
 traffic recording is off. Its compact terminal receipt retains actual source
 state/counts, not a hidden whole-run journal. Evicted raw observations are no
 longer available without optional recording; display eviction is not source
-loss. Independent required audit, pending correlations and one-cycle control
-permissions remain unchanged. Legacy application `start`/finite recorded APIs
+loss. Independent required audit, pending correlations and one-use control
+permissions remain unchanged. Native opts into growing audit/bounded live command history; legacy
+application `start`/finite recorded APIs
 still retain bounded whole receipts for their existing CLI consumers. This is
 an internal compatibility boundary, not another user-facing recording mode.
 
@@ -942,6 +1042,73 @@ port/reservation through one failure query. It suppresses capture retries only
 in that selected harness and keeps source, diagnostic and export outcomes
 separate in JSON. Default native/C/MCP behavior and wire grammar are unchanged;
 offline actual-peer composition is not an on-device reproducer or fault fix.
+
+The [local automation adapter](../plans/shared-desktop-mcp-session.md) exposes
+version1 bounded virtual-workspace operations through MCP stdio. Desktop/native
+and an explicitly enabled private bridge hold the exact same
+`Arc<Mutex<BackgroundVirtualWorkspace>>` facade around the sole
+`SharedVirtualWorkspace`; the application owns lifecycle, instance,
+run tokens, monotonic revisions and bounded call receipts. Attached mutation
+uses compare-and-swap revision guards under that lock. Passive UI refresh never
+advances time or clears a lost-mutation uncertainty latch. Standalone MCP remains
+an explicit separate-owner mode; failed attachment never instantiates a fallback.
+
+Desktop opt-in binds only127.0.0.1 with an ephemeral port and OS-random256-bit
+bearer credential. Read-only default and virtual-control grants are fixed until
+Disable/re-enable. Every dispatched shared operation checks the revocation
+lease after acquiring the owner lock; Disable uses the same lock and joins the
+listener outside it. No network I/O holds the owner. An admitted earlier call
+may finish; queued/later calls cannot mutate after Disable returns. A client
+detaching does not Stop the desktop's run. Private framing is not HTTP or MCP
+HTTP; the attached MCP process forwards tools without owning another engine.
+This is trusted-account local integration, not a malicious-same-account sandbox.
+
+Strict raw argument parsers preserve duplicate rejection. Request sizes,
+deadlines, authenticated replay identities, raw rows and receipts are bounded;
+lost replies never cause automatic retries. Original virtual sequence/clocks
+remain separate from decoded status and non-durable call receipts. No runtime
+Python, client-selected files or physical capabilities are exposed. The
+standalone owner remains memory-only. See the
+[client guide](../user-guide/virtual-ai-automation.md) for setup/privacy/limits.
+
+The [managed virtual recording extension](../plans/modern-mcp-and-managed-virtual-recording.md#approved-background-extension--2026-10-27)
+moves that same engine owner to one background worker for storage-bound
+Start/action/Advance/Save and immutable reader jobs. No disk I/O holds the
+facade mutex. Admission reserves a revision and returns a frozen pending
+receipt; completion reserves another. Passive inspection exposes the last
+settled engine snapshot plus live job progress, not partial fake completion.
+Only one job is active, no command queue exists, and even Stop refuses Busy
+rather than pretending to preempt an OS write. Revocation checks admission
+under the facade lock; already admitted work may finish after revocation.
+Scope-mismatched/disconnected/panicking handoffs inhibit mutation rather than
+instantiating a fallback engine or marking a file saved.
+
+Desktop binds the Settings directory's `virtual-motor` root, never a tool path.
+Eight process-owned create-new attempt handles,16 terminal jobs and4 immutable
+inspections bound metadata. Pages use the existing application/local reader,
+at most256 original typed facts, retained fixture profile and exact clean or
+verified-prefix disposition. No replay or extra decode engine is introduced.
+Stop freezes; explicit healthy stopped/completed Save finalizes. Partial write
+progress is only a lower bound. Files survive process-local handles, but restart
+discovery/forget and universal crash guarantees are not implemented. This finite
+virtual store does not adopt physical growing-segment Settings size policies.
+
+The first [dockable virtual workbench](../plans/dockable-workbench.md) keeps the
+controller and recording reader mounted while CSS presentation order/widths
+change. A native-adapter registry admits one fixed graphics window and pins it
+to the selected application instance/session/token. Its passive entry bypasses
+the main App tree and its fixture-startup effects. Native snapshots still come
+from the same application facade; no simulation owner, decoder or recording
+pipeline is recreated. The child has a fixed route/label and no additional
+core capability permissions. Closing/re-docking affects only presentation.
+
+Child data is explicitly last-settled evidence, not live-source freshness.
+Replacement is detected on a subsequent validity read; observed invalidation
+is irreversible for that view. The parent compares the entire detached source
+descriptor before hiding its inline graph, so an older child cannot hide or
+follow a replacement run. Only three pane roles/order/preferred widths persist,
+not source identities, credentials or facts. Physical pane detachment, cursor
+linking and monitor-geometry restoration remain separate work.
 
 The approved [measurement-run policy](measurement-run-policy.md) uses normal
 Start/Stop measurement with virtual, monitor-only and active-simulation modes.

@@ -46,6 +46,11 @@ const component = load("EngineeringChart.tsx", name => name === "./chartModel" ?
   } } : require(name));
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const render = (input = [series]) => { cursor = 0; return component.EngineeringChart({ series: input, selectedSequence: "2", onSelect: value => { selected = value; }, sourceLabel: "Historical test source" }); };
+const compact = () => { cursor = 0; return component.EngineeringChart({series:[series], selectedSequence:'2', onSelect:()=>{}, sourceLabel:'Virtual', compactLegend:true}); };
+assert.ok(all(compact()).some(node => node.type === 'details' && node.props.className === 'chart-legend-disclosure'), 'compact chart provides a collapsed signal legend');
+assert.equal(all(compact()).filter(node => node.type === 'circle').length, 5, 'collapsing the legend preserves every observed marker');
+assert.equal(all(compact()).find(node => node.type === 'svg' && node.props.role === 'group').props.viewBox, '0 0 840 173', 'compact legend retains the full-size lane');
+assert.ok(!all(render()).some(node => node.props?.className === 'chart-legend-disclosure'), 'existing charts retain the default legend');
 assert.match(renderToStaticMarkup(render()), /Time \(ms\)/);
 assert.match(renderToStaticMarkup(render()), /Last loaded/);
 assert.equal(all(render()).filter(node => node.type === "circle").length, 5);

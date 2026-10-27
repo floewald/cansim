@@ -51,10 +51,17 @@ const load = file => {
       if (name === "./PhysicalLatestMessages") return { PhysicalLatestMessages: () => null };
       if (name === "./RecordingStorageSettings") return recordingSettings;
       if (name === "./FiniteRecordingControls") return finiteRecordings;
+      if (name === "./WorkspacePanel") return workspacePanel;
+      if (name === "./VirtualWorkspaceRecordings") return virtualRecordings;
+      if (name === "./dockLayout") return dockLayout;
+      if (name === "./VirtualGraphics") return virtualGraphics;
+      if (name === "./DetachedVirtualGraphics") return detachedGraphics;
+      if (name === "./VirtualMotorWorkspace") return virtualWorkspace;
       if (name.endsWith(".css")) return {};
       return require(name);
     },
     document: { getElementById: () => ({}) },
+    window: {location: {search: ""}}, URLSearchParams,
   }, { filename: file });
   return exports;
 };
@@ -71,6 +78,12 @@ const physicalChart = load("PhysicalMotorChart.tsx");
 const hardware = load("HardwareWorkspace.tsx");
 const latest = load("LatestMessages.tsx");
 const finiteRecordings = load("FiniteRecordingControls.tsx");
+const workspacePanel = load("WorkspacePanel.tsx");
+const virtualRecordings = load("VirtualWorkspaceRecordings.tsx");
+const dockLayout = load("dockLayout.ts");
+const virtualGraphics = load("VirtualGraphics.tsx");
+const detachedGraphics = load("DetachedVirtualGraphics.tsx");
+const virtualWorkspace = load("VirtualMotorWorkspace.tsx");
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const renderApp = () => { cursor = 0; return app.App(); };
@@ -231,6 +244,9 @@ assert.equal(calls.length, 0, "switching recording presentation never issues nat
 const hardwareSection = all(tree).find(node => node.props?.["data-workspace"] === "hardware");
 assert.equal(all(hardwareSection).find(node => node.type === hardware.HardwareWorkspace)?.type, hardware.HardwareWorkspace,
   "the Hardware document mounts the real candidate list, not the old placeholder");
+const bench = all(tree).find(node => node.props?.["data-workspace"] === "bench");
+assert.ok(all(bench).some(node => node.type === virtualWorkspace.VirtualMotorWorkspace),
+  "Bench keeps the real virtual workspace panel mounted across navigation/Settings");
 const placeholder = shell.BenchPlaceholder();
 const placeholderHtml = renderToStaticMarkup(placeholder);
 assert.match(placeholderHtml, /not implemented/i);

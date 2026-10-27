@@ -591,10 +591,22 @@ mod synthetic {
         #[test]
         fn simultaneous_success_and_audit_failure_refuses_before_next_cycle_action() {
             let s = GuardedMotorSessionV2LiveSnapshot {
+                motor_panel: Default::default(),
                 selection: None,
                 control: GuardedMotorSessionV2Snapshot {
+                    target_policy:
+                        cansim_application::GuardedMotorTargetPolicyV2::DisconnectedFixture,
                     source_state: Some(RxSessionV2State::Capturing),
                     commands: vec![],
+                    cycles_started: 1,
+                    cycle_limit: 1,
+                    audit_growing: false,
+                    audit_remaining_bytes: None,
+                    control_budget_reached: true,
+                    commands_omitted: 0,
+                    can_arm: false,
+                    can_target: false,
+                    can_disarm: false,
                     pending: None,
                     armed: false,
                     disarm_confirmed: true,
