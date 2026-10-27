@@ -1,0 +1,513 @@
+{
+  "admitted": {
+    "actions": [
+      {
+        "id": "direction_1",
+        "targetTicks": 750
+      },
+      {
+        "id": "direction_2",
+        "targetTicks": 250
+      }
+    ],
+    "admittedCommands": 0,
+    "fault": null,
+    "instanceId": "fixture-instance",
+    "job": {
+      "completedFactWrites": "0",
+      "error": null,
+      "id": "fixture-instance:job:1",
+      "inspectionId": null,
+      "kind": "start",
+      "page": null,
+      "recording": {
+        "completedFactWrites": "0",
+        "failure": null,
+        "finalizedFactCount": null,
+        "id": "fixture-instance:recording:1",
+        "profile": "motor-target-v1",
+        "sessionToken": "1",
+        "state": "recording"
+      },
+      "stage": "writing",
+      "state": "running"
+    },
+    "latestStatus": null,
+    "name": "Virtual motor bench",
+    "observations": [],
+    "omittedObservations": "0",
+    "phase": "ready",
+    "recording": {
+      "completedFactWrites": "0",
+      "failure": null,
+      "finalizedFactCount": null,
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "recording"
+    },
+    "recordingAvailable": true,
+    "requestedTargetTicks": null,
+    "revision": "2",
+    "sessionRef": "fixture-instance:1",
+    "statusPeriodMs": 100,
+    "token": "1",
+    "totalObservations": "0",
+    "virtualTimeNs": "0"
+  },
+  "observed": {
+    "actions": [
+      {
+        "id": "direction_1",
+        "targetTicks": 750
+      },
+      {
+        "id": "direction_2",
+        "targetTicks": 250
+      }
+    ],
+    "admittedCommands": 1,
+    "fault": null,
+    "instanceId": "fixture-instance",
+    "latestStatus": {
+      "actualTicks": 10,
+      "atNs": "100000000",
+      "moving": true,
+      "rawSequence": "8",
+      "targetTicks": 750
+    },
+    "name": "Virtual motor bench",
+    "observations": [
+      {
+        "atNs": "0",
+        "data": [
+          238,
+          2,
+          1
+        ],
+        "identifier": 256,
+        "sequence": "4"
+      },
+      {
+        "atNs": "100000000",
+        "data": [
+          10,
+          0,
+          238,
+          2,
+          3,
+          0,
+          100,
+          0
+        ],
+        "identifier": 257,
+        "sequence": "8"
+      }
+    ],
+    "omittedObservations": "0",
+    "phase": "running",
+    "recording": {
+      "completedFactWrites": "9",
+      "failure": null,
+      "finalizedFactCount": null,
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "recording"
+    },
+    "recordingAvailable": true,
+    "requestedTargetTicks": 750,
+    "revision": "7",
+    "sessionRef": "fixture-instance:1",
+    "statusPeriodMs": 100,
+    "token": "1",
+    "totalObservations": "2",
+    "virtualTimeNs": "100000000"
+  },
+  "opened": {
+    "completedFactWrites": "0",
+    "error": null,
+    "id": "fixture-instance:job:5",
+    "inspectionId": "fixture-instance:inspection:1",
+    "kind": "openRecording",
+    "page": {
+      "disposition": {
+        "fact_count": "9",
+        "final_sequence": "9",
+        "kind": "finalized"
+      },
+      "facts": [
+        {
+          "atNanos": "0",
+          "detail": "recording ID 1",
+          "factType": "Recording started",
+          "frame": null,
+          "health": true,
+          "sequence": "1"
+        },
+        {
+          "atNanos": "0",
+          "detail": "tx #1 requested at endpoint CanEndpointId(2) by VirtualActor(VirtualActorId(3))",
+          "factType": "Transmit intent",
+          "frame": {
+            "form": "ClassicData",
+            "hasPayload": true,
+            "identifier": "0x100",
+            "identifierFormat": "standard (11-bit)",
+            "payload": [
+              238,
+              2,
+              1
+            ]
+          },
+          "health": false,
+          "sequence": "2"
+        },
+        {
+          "atNanos": "0",
+          "detail": "tx #1 admitted at endpoint CanEndpointId(2)",
+          "factType": "Transmit accepted",
+          "frame": null,
+          "health": false,
+          "sequence": "3"
+        },
+        {
+          "atNanos": "0",
+          "detail": "capture=VirtualBusMonitor; provenance=VirtualActor(VirtualActorId(3)); caused by tx #1",
+          "factType": "CAN frame observed",
+          "frame": {
+            "form": "ClassicData",
+            "hasPayload": true,
+            "identifier": "0x100",
+            "identifierFormat": "standard (11-bit)",
+            "payload": [
+              238,
+              2,
+              1
+            ]
+          },
+          "health": false,
+          "sequence": "4"
+        },
+        {
+          "atNanos": "0",
+          "detail": "tx #1 completed at endpoint CanEndpointId(2): VirtualBusDelivered",
+          "factType": "Transmit completed",
+          "frame": null,
+          "health": false,
+          "sequence": "5"
+        },
+        {
+          "atNanos": "100000000",
+          "detail": "tx #2 requested at endpoint CanEndpointId(2) by VirtualActor(VirtualActorId(4))",
+          "factType": "Transmit intent",
+          "frame": {
+            "form": "ClassicData",
+            "hasPayload": true,
+            "identifier": "0x101",
+            "identifierFormat": "standard (11-bit)",
+            "payload": [
+              10,
+              0,
+              238,
+              2,
+              3,
+              0,
+              100,
+              0
+            ]
+          },
+          "health": false,
+          "sequence": "6"
+        },
+        {
+          "atNanos": "100000000",
+          "detail": "tx #2 admitted at endpoint CanEndpointId(2)",
+          "factType": "Transmit accepted",
+          "frame": null,
+          "health": false,
+          "sequence": "7"
+        },
+        {
+          "atNanos": "100000000",
+          "detail": "capture=VirtualBusMonitor; provenance=VirtualActor(VirtualActorId(4)); caused by tx #2",
+          "factType": "CAN frame observed",
+          "frame": {
+            "form": "ClassicData",
+            "hasPayload": true,
+            "identifier": "0x101",
+            "identifierFormat": "standard (11-bit)",
+            "payload": [
+              10,
+              0,
+              238,
+              2,
+              3,
+              0,
+              100,
+              0
+            ]
+          },
+          "health": false,
+          "sequence": "8"
+        },
+        {
+          "atNanos": "100000000",
+          "detail": "tx #2 completed at endpoint CanEndpointId(2): VirtualBusDelivered",
+          "factType": "Transmit completed",
+          "frame": null,
+          "health": false,
+          "sequence": "9"
+        }
+      ],
+      "hasMore": false,
+      "nextSequence": null,
+      "profile": "motor-target-v1",
+      "recordingId": "1"
+    },
+    "recording": {
+      "completedFactWrites": "9",
+      "failure": null,
+      "finalizedFactCount": "9",
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "saved"
+    },
+    "stage": "complete",
+    "state": "succeeded"
+  },
+  "opening": {
+    "completedFactWrites": "0",
+    "error": null,
+    "id": "fixture-instance:job:5",
+    "inspectionId": null,
+    "kind": "openRecording",
+    "page": null,
+    "recording": {
+      "completedFactWrites": "9",
+      "failure": null,
+      "finalizedFactCount": "9",
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "saved"
+    },
+    "stage": "reading",
+    "state": "running"
+  },
+  "ready": {
+    "actions": [
+      {
+        "id": "direction_1",
+        "targetTicks": 750
+      },
+      {
+        "id": "direction_2",
+        "targetTicks": 250
+      }
+    ],
+    "admittedCommands": 0,
+    "fault": null,
+    "instanceId": "fixture-instance",
+    "latestStatus": null,
+    "name": "Virtual motor bench",
+    "observations": [],
+    "omittedObservations": "0",
+    "phase": "ready",
+    "recordingAvailable": true,
+    "requestedTargetTicks": null,
+    "revision": "1",
+    "sessionRef": "fixture-instance:1",
+    "statusPeriodMs": 100,
+    "token": "1",
+    "totalObservations": "0",
+    "virtualTimeNs": "0"
+  },
+  "recordings": [
+    {
+      "completedFactWrites": "9",
+      "failure": null,
+      "finalizedFactCount": "9",
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "saved"
+    }
+  ],
+  "saved": {
+    "actions": [
+      {
+        "id": "direction_1",
+        "targetTicks": 750
+      },
+      {
+        "id": "direction_2",
+        "targetTicks": 250
+      }
+    ],
+    "admittedCommands": 1,
+    "fault": null,
+    "instanceId": "fixture-instance",
+    "latestStatus": {
+      "actualTicks": 10,
+      "atNs": "100000000",
+      "moving": true,
+      "rawSequence": "8",
+      "targetTicks": 750
+    },
+    "name": "Virtual motor bench",
+    "observations": [
+      {
+        "atNs": "0",
+        "data": [
+          238,
+          2,
+          1
+        ],
+        "identifier": 256,
+        "sequence": "4"
+      },
+      {
+        "atNs": "100000000",
+        "data": [
+          10,
+          0,
+          238,
+          2,
+          3,
+          0,
+          100,
+          0
+        ],
+        "identifier": 257,
+        "sequence": "8"
+      }
+    ],
+    "omittedObservations": "0",
+    "phase": "stopped",
+    "recording": {
+      "completedFactWrites": "9",
+      "failure": null,
+      "finalizedFactCount": "9",
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "saved"
+    },
+    "recordingAvailable": true,
+    "requestedTargetTicks": 750,
+    "revision": "10",
+    "sessionRef": "fixture-instance:1",
+    "statusPeriodMs": 100,
+    "token": "1",
+    "totalObservations": "2",
+    "virtualTimeNs": "100000000"
+  },
+  "started": {
+    "actions": [
+      {
+        "id": "direction_1",
+        "targetTicks": 750
+      },
+      {
+        "id": "direction_2",
+        "targetTicks": 250
+      }
+    ],
+    "admittedCommands": 0,
+    "fault": null,
+    "instanceId": "fixture-instance",
+    "latestStatus": null,
+    "name": "Virtual motor bench",
+    "observations": [],
+    "omittedObservations": "0",
+    "phase": "running",
+    "recording": {
+      "completedFactWrites": "1",
+      "failure": null,
+      "finalizedFactCount": null,
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "recording"
+    },
+    "recordingAvailable": true,
+    "requestedTargetTicks": null,
+    "revision": "3",
+    "sessionRef": "fixture-instance:1",
+    "statusPeriodMs": 100,
+    "token": "1",
+    "totalObservations": "0",
+    "virtualTimeNs": "0"
+  },
+  "stopped": {
+    "actions": [
+      {
+        "id": "direction_1",
+        "targetTicks": 750
+      },
+      {
+        "id": "direction_2",
+        "targetTicks": 250
+      }
+    ],
+    "admittedCommands": 1,
+    "fault": null,
+    "instanceId": "fixture-instance",
+    "latestStatus": {
+      "actualTicks": 10,
+      "atNs": "100000000",
+      "moving": true,
+      "rawSequence": "8",
+      "targetTicks": 750
+    },
+    "name": "Virtual motor bench",
+    "observations": [
+      {
+        "atNs": "0",
+        "data": [
+          238,
+          2,
+          1
+        ],
+        "identifier": 256,
+        "sequence": "4"
+      },
+      {
+        "atNs": "100000000",
+        "data": [
+          10,
+          0,
+          238,
+          2,
+          3,
+          0,
+          100,
+          0
+        ],
+        "identifier": 257,
+        "sequence": "8"
+      }
+    ],
+    "omittedObservations": "0",
+    "phase": "stopped",
+    "recording": {
+      "completedFactWrites": "9",
+      "failure": null,
+      "finalizedFactCount": null,
+      "id": "fixture-instance:recording:1",
+      "profile": "motor-target-v1",
+      "sessionToken": "1",
+      "state": "stopped"
+    },
+    "recordingAvailable": true,
+    "requestedTargetTicks": 750,
+    "revision": "8",
+    "sessionRef": "fixture-instance:1",
+    "statusPeriodMs": 100,
+    "token": "1",
+    "totalObservations": "2",
+    "virtualTimeNs": "100000000"
+  }
+}

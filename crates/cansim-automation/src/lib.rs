@@ -4,23 +4,20 @@
 //! filesystem tool is exposed. See docs/plans/virtual-automation-mcp.md.
 
 mod bridge;
+mod owner;
 mod projection;
 mod protocol;
 mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
+pub use owner::DesktopOwner;
 
-use cansim_application::{
-    MotorWorkspaceDefinition, SharedVirtualWorkspace, VirtualAutomationWorkspace,
-};
+use cansim_application::{MotorWorkspaceDefinition, VirtualAutomationWorkspace};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};
 use std::{
     collections::HashSet,
     io::{self, BufRead, Read, Write},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, atomic::AtomicBool},
 };
 
 pub const MAX_MESSAGE_BYTES: usize = 65536;
@@ -85,7 +82,7 @@ pub struct McpServer {
 pub(crate) enum Backend {
     Standalone(Box<VirtualAutomationWorkspace>),
     Shared {
-        owner: Arc<Mutex<SharedVirtualWorkspace>>,
+        owner: DesktopOwner,
         lease: Arc<AtomicBool>,
     },
     Desktop(DesktopClient),
@@ -106,16 +103,12 @@ impl McpServer {
     /// A revocable adapter for the desktop's exact application owner. Disable
     /// synchronizes its lease change with this mutex; tools recheck under lock.
     pub fn shared(
-        owner: Arc<Mutex<SharedVirtualWorkspace>>,
+        owner: impl Into<DesktopOwner>,
         lease: Arc<AtomicBool>,
         allow_control: bool,
     ) -> Result<Self, String> {
-        let guard = owner.lock().map_err(|_| "shared virtual owner poisoned")?;
-        if !lease.load(Ordering::SeqCst) {
-            return Err("desktop AI access is disabled".into());
-        }
-        let instance = guard.instance_id().to_owned();
-        drop(guard);
+        let owner = owner.into();
+        let instance = owner.access(&lease, |guard| Ok(guard.instance_id().to_owned()))?;
         Ok(Self::from_backend(
             Backend::Shared { owner, lease },
             allow_control,
@@ -240,7 +233,7 @@ impl McpServer {
             "tools/list" => {
                 params::<protocol::ModernEmpty>(request.params.as_deref()).map_err(invalid)?;
                 Ok(
-                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_))),"ttlMs":0,"cacheScope":"private"}),
+                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_)),self.recording_jobs()),"ttlMs":0,"cacheScope":"private"}),
                 )
             }
             "tools/call" => {
@@ -253,7 +246,9 @@ impl McpServer {
     }
 
     fn instructions(&self) -> &'static str {
-        if matches!(self.backend, Backend::Standalone(_)) {
+        if self.recording_jobs() {
+            "Cansim API v1. Shared desktop virtual workspace with bounded Cansim application jobs, not MCP tasks. Inspect exact session/revision before mutation. A running job is admission, not completion; poll its ID and never retry blindly. Busy refuses competing mutation including Stop; Stop cannot preempt storage writes. Only host-owned recording/inspection IDs, no paths. Revocation blocks new admission; admitted jobs and desktop runs survive client EOF. No physical authority or runtime Python."
+        } else if matches!(self.backend, Backend::Standalone(_)) {
             "Cansim API v1. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
         } else {
             "Cansim API v1. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
@@ -292,7 +287,7 @@ impl McpServer {
             "tools/list" => {
                 params::<Empty>(request.params.as_deref()).map_err(invalid)?;
                 Ok(
-                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_)))}),
+                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_)),self.recording_jobs())}),
                 )
             }
             "tools/call" => {

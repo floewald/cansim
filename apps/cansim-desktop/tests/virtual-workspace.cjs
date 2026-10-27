@@ -12,6 +12,9 @@ function harness(preview = false) {
     if (name === './EngineeringChart') return { EngineeringChart: props => React.createElement('div', {
       'data-chart-series': JSON.stringify(props.series), 'aria-label': 'Cyclic received-status chart',
     }) };
+    // Stateful recording ownership is exercised with real React in its
+    // companion test; this older manual-hook harness checks motor projections.
+    if (name === './VirtualWorkspaceRecordings') return {VirtualWorkspaceRecordings:()=>null};
     if (name === './WorkspacePanel') {
       const shared = {};
       vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/WorkspacePanel.tsx'), 'utf8'), {

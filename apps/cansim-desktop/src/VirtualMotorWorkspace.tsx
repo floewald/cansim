@@ -3,6 +3,7 @@ import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
 import { EngineeringChart } from "./EngineeringChart";
 import type { ChartSeries } from "./chartModel";
+import { VirtualWorkspaceRecordings, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
@@ -14,9 +15,10 @@ interface Snapshot {
   requestedTargetTicks: number | null; latestStatus: Status | null; observations: Observation[];
   totalObservations: string; omittedObservations: string; admittedCommands: number; fault: string | null;
   panel?: ProjectedWorkspacePanel;
+  recordingAvailable?: boolean; recording?: VirtualRecording; job?: VirtualWorkspaceJob;
   cyclicCommand?: { name: string; signalName: string; periodMs: number; transmittedCommands: string; statusSamples: Status[]; };
 }
-type Control = { kind: "start" | "stop" | "newRun" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
+type Control = { kind: "start" | "stop" | "newRun" | "saveRecording" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
 interface AiAccess { enabled: boolean; mode: "readOnly" | "virtualControl"; endpoint: string | null; token: string | null; config: string | null; }
 const disabledAccess: AiAccess = { enabled: false, mode: "readOnly", endpoint: null, token: null, config: null };
@@ -88,10 +90,23 @@ export function VirtualMotorWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
+  const [trackedJob, setTrackedJob] = useState<VirtualWorkspaceJob | null>(null);
+  const [jobError, setJobError] = useState<string | null>(null);
+  const [readerSubmitting, setReaderSubmitting] = useState(false);
+  const readerPending = useRef(false);
+  const currentJob = useRef<VirtualWorkspaceJob | null>(null);
   const pending = useRef(false);
   const generation = useRef(0);
   const mounted = useRef(false);
   const latest = useRef<Snapshot | null>(null);
+
+  function trackJob(job: VirtualWorkspaceJob) {
+    if (!job.id || !["running", "succeeded", "failed"].includes(job.state)) throw new Error("Invalid virtual job identity/result");
+    const previous = currentJob.current;
+    if (previous?.id === job.id && previous.state !== "running" && job.state === "running") return;
+    if (previous?.id !== job.id) setJobError(null);
+    currentJob.current = job; setTrackedJob(job);
+  }
 
   function accept(next: Snapshot, expected?: Snapshot, replacing = false) {
     if (!/^[1-9]\d*$/.test(next.token) || !/^[1-9]\d*$/.test(next.revision) || !next.instanceId || !next.sessionRef) {
@@ -105,8 +120,33 @@ export function VirtualMotorWorkspace() {
     // A delayed passive read must never rewind the UI behind a newer result.
     if (previous?.instanceId === next.instanceId && BigInt(next.revision) < BigInt(previous.revision)) return false;
     if (previous?.instanceId !== next.instanceId || previous?.sessionRef !== next.sessionRef) setSelectedRaw(null);
-    latest.current = next; setReport(next); return true;
+    if (previous && previous.instanceId !== next.instanceId) { currentJob.current = null; setTrackedJob(null); setJobError(null); }
+    latest.current = next;
+    if (next.job) trackJob(next.job);
+    setReport(next); return true;
   }
+  useEffect(() => {
+    if (browserPreview || !trackedJob || trackedJob.state !== "running") return;
+    const id = trackedJob.id, instance = latest.current?.instanceId;
+    let active = true, querying = false;
+    const poll = async () => {
+      if (!active || querying) return;
+      querying = true;
+      try {
+        const next = await invoke<VirtualWorkspaceJob>("get_virtual_workspace_job", { jobId: id });
+        if (!active || currentJob.current?.id !== id || latest.current?.instanceId !== instance) return;
+        if (next.id !== id) throw new Error("Job reply belongs to a different operation");
+        trackJob(next);
+        if (next.state === "failed") setJobError(previous => previous ?? next.error ?? "Virtual workspace operation failed");
+      } catch (reason) {
+        // Status failure is distinct from engine mutation failure. Preserve
+        // the job ID and never resubmit Open/read/control to recover a result.
+        if (active && currentJob.current?.id === id) setJobError(previous => previous ?? String(reason));
+      } finally { querying = false; }
+    };
+    void poll(); const timer = window.setInterval(poll, 500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [trackedJob?.id, trackedJob?.state]);
   useEffect(() => {
     mounted.current = true;
     setBusy(false);
@@ -144,7 +184,16 @@ export function VirtualMotorWorkspace() {
     try {
       const next = await invoke<Snapshot>(command, args);
       if (!mounted.current || epoch !== generation.current) return;
-      if (accept(next, expected, replacing)) setUncertain(false);
+      if (accept(next, expected, replacing)) {
+        setUncertain(false);
+        if (command === "get_virtual_motor_workspace" && !next.job && currentJob.current?.state === "running") {
+          // An explicit owner recovery can establish that no work remains
+          // active even if its bounded job result was lost/evicted. This does
+          // not invent a successful result or repeat the original operation.
+          currentJob.current = null; setTrackedJob(null);
+          setJobError("Previous job result was not recovered; the current owner reports no active job");
+        }
+      }
     } catch (reason: unknown) {
       if (mounted.current && epoch === generation.current) {
         setError(String(reason));
@@ -159,28 +208,32 @@ export function VirtualMotorWorkspace() {
     }
   }
   const running = report?.phase === "running";
-  const mayOpen = !busy && !running && !uncertain;
-  const mayStart = !busy && !uncertain && report?.phase === "ready";
-  const mayTarget = !busy && !uncertain && running && report.admittedCommands < 256;
-  const mayAdvance = !busy && !uncertain && running && ms(report.virtualTimeNs) <= 59_900;
+  const jobRunning = trackedJob?.state === "running" || report?.job?.state === "running";
+  const blocked = busy || jobRunning || readerSubmitting;
+  const mayOpen = !blocked && !running && !uncertain;
+  const mayStart = !blocked && !uncertain && report?.phase === "ready";
+  const mayTarget = !blocked && !uncertain && running && report.admittedCommands < 256;
+  const mayAdvance = !blocked && !uncertain && running && ms(report.virtualTimeNs) <= 59_900;
   const terminal = report && ["stopped", "completed", "faulted"].includes(report.phase);
-  const mayReset = !busy && !uncertain && terminal;
+  const mayReset = !blocked && !uncertain && terminal;
+  const maySave = !blocked && !uncertain && !!report?.recording && ["stopped", "completed"].includes(report.phase) && !["saved", "failed"].includes(report.recording.state);
   const open = (generated: boolean) => {
     if (!mayOpen || (generated && !path.trim())) return;
     return request("load_virtual_motor_workspace", { path: generated ? path.trim() : null, expectedRevision: latest.current?.revision ?? "0" });
   };
   const control = (action: Control) => {
-    if (!report || busy) return;
+    if (!report || blocked || readerPending.current) return;
     if (action.kind === "start" && !mayStart) return;
     if (action.kind === "target" && (!mayTarget || !report.actions.some(a => a.id === action.actionId))) return;
     if (action.kind === "advance" && !mayAdvance) return;
     if (action.kind === "stop" && !running) return;
     if (action.kind === "newRun" && !mayReset) return;
+    if (action.kind === "saveRecording" && !maySave) return;
     if (action.kind === "stop" && uncertain) return stopUncertain(report);
     return request("control_virtual_motor_workspace", { token: report.token, action, expectedRevision: report.revision }, report, action.kind === "newRun");
   };
   async function stopUncertain(expected: Snapshot) {
-    if (pending.current || !mounted.current || browserPreview) return;
+    if (pending.current || jobRunning || !mounted.current || browserPreview) return;
     pending.current = true; setBusy(true);
     const epoch = ++generation.current;
     try {
@@ -217,7 +270,7 @@ export function VirtualMotorWorkspace() {
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button>
     </div>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
-    {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; Stop remains available for a running virtual run.</p>}
+    {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; {jobRunning ? "Stop waits for the active storage operation." : "Stop remains available for a running virtual run."}</p>}
     {!report && <p>Open the bundled example or a generated version1/version2/version3 motor-target-v1 workspace. Opening does not start it.</p>}
     {report && <>
       <h3>{report.name}</h3>
@@ -227,9 +280,18 @@ export function VirtualMotorWorkspace() {
         <button onClick={() => control({ kind: "start" })} disabled={!mayStart}>Start virtual run</button>
         {!report.panel && report.actions.map(action => <button key={action.id} aria-label={`Target ${action.id}`} onClick={() => control({ kind: "target", actionId: action.id })} disabled={!mayTarget}>{action.id} → target {action.targetTicks} ticks</button>)}
         <button onClick={() => control({ kind: "advance", deltaMs: 100 })} disabled={!mayAdvance}>Advance 100 ms</button>
-        <button onClick={() => control({ kind: "stop" })} disabled={busy || !running}>Stop virtual run</button>
+        <button onClick={() => control({ kind: "stop" })} disabled={blocked || !running}>Stop virtual run</button>
+        <button onClick={() => control({ kind: "saveRecording" })} disabled={!maySave}>Save virtual recording</button>
         <button onClick={() => control({ kind: "newRun" })} disabled={!mayReset}>New virtual run</button>
         <button onClick={refresh} disabled={busy}>Refresh virtual snapshot</button>
+      </div>
+      <div aria-label="Virtual recording status">
+        <p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p>
+        {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
+        {report.recording?.failure && <p className="error">Recording failure: {report.recording.failure}</p>}
+        {trackedJob && <p role="status">{trackedJob.kind}: {trackedJob.stage} · {trackedJob.state === "failed" ? `at least ${trackedJob.completedFactWrites} confirmed fact writes` : `${trackedJob.completedFactWrites} completed fact writes`} · {trackedJob.state}.</p>}
+        {jobRunning && <p className="warning">Storage operation in progress. The chart and readouts show the last settled engine state. Stop cannot interrupt an OS write; no additional operation is queued.</p>}
+        {jobError && <p className="error" role="alert">Job inspection: {jobError}. No operation was retried.</p>}
       </div>
       <p className="subtitle">Targets are fixed positions, not held direction buttons. {report.cyclicCommand
         ? `${report.cyclicCommand.name} stages the latest input for each ${report.cyclicCommand.periodMs} ms deadline, with no transmission until an input is staged. Receipt applies at the next strictly future 10 ms plant tick.`
@@ -255,9 +317,12 @@ export function VirtualMotorWorkspace() {
       </>}
       <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted {report.cyclicCommand ? 'input actions' : 'commands'}.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
+      <details><summary>Original virtual trace · {report.observations.length} loaded observations</summary>
       <div className="table-wrap"><table><caption>Original logical observations · standard Classic CAN · motor-target-v1</caption><thead><tr><th>Raw sequence</th><th>Virtual time</th><th>CAN ID</th><th>Data (hex)</th></tr></thead><tbody>
         {report.observations.map(raw => <tr key={raw.sequence}><td>#{raw.sequence}</td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
-      </tbody></table></div>
+      </tbody></table></div></details>
+      <VirtualWorkspaceRecordings key={report.instanceId} recording={report.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
+        onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </>}
   </section>;
 }

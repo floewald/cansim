@@ -2,8 +2,8 @@
 
 use crate::workspace_panel::{PanelValues, ProjectedWorkspacePanel};
 use cansim_application::{
-    MotorWorkspacePhase, SharedVirtualWorkspace, VirtualAutomationOperation,
-    VirtualAutomationSnapshot,
+    BackgroundVirtualWorkspace, MotorWorkspacePhase, VirtualAutomationOperation,
+    VirtualAutomationSnapshot, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
 };
 use cansim_automation::DesktopBridge;
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,7 @@ use std::{
 const BUNDLED: &[u8] = include_bytes!("../../../../examples/motor-workspace/bench.workspace.json");
 
 #[derive(Default, Clone)]
-pub(crate) struct NativeVirtualMotorWorkspace(Arc<Mutex<SharedVirtualWorkspace>>);
+pub(crate) struct NativeVirtualMotorWorkspace(Arc<Mutex<BackgroundVirtualWorkspace>>);
 
 #[derive(Debug, Deserialize)]
 #[serde(
@@ -32,6 +32,7 @@ pub(crate) enum Control {
     Advance { delta_ms: u64 },
     Target { action_id: String },
     NewRun {},
+    SaveRecording {},
 }
 
 fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
@@ -43,6 +44,52 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    fn bind_storage(&self, directory: PathBuf) -> Result<(), String> {
+        self.0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .bind_recording_directory(directory)
+    }
+
+    fn recordings(&self) -> Result<Vec<Recording>, String> {
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .recordings()?
+            .into_iter()
+            .map(Recording::from_application)
+            .collect())
+    }
+
+    fn job(&self, id: &str) -> Result<Job, String> {
+        Ok(Job::from_application(
+            self.0
+                .lock()
+                .map_err(|_| "virtual workspace lock unavailable")?
+                .job(id)?,
+        ))
+    }
+
+    fn open_recording(&self, id: &str) -> Result<Job, String> {
+        Ok(Job::from_application(
+            self.0
+                .lock()
+                .map_err(|_| "virtual workspace lock unavailable")?
+                .open_recording(id)?,
+        ))
+    }
+
+    fn read_recording(&self, id: &str, first_sequence: &str, limit: usize) -> Result<Job, String> {
+        let first = decimal(first_sequence, false)?;
+        Ok(Job::from_application(
+            self.0
+                .lock()
+                .map_err(|_| "virtual workspace lock unavailable")?
+                .read_recording(id, first, limit)?,
+        ))
+    }
+
     fn load_at(&self, path: Option<&str>, expected_revision: &str) -> Result<Snapshot, String> {
         let expected = decimal(expected_revision, true)?;
         // I/O and parsing stay outside the owner lock. Revalidate before install
@@ -96,18 +143,24 @@ impl NativeVirtualMotorWorkspace {
             .0
             .lock()
             .map_err(|_| "virtual workspace lock unavailable")?;
+        let token = decimal(token, false)?;
+        let expected = Some(decimal(expected_revision, true)?);
+        if matches!(action, Control::SaveRecording {}) {
+            return Ok(Snapshot::from_application(
+                owner.save_recording(token, expected)?,
+            ));
+        }
         let operation = match action {
             Control::Start {} => VirtualAutomationOperation::Start,
             Control::Stop {} => VirtualAutomationOperation::Stop,
             Control::Advance { delta_ms } => VirtualAutomationOperation::Advance { delta_ms },
             Control::Target { action_id } => VirtualAutomationOperation::Action { action_id },
             Control::NewRun {} => VirtualAutomationOperation::NewRun,
+            Control::SaveRecording {} => unreachable!(),
         };
-        Ok(Snapshot::from_application(owner.control(
-            decimal(token, false)?,
-            Some(decimal(expected_revision, true)?),
-            operation,
-        )?))
+        Ok(Snapshot::from_application(
+            owner.control(token, expected, operation)?,
+        ))
     }
     // Old single-client fixture sequences remain concise while all externally
     // reachable mutations require the caller's explicit expected revision.
@@ -146,6 +199,90 @@ pub(crate) struct Snapshot {
     omitted_observations: String,
     admitted_commands: usize,
     fault: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    job: Option<Job>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recording: Option<Recording>,
+    #[serde(skip_serializing_if = "is_false")]
+    recording_available: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Recording {
+    id: String,
+    session_token: String,
+    profile: &'static str,
+    state: &'static str,
+    completed_fact_writes: String,
+    finalized_fact_count: Option<String>,
+    failure: Option<String>,
+}
+impl Recording {
+    fn from_application(value: VirtualRecordingSnapshot) -> Self {
+        Self {
+            id: value.id,
+            session_token: value.session_token.to_string(),
+            profile: value.profile,
+            state: value.state,
+            completed_fact_writes: value.completed_fact_writes.to_string(),
+            finalized_fact_count: value.finalized_fact_count.map(|count| count.to_string()),
+            failure: value.failure,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Job {
+    id: String,
+    kind: &'static str,
+    state: &'static str,
+    stage: &'static str,
+    completed_fact_writes: String,
+    error: Option<String>,
+    recording: Option<Recording>,
+    inspection_id: Option<String>,
+    page: Option<RecordingPage>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordingPage {
+    #[serde(flatten)]
+    page: crate::DesktopRecordingPage,
+    profile: &'static str,
+    next_sequence: Option<String>,
+}
+impl Job {
+    fn from_application(value: VirtualWorkspaceJobSnapshot) -> Self {
+        Self {
+            id: value.id,
+            kind: value.kind,
+            state: value.state,
+            stage: value.stage,
+            completed_fact_writes: value.completed_fact_writes.to_string(),
+            error: value.error,
+            recording: value.recording.map(Recording::from_application),
+            inspection_id: value.inspection_id,
+            page: value.page.map(|page| RecordingPage {
+                next_sequence: if page.has_more() {
+                    page.facts()
+                        .last()
+                        .and_then(|fact| fact.sequence().value().checked_add(1))
+                        .map(|next| next.to_string())
+                } else {
+                    None
+                },
+                page: crate::desktop_recording_page(&page),
+                profile: "motor-target-v1",
+            }),
+        }
+    }
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -270,20 +407,30 @@ impl Snapshot {
             omitted_observations: report.omitted_observations.to_string(),
             admitted_commands: report.admitted_commands,
             fault: report.fault,
+            job: snapshot.job.map(Job::from_application),
+            recording: snapshot.recording.map(Recording::from_application),
+            recording_available: snapshot.recording_available,
         }
     }
 }
 
 #[tauri::command]
 pub(crate) async fn load_virtual_motor_workspace(
+    app: tauri::AppHandle,
     state: tauri::State<'_, NativeVirtualMotorWorkspace>,
     path: Option<String>,
     expected_revision: String,
 ) -> Result<Snapshot, String> {
     let state = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.load_at(path.as_deref(), &expected_revision))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        // Preference I/O is outside the virtual facade lock. Binding affects
+        // future starts only; an admitted writer keeps its original location.
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.load_at(path.as_deref(), &expected_revision)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub(crate) fn get_virtual_motor_workspace(
@@ -303,6 +450,36 @@ pub(crate) fn control_virtual_motor_workspace(
     action: Control,
 ) -> Result<Snapshot, String> {
     state.control_at(&token, &expected_revision, action)
+}
+
+#[tauri::command]
+pub(crate) fn list_virtual_recordings(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+) -> Result<Vec<Recording>, String> {
+    state.recordings()
+}
+#[tauri::command]
+pub(crate) fn get_virtual_workspace_job(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    job_id: String,
+) -> Result<Job, String> {
+    state.job(&job_id)
+}
+#[tauri::command]
+pub(crate) fn open_virtual_recording(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    recording_id: String,
+) -> Result<Job, String> {
+    state.open_recording(&recording_id)
+}
+#[tauri::command]
+pub(crate) fn read_virtual_recording(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    inspection_id: String,
+    first_sequence: String,
+    limit: usize,
+) -> Result<Job, String> {
+    state.read_recording(&inspection_id, &first_sequence, limit)
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize)]
@@ -435,15 +612,20 @@ pub(crate) fn get_virtual_ai_access(
 
 #[tauri::command]
 pub(crate) async fn enable_virtual_ai_access(
+    app: tauri::AppHandle,
     state: tauri::State<'_, NativeVirtualAiAccess>,
     owner: tauri::State<'_, NativeVirtualMotorWorkspace>,
     mode: AiMode,
 ) -> Result<AiAccessSnapshot, String> {
     let state = state.inner().clone();
     let owner = owner.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.enable(&owner, mode))
-        .await
-        .map_err(|error| error.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        owner.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.enable(&owner, mode)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -472,6 +654,150 @@ mod tests {
         value["instanceId"] = "fixture-instance".into();
         value["sessionRef"] = format!("fixture-instance:{}", snapshot.token).into();
         value
+    }
+
+    #[test]
+    fn recorded_jobs_save_and_reopen_the_same_native_owner_without_hiding_pending_work() {
+        use std::{
+            fs,
+            time::{Duration, Instant},
+        };
+        let root = std::env::temp_dir().join(format!(
+            "cansim-native-virtual-recording-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&root).unwrap();
+        let native = NativeVirtualMotorWorkspace::default();
+        native.bind_storage(root.clone()).unwrap();
+        let ready = native.load_at(None, "0").unwrap();
+        assert!(ready.recording_available);
+        let admitted = native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        assert_eq!(
+            admitted.phase, "ready",
+            "accepted job is not completed Start"
+        );
+        assert_eq!(admitted.job.as_ref().unwrap().state, "running");
+        fn settled(native: &NativeVirtualMotorWorkspace) -> Snapshot {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            loop {
+                let snapshot = native.current().unwrap();
+                if snapshot
+                    .job
+                    .as_ref()
+                    .is_none_or(|job| job.state != "running")
+                {
+                    return snapshot;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "native recording job did not finish"
+                );
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        let started = settled(&native);
+        assert_eq!(started.phase, "running");
+        assert_eq!(started.revision, "3");
+        native
+            .control_at(
+                &started.token,
+                &started.revision,
+                Control::Target {
+                    action_id: "direction_1".into(),
+                },
+            )
+            .unwrap();
+        let targeted = settled(&native);
+        native
+            .control_at(
+                &targeted.token,
+                &targeted.revision,
+                Control::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let observed = settled(&native);
+        assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 10);
+        let stopped = native
+            .control_at(&observed.token, &observed.revision, Control::Stop {})
+            .unwrap();
+        assert_eq!(stopped.phase, "stopped");
+        assert_ne!(stopped.recording.as_ref().unwrap().state, "saved");
+        native
+            .control_at(&stopped.token, &stopped.revision, Control::SaveRecording {})
+            .unwrap();
+        let saved = settled(&native);
+        assert_eq!(saved.recording.as_ref().unwrap().state, "saved");
+        let recording = native.recordings().unwrap().pop().unwrap();
+        assert_eq!(recording.profile, "motor-target-v1");
+        let opening = native.open_recording(&recording.id).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let read = loop {
+            let job = native.job(&opening.id).unwrap();
+            if job.state != "running" {
+                break job;
+            }
+            assert!(Instant::now() < deadline, "native reader did not finish");
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        assert_eq!(read.state, "succeeded");
+        let mut produced = serde_json::json!({"ready":&ready,"admitted":&admitted,"started":&started,"observed":&observed,"stopped":&stopped,"saved":&saved,"opening":&opening,"opened":&read,"recordings":[&recording]});
+        fn normalize_identity(value: &mut serde_json::Value, instance: &str) {
+            match value {
+                serde_json::Value::String(text) => {
+                    *text = text.replace(instance, "fixture-instance")
+                }
+                serde_json::Value::Array(values) => {
+                    for value in values {
+                        normalize_identity(value, instance)
+                    }
+                }
+                serde_json::Value::Object(values) => {
+                    for value in values.values_mut() {
+                        normalize_identity(value, instance)
+                    }
+                }
+                _ => {}
+            }
+        }
+        // Normalize only the dynamic owner prefix. Job/attempt ordinals,
+        // revisions, original bytes/clocks and terminal fields stay producer data.
+        normalize_identity(&mut produced, &ready.instance_id);
+        let artifact = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/cansim/virtual-recording-native-produced.json");
+        fs::create_dir_all(artifact.parent().unwrap()).unwrap();
+        fs::write(&artifact, serde_json::to_vec_pretty(&produced).unwrap()).unwrap();
+        let golden: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/virtual-recording-workspace.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            produced, golden,
+            "native producer fixture changed; inspect target/cansim/virtual-recording-native-produced.json before updating"
+        );
+        let page = read.page.unwrap();
+        assert_eq!(page.profile, "motor-target-v1");
+        assert_eq!(page.page.facts.len(), 9);
+        assert_eq!(page.page.facts[0].fact_type, "Recording started");
+        let status = observed.latest_status.unwrap();
+        assert!(
+            page.page
+                .facts
+                .iter()
+                .any(|fact| fact.sequence == status.raw_sequence)
+        );
+        assert_eq!(
+            native.current().unwrap().virtual_time_ns,
+            saved.virtual_time_ns,
+            "inspection never advances or reruns engine"
+        );
+        assert!(native.open_recording("/not/an/owned/recording").is_err());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

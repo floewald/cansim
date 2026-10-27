@@ -18,11 +18,12 @@ const disabledAccess = {enabled:false, mode:'readOnly', endpoint:null, token:nul
 const flush = async () => {await Promise.resolve(); await Promise.resolve();};
 function harness({preview = false} = {}) {
   let current = null, access = disabledAccess;
-  const calls = [], deferred = new Map(), out = {};
+  const calls = [], deferred = new Map(), responders = new Map(), out = {};
   async function invoke(command, args) {
     calls.push({command, args});
     const pause = deferred.get(command);
     if (pause) {deferred.delete(command); return pause.promise;}
+    if (responders.has(command)) return responders.get(command)(args);
     if (command === 'get_virtual_motor_workspace') {
       if (!current) throw Error('no virtual workspace is open');
       return current;
@@ -44,9 +45,11 @@ function harness({preview = false} = {}) {
   vm.runInNewContext(compile('VirtualMotorWorkspace.tsx'), {exports:out, window, navigator, require(name) {
     if (name === './desktopBridge') return {browserPreview:preview, invoke};
     if (name === './EngineeringChart') return {EngineeringChart: props => React.createElement('button', {onClick:() => props.onSelect('23')}, 'Select raw chart point')};
-    if (name === './WorkspacePanel') {
+    if (name === './WorkspacePanel' || name === './VirtualWorkspaceRecordings') {
       const panel = {};
-      vm.runInNewContext(compile('WorkspacePanel.tsx'), {exports:panel, require});
+      vm.runInNewContext(compile(name === './WorkspacePanel' ? 'WorkspacePanel.tsx' : 'VirtualWorkspaceRecordings.tsx'), {exports:panel, window, require(module) {
+        if (module === './desktopBridge') return {browserPreview:preview,invoke}; return require(module);
+      }});
       return panel;
     }
     return require(name);
@@ -58,6 +61,7 @@ function harness({preview = false} = {}) {
     assert.ok(result, `missing ${tag} ${label}`); return result;
   }
   return {calls, setCurrent(value) {current = value;}, text:() => host.root.textContent,
+    on(command, handler) {responders.set(command,handler);},
     props: (tag, label) => props(element(tag, label)),
     async mount() {await React.act(async () => {root.render(React.createElement(out.VirtualMotorWorkspace)); await flush();});},
     async click(label) {await React.act(async () => {await props(element('BUTTON', label)).onClick(); await flush();});},
@@ -70,7 +74,8 @@ function harness({preview = false} = {}) {
     async unmount() {await React.act(async () => root.unmount());},
   };
 }
-(async () => {
+module.exports = {harness,snapshot,fixture};
+if (require.main === module) (async () => {
   const h = harness(); await h.mount();
   assert.deepEqual(h.calls.map(c => c.command).sort(), ['get_virtual_ai_access', 'get_virtual_motor_workspace']);
   assert.ok(!h.text().includes('no virtual workspace is open'), 'empty startup is quiet');

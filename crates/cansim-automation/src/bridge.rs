@@ -2,8 +2,7 @@
 //! The stdio adapter is the only MCP surface; this private protocol forwards
 //! tools to the desktop's exact virtual application owner.
 
-use crate::{MAX_MESSAGE_BYTES, MAX_MESSAGES, McpServer};
-use cansim_application::SharedVirtualWorkspace;
+use crate::{DesktopOwner, MAX_MESSAGE_BYTES, MAX_MESSAGES, McpServer};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
 use std::{
@@ -11,7 +10,7 @@ use std::{
     io::{Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     thread::JoinHandle,
@@ -27,6 +26,8 @@ const MAX_REPLY_BYTES: usize = 262_144;
 pub struct BridgeInfo {
     pub instance_id: String,
     pub allow_control: bool,
+    #[serde(default)]
+    pub recording_jobs: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -150,16 +151,14 @@ fn write_message(
 pub struct DesktopBridge {
     endpoint: String,
     token: String,
-    owner: Arc<Mutex<SharedVirtualWorkspace>>,
+    owner: DesktopOwner,
     lease: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
 
 impl DesktopBridge {
-    pub fn start(
-        owner: Arc<Mutex<SharedVirtualWorkspace>>,
-        allow_control: bool,
-    ) -> Result<Self, String> {
+    pub fn start(owner: impl Into<DesktopOwner>, allow_control: bool) -> Result<Self, String> {
+        let owner = owner.into();
         let token = random_secret()?;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .map_err(|_| "cannot bind desktop loopback bridge")?;
@@ -173,12 +172,9 @@ impl DesktopBridge {
         let lease = Arc::new(AtomicBool::new(true));
         let mut facade = McpServer::shared(owner.clone(), lease.clone(), allow_control)?;
         let info = BridgeInfo {
-            instance_id: owner
-                .lock()
-                .map_err(|_| "virtual owner lock poisoned")?
-                .instance_id()
-                .into(),
+            instance_id: owner.access(&lease, |guard| Ok(guard.instance_id().to_owned()))?,
             allow_control,
+            recording_jobs: owner.recording_jobs(),
         };
         let worker_token = token.clone();
         let worker_lease = lease.clone();
@@ -231,16 +227,7 @@ impl DesktopBridge {
     pub fn close(&mut self) -> Result<(), String> {
         // Same lock as every shared tool. Requests waiting behind this barrier
         // must recheck lease after obtaining the lock. No network I/O under it.
-        let poisoned = match self.owner.lock() {
-            Ok(_owner) => {
-                self.lease.store(false, Ordering::Release);
-                false
-            }
-            Err(_) => {
-                self.lease.store(false, Ordering::Release);
-                true
-            }
-        };
+        let poisoned = self.owner.revoke(&self.lease).is_err();
         let failed = self
             .worker
             .take()
@@ -265,11 +252,12 @@ fn process(
     seen: &mut HashSet<String>,
     facade: &mut McpServer,
     info: &BridgeInfo,
-    owner: &Mutex<SharedVirtualWorkspace>,
+    owner: &DesktopOwner,
     lease: &AtomicBool,
 ) -> Reply {
     let result = (|| {
-        let bytes = read_message(stream, MAX_MESSAGE_BYTES, IO_TIMEOUT)?;
+        let bytes = read_message(stream, MAX_MESSAGE_BYTES, IO_TIMEOUT)
+            .map_err(|error| format!("desktop request: {error}"))?;
         let request: Request =
             serde_json::from_slice(&bytes).map_err(|_| "invalid desktop request")?;
         if !authenticated(&request.token, token) {
@@ -287,14 +275,10 @@ fn process(
             return Err("desktop request id reused; inspect instead of retrying".into());
         }
         match request.operation {
-            Operation::Hello => {
-                let _guard = owner.lock().map_err(|_| "virtual owner lock poisoned")?;
-                if !lease.load(Ordering::Acquire) {
-                    return Err("desktop access revoked".into());
-                }
+            Operation::Hello => owner.access(lease, |_| {
                 serde_json::to_value(info)
                     .map_err(|_| "desktop metadata serialization failed".into())
-            }
+            }),
             Operation::Tool { name, arguments } => facade.call_tool(&name, &arguments),
         }
     })();
@@ -328,6 +312,7 @@ impl DesktopClient {
             info: BridgeInfo {
                 instance_id: String::new(),
                 allow_control: false,
+                recording_jobs: false,
             },
         };
         client.info = serde_json::from_value(client.request(Operation::Hello)?)
@@ -359,7 +344,8 @@ impl DesktopClient {
         let mut stream = TcpStream::connect_timeout(&self.endpoint, CLIENT_TIMEOUT)
             .map_err(|_| "desktop unavailable; no standalone fallback")?;
         write_message(&mut stream, &request, MAX_MESSAGE_BYTES, CLIENT_TIMEOUT)?;
-        let bytes = read_message(&mut stream, MAX_REPLY_BYTES, CLIENT_TIMEOUT)?;
+        let bytes = read_message(&mut stream, MAX_REPLY_BYTES, CLIENT_TIMEOUT)
+            .map_err(|error| format!("desktop response: {error}"))?;
         match serde_json::from_slice(&bytes).map_err(|_| "invalid desktop reply")? {
             Reply::Ok { value } => Ok(value),
             Reply::Error { message } => Err(message),
@@ -370,7 +356,9 @@ impl DesktopClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cansim_application::SharedVirtualWorkspace;
     use serde_json::json;
+    use std::sync::Mutex;
 
     fn tool_request(token: &str, id: &str, name: &str, arguments: Value) -> Request {
         Request {
@@ -440,6 +428,7 @@ mod tests {
         let info = BridgeInfo {
             instance_id: owner.lock().unwrap().instance_id().into(),
             allow_control: true,
+            recording_jobs: false,
         };
         let mut seen: HashSet<String> = (0..MAX_MESSAGES).map(|i| i.to_string()).collect();
         // Feed through the actual socket framing/dispatch path, not a second
@@ -460,7 +449,7 @@ mod tests {
             &mut seen,
             &mut facade,
             &info,
-            &owner,
+            &owner.clone().into(),
             &lease,
         );
         assert!(matches!(reply, Reply::Error { message } if message.contains("budget")));

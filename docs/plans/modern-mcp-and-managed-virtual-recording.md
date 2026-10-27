@@ -186,3 +186,130 @@ user's background-job decision. If approved, define bounded job identity,
 admission/revision/uncertain-reply behavior and Stop versus save completion, then
 TDD the worker/managed-handle application boundary before UI/MCP integration.
 Run the full relevant core/native/frontend gate once that feature completes.
+
+## Approved background extension — 2026-10-27
+
+User explicitly approves background jobs with progress. Continue from49ab7dc
+on the same demo branch. The app/dev server are absent at preflight; preserve
+the three unrelated HIL edits. No hardware, push or merge authority changes.
+
+Use a small application `BackgroundVirtualWorkspace` facade around the existing
+`SharedVirtualWorkspace`, not another engine or writer format. UI and the
+enabled desktop MCP bridge share this exact facade. An admitted storage-bound
+operation temporarily moves its sole engine owner to one worker; short reads
+return the last settled snapshot plus explicit in-flight job/progress. File I/O
+never holds the facade's request mutex. The old synchronous standalone/shared
+constructors remain compatible and have no managed recording root by default.
+
+- At most one active job, no waiting-command queue and no automatic retry.
+  Competing controls/replacement/Stop refuse Busy until completion; Stop is not
+  preemption of an OS write. UI shows that limitation rather than a false Stop.
+- Mutation admission requires exact current instance/session/revision under the
+  same grant check. Reserve a revision at admission, another at completion;
+  pending snapshots cannot be mistaken for completed engine evidence. A lost
+  admission reply is recovered by inspection/job ID, never repeated blindly.
+- Host binds a future-run storage root; clients select no paths. Native Start
+  records by default after that binding. Unconfigured standalone stays memory
+  only. Creation is create-new, with at most8 retained attempt handles; no
+  automatic file deletion or eviction. New run retains prior artifacts/prefixes.
+- Stop freezes; explicit Save finalizes a healthy stopped/completed recording.
+  Start/action/Advance/Save run off the request lock when storage-bound. Failed
+  creation/drain/Save and panic remain failed; no fallback or synthetic success.
+- Keep at most16 job results and4 immutable recording inspections. Read-only
+  recording Open/range jobs use the same application reader and profile checks;
+  pages contain at most256 original typed facts. Saved/prefix disposition,
+  fixture decoding/raw links and uncertainty remain separate. No runtime replay.
+- Progress reports completed managed fact writes where available, otherwise a
+  named stage—not invented percentages. Read-only jobs change bounded inspection
+  metadata, never virtual time, control permission or source data. Revocation
+  prevents new admission; an already admitted job may finish, like prior tools.
+  Client EOF/view unmount do not cancel, Stop or finalize. Process exit can leave
+  a recoverable unclean prefix; no universal crash/hung-filesystem guarantee.
+
+AI/API impact: same runtime/job/recording handles and reader pages delivered to
+native UI and MCP together, including descriptions, guide/example and bounded
+invalid/stale/readonly/busy/revocation cases. No optional MCP task protocol is
+advertised: these are explicit Cansim application jobs with passive status tools.
+
+Acceptance adds blocked-worker tests proving current/inspect/revocation remain
+responsive, no duplicate/queued mutation or owner replacement, truthful pending
+versus completed revisions, spawn/panic/failure ownership, and real recorded
+Start→Advance→Stop→Save→read composition with raw equality. The same native DTO
+must drive frontend progress/disabled controls and an actual attached SDK must
+see the same owner/job/results. One named adversarial review owns job admission,
+owner handoff/revocation and terminal truth; close its findings once. Final core,
+native and reference frontend gates run at completed feature boundary.
+
+### Implemented boundary and focused acceptance
+
+The extension is implemented across application, native UI and attached MCP.
+The single owner moves in a recoverable parcel; spawn failure, caught panic,
+disconnected completion and foreign scope preserve original evidence and inhibit
+control. Admission returns a frozen pending receipt, then inspection exposes
+live write counters. Partial-Advance failure returns the same faulted engine,
+its actual partial clock/raw prefix and9 confirmed facts; clean Save refuses.
+Five deterministic worker and seven real storage integration tests pass.
+
+Native DTO composition records Start/action/100ms/Stop/Save and reopens9 typed
+facts, including raw8 status with target750/model10. Only dynamic owner identity
+is normalized in the committed fixture; the real React consumer renders the
+same pending/completed revisions, clocks, bytes and raw links. Compact progress,
+Busy controls, lost-reply recovery, immutable paging and historical selection
+are covered without generated display rows becoming recording truth.
+
+Official MCP client2.4.0 uses the actual stdio→private bridge→same background
+owner for cyclic Start/action/100ms/Stop/Save/reopen:five commands, target600/
+model8 and25 original typed facts. Native/application revision and virtual time
+remain equal. A256-fact response with text plus structured content fits the
+unchanged262144-byte reply limit. Existing legacy/synchronous catalogues remain
+compatible; no optional MCP task capability or additional physical authority.
+
+One parallel socket run timed out during a newly enabled bridge Hello, before
+reader projection. A filtered diagnostic passed; phase-specific transport error
+prefixes were added, with no deadline widening or automatic retry. Cause remains
+unknown. This does not erase earlier subprocess startup timeouts recorded above.
+
+Named implementation review: **single-owner handoff, admission/revocation and
+terminal truth** — PASS, no actionable P1/P2. The admission-counter race found
+during native fixture composition has a deterministic0→live19 regression and a
+frozen-receipt repair; the review includes that final code. An older shell test
+loader initially missed the new real recording component; updating that loader
+fixes composition without a production stub or behavior workaround.
+
+### Final gate collection / limits
+
+Final frozen-tree receipts PASS:
+
+- Core: `target/cansim/validation/1793106429560641000-10952-0/receipt.tsv`,
+  786 Rust tests/doctests, format/strict lint and280 Markdown files;47m24s.
+  Continued after the10-minute reassessment because the recording/concurrency
+  feature requires this integration gate. No runtime deadline was changed.
+- Native: `target/cansim/validation/1793106430503730000-11016-0/receipt.tsv`,
+  all107 tests and strict all-target Clippy.
+- Reference frontend: `target/cansim/validation/1793106469531749000-11081-0/receipt.tsv`,
+  clean install, TypeScript/Vite build and full regression aggregate.
+
+All three final receipts report unchanged sampled Git state. The following
+receipt-only docs updates receive Markdown/diff checks, not another runtime
+gate. Native visual acceptance remains pending the locked Mac; that limitation
+does not invalidate automated DTO/React or SDK evidence and is not called a
+window walkthrough. No app/server/hardware action occurred.
+
+Use ignored `target/cansim/background-final-{core,native,frontend}.log` and their
+referenced validation receipt directories for the final status at this boundary.
+An initial core precheck failed on native formatting; formatting is corrected.
+The initial frontend aggregate exposed the loader gap above; focused shell
+composition now passes. Native tests/lint pass, but that first wrapper rejects
+its changed Git snapshot while documentation was being updated. No failed or
+unfinished wrapper is a passing gate; final frozen-tree runs are collected
+after source/docs settle. Native visual check is pending Mac unlock and no
+native app/server has been launched for this extension yet.
+
+Storage uses only Settings' effective directory, not physical segment-size
+policies. Attempts/inspections are process-owned and finite; no close/forget,
+restart discovery/import, artifact deletion, representative maximum-history
+reader load or hung-filesystem cancellation is implemented. This is manual
+finite virtual time, not real-time pacing, replay, HIL/servo acceptance or a
+fix for incident#86. User HIL edits, physical permissions and the unmerged
+demo-branch exception remain unchanged. Next after software acceptance is the
+separately scoped physical servo/debugger preflight, not automatic transmission.

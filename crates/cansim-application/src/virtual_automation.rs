@@ -37,6 +37,9 @@ pub struct VirtualAutomationSnapshot {
     pub operations: Vec<VirtualAutomationReceipt>,
     pub total_operations: u64,
     pub omitted_operations: u64,
+    pub job: Option<crate::VirtualWorkspaceJobSnapshot>,
+    pub recording: Option<crate::VirtualRecordingSnapshot>,
+    pub recording_available: bool,
 }
 
 /// One application owner shared by presentation and automation adapters.
@@ -100,7 +103,77 @@ impl SharedVirtualWorkspace {
             operations: self.operations.iter().cloned().collect(),
             total_operations: self.total_operations,
             omitted_operations: self.total_operations - self.operations.len() as u64,
+            job: None,
+            recording: None,
+            recording_available: false,
         })
+    }
+
+    pub(crate) fn reserve_job(&mut self, token: u64, expected: Option<u64>) -> Result<(), String> {
+        let next = self.next_revision(expected)?;
+        next.checked_add(1)
+            .ok_or("virtual workspace revision exhausted")?;
+        self.total_operations
+            .checked_add(1)
+            .ok_or("operation counter exhausted")?;
+        self.selected(token)?;
+        self.revision = next;
+        Ok(())
+    }
+
+    pub(crate) fn recording_progress(&self) -> Option<std::sync::Arc<AtomicU64>> {
+        self.session
+            .as_ref()
+            .and_then(MotorWorkspaceSession::recording_progress)
+    }
+
+    pub(crate) fn recording_result(&self) -> (Option<String>, Option<u64>) {
+        self.session
+            .as_ref()
+            .map_or((None, None), MotorWorkspaceSession::recording_result)
+    }
+
+    pub(crate) fn storage_control(
+        &mut self,
+        token: u64,
+        name: &'static str,
+        action: impl FnOnce(&mut MotorWorkspaceSession) -> Result<(), crate::MotorWorkspaceError>,
+    ) -> Result<VirtualAutomationSnapshot, String> {
+        let revision = self.next_revision(None)?;
+        self.selected(token)?;
+        let sequence = self
+            .total_operations
+            .checked_add(1)
+            .ok_or("operation counter exhausted")?;
+        let result = action(self.session.as_mut().expect("selected session"));
+        self.revision = revision;
+        let state = self
+            .session
+            .as_ref()
+            .expect("selected session")
+            .snapshot()
+            .map_err(|error| error.to_string())?;
+        if self.operations.len() == 64 {
+            self.operations.pop_front();
+        }
+        self.operations.push_back(VirtualAutomationReceipt {
+            sequence,
+            token,
+            operation: name,
+            succeeded: result.is_ok(),
+            at_ns: state.virtual_time_ns,
+        });
+        self.total_operations = sequence;
+        result.map_err(|error| error.to_string())?;
+        self.current()
+    }
+
+    pub(crate) fn background_failure(&mut self, message: String, completion_revision: u64) {
+        if let Some(session) = &mut self.session {
+            session.background_failure(message);
+        }
+        // Admission already reserved room for this completion revision.
+        self.revision = self.revision.max(completion_revision);
     }
 
     pub fn get(&self, token: u64) -> Result<VirtualAutomationSnapshot, String> {

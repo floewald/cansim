@@ -1031,7 +1031,8 @@ startup repair. See the [bounded diagnostic slice](../plans/bounded-serial-diagn
 The [local automation adapter](../plans/shared-desktop-mcp-session.md) exposes
 version1 bounded virtual-workspace operations through MCP stdio. Desktop/native
 and an explicitly enabled private bridge hold the exact same
-`Arc<Mutex<SharedVirtualWorkspace>>`; the application owns lifecycle, instance,
+`Arc<Mutex<BackgroundVirtualWorkspace>>` facade around the sole
+`SharedVirtualWorkspace`; the application owns lifecycle, instance,
 run tokens, monotonic revisions and bounded call receipts. Attached mutation
 uses compare-and-swap revision guards under that lock. Passive UI refresh never
 advances time or clears a lost-mutation uncertainty latch. Standalone MCP remains
@@ -1051,9 +1052,31 @@ Strict raw argument parsers preserve duplicate rejection. Request sizes,
 deadlines, authenticated replay identities, raw rows and receipts are bounded;
 lost replies never cause automatic retries. Original virtual sequence/clocks
 remain separate from decoded status and non-durable call receipts. No runtime
-Python, client-selected files, managed recording or physical capabilities are
-exposed. Client cancellation cannot preempt bounded synchronous calls. See the
+Python, client-selected files or physical capabilities are exposed. The
+standalone owner remains memory-only. See the
 [client guide](../user-guide/virtual-ai-automation.md) for setup/privacy/limits.
+
+The [managed virtual recording extension](../plans/modern-mcp-and-managed-virtual-recording.md#approved-background-extension--2026-10-27)
+moves that same engine owner to one background worker for storage-bound
+Start/action/Advance/Save and immutable reader jobs. No disk I/O holds the
+facade mutex. Admission reserves a revision and returns a frozen pending
+receipt; completion reserves another. Passive inspection exposes the last
+settled engine snapshot plus live job progress, not partial fake completion.
+Only one job is active, no command queue exists, and even Stop refuses Busy
+rather than pretending to preempt an OS write. Revocation checks admission
+under the facade lock; already admitted work may finish after revocation.
+Scope-mismatched/disconnected/panicking handoffs inhibit mutation rather than
+instantiating a fallback engine or marking a file saved.
+
+Desktop binds the Settings directory's `virtual-motor` root, never a tool path.
+Eight process-owned create-new attempt handles,16 terminal jobs and4 immutable
+inspections bound metadata. Pages use the existing application/local reader,
+at most256 original typed facts, retained fixture profile and exact clean or
+verified-prefix disposition. No replay or extra decode engine is introduced.
+Stop freezes; explicit healthy stopped/completed Save finalizes. Partial write
+progress is only a lower bound. Files survive process-local handles, but restart
+discovery/forget and universal crash guarantees are not implemented. This finite
+virtual store does not adopt physical growing-segment Settings size policies.
 
 The approved [measurement-run policy](measurement-run-policy.md) uses normal
 Start/Stop measurement with virtual, monitor-only and active-simulation modes.

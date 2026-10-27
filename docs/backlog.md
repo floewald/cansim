@@ -26,13 +26,14 @@ operator launch permission enables explicit virtual controls through the same
 application engine as Bench. Shared-desktop attachment is software-verified in
 the [shared-owner slice](plans/shared-desktop-mcp-session.md), with one owner,
 explicit access/revocation and revision guards; standalone remains separate.
-Recording inspection/save/reopen, richer catalogues and public/MCP HTTP remain
-pending. Compatible MCP clients only, not a claim that every AI supports it.
+Desktop-owned recording inspection/save/reopen is now implemented through the
+same background owner; richer catalogues and public/MCP HTTP remain pending.
+Compatible MCP clients only, not a claim that every AI supports it.
 No embedded chat, RAG, runtime Python, physical tools or cloud upload dependency.
 The user selects this slice before WT4b managed virtual recording. Shared SDK,
 native composition/walkthrough and final gates pass; package-scoped subprocess
 startup timeouts are a retained verification caveat in that plan, not a resolved
-runtime fault. Next: WT4b recording/save/reopen and its read-only tools.
+runtime fault. WT4b's current acceptance is tracked below.
 
 Compatibility checkpoint2026-10-27: dual-era MCP2026-07-28 discovery/per-request
 metadata plus legacy2025-11-25 initialization pass the current official
@@ -41,10 +42,15 @@ cache metadata is regression-covered; client metadata never widens permission.
 See the [recording continuation plan](plans/modern-mcp-and-managed-virtual-recording.md).
 The WT4b lower-level recording foundation routes real fixture emissions through
 managed admission, persists its fixture profile and separates Stop/Save/failure.
-It is not wired to Bench/MCP yet: the maximum-rate1s step's real writer drain
-took4.3s, too close to the5s client deadline. Background jobs/progress need the
-explicit scope decision recorded in that plan. Managed handles, UI/API parity
-and final integration acceptance remain pending; no desktop save/reopen claim.
+The user-approved background extension now wires Bench/MCP to one application
+facade: Start records by default, storage jobs expose progress, Stop is distinct
+from Save, and owned reader jobs return original typed pages. Blocked-worker,
+failure/quarantine, actual native-producer/React-consumer and official SDK
+composition have focused evidence; final gate/visual receipts belong in the
+plan. The4.3s maximum-rate drain is not hidden by a larger client deadline.
+Finite limits remain:8 attempts,16 job results,4 inspections,256 facts/page.
+Close/forget handles, restart discovery/import and representative long-history
+storage/reader load remain future work, not permission to delete old artifacts.
 
 **Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,
 not an optional endpoint added after GUI work. Every new slice applies the
@@ -142,7 +148,7 @@ L3a/L3i/L3j against the same demo, not general signal/model support under WT4.
 | WT1 — F4/M4, W4/W5, L3i/L3j | **Implemented local checkpoint:** Python-defined **virtual** target-motor workspace: generate a versioned saved definition, validate it, invoke one named target action, advance virtual time and inspect raw-linked status. Reuses `motor-target-v1` sampled 10 ms semantics; configurable native status period, strict invalid-input rejection. Focused 24 tests and actual generation/run pass. | Local unmerged demo branch. Technical finite CLI tracer, not desktop/servo proof. Full core gate now passes at the P1 panel checkpoint; full demo/servo acceptance remains pending. No runtime Python callbacks. |
 | WT2 — L3a, W4/W5 | **Implemented local checkpoint:** Bench loads saved/bundled virtual workspace; fixed-target buttons separate requested/reported position and raw-linked status. Explicit Start/Advance100 ms/Stop/New run; reads/navigation never advance time. Bounded60 s/256 commands, last64 display and explicit passive recovery after lost replies. | WT1; focused tests/build/aggregate/review plus bounded macOS native visual walkthrough pass. Settings-return accessibility-tree omission remains a follow-up; physical/other-OS/load acceptance pending. Manual stepping, not host pacing. No designer or broad UI overhaul. |
 | WT3 — H2b/H2c, A2, L3a | **WT3a software implemented:** copied named targets bound before first Arm, native resolution and numeric-bypass refusal. **WT3b2:** growing required audit on one continuous connection, bounded live command history/ACK state and full-prefix paged reopening; fresh grant/audit boundary per move, current-cycle Disarm/settled outcome before re-arm. Native64 MiB budget reserves a whole cycle; capacity refusal leaves capture connected. **WT3b3/b4:** opt-in host/native neutral500→400..600 policy, explicit saved operator preflight, canonical neutral button and generated reduced-range presets. Default disconnected and virtual profiles stay separate. Next: representative long-run/native visual acceptance and separately authorized servo verification. | WT2 plus fresh hardware identity/ownership and [servo preflight](../hil/docs/servo-actuator-preflight.md), verified power/pinout/GPIO/image and independent power-off. No hardware action, auto-arm or motion authorized here. Reported model position is not shaft feedback. |
-| WT4 — L3i/L3j, M4 | **WT4a focused-verified local checkpoint:** [one cyclic virtual motor workspace](plans/python-cyclic-motor-workspace.md), split Python signal/message/panel definitions, strict version3 JSON, native periodic execution and raw-linked chart. Versions1/2 remain one-shot; physical copying refuses cyclic input. Broad core gate interrupted/incomplete, not integration acceptance. **WT4b next checkpoint:** managed virtual recording/save/reopen, not display-row export. Later expand only against concrete receive rules/native scaffolding. | Only exact standard Classic0x100/DLC3 target-u16 layout, manual virtual time60s/256 input actions. No arbitrary Python expression compiler, live Python runtime, generic codec, physical cyclic sender or second scheduler. Broader timing/rule semantics need their own bounded contract. |
+| WT4 — L3i/L3j, M4 | **WT4a implemented:** [one cyclic virtual motor workspace](plans/python-cyclic-motor-workspace.md), split Python signal/message/panel definitions, strict version3 JSON, native periodic execution and raw-linked chart. Versions1/2 remain one-shot; physical copying refuses cyclic input. Later shared-owner core acceptance supersedes the old interrupted gate. **WT4b implemented, final acceptance tracked in plan:** managed background virtual recording/Save/owned reopen in Bench and MCP, not display-row export. Later expand only against concrete receive rules/native scaffolding. | Only exact standard Classic0x100/DLC3 target-u16 layout, manual virtual time60s/256 input actions. No arbitrary Python expression compiler, live Python runtime, generic codec, physical cyclic sender or second scheduler. Broader timing/rule semantics need their own bounded contract. |
 | WT5 — L3a/L3j | Later authoring convenience: drag-and-drop panel builder, VS Code completion/help/templates/validation, then an optional integrated editor if useful. All target the same supported definitions. | A useful workspace first. No arbitrary Python-source round-trip or editor/framework prerequisite for WT1/WT2. |
 | WT6 — L3b, M4/M5 | Later custom native-model tracer: typed inputs/outputs, parameters, initialization/reset and explicit step timing; prove one C or Rust model before selecting an ABI/loader. Keep architectural awareness of external/generated models such as MATLAB models. | A concrete behavior not covered by built-ins. No C/Rust plugin parity, MATLAB importer, model compiler or hard-real-time guarantee selected now. |
 

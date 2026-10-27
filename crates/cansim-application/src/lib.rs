@@ -7,7 +7,11 @@
 //! same application operation instead of owning simulation timing or CAN truth.
 
 use std::collections::BTreeMap;
+mod background_virtual_workspace;
 mod virtual_automation;
+pub use background_virtual_workspace::{
+    BackgroundVirtualWorkspace, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
+};
 use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -262,6 +266,33 @@ pub struct LocalRecordingAnalysisPage {
 }
 
 impl LocalRecordingAnalysis {
+    /// Immutable random-access page within this already-selected recording.
+    /// Selection is an application inspection handle, never an external path.
+    pub fn read_range(
+        &self,
+        first_sequence: u64,
+        limit: usize,
+    ) -> Result<LocalRecordingAnalysisPage, LocalRecordingAnalysisError> {
+        if !(1..=MAX_RECORDING_ANALYSIS_PAGE_FACTS).contains(&limit) {
+            return Err(LocalRecordingAnalysisError::InvalidLimit);
+        }
+        let page = self
+            .reader
+            .page_from(first_sequence, limit)
+            .map_err(LocalRecordingAnalysisError::Reader)?;
+        Ok(LocalRecordingAnalysisPage {
+            recording_id: self.reader.recording_id(),
+            disposition: self.reader.disposition(),
+            next_cursor: page
+                .next_sequence()
+                .map(|next_sequence| LocalRecordingAnalysisCursor {
+                    scope: self.scope,
+                    next_sequence,
+                }),
+            has_more: page.has_more(),
+            facts: page.facts().to_vec(),
+        })
+    }
     /// Persisted capture/fixture identity; never guess a decoder from CAN ID.
     #[must_use]
     pub const fn profile(&self) -> cansim_recording_local::VirtualCaptureProfile {

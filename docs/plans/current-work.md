@@ -15,10 +15,22 @@ The one required-cache-metadata finding is repaired and reviewed closed;
 checkpoint6c20732. WT4b lower-level managed emission/session/reader foundation
 is implemented with staged startup and partial-write/Save failure coverage.
 Real maximum-rate1s drain took4.3s versus the5s attached deadline: no synchronous
-recording work is wired under that shared request lock. User background-job/
-progress scope decision is pending. Next after approval: managed jobs/handles,
-native workflow and bounded read-only AI inspection using the same reader. No
-hardware, push or merge. App/dev-server absent at software preflight.
+recording work is wired under that shared request lock. User approved background
+jobs/progress: one application facade now owns managed jobs/handles, the compact
+native workflow and read-only MCP inspection through the same reader. Start
+records by default, Stop freezes, explicit Save finalizes; no operation queue
+or automatic retries. Five deterministic worker tests, seven real application
+contracts, native-producer/React-consumer and official SDK composition pass.
+Named owner/admission/revocation/terminal-truth implementation review PASS.
+Final core/native/reference frontend gates PASS, including786 Rust tests and
+doctests,107 native tests/strict lint, clean frontend install/build/aggregate
+and280 Markdown files. Exact frozen-tree receipts are in the plan and ignored
+`background-final-*.log` files. Native
+visual walkthrough is blocked by the locked Mac; no app was launched. A new
+bridge Hello timeout appeared once during a parallel test; filtered diagnostic
+passed without deadline changes, cause unknown. Next: unlock for the bounded
+virtual-only native visual check; no hardware, push or merge. App/dev-server
+absent at software preflight. Preserve the user's HIL edits.
 
 ## Completed software milestone — shared desktop / MCP virtual session
 

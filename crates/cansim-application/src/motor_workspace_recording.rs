@@ -9,13 +9,21 @@ use cansim_motor_target_v1::{MotorTargetScenario, MotorTargetScenarioError};
 use cansim_recording_local::{
     LocalRecordingFinalization, LocalVirtualRecording, VirtualCaptureProfile,
 };
-use std::path::Path;
+use std::{
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
 #[derive(Debug)]
 pub(super) struct MotorRecording {
     writer: LocalVirtualRecording,
     failure: Option<String>,
     finalized: bool,
+    pub(super) progress: Arc<AtomicU64>,
+    pub(super) finalized_fact_count: Option<u64>,
 }
 
 impl MotorRecording {
@@ -24,6 +32,22 @@ impl MotorRecording {
         directory: &Path,
         id: RecordingId,
         before_initial_drain: impl FnOnce(&Path),
+    ) -> Result<Self, String> {
+        Self::prepare_with_progress(
+            scenario,
+            directory,
+            id,
+            before_initial_drain,
+            Arc::new(AtomicU64::new(0)),
+        )
+    }
+
+    pub fn prepare_with_progress(
+        scenario: &mut MotorTargetScenario,
+        directory: &Path,
+        id: RecordingId,
+        before_initial_drain: impl FnOnce(&Path),
+        progress: Arc<AtomicU64>,
     ) -> Result<Self, String> {
         let mut writer = scenario.with_recording_session(|session| {
             LocalVirtualRecording::create(
@@ -38,13 +62,16 @@ impl MotorRecording {
             .map_err(|error| error.to_string())
         })?;
         before_initial_drain(directory);
-        scenario
+        let written = scenario
             .with_recording_session(|session| writer.drain(session))
             .map_err(|error| error.to_string())?;
+        progress.store(written as u64, Ordering::Release);
         Ok(Self {
             writer,
             failure: None,
             finalized: false,
+            progress,
+            finalized_fact_count: None,
         })
     }
 
@@ -66,7 +93,12 @@ impl MotorRecording {
         }
         let result = self.writer.transmit(session, endpoint, sender, frame);
         let result = match result {
-            Ok(transmitted) => self.writer.drain(session).map(|_| transmitted),
+            Ok(transmitted) => self.writer.drain(session).map(|written| {
+                // Definite completed batches only. After a partial failed drain
+                // this is a lower bound, not an invented commit percentage.
+                self.progress.fetch_add(written as u64, Ordering::AcqRel);
+                transmitted
+            }),
             Err(error) => Err(error),
         };
         result.map_err(|error| {
@@ -92,6 +124,8 @@ impl MotorRecording {
         match result {
             Ok(receipt) => {
                 self.finalized = true;
+                let LocalRecordingFinalization::FileSyncAllSucceeded { fact_count, .. } = receipt;
+                self.finalized_fact_count = Some(fact_count);
                 Ok(receipt)
             }
             Err(message) => {
@@ -100,5 +134,9 @@ impl MotorRecording {
                 Err(message)
             }
         }
+    }
+
+    pub fn failure(&self) -> Option<&str> {
+        self.failure.as_deref()
     }
 }

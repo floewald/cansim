@@ -9,6 +9,8 @@ publish = false
 cansim-application = { path = "../cansim-application" }
 cansim-core = { path = "../cansim-core" }
 cansim-workspace-local = { path = "../cansim-workspace-local" }
+cansim-motor-target-v1 = { path = "../cansim-motor-target-v1" }
+cansim-recording-local = { path = "../cansim-recording-local" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 getrandom = "0.4.3"

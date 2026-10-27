@@ -81,6 +81,49 @@ impl MotorWorkspaceSession {
         self.start_recorded_with(directory, id, |_| {})
     }
 
+    pub(crate) fn start_recorded_progress(
+        &mut self,
+        directory: &std::path::Path,
+        id: RecordingId,
+        progress: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    ) -> Result<(), MotorWorkspaceError> {
+        self.require_ready()?;
+        let mut scenario = self.definition.create_scenario()?;
+        let recording = crate::motor_workspace_recording::MotorRecording::prepare_with_progress(
+            &mut scenario,
+            directory,
+            id,
+            |_| {},
+            progress,
+        )
+        .map_err(|error| invalid("recording_start", error))?;
+        self.scenario = Some(scenario);
+        self.recording = Some(recording);
+        self.phase = MotorWorkspacePhase::Running;
+        Ok(())
+    }
+
+    pub(crate) fn recording_progress(
+        &self,
+    ) -> Option<std::sync::Arc<std::sync::atomic::AtomicU64>> {
+        self.recording
+            .as_ref()
+            .map(|recording| recording.progress.clone())
+    }
+
+    pub(crate) fn recording_result(&self) -> (Option<String>, Option<u64>) {
+        self.recording.as_ref().map_or((None, None), |recording| {
+            (
+                recording.failure().map(str::to_owned),
+                recording.finalized_fact_count,
+            )
+        })
+    }
+
+    pub(crate) fn background_failure(&mut self, detail: String) {
+        let _ = self.latch_fault(detail);
+    }
+
     fn start_recorded_with(
         &mut self,
         directory: &std::path::Path,

@@ -4,7 +4,6 @@ use cansim_application::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json, value::RawValue};
-use std::sync::atomic::Ordering;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,8 +36,25 @@ struct Advance {
     delta_ms: u64,
     expected_revision: Option<String>,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Job {
+    job_id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Recording {
+    recording_id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    inspection_id: String,
+    first_sequence: String,
+    limit: usize,
+}
 
-pub(crate) fn catalogue(control: bool, shared: bool) -> Vec<Value> {
+pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Vec<Value> {
     let mut list = vec![
         tool(
             "cansim_capabilities",
@@ -73,7 +89,30 @@ pub(crate) fn catalogue(control: bool, shared: bool) -> Vec<Value> {
             tool("cansim_virtual_new_run", "Create a fresh Ready run from the current definition when not Running. Invalidates old tokens and replaces the previous in-memory run; no saved recording.", json!({"session_token":token}), &["session_token"], false),
         ]);
     }
+    if recording_jobs {
+        let id = json!({"type":"string","minLength":1,"maxLength":128,"description":"Exact application-owned ID returned by this desktop; never a filesystem path."});
+        list.extend([
+            tool("cansim_recordings_list","List at most8 retained recording attempts. State/write completion is distinct from clean Save. No filesystem paths or source execution.",json!({}),&[],true),
+            tool("cansim_job_inspect","Passively inspect one retained application job; running is not completed. Never retries, cancels or advances virtual time. Results may be evicted after16 jobs.",json!({"job_id":id}),&["job_id"],true),
+            tool("cansim_recording_open","Admit a bounded read-only application job opening an owned artifact with the existing immutable reader. Pass the returned job's id to cansim_job_inspect; no replay or arbitrary paths. At most4 inspections.",json!({"recording_id":id}),&["recording_id"],true),
+            tool("cansim_recording_page","Admit a read-only job for1..256 original typed facts at a one-based sequence. Poll the returned job; an unclean verified prefix is not a finalized recording.",json!({"inspection_id":id,"first_sequence":{"type":"string","pattern":"^[1-9][0-9]*$","maxLength":20},"limit":{"type":"integer","minimum":1,"maximum":256}}),&["inspection_id","first_sequence","limit"],true),
+        ]);
+        if control {
+            list.push(tool("cansim_recording_save","Admit explicit background finalization of a healthy stopped/completed recording. Admission is not saved completion; poll job. Busy refuses; Stop cannot preempt an OS write. No implicit retry.",json!({"session_token":{"type":"string","maxLength":128}}),&["session_token"],false));
+        }
+    }
     for entry in &mut list {
+        if recording_jobs
+            && matches!(
+                entry["name"].as_str(),
+                Some("cansim_virtual_start" | "cansim_virtual_action" | "cansim_virtual_advance")
+            )
+        {
+            let description = entry["description"].as_str().expect("tool description");
+            entry["description"] = json!(format!(
+                "{description} When recording is configured this admits a background job, not completed execution; inspect/poll its ID. Busy refuses competing mutations, never queues or retries."
+            ));
+        }
         if entry["annotations"]["readOnlyHint"] == false {
             entry["inputSchema"]["properties"]["expected_revision"] = json!({"type":"string","maxLength":20,"pattern":"^(0|[1-9][0-9]*)$","description":"Exact decimal revision from current shared session inspection; 0 only when no workspace is open. Stale requests refuse without retry."});
             if shared {
@@ -108,16 +147,20 @@ fn execution_error(message: String) -> Value {
 }
 
 impl McpServer {
+    pub(crate) fn recording_jobs(&self) -> bool {
+        match &self.backend {
+            Backend::Shared { owner, .. } => owner.recording_jobs(),
+            Backend::Desktop(client) => client.info().recording_jobs,
+            Backend::Standalone(_) => false,
+        }
+    }
     fn is_shared(&self) -> bool {
         !matches!(self.backend, Backend::Standalone(_))
     }
 
     fn require_live(&self) -> Result<(), String> {
         if let Backend::Shared { owner, lease } = &self.backend {
-            let _guard = owner.lock().map_err(|_| "shared virtual owner poisoned")?;
-            if !lease.load(Ordering::SeqCst) {
-                return Err("desktop AI access is disabled".into());
-            }
+            owner.access(lease, |_| Ok(()))?;
         }
         Ok(())
     }
@@ -144,18 +187,14 @@ impl McpServer {
                     Some(snapshot),
                 ))
             }
-            Backend::Shared { owner, lease } => {
-                let owner = owner.lock().map_err(|_| "shared virtual owner poisoned")?;
-                if !lease.load(Ordering::SeqCst) {
-                    return Err("desktop AI access is disabled".into());
-                }
+            Backend::Shared { owner, lease } => owner.access(lease, |owner| {
                 let snapshot = match owner.current() {
                     Ok(snapshot) => Some(snapshot),
                     Err(error) if error == "no virtual workspace is open" => None,
                     Err(error) => return Err(error),
                 };
                 Ok((owner.instance_id().to_owned(), owner.revision(), snapshot))
-            }
+            }),
             Backend::Desktop(_) => Err("attached calls require the desktop bridge".into()),
         }
     }
@@ -180,13 +219,7 @@ impl McpServer {
                 owner.open(definition)
             }
             Backend::Shared { owner, lease } => {
-                let mut owner = owner.lock().map_err(|_| "shared virtual owner poisoned")?;
-                // The flag is checked again at the mutation linearization
-                // point, after JSON parsing and concurrent Disable can finish.
-                if !lease.load(Ordering::SeqCst) {
-                    return Err("desktop AI access is disabled".into());
-                }
-                owner.open(definition, revision)
+                owner.access(lease, |owner| owner.open(definition, revision))
             }
             Backend::Desktop(_) => Err("attached calls require the desktop bridge".into()),
         }
@@ -213,11 +246,7 @@ impl McpServer {
                 owner.control(token, operation)
             }
             Backend::Shared { owner, lease } => {
-                let mut owner = owner.lock().map_err(|_| "shared virtual owner poisoned")?;
-                if !lease.load(Ordering::SeqCst) {
-                    return Err("desktop AI access is disabled".into());
-                }
-                owner.control(token, revision, operation)
+                owner.access(lease, |owner| owner.control(token, revision, operation))
             }
             Backend::Desktop(_) => Err("attached calls require the desktop bridge".into()),
         }
@@ -234,14 +263,79 @@ impl McpServer {
         Ok(number)
     }
 
+    fn recording_tool(&mut self, name: &str, raw: &RawValue) -> Result<Value, String> {
+        enum Query {
+            List,
+            Job(String),
+            Open(String),
+            Page(String, u64, usize),
+            Save(u64, Option<u64>),
+        }
+        let bounded = |id: String| {
+            if id.is_empty() || id.len() > 128 {
+                Err("owned ID must be1..128 bytes".to_owned())
+            } else {
+                Ok(id)
+            }
+        };
+        let query = match name {
+            "cansim_recordings_list" => {
+                params::<Empty>(Some(raw))?;
+                Query::List
+            }
+            "cansim_job_inspect" => Query::Job(bounded(params::<Job>(Some(raw))?.job_id)?),
+            "cansim_recording_open" => {
+                Query::Open(bounded(params::<Recording>(Some(raw))?.recording_id)?)
+            }
+            "cansim_recording_page" => {
+                let page: Page = params(Some(raw))?;
+                let sequence = page
+                    .first_sequence
+                    .parse::<u64>()
+                    .map_err(|_| "first_sequence must be a canonical positive u64 string")?;
+                if sequence == 0
+                    || sequence.to_string() != page.first_sequence
+                    || !(1..=256).contains(&page.limit)
+                {
+                    return Err("invalid recording sequence/page limit".into());
+                }
+                Query::Page(bounded(page.inspection_id)?, sequence, page.limit)
+            }
+            "cansim_recording_save" => {
+                let input: Token = params(Some(raw))?;
+                if input.session_token.len() > 128 {
+                    return Err("session_token exceeds128bytes".into());
+                }
+                Query::Save(
+                    self.token(&input.session_token)?,
+                    self.revision(input.expected_revision)?,
+                )
+            }
+            _ => return Err("unknown recording operation".into()),
+        };
+        let Backend::Shared { owner, lease } = &self.backend else {
+            return Err("recording jobs unavailable".into());
+        };
+        Ok(match owner.access(lease,|guard|{
+            let runtime=guard.runtime()?;
+            Ok(match query {
+                Query::List=>json!({"recordings":runtime.recordings()?.iter().map(|recording|projection::recording(&self.instance,recording)).collect::<Vec<_>>()}),
+                Query::Job(id)=>projection::job(&self.instance,&runtime.job(&id)?),
+                Query::Open(id)=>projection::job(&self.instance,&runtime.open_recording(&id)?),
+                Query::Page(id,first,limit)=>projection::job(&self.instance,&runtime.read_recording(&id,first,limit)?),
+                Query::Save(token,revision)=>projection::snapshot(&self.instance,runtime.save_recording(token,revision)?),
+            })
+        }) {Ok(value)=>result(value),Err(error)=>execution_error(error)})
+    }
+
     pub(crate) fn call_tool(&mut self, name: &str, raw: &RawValue) -> Result<Value, String> {
-        if !catalogue(self.allow_control, self.is_shared())
+        if !catalogue(self.allow_control, self.is_shared(), self.recording_jobs())
             .iter()
             .any(|tool| tool["name"] == name)
         {
             return Err("tool unavailable under this launch policy".into());
         }
-        let allowed_tools = catalogue(self.allow_control, self.is_shared());
+        let allowed_tools = catalogue(self.allow_control, self.is_shared(), self.recording_jobs());
         if let Backend::Desktop(client) = &mut self.backend {
             let mut response = client.call_tool(name, raw)?;
             if name == "cansim_capabilities"
@@ -261,22 +355,42 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if name.starts_with("cansim_recording") || name == "cansim_job_inspect" {
+            return self.recording_tool(name, raw);
+        }
         if name == "cansim_capabilities" {
             params::<Empty>(Some(raw))?;
             let (instance, revision, snapshot) = self.view()?;
             let shared = self.is_shared();
-            return Ok(result(
-                json!({"api_version":1,"mode":"virtual","read_only":!self.allow_control,
-                    "instance_id":instance,"revision":revision.to_string(),"has_workspace":snapshot.is_some(),
-                    "session_ownership":if shared {"shared_desktop"} else {"standalone"},
-                    "workspace_versions":[1,2,3],"profile":"motor-target-v1","same_engine_as":if shared {"desktop Bench; exact shared application owner"} else {"desktop Bench MotorWorkspaceSession; independent owner"},
-                    "tools":allowed_tools.iter().map(|t| t["name"].clone()).collect::<Vec<_>>(),
-                    "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
-                    "unavailable": if shared { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","real-time pacing","asynchronous tasks"] } else { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","GUI session attachment","real-time pacing","asynchronous tasks"] },
-                    "privacy":if shared {"Explicitly enabled authenticated loopback bridge to the desktop; MCP remains stdio. Client may send results to its model provider. No server upload."} else {"Only stdio to the launching client. That client may send results to its provider. No server network listener or upload."},
-                    "cancellation":if shared {"Serialized bounded synchronous calls; cancellation cannot preempt or roll back completed work. EOF leaves the desktop run intact. Inspect after lost replies; never automatically retry mutations. Unique request IDs are required."} else {"Serialized bounded synchronous calls; cancellation does not preempt or roll back completed work. EOF drops this in-memory session. No automatic retries; request IDs must be unique within connection."}
-                }),
-            ));
+            let mut capabilities = json!({"api_version":1,"mode":"virtual","read_only":!self.allow_control,
+                "instance_id":instance,"revision":revision.to_string(),"has_workspace":snapshot.is_some(),
+                "session_ownership":if shared {"shared_desktop"} else {"standalone"},
+                "workspace_versions":[1,2,3],"profile":"motor-target-v1","same_engine_as":if shared {"desktop Bench; exact shared application owner"} else {"desktop Bench MotorWorkspaceSession; independent owner"},
+                "tools":allowed_tools.iter().map(|t| t["name"].clone()).collect::<Vec<_>>(),
+                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
+                "unavailable": if shared { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","real-time pacing","asynchronous tasks"] } else { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","GUI session attachment","real-time pacing","asynchronous tasks"] },
+                "privacy":if shared {"Explicitly enabled authenticated loopback bridge to the desktop; MCP remains stdio. Client may send results to its model provider. No server upload."} else {"Only stdio to the launching client. That client may send results to its provider. No server network listener or upload."},
+                "cancellation":if shared {"Serialized bounded synchronous calls; cancellation cannot preempt or roll back completed work. EOF leaves the desktop run intact. Inspect after lost replies; never automatically retry mutations. Unique request IDs are required."} else {"Serialized bounded synchronous calls; cancellation does not preempt or roll back completed work. EOF drops this in-memory session. No automatic retries; request IDs must be unique within connection."}
+            });
+            if self.recording_jobs() {
+                capabilities["recording_jobs"] = json!(true);
+                capabilities["limits"]["recordings"] = json!(8);
+                capabilities["limits"]["job_results"] = json!(16);
+                capabilities["limits"]["reader_inspections"] = json!(4);
+                capabilities["limits"]["recording_page_facts"] = json!(256);
+                capabilities["unavailable"] = json!([
+                    "physical control",
+                    "serial access",
+                    "filesystem tools",
+                    "runtime Python",
+                    "real-time pacing",
+                    "MCP tasks"
+                ]);
+                capabilities["cancellation"] = json!(
+                    "One application job/no queue; Busy refuses all competing mutations including Stop. Admission is not completion. Inspect retained jobs after lost replies. Revocation prevents new admissions but admitted work may finish. EOF does not cancel, Stop or Save. No automatic retry or OS-write preemption."
+                );
+            }
+            return Ok(result(capabilities));
         }
         if name == "cansim_workspace_validate" || name == "cansim_workspace_open" {
             let (document, revision) = if name == "cansim_workspace_validate" {

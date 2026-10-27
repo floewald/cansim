@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Freeze admission receipts before launching background work
+
+A worker can update an atomic progress counter before its admitting call
+returns. Re-reading that counter while projecting an otherwise pre-operation
+snapshot makes the accepted receipt scheduling-dependent. Capture the pending
+job and recording metadata before launch; expose live counters only through
+later inspection. Keep a deterministic near-miss test that changes live
+progress before projecting admission. A real native producer fixture should
+retain those counters, clocks and raw bytes rather than normalizing away the
+race. Synchronous spawn failure must still return its actual terminal failure.
+
 ## 2026-10: Recording admission is not a whole-fixture transaction
 
 Managed transmission admission protects one transport operation, not previously

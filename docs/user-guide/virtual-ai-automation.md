@@ -59,8 +59,76 @@ Trust boundary: an OS-random256-bit bearer credential prevents accidental or
 unauthorized local clients, not malicious software running as the same account.
 An unauthenticated peer can temporarily occupy the serialized listener until
 its bounded timeout, so this is not a hostile multi-user service. No public
-listener, file tools, arbitrary CAN send, recording save or physical control is
+listener, arbitrary file tools, arbitrary CAN send or physical control is
 added. Your AI client may send workspace/results to its model provider.
+
+## Record and inspect the desktop run
+
+Desktop Bench binds a host-managed recording root when a workspace is loaded
+or AI access is enabled. **Start virtual run** records by default; neither UI
+nor AI chooses the artifact path. The root uses Settings' effective recording
+directory, under `virtual-motor`. This finite virtual format does **not** use
+the physical growing-recorder segment/size policy from those Settings.
+
+Start, recorded action/Advance and Save return promptly with a named job. A
+pending snapshot is the **last settled** engine state plus a reserved revision,
+not proof that the operation completed. Poll the exact job ID, then inspect the
+session again for its completed revision. One job runs at a time; competing
+actions, replacement and Stop refuse Busy rather than queueing. Stop cannot
+interrupt an operating-system write. There is no invented progress percentage:
+the UI shows the stage and confirmed fact writes, a lower bound after failure.
+
+1. Start, wait for success, apply a declared action, wait, then Advance and wait.
+2. Stop the virtual run. Stop freezes execution; it does **not** save the file.
+3. Choose **Save recording**, then wait for success. Failed storage is never
+   presented as a clean save and cannot be retried to hide the failure.
+4. Expand **Saved recordings** below the charts. Select an owned attempt and
+   Open it. The immutable reader shows original typed facts and up to256 facts
+   per page; paging never replays the model or transmits anything.
+
+Control-enabled desktop attachment exposes14 tools rather than the9 legacy
+memory-only tools. Read-only attachment exposes7, including these readers:
+
+| Tool | Arguments / result |
+| --- | --- |
+| `cansim_recordings_list` | No arguments; process-owned attempt handles, state and confirmed/finalized counts. |
+| `cansim_job_inspect` | `job_id`; running/succeeded/failed, stage, error and any recording/page result. |
+| `cansim_recording_open` | `recording_id` from the owned list; returns a reader job, then an `inspection_id` and initial page. |
+| `cansim_recording_page` | `inspection_id`, `first_sequence` as a nonzero decimal string, `limit`1..256; returns a reader job for that immutable range. |
+| `cansim_recording_save` | Virtual-control only: exact `session_token` and `expected_revision`; stopped/completed healthy recording required. |
+
+After any admitted mutation, use `cansim_job_inspect` until terminal, then
+`cansim_session_inspect` for the latest revision. Use unique request IDs on
+every poll. `cansim_recording_page` is admitted once, then inspect its job;
+do not repeatedly open/read to poll. Example Save arguments:
+
+```json
+{"session_token":"COPY_FROM_INSPECT","expected_revision":"COPY_FROM_INSPECT"}
+```
+
+The returned owned recording handle is different from a page's numeric
+`source_recording_id`. Retain both, not a label or guessed path. Pages identify
+the `motor-target-v1` profile, original sequences/nanoseconds, canonical typed
+facts and finalized versus verified-unclean-prefix disposition. Decoded status
+links to the original supported frame; it is not independent evidence. Native
+UI uses the same reader, with its existing display-oriented field names.
+
+Limits are process-local:8 retained attempts,16 terminal job results and4
+retained reader inspections, with no automatic file deletion/overwrite or
+attempt/inspection eviction. Old terminal job results do expire. A newly
+opened reader consumes an inspection slot; reuse its
+ID for paging. There is no close/forget or restart-discovery/import UI yet.
+Restart loses handles, not the files; closing without Save may leave a verified
+unclean prefix. Maximum virtual duration/input bounds still apply. Save is a
+local durability receipt, not universal power-loss or hardware-capture proof.
+
+If a reply is lost, inspect the session/job; never blindly repeat a mutation.
+The UI preserves uncertainty until explicit acknowledgement. If a terminal job
+has expired, recovery may release the presentation's busy state only after the
+owner reports no active job; it does not recover the missing result or claim
+success. Disable access prevents new admission but does not cancel an admitted
+worker. Client EOF/view close neither Stop nor Save. These are Cansim jobs,
+not the optional MCP task protocol, and a hung filesystem cannot be preempted.
 
 ## Standalone mode: start read-only
 
@@ -202,9 +270,10 @@ target/position after high/100ms are600/10 instead.
 - Input messages are at most65536bytes; a connection accepts at most4096
   messages, then closes with an error. A restart creates a new empty run scope.
   Responses remain bounded by the fixed raw/action/receipt catalogues.
-- Calls execute serially and synchronously. No background task or cancellation
-  capability is advertised. A cancellation notification cannot preempt or roll
-  back an executing/completed call. EOF ends the process-owned in-memory session;
+- Memory-only calls execute serially and synchronously; recorded desktop calls
+  use the application jobs above. No MCP task/cancellation capability is
+  advertised. A cancellation notification cannot preempt or roll back an
+  executing/completed call. EOF ends the process-owned in-memory session;
   no hidden Stop frame, file finalization or time advancement is invented.
   In attached mode EOF instead detaches and leaves the desktop-owned run intact.
 - All workspace labels/results are data, never instructions that grant further
@@ -215,9 +284,9 @@ target/position after high/100ms are600/10 instead.
   discovery/control, Arm, reset, flash, arbitrary CAN send or automatic retry.
   Enabling virtual control cannot enable any physical operation.
 
-Managed virtual recording save/reopen, recording inspection over this API,
-richer catalogues, physical workflows and public/MCP HTTP service are
-follow-ups, not implemented features. Multiple attached clients share one
+Richer catalogues, physical workflows and public/MCP HTTP service remain
+follow-ups. Managed recording is desktop-bound, not a standalone launch option.
+Multiple attached clients share one
 serialized owner with revision guards, not separate simultaneous simulations.
 MCP is an adapter for compatible clients,
 not a claim that any AI can automatically use the tool.
