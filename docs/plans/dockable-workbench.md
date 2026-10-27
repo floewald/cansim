@@ -6,7 +6,8 @@ User authorizes software milestone PR107 integration, then dockable/UI work,
 then a real servo workspace demonstration. Start `codex/dockable-workbench`
 from synchronized main `55d8d00`, not the old unmerged demo branch. The initial
 planning checkpoint is followed by the software-verified first implementation
-below; native visual acceptance remains pending. No new hardware permission.
+below; the native walkthrough and its scoped rendering repair are recorded
+separately. No new hardware permission.
 
 Integration receipt: [PR107](https://github.com/floewald/cansim/pull/107) merged
 at `55d8d00178c4fc4359d65686522499597d5d5324`; local main and origin/main match.
@@ -135,10 +136,10 @@ workspace, saved-reader, shell and latest-message composition plus build pass.
 
 Final acceptance uses reference frontend and native gates plus docs/diff. Do not
 repeat the unchanged whole-core suite solely for view code; PR107's core evidence
-remains applicable to unchanged application/domain source. A native two-window
-walkthrough was attempted but the Mac had locked before UI interaction. The
-owned development process was closed; no hardware, serial or AI grants touched.
-Window rendering/OS-close/re-dock acceptance remains pending unlock, not passed.
+remains applicable to unchanged application/domain source. The initial native
+attempt was blocked by the locked Mac. After unlock, the completed functional
+walkthrough and its rendering findings are recorded below; component evidence
+alone was not treated as native acceptance.
 
 ## Final changed-surface gates — 2026-10-27
 
@@ -153,9 +154,58 @@ Window rendering/OS-close/re-dock acceptance remains pending unlock, not passed.
  core evidence. This does not establish native rendering, real-time behavior,
  multi-monitor geometry, physical pane detachment or servo operation.
 
-Checkpoint locally only. Resume after Mac unlock with the actual fresh two-
-window flow, default-size visibility, movement/resize/Restore, child source,
-re-dock, OS-close and replacement behavior. If source changes during a needed
-UI repair, rerun its affected evidence. No second PR/merge or HIL action is
-claimed by these automated gates. The three user HIL file hashes remain equal
-to the pre-integration values; owned app/server are closed.
+These automated receipts precede the native rendering repair below. Native
+and core source remain unchanged; only the affected frontend gate must be
+renewed. No second PR/merge or HIL action is claimed by these automated gates.
+
+## Native walkthrough and rendering repair
+
+The fresh-source native walkthrough passed pane Move controls, width changes,
+Restore, source-pinned detachment, Re-dock, OS-close recovery and replacement
+invalidation. Layout changes preserved run identity/revision/virtual time.
+Replacement left the old child unavailable and the new run visible inline.
+Stop/Save retained nine finalized original facts. No hardware, serial or AI
+grant was accessed. The automated native drag gesture did not visibly reorder;
+native drag remains unproven, distinct from passing React drag regressions and
+the native Move-controls alternative.
+
+Two rendering defects were demonstrated at1180×820 main /800×600 child:
+
+- Main chart began below the default viewport, after stacked controls/prose.
+  Original artifact: `target/cansim/dockable-native-default.png`.
+- Child's215px legend plus720px minimum plot clipped the right time axis and
+ 100ms markers. Original artifact: `target/cansim/dockable-native-child.png`.
+
+The scoped repair folds Move / resize, Signals, source identity and explanatory
+recording text; active job/error/uncertainty remains visible. Default preferred
+widths are200/750/400px. Target buttons belong to Panel, not the lifecycle bar.
+The optional compact legend leaves ordinary charts unchanged and preserves
+the SVG geometry, samples and raw references. Child padding is8px; narrow
+panes expose horizontal lane scrolling. Existing valid preferences deliberately
+survive, so Restore is part of the native default-size recheck.
+
+The compact-legend regression was RED then green; the default-legend near miss,
+marker preservation, chart viewport/gestures/physical/guarded regressions,
+virtual workspace and build pass. Theme-border regression was also RED then
+green.
+
+Fresh native geometry recheck PASS: at1180×820 with Restore, lifecycle controls
+and the first graphics lane are visible without scrolling. The second lane and
+Raw trace still need modest vertical scrolling; this is not a claim that all
+panes fit on one screen. At800×600 the detached graph displays the full0–100ms
+axis and both raw#8 markers. Signals expands, reports retained values and allows
+target visibility off/on; source details identify the pinned run. Artifacts:
+`target/cansim/dockable-native-main-repaired.png`,
+`target/cansim/dockable-native-child-repaired.png` and
+`target/cansim/dockable-native-signals-repaired.png`.
+The native drag limitation above remains explicit. Stop/Save again finalized
+nine facts, and the owned app/server were closed with no remaining process.
+
+Final affected frontend PASS:
+`target/cansim/validation/1793121126136009000-29671-0/receipt.tsv`
+records clean install, build and full aggregate with sampled Git state unchanged
+and `final passed`. Native/core source and dependencies were not modified by
+the rendering repair, so their earlier receipts remain applicable. Receipt-only
+documentation receives Markdown/diff checks, not another runtime repetition.
+User-owned HIL files retain their pre-integration hashes. Local checkpoint only;
+no new PR, merge, physical acceptance or incident closure is implied.

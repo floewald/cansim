@@ -115,9 +115,9 @@ export function VirtualMotorWorkspace() {
     const index = layout.order.indexOf(pane);
     return <header aria-label={`${title} dock handle`} draggable onDragStart={event => { dragged.current = pane; event.dataTransfer.setData('text/plain', pane); event.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { dragged.current = null; }} onDragOver={event => event.preventDefault()}
       onDrop={event => { event.preventDefault(); if (dragged.current) saveLayout(movePane(layout, dragged.current, pane)); dragged.current = null; }}>
-      <h3>{title}</h3><button aria-label={`Move ${title} earlier`} disabled={index === 0} onClick={() => saveLayout(movePane(layout, pane, layout.order[index - 1]))}>Move earlier</button>
+      <h3>{title}</h3><details className="virtual-pane-menu"><summary>Move / resize</summary><button aria-label={`Move ${title} earlier`} disabled={index === 0} onClick={() => saveLayout(movePane(layout, pane, layout.order[index - 1]))}>Move earlier</button>
       <button aria-label={`Move ${title} later`} disabled={index === 2} onClick={() => saveLayout(movePane(layout, layout.order[index + 1], pane))}>Move later</button>
-      <label>Width <input aria-label={`${title} width`} type="range" min="200" max="1200" step="10" value={layout.sizes[pane]} onChange={event => saveLayout(resizePane(layout, pane, Number(event.target.value)))} /></label>
+      <label>Width <input aria-label={`${title} width`} type="range" min="200" max="1200" step="10" value={layout.sizes[pane]} onChange={event => saveLayout(resizePane(layout, pane, Number(event.target.value)))} /></label></details>
     </header>;
   }
   useEffect(() => {
@@ -300,13 +300,13 @@ export function VirtualMotorWorkspace() {
   };
 
   if (browserPreview) return <section className="card"><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
-  return <section className="card" aria-label="Virtual motor workspace">
+  return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace">
     <h2>Virtual motor workspace</h2>
     <p className="subtitle">Virtual only · manual stepping · no hardware. Python defines the workspace; Rust runs it.</p>
-    <details><summary>AI access and workspace setup</summary><VirtualAiAccess /></details>
     <div className="filters">
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>
+      <details><summary>AI access and workspace setup</summary><VirtualAiAccess /></details>
       <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
     </div>
@@ -314,12 +314,10 @@ export function VirtualMotorWorkspace() {
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; {jobRunning ? "Stop waits for the active storage operation." : "Stop remains available for a running virtual run."}</p>}
     {!report && <p>Open the bundled example or a generated version1/version2/version3 motor-target-v1 workspace. Opening does not start it.</p>}
     {report && <>
-      <h3>{report.name}</h3>
-      <p>Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
-      <p className="subtitle">Shared UI/MCP session: {report.sessionRef} · revision {report.revision}. External actions refresh here; only explicit Advance changes virtual time.</p>
+      <p><strong>{report.name}</strong> · Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
+      <details><summary>Session identity</summary><p className="subtitle">Shared UI/MCP session: {report.sessionRef} · revision {report.revision}. External actions refresh here; only explicit Advance changes virtual time.</p></details>
       <div className="filters" aria-label="Host virtual run controls">
         <button onClick={() => control({ kind: "start" })} disabled={!mayStart}>Start virtual run</button>
-        {!report.panel && report.actions.map(action => <button key={action.id} aria-label={`Target ${action.id}`} onClick={() => control({ kind: "target", actionId: action.id })} disabled={!mayTarget}>{action.id} → target {action.targetTicks} ticks</button>)}
         <button onClick={() => control({ kind: "advance", deltaMs: 100 })} disabled={!mayAdvance}>Advance 100 ms</button>
         <button onClick={() => control({ kind: "stop" })} disabled={blocked || !running}>Stop virtual run</button>
         <button onClick={() => control({ kind: "saveRecording" })} disabled={!maySave}>Save virtual recording</button>
@@ -327,7 +325,7 @@ export function VirtualMotorWorkspace() {
         <button onClick={refresh} disabled={busy}>Refresh virtual snapshot</button>
       </div>
       <div aria-label="Virtual recording status">
-        <p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p>
+        <details><summary>Recording information</summary><p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p></details>
         {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
         {report.recording?.failure && <p className="error">Recording failure: {report.recording.failure}</p>}
         {trackedJob && <p role="status">{trackedJob.kind}: {trackedJob.stage} · {trackedJob.state === "failed" ? `at least ${trackedJob.completedFactWrites} confirmed fact writes` : `${trackedJob.completedFactWrites} completed fact writes`} · {trackedJob.state}.</p>}
@@ -341,6 +339,7 @@ export function VirtualMotorWorkspace() {
       <button onClick={() => saveLayout(defaultLayout())}>Restore layout</button>
       <div className="virtual-dock">
       <section className="virtual-dock-pane" style={{order: layout.order.indexOf('panel'), flexBasis: layout.sizes.panel}}>{paneHeader('panel', 'Panel')}
+      {!report.panel && <div className="filters">{report.actions.map(action => <button key={action.id} aria-label={`Target ${action.id}`} onClick={() => control({ kind: "target", actionId: action.id })} disabled={!mayTarget}>{action.id} → {action.targetTicks} ticks</button>)}</div>}
       {report.panel ? <>
         <WorkspacePanel panel={report.panel} targetEnabled={!!mayTarget} onAction={actionId => control({kind:"target", actionId})} />
         <p className="subtitle">Readouts belong to this run. Reported values are retained simulated status, not live freshness or measured shaft feedback.</p>

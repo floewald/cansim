@@ -10,15 +10,23 @@ Open **Bench** and the example or a generated Python workspace. The document
 contains **Panel**, **Graphics** and **Raw trace**. Host Start/Advance/Stop,
 recording progress, errors and uncertainty remain outside the movable panel.
 
-- Drag a pane title to change its position, or use **Move earlier** / **Move
-  later** without dragging. The controls and evidence still belong to the same
+- Drag a pane title to change its position, or open **Move / resize** and use
+  **Move earlier** / **Move later** without dragging. The controls and evidence still belong to the same
   run. Moving a pane is not a simulation action.
-- Use pane sizing controls to change the working proportions. **Restore layout**
+- Use **Width** inside **Move / resize** to change the working proportions. **Restore layout**
   restores the default presentation only; it does not reset the model, recording
   or selected target.
 - **Detach graphics** opens the graph in a native window. Its source label
   identifies the exact virtual instance/run. **Re-dock**, or closing that
   window, returns to the main document without Stop or Save.
+
+**Signals** opens the compact graph legend for search and signal visibility.
+**Session identity**, **Virtual run / revision** and **Recording information**
+expand provenance and explanations without pushing the graph down the page.
+Active recording progress, errors and uncertainty remain visible. Existing
+valid width preferences survive updates; use **Restore layout** to adopt the
+current defaults. In narrow panes, scroll the signal lanes horizontally to see
+the full time axis.
 
 Pane widths are preferred sizes from200 to1200 pixels; wrapping adapts them to
 the available document width. Saved layout input is bounded and validated before

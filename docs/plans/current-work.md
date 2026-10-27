@@ -27,12 +27,17 @@ checkpoint, not a second merged feature. Exact frozen-tree receipts are in the
 owner and explicit controls; no duplicate engine or reconnect-per-movement.
 Review the changed view/source boundary once, not another broad fault review.
 
-Native two-window visual acceptance is pending: Mac locked again before any
-docking UI interaction; the owned development process was closed. User unlock
-requested. Resume with a fresh-source two-window walkthrough, not repeated
-unchanged suites. Do not claim window/rendering acceptance from component tests
-or merge this UI checkpoint before that check. Any repair stays within the
-selected UI scope; no hardware action is authorized by the pending check.
+The fresh-source native walkthrough passed Move/resize/Restore, pinned child
+source, Re-dock, OS-close recovery and replacement invalidation. It exposed
+default-size chart placement and child horizontal clipping defects. Their
+scoped frontend repair has focused RED→green evidence. Native geometry recheck
+now PASSes: first chart lane visible in the default main window; full time axis
+and markers visible in the detached window. The second lane/Raw trace still need
+modest main-window scrolling. The renewed reference frontend install/build/full
+aggregate PASSes; unchanged native/core receipts remain applicable. Native drag
+is still unproven, with the native Move-controls alternative verified. See the
+plan's rendering-repair section for screenshots and exact final receipt. This
+is a local checkpoint, not a second merge or physical acceptance.
 
 AI/API impact stays explicit. Layout gestures are presentation-only; simulation,
 recording, evidence and permissions still use the same existing native/MCP

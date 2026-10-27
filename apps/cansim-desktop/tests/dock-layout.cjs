@@ -5,6 +5,8 @@ const source = fs.readFileSync(path.join(__dirname, '../src/dockLayout.ts'), 'ut
 const exportsObject = {};
 vm.runInNewContext(ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS}}).outputText, {exports: exportsObject});
 const { defaultLayout, parseLayout, movePane, resizePane } = exportsObject;
+const styles = fs.readFileSync(path.join(__dirname, '../src/styles.css'), 'utf8');
+assert.match(styles, /\.virtual-dock-pane\s*\{[^}]*border:\s*1px solid var\(--wb-border\)/, 'dock panes use the workbench theme border');
 const plain = x => JSON.parse(JSON.stringify(x));
 const base = defaultLayout();
 assert.deepEqual(plain(base.order), ['panel', 'graphics', 'trace']);

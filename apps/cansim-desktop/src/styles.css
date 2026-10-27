@@ -49,6 +49,10 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .signal-source { margin: 0 0 4px; font-size: 12px; }
 .analysis-session-strip { display: flex; gap: 18px; flex-wrap: wrap; border-block: 1px solid var(--wb-border); padding: 8px 0; color: var(--wb-muted); font-size: 12px; }
 .engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 14px; }
+.engineering-chart--compact { display: block; min-width: 0; }
+.engineering-chart--compact .chart-legend-disclosure { position: relative; }
+.engineering-chart--compact .chart-legend-disclosure[open] .chart-legend { position: absolute; z-index: 2; width: min(280px, 100%); max-height: 300px; background: var(--wb-surface); border: 1px solid var(--wb-border); padding: 8px; }
+.engineering-chart--compact .chart-scroll { max-width: 100%; }
 .engineering-plot { min-width: 0; }
 .chart-scroll { max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }
 /* Keep lane/label geometry readable in narrow panes. Extra signals add height,
@@ -151,6 +155,15 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 @media(max-width:1250px){.virtual-workbench{grid-template-columns:minmax(0,1fr)}.virtual-workbench-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
 @media(max-width:700px){.virtual-workbench-details{display:block}}
 .virtual-dock { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
-.virtual-dock-pane { min-width: min(100%, 200px); flex-grow: 1; overflow: auto; border: 1px solid var(--border); padding: 8px; }
+.virtual-dock-pane { min-width: min(100%, 200px); flex-grow: 1; overflow: auto; border: 1px solid var(--wb-border); padding: 8px; }
 .virtual-dock-pane > header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; cursor: grab; }
 .virtual-dock-pane > header h3 { margin: 0; }
+.virtual-motor-workspace > p, .virtual-motor-workspace > details, .virtual-motor-workspace > div[aria-label="Virtual recording status"] p { margin: 5px 0; }
+.virtual-motor-workspace .virtual-dock-pane p { margin: 5px 0; }
+.virtual-motor-workspace > .filters { margin: 5px 0; }
+.virtual-pane-menu { position: relative; }
+.virtual-pane-menu[open] { background: var(--wb-surface); z-index: 2; }
+.virtual-pane-menu summary, .chart-legend-disclosure summary, .virtual-source summary { cursor: pointer; }
+.virtual-chart-scroll-hint { color: var(--wb-muted); font-size: 11px; }
+.detached-virtual-graphics { margin: 0; padding: 8px; }
+.detached-virtual-graphics h1, .detached-virtual-graphics p { margin: 4px 0; }

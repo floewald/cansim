@@ -23,7 +23,7 @@ export function DetachedVirtualGraphics() {
     void poll(); const timer = window.setInterval(poll, 500);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
-  return <main className="card"><h1>Virtual graphics</h1>
+  return <main className="card detached-virtual-graphics"><h1>Virtual graphics</h1>
     <p>Last settled snapshot; passive view, not live-source or freshness proof. Validity is checked on each read.</p>
     <button onClick={() => { setActionError(null); void invoke('redock_virtual_graphics', {}).catch(reason => setActionError(`Re-dock failed: ${String(reason)}`)); }}>Re-dock</button>
     {actionError && <p role="alert">{actionError}</p>}
