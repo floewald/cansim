@@ -13,7 +13,7 @@ recording progress, errors and uncertainty remain outside the movable panel.
 - Drag a pane title to change its position, or open **Move / resize** and use
   **Move earlier** / **Move later** without dragging. The controls and evidence still belong to the same
   run. Moving a pane is not a simulation action.
-- Use **Width** inside **Move / resize** to change the working proportions. **Restore layout**
+- Use **Width** inside **Move / resize** to change the working proportions. **Layout → Restore layout**
   restores the default presentation only; it does not reset the model, recording
   or selected target.
 - **Detach graphics** opens the graph in a native window. Its source label
@@ -21,12 +21,18 @@ recording progress, errors and uncertainty remain outside the movable panel.
   window, returns to the main document without Stop or Save.
 
 **Signals** opens the compact graph legend for search and signal visibility.
-**Session identity**, **Virtual run / revision** and **Recording information**
-expand provenance and explanations without pushing the graph down the page.
+**Workspace details** contains session identity, run semantics, recording
+explanations and the last successful job. **Virtual run / revision** in the
+graph expands its source identity without pushing routine prose ahead of data.
 Active recording progress, errors and uncertainty remain visible. Existing
 valid width preferences survive updates; use **Restore layout** to adopt the
 current defaults. In narrow panes, scroll the signal lanes horizontally to see
 the full time axis.
+
+**Workspace setup** is expanded before a workspace exists and folds after
+loading. Reopen it to choose another definition, recover the current owner or
+configure AI access. Start/Advance/Stop/Save remain in the visible host toolbar;
+folding setup does not disconnect or stop anything.
 
 Pane widths are preferred sizes from200 to1200 pixels; wrapping adapts them to
 the available document width. Saved layout input is bounded and validated before

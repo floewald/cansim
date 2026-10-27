@@ -30,10 +30,15 @@ physical power-off. Stop/Disarm/link loss is not actuator-stop or power-off proo
 ## Charts, recordings and diagnostics
 
 The live view places the received-sample chart beside the demo controls, above
-a bounded raw trace. Pane sizes adjusts the control width and trace height;
+a bounded raw trace. **Layout** adjusts the control width and trace height,
+and places host demo controls left or right of the chart. **Restore measurement
+layout** resets that presentation only (right side,32% width,190px trace);
 the trace can also be resized vertically. These changes affect presentation
 only. Chart markers/raw-row selection retain their existing source references.
 Narrow windows stack panes rather than compressing controls illegibly.
+Layout choices never open a source, Arm, alter a copied panel/target or reset
+its fault latch. Physical detached windows and saved layout preferences remain
+separate follow-ups; a virtual graphics window cannot stand in for them.
 
 Recordings contains file-completion receipts and one saved-recording inspector.
 Diagnostics contains original clocks/correlation, command history, diagnostic

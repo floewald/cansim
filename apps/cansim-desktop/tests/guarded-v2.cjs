@@ -60,6 +60,16 @@ const deadline=setTimeout(()=>{console.error("Guarded component test did not set
   for(const label of ["Diagnostics","Recordings","Charts and controls"])await click(workflow,label);
   workflow.node("input","Control panel width").props.onChange({target:{value:"40"}});
   workflow.node("input","Trace height").props.onChange({target:{value:"260"}});
+  const beforeSwap=workflow.node("div","Measurement panes").props.style.gridTemplateColumns;
+  workflow.node("select","Control panel position").props.onChange({target:{value:"left"}});
+  assert.notEqual(workflow.node("div","Measurement panes").props.style.gridTemplateColumns,beforeSwap);
+  assert.equal(workflow.node("aside","Guarded demo controls").props.style.gridColumn,1);
+  workflow.node("select","Control panel position").props.onChange({target:{value:"unsupported"}});
+  assert.equal(workflow.node("aside","Guarded demo controls").props.style.gridColumn,1,'invalid layout selection is ignored');
+  await click(workflow,"Restore measurement layout");
+  assert.equal(workflow.node("aside","Guarded demo controls").props.style.gridColumn,2);
+  assert.equal(workflow.node("input","Control panel width").props.value,32);
+  assert.equal(workflow.node("input","Trace height").props.value,190);
   assert.equal(workflow.calls.length,callsBeforeView,"pane navigation and resizing are passive");
   const layout=workflow.html();
   assert.ok(layout.indexOf('measurement-chart-pane')<layout.indexOf('measurement-detail-pane'),"chart precedes detailed evidence in the actual tree");

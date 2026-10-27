@@ -7,6 +7,7 @@ const job = (id, additions={}) => ({id,kind:'advance',state:'running',stage:'wri
 const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1',
   disposition:{kind:'finalized',final_sequence:'25',fact_count:'25'},facts:[{sequence:start,atNanos:'100000000',factType:'RawObservation',detail:'original virtual observation',health:false,
     frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],hasMore:more,nextSequence:more?'10':null});
+const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
   const h=harness(); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
   const jobs=new Map(); h.on('get_virtual_workspace_job',({jobId})=>jobs.get(jobId));
@@ -21,6 +22,7 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
   await h.click('Start virtual run');
   assert.match(h.text(),/Next step: Wait for the storage job/);
   assert.match(h.text(),/creating recording/);
+  assert.doesNotMatch(detailsText(h),/creating recording/,'active storage progress is outside collapsed routine details');
   assert.equal(h.props('BUTTON','Start virtual run').disabled,true);
   assert.equal(h.props('BUTTON','Stop virtual run').disabled,true);
   assert.match(h.text(),/Stop cannot interrupt an OS write/);
@@ -50,6 +52,7 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
   await h.click('Save virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
   current=snapshot(8,{phase:'stopped',recordingAvailable:true,recording:recording('saved')});h.setCurrent(current);
   jobs.set(saving.id,job(saving.id,{state:'succeeded',kind:'save',stage:'complete',recording:recording('saved')}));await h.tick();
+  assert.match(detailsText(h),/Last successful job/,'successful job detail remains available without taking a working row');
   assert.match(h.text(),/Next step: Open Saved virtual recordings/);
   h.on('list_virtual_recordings',()=>[recording('saved')]);await h.click('Refresh virtual recordings');
   assert.ok(!h.calls.some(c=>Object.keys(c.args??{}).some(k=>/path|folder|directory/i.test(k))),'recording tools accept owned IDs, never client paths');
@@ -107,6 +110,7 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
   await expired.click('Open virtual recording');await expired.tick();
   assert.equal(expired.props('BUTTON','New virtual run').disabled,true,'passive absence is not acknowledgement of an unknown job result');
   assert.match(expired.text(),/job result not retained/);
+  assert.doesNotMatch(detailsText(expired),/job result not retained/,'job errors remain outside collapsed details');
   await expired.click('Recover current virtual workspace');
   assert.equal(expired.props('BUTTON','New virtual run').disabled,false,'explicit settled-owner recovery can release the pending presentation guard');
   assert.match(expired.text(),/Previous job result was not recovered/);

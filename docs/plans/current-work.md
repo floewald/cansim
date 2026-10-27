@@ -1,4 +1,4 @@
-# Current work — beginner engineering workflow
+# Current work — compact working document
 
 Updated: 2026-10-27. Inspect Git before acting; this is not hardware permission.
 
@@ -20,38 +20,38 @@ The virtual docking foundation is now merged as
 hardware action. Its final receipts and native limitations are in the
 [docking plan](dockable-workbench.md#native-walkthrough-and-rendering-repair).
 
+The beginner exercise/hints are merged in
+[PR109](https://github.com/floewald/cansim/pull/109), merge `2cfd83f`, equal-tree
+to verified head94a8a63. Its [plan](beginner-engineering-workflow.md) records
+frontend/docs/native acceptance and nine finalized original facts. No HIL claim.
+
 ## Current authorized outcome
 
-User accepted a tutorial-shaped beginner exercise and workflow improvement.
-Branch `codex/beginner-workflow` starts from synchronized `d1d8af7`.
-Follow the [bounded plan](beginner-engineering-workflow.md): passive contextual
-Bench hints plus a complete Python-defined panel→run→observe→Stop/Save/read
-guide. No new model/native/API capability, physical run or whole-UI redesign.
-The batch ends at this independently useful software exercise.
+User authorizes continuation until a real blocker. Branch
+`codex/compact-workbench` starts from synchronized `2cfd83f`. Follow the
+[bounded compact plan](compact-workbench.md): fold routine virtual setup and
+successful job detail; keep host lifecycle/pending/faults visible; add guarded
+host-controls left/right and Restore without changing authority or owners.
 
-Guidance regression was RED then green. Focused virtual/shared/recording UI
-checks pass, including pending storage, lost-reply precedence, recording states
-and default/status-period limits. Real Python generation and native CLI
-validate/run pass: `high`600, model10 at100ms, original status payload retained.
-Final reference frontend clean install/build/full aggregate and285-file docs
-checks PASS; exact receipt in the plan. Native beginner walkthrough now PASSes
-at code commit `36a2255`: generated High preset→100ms gave target600/model10;
-Stop/Save/reopen displayed nine finalized original facts. App/server are closed.
-At1180×820 only the top of the first lane is visible after recording rows;
-more plot/readouts require scrolling. Fault/uncertainty coverage is component
-evidence, not a native fault experiment. See the plan for screenshots/limits.
-The bounded slice is ready for integration; inspect Git/PR state before repeating
-work. PR108/107 native/core evidence remains applicable to unchanged source.
+Virtual and guarded regressions were RED then green. Focused virtual/shared/
+recording, guarded/saved-reader and300-poll reconciliation tests pass, including
+actual pane DOM identity and zero native calls during layout/navigation.
+One targeted read-only review PASSes guard visibility/lifetime and responsive
+layout; no findings. Final reference frontend install/build/full aggregate
+PASSes with unchanged sampled Git state; exact receipt is in the compact plan.
+Native generated-panel flow/Restore/Stop/Save/reopen PASSes with nine original
+facts. At1180×820 all panel readouts and the first chart lane are visible;
+x-axis/Raw trace still need scrolling. Separate synthetic browser guarded
+preview PASSes side-swap/Restore/view switches, not physical/native acceptance.
+Owned app/tab/servers closed. Core/native source/dependencies unchanged; reuse
+applicable PR108/107 evidence. This slice is ready for integration; inspect
+Git/PR state before repeating checks.
 
-AI/API impact is presentation-only: hints call no services. The guide maps the
-same shared-desktop structured tools, exact revisions/jobs and original facts;
-standalone remains separate/memory-only. Later guarded shell/servo work follows
-integration and, for physical actions, its own fresh HIL preflight.
-
-Next separately scoped outcome: compact guarded measurement shell and further
-reduction of main-window setup/status footprint. Do not add that new behavior
-to this branch before integration. The beginner exercise is complete within
-its software-only scope, not a general usability study or physical servo proof.
+Automation impact is presentation-only. Same existing native/MCP services,
+permission boundaries and historical/source labels remain. No physical MCP
+parity or new physical permission is claimed. Finish this bounded UI outcome
+and integrate before unrelated work. The next actual hardware step is a fresh
+servo preflight/current bench confirmation, not inferred from old HIL answers.
 
 ## Preserved state and limits
 

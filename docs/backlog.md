@@ -19,7 +19,9 @@ controls work. Full multi-monitor/physical-pane acceptance is not claimed.
 the usability benchmark, rather than expanding UI features in isolation. The
 [bounded plan](plans/beginner-engineering-workflow.md) adds contextual next-step
 guidance and a complete Python-panel→run→observe→save/read exercise, with AI
-equivalents. Then improve the guarded measurement shell against that exercise;
+equivalents. That exercise is merged in [PR109](https://github.com/floewald/cansim/pull/109).
+The next [compact workbench slice](plans/compact-workbench.md) reduces routine
+setup/status chrome and adds passive guarded chart/control placement/Restore;
 physical servo demonstration still requires fresh HIL preflight. Later jobs:
 linked trace selection, authoring assistance and a restart recording catalog.
 

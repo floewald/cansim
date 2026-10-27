@@ -36,7 +36,7 @@ filename rather than overwriting earlier work.
 
 In the native desktop app:
 
-1. Choose **Bench**, expand **Open generated workspace**, and enter the
+1. Choose **Bench**, expand **Workspace setup → Open generated workspace**, and enter the
    generated file's absolute path. Choose **Open generated workspace**.
 2. Check the workspace name and **ready** state. The **Next step** hint explains
    the normal sequence; it performs no action on your behalf.
@@ -70,9 +70,12 @@ position presets, not direction buttons. Values are fixture ticks, not degrees
 or measured shaft position. Time changes only through Advance; moving panes,
 refreshing or detaching the chart never drives the simulation.
 
-Need more room? Use **Move / resize**, **Restore layout** or **Detach graphics**.
+Need more room? Use **Move / resize**, **Layout → Restore layout** or **Detach graphics**.
 See [workbench layout](workbench-layout.md). The main window may need modest
 scrolling; the detached graph shows the complete time axis at its default size.
+Workspace setup folds after loading; reopen it for another definition or AI
+access. Workspace details holds routine provenance and successful job details;
+pending jobs/errors stay visible.
 
 ## 4. Stop, save and inspect
 
