@@ -103,7 +103,7 @@ error symbol distinguishes that path. GPIO failure disables only the witness.
 
 ## Guarded profile
 
-### Optional R4 first-fault diagnostics — offline prepared
+### Optional R4 first-fault diagnostics
 
 The [bounded diagnostic contract](../../../docs/architecture/gateway-first-fault-v2.md)
 adds one read-only query to this experimental guarded image. It freezes first
@@ -111,8 +111,10 @@ reason/stage, handler software time or unavailable, internal/SDK code, exact
 consumed alert bitmap and separately qualified post-detection CAN status.
 Later faults cannot overwrite the first. Queries do not clear faults, Start,
 Arm, drain frozen evidence or retire Unknown. Uncertain writes close all output
-permanently. Default C and existing native/MCP paths are unchanged; no deployed
-R4 image or hardware retrieval is claimed.
+permanently. Default C and existing native/MCP paths are unchanged. One explicit
+R4 flash and healthy/no-retained-fault query now have hardware evidence in the
+[R4 deployment receipt](../../../docs/plans/rust-gateway-experiment.md#r4-authorized-deployment-and-one-query--2026-10-27).
+Fault-path retrieval, CAN capture and incident closure remain unproven.
 
 Offline decoder (no serial opening), from the repository root:
 

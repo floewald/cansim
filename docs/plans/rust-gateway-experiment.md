@@ -286,6 +286,30 @@ extraction or a repair. Do not resume movement, reset/retry to green or treat
 a healthy/absent report as incident closure. Native/MCP auto-query and C parity
 remain outside this slice. No push/merge performed.
 
+### R4 authorized deployment and one query — 2026-10-27
+
+User explicitly requests the flash with HIL unchanged and servo OFF, then
+separately authorizes one read-only query. One gateway0001-only flash exits0,
+three image hashes verified; actual ESP32-D0WDQ6rev1.0/MAC08:3a:f2:b5:81:68
+matches prior target. Exact9d2d7f6/app4521d274 bundle consumed after all72
+source/3 image/ELF/config hashes match; no rebuild. ECU6 remains connected,
+not opened/flashed. No changed wiring/analyser or motor power/control.
+
+One FaultQuery4276211264 exits0: reported boot6799747377836211139,
+configuration1,epoch0,first_fault=null.7 original I/O events/59bytes,
+truncation=None; one17-byte query and42-byte reply, no Start/Arm/target.
+Port closes before create-new export. Offline decode of saved serial.diag
+produces byte-identical reopened JSON. Local original receipt/logs/output:
+`hil/artifacts/rust-r4-flash-20261027-jprxdc/` (ignored). Ports released;
+both ESPs remain connected, servo OFF, app/server closed. No retry/additional
+reset or physical action. Fresh bounded capture permission is the next gate.
+
+This verifies healthy/no-retained-fault diagnostic retrieval, not on-device
+first-fault-path acceptance, CAN reception, controller/servo control or motion.
+Flash discarded the previous RAM fault. A working reply after that new boot
+does not establish its cause or close incident86. README/receipt-only changes
+after deployment do not replace the firmware source/build identity above.
+
 ## R3 — delayed Disarm revocation repair (2026-10-27)
 
 Resume this related repair on existing `codex/rust-gateway-experiment`, head

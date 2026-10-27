@@ -6,6 +6,19 @@ Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
 
 ### R4 supersedes the next-action pointer — offline diagnostics only
 
+**Latest authority/result:** User subsequently authorizes exact gateway0001
+flash and, separately, one read-only query with servo OFF. Both PASS. Three
+written hashes verified; expected MAC08:3a:f2:b5:81:68. Installed R4 source9d2d7f6,
+app4521d274. Query4276211264 reports boot6799747377836211139/configuration1/
+epoch0/first_fault=null.7 original I/O events/59bytes,no truncation; independent
+offline decode matches saved JSON exactly. Local originals:
+`hil/artifacts/rust-r4-flash-20261027-jprxdc/`. No capture Start, Arm/CAN target,
+retry, ECU access or wiring/analyser change. Both ESPs stay connected, servo
+OFF, ports released, app/server closed. Next requires a separately authorized
+bounded receive capture; do not infer control/movement or root-cause closure.
+This is healthy diagnostic retrieval only, not on-device fault-path acceptance.
+Earlier offline-only/build paragraphs below are historical, not current limits.
+
 After R3 acceptance, user reconnects ECU6 and authorizes powered reduced range.
 The sole opening instead receives same-boot/epoch1 Failed before Arm: no target
 sent. Operator confirms servo supply OFF; both ESPs remain connected, app/server
@@ -29,7 +42,7 @@ hardware_authorized=false. No serial/hardware action or push/merge. Software
 slice is complete; next is explicit gateway-only flash permission and one
 read-only query with servo OFF, not movement. Flash loses the old RAM fault.
 Native/MCP auto-query and default C support are explicit gaps. Installed board
-remains R3; do not attempt the new query until a separately approved R4 flash.
+was R3 at that software checkpoint; the approved R4 deployment is recorded above.
 
 ### Prior R3 checkpoint
 
