@@ -1,12 +1,12 @@
 {
   "title": "Cansim CAN bench demo",
-  "sourceRevision": "3d22f075e8553b80e143b80b59b0708499ae2641",
+  "sourceRevision": "0f71644",
   "slides": [
     {
       "kind": "cover",
       "title": "Cansim CAN bench demo",
-      "lines": ["Live ECU telemetry", "Logic analyser capture", "Saved and reopened evidence"],
-      "notes": "5–7 minute technical walkthrough. Baseline receives and records telemetry. No Arm, target, reset, flash or actuator demonstration. All live hardware actions wait for current operator preflight and approval. This deck prepares a new demonstration and makes no new HIL acceptance claim."
+      "lines": ["CAN telemetry and recorded evidence", "Python configuration and panels", "Rust execution in a virtual workspace"],
+      "notes": "Technical walkthrough with a separate software-only panel example. Historical CAN material remains labelled. The hardware baseline receives and records telemetry only. No Arm, target, reset, flash or actuator demonstration. All live hardware actions wait for current operator preflight and approval. The virtual Bench example uses manual time and no hardware. This deck makes no new HIL acceptance claim."
     },
     {
       "kind": "steps",
@@ -82,13 +82,13 @@
       "title": "Live demo sequence",
       "lines": [
         "1   Start the bounded analyser acquisition",
-        "2   Connect capture once with traffic recording enabled",
+        "2   Review the selected bench and Start measurement once",
         "3   Show CAN frames and the UART exchange",
-        "4   Stop capture, close resources, finish saved files",
+        "4   Stop measurement and inspect the independent outcomes",
         "5   Open the saved recording and compare the evidence"
       ],
       "caption": "PulseView acquires live. Zoom and decode the completed window afterwards",
-      "notes": "Fresh preflight: actual gateway/ECU roles and endpoints, isolated500k bus, common ground/termination, absent actuator, matching profile/image state and no competing serial owner. Historical gateway0001 and ECU6 need reconfirmation. In native development app enable Record traffic from Connect and bounded serial diagnostics. Start proposed20s acquisition, verify progress, allow about2s before one Connect. Observe about5s then Stop capture, await actual receipt, Close resources. After closure choose Finish saved files and verify traffic/audit completion, then Open saved recording. Avoid Stop traffic recording for a complete whole-attempt demonstration because that closes admission with an incomplete prefix. Save full waveform.sr locally. No reset/Arm/Apply/reconnect. Sources: GuardedV2Monitor.tsx and GuardedSavedRecording.tsx under apps/cansim-desktop/src; hil/config/pulseview/README.md."
+      "notes": "Fresh preflight: actual gateway/ECU roles and endpoints, isolated500k bus, common ground/termination, absent actuator, matching profile/image state and no competing serial owner. Historical gateway0001 and ECU6 need reconfirmation. Hardware contains the selected CAN binding. Operate Start measurement opens one contextual bench review. Traffic recording and bounded serial diagnostics default on. Start proposed20s analyser acquisition only after approval, then one approved measurement. Stop measurement coordinates capture Stop, source release and eligible saved-file finishing. Inspect separate actual Stop/resource/audit/trace outcomes. Its2s capture-completion wait is not an OS/storage deadline or actuator-stop guarantee. Recordings holds the saved inspector, Diagnostics holds recovery details. No automatic retry on fault. Save full waveform.sr locally. No reset/Arm/Apply/reconnect. Sources: apps/cansim-desktop/src/GuardedV2Monitor.tsx; src-tauri/src/guarded_v2.rs; docs/user-guide/measurement-workspace.md; hil/config/pulseview/README.md."
     },
     {
       "kind": "evidence",
@@ -98,6 +98,33 @@
         ["If the live attempt fails", "Preserve the failure and switch to a labelled saved capture\nKeep the intermittent startup issue open"]
       ],
       "notes": "The analyser's whole20s count and a shorter host capture count need not match. Compare a shared interval after Ready. CAN ACK means a controller acknowledged a frame; it does not identify application-level processing or motor motion. Digital thresholds do not establish analogue margins. Local CAN decoder has CRC/error/overload limitations, documented in hil/fixtures/rewired-breadboard-2026-10-19.md. Preserve original waveform, diagnostic/support export and traffic/audit artifacts on fault. No automatic reset/reflash/reconnect until green. Label every saved screenshot/capture as historical. Optional software-only demo is explicitly synthetic. Incident#86 remains open. After the demo, discuss named panel signals/actions and Rust-owned rest-bus behavior. CAPL source compatibility is not selected."
+    },
+    {
+      "kind": "source",
+      "title": "Python workspace configuration",
+      "filename": "config/workspace.py",
+      "code": "low = TargetAction(id=\"low\", target_ticks=400)\nhigh = TargetAction(id=\"high\", target_ticks=600)\nworkspace = MotorWorkspace(\n    name=\"Servo panel bench\",\n    status_period_ms=100,\n    actions=(low, high),\n)",
+      "caption": "The explicit generator supplies the names. No imports or callbacks needed",
+      "notes": "Exact runnable config from examples/motor-workspace/servo/config/workspace.py at0f71644, with comments omitted. These are position presets in fixture ticks, not degrees, directions or physical authority. The generator supplies MotorWorkspace and TargetAction. Python executes only during explicit trusted generation. It emits inert version2 JSON. Rust validates and executes the built-in virtual model without Python. status_period_ms configures virtual publication, not physical ECU firmware. Sources: examples/motor-workspace/generate.py; definitions.py; crates/cansim-workspace-local/src/lib.rs; docs/user-guide/python-panel-quickstart.md."
+    },
+    {
+      "kind": "source",
+      "title": "Python panel layout",
+      "filename": "panels/main.py",
+      "code": "panel = Panel(title=\"Servo controls\")\npanel.button(\"Low preset\", action=actions.low)\npanel.button(\"High preset\", action=actions.high)\npanel.value(\"Requested target\",\n            source=motor.requested_target_ticks)\npanel.value(\"Model position\",\n            source=motor.reported_actual_ticks)\npanel.indicator(\"Status received\",\n                source=motor.status_available)",
+      "caption": "Action references reuse configuration. Readouts link to native status evidence",
+      "notes": "Supported runnable subset of examples/motor-workspace/servo/panels/main.py, shortened label and omitted reported-target widget for slide readability. The panel namespace receives Panel, actions and motor. actions.low/high refer to the exact configured objects. No strings for user-authored action binding, expressions, lifecycle widgets or arbitrary HTML. Requested target is admitted intent. Model position comes from actual supported status and is unavailable before receipt. Status received indicates historical receipt, not health/freshness. The host retains units/provenance/lifecycle/fault controls outside the layout. Source: docs/user-guide/python-panel-quickstart.md and motor-workspace.md; src/WorkspacePanel.tsx."
+    },
+    {
+      "kind": "steps",
+      "title": "Virtual panel workflow",
+      "steps": [
+        ["1  Generate explicitly, then validate", "Trusted Python writes JSON. Native validation checks every supported field"],
+        ["2  Open the generated workspace in Bench", "Start virtual run, then choose High preset for target600"],
+        ["3  Advance100 ms", "Reported model position is10 ticks. The status links to its raw CAN frame"],
+        ["4  Stop or create a fresh run", "Navigation never advances time. No ESP or servo is required"]
+      ],
+      "notes": "Runnable steps/commands in docs/user-guide/python-panel-quickstart.md. Folder input examples/motor-workspace/servo, generator examples/motor-workspace/generate.py --workspace ... --output NEW.json; cargo run -p cansim-cli -- workspace validate --input NEW.json. Generator refuses overwrite. Bench uses an absolute generated path and Open generated workspace, then Start virtual run, High preset, Advance100 ms. With version2 immediate command at0 and next future10ms plant tick, actual position10 at100ms and target600. Both400/600 initially move upward from0. Stop freezes simulation; it is not a CAN Stop or actuator power-off. In-memory Bench trace is not a saved recording. Future client-independent API/MCP automation is a priority backlog item, not implemented. The cyclic WT4 tracer is separate from this existing version2 walkthrough."
     }
   ]
 }

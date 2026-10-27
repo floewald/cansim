@@ -5,6 +5,7 @@ use crate::guarded_diagnostics::{DiagnosticReport, NativeDiagnostics};
 use crate::guarded_recording::{
     NativeFrame, NativeMotorSample, NativeSavedRecordingPage, frame, motor_sample, read_page,
 };
+use crate::workspace_panel::{PanelValues, ProjectedWorkspacePanel};
 use cansim_application::*;
 use cansim_physical::{
     gateway_capture_admission_v2::CaptureAdmissionKindV2, gateway_tx_payload_v2::TxScopeV2,
@@ -19,6 +20,9 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::Manager;
+#[path = "guarded_servo.rs"]
+mod servo;
+use servo::{NativeServoDemoSnapshot, NativeServoPreflight};
 
 struct NativePort(Box<dyn RxSessionV2Port + Send>);
 impl RxSessionV2Port for NativePort {
@@ -30,6 +34,7 @@ impl RxSessionV2Port for NativePort {
     }
 }
 type Clock = Box<dyn FnMut() -> u64 + Send>;
+const REQUIRED_AUDIT_BYTES: usize = 64 * 1024 * 1024;
 fn observed_port<P: std::io::Read + Write + Send + 'static>(
     port: cansim_esp32_serial::SessionV2GuardedSerial<P>,
     capture: Option<cansim_esp32_serial::DiagnosticCapture>,
@@ -55,6 +60,8 @@ pub struct NativeGuardedRequest {
     isolated_bench: bool,
     servo_disconnected: bool,
     #[serde(default)]
+    servo_preflight: Option<NativeServoPreflight>,
+    #[serde(default)]
     record_traffic: bool,
     #[serde(default)]
     serial_diagnostics: bool,
@@ -63,16 +70,22 @@ impl NativeGuardedRequest {
     fn validate(&self) -> Result<(), String> {
         if self.profile != "session-v2-guarded"
             || !self.isolated_bench
-            || !self.servo_disconnected
             || self.port.is_empty()
             || self.port.len() > 256
             || self.port.trim() != self.port
             || self.port.chars().any(char::is_control)
         {
-            return Err(
-                "explicit guarded-v2 endpoint, isolated bench and disconnected servo required"
+            return Err("explicit guarded-v2 endpoint and isolated bench required".into());
+        }
+        match (&self.servo_preflight, self.servo_disconnected) {
+            (None, true) => (),
+            (Some(preflight), false) => {
+                preflight.validate()?;
+            }
+            _ => return Err(
+                "choose either disconnected servo or complete powered-servo preflight, never both"
                     .into(),
-            );
+            ),
         }
         Ok(())
     }
@@ -80,6 +93,8 @@ impl NativeGuardedRequest {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NativeGuardedSnapshot {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    servo_demo: Option<NativeServoDemoSnapshot>,
     attempt_id: String,
     port: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -114,6 +129,111 @@ pub struct NativeGuardedSnapshot {
     capture_origin_device_us: Option<String>,
     motor_samples: Vec<NativeMotorSample>,
     serial_diagnostics: Option<DiagnosticReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    workspace_actions: Option<NativeWorkspaceActions>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    command_cycles: Option<NativeCommandCycles>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeCommandCycles {
+    started: usize,
+    limit: Option<usize>,
+    history_omitted: String,
+    budget_reached: bool,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeWorkspaceActions {
+    name: String,
+    actions: Vec<NativeWorkspaceAction>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    panel: Option<ProjectedWorkspacePanel>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    panel_evidence: Option<NativePanelEvidence>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativePanelEvidence {
+    requested: Option<NativePanelIntent>,
+    reported: Option<NativePanelStatus>,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativePanelIntent {
+    request_id: String,
+    prepared_at_us: String,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativePanelStatus {
+    raw_record_index: String,
+    device_time_us: String,
+    host_receipt_us: String,
+    boot: String,
+    capture_epoch: String,
+    nonce: String,
+    configuration: String,
+    stream_sequence: String,
+}
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeWorkspaceAction {
+    id: String,
+    target_ticks: u16,
+}
+impl NativeWorkspaceActions {
+    fn from_binding(
+        value: &GuardedWorkspaceActions,
+        evidence: Option<&GuardedMotorPanelEvidence>,
+    ) -> Self {
+        let evidence = evidence.cloned().unwrap_or_default();
+        let values = PanelValues {
+            requested: evidence
+                .requested
+                .as_ref()
+                .map(|intent| intent.target_ticks),
+            reported_target: evidence.reported.as_ref().map(|status| status.target_ticks),
+            reported_actual: evidence.reported.as_ref().map(|status| status.actual_ticks),
+            status_available: evidence.reported.is_some(),
+        };
+        Self {
+            panel: value
+                .panel()
+                .map(|panel| ProjectedWorkspacePanel::new(panel, &values)),
+            panel_evidence: value.panel().map(|_| NativePanelEvidence {
+                requested: evidence.requested.map(|intent| NativePanelIntent {
+                    request_id: intent.request_id.value().to_string(),
+                    prepared_at_us: intent.prepared_at.value().to_string(),
+                }),
+                reported: evidence.reported.map(|status| NativePanelStatus {
+                    raw_record_index: status.raw_record_index.to_string(),
+                    device_time_us: status.device_time_us.to_string(),
+                    host_receipt_us: status.received_at.value().to_string(),
+                    boot: status.scope.identity.boot.to_string(),
+                    capture_epoch: status.scope.identity.capture_epoch.to_string(),
+                    nonce: status
+                        .scope
+                        .identity
+                        .nonce
+                        .iter()
+                        .map(|b| format!("{b:02x}"))
+                        .collect(),
+                    configuration: status.scope.configuration.to_string(),
+                    stream_sequence: status.stream_sequence.to_string(),
+                }),
+            }),
+            name: value.name().into(),
+            actions: value
+                .actions()
+                .iter()
+                .map(|a| NativeWorkspaceAction {
+                    id: a.id.clone(),
+                    target_ticks: a.target_ticks,
+                })
+                .collect(),
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -207,9 +327,15 @@ struct NativeStaging {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum NativeAction {
     Arm,
+    // Empty struct, not a unit variant: serde must reject ignored extra fields.
+    Neutral {},
     Target {
         #[serde(rename = "targetTicks")]
         target_ticks: u16,
+    },
+    WorkspaceTarget {
+        #[serde(rename = "actionId")]
+        action_id: String,
     },
     Disarm,
     CancelPending,
@@ -222,12 +348,50 @@ impl NativeAction {
                 GuardedMotorSessionV2Action::Target(target_ticks)
             }
             Self::Target { .. } => return Err("target must be 0..1000 ticks".into()),
+            Self::WorkspaceTarget { .. } => {
+                return Err("named target requires a bound workspace".into());
+            }
+            Self::Neutral {} => {
+                return Err("neutral requires the explicit servo demo profile".into());
+            }
             Self::Disarm => GuardedMotorSessionV2Action::Disarm,
             Self::CancelPending => GuardedMotorSessionV2Action::CancelPending,
         })
     }
+    fn resolve(
+        &self,
+        binding: Option<&GuardedWorkspaceActions>,
+        servo_policy: Option<GuardedMotorTargetPolicyV2>,
+    ) -> Result<GuardedMotorSessionV2Action, String> {
+        match self {
+            Self::Neutral {}
+                if matches!(servo_policy, Some(
+                    GuardedMotorTargetPolicyV2::ServoNeutralRequired
+                    | GuardedMotorTargetPolicyV2::ServoReducedRange
+                )) => { Ok(GuardedMotorSessionV2Action::Target(500)) }
+            Self::Target { .. } if servo_policy.is_some() => {
+                Err("powered servo uses explicit neutral500 or bound reduced-range names, not numeric targets".into())
+            }
+            Self::WorkspaceTarget { .. }
+                if servo_policy.is_some_and(|p| p != GuardedMotorTargetPolicyV2::ServoReducedRange) => {
+                    Err("send the separate neutral500 action before any named servo target".into())
+                }
+            Self::WorkspaceTarget { action_id } => Ok(GuardedMotorSessionV2Action::Target(
+                binding
+                    .ok_or("no workspace actions bound to this attempt")?
+                    .target_for(action_id)
+                    .map_err(|e| e.to_string())?,
+            )),
+            Self::Target { .. } if binding.is_some() => {
+                Err("use a named workspace action on this bound attempt".into())
+            }
+            _ => self.action(),
+        }
+    }
 }
 struct Attempt {
+    servo_preflight: Option<NativeServoPreflight>,
+    workspace_actions: Option<GuardedWorkspaceActions>,
     port: String,
     configured_network: Option<String>,
     destination: PathBuf,
@@ -301,7 +465,6 @@ impl Attempt {
                     && v.control.first_fault.is_none()
                     && v.control.audit_failure.is_none()
             });
-        let has_disarm = commands.iter().any(|c| c.action == "disarm");
         let receipt = self
             .setup_receipt
             .as_deref()
@@ -347,6 +510,24 @@ impl Attempt {
             )
         };
         Ok(NativeGuardedSnapshot {
+            servo_demo: self
+                .servo_preflight
+                .as_ref()
+                .map(|p| NativeServoDemoSnapshot {
+                    preflight: p.clone(),
+                    neutral_required: view.as_ref().is_none_or(|v| {
+                        v.control.target_policy != GuardedMotorTargetPolicyV2::ServoReducedRange
+                    }),
+                }),
+            command_cycles: view.as_ref().map(|v| NativeCommandCycles {
+                started: v.control.cycles_started,
+                limit: (!v.control.audit_growing).then_some(v.control.cycle_limit),
+                history_omitted: v.control.commands_omitted.to_string(),
+                budget_reached: v.control.control_budget_reached,
+            }),
+            workspace_actions: self.workspace_actions.as_ref().map(|binding| {
+                NativeWorkspaceActions::from_binding(binding, view.as_ref().map(|v| &v.motor_panel))
+            }),
             attempt_id: id.into(),
             port: self.port.clone(),
             configured_network: self.configured_network.clone(),
@@ -390,17 +571,9 @@ impl Attempt {
             selection_token: self.selection.as_ref().map(|(t, _)| t.clone()),
             command_waiting: self.command_waiting,
             command_uncertain: self.command_uncertain.clone(),
-            can_arm: healthy && commands.is_empty() && !pending,
-            can_target: healthy
-                && !pending
-                && !has_disarm
-                && !commands.iter().any(|c| c.action == "target")
-                && view.as_ref().is_some_and(|v| v.control.armed),
-            can_disarm: live
-                && !has_disarm
-                && commands
-                    .iter()
-                    .any(|c| c.action == "arm" && c.phase == "grantObserved"),
+            can_arm: healthy && view.as_ref().is_some_and(|v| v.control.can_arm),
+            can_target: healthy && view.as_ref().is_some_and(|v| v.control.can_target),
+            can_disarm: live && view.as_ref().is_some_and(|v| v.control.can_disarm),
             can_cancel: live && pending,
             commands,
             last_staging: self.last_staging.clone(),
@@ -503,6 +676,25 @@ fn setup(
         .and_then(|_| probe.sync_all())
         .map_err(|e| e.to_string())?;
     drop(probe);
+    if let Some(preflight) = &request.servo_preflight {
+        preflight.validate()?;
+        // Persist operator declarations before the opener, without any native
+        // owner lock. This is separate from immutable command audit evidence.
+        let bytes = serde_json::to_vec_pretty(&serde_json::json!({
+            "version":1, "kind":"operatorDeclarationNotHardwareProof",
+            "profile":"session-v2-guarded-servo-demo", "port":request.port,
+            "configuredNetwork":request.configured_network, "preflight":preflight
+        }))
+        .map_err(|e| e.to_string())?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(destination.join("servo-preflight.json"))
+            .map_err(|e| e.to_string())?;
+        file.write_all(&bytes)
+            .and_then(|_| file.sync_all())
+            .map_err(|e| e.to_string())?;
+    }
     // Keep this handle outside consuming owner/worker constructors so every
     // setup error can export after those constructors have released the source.
     if request.serial_diagnostics {
@@ -587,7 +779,11 @@ fn setup(
             configuration: ready.configuration,
         },
     };
-    let sink = match GuardedAuditRecordingV1::create(destination.join("commands.audit"), context) {
+    let sink = match GuardedAuditRecordingV1::create_growing(
+        destination.join("commands.audit"),
+        context,
+        REQUIRED_AUDIT_BYTES,
+    ) {
         Ok(s) => s,
         Err(e) => {
             return Err(preserve_trace(
@@ -596,14 +792,19 @@ fn setup(
             ));
         }
     };
-    let audit = match GuardedAuditWorkerV1::start(32, sink) {
+    let audit = match GuardedAuditWorkerV1::start(64, sink) {
         Ok(a) => a,
         Err(e) => return Err(preserve_trace(recording, failed(rx, e))),
     };
     // Consuming attachment/spawn APIs return no receipt on failure. Preserve
     // the original handshake prefix, without inventing a closed whole receipt.
     let prefix = rx.records().to_vec();
-    let owner = match GuardedMotorSessionV2Owner::attach(rx, audit) {
+    let attached = if request.servo_preflight.is_some() {
+        GuardedMotorSessionV2Owner::attach_growing_servo_demo(rx, audit)
+    } else {
+        GuardedMotorSessionV2Owner::attach_growing(rx, audit)
+    };
+    let owner = match attached {
         Ok(o) => o,
         Err(message) => {
             return Err(preserve_trace(
@@ -748,6 +949,8 @@ impl NativeGuardedV2 {
             rows.insert(
                 id.clone(),
                 Attempt {
+                    servo_preflight: request.servo_preflight.clone(),
+                    workspace_actions: None,
                     port: request.port.clone(),
                     configured_network: request.configured_network.clone(),
                     destination: destination.clone(),
@@ -881,6 +1084,86 @@ impl NativeGuardedV2 {
         r.handle.as_ref().ok_or("no source")?.request_capture_stop();
         r.snapshot(id)
     }
+    fn stop_measurement(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
+        self.stop_measurement_with_wait(id, Duration::from_secs(2))
+    }
+    fn stop_measurement_with_wait(
+        &self,
+        id: &str,
+        wait: Duration,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        // Take the worker and mark this attempt busy atomically. Other windows
+        // can still read snapshots, but cannot stage commands or join/finish it.
+        let (mut worker, handle, diagnostics) = {
+            let mut rows = self.lock()?;
+            let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+            if r.operation != "idle" || r.joined || r.command_waiting {
+                return Err("measurement is busy or already closed".into());
+            }
+            let handle = r.handle.clone().ok_or("no source")?;
+            let worker = r.worker.take().ok_or("no guarded worker")?;
+            r.operation = "stoppingMeasurement";
+            // The worker's stop flag rejects queued and newly submitted work.
+            // This is capture Stop, not a fabricated Disarm/actuator-stop receipt.
+            handle.request_capture_stop();
+            (worker, handle, r.diagnostics.clone())
+        };
+        let deadline = Instant::now() + wait;
+        while Instant::now() < deadline {
+            match handle.snapshot() {
+                Ok(s) if s.closed => break,
+                Err(_) => break,
+                _ => std::thread::sleep(Duration::from_millis(2)),
+            }
+        }
+        // A missing Stop reply does not prevent resource release. close retains
+        // the actual failed/unconfirmed receipt, without a second UI Stop action.
+        let close_error = worker.close().err();
+        if let Some(d) = diagnostics {
+            d.finish();
+        }
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        r.joined = true;
+        r.error = r.error.clone().or(close_error);
+        // Keep this busy across file joins too, with no registry lock over I/O.
+        r.audit_finish_attempted = true;
+        let has_recording = r.recording.is_some();
+        let finish_trace =
+            r.recording.is_some() && !r.trace_admission_closed && !r.trace_finish_attempted;
+        if finish_trace {
+            r.trace_finish_attempted = true;
+        }
+        drop(rows);
+        let audit = worker.finish_audit();
+        let trace = if finish_trace {
+            let result = worker.finish_recording();
+            if result.is_err() {
+                // Release the failed writer too, retaining an unfinalized prefix.
+                // Do not retry finish or convert optional failure into Stop truth.
+                let _ = worker.close_recording();
+            }
+            Some(result)
+        } else if has_recording {
+            Some(worker.close_recording())
+        } else {
+            None
+        };
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        match audit {
+            Ok(s) => r.audit_finished = s.finished,
+            Err(e) => {
+                r.error.get_or_insert(e);
+            }
+        }
+        if let Some(Err(e)) = trace {
+            r.trace_finish_error = Some(e);
+        }
+        r.worker = Some(worker);
+        r.operation = "idle";
+        r.snapshot(id)
+    }
     fn take_worker(
         &self,
         id: &str,
@@ -971,19 +1254,93 @@ impl NativeGuardedV2 {
         r.worker = Some(worker);
         r.snapshot(id)
     }
+    fn check_workspace_binding(&self, id: &str, token: &str) -> Result<(), String> {
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        let current = r.snapshot(id)?;
+        if r.workspace_actions.is_some()
+            || !current.can_arm
+            || !current.commands.is_empty()
+            || current.selection_token.as_deref() != Some(token)
+        {
+            return Err("workspace binding requires the exact healthy pre-Arm selection and an unbound attempt".into());
+        }
+        Ok(())
+    }
+    fn bind_workspace(
+        &self,
+        id: &str,
+        token: &str,
+        path: &Path,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        self.check_workspace_binding(id, token)?;
+        if !path.is_absolute() || path.as_os_str().len() > 4096 {
+            return Err(
+                "workspace requires an absolute local JSON path of at most4096 bytes".into(),
+            );
+        }
+        // File I/O never holds the source/attempt lock. The map is copied once;
+        // later file edits or a virtual run cannot retarget admitted actions.
+        let definition = cansim_workspace_local::read_motor_workspace(path)?;
+        self.install_workspace(
+            id,
+            token,
+            GuardedWorkspaceActions::from_definition(&definition)
+                .map_err(|error| error.to_string())?,
+        )
+    }
+    fn install_workspace(
+        &self,
+        id: &str,
+        token: &str,
+        binding: GuardedWorkspaceActions,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        let mut rows = self.lock()?;
+        let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+        let current = r.snapshot(id)?;
+        // Revalidate atomically after I/O. Do not obtain a fresh token to make
+        // a stale binding pass, including if Arm won the race while reading.
+        if r.workspace_actions.is_some()
+            || !current.can_arm
+            || !current.commands.is_empty()
+            || current.selection_token.as_deref() != Some(token)
+        {
+            return Err(
+                "workspace binding selection changed or attempt is no longer unbound/pre-Arm"
+                    .into(),
+            );
+        }
+        if let Some(preflight) = &r.servo_preflight {
+            preflight.validate()?.validate_actions(&binding)?;
+        }
+        r.workspace_actions = Some(binding);
+        r.snapshot(id)
+    }
     fn command(
         &self,
         id: &str,
         token: &str,
         action: NativeAction,
     ) -> Result<NativeGuardedSnapshot, String> {
-        let action = action.action()?;
         let receive = {
             let mut rows = self.lock()?;
             let r = rows.get_mut(id).ok_or("unknown guarded attempt")?;
             if r.joined || r.operation != "idle" || r.command_waiting || token.len() > 64 {
                 return Err("guarded source busy, closed or invalid selection".into());
             }
+            let servo_policy = if r.servo_preflight.is_some() {
+                Some(
+                    r.handle
+                        .as_ref()
+                        .ok_or("no guarded servo source")?
+                        .snapshot()?
+                        .control
+                        .target_policy,
+                )
+            } else {
+                None
+            };
+            let action = action.resolve(r.workspace_actions.as_ref(), servo_policy)?;
             if r.command_uncertain.is_some()
                 && matches!(
                     action,
@@ -1045,6 +1402,8 @@ pub struct ConfiguredGuardedRequest {
     isolated_bench: bool,
     servo_disconnected: bool,
     #[serde(default)]
+    servo_preflight: Option<NativeServoPreflight>,
+    #[serde(default)]
     record_traffic: bool,
     #[serde(default)]
     serial_diagnostics: bool,
@@ -1065,6 +1424,7 @@ fn configured_request(
         configured_network: Some(binding.network().into()),
         isolated_bench: request.isolated_bench,
         servo_disconnected: request.servo_disconnected,
+        servo_preflight: request.servo_preflight,
         record_traffic: request.record_traffic,
         serial_diagnostics: request.serial_diagnostics,
     };
@@ -1127,6 +1487,17 @@ pub fn stop_guarded_v2_capture(
     state.stop(&attempt_id)
 }
 #[tauri::command]
+pub async fn stop_guarded_v2_measurement(
+    app: tauri::AppHandle,
+    attempt_id: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>().stop_measurement(&attempt_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 pub async fn close_guarded_v2_monitor(
     app: tauri::AppHandle,
     attempt_id: String,
@@ -1143,6 +1514,23 @@ pub async fn finish_guarded_v2_audit(
     tauri::async_runtime::spawn_blocking(move || app.state::<NativeGuardedV2>().finish(&attempt_id))
         .await
         .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn bind_guarded_v2_workspace_actions(
+    app: tauri::AppHandle,
+    attempt_id: String,
+    selection_token: String,
+    path: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>().bind_workspace(
+            &attempt_id,
+            &selection_token,
+            Path::new(&path),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn command_guarded_v2(
@@ -1222,6 +1610,9 @@ mod tests {
         fail_read: bool,
         silent: bool,
         allow_control: bool,
+        repeat_control: bool,
+        servo_targets: bool,
+        cycle: u64,
         controls: Vec<cansim_physical::gateway_tx_payload_v2::TxControlV2>,
         audit: Option<PathBuf>,
         block: Option<(
@@ -1277,20 +1668,68 @@ mod tests {
                     peer.allow_control,
                     "observation-only peer cannot receive controls"
                 );
-                let audit = open_guarded_audit_v1(peer.audit.as_ref().unwrap()).unwrap();
+                let path = peer.audit.as_ref().unwrap();
+                let total = open_guarded_audit_page(path, 0, 1).unwrap().total_entries;
+                let audit = open_guarded_audit_page(path, total.saturating_sub(128), 128).unwrap();
                 let bytes = GatewayPacketV2Codec::encode(&packet);
                 assert!(audit.entries.iter().any(|e|matches!(e,GuardedAuditEntryV1::Intent{write:RxSessionV2Record::Write{bytes:b,..}} if *b==bytes)),"actual persisted intent required at actual transport dispatch");
                 peer.controls.push(request.control);
                 let reply = match request.control {
                     TxControlV2::Arm => vector(text, "mixed.1"),
                     TxControlV2::MoveTo { target_ticks, .. } => {
-                        assert_eq!(target_ticks, 725);
+                        if peer.servo_targets {
+                            assert!((400..=600).contains(&target_ticks));
+                        } else {
+                            assert_eq!(target_ticks, 725);
+                        }
                         (2..6)
                             .flat_map(|i| vector(text, &format!("mixed.{i}")))
                             .collect()
                     }
                     TxControlV2::Disarm { .. } => vector(text, "mixed.6"),
                 };
+                if peer.repeat_control {
+                    use cansim_physical::gateway_evidence_payload_v2::EvidencePayloadV2;
+                    use cansim_physical::gateway_tx_payload_v2::{
+                        TxResultBodyV2, TxResultPayloadV2,
+                    };
+                    if request.control == TxControlV2::Arm {
+                        peer.cycle += 1;
+                    }
+                    let cycle = peer.cycle;
+                    let offset = (cycle - 1) * 6;
+                    // Actual C body templates, re-encoded for subsequent
+                    // synthetic cycles. First cycle keeps its original golden.
+                    let fresh = reply.split_inclusive(|b| *b == 0).flat_map(|frame| {
+                        let p = GatewayPacketV2Codec::decode_framed(frame).unwrap();
+                        let p = if let Ok(mut v) = TxResultPayloadV2::decode(&p) {
+                            v.metadata.stream_sequence += offset;
+                            v.metadata.device_time_us += offset * 100;
+                            match &mut v.body {
+                                TxResultBodyV2::Grant {
+                                    grant_id,
+                                    expires_at_us,
+                                } => {
+                                    grant_id[0] = cycle as u8;
+                                    *expires_at_us += offset * 100;
+                                }
+                                TxResultBodyV2::Disarmed { grant_id } => grant_id[0] = cycle as u8,
+                                TxResultBodyV2::Accepted { tx_id }
+                                | TxResultBodyV2::Terminal { tx_id, .. } => *tx_id = cycle,
+                                _ => (),
+                            }
+                            v.to_packet(packet.request_id()).unwrap()
+                        } else {
+                            let mut v = EvidencePayloadV2::decode(&p).unwrap();
+                            v.metadata.stream_sequence += offset;
+                            v.metadata.device_time_us += offset * 100;
+                            v.to_packet().unwrap()
+                        };
+                        GatewayPacketV2Codec::encode(&p)
+                    });
+                    self.queued.extend(fresh);
+                    return Ok(());
+                }
                 self.queued.extend(reply);
                 return Ok(());
             }
@@ -1313,7 +1752,27 @@ mod tests {
                 // Only one RX frame was emitted; the guarded-cycle Stop vector
                 // follows TX results too and would contain the wrong horizon.
                 SessionPayloadV2::Stop(_) if self.peer.lock().unwrap().allow_control => {
-                    vector(text, "mixed.7")
+                    let bytes = vector(text, "mixed.7");
+                    let peer = self.peer.lock().unwrap();
+                    if peer.repeat_control {
+                        let packet = GatewayPacketV2Codec::decode_framed(&bytes).unwrap();
+                        let SessionPayloadV2::Stopped { identity, .. } =
+                            SessionPayloadV2::decode(&packet).unwrap()
+                        else {
+                            panic!()
+                        };
+                        GatewayPacketV2Codec::encode(&SessionPayloadV2::Stopped {
+                            identity,
+                            next_sequence: peer.cycle * 6,
+                            device_time_us: 170 + (peer.cycle - 1) * 600,
+                            disposition: cansim_physical::gateway_session_payload_v2::TxDispositionV2::Terminal {
+                                tx_id: peer.cycle,
+                                outcome: cansim_physical::gateway_session_payload_v2::SessionTerminalV2::ControllerSuccess,
+                            },
+                        }.to_packet(packet.request_id()).unwrap())
+                    } else {
+                        bytes
+                    }
                 }
                 SessionPayloadV2::Stop(_) => vector(
                     include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
@@ -1338,9 +1797,381 @@ mod tests {
             profile: "session-v2-guarded".into(),
             isolated_bench: true,
             servo_disconnected: true,
+            servo_preflight: None,
             record_traffic: false,
             serial_diagnostics: false,
         }
+    }
+    fn servo_preflight() -> NativeServoPreflight {
+        serde_json::from_value(serde_json::json!({
+            "pwmGpio":25,"ecuImageSha256":"ab".repeat(32),
+            "externalPowerVerified":true,"connectorPinoutVerified":true,
+            "commonGroundVerified":true,"independentPowerOffVerified":true,
+            "mechanicalClearanceVerified":true,"ecuServoConfigVerified":true
+        }))
+        .unwrap()
+    }
+    #[test]
+    fn guarded_v2_servo_preflight_refuses_before_attempt_storage_or_open() {
+        let (dir, settings) = fixture();
+        for invalid in 0..4 {
+            let state = NativeGuardedV2::default();
+            let mut req = request();
+            req.servo_preflight = Some(servo_preflight());
+            req.servo_disconnected = false;
+            match invalid {
+                0 => req.servo_disconnected = true,
+                1 => {
+                    req.servo_preflight
+                        .as_mut()
+                        .unwrap()
+                        .independent_power_off_verified = false
+                }
+                2 => req.servo_preflight.as_mut().unwrap().pwm_gpio = 21,
+                _ => req
+                    .servo_preflight
+                    .as_mut()
+                    .unwrap()
+                    .ecu_image_sha256
+                    .clear(),
+            }
+            assert!(
+                state
+                    .start_with(
+                        &GatewayLeases::default(),
+                        &settings,
+                        req,
+                        || panic!("invalid preflight must not open"),
+                        [0x11; 16]
+                    )
+                    .is_err()
+            );
+            assert!(state.lock().unwrap().is_empty());
+        }
+        assert!(!settings.effective_directory().exists());
+        let mut missing = serde_json::to_value(servo_preflight()).unwrap();
+        missing
+            .as_object_mut()
+            .unwrap()
+            .remove("commonGroundVerified");
+        assert!(serde_json::from_value::<NativeServoPreflight>(missing).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_servo_neutral_is_canonical_not_numeric_or_named_alias() {
+        assert!(
+            serde_json::from_str::<NativeAction>(r#"{"kind":"neutral","targetTicks":600}"#)
+                .is_err(),
+            "canonical neutral accepts no caller target fields"
+        );
+        let definition = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
+            panel: None,
+            cyclic_command: None,
+            version: 1,
+            profile: "motor-target-v1".into(),
+            mode: "virtual".into(),
+            name: "Neutral aliases".into(),
+            status_period_ms: 100,
+            actions: vec![
+                MotorWorkspaceAction {
+                    id: "neutral".into(),
+                    target_ticks: 500,
+                },
+                MotorWorkspaceAction {
+                    id: "other".into(),
+                    target_ticks: 500,
+                },
+            ],
+        })
+        .unwrap();
+        let map = GuardedWorkspaceActions::from_definition(&definition).unwrap();
+        let required = Some(GuardedMotorTargetPolicyV2::ServoNeutralRequired);
+        assert!(
+            NativeAction::WorkspaceTarget {
+                action_id: "neutral".into()
+            }
+            .resolve(Some(&map), required)
+            .is_err()
+        );
+        assert!(
+            NativeAction::Target { target_ticks: 500 }
+                .resolve(None, required)
+                .is_err()
+        );
+        assert!(NativeAction::Neutral {}.resolve(None, None).is_err());
+        assert_eq!(
+            NativeAction::Neutral {}
+                .resolve(Some(&map), required)
+                .unwrap(),
+            GuardedMotorSessionV2Action::Target(500)
+        );
+    }
+
+    #[test]
+    fn guarded_v2_servo_neutral_and_named_targets_share_one_restricted_audited_owner() {
+        servo_workspace_cycle(false);
+    }
+
+    #[test]
+    fn guarded_v2_defined_panel_uses_the_same_restricted_owner_and_retains_staged_intent() {
+        servo_workspace_cycle(true);
+    }
+
+    fn generated_panel(directory: &Path) -> PathBuf {
+        generated_workspace(directory, "servo")
+    }
+
+    fn generated_workspace(directory: &Path, example: &str) -> PathBuf {
+        let path = directory.join(format!("{example}-panel.json"));
+        let examples =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
+        let result = std::process::Command::new("python3")
+            .arg(examples.join("generate.py"))
+            .arg("--workspace")
+            .arg(examples.join(example))
+            .arg("--output")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        path
+    }
+
+    fn servo_workspace_cycle(defined_panel: bool) {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer {
+            allow_control: true,
+            repeat_control: true,
+            servo_targets: true,
+            ..Peer::default()
+        }));
+        let mut req = request();
+        req.servo_disconnected = false;
+        req.servo_preflight = Some(servo_preflight());
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                req,
+                || {
+                    let destination = state
+                        .lock()
+                        .unwrap()
+                        .values()
+                        .next()
+                        .unwrap()
+                        .destination
+                        .clone();
+                    let saved: serde_json::Value = serde_json::from_slice(
+                        &std::fs::read(destination.join("servo-preflight.json")).unwrap(),
+                    )
+                    .unwrap();
+                    assert_eq!(saved["kind"], "operatorDeclarationNotHardwareProof");
+                    assert_eq!(
+                        saved["preflight"],
+                        serde_json::to_value(servo_preflight()).unwrap()
+                    );
+                    Ok(open(peer.clone()))
+                },
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
+        let token = live.selection_token.as_deref().unwrap();
+        let unsafe_path = dir.join("unsafe-actions.json");
+        std::fs::write(
+            &unsafe_path,
+            include_bytes!("../../../../examples/motor-workspace/bench.workspace.json"),
+        )
+        .unwrap();
+        assert!(
+            state
+                .bind_workspace(&live.attempt_id, token, &unsafe_path)
+                .is_err()
+        );
+        let safe_path = dir.join("servo-actions.json");
+        let generated = std::process::Command::new("python3")
+            .arg(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../../examples/motor-workspace/define_servo.py"),
+            )
+            .arg("--output")
+            .arg(&safe_path)
+            .output()
+            .expect("explicit Python generation check requires python3");
+        assert!(
+            generated.status.success(),
+            "{}",
+            String::from_utf8_lossy(&generated.stderr)
+        );
+        let safe_path = if defined_panel {
+            generated_panel(&dir)
+        } else {
+            safe_path
+        };
+        let bound = state
+            .bind_workspace(&live.attempt_id, token, &safe_path)
+            .unwrap();
+        let ready_binding =
+            serde_json::to_value(bound.workspace_actions.as_ref().unwrap()).unwrap();
+        // Subsequent edits are not executable input, nor a new binding.
+        if defined_panel {
+            std::fs::write(&safe_path, b"not JSON any more").unwrap();
+            assert!(
+                state
+                    .bind_workspace(&live.attempt_id, token, &safe_path)
+                    .is_err()
+            );
+        }
+        let (high, low) = if defined_panel {
+            ("high", "low")
+        } else {
+            ("direction_1", "direction_2")
+        };
+        let mut neutral_binding = None;
+        for (index, action) in [
+            NativeAction::Neutral {},
+            NativeAction::WorkspaceTarget {
+                action_id: high.into(),
+            },
+            NativeAction::WorkspaceTarget {
+                action_id: low.into(),
+            },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let ready = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+            if index == 0 {
+                let servo = ready.servo_demo.as_ref().unwrap();
+                assert!(servo.neutral_required);
+                assert_eq!(
+                    serde_json::to_value(servo).unwrap(),
+                    serde_json::from_str::<serde_json::Value>(include_str!(
+                        "../../tests/fixtures/guarded-servo-demo.json"
+                    ))
+                    .unwrap()
+                );
+            }
+            state
+                .command(
+                    &live.attempt_id,
+                    ready.selection_token.as_deref().unwrap(),
+                    NativeAction::Arm,
+                )
+                .unwrap();
+            let armed = wait_view(&state, &live.attempt_id, |s| s.can_target);
+            let grant = armed.selection_token.as_deref().unwrap();
+            if index == 0 {
+                assert!(
+                    state
+                        .command(
+                            &live.attempt_id,
+                            grant,
+                            NativeAction::WorkspaceTarget {
+                                action_id: high.into()
+                            }
+                        )
+                        .is_err()
+                );
+            }
+            assert!(
+                state
+                    .command(
+                        &live.attempt_id,
+                        grant,
+                        NativeAction::Target { target_ticks: 500 }
+                    )
+                    .is_err()
+            );
+            state.command(&live.attempt_id, grant, action).unwrap();
+            assert!(
+                state
+                    .command(&live.attempt_id, grant, NativeAction::Neutral {})
+                    .is_err(),
+                "one use/stale selection"
+            );
+            let terminal = wait_view(&state, &live.attempt_id, |s| {
+                s.commands
+                    .last()
+                    .is_some_and(|c| c.phase == "terminalObserved")
+            });
+            assert!(!terminal.servo_demo.as_ref().unwrap().neutral_required);
+            if defined_panel && index == 0 {
+                let mut projection = serde_json::to_value(&terminal.workspace_actions).unwrap();
+                projection["panelEvidence"]["requested"]["preparedAtUs"] = serde_json::json!("0");
+                neutral_binding = Some(projection);
+            }
+            state
+                .command(
+                    &live.attempt_id,
+                    terminal.selection_token.as_deref().unwrap(),
+                    NativeAction::Disarm,
+                )
+                .unwrap();
+        }
+        wait_view(&state, &live.attempt_id, |s| s.can_arm);
+        let controls = peer.lock().unwrap().controls.clone();
+        let targets: Vec<_> = controls
+            .iter()
+            .filter_map(|c| match c {
+                cansim_physical::gateway_tx_payload_v2::TxControlV2::MoveTo {
+                    target_ticks,
+                    ..
+                } => Some(*target_ticks),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(targets, vec![500, 600, 400]);
+        assert_eq!(controls.len(), 9);
+        if defined_panel {
+            let mut after = serde_json::to_value(
+                state
+                    .status(&live.attempt_id)
+                    .unwrap()
+                    .workspace_actions
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(after["panel"]["widgets"][2]["value"], 400);
+            assert!(
+                after["panel"]["widgets"][4]["value"].is_null(),
+                "arbitrary C traffic cannot fabricate motor status"
+            );
+            after["panelEvidence"]["requested"]["preparedAtUs"] = serde_json::json!("0");
+            assert_eq!(
+                serde_json::json!({"ready":ready_binding,"neutral":neutral_binding.unwrap(),"after":after}),
+                serde_json::from_str::<serde_json::Value>(include_str!(
+                    "../../tests/fixtures/guarded-defined-panel.json"
+                ))
+                .unwrap()
+            );
+        }
+        state.stop(&live.attempt_id).unwrap();
+        wait_view(&state, &live.attempt_id, |s| !s.connected);
+        state.close(&live.attempt_id).unwrap();
+        state.finish(&live.attempt_id).unwrap();
+        let audit =
+            open_guarded_audit_page(Path::new(&live.destination).join("commands.audit"), 0, 128)
+                .unwrap();
+        assert_eq!(audit.recovery, GuardedAuditRecoveryV1::Finalized);
+        assert_eq!(
+            peer.lock()
+                .unwrap()
+                .writes
+                .iter()
+                .filter(|s| matches!(s, SessionPayloadV2::Start(_)))
+                .count(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
     fn fixture() -> (std::path::PathBuf, RecordingStorageSettings) {
         let dir = std::env::temp_dir().join(format!("cansim-native-v2-{}", hex_nonce()));
@@ -1776,6 +2607,7 @@ mod tests {
             network: network.into(),
             isolated_bench: true,
             servo_disconnected: true,
+            servo_preflight: None,
             record_traffic: false,
             serial_diagnostics: false,
         };
@@ -1792,6 +2624,15 @@ mod tests {
             "configured Connect cannot override the owned endpoint"
         );
         assert!(configured_request(&setup, request(&saved.revision, "missing")).is_err());
+        let mut powered = request(&saved.revision, "Bench CAN");
+        powered.servo_disconnected = false;
+        powered.servo_preflight = Some(servo_preflight());
+        let resolved_servo = configured_request(&setup, powered).unwrap();
+        assert_eq!(resolved_servo.port, "fake-endpoint");
+        assert_eq!(
+            serde_json::to_value(resolved_servo.servo_preflight).unwrap(),
+            serde_json::to_value(servo_preflight()).unwrap()
+        );
         let native = configured_request(
             &setup,
             serde_json::from_str(include_str!(
@@ -1805,11 +2646,11 @@ mod tests {
         let (dir, settings) = fixture();
         let peer = Arc::new(Mutex::new(Peer::default()));
         let live = state
-            .start_with(
+            .start_observed(
                 &leases,
                 &settings,
                 native,
-                || Ok(open(peer.clone())),
+                |capture| Ok(open_observed(peer.clone(), capture)),
                 [0x11; 16],
             )
             .unwrap();
@@ -1988,8 +2829,10 @@ mod tests {
         assert!(state.close(&first.attempt_id).is_err());
         let finished = state.finish(&first.attempt_id).unwrap();
         assert!(finished.audit_finished);
-        let reopened = open_guarded_audit_v1(
+        let reopened = open_guarded_audit_page(
             std::path::Path::new(&finished.destination).join("commands.audit"),
+            0,
+            128,
         )
         .unwrap();
         assert!(
@@ -2551,12 +3394,244 @@ mod tests {
         );
     }
     #[test]
-    fn guarded_v2_native_displayed_selection_drives_audited_recorded_cycle() {
+    fn measurement_stop_joins_and_finishes_independent_files_without_control_or_retry() {
+        for fail_read in [false, true] {
+            let state = NativeGuardedV2::default();
+            let leases = GatewayLeases::default();
+            let (dir, settings) = fixture();
+            let peer = Arc::new(Mutex::new(Peer::default()));
+            let mut req = request();
+            req.record_traffic = true;
+            req.serial_diagnostics = true;
+            let live = state
+                .start_observed(
+                    &leases,
+                    &settings,
+                    req,
+                    |c| Ok(open_observed(peer.clone(), c)),
+                    [0x11; 16],
+                )
+                .unwrap();
+            peer.lock().unwrap().incoming.extend(vector(
+                include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+                "read.2",
+            ));
+            wait_view(&state, &live.attempt_id, |s| !s.observations.is_empty());
+            peer.lock().unwrap().fail_read = fail_read;
+            if fail_read {
+                wait_view(&state, &live.attempt_id, |s| !s.connected);
+            }
+            let stopped = state.stop_measurement(&live.attempt_id).unwrap();
+            assert!(stopped.joined && stopped.audit_finished);
+            assert_eq!(stopped.capture_stop_confirmed, Some(!fail_read));
+            assert_eq!(
+                stopped.disarm_confirmed, live.disarm_confirmed,
+                "capture Stop cannot manufacture Disarm evidence"
+            );
+            assert!(stopped.recording.as_ref().unwrap().finished);
+            assert_eq!(
+                stopped.serial_diagnostics.as_ref().unwrap().status,
+                "exported"
+            );
+            let saved = state.inspect_recording(&live.attempt_id, "0").unwrap();
+            assert_eq!(
+                serde_json::to_value(saved).unwrap()["summary"]["stopConfirmed"],
+                !fail_read
+            );
+            let before = peer.lock().unwrap().writes.len();
+            assert!(state.stop_measurement(&live.attempt_id).is_err());
+            assert_eq!(
+                peer.lock().unwrap().writes.len(),
+                before,
+                "no repeated stop or reopen"
+            );
+            assert!(peer.lock().unwrap().controls.is_empty());
+            assert!(peer.lock().unwrap().closed);
+            assert!(leases.claim("released before files finish").is_ok());
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+    #[test]
+    fn measurement_stop_preserves_missing_reply_and_independent_trace_close() {
+        for close_trace in [false, true] {
+            let state = NativeGuardedV2::default();
+            let leases = GatewayLeases::default();
+            let (dir, settings) = fixture();
+            let peer = Arc::new(Mutex::new(Peer::default()));
+            let mut req = request();
+            req.record_traffic = true;
+            let live = state
+                .start_with(
+                    &leases,
+                    &settings,
+                    req,
+                    || Ok(open(peer.clone())),
+                    [0x11; 16],
+                )
+                .unwrap();
+            if close_trace {
+                state.close_trace_admission(&live.attempt_id).unwrap();
+            }
+            // Silence only after a valid Ready. Expiring the orchestration wait
+            // closes resources; it must not invent a Stopped or Disarmed reply.
+            peer.lock().unwrap().silent = true;
+            let stopped = state
+                .stop_measurement_with_wait(&live.attempt_id, Duration::from_millis(10))
+                .unwrap();
+            assert!(stopped.joined && stopped.audit_finished);
+            assert_eq!(stopped.capture_stop_confirmed, Some(false));
+            assert_eq!(stopped.disarm_confirmed, live.disarm_confirmed);
+            assert_eq!(stopped.recording.as_ref().unwrap().finished, !close_trace);
+            let saved =
+                serde_json::to_value(state.inspect_recording(&live.attempt_id, "0").unwrap())
+                    .unwrap();
+            if close_trace {
+                assert_eq!(saved["recovery"], "Incomplete");
+                assert!(saved["summary"].is_null());
+            } else {
+                assert_eq!(saved["summary"]["stopConfirmed"], false);
+            }
+            assert!(peer.lock().unwrap().controls.is_empty());
+            assert!(leases.claim("stop timeout released source").is_ok());
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+    #[test]
+    fn guarded_v2_workspace_install_revalidates_an_unbound_attempt_after_arm_or_close() {
         let state = NativeGuardedV2::default();
         let leases = GatewayLeases::default();
         let (dir, settings) = fixture();
         let peer = Arc::new(Mutex::new(Peer {
             allow_control: true,
+            ..Peer::default()
+        }));
+        let live = state
+            .start_with(
+                &leases,
+                &settings,
+                request(),
+                || Ok(open(peer.clone())),
+                [0x11; 16],
+            )
+            .unwrap();
+        peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
+        let token = live.selection_token.as_deref().unwrap();
+        state
+            .check_workspace_binding(&live.attempt_id, token)
+            .unwrap();
+        let definition =
+            cansim_workspace_local::read_motor_workspace(&generated_panel(&dir)).unwrap();
+        let prepared = GuardedWorkspaceActions::from_definition(&definition).unwrap();
+        // Simulate file reading finishing only after an independent Arm wins.
+        // No prior binding exists, so this proves phase/selection revalidation,
+        // not merely the easy bind-once branch exercised by the full cycle.
+        state
+            .command(&live.attempt_id, token, NativeAction::Arm)
+            .unwrap();
+        let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
+        assert!(
+            state
+                .install_workspace(&live.attempt_id, token, prepared.clone())
+                .is_err()
+        );
+        assert!(
+            state
+                .install_workspace(
+                    &live.attempt_id,
+                    armed.selection_token.as_deref().unwrap(),
+                    prepared.clone()
+                )
+                .is_err()
+        );
+        assert!(
+            state
+                .status(&live.attempt_id)
+                .unwrap()
+                .workspace_actions
+                .is_none()
+        );
+        state
+            .command(
+                &live.attempt_id,
+                armed.selection_token.as_deref().unwrap(),
+                NativeAction::Target { target_ticks: 725 },
+            )
+            .unwrap();
+        let terminal = wait_view(&state, &live.attempt_id, |s| {
+            s.commands
+                .last()
+                .is_some_and(|c| c.phase == "terminalObserved")
+        });
+        state
+            .command(
+                &live.attempt_id,
+                terminal.selection_token.as_deref().unwrap(),
+                NativeAction::Disarm,
+            )
+            .unwrap();
+        let ready_again = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+        // New-cycle eligibility must not reopen the pre-FIRST-Arm binding
+        // window, even on this still-unbound owner with a fresh selection.
+        let fresh = ready_again.selection_token.as_deref().unwrap();
+        assert!(
+            state
+                .check_workspace_binding(&live.attempt_id, fresh)
+                .is_err()
+        );
+        assert!(
+            state
+                .install_workspace(&live.attempt_id, fresh, prepared.clone())
+                .is_err()
+        );
+        state.close(&live.attempt_id).unwrap();
+        assert!(
+            state
+                .install_workspace(&live.attempt_id, token, prepared)
+                .is_err()
+        );
+        assert_eq!(
+            peer.lock().unwrap().controls.len(),
+            3,
+            "binding/closure never invent target or Disarm"
+        );
+        state.finish(&live.attempt_id).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn guarded_v2_native_displayed_selection_drives_audited_recorded_cycle() {
+        recorded_native_cycles(TraceInterruption::None);
+    }
+
+    #[test]
+    fn guarded_v2_trace_close_after_history_compaction_keeps_cycles_and_audit() {
+        recorded_native_cycles(TraceInterruption::ExplicitClose);
+    }
+
+    #[test]
+    fn guarded_v2_trace_limit_after_history_compaction_keeps_cycles_and_audit() {
+        recorded_native_cycles(TraceInterruption::SizeLimit);
+    }
+
+    #[derive(Clone, Copy)]
+    enum TraceInterruption {
+        None,
+        ExplicitClose,
+        SizeLimit,
+    }
+
+    fn recorded_native_cycles(interruption: TraceInterruption) {
+        use cansim_physical::recording_size::{RecordingSizePolicy, TraceLimitBehavior};
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (dir, settings) = fixture();
+        let settings = settings.with_size_policy(
+            RecordingSizePolicy::new(256 * 1024, 1024 * 1024, TraceLimitBehavior::StopRecording)
+                .unwrap(),
+        );
+        let peer = Arc::new(Mutex::new(Peer {
+            allow_control: true,
+            repeat_control: true,
             ..Peer::default()
         }));
         let mut req = request();
@@ -2572,6 +3647,53 @@ mod tests {
             .unwrap();
         peer.lock().unwrap().audit = Some(Path::new(&live.destination).join("commands.audit"));
         let token = live.selection_token.clone().unwrap();
+        let cyclic_path = generated_workspace(&dir, "cyclic");
+        let before_binding = peer.lock().unwrap().controls.len();
+        let refused = state
+            .bind_workspace(&live.attempt_id, &token, &cyclic_path)
+            .unwrap_err();
+        assert!(refused.contains("virtual-only"));
+        assert!(
+            state
+                .status(&live.attempt_id)
+                .unwrap()
+                .workspace_actions
+                .is_none()
+        );
+        assert_eq!(peer.lock().unwrap().controls.len(), before_binding);
+        // Real saved definition -> immutable named map -> the same audited
+        // owner/actual-C target cycle below. Binding itself must send nothing.
+        let path = dir.join("actions.json");
+        let document = include_str!("../../../../examples/motor-workspace/bench.workspace.json")
+            .replace("750", "725");
+        std::fs::write(&path, &document).unwrap();
+        assert!(
+            state
+                .bind_workspace(&live.attempt_id, "foreign", &path)
+                .is_err()
+        );
+        let bound = state
+            .bind_workspace(&live.attempt_id, &token, &path)
+            .unwrap();
+        assert_eq!(
+            bound.workspace_actions.as_ref().unwrap().actions[0].target_ticks,
+            725
+        );
+        assert_eq!(peer.lock().unwrap().controls.len(), 0);
+        let golden: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/guarded-workspace-actions.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(bound.workspace_actions.as_ref().unwrap()).unwrap(),
+            golden
+        );
+        std::fs::write(&path, document.replace("725", "750")).unwrap();
+        assert!(
+            state
+                .bind_workspace(&live.attempt_id, &token, &path)
+                .is_err()
+        );
         assert!(
             state
                 .command(
@@ -2598,11 +3720,38 @@ mod tests {
         );
         let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
         assert!(armed.can_target && armed.can_disarm);
+        assert!(
+            state
+                .bind_workspace(
+                    &live.attempt_id,
+                    armed.selection_token.as_deref().unwrap(),
+                    &path
+                )
+                .is_err()
+        );
+        for refused in [
+            NativeAction::Target { target_ticks: 725 },
+            NativeAction::WorkspaceTarget {
+                action_id: "unknown".into(),
+            },
+        ] {
+            assert!(
+                state
+                    .command(
+                        &live.attempt_id,
+                        armed.selection_token.as_deref().unwrap(),
+                        refused
+                    )
+                    .is_err()
+            );
+        }
         state
             .command(
                 &live.attempt_id,
                 armed.selection_token.as_deref().unwrap(),
-                NativeAction::Target { target_ticks: 725 },
+                NativeAction::WorkspaceTarget {
+                    action_id: "direction_1".into(),
+                },
             )
             .unwrap();
         let terminal = wait_view(&state, &live.attempt_id, |s| {
@@ -2638,6 +3787,130 @@ mod tests {
             )
             .unwrap();
         wait_view(&state, &live.attempt_id, |s| s.disarm_confirmed);
+        for cycle in 2..=40 {
+            let ready = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+            assert!(ready.connected && ready.error.is_none());
+            assert_eq!(ready.command_cycles.as_ref().unwrap().started, cycle - 1);
+            assert!(ready.commands.len() <= 64);
+            assert_eq!(
+                ready.command_cycles.as_ref().unwrap().history_omitted,
+                ((cycle - 1) * 3).saturating_sub(64).to_string()
+            );
+            if cycle == 2 {
+                assert_eq!(
+                    serde_json::json!({
+                        "commandCycles": ready.command_cycles,
+                        "canArm": ready.can_arm,
+                        "canTarget": ready.can_target,
+                        "canDisarm": ready.can_disarm,
+                        "disarmConfirmed": ready.disarm_confirmed,
+                    }),
+                    serde_json::from_str::<serde_json::Value>(include_str!(
+                        "../../tests/fixtures/guarded-v2-next-cycle.json"
+                    ))
+                    .unwrap()
+                );
+            }
+            assert!(
+                state
+                    .command(&live.attempt_id, &token, NativeAction::Arm)
+                    .is_err(),
+                "first-cycle token is not refreshed implicitly"
+            );
+            if cycle == 36 {
+                // Interrupt between cycles, not during an expiring grant.
+                // This crosses both old finite limits before stressing the
+                // independent trace lifetime. Delimiters are raw reads, not CAN.
+                assert!(ready.recording.as_ref().unwrap().accepting);
+                match interruption {
+                    TraceInterruption::None => {}
+                    TraceInterruption::ExplicitClose => {
+                        state.close_trace_admission(&live.attempt_id).unwrap();
+                    }
+                    TraceInterruption::SizeLimit => {
+                        for _ in 0..128 {
+                            let before = state.status(&live.attempt_id).unwrap();
+                            let recording = before.recording.as_ref().unwrap();
+                            assert!(recording.failure.is_none(), "{recording:?}");
+                            if recording.limit_reason.is_some() {
+                                break;
+                            }
+                            let count = before.total_records.parse::<u64>().unwrap();
+                            peer.lock().unwrap().incoming.extend(vec![0; 4096]);
+                            wait_view(&state, &live.attempt_id, |s| {
+                                s.total_records.parse::<u64>().unwrap() >= count + 16
+                            });
+                            // This is a correctness fixture, paced to actual
+                            // persistence instead of relying on writer speed.
+                            wait_view(&state, &live.attempt_id, |s| {
+                                s.recording.as_ref().is_some_and(|r| {
+                                    r.acknowledged == s.total_records || !r.accepting
+                                })
+                            });
+                        }
+                    }
+                }
+                if !matches!(interruption, TraceInterruption::None) {
+                    let stopped = wait_view(&state, &live.attempt_id, |s| {
+                        s.recording.as_ref().is_some_and(|r| !r.accepting)
+                    });
+                    assert!(stopped.connected && stopped.can_arm && stopped.error.is_none());
+                    let recording = stopped.recording.unwrap();
+                    assert!(recording.failure.is_none());
+                    assert_eq!(
+                        recording.limit_reason.as_deref(),
+                        matches!(interruption, TraceInterruption::SizeLimit)
+                            .then_some("TraceSizeLimit")
+                    );
+                }
+            }
+            state
+                .command(
+                    &live.attempt_id,
+                    ready.selection_token.as_deref().unwrap(),
+                    NativeAction::Arm,
+                )
+                .unwrap();
+            let armed = wait_view(&state, &live.attempt_id, |s| s.armed);
+            assert!(!armed.disarm_confirmed && armed.can_target);
+            state
+                .command(
+                    &live.attempt_id,
+                    armed.selection_token.as_deref().unwrap(),
+                    NativeAction::WorkspaceTarget {
+                        action_id: "direction_1".into(),
+                    },
+                )
+                .unwrap();
+            let terminal = wait_view(&state, &live.attempt_id, |s| {
+                s.commands
+                    .last()
+                    .is_some_and(|c| c.phase == "terminalObserved")
+            });
+            assert!(!terminal.can_arm && !terminal.can_target && terminal.can_disarm);
+            state
+                .command(
+                    &live.attempt_id,
+                    terminal.selection_token.as_deref().unwrap(),
+                    NativeAction::Disarm,
+                )
+                .unwrap();
+            wait_view(&state, &live.attempt_id, |s| s.disarm_confirmed);
+        }
+        assert_eq!(
+            peer.lock().unwrap().writes.len(),
+            2,
+            "one Discover/Start, no reconnect per movement"
+        );
+        let ready = wait_view(&state, &live.attempt_id, |s| s.can_arm);
+        assert_eq!(ready.commands.len(), 64);
+        assert_eq!(
+            serde_json::to_value(ready.command_cycles.unwrap()).unwrap(),
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/guarded-v2-growing-history.json"
+            ))
+            .unwrap()
+        );
         state.stop(&live.attempt_id).unwrap();
         wait_view(&state, &live.attempt_id, |s| !s.connected);
         let closed = state.close(&live.attempt_id).unwrap();
@@ -2648,24 +3921,75 @@ mod tests {
                 .is_err()
         );
         state.finish(&live.attempt_id).unwrap();
-        let finished = state.finish_trace(&live.attempt_id).unwrap();
-        assert!(finished.audit_finished && finished.recording.unwrap().finished);
-        let audit =
-            open_guarded_audit_v1(Path::new(&live.destination).join("commands.audit")).unwrap();
-        let trace = open_trace(Path::new(&live.destination).join("capture.csrs"));
-        assert!(matches!(
-            trace.recovery,
-            RxSessionV2ArchiveRecovery::Finalized
-        ));
+        let finished = if matches!(interruption, TraceInterruption::ExplicitClose) {
+            // Explicit trace Stop has already closed admission. Native refuses
+            // a second finish rather than inventing a whole-source commitment.
+            assert!(state.finish_trace(&live.attempt_id).is_err());
+            wait_view(&state, &live.attempt_id, |s| {
+                s.recording.as_ref().is_some_and(|r| r.closed)
+            })
+        } else {
+            state.finish_trace(&live.attempt_id).unwrap()
+        };
+        assert!(finished.audit_finished);
+        let recording = finished.recording.unwrap();
         assert_eq!(
-            audit
+            recording.finished,
+            matches!(interruption, TraceInterruption::None)
+        );
+        let path = Path::new(&live.destination).join("commands.audit");
+        let mut next = Some(0);
+        let mut intents = 0;
+        while let Some(offset) = next {
+            let page = open_guarded_audit_page(&path, offset, 128).unwrap();
+            assert_eq!(page.recovery, GuardedAuditRecoveryV1::Finalized);
+            intents += page
                 .entries
                 .iter()
                 .filter(|e| matches!(e, GuardedAuditEntryV1::Intent { .. }))
-                .count(),
-            3
+                .count();
+            next = page.next_entry;
+        }
+        let trace = open_growing_rx_session_v2_page(
+            Path::new(&live.destination).join("capture.csrs"),
+            0,
+            128,
+        )
+        .unwrap();
+        assert!(trace.verified_records > 256 && trace.records.len() <= 128);
+        assert_eq!(
+            trace.verified_records.to_string(),
+            recording.acknowledged,
+            "reopened prefix equals actual persistence, not total source intake"
         );
-        assert_eq!(peer.lock().unwrap().controls.len(), 3);
+        if matches!(interruption, TraceInterruption::None) {
+            assert!(matches!(trace.recovery, SegmentedPrefixRecovery::Finalized));
+            assert!(trace.summary.unwrap().stop_confirmed);
+        } else {
+            assert!(matches!(
+                trace.recovery,
+                SegmentedPrefixRecovery::Incomplete
+            ));
+            assert!(
+                trace.summary.is_none(),
+                "source Stop cannot seal a partial trace"
+            );
+        }
+        let rows = state.lock().unwrap();
+        assert!(
+            rows[&live.attempt_id]
+                .worker
+                .as_ref()
+                .unwrap()
+                .receipt()
+                .unwrap()
+                .records
+                .is_empty(),
+            "optional trace interruption must not restore whole-history retention"
+        );
+        drop(rows);
+        assert_eq!(intents, 120);
+        assert_eq!(peer.lock().unwrap().controls.len(), 120);
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2869,6 +4193,13 @@ mod tests {
             )
             .unwrap();
         assert_eq!(live.capture_origin_device_us.as_deref(), Some("100"));
+        let bound = state
+            .bind_workspace(
+                &live.attempt_id,
+                live.selection_token.as_deref().unwrap(),
+                &generated_panel(&dir),
+            )
+            .unwrap();
         let seed = GatewayPacketV2Codec::decode_framed(&vector(
             include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
             "read.2",
@@ -2917,6 +4248,68 @@ mod tests {
                 "../../tests/fixtures/guarded-v2-chart.json"
             ))
             .unwrap()
+        );
+        assert_eq!(
+            bound.selection_token, tail.selection_token,
+            "readout changes are not new authority"
+        );
+        let mut panel = serde_json::to_value(tail.workspace_actions.as_ref().unwrap()).unwrap();
+        assert_eq!(panel["panel"]["widgets"][4]["value"], 200);
+        panel["panelEvidence"]["reported"]["hostReceiptUs"] = serde_json::json!("0");
+        assert_eq!(
+            panel,
+            serde_json::from_str::<serde_json::Value>(include_str!(
+                "../../tests/fixtures/guarded-defined-status.json"
+            ))
+            .unwrap()
+        );
+        let retained = tail
+            .workspace_actions
+            .as_ref()
+            .unwrap()
+            .panel_evidence
+            .as_ref()
+            .unwrap()
+            .reported
+            .as_ref()
+            .unwrap()
+            .raw_record_index
+            .clone();
+        let mut incoming = vec![];
+        for n in 0..200u16 {
+            value.metadata.stream_sequence = 200 + u64::from(n);
+            value.metadata.device_time_us = 20_000_100 + u64::from(n + 1) * 100;
+            value.body = EvidenceBodyV2::Frame {
+                capture_point: CanCapturePoint::AdapterBusCapture,
+                frame: CanFrame::classic_data(CanIdentifier::standard(0x123).unwrap(), &[1, 2])
+                    .unwrap(),
+            };
+            incoming.extend(GatewayPacketV2Codec::encode(&value.to_packet().unwrap()));
+        }
+        peer.lock().unwrap().incoming.extend(incoming);
+        let evicted = wait_view(&state, &live.attempt_id, |s| {
+            s.observations
+                .last()
+                .is_some_and(|raw| serde_json::to_value(raw).unwrap()["deviceTimeUs"] == "20020100")
+        });
+        assert!(evicted.motor_samples.is_empty());
+        assert!(
+            !evicted
+                .observations
+                .iter()
+                .any(|raw| raw.record_index == retained)
+        );
+        assert_eq!(
+            serde_json::to_value(&tail.workspace_actions).unwrap(),
+            serde_json::to_value(&evicted.workspace_actions).unwrap()
+        );
+        peer.lock().unwrap().fail_read = true;
+        let failed = wait_view(&state, &live.attempt_id, |s| !s.connected);
+        assert!(failed.error.is_some() && !failed.can_arm && !failed.can_target);
+        assert_eq!(
+            serde_json::to_value(&evicted.workspace_actions).unwrap(),
+            serde_json::to_value(&failed.workspace_actions).unwrap(),
+            "fault keeps historical receipts, never permission"
         );
         state.close(&live.attempt_id).unwrap();
         let _ = std::fs::remove_dir_all(dir);

@@ -5,6 +5,13 @@ Next software-only part of the agreed guarded demo batch. This consumes the
 already established fixed guarded owner, not a second transport or permission
 engine. No opener/profile detection, firmware/native/UI change or HIL action.
 
+This is the original finite-start receipt. The later native
+[WT3b1 opt-in](python-defined-motor-workspace.md#wt3b1--repeated-explicit-cycles-without-reconnecting)
+uses the same one-slot mailbox without the eight-lifetime-admission ceiling;
+the application owns its explicit32-cycle control budget. Default one-cycle
+starts retain the original admission limit. No historical result below is
+relabelled repeated-cycle or soak acceptance.
+
 ## Ready contract
 
 - One worker owns bounded poll and all existing explicit Arm/target/Disarm/

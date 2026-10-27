@@ -11,6 +11,42 @@
 - Visible module boundaries, comments explaining *why*, and measurements before
   optimization.
 
+## AI/API impact check
+
+AI-operable workflows are a [product requirement](../product/vision-and-scope.md#ai-operable-by-design),
+not a one-off MCP feature. For each meaningful slice, put one short automation
+impact entry in its existing plan/acceptance evidence; do not create a separate
+review process or run extra full gates merely for this entry:
+
+- **Coverage:** identify the user intent, observable state/result and structured
+  application operation an AI/script client needs. Default to delivering that
+  access in the same vertical slice. Record `covered`, `presentation-only`,
+  `no product capability change` (with a reason), or an explicit bounded
+  deferral with a named backlog item and missing acceptance.
+  Presentation-only means gestures/visual styling, not hiding configuration,
+  panel definitions, analysis or execution behind GUI-only actions.
+- **Shared truth:** UI and API call the same application services and resolve
+  explicit workspace/session identity. Do not duplicate engine rules or silently
+  act on a different run. Existing separate-owner limitations must stay visible.
+- **Contract and documentation:** update affected schemas/tool descriptions,
+  reference/guide and a small working example in the same change. Describe
+  inputs, outcomes/errors, units/clocks/raw references, bounds, ownership,
+  cancellation/retry semantics and permissions where affected. Keep unsupported
+  capabilities and client/privacy assumptions explicit; do not require RAG or
+  embedded chat to understand supported operations.
+- **Evidence:** exercise the actual API-to-application boundary for changed
+  behavior, reusing existing composition tests. Check equivalent user intent
+  gives equivalent evidence, plus the relevant invalid/stale/unauthorized case.
+  A manual GUI success does not establish API coverage, or vice versa.
+- **Authority:** AI capability is not permission. Keep the same preflight,
+  resource ownership, explicit approval, required audit and fault latches as
+  human operation. No automatic physical access, Arm, reset, flash or retry is
+  authorized by API parity. Pure UI polish needs no hardware/API control tool.
+
+Review this entry during the already-required scope/review and docs checks.
+Closing a slice updates its coverage/gap status, examples and backlog together;
+do not leave an implemented UI feature indefinitely labelled "AI later".
+
 ## Explanatory comments
 
 Code should leave the next maintainer enough context to change it safely.
@@ -50,6 +86,28 @@ parallel reviews of the same question.
 Engineering time and context are finite resources. A slice should obtain enough
 evidence to make its next decision, then move forward; it must not turn routine
 implementation into unbounded rediscovery.
+
+### Model and context budget
+
+User-selected working preference: use **GPT-6.1 Terra** for scoped implementation,
+UI work, tests, documentation and bounded reviews when available. Reserve
+**GPT-6 Astra** for a named difficult reasoning risk or a demonstrated failure
+of the lighter model; explain escalation before spending another agent pass.
+This is a routing preference, not proof of equal quality on every task. Keep
+the same acceptance tests and independent-review requirements. Use the lightest
+reasoning setting that meets them; do not default every job to maximum effort.
+
+When delegation is authorized, prefer a fresh-context agent with the bounded
+task, owning contracts and exact paths instead of cloning the entire chat.
+Do not launch agents just to monitor tests. Read stable instructions once,
+keep full logs out of chat and return compact evidence rather than repeated
+passing output. Waiting on tests is not itself model work; avoid repeatedly
+reanalyzing unchanged state. Preserve a concise on-disk handoff before a limit
+or session transition. Report measured usage only when telemetry is available;
+do not invent a token/cost breakdown or equate API prices with plan allowance.
+
+Compare representative accepted outcomes, rework and elapsed time before
+claiming model equivalence. See [official OpenAI model-selection guidance](https://developers.openai.com/api/docs/guides/model-selection).
 
 Start with the [documentation routes](../README.md) and, for resumed work, the
 [current-work handoff](../plans/current-work.md). Load the selected contracts,
@@ -101,6 +159,46 @@ selection/authorization behavior using the [routing checks](skill-routing-checks
 The final handoff for a slice records the changed artifacts, acceptance/gate
 results, intentional non-claims, and the next smallest useful step. This is the
 lessons-learned record for both success and failure.
+
+### Gate scope, time and context budget
+
+Choose the gate before running it, using the current checkpoint's acceptance
+boundary rather than the size of the backlog:
+
+| Boundary | Required evidence |
+| --- | --- |
+| Internal checkpoint | Named focused regressions, the affected producer/consumer composition, formatting/diff and relevant docs checks. Commit only the verified checkpoint with its pending feature work explicit. |
+| Completed feature | One risk-appropriate final gate. A completed deep-lane feature normally runs the full core check, plus the changed desktop/firmware surface. Narrow docs/UI-only work does not acquire unrelated Rust/HIL gates. |
+| Integration/demo milestone | Current feature evidence against the actual head/base and full integration checks where required by scope. Reuse unchanged evidence rather than repeating it merely for a receipt-only edit. Hardware claims retain separate HIL gates. |
+
+At ten minutes of validation, reassess scope and remaining value. This is a
+decision point, not an automatic timeout/pass or permission to skip a failing
+test. Continue a required integration gate with a reason, or interrupt only
+the owned optional/broader checkpoint run and record it **incomplete**. Do not
+kill an unrelated process or hardware owner. If a required gate remains undone,
+the feature/integration is not fully accepted; a narrower verified checkpoint
+may still be committed. Never alter production deadlines to fit this budget.
+
+Keep the gate's model context compact:
+
+- Read each selected contract completely once; reuse it while unchanged rather
+  than repeatedly loading it. Expand only for a newly affected boundary.
+- Keep full logs in the ignored validation directory. Use the existing
+  [compact receipt profiles](../development/local-quality-gate.md#compact-local-receipts-opt-in)
+  for selected final gates. Focused commands can retain equivalent local logs;
+  no new runner, dependency or background automation is needed.
+- Inspect one decisive failure excerpt, or a completion summary with verdict,
+  duration and log path. Do not repeatedly paste passing test names or unchanged
+  log tails into context, or rerun a gate solely to get a smaller output.
+- Reuse a passing check only while its source/dependencies, inputs, command flags
+  and integration boundary remain applicable. Changed behavior gets its affected
+  checks again. Not-run/interrupted/failed remain distinct from passed.
+- Keep one named risk review for a deep lane and a bounded finding closure.
+  A long gate is not a reason for another architecture/review cycle. Give short
+  progress updates without narrating every passing case or polling unchanged logs.
+
+This changes execution discipline, not test semantics, source/HIL evidence,
+permission, push/merge approval, or the existing definition of a completed feature.
 
 ## Test pyramid
 

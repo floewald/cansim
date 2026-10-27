@@ -1,0 +1,262 @@
+use cansim_application::{SharedVirtualWorkspace, VirtualAutomationOperation};
+use cansim_automation::{DesktopBridge, McpServer};
+use serde_json::{Value, json};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
+
+fn call(server: &mut McpServer, id: u64, method: &str, params: Value) -> Value {
+    server
+        .handle_line(
+            &serde_json::to_vec(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
+                .unwrap(),
+        )
+        .unwrap()
+}
+fn init(server: &mut McpServer) {
+    call(
+        server,
+        1,
+        "initialize",
+        json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"shared-contract","version":"1"}}),
+    );
+    server.handle_line(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
+}
+fn tool(server: &mut McpServer, id: u64, name: &str, args: Value) -> Value {
+    call(
+        server,
+        id,
+        "tools/call",
+        json!({"name":name,"arguments":args}),
+    )
+}
+const DOCUMENT: &str = include_str!("../../../examples/motor-workspace/bench.workspace.json");
+
+#[test]
+fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let lease = Arc::new(AtomicBool::new(true));
+    let mut server = McpServer::shared(owner.clone(), lease, true).unwrap();
+    init(&mut server);
+    let empty = tool(&mut server, 2, "cansim_session_inspect", json!({}));
+    assert_eq!(empty["result"]["structuredContent"]["revision"], "0");
+    assert_eq!(empty["result"]["structuredContent"]["has_workspace"], false);
+    let capability = tool(&mut server, 3, "cansim_capabilities", json!({}));
+    assert_eq!(
+        capability["result"]["structuredContent"]["session_ownership"],
+        "shared_desktop"
+    );
+    let list = call(&mut server, 4, "tools/list", json!({}));
+    for item in list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| t["annotations"]["readOnlyHint"] == false)
+    {
+        assert!(
+            item["inputSchema"]["required"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("expected_revision"))
+        );
+    }
+    assert!(
+        tool(
+            &mut server,
+            5,
+            "cansim_workspace_open",
+            json!({"document":DOCUMENT})
+        )["error"]
+            .is_object()
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    let opened = tool(
+        &mut server,
+        6,
+        "cansim_workspace_open",
+        json!({"document":DOCUMENT,"expected_revision":"0"}),
+    );
+    assert_eq!(opened["result"]["isError"], false);
+    let state = &opened["result"]["structuredContent"];
+    let token = state["session_token"].clone();
+    assert_eq!(state["instance_id"], owner.lock().unwrap().instance_id());
+    assert_eq!(state["revision"], "1");
+    // A native caller wins the next revision; MCP must not silently retry it.
+    owner
+        .lock()
+        .unwrap()
+        .control(1, Some(1), VirtualAutomationOperation::Start)
+        .unwrap();
+    let stale = tool(
+        &mut server,
+        7,
+        "cansim_virtual_start",
+        json!({"session_token":token,"expected_revision":"1"}),
+    );
+    assert_eq!(stale["result"]["isError"], true);
+    assert_eq!(owner.lock().unwrap().revision(), 2);
+    let inspected = tool(&mut server, 8, "cansim_session_inspect", json!({}));
+    assert_eq!(inspected["result"]["structuredContent"]["revision"], "2");
+    assert_eq!(inspected["result"]["structuredContent"]["phase"], "running");
+    let advanced = tool(
+        &mut server,
+        9,
+        "cansim_virtual_advance",
+        json!({"session_token":token,"expected_revision":"2","delta_ms":100}),
+    );
+    assert_eq!(
+        advanced["result"]["structuredContent"]["virtual_time_ns"],
+        "100000000"
+    );
+    assert_eq!(
+        owner
+            .lock()
+            .unwrap()
+            .current()
+            .unwrap()
+            .state
+            .virtual_time_ns,
+        100_000_000
+    );
+    for (id, revision) in ["03", "+3", "3.0", "18446744073709551616"]
+        .into_iter()
+        .enumerate()
+    {
+        assert!(
+            tool(
+                &mut server,
+                10 + id as u64,
+                "cansim_virtual_stop",
+                json!({"session_token":token,"expected_revision":revision})
+            )["error"]
+                .is_object()
+        );
+    }
+    let duplicate = server.handle_line(format!(r#"{{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{{"name":"cansim_virtual_stop","arguments":{{"session_token":{token},"expected_revision":"3","expected_revision":"3"}}}}}}"#).as_bytes()).unwrap();
+    assert!(duplicate["error"].is_object());
+    assert_eq!(owner.lock().unwrap().revision(), 3);
+}
+
+#[test]
+fn shared_read_only_and_revocation_refuse_without_engine_mutation() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let lease = Arc::new(AtomicBool::new(true));
+    let mut server = McpServer::shared(owner.clone(), lease.clone(), false).unwrap();
+    init(&mut server);
+    assert_eq!(
+        call(&mut server, 2, "tools/list", json!({}))["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert!(
+        tool(
+            &mut server,
+            3,
+            "cansim_workspace_open",
+            json!({"document":DOCUMENT,"expected_revision":"0"})
+        )["error"]
+            .is_object()
+    );
+    let mut writable = McpServer::shared(owner.clone(), lease.clone(), true).unwrap();
+    init(&mut writable);
+    // Disable serializes this flag with the very same owner mutex. Even a
+    // previously constructed server cannot mutate after that point.
+    {
+        let _guard = owner.lock().unwrap();
+        lease.store(false, Ordering::SeqCst);
+    }
+    assert!(
+        tool(
+            &mut writable,
+            2,
+            "cansim_workspace_open",
+            json!({"document":DOCUMENT,"expected_revision":"0"})
+        )["error"]
+            .is_object()
+    );
+    assert!(tool(&mut server, 4, "cansim_session_inspect", json!({}))["error"].is_object());
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+}
+
+#[test]
+fn already_constructed_dispatcher_waiting_behind_owner_cannot_outlive_revocation() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let lease = Arc::new(AtomicBool::new(true));
+    let mut server = McpServer::shared(owner.clone(), lease.clone(), true).unwrap();
+    init(&mut server);
+    // The exact request is queued before revocation. Holding the owner guard
+    // makes execution impossible until after the lease is revoked; this test
+    // uses barriers/channels, not a timing sleep or a thread scheduling guess.
+    let blocker = owner.lock().unwrap();
+    let (queued_tx, queued_rx) = std::sync::mpsc::channel();
+    let (dispatch_tx, dispatch_rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let request = json!({"document":DOCUMENT,"expected_revision":"0"});
+        queued_tx.send(()).unwrap();
+        dispatch_rx.recv().unwrap();
+        tool(&mut server, 2, "cansim_workspace_open", request)
+    });
+    queued_rx.recv().unwrap();
+    dispatch_tx.send(()).unwrap();
+    lease.store(false, Ordering::SeqCst);
+    drop(blocker);
+    let response = worker.join().unwrap();
+    assert!(response["error"].is_object());
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    assert!(owner.lock().unwrap().current().is_err());
+}
+
+#[test]
+fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back() {
+    for (desktop_control, client_control) in [(true, false), (false, true), (true, true)] {
+        let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+        let mut bridge = DesktopBridge::start(owner.clone(), desktop_control).unwrap();
+        let mut server =
+            McpServer::attach(&bridge.endpoint(), bridge.token(), client_control).unwrap();
+        init(&mut server);
+        let writable = desktop_control && client_control;
+        let listed = call(&mut server, 2, "tools/list", json!({}));
+        assert_eq!(
+            listed["result"]["tools"].as_array().unwrap().len(),
+            if writable { 9 } else { 3 }
+        );
+        let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
+        assert_eq!(
+            capabilities["result"]["structuredContent"]["read_only"],
+            !writable
+        );
+        let text: Value = serde_json::from_str(
+            capabilities["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            text, capabilities["result"]["structuredContent"],
+            "text fallback must retain the effective permission policy"
+        );
+        let opened = tool(
+            &mut server,
+            4,
+            "cansim_workspace_open",
+            json!({"document":DOCUMENT,"expected_revision":"0"}),
+        );
+        if writable {
+            assert_eq!(opened["result"]["structuredContent"]["revision"], "1");
+            assert_eq!(owner.lock().unwrap().revision(), 1);
+        } else {
+            assert!(opened["error"].is_object());
+            assert_eq!(owner.lock().unwrap().revision(), 0);
+        }
+        bridge.close().unwrap();
+        let revoked = tool(&mut server, 5, "cansim_session_inspect", json!({}));
+        assert!(
+            revoked["error"].is_object(),
+            "revoked desktop cannot become a successful independent session"
+        );
+        assert_eq!(owner.lock().unwrap().revision(), u64::from(writable));
+    }
+}

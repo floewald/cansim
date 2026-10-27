@@ -12,6 +12,21 @@ Classic-CAN codecs, a small ECU state holder, byte-contract tests, and a
 deterministic virtual-bus scenario. A desktop panel, serial gateway, physical
 recording, and ESP32 firmware remain future H1 slices.
 
+The [WT1 workspace tracer](../plans/python-defined-motor-workspace.md) now adds
+an opt-in checked virtual status period of 10..1000 ms in 10 ms increments.
+The default remains 100 ms; plant/input stays 10 ms and heartbeat 500 ms. It
+changes no CAN payload or ESP firmware setting. The remaining H1/H2 product
+status above is historical; consult [current-work](../plans/current-work.md)
+for deployed/guarded progress rather than inferring pending firmware from this
+original fixture foundation description.
+
+The opt-in [cyclic workspace](../plans/python-cyclic-motor-workspace.md) adds
+one periodic controller wake-up on the same virtual scheduler. It stages the
+latest target, sends at period-aligned deadlines only after input exists, and
+groups received frames by their strictly-future eligible plant tick. A new
+command sent exactly on a tick cannot enter an older eligible receive batch.
+Default one-shot behavior/wire bytes and physical firmware stay unchanged.
+
 ## Mechanical meaning
 
 - Position has the inclusive range `0..=1000` visible ticks.
@@ -50,3 +65,21 @@ The fixed fixture is a learning and integration asset, not an automotive
 database or a generic actuator model. Its explicit version name must travel
 with later recording metadata so bytes are decoded with their own fixture's
 meaning.
+
+## Managed recording seam
+
+The fixture's explicit `_with` transmission/advance methods route controller,
+cyclic, status and heartbeat emissions through an application-supplied callback.
+Existing direct APIs preserve their previous behavior. A recording lifecycle
+callback composes create/drain/finalize around the same session; it is not a
+second scheduler or permission to emit around managed admission. A failed
+emission/Advance may already have changed time/model state or emitted earlier
+facts. It is not a whole-tick transaction or automatic retry boundary.
+
+The finite application recording foundation persists private-v1 profile tag2
+(`MotorTargetV1`), distinct from the generic Classic/FD tag1. Header/manifest
+integrity covers the tag; reader snapshots refuse a changed profile. An older
+reader that does not know tag2 must refuse it, not guess a decoder from CAN ID.
+This is a private format discriminator, not a new public interchange format.
+UI/MCP managed save/reopen remains pending the
+[recording integration checkpoint](../plans/modern-mcp-and-managed-virtual-recording.md).

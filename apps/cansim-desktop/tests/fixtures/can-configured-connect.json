@@ -3,6 +3,6 @@
   "setupRevision": "1",
   "isolatedBench": true,
   "servoDisconnected": true,
-  "recordTraffic": false,
-  "serialDiagnostics": false
+  "recordTraffic": true,
+  "serialDiagnostics": true
 }

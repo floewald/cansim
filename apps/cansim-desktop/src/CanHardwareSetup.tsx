@@ -4,7 +4,7 @@ import { browserPreview, invoke } from "./desktopBridge";
 interface Binding { network: string; providerKey: string; endpoint: string; channel: number; nominalBitrateBps: number; }
 interface Provider { key: string; label: string; installed: boolean; detail: string; }
 interface Setup { revision: string; bindings: Binding[]; providers: Provider[]; }
-export interface ConfiguredCanSelection { network: string; setupRevision: string; }
+export interface ConfiguredCanSelection { network: string; setupRevision: string; description?: string; }
 const decimal = (s: unknown): s is string => typeof s === "string" && /^(0|[1-9]\d{0,19})$/.test(s) && BigInt(s) <= 0xffffffffffffffffn;
 const text = (s: unknown, max: number): s is string => typeof s === "string" && s.length > 0 && s.length <= max && s.trim() === s && !/[\x00-\x1f\x7f]/.test(s);
 const uint = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
@@ -46,6 +46,40 @@ function useSetup(enabled = true) {
   return { view, busy, error, notice, run, latest, mounted, allowed };
 }
 
+// This is a candidate picker, not role/firmware detection. Enumeration never
+// opens a port, and a refresh must not silently replace the operator's endpoint.
+export function SerialEndpointPicker({disabled, value, onChange}: {disabled:boolean; value:string; onChange:(endpoint:string)=>void}) {
+  const [endpoints, setEndpoints] = useState<{endpoint:string; label:string}[]>([]);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const active = useRef<symbol | null>(null), enabled = useRef(!disabled), mounted = useRef(true);
+  const currentEndpoints = useRef(endpoints); currentEndpoints.current = endpoints;
+  enabled.current = !disabled;
+  useEffect(() => {mounted.current = true;return () => {mounted.current = false;active.current = null;};}, []);
+  useEffect(() => {if (disabled) {active.current = null;setBusy(false);setEndpoints([]);}}, [disabled]);
+  const refresh = async () => {
+    if (browserPreview || !enabled.current || !mounted.current || active.current) return;
+    const token = Symbol();active.current = token;currentEndpoints.current = [];setBusy(true);setError(null);setEndpoints([]);
+    try {
+      const v = await invoke<{candidates:{endpoint:string; usb:{product:string|null;serialNumber:string|null}|null}[]}>("list_serial_device_candidates");
+      if (!Array.isArray(v?.candidates) || v.candidates.length > 256
+        || !v.candidates.every(c => c && text(c.endpoint,256))
+        || new Set(v.candidates.map(c => c.endpoint)).size !== v.candidates.length) throw new Error("Invalid endpoint inventory");
+      if (mounted.current && enabled.current && active.current === token) setEndpoints(v.candidates.map(c => ({endpoint:c.endpoint,
+        label:`${c.usb?.product ?? "Serial device"}${c.usb?.serialNumber ? ` · ${c.usb.serialNumber}` : ""} · ${c.endpoint}`})));
+    } catch (reason:unknown) {if (mounted.current && active.current === token) setError(String(reason));}
+    finally {if (mounted.current && active.current === token) {active.current = null;setBusy(false);}}
+  };
+  return <div className="toolbar" aria-label="Endpoint candidates">
+    <button disabled={browserPreview || disabled || busy} onClick={refresh}>Find serial endpoints</button>
+    <select aria-label="Detected endpoint" disabled={browserPreview || disabled || busy} value={endpoints.some(e => e.endpoint === value) ? value : ""}
+      onChange={e => {if (enabled.current && !active.current && currentEndpoints.current === endpoints && endpoints.some(c => c.endpoint === e.target.value)) onChange(e.target.value);}}>
+      <option value="">Choose an unverified device</option>{endpoints.map(e => <option key={e.endpoint} value={e.endpoint}>{e.label}</option>)}
+    </select>
+    {error && <span role="alert">Endpoint listing: {error}</span>}
+    <span className="signal-source">USB names are not gateway/ECU identity. Full endpoint is copied only after selection.</span>
+  </div>;
+}
+
 export function CanHardwareSetup() {
   const model = useSetup();
   const [draft, setDraft] = useState({ network: "CAN1", providerKey: "", endpoint: "", channel: "0", bitrate: "500000" });
@@ -63,6 +97,7 @@ export function CanHardwareSetup() {
     {model.notice && <p role="status">{model.notice}</p>}
     {model.busy && <p role="status">Waiting for setup…</p>}
     {model.error && <p role="alert" className="error">CAN setup only: {model.error}. Refresh CAN bindings before another change.</p>}
+    <SerialEndpointPicker disabled={disabled} value={draft.endpoint} onChange={endpoint => setDraft({...draft, endpoint})}/>
     <div className="toolbar">
       <label>Logical CAN network <input aria-label="Logical CAN network" value={draft.network} disabled={disabled} onChange={e => setDraft({ ...draft, network: e.target.value })}/></label>
       <label>Provider <select aria-label="CAN provider" value={draft.providerKey} disabled={disabled} onChange={e => setDraft({ ...draft, providerKey: e.target.value })}>
@@ -89,32 +124,32 @@ export function CanHardwareSetup() {
   </section>;
 }
 
-interface ConnectionProps { disabled: boolean; connectAllowed: boolean; onConnect: (selection: ConfiguredCanSelection) => Promise<void>; }
-export function ConfiguredCanConnection({ disabled, connectAllowed, onConnect }: ConnectionProps) {
+interface ConnectionProps { disabled: boolean; locked?: boolean; connectAllowed: boolean; onConnect: (selection: ConfiguredCanSelection) => Promise<void>; }
+export function ConfiguredCanConnection({ disabled, locked = false, connectAllowed, onConnect }: ConnectionProps) {
   const model = useSetup(!disabled);
   const [network, setNetwork] = useState(""), [connecting, setConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const inFlight = useRef(false), currentAllowed = useRef(connectAllowed); currentAllowed.current = connectAllowed;
+  const inFlight = useRef(false), currentAllowed = useRef(connectAllowed && !locked); currentAllowed.current = connectAllowed && !locked;
   const binding = model.view?.bindings.find(b => b.network === network && model.view?.providers.some(p => p.key === b.providerKey && p.installed));
   const connect = async () => {
     if (browserPreview || disabled || !model.allowed.current || !currentAllowed.current || !model.mounted.current || inFlight.current || !binding || !model.view || model.latest.current !== model.view) return;
     inFlight.current = true; setConnecting(true); setConnectionError(null);
-    try { await onConnect({ network: binding.network, setupRevision: model.view.revision }); }
+    try { await onConnect({ network: binding.network, setupRevision: model.view.revision,
+      description:`${binding.network} · ${binding.endpoint} · channel ${binding.channel} · ${binding.nominalBitrateBps} bit/s` }); }
     catch (reason: unknown) { if (model.mounted.current) setConnectionError(String(reason)); }
     finally { inFlight.current = false; if (model.mounted.current) setConnecting(false); }
   };
-  return <section aria-label="Configured CAN connection">
-    <h3>Configured CAN channel</h3>
+  return <section className="measurement-channel" aria-label="Configured CAN connection">
     <div className="toolbar">
-      <button disabled={browserPreview || disabled || model.busy || connecting} onClick={() => { setNetwork(""); return model.run(); }}>Refresh CAN bindings</button>
-      <select aria-label="Configured CAN channel" value={network} disabled={browserPreview || disabled || model.busy || connecting} onChange={e => setNetwork(e.target.value)}>
+      <button disabled={browserPreview || disabled || locked || model.busy || connecting} onClick={() => { setNetwork(""); return model.run(); }}>Refresh CAN bindings</button>
+      <select aria-label="Configured CAN channel" value={network} disabled={browserPreview || disabled || locked || model.busy || connecting} onChange={e => setNetwork(e.target.value)}>
         <option value="">Choose a configured channel</option>{model.view?.bindings.map(b => <option key={b.network} value={b.network}>{b.network} · {b.providerKey} · {b.endpoint} / {b.channel}</option>)}
       </select>
-      <button className="wb-command-primary wb-command-start" disabled={browserPreview || disabled || !connectAllowed || model.busy || connecting || !binding} onClick={connect}>Connect configured capture</button>
+      <button className="wb-command-primary wb-command-start" aria-label="Start configured measurement" disabled={browserPreview || disabled || locked || !connectAllowed || model.busy || connecting || !binding} onClick={connect}>Start measurement</button>
     </div>
-    {binding && <p>Next connection intent: {binding.network} · {binding.endpoint} · channel {binding.channel} · Classic CAN {binding.nominalBitrateBps} bit/s</p>}
+    {binding && <p className="signal-source">Next connection intent: {binding.network} · {binding.endpoint} · channel {binding.channel} · Classic CAN {binding.nominalBitrateBps} bit/s</p>}
     {model.error && <p role="alert" className="error">CAN setup only: {model.error}</p>}
     {connectionError && <p role="alert" className="error">Connection request failed: {connectionError}. No completion assumed; inspect owned attempts before reconnecting.</p>}
-    <p className="signal-source">Create bindings in Hardware. Refresh/selection grants no connection or TX; use the confirmations below and explicit Connect. Current attempts are never retargeted by setup edits.</p>
+    {!binding && <p className="signal-source">Choose a channel from Hardware, then Start. Refresh and selection never connect or grant TX.</p>}
   </section>;
 }

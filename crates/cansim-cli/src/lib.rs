@@ -12,11 +12,13 @@ use cansim_application::{
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local commands:\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  inspect physical-stream-v1 --input PATH --summary-json\n    Emit one private v1 diagnostic JSON summary; no raw page, --limit, serial or TX\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
+pub const HELP_TEXT: &str = "Cansim local commands:\n  workspace validate --input PATH\n    Validate an inert virtual motor workspace without starting a run\n  workspace run --input PATH --action NAME --duration-ms 1..60000\n    Execute one finite virtual motor action; no hardware access or runtime Python\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  inspect physical-stream-v1 --input PATH --summary-json\n    Emit one private v1 diagnostic JSON summary; no raw page, --limit, serial or TX\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
 
 mod device_listing;
 mod html;
+mod motor_workspace;
 mod physical_summary_json;
+pub use motor_workspace::{read_motor_workspace, render_motor_workspace};
 
 pub use device_listing::render_device_inventory;
 pub use html::render_motor_demo_html;
@@ -32,6 +34,14 @@ pub struct GatewaySnapshotOptions {
 /// One validated Cansim CLI action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliCommand {
+    /// Validate an inert local definition without starting a run or opening hardware.
+    ValidateMotorWorkspace { input: PathBuf },
+    /// Run one named virtual action on a fresh finite scenario.
+    RunMotorWorkspace {
+        input: PathBuf,
+        action: String,
+        duration_ms: u64,
+    },
     /// Show the local CLI help text.
     Help,
     /// Enumerate unverified serial candidates; never open or probe a port.
@@ -76,8 +86,11 @@ pub enum CliCommand {
 /// Failure to parse the intentionally small CLI command grammar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliParseError {
+    InvalidWorkspaceArguments,
     /// Only the explicit read-only `devices serial` grammar is implemented.
-    InvalidDeviceListing { value: String },
+    InvalidDeviceListing {
+        value: String,
+    },
     /// The first argument was not a supported top-level command.
     UnknownCommand {
         /// The rejected argument.
@@ -100,7 +113,9 @@ pub enum CliParseError {
     /// The inspection command requires an existing recording path.
     MissingRecordingInputPath,
     /// The inspection page limit is outside its fixed safe range.
-    InvalidRecordingInspectionLimit { value: String },
+    InvalidRecordingInspectionLimit {
+        value: String,
+    },
     /// Summary JSON is not a paged raw-fact renderer.
     ConflictingInspectionOptions,
     /// The `--html` option was supplied without an output path.
@@ -118,14 +133,22 @@ pub enum CliParseError {
         value: String,
     },
     /// The H1 receiver command requires one exact gateway name.
-    UnknownReceiveName { value: String },
+    UnknownReceiveName {
+        value: String,
+    },
     /// An H1 receiver option was missing or did not satisfy its bounded form.
-    InvalidGatewayReceiveOption { value: String },
+    InvalidGatewayReceiveOption {
+        value: String,
+    },
 }
 
 impl std::fmt::Display for CliParseError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::InvalidWorkspaceArguments => write!(
+                formatter,
+                "expected workspace validate --input PATH, or workspace run --input PATH --action NAME --duration-ms 1..60000; virtual only, no extra/duplicate options"
+            ),
             Self::InvalidDeviceListing { value } => write!(
                 formatter,
                 "expected devices serial with no options, got {value:?}"
@@ -186,6 +209,9 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     };
     if matches!(first.as_str(), "--help" | "-h" | "help") && arguments.len() == 1 {
         return Ok(CliCommand::Help);
+    }
+    if first == "workspace" {
+        return motor_workspace::parse_workspace_arguments(arguments);
     }
     if first == "devices" {
         return if arguments.len() == 2 && arguments[1] == "serial" {

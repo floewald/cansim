@@ -17,7 +17,9 @@ use std::sync::Arc;
 
 #[path = "session_v2_guarded.rs"]
 mod guarded;
-pub use guarded::{GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot};
+pub use guarded::{
+    GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot, GuardedMotorTargetPolicyV2,
+};
 
 /// Complete gateway envelopes; RX-only owners expose only capture control.
 /// The explicitly attached guarded owner alone adds the fixed motor controls.

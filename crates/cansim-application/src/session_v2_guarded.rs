@@ -1,4 +1,5 @@
-//! Fixed one-cycle owner; see docs/plans/guarded-v2-owner.md. Child module of
+//! Audited fixed-command cycles; see docs/plans/python-defined-motor-workspace.md.
+//! The default finite owner remains one-cycle. Child module of
 //! RX owner so the only new writer stays private, not a public raw-send bypass.
 use super::*;
 use crate::{
@@ -13,12 +14,46 @@ use cansim_physical::gateway_tx_payload_v2::{
 };
 
 const AUDIT_RESERVE: usize = 32;
+const REPEATING_CYCLES: usize = 32;
+const GROWING_CYCLE_RESERVE: usize = 40;
+const GROWING_CYCLE_BYTES: u64 = GROWING_CYCLE_RESERVE as u64 * (512 + 12);
 const PENDING_US: u64 = 1_500_000;
+
+/// Target restrictions only, never a grant or a physical-preflight receipt.
+/// ReducedRange records a correlated neutral controller success, not ECU/PWM
+/// acceptance or measured neutral. ECU-only reset is not observable here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuardedMotorTargetPolicyV2 {
+    DisconnectedFixture,
+    ServoNeutralRequired,
+    ServoReducedRange,
+}
+impl GuardedMotorTargetPolicyV2 {
+    fn admits(self, target: u16) -> bool {
+        match self {
+            Self::DisconnectedFixture => target <= 1000,
+            Self::ServoNeutralRequired => target == 500,
+            Self::ServoReducedRange => (400..=600).contains(&target),
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardedMotorSessionV2Snapshot {
+    pub target_policy: GuardedMotorTargetPolicyV2,
     pub source_state: Option<RxSessionV2State>,
     pub commands: Vec<GuardedCommandSnapshotV2>,
+    pub cycles_started: usize,
+    pub cycle_limit: usize,
+    pub audit_growing: bool,
+    pub audit_remaining_bytes: Option<u64>,
+    pub control_budget_reached: bool,
+    /// Historical display eviction only; full required audit remains on disk.
+    pub commands_omitted: u64,
+    /// Current application policy, never inferred from all historical rows.
+    pub can_arm: bool,
+    pub can_target: bool,
+    pub can_disarm: bool,
     pub pending: Option<GatewayRequestId>,
     /// Unused target permission at the last sampled time. False does not mean
     /// Disarm was confirmed or an actuator stopped; the revoke token may remain.
@@ -58,6 +93,18 @@ pub struct GuardedMotorSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     seen: usize,
     entries: Vec<GuardedAuditEntryV1>,
     commands: Vec<Command>,
+    history: std::collections::VecDeque<GuardedCommandSnapshotV2>,
+    commands_omitted: u64,
+    growing: bool,
+    next_entry: u32,
+    retirement: Option<GuardedAuditSubmissionV1>,
+    cycle_retired: bool,
+    cycle_limit: usize,
+    target_policy: GuardedMotorTargetPolicyV2,
+    cycles_started: usize,
+    cycle_start: usize,
+    cycle_entry_start: usize,
+    request_base: u32,
     pending: Option<usize>,
     grant: Option<Grant>,
     latest_device_time: u64,
@@ -71,13 +118,75 @@ pub struct GuardedMotorSessionV2Owner<P: RxSessionV2Port, C: FnMut() -> u64> {
     closed_at: Option<HostReceiptTimeUs>,
 }
 impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
+    /// Immutable captured identity for passive projections, not a control grant.
+    pub(crate) fn presentation_scope(&self) -> TxScopeV2 {
+        self.context.scope
+    }
     /// Background ownership keeps this reservation until explicit worker join,
     /// including after the inner source closes or unwinds. Not a second port.
     pub(crate) fn reservation(&self) -> Option<Arc<ConnectionReservation>> {
         self.rx.as_ref().map(|rx| rx._lease.clone())
     }
     pub fn attach(rx: RxSessionV2Owner<P, C>, audit: GuardedAuditWorkerV1) -> Result<Self, String> {
-        let (context, device_time) = match Self::validate_attachment(&rx, &audit) {
+        Self::attach_with_limit(
+            rx,
+            audit,
+            1,
+            false,
+            GuardedMotorTargetPolicyV2::DisconnectedFixture,
+        )
+    }
+    /// Explicit repeated-command policy. Finite required audit is preserved,
+    /// not reset/reopened between movements; capture remains independent.
+    pub fn attach_repeating(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+    ) -> Result<Self, String> {
+        Self::attach_with_limit(
+            rx,
+            audit,
+            REPEATING_CYCLES,
+            false,
+            GuardedMotorTargetPolicyV2::DisconnectedFixture,
+        )
+    }
+    pub fn attach_growing(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+    ) -> Result<Self, String> {
+        // Request/audit indexes are checked, finite wire identities. Growing
+        // storage removes small lifetime budgets, not counter exhaustion.
+        Self::attach_growing_with_policy(rx, audit, GuardedMotorTargetPolicyV2::DisconnectedFixture)
+    }
+    /// Narrow host preparation for the optional neutral-first ECU servo image.
+    /// Does not open, arm, send neutral, attest wiring or authorize powered HIL.
+    /// Native Connect deliberately does not select this API yet. The caller
+    /// still needs explicit powered preflight; the ECU retains its own guard.
+    pub fn attach_growing_servo_demo(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+    ) -> Result<Self, String> {
+        Self::attach_growing_with_policy(
+            rx,
+            audit,
+            GuardedMotorTargetPolicyV2::ServoNeutralRequired,
+        )
+    }
+    fn attach_growing_with_policy(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+        policy: GuardedMotorTargetPolicyV2,
+    ) -> Result<Self, String> {
+        Self::attach_with_limit(rx, audit, (u32::MAX as usize - 16) / 3, true, policy)
+    }
+    fn attach_with_limit(
+        rx: RxSessionV2Owner<P, C>,
+        audit: GuardedAuditWorkerV1,
+        cycle_limit: usize,
+        growing: bool,
+        target_policy: GuardedMotorTargetPolicyV2,
+    ) -> Result<Self, String> {
+        let (context, device_time) = match Self::validate_attachment(&rx, &audit, growing) {
             Ok(value) => value,
             Err(e) => {
                 // Even a refused, already-used sink could be blocked. Release
@@ -95,6 +204,18 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
             seen,
             entries: Vec::with_capacity(AUDIT_RESERVE),
             commands: Vec::with_capacity(3),
+            history: std::collections::VecDeque::with_capacity(64),
+            commands_omitted: 0,
+            growing,
+            next_entry: 0,
+            retirement: None,
+            cycle_retired: false,
+            cycle_limit,
+            target_policy,
+            cycles_started: 0,
+            cycle_start: 0,
+            cycle_entry_start: 0,
+            request_base: 10,
             pending: None,
             grant: None,
             latest_device_time: device_time,
@@ -111,9 +232,16 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     fn validate_attachment(
         rx: &RxSessionV2Owner<P, C>,
         audit: &GuardedAuditWorkerV1,
+        growing: bool,
     ) -> Result<(GuardedAuditContextV1, u64), String> {
         let a = audit.handle().snapshot()?;
-        if audit.capacity() < AUDIT_RESERVE
+        if audit.capacity()
+            < if growing {
+                GROWING_CYCLE_RESERVE
+            } else {
+                AUDIT_RESERVE
+            }
+            || a.growing != growing
             || a.submitted != 0
             || !a.accepting
             || a.first_failure.is_some()
@@ -187,9 +315,18 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         }
     }
     fn record(&mut self, e: GuardedAuditEntryV1) -> Option<GuardedAuditSubmissionV1> {
-        // The full one-shot cycle was reserved at attachment. Periodic frames
-        // never consume this budget; failure retains bounded unsaved facts.
-        if self.entries.len() == AUDIT_RESERVE {
+        // Reserve a whole cycle, not unbounded history. Repeated cycles share
+        // the existing v1 store's <=1024 entries/96 intents/<1MiB envelope.
+        // Ordinary periodic frames never consume required audit capacity.
+        if self.next_entry == u32::MAX
+            || self.entries.len()
+                == if self.growing {
+                    GROWING_CYCLE_RESERVE
+                } else {
+                    AUDIT_RESERVE * self.cycle_limit
+                }
+            || (!self.growing && self.entries.len() - self.cycle_entry_start == AUDIT_RESERVE)
+        {
             self.audit_failure
                 .get_or_insert("reserved audit budget exhausted".into());
             self.audit_gap = true;
@@ -207,6 +344,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
             None
         };
         self.audit_gap |= ticket.is_none();
+        self.next_entry += 1;
         self.entries.push(e);
         ticket
     }
@@ -250,7 +388,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         };
         let correlation =
             GuardedCommandCorrelationV2::prepare(&write).map_err(|e| e.to_string())?;
-        let intent = self.entries.len() as u32;
+        let intent = self.next_entry;
         let ticket = self.record(GuardedAuditEntryV1::Intent {
             write: write.clone(),
         });
@@ -267,10 +405,155 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     pub fn request_arm(&mut self) -> Result<(), String> {
         self.audit_health();
         let now = self.now()?;
-        if !self.commands.is_empty() || self.first_fault.is_some() || self.audit_failure.is_some() {
-            return Err("one-shot Arm unavailable".into());
+        if !self.can_arm() {
+            return Err(
+                "Arm unavailable: cycle unsettled, audit pending, fault or cycle budget exhausted"
+                    .into(),
+            );
         }
-        self.stage(TxControlV2::Arm, 10, now)
+        let base = 10 + self.cycles_started as u32 * 3;
+        // Capture reserves IDs1/99/100. Do not reuse command identities or
+        // allow a delayed previous-cycle result to correlate to a new move.
+        let base = if base >= 97 { base + 4 } else { base };
+        self.cycle_start = self.commands.len();
+        self.cycle_entry_start = self.entries.len();
+        self.request_base = base;
+        self.cycle_retired = false;
+        self.stage(TxControlV2::Arm, base, now)?;
+        self.cycles_started += 1;
+        Ok(())
+    }
+    fn current_commands(&self) -> &[Command] {
+        &self.commands[self.cycle_start..]
+    }
+    fn current_disarm_confirmed(&self) -> bool {
+        self.cycle_retired
+            || self
+                .current_commands()
+                .iter()
+                .any(|c| c.correlation.snapshot().phase == GuardedCommandPhaseV2::DisableObserved)
+    }
+    fn can_arm(&self) -> bool {
+        self.source_healthy()
+            && self.pending.is_none()
+            && self.first_fault.is_none()
+            && self.audit_failure.is_none()
+            && self.cycles_started < self.cycle_limit
+            && !self.control_budget_reached()
+            && self.retirement.is_none()
+            && self.audit.handle().snapshot().is_ok_and(|a| {
+                a.accepting && a.first_failure.is_none() && a.acknowledged == a.submitted
+            })
+            && (self.cycles_started == 0
+                || self.cycle_retired
+                || (!self.growing && self.cycle_complete()))
+    }
+    fn control_budget_reached(&self) -> bool {
+        self.cycles_started >= self.cycle_limit
+            || (self.growing
+                && self
+                    .audit
+                    .handle()
+                    .snapshot()
+                    .ok()
+                    .and_then(|s| s.remaining_bytes)
+                    .is_none_or(|n| n < GROWING_CYCLE_BYTES))
+    }
+    fn cycle_complete(&self) -> bool {
+        self.current_disarm_confirmed()
+            && self.current_commands().iter().all(|c| {
+                // A deliberate Disarm can arrive before an in-flight
+                // target's terminal. That does NOT permit replacement.
+                let s = c.correlation.snapshot();
+                s.dispatch_finished_at.is_none()
+                    || matches!(
+                        s.phase,
+                        GuardedCommandPhaseV2::GrantObserved { .. }
+                            | GuardedCommandPhaseV2::TerminalObserved { .. }
+                            | GuardedCommandPhaseV2::Rejected { .. }
+                            | GuardedCommandPhaseV2::DisableObserved
+                    )
+            })
+    }
+    fn advance_retirement(&mut self, now: u64) {
+        if !self.growing
+            || self.cycle_retired
+            || self.first_fault.is_some()
+            || self.audit_failure.is_some()
+            || !self.source_healthy()
+        {
+            return;
+        }
+        if let Some(ticket) = &self.retirement {
+            if self
+                .audit
+                .handle()
+                .acknowledgement(ticket)
+                .ok()
+                .flatten()
+                .is_some()
+            {
+                for c in self.commands.drain(..) {
+                    if self.history.len() == 64 {
+                        self.history.pop_front();
+                        self.commands_omitted += 1;
+                    }
+                    self.history.push_back(c.correlation.snapshot());
+                }
+                self.entries.clear();
+                self.cycle_start = 0;
+                self.cycle_entry_start = 0;
+                self.retirement = None;
+                self.cycle_retired = true;
+            }
+            return;
+        }
+        if self.pending.is_none()
+            && self.cycle_complete()
+            && self.audit.handle().snapshot().is_ok_and(|s| {
+                s.acknowledged == s.submitted && s.accepting && s.first_failure.is_none()
+            })
+        {
+            let last_request_id = self
+                .commands
+                .last()
+                .unwrap()
+                .correlation
+                .snapshot()
+                .request_id
+                .value();
+            // From admission onward, old results are unlinked/faulted and
+            // status is no longer linked. No post-boundary intent reference
+            // may reach storage while its exact ACK is still outstanding.
+            self.later_status = true;
+            self.retirement = self.record(GuardedAuditEntryV1::CycleBoundary {
+                at: HostReceiptTimeUs::new(now),
+                last_request_id,
+            });
+        }
+    }
+    fn can_target(&self, now: u64) -> bool {
+        self.source_healthy()
+            && self.pending.is_none()
+            && self.first_fault.is_none()
+            && self.audit_failure.is_none()
+            && self.grant_valid(now)
+            && !self.current_commands().iter().any(|c| {
+                matches!(
+                    c.correlation.snapshot().request.control,
+                    TxControlV2::MoveTo { .. } | TxControlV2::Disarm { .. }
+                )
+            })
+    }
+    fn can_disarm(&self) -> bool {
+        self.source_healthy()
+            && self.grant.is_some()
+            && !self.current_commands().iter().any(|c| {
+                matches!(
+                    c.correlation.snapshot().request.control,
+                    TxControlV2::Disarm { .. }
+                )
+            })
     }
     fn grant_valid(&self, now: u64) -> bool {
         self.grant.is_some_and(|g| {
@@ -280,17 +563,19 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     pub fn request_target(&mut self, target_ticks: u16) -> Result<(), String> {
         self.audit_health();
         let now = self.now()?;
-        if target_ticks > 1000
-            || self.first_fault.is_some()
-            || self.audit_failure.is_some()
-            || !self.grant_valid(now)
-            || self.commands.iter().any(|c| {
-                matches!(
-                    c.correlation.snapshot().request.control,
-                    TxControlV2::MoveTo { .. } | TxControlV2::Disarm { .. }
-                )
-            })
-        {
+        if !self.target_policy.admits(target_ticks) {
+            return Err(match self.target_policy {
+                GuardedMotorTargetPolicyV2::DisconnectedFixture => "target must be 0..1000 ticks",
+                GuardedMotorTargetPolicyV2::ServoNeutralRequired => {
+                    "servo policy requires neutral target500 and matching controller success first"
+                }
+                GuardedMotorTargetPolicyV2::ServoReducedRange => {
+                    "servo policy restricts targets to 400..600 ticks"
+                }
+            }
+            .into());
+        }
+        if !self.can_target(now) {
             return Err("target unavailable: permission, expiry, one-use or audit".into());
         }
         self.stage(
@@ -298,7 +583,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                 grant_id: self.grant.unwrap().id,
                 target_ticks,
             },
-            11,
+            self.request_base + 1,
             now,
         )
     }
@@ -306,18 +591,15 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         let now = self.now()?;
         self.audit_health();
         let g = self.grant.ok_or("no correlated grant to revoke")?;
-        if !self.source_healthy()
-            || self.commands.iter().any(|c| {
-                matches!(
-                    c.correlation.snapshot().request.control,
-                    TxControlV2::Disarm { .. }
-                )
-            })
-        {
+        if !self.can_disarm() {
             return Err("Disarm unavailable on this source/cycle".into());
         }
         self.cancel(GuardedAuditReasonV1::Canceled, now);
-        self.stage(TxControlV2::Disarm { grant_id: g.id }, 12, now)
+        self.stage(
+            TxControlV2::Disarm { grant_id: g.id },
+            self.request_base + 2,
+            now,
+        )
     }
     pub fn cancel_pending(&mut self) -> Result<(), String> {
         let now = self.now()?;
@@ -335,9 +617,13 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
         match &record.classification {
             CaptureAdmissionKindV2::TxEvidence { value, .. } => {
                 self.latest_device_time = value.metadata.device_time_us;
-                let command = self.commands.iter().position(|c| {
-                    c.correlation.snapshot().request_id == record.packet.request_id()
-                });
+                let command = if self.retirement.is_some() || self.cycle_retired {
+                    None
+                } else {
+                    self.commands.iter().position(|c| {
+                        c.correlation.snapshot().request_id == record.packet.request_id()
+                    })
+                };
                 // Each of six result kinds has a reserved first-evidence
                 // slot per command. A duplicate/refusal storm cannot consume
                 // the Terminal/Unknown slot. Full raw input remains in RX.
@@ -376,6 +662,21 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                     return;
                 }
                 let c = self.commands[i].correlation.snapshot();
+                // Consult the existing reducer only AFTER it validates scope,
+                // request identity, dispatch receipt and Accepted controller ID.
+                // Keep this constant-size restriction through history retirement.
+                if self.target_policy == GuardedMotorTargetPolicyV2::ServoNeutralRequired
+                    && self.first_fault.is_none()
+                    && self.audit_failure.is_none()
+                    && self.source_healthy()
+                    && matches!(c.request.control, TxControlV2::MoveTo { target_ticks: 500, .. })
+                    && matches!(c.phase, GuardedCommandPhaseV2::TerminalObserved {
+                        outcome: cansim_physical::gateway_session_payload_v2::SessionTerminalV2::ControllerSuccess,
+                        ..
+                    })
+                {
+                    self.target_policy = GuardedMotorTargetPolicyV2::ServoReducedRange;
+                }
                 match c.phase {
                     GuardedCommandPhaseV2::GrantObserved {
                         grant_id,
@@ -415,7 +716,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                         frame,
                     } = &value.body
                     && cansim_motor_target_v1::decode_motor_status(frame).is_ok()
-                    && let Some(i) = self.commands.iter().position(|c| {
+                    && let Some(i) = self.commands.iter().rposition(|c| {
                         matches!(
                             c.correlation.snapshot().request.control,
                             TxControlV2::MoveTo { .. }
@@ -474,6 +775,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
             return;
         }
         self.audit_health();
+        self.advance_retirement(now);
         let Some(i) = self.pending else {
             return;
         };
@@ -551,6 +853,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
             TxControlV2::MoveTo { .. }
         ) {
             self.grant.as_mut().unwrap().used = true;
+            self.later_status = false;
         }
         self.pending = None;
         let result = rx.port.as_mut().unwrap().write_frame(bytes);
@@ -655,12 +958,28 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     }
     pub fn snapshot(&self) -> GuardedMotorSessionV2Snapshot {
         GuardedMotorSessionV2Snapshot {
+            target_policy: self.target_policy,
             source_state: self.rx.as_ref().map(|r| r.state),
             commands: self
-                .commands
+                .history
                 .iter()
-                .map(|c| c.correlation.snapshot())
+                .copied()
+                .chain(self.commands.iter().map(|c| c.correlation.snapshot()))
                 .collect(),
+            cycles_started: self.cycles_started,
+            cycle_limit: self.cycle_limit,
+            audit_growing: self.growing,
+            audit_remaining_bytes: self
+                .audit
+                .handle()
+                .snapshot()
+                .ok()
+                .and_then(|s| s.remaining_bytes),
+            control_budget_reached: self.control_budget_reached(),
+            commands_omitted: self.commands_omitted,
+            can_arm: self.can_arm(),
+            can_target: self.can_target(self.rx.as_ref().and_then(|r| r.last_clock).unwrap_or(0)),
+            can_disarm: self.can_disarm(),
             pending: self
                 .pending
                 .map(|i| self.commands[i].correlation.snapshot().request_id),
@@ -676,10 +995,7 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                             .and_then(|r| r.last_clock)
                             .is_some_and(|t| t < g.host_deadline)
                 }),
-            disarm_confirmed: self
-                .commands
-                .iter()
-                .any(|c| c.correlation.snapshot().phase == GuardedCommandPhaseV2::DisableObserved),
+            disarm_confirmed: self.current_disarm_confirmed(),
             grant_host_deadline_us: self.grant.map(|g| g.host_deadline),
             first_fault: self.first_fault.clone(),
             audit_failure: self.audit_failure.clone(),

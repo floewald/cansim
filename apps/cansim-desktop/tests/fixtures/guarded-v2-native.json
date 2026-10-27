@@ -9,6 +9,7 @@
   "canCancel": false,
   "commandUncertain": null,
   "commandWaiting": false,
+  "commandCycles": {"started": 0, "limit": null, "historyOmitted": "0", "budgetReached": false},
   "commands": [],
   "lastStaging": null,
   "selectionToken": "fixture-selection-not-live",

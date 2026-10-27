@@ -1,0 +1,207 @@
+use cansim_application::{
+    LocalRecordingAnalysisPage, MotorWorkspacePhase, MotorWorkspaceStatus,
+    VirtualAutomationSnapshot, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
+};
+use cansim_core::{
+    CanCapturePoint, CanFrame, CanFrameForm, CanJournalPayload, CanObservationProvenance,
+    CanTransmitOrigin, CanTxRejectReason, RecordedCanJournalFact, RecordingWriteFailure,
+};
+use serde_json::{Value, json};
+
+fn status(s: &MotorWorkspaceStatus) -> Value {
+    json!({"raw_sequence":s.raw_sequence.to_string(),"at_ns":s.at_ns.to_string(),"target_ticks":s.target_ticks,"actual_ticks":s.actual_ticks,"enabled":s.enabled,"moving":s.moving,"rolling_counter":s.rolling_counter})
+}
+
+pub(crate) fn snapshot(instance: &str, snapshot: VirtualAutomationSnapshot) -> Value {
+    let recording_available = snapshot.recording_available;
+    let current_recording = snapshot
+        .recording
+        .as_ref()
+        .map(|value| recording(instance, value));
+    let current_job = snapshot.job.as_ref().map(|value| job(instance, value));
+    let s = snapshot.state;
+    let phase = match s.phase {
+        MotorWorkspacePhase::Ready => "ready",
+        MotorWorkspacePhase::Running => "running",
+        MotorWorkspacePhase::Stopped => "stopped",
+        MotorWorkspacePhase::Completed => "completed",
+        MotorWorkspacePhase::Faulted => "faulted",
+    };
+    let mut value = json!({
+        "api_version":1,"mode":"virtual","profile":"motor-target-v1",
+        "instance_id":snapshot.instance_id,"revision":snapshot.revision.to_string(),"has_workspace":true,
+        "session_token":format!("{instance}:{}", snapshot.token),"name":s.name,"phase":phase,
+        "clock":"session_virtual_nanoseconds","virtual_time_ns":s.virtual_time_ns.to_string(),
+        "status_period_ms":s.status_period_ms,"cyclic_period_ms":s.cyclic_command.map(|c| c.period_ms),
+        "actions":s.actions.iter().map(|a| json!({"id":a.id,"target_ticks":a.target_ticks})).collect::<Vec<_>>(),
+        "requested_target_ticks":s.requested_target_ticks,"latest_status":s.latest_status.as_ref().map(status),
+        "status_samples":s.status_samples.iter().map(status).collect::<Vec<_>>(),
+        "transmitted_commands":s.transmitted_commands.to_string(),"admitted_inputs":s.admitted_commands,
+        "total_observations":s.total_observations.to_string(),"omitted_observations":s.omitted_observations.to_string(),
+        "observations":s.observations.iter().map(|raw| {
+            let frame = raw.observation.frame();
+            json!({"sequence":raw.sequence.to_string(),"at_ns":raw.at_ns.to_string(),
+                "endpoint":raw.observation.endpoint().value().to_string(),
+                "capture_point":"virtual_bus_monitor","identifier":frame.identifier().raw(),
+                "extended":frame.identifier().is_extended(),"frame_form":match frame.form() {
+                    CanFrameForm::ClassicData => "classic_data",
+                    CanFrameForm::ClassicRemote => "classic_remote",
+                    CanFrameForm::FdData => "fd_data",
+                },
+                "data":frame.payload().unwrap_or_default()})
+        }).collect::<Vec<_>>(),
+        "operation_receipts":snapshot.operations.iter().map(|r| json!({"sequence":r.sequence.to_string(),"operation":r.operation,"succeeded":r.succeeded,"at_ns":r.at_ns.to_string()})).collect::<Vec<_>>(),
+        "total_operations":snapshot.total_operations.to_string(),"omitted_operations":snapshot.omitted_operations.to_string(),
+        "fault":s.fault,"recording":"unavailable; in-memory history only",
+        "limits":{"raw_window":64,"operation_receipts":64,"duration_ms":60000,"input_actions":256},
+        "evidence":"Original virtual observations; display omission is not bus loss. Latest status may reference an evicted row. Model position is not measured hardware. No durable recording/audit."
+    });
+    // Legacy synchronous projections retain their exact previous shape.
+    if recording_available || current_job.is_some() || current_recording.is_some() {
+        value["recording_available"] = json!(recording_available);
+        value["job"] = json!(current_job);
+        value["recording"] = json!(current_recording);
+        value["evidence"] = json!(
+            "Original settled virtual observations; a running job is not completion. Recording write progress, clean finalization and decoded historical values are distinct. Latest live status may reference an evicted raw row; no hardware effect or universal durability guarantee."
+        );
+    }
+    value
+}
+
+pub(crate) fn recording(instance: &str, value: &VirtualRecordingSnapshot) -> Value {
+    json!({"id":value.id,"session_token":format!("{instance}:{}",value.session_token),"profile":value.profile,"state":value.state,"completed_fact_writes":value.completed_fact_writes.to_string(),"finalized_fact_count":value.finalized_fact_count.map(|count|count.to_string()),"failure":value.failure})
+}
+pub(crate) fn job(instance: &str, value: &VirtualWorkspaceJobSnapshot) -> Value {
+    let profile = value.recording.as_ref().map(|recording| recording.profile);
+    json!({"id":value.id,"kind":value.kind,"state":value.state,"stage":value.stage,"completed_fact_writes":value.completed_fact_writes.to_string(),"error":value.error,"recording":value.recording.as_ref().map(|value|recording(instance,value)),"inspection_id":value.inspection_id,"page":value.page.as_ref().map(|page|recording_page(page,profile))})
+}
+fn recording_page(page: &LocalRecordingAnalysisPage, profile: Option<&str>) -> Value {
+    use cansim_recording_local::LocalRecordingDisposition;
+    let disposition = match page.disposition() {
+        LocalRecordingDisposition::Finalized {
+            final_sequence,
+            fact_count,
+        } => {
+            json!({"kind":"finalized","final_sequence":final_sequence.to_string(),"fact_count":fact_count.to_string()})
+        }
+        LocalRecordingDisposition::RecoverableUncleanPrefix {
+            verified_through,
+            fact_count,
+        } => {
+            json!({"kind":"unclean_verified_prefix","verified_through":verified_through.map(|value|value.to_string()),"fact_count":fact_count.to_string()})
+        }
+    };
+    let facts = page.facts().iter().map(fact).collect::<Vec<_>>();
+    let samples = page
+        .facts()
+        .iter()
+        .filter_map(|fact| decoded_status(fact, profile))
+        .collect::<Vec<_>>();
+    json!({"source_recording_id":page.recording_id().value().to_string(),"profile":profile,"clock":"session_virtual_nanoseconds","disposition":disposition,"facts":facts,"has_more":page.has_more(),"next_sequence":if page.has_more(){page.facts().last().and_then(|fact|fact.sequence().value().checked_add(1)).map(|value|value.to_string())}else{None},"status_samples":samples,"evidence":"Immutable original typed facts. source_recording_id is the persisted journal identity, not the opaque catalog handle. Decoded status exists only for the explicit persisted motor-target-v1 profile and strict frame codec, linked to its raw sequence/time. A verified prefix is not clean finalization or measured hardware."})
+}
+fn decoded_status(fact: &RecordedCanJournalFact, profile: Option<&str>) -> Option<Value> {
+    if profile != Some("motor-target-v1") {
+        return None;
+    }
+    let CanJournalPayload::FrameObserved(observed) = fact.payload() else {
+        return None;
+    };
+    let status = cansim_motor_target_v1::decode_motor_status(observed.frame()).ok()?;
+    Some(
+        json!({"raw_sequence":fact.sequence().value().to_string(),"at_ns":fact.at().as_nanos().to_string(),"target_ticks":status.target_position_ticks(),"actual_ticks":status.actual_position_ticks(),"enabled":status.enabled(),"moving":status.moving(),"rolling_counter":status.rolling_counter()}),
+    )
+}
+fn frame(value: &CanFrame) -> Value {
+    json!({"identifier":value.identifier().raw(),"extended":value.identifier().is_extended(),"frame_form":form(value.form()),"dlc":value.data_length_code(),"data":value.payload(),"fd_flags":value.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))})
+}
+
+fn form(value: CanFrameForm) -> &'static str {
+    match value {
+        CanFrameForm::ClassicData => "classic_data",
+        CanFrameForm::ClassicRemote => "classic_remote",
+        CanFrameForm::FdData => "fd_data",
+    }
+}
+fn fact(value: &RecordedCanJournalFact) -> Value {
+    let mut result = json!({"sequence":value.sequence().value().to_string(),"at_ns":value.at().as_nanos().to_string()});
+    let (kind, payload) = match value.payload() {
+        CanJournalPayload::RecordingStarted(value) => (
+            "recording_started",
+            json!({"recording_id":value.recording_id().value().to_string()}),
+        ),
+        CanJournalPayload::RecordingBackpressureChanged(value) => (
+            "recording_backpressure_changed",
+            json!({"recording_id":value.recording_id().value().to_string(),"backpressured":value.is_backpressured()}),
+        ),
+        CanJournalPayload::RecordingWriteFailed(value) => (
+            "recording_write_failed",
+            json!({"recording_id":value.recording_id().value().to_string(),"failure":match value.failure(){RecordingWriteFailure::SinkRejected=>"sink_rejected",RecordingWriteFailure::SinkIndeterminate=>"sink_indeterminate"}}),
+        ),
+        CanJournalPayload::RecordingPersistenceGap(value) => (
+            "recording_persistence_gap",
+            json!({"recording_id":value.recording_id().value().to_string(),"first_missing":value.first_missing().value().to_string(),"last_missing":value.last_missing().value().to_string()}),
+        ),
+        CanJournalPayload::TransmitIntent(value) => (
+            "transmit_intent",
+            json!({"tx_id":value.tx_id().value().to_string(),"endpoint":value.endpoint().value().to_string(),"origin":match value.origin(){CanTransmitOrigin::LocalApplication=>json!({"kind":"local_application"}),CanTransmitOrigin::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()})},"frame":frame(value.frame())}),
+        ),
+        CanJournalPayload::TransmitAccepted(value) => (
+            "transmit_accepted",
+            json!({"tx_id":value.tx_id().value().to_string(),"endpoint":value.endpoint().value().to_string()}),
+        ),
+        CanJournalPayload::TransmitRejected(value) => (
+            "transmit_rejected",
+            json!({"tx_id":value.tx_id().value().to_string(),"endpoint":value.endpoint().value().to_string(),"reason":match value.reason(){CanTxRejectReason::UnknownEndpoint=>json!({"kind":"unknown_endpoint"}),CanTxRejectReason::EndpointUnavailable=>json!({"kind":"endpoint_unavailable"}),CanTxRejectReason::UnsupportedFrameForm{form:rejected}=>json!({"kind":"unsupported_frame_form","form":form(rejected)})}}),
+        ),
+        CanJournalPayload::TransmitCompleted(value) => (
+            "transmit_completed",
+            json!({"tx_id":value.tx_id().value().to_string(),"endpoint":value.endpoint().value().to_string(),"evidence":"virtual_bus_delivered"}),
+        ),
+        CanJournalPayload::FrameObserved(value) => (
+            "frame_observed",
+            json!({"endpoint":value.endpoint().value().to_string(),"frame":frame(value.frame()),"capture_point":match value.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"},"provenance":match value.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})},"caused_by_tx":value.caused_by_tx().map(|tx|tx.value().to_string())}),
+        ),
+    };
+    result["kind"] = json!(kind);
+    result["payload"] = payload;
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cansim_core::{
+        CanEndpointId, CanFrameObserved, CanIdentifier, JournalSequence, VirtualActorId,
+        VirtualInstant,
+    };
+    fn observed(identifier: CanIdentifier) -> RecordedCanJournalFact {
+        RecordedCanJournalFact::from_validated_storage(
+            JournalSequence::from_recorded(23).unwrap(),
+            VirtualInstant::from_nanos(100_000_000),
+            CanJournalPayload::FrameObserved(CanFrameObserved::new(
+                CanEndpointId::new(1),
+                CanFrame::classic_data(identifier, &[8, 0, 88, 2, 3, 0, 100, 0]).unwrap(),
+                CanCapturePoint::VirtualBusMonitor,
+                CanObservationProvenance::VirtualActor(VirtualActorId::new(2)),
+                None,
+            )),
+        )
+    }
+    #[test]
+    fn historical_decoder_requires_persisted_profile_and_exact_frame_identity() {
+        let original = observed(CanIdentifier::standard(0x101).unwrap());
+        let decoded = decoded_status(&original, Some("motor-target-v1")).unwrap();
+        assert_eq!(decoded["raw_sequence"], "23");
+        assert_eq!(decoded["at_ns"], "100000000");
+        assert_eq!(decoded["target_ticks"], 600);
+        assert!(decoded_status(&original, None).is_none());
+        assert!(decoded_status(&original, Some("motor-v1")).is_none());
+        let near_miss = observed(CanIdentifier::extended(0x101).unwrap());
+        assert!(decoded_status(&near_miss, Some("motor-target-v1")).is_none());
+        assert_eq!(
+            fact(&near_miss)["payload"]["frame"]["extended"],
+            true,
+            "unmatched frames remain original raw evidence"
+        );
+    }
+}

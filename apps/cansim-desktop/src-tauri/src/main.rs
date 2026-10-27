@@ -18,6 +18,8 @@ mod latest_messages;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
+mod virtual_motor_workspace;
+mod workspace_panel;
 
 use latest_messages::{DesktopLatestMessages, desktop_latest_messages};
 use physical_latest_messages::{DesktopPhysicalLatestMessages, desktop_physical_latest_messages};
@@ -1561,6 +1563,8 @@ fn main() {
         .manage(guarded_v2::NativeGuardedV2::default())
         .manage(hardware_setup::NativeCanSetup::default())
         .manage(hardware_setup_storage::CanSetupStorageIo::default())
+        .manage(virtual_motor_workspace::NativeVirtualMotorWorkspace::default())
+        .manage(virtual_motor_workspace::NativeVirtualAiAccess::default())
         .manage(DesktopState {
             gateway_leases: gateway_lease::GatewayLeases::default(),
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
@@ -1572,6 +1576,17 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            guarded_v2::bind_guarded_v2_workspace_actions,
+            virtual_motor_workspace::load_virtual_motor_workspace,
+            virtual_motor_workspace::get_virtual_motor_workspace,
+            virtual_motor_workspace::control_virtual_motor_workspace,
+            virtual_motor_workspace::list_virtual_recordings,
+            virtual_motor_workspace::get_virtual_workspace_job,
+            virtual_motor_workspace::open_virtual_recording,
+            virtual_motor_workspace::read_virtual_recording,
+            virtual_motor_workspace::get_virtual_ai_access,
+            virtual_motor_workspace::enable_virtual_ai_access,
+            virtual_motor_workspace::disable_virtual_ai_access,
             hardware_setup::get_can_hardware_setup,
             hardware_setup::save_can_hardware_binding,
             hardware_setup::remove_can_hardware_binding,
@@ -1583,6 +1598,7 @@ fn main() {
             guarded_v2::list_guarded_v2_monitors,
             guarded_v2::get_guarded_v2_monitor,
             guarded_v2::stop_guarded_v2_capture,
+            guarded_v2::stop_guarded_v2_measurement,
             guarded_v2::close_guarded_v2_monitor,
             guarded_v2::finish_guarded_v2_audit,
             guarded_v2::command_guarded_v2,

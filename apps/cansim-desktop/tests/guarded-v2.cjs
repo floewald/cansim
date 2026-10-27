@@ -7,6 +7,13 @@ const compiled = ts.transpileModule(source,{ compilerOptions:{jsx:ts.JsxEmit.Rea
 function harness(preview=false) {
   let cursor=0; const hooks=[], effects=[], calls=[], pending=[], exports={}, timers=new Set();
   vm.runInNewContext(compiled,{exports,window:{setInterval:f=>{timers.add(f);return f;},clearInterval:f=>timers.delete(f)}, require(name){
+    if(name === "./WorkspacePanel") {
+      const shared = {};
+      vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,"../src/WorkspacePanel.tsx"),"utf8"),{
+        compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+      }).outputText,{exports:shared,require});
+      return shared;
+    }
     if(name==="react") return {...React,
       useState(initial){const i=cursor++;if(!(i in hooks))hooks[i]=initial;return[hooks[i],v=>{hooks[i]=typeof v==="function"?v(hooks[i]):v;}];},
       useRef(initial){const i=cursor++;return hooks[i]??={current:initial};},
@@ -15,34 +22,167 @@ function harness(preview=false) {
     if(name==="./desktopBridge")return{browserPreview:preview,invoke(command,args){calls.push({command,args});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
     if(name==="./GuardedV2Chart")return{GuardedV2Chart:()=>null};
     if(name==="./GuardedSavedRecording")return{GuardedSavedRecording:function GuardedSavedRecording(){return null;}};
-    if(name==="./CanHardwareSetup")return{ConfiguredCanConnection:function ConfiguredCanConnection(){return null;}};
+    if(name==="./CanHardwareSetup")return{ConfiguredCanConnection:function ConfiguredCanConnection(){return null;},SerialEndpointPicker:()=>null};
     return require(name);
   }});
-  const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(t.props?.children).flatMap(all)];
+  const all=t=>!t||typeof t!=="object"?[]:[t,...React.Children.toArray(typeof t.type === "function" ? t.type(t.props) : t.props?.children).flatMap(all)];
   const render=()=>{cursor=0;const t=exports.GuardedV2Monitor();while(effects.length)effects.shift()();return t;};
   return{calls,pending,render,html:()=>renderToStaticMarkup(render()),configured:()=>all(render()).find(n=>n.type?.name==="ConfiguredCanConnection"),inspector:()=>all(render()).find(n=>n.type?.name==="GuardedSavedRecording"),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||n.props.children===label)),tick:()=>[...timers].map(f=>f()),unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
 }
 const click=(h,label)=>h.node("button",label).props.onClick();
+// An unexpectedly issued fake IPC call must fail the suite, not leave an
+// unresolved Promise that lets Node exit successfully without a test verdict.
+const deadline=setTimeout(()=>{console.error("Guarded component test did not settle");process.exit(1);},10000);
 (async()=>{
   const h=harness(); h.render(); assert.equal(h.calls.length,0,"mount cannot open or enumerate");
-  assert.match(h.node("button","Connect capture").props.className, /wb-command-primary/);
-  assert.equal(h.node("button","Connect capture").props.disabled,true,"primary styling cannot bypass preflight");
+  assert.match(h.node("button","Start measurement").props.className, /wb-command-primary/);
+  assert.equal(h.node("button","Start measurement").props.disabled,true,"missing endpoint cannot open");
   const diagnostics=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-diagnostics.json"),"utf8"));
-  assert.equal(h.node("input","Capture serial I/O diagnostics").props.checked,false);
-  await click(h,"Connect capture"); assert.equal(h.calls.length,0,"handler enforces fresh explicit preflight");
+  assert.equal(h.node("input","Capture serial I/O diagnostics"),undefined,"development diagnostics need no repeated checkbox");
+  assert.equal(h.node("input","Isolated Classic CAN bench confirmed"),undefined,"technical configuration is not a repeated checkbox");
+  await click(h,"Start measurement"); assert.equal(h.calls.length,0,"empty draft cannot open");
   h.node("input","Gateway endpoint").props.onChange({target:{value:"fake-endpoint"}});
-  for(const label of ["Isolated Classic CAN bench confirmed","Servo disconnected and unpowered confirmed"])h.node("input",label).props.onChange({target:{checked:true}});
-  h.node("input","Capture serial I/O diagnostics").props.onChange({target:{checked:true}});
-  const start=click(h,"Connect capture"), duplicate=click(h,"Connect capture");assert.equal(h.calls.length,1);
+  await click(h,"Start measurement");assert.equal(h.calls.length,0,"Start review is not a serial opening");
+  const staleConfirm=h.node("button","Start on this isolated bench").props.onClick;
+  await click(h,"Cancel start");await staleConfirm();assert.equal(h.calls.length,0,"cancelled review cannot be submitted later");
+  await click(h,"Start measurement");
+  h.render();
+  const oldConfirm=staleConfirm();assert.equal(h.calls.length,0,"an old confirmation cannot approve a replacement review");await oldConfirm;
+  const confirm=h.node("button","Start on this isolated bench").props.onClick;
+  const start=confirm(), duplicate=confirm();assert.equal(h.calls.length,1);
   assert.equal(h.calls[0].args.request.profile,"session-v2-guarded");
   assert.equal(h.calls[0].args.request.serialDiagnostics,true,"diagnostics selection belongs to this explicit Connect");
+  assert.equal(h.calls[0].args.request.recordTraffic,true,"development traffic recording defaults on within native budgets");
   const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-native.json"),"utf8"));
+  const workflow=harness();workflow.render();const recover=click(workflow,"Refresh owned attempts");
+  workflow.pending.shift().resolve([fixture]);await recover;
+  const callsBeforeView=workflow.calls.length;
+  for(const label of ["Diagnostics","Recordings","Charts and controls"])await click(workflow,label);
+  workflow.node("input","Control panel width").props.onChange({target:{value:"40"}});
+  workflow.node("input","Trace height").props.onChange({target:{value:"260"}});
+  assert.equal(workflow.calls.length,callsBeforeView,"pane navigation and resizing are passive");
+  const layout=workflow.html();
+  assert.ok(layout.indexOf('measurement-chart-pane')<layout.indexOf('measurement-detail-pane'),"chart precedes detailed evidence in the actual tree");
+  const stop=click(workflow,"Stop measurement"),stopTwice=click(workflow,"Stop measurement");
+  assert.equal(workflow.calls.at(-1).command,"stop_guarded_v2_measurement");
+  assert.equal(workflow.calls.length,callsBeforeView+1,"one native operation owns stop, join and finish");
+  workflow.pending.shift().reject("lost Stop reply");await stop;await stopTwice;
+  assert.equal(workflow.node("button","Stop measurement").props.disabled,true,"uncertain Stop must not be retried from an old snapshot");
+  const stopPoll=workflow.tick()[0];workflow.pending.shift().resolve(fixture);await stopPoll;
+  assert.equal(workflow.node("button","Arm").props.disabled,true,"a healthy poll cannot undo Stop intent/uncertainty");
+  assert.match(workflow.html(),/No retry or actuator stop assumed/);
+  workflow.unmount();
+  const cleanStop=harness();cleanStop.render();const recoverClean=click(cleanStop,"Refresh owned attempts");
+  cleanStop.pending.shift().resolve([fixture]);await recoverClean;
+  const stoppingClean=click(cleanStop,"Stop measurement");
+  cleanStop.pending.shift().resolve({...fixture,connected:false,joined:true,canArm:false,captureStopConfirmed:true,auditFinished:true});await stoppingClean;
+  assert.doesNotMatch(cleanStop.html(),/blocked after an observation or command-call failure/,"a normal Stop is not a command failure");
+  assert.equal(cleanStop.node("button","Arm").props.disabled,true);
+  cleanStop.unmount();
+  const workspaceMap=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-workspace-actions.json"),"utf8"));
+  const nextCycle=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-next-cycle.json"),"utf8"));
+  const growingHistory=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-growing-history.json"),"utf8"));
+  const commandHistory=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-commands.json"),"utf8"));
+  const servoDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-servo-demo.json"),"utf8"));
+  const servo=harness();servo.render();
+  assert.equal(servo.node("select","Actuator policy").props.value,"disconnected");
+  servo.node("select","Actuator policy").props.onChange({target:{value:"servoDemo"}});
+  servo.node("input","Gateway endpoint").props.onChange({target:{value:"fake-endpoint"}});
+  servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"25"}});
+  servo.node("input","Servo ECU image SHA256").props.onChange({target:{value:servoDto.preflight.ecuImageSha256}});
+  const confirmations=["External regulated 5 V / at least 2 A verified","Actual servo connector pinout verified",
+    "External supply and ECU common ground verified","Independent physical servo power-off verified",
+    "Servo mechanism clear verified","Servo-enabled ECU image and GPIO configuration verified"];
+  assert.equal(servo.node("button","Start measurement").props.disabled,true);
+  for(const label of confirmations) {
+    assert.equal(servo.node("input",label).props.checked,false);
+    servo.node("input",label).props.onChange({target:{checked:true}});
+  }
+  servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"21"}});
+  await click(servo,"Start measurement");assert.equal(servo.calls.length,0,"invalid GPIO cannot open");
+  servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"25"}});
+  await click(servo,"Start measurement");
+  const confirmServo=servo.node("button","Start on this isolated bench").props.onClick;
+  const servoStart=confirmServo(), servoTwice=confirmServo();
+  assert.equal(servo.calls.length,1);
+  assert.equal(servo.calls[0].args.request.servoDisconnected,false);
+  assert.deepEqual(JSON.parse(JSON.stringify(servo.calls[0].args.request.servoPreflight)),servoDto.preflight);
+  const servoMap={name:"Servo presets",actions:[{id:"direction_1",targetTicks:600},{id:"direction_2",targetTicks:400}]};
+  const servoReady={...fixture,servoDemo:servoDto,workspaceActions:servoMap};
+  servo.pending.shift().resolve(servoReady);await servoStart;await servoTwice;
+  assert.equal(servo.node("select","Actuator policy").props.disabled,true);
+  assert.match(servo.html(),/operator declarations, not measured hardware/);
+  assert.match(servo.html(),/verify safe neutral PWM\/output/);
+  assert.equal(servo.node("button","Workspace target direction_1").props.disabled,true);
+  const servoArm=click(servo,"Arm");
+  const servoGrant={...servoReady,canArm:false,canTarget:true,canDisarm:true,armed:true,selectionToken:"servo-grant"};
+  servo.pending.shift().resolve(servoGrant);await servoArm;
+  await click(servo,"Workspace target direction_1");assert.equal(servo.calls.length,2,"neutral required gates named handler too");
+  assert.equal(servo.node("button","Apply target").props.disabled,true);
+  const neutral=click(servo,"Send neutral500"), neutralTwice=click(servo,"Send neutral500");
+  assert.deepEqual(JSON.parse(JSON.stringify(servo.calls.at(-1).args)),{
+    attemptId:fixture.attemptId,selectionToken:"servo-grant",action:{kind:"neutral"}});
+  assert.equal(servo.calls.length,3);
+  const afterNeutral={...servoGrant,canTarget:false,servoDemo:{...servoDto,neutralRequired:false}};
+  servo.pending.shift().resolve(afterNeutral);await neutral;await neutralTwice;
+  assert.equal(servo.node("button","Workspace target direction_1").props.disabled,true,"controller result does not renew grant");
+  const laterGrant=servo.tick()[0];servo.pending.shift().resolve({...afterNeutral,canTarget:true,selectionToken:"fresh-servo-grant"});await laterGrant;
+  const movement=click(servo,"Workspace target direction_1");
+  assert.deepEqual(JSON.parse(JSON.stringify(servo.calls.at(-1).args.action)),{kind:"workspaceTarget",actionId:"direction_1"});
+  servo.pending.shift().reject(new Error("uncertain servo staging"));await movement;
+  const servoPoll=servo.tick()[0];servo.pending.shift().resolve({...afterNeutral,canTarget:true});await servoPoll;
+  assert.equal(servo.node("button","Send neutral500").props.disabled,true,"passive refresh cannot clear control latch");
+  assert.equal(servo.node("button","Disarm").props.disabled,false);
+  servo.unmount();
+  const repeat=harness();repeat.render();
+  const recoverCycle=click(repeat,"Refresh owned attempts");
+  repeat.pending.shift().resolve([{...fixture,...nextCycle,commands:commandHistory,selectionToken:"next-cycle"}]);await recoverCycle;
+  assert.equal(repeat.node("button","Arm").props.disabled,false,"settled history does not force reconnect");
+  repeat.node("input","Guarded workspace file").props.onChange({target:{value:"/tmp/bench.json"}});
+  assert.equal(repeat.node("button","Bind workspace actions").props.disabled,true,"new Arm eligibility is not pre-first-Arm binding authority");
+  const beforeLateBind=repeat.calls.length;await click(repeat,"Bind workspace actions");assert.equal(repeat.calls.length,beforeLateBind);
+  assert.match(repeat.html(),/Command cycles started: 1/);
+  assert.match(repeat.html(),/growing required audit \(64 MiB budget\), no fixed cycle count/);
+  const rearm=click(repeat,"Arm");
+  assert.equal(repeat.calls.at(-1).command,"command_guarded_v2");
+  assert.equal(repeat.calls.at(-1).args.selectionToken,"next-cycle");
+  repeat.pending.shift().resolve({...fixture,...nextCycle,commands:commandHistory,canArm:false,canTarget:true,canDisarm:true,armed:true,disarmConfirmed:false,selectionToken:"cycle-two-grant",commandCycles:{started:2,limit:32}});await rearm;
+  assert.equal(repeat.node("button","Apply target").props.disabled,false);
+  const finite=repeat.tick()[0];repeat.pending.shift().resolve({...fixture,...nextCycle,commands:commandHistory,canArm:false,selectionToken:"budget-exhausted",commandCycles:{...growingHistory,budgetReached:true}});await finite;
+  const beforeLimit=repeat.calls.length;await click(repeat,"Arm");assert.equal(repeat.calls.length,beforeLimit);
+  assert.match(repeat.html(),/capture\/recording stays connected/);
+  assert.match(repeat.html(),/capacity reached: no new Arm/);
+  assert.match(repeat.html(),/Earlier command rows omitted from this live display: 56/);
+  assert.ok(repeat.calls.every(c=>!/(start_|close_|stop_)/.test(c.command)),"cycle changes never reconnect or stop capture automatically");
+  repeat.unmount();
+  const w=harness();w.render();const owned=click(w,"Refresh owned attempts");w.pending.shift().resolve([fixture]);await owned;
+  w.node("input","Guarded workspace file").props.onChange({target:{value:"/tmp/bench.json"}});
+  const bind=click(w,"Bind workspace actions"),bindTwice=click(w,"Bind workspace actions");
+  assert.equal(w.calls.length,2,"binding double click is serialized");
+  assert.equal(w.calls.at(-1).command,"bind_guarded_v2_workspace_actions");
+  assert.deepEqual(JSON.parse(JSON.stringify(w.calls.at(-1).args)),{attemptId:fixture.attemptId,selectionToken:fixture.selectionToken,path:"/tmp/bench.json"});
+  w.pending.shift().reject("file validation failed");await bind;await bindTwice;
+  assert.equal(w.node("button","Arm").props.disabled,true,"uncertain binding needs a fresh passive snapshot");
+  const checked=w.tick()[0];w.pending.shift().resolve(fixture);await checked;
+  assert.equal(w.node("button","Arm").props.disabled,false,"binding recovery cannot be confused with command-failure latch");
+  const bindAgain=click(w,"Bind workspace actions");
+  const bound={...fixture,workspaceActions:workspaceMap};w.pending.shift().resolve(bound);await bindAgain;
+  assert.match(w.html(),/Copied workspace actions/);assert.match(w.html(),/not powered-servo permission/);
+  assert.equal(w.node("button","Apply target").props.disabled,true);
+  const beforeNumeric=w.calls.length;await click(w,"Apply target");assert.equal(w.calls.length,beforeNumeric,"old numeric handler cannot bypass bound names");
+  assert.equal(w.node("button","Workspace target direction_1").props.disabled,true,"binding does not arm");
+  const namedArm=click(w,"Arm");w.pending.shift().resolve({...bound,canArm:false,canTarget:true,canDisarm:true,armed:true,selectionToken:"named-grant"});await namedArm;
+  const named=click(w,"Workspace target direction_1");
+  assert.deepEqual(JSON.parse(JSON.stringify(w.calls.at(-1).args)),{attemptId:fixture.attemptId,selectionToken:"named-grant",action:{kind:"workspaceTarget",actionId:"direction_1"}});
+  w.pending.shift().reject("target reply uncertain");await named;
+  assert.equal(w.node("button","Workspace target direction_1").props.disabled,true);
+  assert.equal(w.node("button","Disarm").props.disabled,false);
+  w.unmount();
   const configured=harness();configured.render();
-  assert.equal(configured.configured().props.connectAllowed,false);
+  assert.equal(configured.configured().props.connectAllowed,true);
   await configured.configured().props.onConnect({network:"Bench CAN",setupRevision:"1"});
-  assert.equal(configured.calls.length,0,"configured connection cannot bypass explicit confirmations");
-  for(const label of ["Isolated Classic CAN bench confirmed","Servo disconnected and unpowered confirmed"])configured.node("input",label).props.onChange({target:{checked:true}});
-  const configuredStart=configured.configured().props.onConnect({network:"Bench CAN",setupRevision:"1"});
+  assert.equal(configured.calls.length,0,"configured selection opens review, not a port");
+  const configuredStart=click(configured,"Start on this isolated bench");
   assert.equal(configured.calls[0].command,"start_configured_guarded_v2_monitor");
   assert.equal(configured.calls[0].args.request.network,"Bench CAN");
   assert.deepEqual(JSON.parse(JSON.stringify(configured.calls[0].args.request)),JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/can-configured-connect.json"),"utf8")),"actual UI request is the exact fixture consumed by native configured setup");
@@ -207,6 +347,50 @@ const click=(h,label)=>h.node("button",label).props.onClick();
   for(const instance of [files,absent,partial]){
     assert.ok(instance.calls.every(call=>["list_guarded_v2_monitors","finish_guarded_v2_audit","finish_guarded_v2_trace"].includes(call.command)),"combined finish never invokes transport or control");instance.unmount();
   }
-  const p=harness(true);assert.match(p.html(),/unavailable in browser preview/);await click(p,"Connect capture");assert.equal(p.calls.length,0);
+  const p=harness(true);assert.match(p.html(),/unavailable in browser preview/);await click(p,"Start measurement");assert.equal(p.calls.length,0);
+  // Shared renderer receives real native-produced v2 binding projections.
+  const panelDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-defined-panel.json"),"utf8"));
+  const statusDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-defined-status.json"),"utf8"));
+  const custom=harness();custom.render();assert.equal(custom.calls.length,0);
+  const recoverPanel=click(custom,"Refresh owned attempts");
+  const customReady={...fixture,servoDemo:servoDto,workspaceActions:panelDto.ready};
+  custom.pending.shift().resolve([customReady]);await recoverPanel;
+  assert.match(custom.html(),/Servo controls/);assert.match(custom.html(),/No supported status received in this attempt/);
+  assert.equal(custom.node("button","High preset").props.disabled,true);
+  const armPanel=click(custom,"Arm");
+  const panelGrant={...customReady,armed:true,canArm:false,canTarget:true,canDisarm:true,selectionToken:"panel-first-grant"};
+  custom.pending.shift().resolve(panelGrant);await armPanel;
+  await click(custom,"High preset");assert.equal(custom.calls.length,2,"custom handler preserves neutral-first policy");
+  const neutralPanel=click(custom,"Send neutral500");
+  const neutralReport={...panelGrant,canTarget:false,workspaceActions:panelDto.neutral,servoDemo:{...servoDto,neutralRequired:false}};
+  custom.pending.shift().resolve(neutralReport);await neutralPanel;
+  assert.match(custom.html(),/Requested target<\/dt><dd>500 ticks/);
+  assert.match(custom.html(),/Staged is not persistence, dispatch/);
+  assert.equal(custom.node("button","Low preset").props.disabled,true,"no grant renewed by a readout");
+  const disarmPanel=click(custom,"Disarm");
+  custom.pending.shift().resolve({...neutralReport,canArm:true,canDisarm:false,armed:false});await disarmPanel;
+  const armAgain=click(custom,"Arm");
+  const nextPanelGrant={...neutralReport,canTarget:true,selectionToken:"panel-next-grant"};
+  custom.pending.shift().resolve(nextPanelGrant);await armAgain;
+  const low=click(custom,"Low preset"), lowTwice=click(custom,"Low preset");
+  assert.deepEqual(JSON.parse(JSON.stringify(custom.calls.at(-1).args)),{
+    attemptId:fixture.attemptId,selectionToken:"panel-next-grant",action:{kind:"workspaceTarget",actionId:"low"}});
+  assert.equal(custom.calls.length,6,"one click pair cannot stage twice");
+  custom.pending.shift().resolve({...nextPanelGrant,workspaceActions:panelDto.after,attemptId:"foreign-panel"});await low;await lowTwice;
+  assert.match(custom.html(),/different guarded attempt/);
+  assert.match(custom.html(),/Requested target<\/dt><dd>500 ticks/,"foreign reply cannot replace displayed evidence");
+  const [recoverProjection]=custom.tick();
+  custom.pending.shift().resolve({...nextPanelGrant,workspaceActions:panelDto.after});await recoverProjection;
+  assert.match(custom.html(),/Requested target<\/dt><dd>400 ticks/);
+  assert.equal(custom.node("button","Low preset").props.disabled,true,"healthy poll cannot clear command uncertainty latch");
+  assert.equal(custom.node("button","Disarm").props.disabled,false);
+  const received=harness();received.render();const restoreReceived=click(received,"Refresh owned attempts");
+  received.pending.shift().resolve([{...fixture,workspaceActions:statusDto,connected:false,joined:true,canArm:false,canTarget:false,error:"source failed"}]);await restoreReceived;
+  assert.match(received.html(),/ECU-reported model position<\/dt><dd>200 ticks/);
+  assert.match(received.html(),/raw record #275/);assert.match(received.html(),/device 20000100 µs/);
+  assert.match(received.html(),/boot 7 \/ epoch 1/);assert.match(received.html(),/not freshness, continuity, health or permission/);
+  assert.equal(received.node("button","High preset").props.disabled,true);
+  const beforeRead=received.calls.length;received.render();received.render();received.unmount();assert.equal(received.calls.length,beforeRead);
+  custom.unmount();
   console.log("Guarded-v2 monitor: explicit connection, native DTO, passive bounded polls, stale replies and separate closure/audit.");
-})().catch(e=>{console.error(e);process.exitCode=1;});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>clearTimeout(deadline));

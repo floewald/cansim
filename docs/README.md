@@ -28,6 +28,10 @@ protocol semantics or authority do.
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
+| Start/stop the ESP measurement and find its charts | [Measurement workspace](user-guide/measurement-workspace.md): configured Start review, live panes, development evidence defaults and independent completion outcomes. |
+| Define and run the first saved virtual motor workspace | [Python-defined workspace](user-guide/motor-workspace.md): explicit generation, native validation, finite CLI execution and a manually stepped Bench panel; physical servo remains separate. |
+| Create your first config and panel in Python | [Panel quickstart](user-guide/python-panel-quickstart.md): complete no-import config/layout example, generate, validate and run virtually without hardware. |
+| Let an AI client inspect or operate a virtual workspace | [Local MCP automation](user-guide/virtual-ai-automation.md): explicit shared-desktop or separate standalone mode, read-only default, revocable virtual-control access and bounded raw-linked results; no physical tools. |
 | Present the physical CAN learning demo | [Presenter checklist](user-guide/live-can-demo.md): code tour, expected telemetry, gateway probes, bounded live acquisition and labelled historical fallback. Fresh operator confirmation required. |
 | Change future recording destination/size limits | [Recording storage settings](user-guide/recording-storage.md). Bound at guarded-v2 Connect; no change to active writers or command audit. |
 | Record/reopen the finite RX-v2 software demo | [RX-v2 recording commands](user-guide/session-v2-recording.md). Post-close archive or incremental synthetic stream, not hardware integration. |

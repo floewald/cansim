@@ -18,7 +18,7 @@ const LatestMessages = () => null, EngineeringChart = () => null;
 const result = {};
 vm.runInNewContext(code, { exports: result, React, ...hooks, browserPreview: false,
   invoke(command, args) { return new Promise((resolve, reject) => calls.push({ command, args, resolve, reject })); },
-  WorkbenchShell: () => null, HardwareWorkspace: () => null, CanHardwareSetup: () => null, BenchPlaceholder: () => null,
+  WorkbenchShell: () => null, HardwareWorkspace: () => null, CanHardwareSetup: () => null, VirtualMotorWorkspace: () => null,
   PhysicalMotorBench: () => null, LiveEsp32Gateway: () => null, LiveH2Gateway: () => null,
   FiniteRecordingControls: () => null,
   LatestMessages, EngineeringChart, signalKey: () => "", milliseconds: () => 0, time: () => "", payload: () => "", decodeText: () => "",

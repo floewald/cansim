@@ -5,7 +5,7 @@ const assert=require("node:assert/strict"),ts=require("typescript"),React=requir
 const {renderToStaticMarkup}=require("react-dom/server");
 const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/can-hardware-setup.json"),"utf8"));
 function harness(component="CanHardwareSetup",preview=false){
-  let cursor=0,props={disabled:false,connectAllowed:true,onConnect:async s=>connections.push(s)};
+  let cursor=0,props={disabled:false,value:"",onChange:s=>connections.push(s),connectAllowed:true,onConnect:async s=>connections.push(s)};
   const hooks=[],effects=[],calls=[],pending=[],connections=[],exports={};
   const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,"../src/CanHardwareSetup.tsx"),"utf8"),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   vm.runInNewContext(code,{exports,require(name){
@@ -21,11 +21,23 @@ function harness(component="CanHardwareSetup",preview=false){
   const render=()=>{cursor=0;const t=exports[component](props);while(effects.length)effects.shift()();return t;};
   return{calls,pending,connections,render,html:()=>renderToStaticMarkup(render()),node:(type,label)=>all(render()).find(n=>n.type===type&&(n.props["aria-label"]===label||React.Children.toArray(n.props.children).join("")===label)),change(next){props={...props,...next};render();},unmount:()=>hooks.forEach(h=>h?.cleanup?.())};
 }
-const click=(h,label)=>h.node("button",label).props.onClick();
+const click=(h,label)=>h.node("button",label === "Connect configured capture" ? "Start configured measurement" : label).props.onClick();
 const change=(h,type,label,value)=>h.node(type,label).props.onChange({target:{value}});
 const refresh=async(h,value=fixture)=>{const run=click(h,"Refresh CAN bindings");h.pending.shift().resolve(value);await run;};
 (async()=>{
   const h=harness();h.render();assert.equal(h.calls.length,0,"mount cannot list devices or connect");
+  const picker=harness("SerialEndpointPicker");picker.render();assert.equal(picker.calls.length,0);
+  const scan=click(picker,"Find serial endpoints");
+  assert.equal(picker.calls.at(-1).command,"list_serial_device_candidates");
+  const inventory={candidates:[{endpoint:"/dev/cu.fake-0001",usb:{product:"USB UART",serialNumber:"0001"}}]};
+  picker.pending.shift().resolve(inventory);await scan;
+  assert.equal(picker.connections.length,0,"discovery does not select or open a device");
+  assert.match(picker.html(),/USB UART · 0001 · \/dev\/cu.fake-0001/);
+  change(picker,"select","Detected endpoint","/dev/cu.fake-0001");assert.equal(picker.connections[0],"/dev/cu.fake-0001");
+  const stalePick=picker.node("select","Detected endpoint").props.onChange;
+  const rescan=click(picker,"Find serial endpoints");picker.pending.shift().reject("listing failed");await rescan;
+  stalePick({target:{value:"/dev/cu.fake-0001"}});assert.equal(picker.connections.length,1,"old selection cannot reuse a failed inventory");
+  assert.match(picker.html(),/listing failed/);picker.unmount();
   const query=click(h,"Refresh CAN bindings"),duplicate=click(h,"Refresh CAN bindings");assert.equal(h.calls.length,1);
   h.pending.shift().resolve(fixture);await query;await duplicate;
   assert.match(h.html(),/current app session/);
@@ -45,8 +57,11 @@ const refresh=async(h,value=fixture)=>{const run=click(h,"Refresh CAN bindings")
   const late=click(h,"Refresh CAN bindings"),reply=h.pending.shift();h.unmount();reply.resolve(fixture);await late;assert.equal(h.node("button","Save CAN binding").props.disabled,true);
   assert.ok(h.calls.every(c=>["get_can_hardware_setup","save_can_hardware_binding","remove_can_hardware_binding"].includes(c.command)));
   const c=harness("ConfiguredCanConnection");c.render();assert.equal(c.calls.length,0);await refresh(c);
-  assert.equal(c.node("button","Connect configured capture").props.disabled,true,"refresh must not auto-select a target");
+  assert.equal(c.node("button","Start configured measurement").props.disabled,true,"refresh must not auto-select a target");
   change(c,"select","Configured CAN channel","Bench CAN");
+  c.change({locked:true});assert.equal(c.node("button","Start configured measurement").props.disabled,true);
+  await click(c,"Connect configured capture");assert.equal(c.connections.length,0,"review locks must gate the handler too");
+  c.change({locked:false});assert.equal(c.node("select","Configured CAN channel").props.value,"Bench CAN","cancelled review retains channel selection");
   const connect=click(c,"Connect configured capture"),again=click(c,"Connect configured capture");await connect;await again;
   assert.equal(c.connections.length,1);assert.equal(c.connections[0].network,"Bench CAN");assert.equal(c.connections[0].setupRevision,"1");
   assert.equal(Object.hasOwn(c.connections[0],"endpoint"),false,"native resolves the endpoint, not a caller override");

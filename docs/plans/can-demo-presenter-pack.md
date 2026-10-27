@@ -1,5 +1,28 @@
 # CAN demo presenter pack
 
+## Python config/panel update — 2026-10-26
+
+User requests the implemented authoring example in the existing presentation
+and a short user guide. Related docs checkpoint on `codex/servo-workspace-demo`,
+starting0f71644. The12-slide editable deck retains the historical CAN material,
+updates the Start/Stop sequence for the implemented measurement toolbar and
+adds configuration, panel references and virtual execution examples. The new
+[quickstart](../user-guide/python-panel-quickstart.md) contains complete runnable
+files/commands. These slides demonstrate existing version2 one-shot semantics;
+the cyclic WT4a tracer remains separately documented.
+
+Separate local output: `docs/generated/cansim-python-panel-config-2026-10-26.pptx`,
+325950bytes, SHA-256`32cfd1d6297bf29c31cc4dc274dcf90a25c7d6906e031f786afb4f6fe5e14714`.
+All5 changed/new slides inspected at full size. The other7 slide PNGs are
+byte-identical to the previous rendered deck. Package/layout/font/native-table
+and first-party import checks pass; receipt/previews under
+`target/cansim/python-panel-deck-20261026/build/`. No native PowerPoint or new
+physical demonstration claimed. Source/renderer are versioned, outputs remain
+ignored and the previous deliverable is untouched. The presentation skill kept
+the existing design/editable text/tables and required visual validation.
+
+## Original presenter pack
+
 Base`3d22f075e8553b80e143b80b59b0708499ae2641`, branch
 `codex/can-demo-presenter-pack`. User requested remote preparation and a short
 presentation explaining data transmission, expected results and live analyser

@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from "react";
+import { browserPreview, invoke } from "./desktopBridge";
+
+export interface VirtualRecording {
+  id: string; sessionToken: string; profile: string; state: "recording" | "stopped" | "saved" | "failed";
+  completedFactWrites: string; finalizedFactCount: string | null; failure: string | null;
+}
+interface RecordingFact {
+  sequence: string; atNanos: string; factType: string; detail: string; health: boolean;
+  frame: null | { identifier: string; identifierFormat: string; form: string; payload: number[]; hasPayload: boolean };
+}
+export interface VirtualRecordingPage {
+  recordingId: string; profile: "motor-target-v1";
+  disposition: { kind: "finalized"; final_sequence: string; fact_count: string }
+    | { kind: "uncleanVerifiedPrefix"; verified_through: string | null; fact_count: string };
+  facts: RecordingFact[]; hasMore: boolean; nextSequence: string | null;
+}
+export interface VirtualWorkspaceJob {
+  id: string; kind: string; state: "running" | "succeeded" | "failed"; stage: string;
+  completedFactWrites: string; error: string | null; recording: VirtualRecording | null;
+  inspectionId: string | null; page: VirtualRecordingPage | null;
+}
+const decimal = (value: unknown): value is string => typeof value === "string" && /^[1-9]\d{0,19}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn;
+function checkedPage(page: VirtualRecordingPage): VirtualRecordingPage {
+  // The file's canonical writer ID is not its process-owned handle. The exact
+  // submitted job + selected owned handle bind this page, not string equality
+  // between two deliberately different identity domains.
+  if (!page || !decimal(page.recordingId) || page.profile !== "motor-target-v1" || !Array.isArray(page.facts)
+    || page.facts.length > 256 || !["finalized", "uncleanVerifiedPrefix"].includes(page.disposition?.kind)
+    || typeof page.hasMore !== "boolean" || (page.hasMore ? !decimal(page.nextSequence) : page.nextSequence !== null)) {
+    throw new Error("Invalid or foreign virtual recording page");
+  }
+  for (const fact of page.facts) {
+    if (!decimal(fact.sequence) || !/^(0|[1-9]\d*)$/.test(fact.atNanos) || typeof fact.factType !== "string" || typeof fact.detail !== "string"
+      || (fact.frame && (!Array.isArray(fact.frame.payload) || fact.frame.payload.length > 64
+        || !fact.frame.payload.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)))) throw new Error("Invalid original virtual recording fact");
+  }
+  return page;
+}
+interface PendingPage { jobId: string; recordingId: string; offset: string; history: string[]; }
+interface Props {
+  recording?: VirtualRecording; job: VirtualWorkspaceJob | null; blocked: boolean; uncertain: boolean;
+  onJob(job: VirtualWorkspaceJob): void;
+  onRequestBusy(value: boolean): void;
+}
+
+/** Historical reader only. It never copies the live display cache or drives time. */
+export function VirtualWorkspaceRecordings({recording, job, blocked, uncertain, onJob, onRequestBusy}: Props) {
+  const [attempts, setAttempts] = useState<VirtualRecording[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(recording?.id ?? null);
+  const [page, setPage] = useState<VirtualRecordingPage | null>(null);
+  const [inspectionId, setInspectionId] = useState<string | null>(null);
+  const [offset, setOffset] = useState("1");
+  const [history, setHistory] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [uncertainRead, setUncertainRead] = useState(false);
+  const mounted = useRef(false), generation = useRef(0), inFlight = useRef(false);
+  const pending = useRef<PendingPage | null>(null);
+  const selection = useRef(selectedId); selection.current = selectedId;
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; generation.current++; pending.current = null; onRequestBusy(false); }; }, []);
+  useEffect(() => {
+    if (!recording) return;
+    setAttempts(previous => [...previous.filter(item => item.id !== recording.id), recording]);
+    setSelectedId(previous => previous ?? recording.id);
+  }, [recording?.id, recording?.state, recording?.completedFactWrites, recording?.failure]);
+  useEffect(() => {
+    const expected = pending.current;
+    if (!expected || !job || job.id !== expected.jobId || job.state === "running" || selection.current !== expected.recordingId) return;
+    pending.current = null;
+    try {
+      if (job.state !== "succeeded") throw new Error(job.error ?? "Saved recording read failed");
+      if (!job.inspectionId || !job.page) throw new Error("Saved recording job completed without an immutable page");
+      setPage(checkedPage(job.page)); setInspectionId(job.inspectionId);
+      setOffset(expected.offset); setHistory(expected.history);
+    } catch (reason) { setError(String(reason)); }
+  }, [job]);
+  const selected = attempts.find(item => item.id === selectedId);
+  const mayRead = !browserPreview && !blocked && !busy && !uncertain && !uncertainRead && selected && selected.state !== "recording";
+  async function refresh() {
+    if (browserPreview || inFlight.current || !mounted.current) return;
+    inFlight.current = true; setBusy(true); setError(null); onRequestBusy(true);
+    const epoch = ++generation.current;
+    try {
+      const rows = await invoke<VirtualRecording[]>("list_virtual_recordings", {});
+      if (!mounted.current || epoch !== generation.current) return;
+      if (!Array.isArray(rows) || rows.length > 8 || rows.some(row => !row.id || row.profile !== "motor-target-v1")) throw new Error("Invalid owned virtual recording list");
+      const retained = rows.some(row => row.id === selection.current);
+      setAttempts(rows); setSelectedId(previous => rows.some(row => row.id === previous) ? previous : rows.at(-1)?.id ?? null);
+      if (!retained) {pending.current = null; setPage(null); setInspectionId(null); setOffset("1"); setHistory([]);}
+      // A list refresh does not prove an uncertain Open/read never happened.
+      // Require explicit recovery via the job shown above, not a hidden retry.
+    } catch (reason) { if (mounted.current && epoch === generation.current) setError(String(reason)); }
+    finally { if (mounted.current && epoch === generation.current) { inFlight.current = false; setBusy(false); onRequestBusy(false); } }
+  }
+  async function load(first: string | null, previous: string[]) {
+    if (!mayRead || !selectedId || inFlight.current || !mounted.current || (first !== null && (!inspectionId || !decimal(first)))) return;
+    const id = selectedId, epoch = ++generation.current;
+    inFlight.current = true; setBusy(true); setError(null); onRequestBusy(true);
+    try {
+      const next = await invoke<VirtualWorkspaceJob>(first === null ? "open_virtual_recording" : "read_virtual_recording", first === null
+        ? { recordingId: id } : { inspectionId, firstSequence: first, limit: 256 });
+      if (!mounted.current || epoch !== generation.current || selection.current !== id) return;
+      if (!next.id) throw new Error("Recording read returned no job identity");
+      pending.current = {jobId:next.id, recordingId:id, offset:first ?? "1", history:previous};
+      onJob(next);
+    } catch (reason) {
+      if (mounted.current && epoch === generation.current) { setError(String(reason)); setUncertainRead(true); }
+    } finally { if (mounted.current && epoch === generation.current) { inFlight.current = false; setBusy(false); onRequestBusy(false); } }
+  }
+  return <details aria-label="Saved virtual recordings">
+    <summary>Saved virtual recordings</summary>
+    <p>Historical original evidence · owned recordings in this app process · at most eight handles. Files persist; this is not a restart catalog or replay.</p>
+    <div className="filters">
+      <button onClick={refresh} disabled={busy || browserPreview}>Refresh virtual recordings</button>
+      <label>Recording<select aria-label="Virtual recording" value={selectedId ?? ""} disabled={busy || blocked} onChange={event => {
+        if (inFlight.current || blocked) return;
+        generation.current++; pending.current = null;
+        setSelectedId(event.target.value || null); setPage(null); setInspectionId(null); setOffset("1"); setHistory([]); setError(null); setUncertainRead(false);
+      }}><option value="">Select an owned recording</option>{attempts.map((item,index) => <option key={item.id} value={item.id} title={item.id}>Recording {index+1} · {item.state} · {item.state === "failed" ? `≥${item.completedFactWrites} writes` : `${item.finalizedFactCount ?? item.completedFactWrites} facts`}</option>)}</select></label>
+      <button onClick={() => load(null, [])} disabled={!mayRead}>Open virtual recording</button>
+      <button onClick={() => history.length > 0 && load(history.at(-1)!, history.slice(0,-1))} disabled={!mayRead || !inspectionId || history.length === 0}>Previous virtual recording page</button>
+      <button onClick={() => page?.nextSequence && load(page.nextSequence, [...history, offset])} disabled={!mayRead || !inspectionId || !page?.hasMore}>Next virtual recording page</button>
+    </div>
+    {busy && <p role="status">Submitting one read-only recording job…</p>}
+    {error && <p className="error" role="alert">Saved inspection only: {error}</p>}
+    {uncertainRead && <div className="warning"><p>Read admission reply was lost or rejected. Inspect/recover the current job above; no Open or range request was retried. Engine mutation uncertainty is separate.</p>
+      <button disabled={blocked || busy} onClick={() => {setUncertainRead(false);setError(null);}}>Acknowledge recording read uncertainty</button>
+    </div>}
+    {selected && <details><summary>Recording provenance</summary><p>Owned handle: <code>{selected.id}</code> · virtual run #{selected.sessionToken} · {selected.profile}.</p></details>}
+    {page && <section aria-label="Historical virtual recording page">
+      <h3>{page.disposition.kind === "finalized" ? "Finalized saved evidence" : "Unclean verified prefix"}</h3>
+      <p>{page.recordingId} · {page.profile} · {page.disposition.fact_count} verified facts · page from original sequence {offset}. Historical virtual nanoseconds, not wall-clock or hardware time.</p>
+      <details><summary>Original virtual facts · {page.facts.length} loaded (maximum256)</summary>
+        <div className="table-wrap"><table><caption>Original virtual fact page · immutable reader, not live display export</caption>
+          <thead><tr><th>Sequence</th><th>Virtual ns</th><th>Fact</th><th>Detail</th><th>Frame</th></tr></thead>
+          <tbody>{page.facts.map(fact => <tr key={fact.sequence}><td>{fact.sequence}</td><td>{fact.atNanos}</td><td>{fact.factType}{fact.health ? " · health fact" : ""}</td><td>{fact.detail}</td>
+            <td>{fact.frame ? `${fact.frame.identifier} · ${fact.frame.identifierFormat} · ${fact.frame.form} · ${fact.frame.hasPayload ? fact.frame.payload.map(byte => byte.toString(16).padStart(2,"0")).join(" ") : "no payload"}` : "—"}</td></tr>)}</tbody>
+        </table></div>
+      </details>
+      <p>Finalization describes writer completion, not physical capture or measured actuator motion. Only the loaded page is displayed; paging replaces rows.</p>
+    </section>}
+  </details>;
+}

@@ -3,10 +3,13 @@
 This **opt-in** image joins the existing portable v2 capture
 runtime and one-use motor-target policy to the ESP32 UART/TWAI adapters. It is
 not a receive-only image, a generic CAN transmitter or a new default.
-The native desktop still uses the legacy H2 protocol; do not flash this profile
-to fix a disabled Arm button there. The headless audited host/background path
+The explicit native guarded-v2 monitor uses this profile; legacy H2 remains
+separate and incompatible. Do not flash merely to fix a disabled Arm button.
+The headless audited host/background path
 has one [physical acceptance receipt](../fixtures/session-v2-guarded-2026-10-17.md).
-Native integration and its acceptance remain open; this is not servo proof.
+Native software integration exists; its physical acceptance remains pending.
+The optional powered-servo preflight/neutral controls are software preparation,
+not servo proof or permission to build/flash an image without fresh preflight.
 
 ## Prepare without hardware
 

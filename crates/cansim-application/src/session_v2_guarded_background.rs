@@ -42,6 +42,9 @@ pub enum GuardedMotorSessionV2ActionResult {
 }
 #[derive(Debug, Clone)]
 pub struct GuardedMotorSessionV2LiveSnapshot {
+    /// Constant-space history independent of raw/command display eviction.
+    /// Deliberately outside `control`: readout changes cannot revise authority.
+    pub motor_panel: crate::GuardedMotorPanelEvidence,
     pub selection: Option<GuardedMotorSessionV2Selection>,
     /// Historical only after closed; `armed=false` is not Disarm confirmation.
     pub control: GuardedMotorSessionV2Snapshot,
@@ -115,7 +118,11 @@ impl GuardedMotorSessionV2Handle {
         {
             return Err("stale, foreign, stopping or closed guarded selection".into());
         }
-        if v.queued.is_some() || v.admitted == 8 {
+        // Legacy finite starts keep their eight-admission contract. Repeating
+        // starts retain only one mailbox/result sender, not a receipt history;
+        // the audited owner's explicit cycle budget is their control bound.
+        let finite = v.snapshot.control.cycle_limit == 1;
+        if v.queued.is_some() || (finite && v.admitted == 8) {
             return Err("guarded mailbox full or finite request budget exhausted".into());
         }
         let (tx, rx) = mpsc::sync_channel(1);
@@ -124,7 +131,9 @@ impl GuardedMotorSessionV2Handle {
             action,
             result: tx,
         });
-        v.admitted += 1;
+        if finite {
+            v.admitted += 1;
+        }
         drop(v);
         self.wake.unpark();
         Ok(rx)
@@ -327,6 +336,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                 queued: None,
                 records: VecDeque::new(),
                 snapshot: GuardedMotorSessionV2LiveSnapshot {
+                    motor_panel: crate::GuardedMotorPanelEvidence::default(),
                     selection: Some(GuardedMotorSessionV2Selection {
                         session,
                         revision: 1,
@@ -535,8 +545,12 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> Drop for BackgroundGuardedMotorSessi
     }
 }
 fn semantic(mut value: GuardedMotorSessionV2Snapshot) -> GuardedMotorSessionV2Snapshot {
-    // Repeated evidence coalescing is display/audit metadata, not authority.
+    // Persistence accounting is passive metadata. Only the resulting can_*
+    // eligibility may revoke authority; an unrelated outcome ACK must not
+    // invalidate a displayed Disarm selection while it waits in the mailbox.
     value.coalesced_audit_evidence = 0;
+    value.audit_remaining_bytes = None;
+    value.control_budget_reached = false;
     value
 }
 fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
@@ -599,7 +613,26 @@ fn publish<P: RxSessionV2Port, C: FnMut() -> u64>(
     } else {
         owner.source_records().len() as u64
     };
-    for r in records {
+    let first = total - records.len() as u64;
+    // Publish staged intent and its control snapshot atomically. The pending
+    // command is prepared by the owner, not inferred from a queued UI action;
+    // repeats preserve the same request/time and non-targets leave history.
+    if let Some(request_id) = control.pending
+        && let Some(command) = control
+            .commands
+            .iter()
+            .find(|command| command.request_id == request_id)
+    {
+        v.snapshot
+            .motor_panel
+            .staged(owner.presentation_scope(), *command);
+    }
+    for (offset, r) in records.into_iter().enumerate() {
+        // Observe original settled input before eviction, even when no UI is
+        // mounted and optional recording is absent/closed/failed.
+        v.snapshot
+            .motor_panel
+            .observe(owner.presentation_scope(), first + offset as u64, &r);
         if v.records.len() == v.capacity {
             v.records.pop_front();
         }
@@ -621,6 +654,9 @@ fn close_view(shared: &Shared, error: Option<&str>) {
         v.snapshot.closed = true;
         v.snapshot.selection = None;
         v.snapshot.control.armed = false;
+        v.snapshot.control.can_arm = false;
+        v.snapshot.control.can_target = false;
+        v.snapshot.control.can_disarm = false;
         v.snapshot.control.source_state = None;
         if let Some(e) = error {
             v.snapshot.worker_failure = Some(e.chars().take(256).collect());
@@ -677,12 +713,13 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
                     GuardedMotorSessionV2Action::CancelPending => {
                         GuardedMotorSessionV2ActionResult::PendingCanceled
                     }
-                    _ => GuardedMotorSessionV2ActionResult::IntentStaged {
-                        request_id: owner
+                    _ => {
+                        let request_id = owner
                             .snapshot()
                             .pending
-                            .expect("successful staging has request identity"),
-                    },
+                            .expect("successful staging has request identity");
+                        GuardedMotorSessionV2ActionResult::IntentStaged { request_id }
+                    }
                 })
             };
             publish(owner, shared, recording.as_mut(), producer)?;
@@ -700,6 +737,38 @@ mod startup_tests {
     use cansim_physical::{
         gateway_packet_v2::GatewayPacketV2Codec, gateway_session_payload_v2::SessionPayloadV2,
     };
+
+    #[test]
+    fn audit_byte_accounting_is_not_selection_authority_but_eligibility_is() {
+        let before = GuardedMotorSessionV2Snapshot {
+            target_policy: crate::GuardedMotorTargetPolicyV2::DisconnectedFixture,
+            source_state: Some(RxSessionV2State::Capturing),
+            commands: vec![],
+            cycles_started: 0,
+            cycle_limit: 32,
+            audit_growing: true,
+            audit_remaining_bytes: Some(30000),
+            control_budget_reached: false,
+            commands_omitted: 0,
+            can_arm: true,
+            can_target: false,
+            can_disarm: false,
+            pending: None,
+            armed: false,
+            disarm_confirmed: false,
+            grant_host_deadline_us: None,
+            first_fault: None,
+            audit_failure: None,
+            audit_gap: false,
+            coalesced_audit_evidence: 0,
+        };
+        let mut accounting = before.clone();
+        accounting.audit_remaining_bytes = Some(10000);
+        accounting.control_budget_reached = true;
+        assert_eq!(semantic(before.clone()), semantic(accounting.clone()));
+        accounting.can_arm = false;
+        assert_ne!(semantic(before), semantic(accounting));
+    }
 
     fn vector(text: &str, key: &str) -> Vec<u8> {
         let hex = text
