@@ -14,8 +14,12 @@ Owned desktop/dev server closed before editing. R3 same-token late-revocation
 and actual-peer/audited-host regressions were RED then green.29 package tests,
 strict lint/format,3 packaging contracts and263 Markdown checks PASS. One
 targeted review closed a red-first token-aware capacity finding PASS.
-Next: verified source commit and explicit source-bound guarded build only.
-No new hardware access, flash, reset or movement.
+Source commitd2ec915 builds the source-bound guarded image successfully;
+local bundle `hil/artifacts/rust-r3-20261027-tQIBQy/guarded-image/`, app07a75eb2.
+See the R3 plan for complete image identity/non-claims. Receipt-only commits
+do not replace that source build revision. Next gate: fresh gateway-only flash
+permission/role/port/power/ownership, then separately bounded acceptance.
+No new hardware access, flash, reset or movement has occurred.
 The default C image, incident86 and first startup/PWM latch causes remain open.
 
 ## Active override — isolated Rust gateway experiment

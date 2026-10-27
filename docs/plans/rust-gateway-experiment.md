@@ -265,3 +265,19 @@ are not rerun or claimed. Current-main host/native powered HIL stays pending.
 Next: commit verified source and create the explicit source-bound guarded
 bundle if the pinned toolchain is available. Do not deploy without fresh
 role/port/wiring/power/ownership and flash permission.
+
+Clean source commit `d2ec915f2d0e00988ac8ce52d68b531aad55a9bd` now builds the
+explicit guarded ESP32 image with the pinned SDK/compiler and offline Cargo.
+Create-new bundle:
+`hil/artifacts/rust-r3-20261027-tQIBQy/guarded-image/` (local/ignored).
+Manifest reports source_bound=true, rust-physical-guarded/gateway, expected
+TX linkage and no hardware authorization. All three images, ELF and SDK config
+hashes were independently checked; app418224 bytes fits the1MiB partition.
+App SHA256:
+`07a75eb2a8bf06f25d99276408a1fb14934e6e743c39f9037f830bdc9dbd25bd`.
+Build log/packaging log remain beside the bundle. This receipt-only checkpoint
+does not change the tested source or replace the manifest's build revision.
+No flash/reset/serial opening or further physical command occurred. Default
+C/host/native sources are unchanged; safe/RX profiles were not newly rebuilt.
+Next is a separately authorized gateway-only flash and bounded acceptance,
+not automatic continuation into powered movement.
