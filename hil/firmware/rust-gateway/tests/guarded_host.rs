@@ -104,9 +104,13 @@ fn poll<P: RxSessionV2Port, C: FnMut() -> u64>(
 }
 #[test]
 fn real_audited_host_accepts_rust_results_and_latches_unknown_without_new_control() {
-    for (index, (width, terminal)) in [(1, Some(SessionTerminalV2::ControllerSuccess)), (7, None)]
-        .into_iter()
-        .enumerate()
+    for (index, (width, terminal, late_disarm)) in [
+        (1, Some(SessionTerminalV2::ControllerSuccess), false),
+        (7, None, false),
+        (1, Some(SessionTerminalV2::ControllerSuccess), true),
+    ]
+    .into_iter()
+    .enumerate()
     {
         let clock = Arc::new(AtomicU64::new(0));
         let host_clock = clock.clone();
@@ -119,7 +123,7 @@ fn real_audited_host_accepts_rust_results_and_latches_unknown_without_new_contro
         let port = Port {
             runtime: Guarded::new(7, 11),
             bytes: VecDeque::new(),
-            clock,
+            clock: clock.clone(),
             path: path.clone(),
             width,
             calls: calls.clone(),
@@ -178,6 +182,11 @@ fn real_audited_host_accepts_rust_results_and_latches_unknown_without_new_contro
                     .iter()
                     .any(|c| matches!(c.phase, GuardedCommandPhaseV2::TerminalObserved { .. }))
             });
+            if late_disarm {
+                // Model an operator observing the motor past the 30s grant.
+                // No wall-clock wait and no extension of target permission.
+                clock.store(40_000_000, Ordering::SeqCst);
+            }
             owner.request_disarm().unwrap();
             poll(&mut owner, |s| s.disarm_confirmed);
             owner.request_stop();

@@ -111,6 +111,20 @@ with old-scope sequenced evidence before the new boundary. Controller-admitted
 work blocks replacement and holds Stop pending until a known terminal. Unknown
 does not retire it or authorize retry. Disarm never proves actuator stop.
 
+In the R3 repair, Disarm may revoke its exact same-scope **still-retained**
+grant even at/after the30s lease. Expiry limits MoveTo admission and final CAN
+enqueue, not revocation. A late Disarm retires any pending target as Expired
+before its Disarmed reply; it does not renew a lease or clear live/Unknown
+controller work. Wrong tokens/stale scope cannot revoke another grant when
+the rejection fits available evidence capacity. Capacity exhaustion still
+fails the whole source closed; it never drops evidence to keep a grant usable.
+If an earlier expiry path already discarded the token, NotArmed remains a
+refusal; no tombstone, fabricated acknowledgement or automatic retry is added.
+The existing Unknown branch separately retains the exact revoked token in
+live controller work and can acknowledge that revocation without retiring it.
+The default C image is unchanged. This software repair is not yet deployed or
+physically verified; the previous powered move used the older image.
+
 The platform consumes alerts before UART and again before final fresh-time
 dispatch. Hardware submission uses single-shot, zero software TX queue slots,
 and no retransmission loop. Only controller-success or controller-error is

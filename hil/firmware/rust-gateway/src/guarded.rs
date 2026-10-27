@@ -244,10 +244,14 @@ impl Guarded {
         {
             return self.reject(q, Reject::ControllerFault, now);
         }
+        // Reserve cancellation space only when this request can cancel. An
+        // unrelated token needs one rejection, not a spurious capacity fault.
         let retire = self.intent.is_some()
             && !matches!(q.request.control, TxControlV2::Arm)
-            && (matches!(q.request.control, TxControlV2::Disarm { .. })
-                || self.grant.is_some_and(|g| now >= g.expires));
+            && (matches!(q.request.control, TxControlV2::Disarm { grant_id }
+                    if self.grant.is_some_and(|g| g.token == grant_id))
+                || matches!(q.request.control, TxControlV2::MoveTo { .. })
+                    && self.grant.is_some_and(|g| now >= g.expires));
         self.reserve(if retire { 2 } else { 1 }, now)?;
         if let TxControlV2::Arm = q.request.control {
             if self.grant.is_some() {
@@ -296,6 +300,24 @@ impl Guarded {
         let Some(mut grant) = self.grant else {
             return self.reject(q, Reject::NotArmed, now);
         };
+        if matches!(q.request.control, TxControlV2::Disarm { .. }) {
+            // The lease limits sending, not revoking that exact retained token.
+            // Check identity before mutation; never extend expiry or retire live
+            // controller work merely because the operator disarmed late.
+            if token != grant.token {
+                return self.reject(q, Reject::GrantMismatch, now);
+            }
+            self.retire(
+                if now >= grant.expires {
+                    Reject::Expired
+                } else {
+                    Reject::SessionFenced
+                },
+                now,
+            )?;
+            self.grant = None;
+            return self.result(q.id, TxResultBodyV2::Disarmed { grant_id: token }, now);
+        }
         if now >= grant.expires {
             self.retire(Reject::Expired, now)?;
             self.grant = None;
@@ -305,11 +327,6 @@ impl Guarded {
             return self.reject(q, Reject::GrantMismatch, now);
         }
         match q.request.control {
-            TxControlV2::Disarm { .. } => {
-                self.retire(Reject::SessionFenced, now)?;
-                self.grant = None;
-                self.result(q.id, TxResultBodyV2::Disarmed { grant_id: token }, now)
-            }
             TxControlV2::MoveTo { .. } => {
                 if grant.used != Use::Fresh {
                     return self.reject(q, Reject::AlreadyConsumed, now);

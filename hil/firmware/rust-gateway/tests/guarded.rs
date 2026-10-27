@@ -211,6 +211,224 @@ fn final_expiry_and_queue_refusal_cannot_retry_or_orphan_intent() {
 }
 
 #[test]
+fn late_disarm_revokes_only_its_retained_grant_without_extending_move_permission() {
+    for now in [29_999_999, 30_000_000, 40_000_000] {
+        let (mut r, s) = ready();
+        let g = arm(&mut r, s, 0);
+        target(&mut r, s, g, 1);
+        assert!(r.dispatch(2, |_| true).unwrap());
+        drain(&mut r);
+        r.complete(1, Some(SessionTerminalV2::ControllerSuccess), 3)
+            .unwrap();
+        drain(&mut r);
+        tx(&mut r, s, 12, TxControlV2::Disarm { grant_id: g }, now);
+        assert_eq!(
+            results(drain(&mut r)),
+            [TxResultBodyV2::Disarmed { grant_id: g }]
+        );
+        assert!(
+            !r.dispatch(now, |_| panic!("revocation cannot send CAN"))
+                .unwrap()
+        );
+        target(&mut r, s, g, now + 1);
+        assert!(matches!(
+            results(drain(&mut r))[0],
+            TxResultBodyV2::Rejected {
+                reason: TxRejectionReasonV2::NotArmed,
+                ..
+            }
+        ));
+        let next = arm(&mut r, s, now + 2);
+        assert_ne!(next, g); // New permission needs an explicit fresh Arm/token.
+    }
+}
+
+#[test]
+fn late_wrong_token_or_scope_cannot_revoke_the_retained_grant() {
+    let (mut r, s) = ready();
+    let g = arm(&mut r, s, 0);
+    let mut foreign = s;
+    foreign.identity.nonce = [2; 16];
+    tx(
+        &mut r,
+        foreign,
+        12,
+        TxControlV2::Disarm { grant_id: g },
+        30_000_000,
+    );
+    assert!(matches!(
+        results(drain(&mut r))[0],
+        TxResultBodyV2::Rejected {
+            reason: TxRejectionReasonV2::StaleScope,
+            ..
+        }
+    ));
+    let mut wrong = g;
+    wrong[0] ^= 1;
+    tx(
+        &mut r,
+        s,
+        13,
+        TxControlV2::Disarm { grant_id: wrong },
+        30_000_001,
+    );
+    assert!(matches!(
+        results(drain(&mut r))[0],
+        TxResultBodyV2::Rejected {
+            reason: TxRejectionReasonV2::GrantMismatch,
+            ..
+        }
+    ));
+    tx(
+        &mut r,
+        s,
+        14,
+        TxControlV2::Disarm { grant_id: g },
+        30_000_002,
+    );
+    assert_eq!(
+        results(drain(&mut r)),
+        [TxResultBodyV2::Disarmed { grant_id: g }]
+    );
+    assert!(
+        !r.dispatch(30_000_003, |_| panic!("invalid or revoked grant"))
+            .unwrap()
+    );
+}
+
+#[test]
+fn late_disarm_does_not_retire_live_controller_or_invent_a_discarded_grant() {
+    let (mut r, s) = ready();
+    let g = arm(&mut r, s, 0);
+    target(&mut r, s, g, 1);
+    r.dispatch(2, |_| true).unwrap();
+    drain(&mut r);
+    tx(
+        &mut r,
+        s,
+        12,
+        TxControlV2::Disarm { grant_id: g },
+        30_000_000,
+    );
+    assert_eq!(
+        results(drain(&mut r)),
+        [TxResultBodyV2::Disarmed { grant_id: g }]
+    );
+    assert_eq!(r.controller_tx_id(), Some(1));
+    tx(&mut r, s, 13, TxControlV2::Arm, 30_000_001);
+    assert!(matches!(
+        results(drain(&mut r))[0],
+        TxResultBodyV2::Rejected {
+            reason: TxRejectionReasonV2::ControllerFault,
+            ..
+        }
+    ));
+
+    let (mut r, s) = ready();
+    let g = arm(&mut r, s, 0);
+    target(&mut r, s, g, 30_000_000);
+    assert!(matches!(
+        results(drain(&mut r))[0],
+        TxResultBodyV2::Rejected {
+            reason: TxRejectionReasonV2::Expired,
+            ..
+        }
+    ));
+    tx(
+        &mut r,
+        s,
+        12,
+        TxControlV2::Disarm { grant_id: g },
+        30_000_001,
+    );
+    assert!(matches!(
+        results(drain(&mut r))[0],
+        TxResultBodyV2::Rejected {
+            reason: TxRejectionReasonV2::NotArmed,
+            ..
+        }
+    ));
+    assert!(
+        !r.dispatch(30_000_002, |_| panic!("expired move cannot enqueue"))
+            .unwrap()
+    );
+}
+
+#[test]
+fn wrong_disarm_reserves_only_its_rejection_not_a_foreign_intent_cancellation() {
+    let (mut r, s) = ready();
+    let g = arm(&mut r, s, 0);
+    target(&mut r, s, g, 1);
+    let mut wrong = g;
+    wrong[0] ^= 1;
+    // Three rejections leave just one ordinary output slot. A wrong token
+    // cannot cancel the pending target and needs only its own rejection slot.
+    for id in 20..23 {
+        tx(
+            &mut r,
+            s,
+            id,
+            TxControlV2::MoveTo {
+                grant_id: wrong,
+                target_ticks: 500,
+            },
+            2,
+        );
+    }
+    tx(&mut r, s, 23, TxControlV2::Disarm { grant_id: wrong }, 3);
+    assert_eq!(r.failure(), None);
+    let packets = drain(&mut r);
+    assert_eq!(packets.len(), 4);
+    assert!(results(packets).iter().all(|v| matches!(
+        v,
+        TxResultBodyV2::Rejected {
+            reason: TxRejectionReasonV2::GrantMismatch,
+            ..
+        }
+    )));
+    // The legitimate grant/intent survived the foreign request.
+    assert!(r.dispatch(4, |_| true).unwrap());
+    assert_eq!(r.controller_tx_id(), Some(1));
+}
+
+#[test]
+fn matching_disarm_still_reserves_cancellation_and_ack_before_mutation() {
+    let (mut r, s) = ready();
+    let g = arm(&mut r, s, 0);
+    target(&mut r, s, g, 1);
+    let mut wrong = g;
+    wrong[0] ^= 1;
+    for id in 20..23 {
+        tx(
+            &mut r,
+            s,
+            id,
+            TxControlV2::MoveTo {
+                grant_id: wrong,
+                target_ticks: 500,
+            },
+            2,
+        );
+    }
+    let packet = TxRequestPayloadV2 {
+        scope: s,
+        control: TxControlV2::Disarm { grant_id: g },
+    }
+    .to_packet(GatewayRequestId::new(23))
+    .unwrap();
+    let result = GatewayPacketV2Codec::encode(&packet)
+        .into_iter()
+        .try_for_each(|b| r.receive_byte(b, 30_000_000));
+    assert_eq!(result, Err(Fault::Capacity));
+    assert_eq!(r.failure(), Some(Fault::Capacity));
+    assert_eq!(r.controller_tx_id(), None);
+    assert_eq!(
+        r.dispatch(30_000_001, |_| panic!("capacity failure cannot enqueue")),
+        Err(Fault::Capacity)
+    );
+}
+
+#[test]
 fn fresh_start_cancels_old_intent_before_new_floor_but_retry_does_not_revoke() {
     let (mut r, s) = ready();
     let g = arm(&mut r, s, 0);
@@ -263,10 +481,22 @@ fn unknown_keeps_controller_live_and_blocks_replacement_and_new_arm() {
             ..
         }
     ));
-    tx(&mut r, s, 13, TxControlV2::Disarm { grant_id: g }, 6);
-    drain(&mut r);
+    tx(
+        &mut r,
+        s,
+        13,
+        TxControlV2::Disarm { grant_id: g },
+        30_000_000,
+    );
+    assert_eq!(
+        results(drain(&mut r)),
+        [TxResultBodyV2::Disarmed { grant_id: g }]
+    );
     assert_eq!(r.controller_tx_id(), Some(1));
-    assert!(!r.dispatch(7, |_| panic!("unknown cannot retry")).unwrap());
+    assert!(
+        !r.dispatch(30_000_001, |_| panic!("unknown cannot retry"))
+            .unwrap()
+    );
 }
 
 #[test]
@@ -373,13 +603,19 @@ fn expiry_request_retires_original_intent_and_failed_parser_discards_old_partial
             .collect::<Vec<_>>(),
         [11, 12]
     );
-    assert!(results(packets).iter().all(|r| matches!(
-        r,
+    let values = results(packets);
+    assert!(matches!(
+        values[0],
         TxResultBodyV2::Rejected {
             reason: TxRejectionReasonV2::Expired,
             ..
         }
-    )));
+    ));
+    assert_eq!(values[1], TxResultBodyV2::Disarmed { grant_id: g });
+    assert!(
+        !r.dispatch(30_000_000, |_| panic!("expired intent was retired"))
+            .unwrap()
+    );
     let g = arm(&mut r, s, 30_000_001);
     target(&mut r, s, g, 30_000_002);
     assert!(r.dispatch(30_000_003, |_| true).unwrap());

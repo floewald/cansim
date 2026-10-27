@@ -2,6 +2,22 @@
 
 Updated: 2026-10-26. Inspect Git before acting. This is not hardware permission.
 
+## Active R3 override — 2026-10-27
+
+User authorizes the related delayed-Disarm software repair in the existing
+Rust experiment branch; see [R3 scope](rust-gateway-experiment.md#r3--delayed-disarm-revocation-repair-2026-10-27).
+Main is separately at96e1ac5 with user HIL edits preserved. Powered neutral
+produced observed motion and quiet settling; a delayed Disarm returned Expired.
+The native session stopped/closed normally and audit/traffic finalized, without
+confirmed Disarm. Operator confirms servo unpowered and both ESPs unplugged.
+Owned desktop/dev server closed before editing. R3 same-token late-revocation
+and actual-peer/audited-host regressions were RED then green.29 package tests,
+strict lint/format,3 packaging contracts and263 Markdown checks PASS. One
+targeted review closed a red-first token-aware capacity finding PASS.
+Next: verified source commit and explicit source-bound guarded build only.
+No new hardware access, flash, reset or movement.
+The default C image, incident86 and first startup/PWM latch causes remain open.
+
 ## Active override — isolated Rust gateway experiment
 
 User approves a separate Rust-on-ESP-IDF receive-only gateway experiment,

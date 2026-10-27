@@ -694,3 +694,14 @@ prefix it was meant to report. A real delayed-overflow regression reproduced
 this. Join cleanup, retain the original failure, and obtain the independent
 passive snapshot; do not equate cleanup failure with missing source evidence.
 Success-only or mutated-report tests cannot prove this failure-reporting path.
+
+## 2026-10: Reserve evidence for the request's actual effects
+
+The late-Disarm review found that a wrong token reserved both cancellation and
+reply space despite being unable to cancel the pending target. With one slot
+free, that caused a Capacity fault and revoked an unrelated retained grant.
+A red-first Rust gateway regression now preserves that grant/intent and emits
+only the rejection; the matching-token near miss still reserves both outcomes
+before mutation and fails closed if they cannot fit. Validate the identity
+used by capacity preflight as well as the identity used by mutation. True
+evidence exhaustion remains a source fault, not permission to drop evidence.

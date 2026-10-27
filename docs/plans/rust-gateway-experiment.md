@@ -200,3 +200,68 @@ restoration or further hardware action. This is one low-rate fixed-target
 acceptance, not arbitrary TX/native UI/soak/actuator proof or incident#86 closure.
 The silence did not reproduce; cause remains unknown. Next decision: integration
 and separately bounded comparison/servo-demo acceptance, not more automatic runs.
+
+## R3 — delayed Disarm revocation repair (2026-10-27)
+
+Resume this related repair on existing `codex/rust-gateway-experiment`, head
+`3d585d7`; do not stack a new branch or import unrelated main work. User
+authorizes software repair after a powered neutral move settled quietly but
+Disarm arrived beyond the30s lease and returned Expired. Gateway/ECU are now
+unplugged and servo unpowered. The owned desktop stopped capture normally,
+closed resources and finalized audit/traffic; Disarm remained unconfirmed.
+Original private evidence stays in the main worktree's ignored preparation
+receipt and native recording directory; no raw bench data is committed.
+
+Outcome: a same-scope Disarm for the exact still-retained grant can revoke it
+and emit Disarmed even at/after its deadline. Expiry still prevents MoveTo at
+request and final controller enqueue. Revocation does not renew permission,
+cancel controller work, remove Unknown or prove actuator stop. No new tokens,
+retired-token tombstones, automatic retry/re-arm, timeout extension, generic
+CAN transmission, host/UI change, C firmware repair or flash in this slice.
+If an earlier expiry path already discarded a grant, do not invent its token
+or confirmation: NotArmed remains valid. The pre-existing Unknown branch is
+separate: its live controller record retains the exact revoked token and can
+acknowledge that revocation without clearing Unknown/controller work. Invalid
+tokens must not revoke a different retained grant when their rejection fits;
+true evidence-capacity exhaustion still faults the source closed. Current
+default C behavior is unchanged.
+
+| Claim | Smallest evidence | Near miss | Still unproven |
+| --- | --- | --- | --- |
+| Late matching revocation is acknowledged | Real Rust reducer at deadline and later, fresh/consumed/pending grants | Wrong grant/stale scope cannot revoke; no retained grant cannot acknowledge | Hardware delivery and native repeated cycles |
+| Revocation cannot enable transmission or retire controller work | Enqueue spy, final expiry, retained controller identity and Unknown tests | Expired MoveTo and old-token reuse never enqueue | Electrical motion/stop and load |
+| Existing host consumes the actual reply | Actual Rust peer and real audited owner/storage with injected time beyond lease | Audit still precedes sole write; controller enqueue count unchanged | Current-main powered native integration/HIL |
+
+TDD: narrow failing reducer/composition tests first, bounded repair, one
+targeted independent review of scope/token/expiry/controller fences, then
+native package tests/strict lint/format, packaging contracts and docs. Build a
+new source-bound guarded image only after verified source commit if the pinned
+cross-toolchain remains available; no deployment authority follows.
+
+AI/API impact: existing typed Disarm operation/result and shared host consume
+the same producer bytes; no GUI-only recovery, new API, capability or physical
+permission. Physical MCP tools remain unsupported as documented in main's AI
+guide; this firmware repair does not claim that parity or change host policy.
+
+### R3 verified software checkpoint
+
+Four reducer regressions first failed with Expired rather than revocation;
+the real audited-host delayed case also failed before repair. The bounded
+revocation branch now handles its matching token before the send-expiry guard.
+One targeted reviewer found over-reservation for wrong-token Disarm with one
+free output slot. That case failed red with Capacity; token-aware preflight
+repairs it. A matching-token near miss still needs cancellation plus reply
+space and preserves Capacity/no-enqueue. Its assertion was corrected to expect
+the retained error from dispatch, not Ok(false); no fault was suppressed.
+Same reviewer closed the finding PASS; no additional review round.
+
+Final package tests PASS29 (including actual-peer/audited-host composition),
+strict all-target Clippy PASS, format PASS, three packaging contracts PASS,
+docs263 Markdown PASS and diff whitespace PASS. Logs remain local under
+`/tmp/cansim-rust-r3-{final-tests,lint,packaging-tests,docs}.log`; red evidence
+uses `red`, `host-red` and `capacity-red` suffixes. Only this standalone firmware
+package and related docs/tests changed: product-core/native/frontend gates
+are not rerun or claimed. Current-main host/native powered HIL stays pending.
+Next: commit verified source and create the explicit source-bound guarded
+bundle if the pinned toolchain is available. Do not deploy without fresh
+role/port/wiring/power/ownership and flash permission.
