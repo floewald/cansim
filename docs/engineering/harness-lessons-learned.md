@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Preserve raw JSON through the actual transport envelope
+
+The shared-desktop bridge's first real Tool request failed before dispatch:
+Serde's internally tagged enum buffers its variant and cannot deserialize
+`serde_json::RawValue` directly. An externally tagged private envelope preserves
+the direct parser and duplicate-field rejection. Keep an actual socket and
+stdio-to-owner composition test; compiling structs or passing only Hello does
+not establish Tool compatibility. The independent SDK reproduced the failure
+and passed after rebuilding the fixed host and adapter. This changes no physical
+authority or client trust boundary.
+
 ## 2026-10: A search-path miss is not an acquisition failure
 
 A one-shot analyser check refused its gateway opening because the original
@@ -43,8 +54,10 @@ The virtual workspace review found that lost New-run/reload replies strand a
 UI that can refresh only its old token. Keep stale-token mutation refusal, but
 offer explicit passive current-owner recovery, including after webview reload.
 Test successful native replacement plus lost response, then recover and act on
-the new token. Recovery must neither start nor replace a run and must not happen
-on mount. The same boundary check found serde internally tagged unit variants
+the new token. Recovery must neither start nor replace a run. The later shared
+desktop/MCP slice permits passive current-owner following on mount, but never
+uses it to acknowledge a lost-mutation uncertainty latch. The same boundary
+check found serde internally tagged unit variants
 ignore extra keys despite `deny_unknown_fields`; empty struct variants preserve
 the strict no-extra-input contract. Exercise actual JSON, not only Rust enums.
 

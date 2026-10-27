@@ -3,17 +3,27 @@
 Updated: 2026-10-27. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
-## Active implementation — shared desktop / MCP virtual session
+## Completed software milestone — shared desktop / MCP virtual session
 
 User authorizes complete implementation with subagents, following the
 [shared-owner plan](shared-desktop-mcp-session.md). Same unmerged demo branch,
-checkpoint595617f; preserve user HIL-document/PulseView edits. Common application
-owner and passive-follow frontend focused regressions pass. Native shared
-ownership and authenticated/revocable loopback bridge with stdio MCP attachment
-are in progress; do not claim feature completion from those internal checkpoints.
-Independent official SDK acceptance of the prior standalone server passed.
-Next: bridge/native/MCP composition, shared SDK/native walkthrough, one targeted
-authority review and final relevant gates. No physical action, push or merge.
+checkpoint595617f, common-owner commit `df74a38`; preserve user HIL-document/
+PulseView edits. Native and MCP now share one revision-guarded virtual owner,
+with explicit read-only/default revocable access and passive-follow UI. Final
+core gate PASS:758 executable tests, doctests, format/strict lint and279 Markdown
+files. Native106 tests/strict lint and reference frontend aggregate/build PASS.
+Official SDK shared-owner composition, targeted authority review and actual
+native bundled/generated cyclic panel/chart walkthrough PASS. The Documents
+load pause was a user-confirmed macOS permission prompt; no permission bypass.
+Two package-scoped subprocess Initialize timeouts remain unexplained and retained
+in the plan: full-workspace versions, direct execution and current-binary SDK
+composition pass without a timeout increase or speculative runtime repair.
+
+Next eligible product slice: WT4b managed virtual recording/save/reopen, then
+read-only recording tools using the same application reader—not display-row
+exports. This milestone is worth software-only review/integration; it is not
+physical-servo acceptance or closure of ESP incident#86. No physical action,
+push or merge. Test app/dev server were closed; hardware stayed untouched.
 
 AI operability is now a cross-cutting product/delivery rule, not just the first
 MCP slice. See the [harness impact check](../engineering/harness.md#aiapi-impact-check)

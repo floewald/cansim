@@ -3,16 +3,23 @@
 //! Local stdio adapter for the version1 virtual application API. No device or
 //! filesystem tool is exposed. See docs/plans/virtual-automation-mcp.md.
 
+mod bridge;
 mod projection;
 mod tools;
+pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 
-use cansim_application::{MotorWorkspaceDefinition, VirtualAutomationWorkspace};
+use cansim_application::{
+    MotorWorkspaceDefinition, SharedVirtualWorkspace, VirtualAutomationWorkspace,
+};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};
 use std::{
     collections::HashSet,
     io::{self, BufRead, Read, Write},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 pub const MAX_MESSAGE_BYTES: usize = 65536;
@@ -65,7 +72,7 @@ struct Empty {}
 /// Single serialized connection. Instance identity separates old-process tokens
 /// without pretending that an opaque token authenticates a hostile local peer.
 pub struct McpServer {
-    pub(crate) owner: VirtualAutomationWorkspace,
+    pub(crate) backend: Backend,
     pub(crate) allow_control: bool,
     pub(crate) instance: String,
     initialized: bool,
@@ -74,22 +81,65 @@ pub struct McpServer {
     messages: usize,
 }
 
+pub(crate) enum Backend {
+    Standalone(Box<VirtualAutomationWorkspace>),
+    Shared {
+        owner: Arc<Mutex<SharedVirtualWorkspace>>,
+        lease: Arc<AtomicBool>,
+    },
+    Desktop(DesktopClient),
+}
+
 impl McpServer {
     #[must_use]
     pub fn new(definition: MotorWorkspaceDefinition, allow_control: bool) -> Self {
-        static INSTANCE: AtomicU64 = AtomicU64::new(0);
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        Self {
-            owner: VirtualAutomationWorkspace::new(definition, allow_control),
+        let owner = VirtualAutomationWorkspace::new(definition, allow_control);
+        let instance = owner.inspect().expect("new standalone owner").instance_id;
+        Self::from_backend(
+            Backend::Standalone(Box::new(owner)),
             allow_control,
-            instance: format!(
-                "{}-{nonce}-{}",
-                std::process::id(),
-                INSTANCE.fetch_add(1, Ordering::Relaxed)
-            ),
+            instance,
+        )
+    }
+
+    /// A revocable adapter for the desktop's exact application owner. Disable
+    /// synchronizes its lease change with this mutex; tools recheck under lock.
+    pub fn shared(
+        owner: Arc<Mutex<SharedVirtualWorkspace>>,
+        lease: Arc<AtomicBool>,
+        allow_control: bool,
+    ) -> Result<Self, String> {
+        let guard = owner.lock().map_err(|_| "shared virtual owner poisoned")?;
+        if !lease.load(Ordering::SeqCst) {
+            return Err("desktop AI access is disabled".into());
+        }
+        let instance = guard.instance_id().to_owned();
+        drop(guard);
+        Ok(Self::from_backend(
+            Backend::Shared { owner, lease },
+            allow_control,
+            instance,
+        ))
+    }
+
+    /// Attach only to an explicitly enabled desktop. Failure never creates an
+    /// independent engine, and a client flag cannot widen desktop permission.
+    pub fn attach(endpoint: &str, token: &str, allow_control: bool) -> Result<Self, String> {
+        let client = DesktopClient::connect(endpoint, token)?;
+        let instance = client.info().instance_id.clone();
+        let allow_control = allow_control && client.info().allow_control;
+        Ok(Self::from_backend(
+            Backend::Desktop(client),
+            allow_control,
+            instance,
+        ))
+    }
+
+    fn from_backend(backend: Backend, allow_control: bool, instance: String) -> Self {
+        Self {
+            backend,
+            allow_control,
+            instance,
             initialized: false,
             ready: false,
             seen_ids: HashSet::new(),
@@ -180,7 +230,11 @@ impl McpServer {
             return Ok(json!({
                 "protocolVersion":PROTOCOL_VERSION, "capabilities":{"tools":{"listChanged":false}},
                 "serverInfo":{"name":"cansim-virtual","version":env!("CARGO_PKG_VERSION")},
-                "instructions":"Cansim API v1. Separate, finite virtual session only; not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique request IDs; do not automatically retry mutations."
+                "instructions": if matches!(self.backend, Backend::Standalone(_)) {
+                    "Cansim API v1. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
+                } else {
+                    "Cansim API v1. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
+                }
             }));
         }
         if !self.ready {
@@ -189,7 +243,9 @@ impl McpServer {
         match request.method.as_str() {
             "tools/list" => {
                 params::<Empty>(request.params.as_deref()).map_err(invalid)?;
-                Ok(json!({"tools":tools::catalogue(self.allow_control)}))
+                Ok(
+                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_)))}),
+                )
             }
             "tools/call" => {
                 let call: ToolCall = params(request.params.as_deref()).map_err(invalid)?;

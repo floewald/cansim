@@ -1564,6 +1564,7 @@ fn main() {
         .manage(hardware_setup::NativeCanSetup::default())
         .manage(hardware_setup_storage::CanSetupStorageIo::default())
         .manage(virtual_motor_workspace::NativeVirtualMotorWorkspace::default())
+        .manage(virtual_motor_workspace::NativeVirtualAiAccess::default())
         .manage(DesktopState {
             gateway_leases: gateway_lease::GatewayLeases::default(),
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
@@ -1579,6 +1580,9 @@ fn main() {
             virtual_motor_workspace::load_virtual_motor_workspace,
             virtual_motor_workspace::get_virtual_motor_workspace,
             virtual_motor_workspace::control_virtual_motor_workspace,
+            virtual_motor_workspace::get_virtual_ai_access,
+            virtual_motor_workspace::enable_virtual_ai_access,
+            virtual_motor_workspace::disable_virtual_ai_access,
             hardware_setup::get_can_hardware_setup,
             hardware_setup::save_can_hardware_binding,
             hardware_setup::remove_can_hardware_binding,

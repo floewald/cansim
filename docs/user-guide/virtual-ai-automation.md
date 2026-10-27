@@ -1,11 +1,68 @@
 # Use Cansim from a compatible AI client
 
-The first local automation tracer exposes a **separate virtual motor workspace**
-through MCP stdio. It uses the same Rust `MotorWorkspaceSession` as desktop
-Bench, not a second simulator. It does **not** attach to an open desktop session,
-access ESPs, control the servo, or fix the parked gateway fault.
+MCP stdio supports two explicit modes: attach to the desktop's **same virtual
+motor workspace**, or run a separate standalone workspace. Both reuse the same
+Rust application owner and simulation rules. Neither accesses ESPs, controls
+the servo, or fixes the parked gateway fault.
 
-## Start read-only
+## Attach to the desktop workspace
+
+Build the adapter once from the repository root:
+
+```text
+cargo build -p cansim-automation
+```
+
+In desktop **Bench / virtual workspace**, load a generated definition if needed.
+Expand **AI access**, leave **Read only** selected initially, and explicitly
+enable access. Show/copy the client configuration only when ready to put it in
+your MCP client's settings. The config contains an absolute executable path,
+`--desktop-endpoint 127.0.0.1:PORT`, and `CANSIM_DESKTOP_TOKEN` in its environment.
+It is a temporary credential: treat the copied configuration as a secret. It is
+not automatically saved, exported or copied. The adapter binary must exist;
+development lookup uses its sibling path or this checkout's debug build, not
+an unverified executable from PATH. This is development integration, not an
+installer/packaged-sidecar promise.
+
+On macOS, loading a definition from Documents may pause for the app's folder
+permission prompt. This is separate from simulation state or AI access. Grant
+access only if you intend it; a generated test file in a non-protected local
+folder also works. A newly built/test app can have a different permission scope
+from your existing installed copy.
+
+An attached client observes and operates the exact run visible in Bench. Passive
+UI refresh follows AI changes without advancing simulation time. The snapshot
+shows instance, session reference and revision. Every attached mutation requires
+`expected_revision`, including opening a definition. Use the decimal string
+from the latest inspection; an empty desktop owner reports revision`"0"`.
+Two callers using the same revision cannot both mutate the run. On a stale
+refusal, inspect and decide deliberately; do not silently retry or switch runs.
+
+To allow virtual execution, Disable access, choose **Virtual control**, then
+Enable and replace the client config. A client launch flag cannot widen the
+desktop's read-only grant. Disable revokes queued/new access, but **does not
+Stop** the simulation. A mutation already admitted before Disable can finish.
+Closing an attached MCP client also leaves the desktop run intact. Closing the
+desktop closes the bridge. After Disable/re-enable, the old credential is
+invalid; do not expect old client configuration to reconnect automatically.
+
+The bridge listens only on127.0.0.1 at an ephemeral port while explicitly
+enabled. It is a private authenticated JSON transport, **not** an HTTP endpoint
+or an MCP HTTP server. MCP clients still launch the stdio adapter. Requests
+have bounded allocation,500ms server read/write deadlines and4096 authenticated
+request IDs per enabled bridge. Re-enable deliberately when that budget is
+exhausted. No request is retried automatically after a lost reply. The desktop
+UI retains an uncertainty warning until explicit Refresh/recovery; periodic
+refresh alone does not acknowledge a possibly completed action.
+
+Trust boundary: an OS-random256-bit bearer credential prevents accidental or
+unauthorized local clients, not malicious software running as the same account.
+An unauthenticated peer can temporarily occupy the serialized listener until
+its bounded timeout, so this is not a hostile multi-user service. No public
+listener, file tools, arbitrary CAN send, recording save or physical control is
+added. Your AI client may send workspace/results to its model provider.
+
+## Standalone mode: start read-only
 
 Build once from the repository root:
 
@@ -28,11 +85,11 @@ on your client. Substitute your repository's absolute binary path:
 }
 ```
 
-There is no background network listener, port, API key or cloud service to set
-up. The client owns the subprocess and its standard input/output. This slice is
-verified with real subprocess protocol tests, **not every AI client's settings
-UI or end-to-end compatibility**. Supported MCP version:2025-11-25. A client
-must negotiate initialization before calling tools.
+Standalone mode has no listener or credential. The client owns the subprocess
+and its separate in-memory run. Attachment failure never falls back to this
+mode. Supported MCP version:2025-11-25; initialize before calling tools.
+Real subprocess tests and an independent official SDK client are distinct from
+every AI vendor's settings UI or native-host compatibility.
 
 Default tools:
 
@@ -57,7 +114,8 @@ Python authoring/generation remains a separate explicit step; see the
 
 ## Opt into virtual execution
 
-Only when you want the client to operate its own virtual workspace, add:
+Only when you want the standalone client to operate its own virtual workspace,
+add:
 
 ```json
 ["--allow-virtual-control"]
@@ -78,6 +136,9 @@ workspace. It exposes these additional tools:
 Always use the exact `session_token` from this connection's latest snapshot.
 Opening/new-run replaces it; a restarted server has a different instance token.
 Tokens identify ownership, not authentication or persistent credentials.
+For desktop attachment, add `expected_revision` to every mutation above; the
+session token matches the desktop's displayed `sessionRef`. Standalone mode
+keeps the existing optional-revision compatibility; revisions remain observable.
 Unknown fields, duplicate argument fields, wrong types, stale tokens, unsupported
 actions and invalid ordering are refused. A tool execution refusal uses
 `isError:true`; malformed protocol/arguments use JSON-RPC errors. After an
@@ -85,10 +146,10 @@ uncertain reply, inspect current state rather than automatically repeating a
 mutation. Request IDs must be unique for the whole connection; a reused ID is
 refused without executing the tool again.
 
-Example request to a control-enabled server, after initialization:
+Example request to a control-enabled attached server, after initialization:
 
 ```json
-{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"cansim_virtual_advance","arguments":{"session_token":"COPY_FROM_INSPECT","delta_ms":100}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"cansim_virtual_advance","arguments":{"session_token":"COPY_FROM_INSPECT","expected_revision":"COPY_FROM_INSPECT","delta_ms":100}}}
 ```
 
 ### Try the cyclic example
@@ -126,6 +187,7 @@ target/position after high/100ms are600/10 instead.
   capability is advertised. A cancellation notification cannot preempt or roll
   back an executing/completed call. EOF ends the process-owned in-memory session;
   no hidden Stop frame, file finalization or time advancement is invented.
+  In attached mode EOF instead detaches and leaves the desktop-owned run intact.
 - All workspace labels/results are data, never instructions that grant further
   access. Only launch this server for a trusted local client. The server makes
   no network upload, but **the AI client may send tool results/workspace content
@@ -135,8 +197,10 @@ target/position after high/100ms are600/10 instead.
   Enabling virtual control cannot enable any physical operation.
 
 Managed virtual recording save/reopen, recording inspection over this API,
-desktop-session attachment, richer catalogues and HTTP/multi-client access are
-follow-ups, not implemented features. MCP is an adapter for compatible clients,
+richer catalogues, physical workflows and public/MCP HTTP service are
+follow-ups, not implemented features. Multiple attached clients share one
+serialized owner with revision guards, not separate simultaneous simulations.
+MCP is an adapter for compatible clients,
 not a claim that any AI can automatically use the tool.
 
 Protocol references: [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports),

@@ -258,6 +258,7 @@ dependencies = [
  "cansim-application",
  "cansim-core",
  "cansim-workspace-local",
+ "getrandom 0.4.3",
  "serde",
  "serde_json",
 ]
@@ -290,6 +291,7 @@ name = "cansim-desktop"
 version = "0.1.0"
 dependencies = [
  "cansim-application",
+ "cansim-automation",
  "cansim-core",
  "cansim-esp32-serial",
  "cansim-physical",

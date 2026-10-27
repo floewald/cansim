@@ -1028,20 +1028,32 @@ startup repair. See the [bounded diagnostic slice](../plans/bounded-serial-diagn
 
 ## Automation API versus hardware adapter
 
-The first [local automation tracer](../plans/virtual-automation-mcp.md) exposes
-version1 bounded virtual-workspace operations through a separate MCP stdio
-adapter crate. It reuses the same application `MotorWorkspaceSession` as Bench,
-with one process-owned current run, instance-scoped tokens and passive reads.
-Default discovery/validation/inspection has no mutation; an operator launch
-flag enables explicit virtual open/Start/action/Advance/Stop/new-run. The
-application owner independently enforces read-only policy. Strict argument
-parsers preserve duplicate rejection; input, message count, raw rows and
-operation receipts are bounded. Original virtual sequence/clocks remain
-separate from decoded status and non-durable call receipts. No network listener,
-runtime Python, client-selected files or physical capabilities are exposed.
-This does not attach to desktop ownership or implement managed recording;
-client cancellation cannot preempt bounded synchronous calls. See the
-[client guide](../user-guide/virtual-ai-automation.md) for privacy and limits.
+The [local automation adapter](../plans/shared-desktop-mcp-session.md) exposes
+version1 bounded virtual-workspace operations through MCP stdio. Desktop/native
+and an explicitly enabled private bridge hold the exact same
+`Arc<Mutex<SharedVirtualWorkspace>>`; the application owns lifecycle, instance,
+run tokens, monotonic revisions and bounded call receipts. Attached mutation
+uses compare-and-swap revision guards under that lock. Passive UI refresh never
+advances time or clears a lost-mutation uncertainty latch. Standalone MCP remains
+an explicit separate-owner mode; failed attachment never instantiates a fallback.
+
+Desktop opt-in binds only127.0.0.1 with an ephemeral port and OS-random256-bit
+bearer credential. Read-only default and virtual-control grants are fixed until
+Disable/re-enable. Every dispatched shared operation checks the revocation
+lease after acquiring the owner lock; Disable uses the same lock and joins the
+listener outside it. No network I/O holds the owner. An admitted earlier call
+may finish; queued/later calls cannot mutate after Disable returns. A client
+detaching does not Stop the desktop's run. Private framing is not HTTP or MCP
+HTTP; the attached MCP process forwards tools without owning another engine.
+This is trusted-account local integration, not a malicious-same-account sandbox.
+
+Strict raw argument parsers preserve duplicate rejection. Request sizes,
+deadlines, authenticated replay identities, raw rows and receipts are bounded;
+lost replies never cause automatic retries. Original virtual sequence/clocks
+remain separate from decoded status and non-durable call receipts. No runtime
+Python, client-selected files, managed recording or physical capabilities are
+exposed. Client cancellation cannot preempt bounded synchronous calls. See the
+[client guide](../user-guide/virtual-ai-automation.md) for setup/privacy/limits.
 
 The approved [measurement-run policy](measurement-run-policy.md) uses normal
 Start/Stop measurement with virtual, monitor-only and active-simulation modes.

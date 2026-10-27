@@ -1,5 +1,6 @@
 {
   "ready": {
+    "instanceId":"fixture-instance", "sessionRef":"fixture-instance:1", "revision":"1",
     "token":"1", "name":"Cyclic virtual motor bench", "phase":"ready", "virtualTimeNs":"0", "statusPeriodMs":100,
     "cyclicCommand":{"name":"MotorCommand","signalName":"Target position","periodMs":20,"transmittedCommands":"0","statusSamples":[]},
     "actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],
@@ -14,6 +15,7 @@
     "requestedTargetTicks":null,"latestStatus":null,"observations":[],"totalObservations":"0","omittedObservations":"0","admittedCommands":0,"fault":null
   },
   "observed": {
+    "instanceId":"fixture-instance", "sessionRef":"fixture-instance:1", "revision":"4",
     "token":"1", "name":"Cyclic virtual motor bench", "phase":"running", "virtualTimeNs":"100000000", "statusPeriodMs":100,
     "cyclicCommand":{"name":"MotorCommand","signalName":"Target position","periodMs":20,"transmittedCommands":"5","statusSamples":[{"rawSequence":"23","atNs":"100000000","targetTicks":600,"actualTicks":8,"moving":true}]},
     "actions":[{"id":"low","targetTicks":400},{"id":"high","targetTicks":600}],

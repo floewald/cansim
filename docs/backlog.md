@@ -23,11 +23,16 @@ Status: **first bounded virtual API/MCP tracer implemented**, see the
 [slice plan](plans/virtual-automation-mcp.md) and
 [client guide](user-guide/virtual-ai-automation.md). Read-only by default;
 operator launch permission enables explicit virtual controls through the same
-application engine as Bench. Separate process-owned session, not GUI attachment.
-Recording inspection/save/reopen, richer catalogues and multi-client/HTTP remain
+application engine as Bench. Shared-desktop attachment is software-verified in
+the [shared-owner slice](plans/shared-desktop-mcp-session.md), with one owner,
+explicit access/revocation and revision guards; standalone remains separate.
+Recording inspection/save/reopen, richer catalogues and public/MCP HTTP remain
 pending. Compatible MCP clients only, not a claim that every AI supports it.
 No embedded chat, RAG, runtime Python, physical tools or cloud upload dependency.
-The user selects this slice before WT4b managed virtual recording.
+The user selects this slice before WT4b managed virtual recording. Shared SDK,
+native composition/walkthrough and final gates pass; package-scoped subprocess
+startup timeouts are a retained verification caveat in that plan, not a resolved
+runtime fault. Next: WT4b recording/save/reopen and its read-only tools.
 
 **Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,
 not an optional endpoint added after GUI work. Every new slice applies the
@@ -36,11 +41,11 @@ contracts/docs/examples and boundary tests. Default: expose supported user inten
 through the same application service in the same slice; explicitly scope/link
 any deferral. Pure visual gestures need no separate tool.
 
-Coverage gaps under **T5/M5/L3c** include shared desktop-owned workspace/
-session access (the current MCP process owns a separate virtual run),
-structured configuration/panel authoring, measurement lifecycle, recording/
+Coverage gaps under **T5/M5/L3c** include structured configuration/panel
+authoring, measurement lifecycle, recording/
 analysis and test/report workflows. Grow these with their owning feature slices,
-starting with WT4b recording; do not build a parallel AI engine or reader.
+after shared-desktop acceptance, starting with WT4b recording; do not build a
+parallel AI engine or reader.
 Existing operations are not declared API-complete by this requirement. Physical
 tools still need separately selected scope, authorization, audit and HIL evidence.
 

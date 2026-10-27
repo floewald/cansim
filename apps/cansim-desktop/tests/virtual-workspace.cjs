@@ -7,7 +7,8 @@ const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src
 }).outputText;
 function harness(preview = false) {
   let cursor = 0; const hooks = [], effects = [], calls = [], pending = [], exports = {};
-  vm.runInNewContext(compiled, { exports, require(name) {
+  let initialRead = true, revision = 0;
+  vm.runInNewContext(compiled, { exports, window:{setInterval() {return 1;}, clearInterval() {}}, require(name) {
     if (name === './EngineeringChart') return { EngineeringChart: props => React.createElement('div', {
       'data-chart-series': JSON.stringify(props.series), 'aria-label': 'Cyclic received-status chart',
     }) };
@@ -29,7 +30,19 @@ function harness(preview = false) {
         } },
     };
     if (name === './desktopBridge') return { browserPreview: preview, invoke(command, args) {
-      calls.push({ command, args }); return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+      // Startup/poll races use the real-reconciler companion regression. This
+      // manual-lifecycle harness starts with no owner and never advances timers.
+      if (command === 'get_virtual_ai_access') return Promise.resolve({enabled:false, mode:'readOnly', endpoint:null,token:null,config:null});
+      if (initialRead && command === 'get_virtual_motor_workspace' && args.token === null) {
+        initialRead = false; return Promise.reject('no virtual workspace is open');
+      }
+      calls.push({ command, args }); return new Promise((resolve, reject) => pending.push({ resolve(next) {
+        // Synthetic intermediate replies get fresh owner metadata; original
+        // fixture payloads/projections remain unchanged. Real metadata and
+        // stale revision forwarding are checked by native + shared-UI tests.
+        const instanceId = next.instanceId ?? 'test-owner';
+        resolve({...next, instanceId, sessionRef:`${instanceId}:${next.token}`, revision:String(++revision)});
+      }, reject }));
     } };
     return require(name);
   } });
@@ -124,7 +137,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.equal(retry.calls.at(-1).args.token, '2');
   const reloaded = harness(); reloaded.render();
   await reply(reloaded, 'Recover current virtual workspace', running);
-  assert.equal(reloaded.calls.length, 1, 'explicit recovery is passive, never mount I/O or implicit Start');
+  assert.equal(reloaded.calls.length, 1, 'explicit recovery is passive; startup current-owner inspection never Starts');
   assert.equal(reloaded.node('button', 'Stop virtual run').props.disabled, false);
   // Actual Python -> native DTO producer fixture, checked by the Rust test.
   // Layout consumes native values, while host lifecycle/uncertainty gates stay fixed.

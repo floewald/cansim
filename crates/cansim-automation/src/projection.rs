@@ -17,6 +17,7 @@ pub(crate) fn snapshot(instance: &str, snapshot: VirtualAutomationSnapshot) -> V
     };
     json!({
         "api_version":1,"mode":"virtual","profile":"motor-target-v1",
+        "instance_id":snapshot.instance_id,"revision":snapshot.revision.to_string(),"has_workspace":true,
         "session_token":format!("{instance}:{}", snapshot.token),"name":s.name,"phase":phase,
         "clock":"session_virtual_nanoseconds","virtual_time_ns":s.virtual_time_ns.to_string(),
         "status_period_ms":s.status_period_ms,"cyclic_period_ms":s.cyclic_command.map(|c| c.period_ms),

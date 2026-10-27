@@ -45,13 +45,12 @@ impl Peer {
     fn request(&mut self, method: &str, params: Value) -> Value {
         self.next += 1;
         self.send(json!({"jsonrpc":"2.0","id":self.next,"method":method,"params":params}));
-        let value: Value = serde_json::from_str(
-            &self
-                .output
-                .recv_timeout(Duration::from_secs(10))
-                .expect("bounded server response"),
-        )
-        .unwrap();
+        let line = self.output.recv_timeout(Duration::from_secs(10)).unwrap_or_else(|error| {
+            // Keep the failing boundary identifiable without logging documents,
+            // credentials, or turning a timeout into an automatic retry.
+            panic!("bounded server response: {error:?}; method={method}; id={}; child_pid={}; child_status={:?}", self.next, self.child.id(), self.child.try_wait());
+        });
+        let value: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(value["id"], self.next);
         value
     }
@@ -220,4 +219,44 @@ fn launch_selected_file_is_read_only_and_no_client_file_tool_exists() {
         assert!(!output.status.success());
         assert!(output.stdout.is_empty());
     }
+}
+
+#[test]
+fn desktop_launch_refuses_missing_credential_conflicts_and_unavailable_attachment() {
+    for args in [
+        vec!["--desktop-endpoint", "127.0.0.1:1"],
+        vec![
+            "--desktop-endpoint",
+            "127.0.0.1:1",
+            "--workspace",
+            "/never/read-this.json",
+        ],
+        vec![
+            "--desktop-endpoint",
+            "127.0.0.1:1",
+            "--desktop-endpoint",
+            "127.0.0.1:2",
+        ],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_cansim-automation"))
+            .env_remove("CANSIM_DESKTOP_TOKEN")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(
+            output.stdout.is_empty(),
+            "failed attachment cannot start a standalone protocol server"
+        );
+    }
+    // A syntactically valid secret must not leak through startup failure.
+    let secret = "f".repeat(64);
+    let output = Command::new(env!("CARGO_BIN_EXE_cansim-automation"))
+        .args(["--desktop-endpoint", "127.0.0.1:1"])
+        .env("CANSIM_DESKTOP_TOKEN", &secret)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(!String::from_utf8_lossy(&output.stderr).contains(&secret));
 }

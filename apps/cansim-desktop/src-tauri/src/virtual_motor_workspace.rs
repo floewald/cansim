@@ -2,28 +2,20 @@
 
 use crate::workspace_panel::{PanelValues, ProjectedWorkspacePanel};
 use cansim_application::{
-    MotorWorkspaceDefinition, MotorWorkspacePhase, MotorWorkspaceSession,
-    MotorWorkspaceSessionSnapshot,
+    MotorWorkspacePhase, SharedVirtualWorkspace, VirtualAutomationOperation,
+    VirtualAutomationSnapshot,
 };
+use cansim_automation::DesktopBridge;
 use serde::{Deserialize, Serialize};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
 const BUNDLED: &[u8] = include_bytes!("../../../../examples/motor-workspace/bench.workspace.json");
 
 #[derive(Default, Clone)]
-pub(crate) struct NativeVirtualMotorWorkspace(Arc<Mutex<Owner>>);
-#[derive(Default)]
-struct Owner {
-    next: u64,
-    current: Option<OwnedSession>,
-}
-struct OwnedSession {
-    id: u64,
-    session: MotorWorkspaceSession,
-}
+pub(crate) struct NativeVirtualMotorWorkspace(Arc<Mutex<SharedVirtualWorkspace>>);
 
 #[derive(Debug, Deserialize)]
 #[serde(
@@ -42,54 +34,17 @@ pub(crate) enum Control {
     NewRun {},
 }
 
-impl Owner {
-    fn selected(&mut self, token: &str) -> Result<&mut OwnedSession, String> {
-        let id = token
-            .parse::<u64>()
-            .ok()
-            .filter(|id| *id > 0 && id.to_string() == token)
-            .ok_or("invalid virtual workspace token")?;
-        self.current
-            .as_mut()
-            .filter(|current| current.id == id)
-            .ok_or_else(|| {
-                "virtual workspace selection is stale; open or refresh the current run".into()
-            })
-    }
-
-    fn refuse_running_replacement(&self) -> Result<(), String> {
-        if let Some(current) = &self.current
-            && current.session.snapshot().map_err(|e| e.to_string())?.phase
-                == MotorWorkspacePhase::Running
-        {
-            return Err(
-                "Stop the running virtual workspace before opening or creating another run".into(),
-            );
-        }
-        Ok(())
-    }
-
-    fn install(&mut self, definition: MotorWorkspaceDefinition) -> Result<Snapshot, String> {
-        self.refuse_running_replacement()?;
-        let id = self
-            .next
-            .checked_add(1)
-            .ok_or("virtual workspace token limit reached")?;
-        self.current = Some(OwnedSession {
-            id,
-            session: MotorWorkspaceSession::new(definition),
-        });
-        self.next = id;
-        self.current.as_ref().expect("installed session").snapshot()
-    }
+fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
+    value
+        .parse::<u64>()
+        .ok()
+        .filter(|number| (*number > 0 || allow_zero) && number.to_string() == value)
+        .ok_or_else(|| "invalid virtual workspace token/revision".into())
 }
 
 impl NativeVirtualMotorWorkspace {
-    fn load(&self, path: Option<&str>) -> Result<Snapshot, String> {
-        self.0
-            .lock()
-            .map_err(|_| "virtual workspace lock unavailable")?
-            .refuse_running_replacement()?;
+    fn load_at(&self, path: Option<&str>, expected_revision: &str) -> Result<Snapshot, String> {
+        let expected = decimal(expected_revision, true)?;
         // I/O and parsing stay outside the owner lock. Revalidate before install
         // because another Start could have happened while reading the file.
         let definition = match path {
@@ -103,66 +58,77 @@ impl NativeVirtualMotorWorkspace {
                 cansim_workspace_local::read_motor_workspace(Path::new(path))?
             }
         };
-        self.0
+        let snapshot = self
+            .0
             .lock()
             .map_err(|_| "virtual workspace lock unavailable")?
-            .install(definition)
+            .open(definition, Some(expected))?;
+        Ok(Snapshot::from_application(snapshot))
     }
 
     fn get(&self, token: &str) -> Result<Snapshot, String> {
-        self.0
+        let snapshot = self
+            .0
             .lock()
             .map_err(|_| "virtual workspace lock unavailable")?
-            .selected(token)?
-            .snapshot()
+            .get(decimal(token, false)?)?;
+        Ok(Snapshot::from_application(snapshot))
     }
 
     fn current(&self) -> Result<Snapshot, String> {
         // Explicit passive recovery after a lost replacement reply or webview
         // reload. This transfers presentation identity, never starts a run.
-        self.0
+        let snapshot = self
+            .0
             .lock()
             .map_err(|_| "virtual workspace lock unavailable")?
-            .current
-            .as_ref()
-            .ok_or("no virtual workspace is open")?
-            .snapshot()
+            .current()?;
+        Ok(Snapshot::from_application(snapshot))
     }
 
-    fn control(&self, token: &str, action: Control) -> Result<Snapshot, String> {
+    fn control_at(
+        &self,
+        token: &str,
+        expected_revision: &str,
+        action: Control,
+    ) -> Result<Snapshot, String> {
         let mut owner = self
             .0
             .lock()
             .map_err(|_| "virtual workspace lock unavailable")?;
-        if matches!(action, Control::NewRun {}) {
-            let definition = owner.selected(token)?.session.definition().clone();
-            return owner.install(definition);
-        }
-        let selected = owner.selected(token)?;
-        let result = match action {
-            Control::Start {} => selected.session.start(),
-            Control::Stop {} => selected.session.stop(),
-            Control::Advance { delta_ms } => selected.session.advance_by_ms(delta_ms),
-            Control::Target { action_id } => selected.session.apply_action(&action_id),
-            Control::NewRun {} => unreachable!("handled before borrowing the current run"),
+        let operation = match action {
+            Control::Start {} => VirtualAutomationOperation::Start,
+            Control::Stop {} => VirtualAutomationOperation::Stop,
+            Control::Advance { delta_ms } => VirtualAutomationOperation::Advance { delta_ms },
+            Control::Target { action_id } => VirtualAutomationOperation::Action { action_id },
+            Control::NewRun {} => VirtualAutomationOperation::NewRun,
         };
-        result.map_err(|e| e.to_string())?;
-        selected.snapshot()
+        Ok(Snapshot::from_application(owner.control(
+            decimal(token, false)?,
+            Some(decimal(expected_revision, true)?),
+            operation,
+        )?))
     }
-}
-
-impl OwnedSession {
-    fn snapshot(&self) -> Result<Snapshot, String> {
-        Ok(Snapshot::from_application(
-            self.id,
-            self.session.snapshot().map_err(|e| e.to_string())?,
-        ))
+    // Old single-client fixture sequences remain concise while all externally
+    // reachable mutations require the caller's explicit expected revision.
+    #[cfg(test)]
+    fn load(&self, path: Option<&str>) -> Result<Snapshot, String> {
+        let revision = self.0.lock().unwrap().revision().to_string();
+        self.load_at(path, &revision)
+    }
+    #[cfg(test)]
+    fn control(&self, token: &str, action: Control) -> Result<Snapshot, String> {
+        let revision = self.0.lock().unwrap().revision().to_string();
+        self.control_at(token, &revision, action)
     }
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Snapshot {
+    instance_id: String,
+    revision: String,
+    session_ref: String,
     token: String,
     name: String,
     phase: &'static str,
@@ -215,7 +181,8 @@ struct Observation {
 }
 
 impl Snapshot {
-    fn from_application(id: u64, report: MotorWorkspaceSessionSnapshot) -> Self {
+    fn from_application(snapshot: VirtualAutomationSnapshot) -> Self {
+        let report = snapshot.state;
         let phase = match report.phase {
             MotorWorkspacePhase::Ready => "ready",
             MotorWorkspacePhase::Running => "running",
@@ -224,6 +191,9 @@ impl Snapshot {
             MotorWorkspacePhase::Faulted => "faulted",
         };
         Self {
+            session_ref: format!("{}:{}", snapshot.instance_id, snapshot.token),
+            instance_id: snapshot.instance_id,
+            revision: snapshot.revision.to_string(),
             // Resolve widget values from this exact native snapshot, never
             // from button echoes, a previous token or the displayed raw page.
             panel: report.panel.as_ref().map(|panel| {
@@ -243,7 +213,7 @@ impl Snapshot {
                     },
                 )
             }),
-            token: id.to_string(),
+            token: snapshot.token.to_string(),
             name: report.name,
             phase,
             virtual_time_ns: report.virtual_time_ns.to_string(),
@@ -308,9 +278,10 @@ impl Snapshot {
 pub(crate) async fn load_virtual_motor_workspace(
     state: tauri::State<'_, NativeVirtualMotorWorkspace>,
     path: Option<String>,
+    expected_revision: String,
 ) -> Result<Snapshot, String> {
     let state = state.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || state.load(path.as_deref()))
+    tauri::async_runtime::spawn_blocking(move || state.load_at(path.as_deref(), &expected_revision))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -328,14 +299,346 @@ pub(crate) fn get_virtual_motor_workspace(
 pub(crate) fn control_virtual_motor_workspace(
     state: tauri::State<'_, NativeVirtualMotorWorkspace>,
     token: String,
+    expected_revision: String,
     action: Control,
 ) -> Result<Snapshot, String> {
-    state.control(&token, action)
+    state.control_at(&token, &expected_revision, action)
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum AiMode {
+    ReadOnly,
+    VirtualControl,
+}
+
+#[derive(Default, Clone)]
+pub(crate) struct NativeVirtualAiAccess(Arc<Mutex<Option<EnabledAiAccess>>>);
+
+struct EnabledAiAccess {
+    bridge: DesktopBridge,
+    mode: AiMode,
+    executable: PathBuf,
+}
+
+#[derive(Serialize)]
+pub(crate) struct AiAccessSnapshot {
+    enabled: bool,
+    mode: AiMode,
+    endpoint: Option<String>,
+    token: Option<String>,
+    config: Option<String>,
+}
+
+fn automation_binary() -> Result<PathBuf, String> {
+    let name = if cfg!(windows) {
+        "cansim-automation.exe"
+    } else {
+        "cansim-automation"
+    };
+    let current = std::env::current_exe().map_err(|error| error.to_string())?;
+    let mut candidates = Vec::new();
+    if let Some(parent) = current.parent() {
+        candidates.push(parent.join(name));
+        if parent.file_name().is_some_and(|part| part == "deps")
+            && let Some(debug) = parent.parent()
+        {
+            candidates.push(debug.join(name));
+        }
+    }
+    // Development builds use separate native/core target directories. Installed
+    // apps instead carry the adapter beside the executable; no PATH search or
+    // arbitrary executable picked by an AI request is permitted.
+    candidates.push(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/debug")
+            .join(name),
+    );
+    candidates.into_iter().find(|path| path.is_file())
+        .ok_or_else(|| "Build/install cansim-automation beside Cansim before enabling AI access (development: cargo build -p cansim-automation)".to_string())?
+        .canonicalize().map_err(|error| error.to_string())
+}
+
+impl NativeVirtualAiAccess {
+    fn snapshot(&self) -> Result<AiAccessSnapshot, String> {
+        let state = self.0.lock().map_err(|_| "AI access lock unavailable")?;
+        Ok(match state.as_ref() {
+            None => AiAccessSnapshot {
+                enabled: false,
+                mode: AiMode::ReadOnly,
+                endpoint: None,
+                token: None,
+                config: None,
+            },
+            Some(enabled) => {
+                let endpoint = enabled.bridge.endpoint();
+                let token = enabled.bridge.token().to_string();
+                let mut args = vec!["--desktop-endpoint".to_string(), endpoint.clone()];
+                if matches!(enabled.mode, AiMode::VirtualControl) {
+                    args.push("--allow-virtual-control".into());
+                }
+                let config = serde_json::json!({"mcpServers":{"cansim":{"command":enabled.executable,"args":args,"env":{"CANSIM_DESKTOP_TOKEN":token}}}});
+                let config =
+                    serde_json::to_string_pretty(&config).map_err(|error| error.to_string())?;
+                AiAccessSnapshot {
+                    enabled: true,
+                    mode: enabled.mode,
+                    endpoint: Some(endpoint),
+                    token: Some(token),
+                    config: Some(config),
+                }
+            }
+        })
+    }
+
+    fn enable(
+        &self,
+        owner: &NativeVirtualMotorWorkspace,
+        mode: AiMode,
+    ) -> Result<AiAccessSnapshot, String> {
+        let executable = automation_binary()?;
+        let mut state = self.0.lock().map_err(|_| "AI access lock unavailable")?;
+        if state.is_some() {
+            return Err(
+                "AI access is already enabled; disable it before changing permissions".into(),
+            );
+        }
+        let bridge = DesktopBridge::start(owner.0.clone(), matches!(mode, AiMode::VirtualControl))?;
+        *state = Some(EnabledAiAccess {
+            bridge,
+            mode,
+            executable,
+        });
+        drop(state);
+        self.snapshot()
+    }
+
+    fn disable(&self) -> Result<AiAccessSnapshot, String> {
+        let mut state = self.0.lock().map_err(|_| "AI access lock unavailable")?;
+        if let Some(enabled) = state.as_mut() {
+            // close synchronizes revocation itself. Never acquire the virtual
+            // owner lock during network shutdown/join, or invent virtual Stop.
+            enabled.bridge.close()?;
+        }
+        state.take();
+        drop(state);
+        self.snapshot()
+    }
+}
+
+#[tauri::command]
+pub(crate) fn get_virtual_ai_access(
+    state: tauri::State<'_, NativeVirtualAiAccess>,
+) -> Result<AiAccessSnapshot, String> {
+    state.snapshot()
+}
+
+#[tauri::command]
+pub(crate) async fn enable_virtual_ai_access(
+    state: tauri::State<'_, NativeVirtualAiAccess>,
+    owner: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    mode: AiMode,
+) -> Result<AiAccessSnapshot, String> {
+    let state = state.inner().clone();
+    let owner = owner.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || state.enable(&owner, mode))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn disable_virtual_ai_access(
+    state: tauri::State<'_, NativeVirtualAiAccess>,
+) -> Result<AiAccessSnapshot, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || state.disable())
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture(snapshot: &Snapshot) -> serde_json::Value {
+        assert!(!snapshot.instance_id.is_empty());
+        assert_eq!(
+            snapshot.session_ref,
+            format!("{}:{}", snapshot.instance_id, snapshot.token)
+        );
+        let mut value = serde_json::to_value(snapshot).unwrap();
+        // Only nondeterministic process identity is normalized. Revision, raw
+        // references and all actual engine evidence remain producer-derived.
+        value["instanceId"] = "fixture-instance".into();
+        value["sessionRef"] = format!("fixture-instance:{}", snapshot.token).into();
+        value
+    }
+
+    #[test]
+    fn native_mutations_require_exact_revision_and_share_application_owner() {
+        let native = NativeVirtualMotorWorkspace::default();
+        assert_eq!(
+            native.current().unwrap_err(),
+            "no virtual workspace is open"
+        );
+        let ready = native.load_at(None, "0").unwrap();
+        assert_eq!(ready.revision, "1");
+        assert!(native.load_at(None, "0").is_err());
+        assert!(
+            native
+                .control_at(&ready.token, "0", Control::Start {})
+                .is_err()
+        );
+        assert!(
+            native
+                .control_at(&ready.token, "01", Control::Start {})
+                .is_err()
+        );
+        let started = native
+            .control_at(&ready.token, "1", Control::Start {})
+            .unwrap();
+        assert_eq!(started.revision, "2");
+        let application = native.0.lock().unwrap().current().unwrap();
+        assert_eq!(started.instance_id, application.instance_id);
+        assert_eq!(
+            started.session_ref,
+            format!("{}:{}", application.instance_id, application.token)
+        );
+        assert_eq!(
+            started.virtual_time_ns,
+            application.state.virtual_time_ns.to_string()
+        );
+        assert!(
+            native
+                .control_at(&ready.token, "1", Control::Stop {})
+                .is_err()
+        );
+        assert_eq!(
+            serde_json::to_value(started).unwrap(),
+            serde_json::to_value(native.current().unwrap()).unwrap()
+        );
+        let stopped = native
+            .control_at(&ready.token, "2", Control::Stop {})
+            .unwrap();
+        let fresh = native
+            .control_at(&ready.token, &stopped.revision, Control::NewRun {})
+            .unwrap();
+        assert_ne!(ready.token, fresh.token);
+        assert!(
+            native
+                .control_at(&ready.token, &fresh.revision, Control::Start {})
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn attached_mcp_stdio_and_native_commands_operate_the_exact_same_owner() {
+        use cansim_automation::{McpServer, serve};
+        use serde_json::json;
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_at(None, "0").unwrap();
+        native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        let mut bridge = DesktopBridge::start(native.0.clone(), true).unwrap();
+        let mut mcp = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
+        let messages = [
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"native-composition","version":"1"}}}),
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_session_inspect","arguments":{}}}),
+            json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"cansim_virtual_action","arguments":{"session_token":ready.session_ref,"expected_revision":"2","action_id":"direction_1"}}}),
+            json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"cansim_virtual_advance","arguments":{"session_token":ready.session_ref,"expected_revision":"3","delta_ms":100}}}),
+        ];
+        let input = messages
+            .iter()
+            .map(|message| format!("{message}\n"))
+            .collect::<String>();
+        let mut output = Vec::new();
+        serve(&mut mcp, std::io::Cursor::new(input), &mut output).unwrap();
+        let replies: Vec<serde_json::Value> = String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(replies.len(), 4);
+        assert_eq!(replies[1]["result"]["structuredContent"]["revision"], "2");
+        let mcp_state = &replies[3]["result"]["structuredContent"];
+        let native_state = native.current().unwrap();
+        assert_eq!(native_state.revision, "4");
+        assert_eq!(mcp_state["session_token"], native_state.session_ref);
+        assert_eq!(mcp_state["revision"], native_state.revision);
+        assert_eq!(mcp_state["virtual_time_ns"], native_state.virtual_time_ns);
+        assert_eq!(
+            mcp_state["latest_status"]["raw_sequence"],
+            native_state.latest_status.as_ref().unwrap().raw_sequence
+        );
+        assert_eq!(mcp_state["latest_status"]["actual_ticks"], 10);
+        assert_eq!(
+            mcp_state["observations"].as_array().unwrap().len(),
+            native_state.observations.len()
+        );
+        for (api, raw) in mcp_state["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(&native_state.observations)
+        {
+            assert_eq!(api["sequence"], raw.sequence);
+            assert_eq!(api["at_ns"], raw.at_ns);
+            assert_eq!(api["data"], json!(raw.data));
+        }
+        // EOF ends only the adapter's input, never the desktop-owned run.
+        assert_eq!(native.current().unwrap().phase, "running");
+        native
+            .control_at(&ready.token, &native_state.revision, Control::Stop {})
+            .unwrap();
+        let input = json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"cansim_session_inspect","arguments":{}}}).to_string() + "\n";
+        let mut output = Vec::new();
+        serve(&mut mcp, std::io::Cursor::new(input), &mut output).unwrap();
+        let recovered: serde_json::Value = serde_json::from_slice(&output).unwrap();
+        assert_eq!(recovered["result"]["structuredContent"]["phase"], "stopped");
+        bridge.close().unwrap();
+    }
+
+    #[test]
+    fn ai_access_descriptor_is_explicit_ephemeral_and_revocation_preserves_run() {
+        assert!(serde_json::from_str::<AiMode>("\"physicalControl\"").is_err());
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load(None).unwrap();
+        native.control(&ready.token, Control::Start {}).unwrap();
+        let before = serde_json::to_value(native.current().unwrap()).unwrap();
+        let access = NativeVirtualAiAccess::default();
+        assert!(!access.snapshot().unwrap().enabled);
+        let bridge = DesktopBridge::start(native.0.clone(), false).unwrap();
+        let endpoint = bridge.endpoint();
+        let token = bridge.token().to_string();
+        *access.0.lock().unwrap() = Some(EnabledAiAccess {
+            bridge,
+            mode: AiMode::ReadOnly,
+            executable: PathBuf::from("/fixture/cansim-automation"),
+        });
+        let exposed = access.snapshot().unwrap();
+        assert!(exposed.enabled);
+        let config: serde_json::Value =
+            serde_json::from_str(exposed.config.as_ref().unwrap()).unwrap();
+        assert_eq!(
+            config["mcpServers"]["cansim"]["args"],
+            serde_json::json!(["--desktop-endpoint", endpoint])
+        );
+        assert_eq!(
+            config["mcpServers"]["cansim"]["env"]["CANSIM_DESKTOP_TOKEN"],
+            token
+        );
+        let disabled = access.disable().unwrap();
+        assert!(!disabled.enabled);
+        assert!(disabled.token.is_none());
+        assert!(disabled.config.is_none());
+        assert!(cansim_automation::DesktopClient::connect(&endpoint, &token).is_err());
+        assert_eq!(
+            before,
+            serde_json::to_value(native.current().unwrap()).unwrap()
+        );
+    }
 
     #[test]
     fn cyclic_workspace_real_generator_owner_and_panel_dto_contract() {
@@ -380,7 +683,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            serde_json::json!({"ready": ready, "observed": observed}),
+            serde_json::json!({"ready": fixture(&ready), "observed": fixture(&observed)}),
             golden
         );
         let before = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
@@ -457,7 +760,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            serde_json::json!({"ready":ready,"observed":observed}),
+            serde_json::json!({"ready":fixture(&ready),"observed":fixture(&observed)}),
             golden
         );
         // Status/projections do not disappear when subsequent command frames
@@ -497,7 +800,6 @@ mod tests {
                 .is_err()
         );
         native.control(&ready.token, Control::Stop {}).unwrap();
-        let stopped = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
         assert!(
             native
                 .control(
@@ -508,6 +810,7 @@ mod tests {
                 )
                 .is_err()
         );
+        let stopped = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
         fs::write(
             &path,
             r#"{"version":2,"panel":{"title":"bad","widgets":[]}}"#,
@@ -560,7 +863,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(
-            serde_json::json!({"ready":ready,"observed":observed}),
+            serde_json::json!({"ready":fixture(&ready),"observed":fixture(&observed)}),
             golden
         );
     }
