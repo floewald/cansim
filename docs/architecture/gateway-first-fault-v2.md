@@ -3,7 +3,8 @@
 This Rust-experiment extension uses the [v2 envelope](gateway-packet-v2.md).
 It reports historical diagnostics, never canonical CAN facts, readiness,
 permission, recovery, actuator state or a reset cause. Default C firmware and
-normal native/MCP paths do not implement/query it. Unknown old peers must not
+default native/MCP paths do not implement/query it. An explicitly selected Rust
+R4 native startup-failure path is described below. Unknown old peers must not
 be treated as healthy when a report is absent. DiscoveryReport is unchanged.
 
 ## Strict bounded grammar
@@ -88,7 +89,7 @@ retries; default owners retain their existing behavior. The consuming
 `close_with_diagnostics` seam first freezes the original receipt, then runs a
 caller-bounded inspection against the same owned port, before transport drop
 and reservation release. It never resumes that consumed session or modifies
-its receipt. No background/native path invokes it automatically.
+its receipt. Ordinary close/background/Drop/panic paths do not invoke it.
 
 After discovery/Start/intake/Stop failure, that harness requests one historical
 report. No new CAN control, reset, re-open or cleanup Stop follows failure.
@@ -106,7 +107,39 @@ exports. Failed source receipts can be structurally finalized archives without
 becoming healthy. The standalone `fault-diagnostics --decode` reader can decode
 a clean original prefix, but is not a general damaged-capture resynchronizer;
 the same-open parser's tail disposition is separate from the untouched raw log.
-No hardware result, confirmed reproducer or native/MCP integration is implied.
+No hardware result, confirmed reproducer or MCP integration is implied.
+
+### Explicit native startup attachment
+
+Launch the experimental desktop with `CANSIM_RUST_FIRST_FAULT=1` only when the
+Rust R4 image is explicitly selected. Unset/0 disables the extension; other
+values are refused before opening. Normal bounded serial diagnostics must be
+enabled. This launch configuration is not permission to Connect or transmit.
+It does not infer capability from USB identity or change discovery/Start retries.
+
+Only discovery/Start startup failure invokes the optional adapter inspection,
+through both retained native port wrappers, with the original lease still held.
+At most one query uses the same 2s/256-read/8192-byte limits and uncertainty,
+correlation, framing and known-boot fences. Healthy Stop, background runtime
+failure, ordinary close, Drop and panic cleanup send no query. Runtime failure
+collection remains deferred; no reply is possible after a device/output failure
+has made the UART unusable.
+
+The source stays Failed regardless of query success. After transport drop and
+lease release, the native diagnostics owner writes private create-new
+`first-fault.json` (`cansim-native-first-fault-v1`) alongside the original serial
+and connection attachments. A passive `serialDiagnostics.firstFault` DTO exposes
+request ID, status/report/error, independent export status/error and historical
+provenance. UI polling only reads this result. Identities and times are decimal
+strings; no report, failed query and failed export are distinct. The bounded
+raw prefix may already have expired before the query; a typed report does not
+claim its bytes exist in that prefix. A sanitized support summary includes only
+diagnostic/export statuses, not the private report payload.
+
+See the [Rust usage guide](../../hil/firmware/rust-gateway/README.md#native-startup-diagnostics-opt-in)
+for launch instructions. Native producer/consumer and UI tests are offline
+evidence only: no native rendering, on-device fault retrieval, reproducer or
+root-cause fix is established. Physical MCP access remains unsupported.
 
 The pure codec and collector expose the same typed data without GUI automation.
 The CLI saves request ID/outcome, original serial diagnostics and versioned JSON.

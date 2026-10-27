@@ -28,6 +28,11 @@ pub use guarded::{
 pub trait RxSessionV2Port {
     fn write_frame(&mut self, bytes: &[u8]) -> Result<(), String>;
     fn read(&mut self, buffer: &mut [u8]) -> Result<usize, String>;
+    /// Explicit optional historical inspection for a selected adapter profile.
+    /// Caller must use the retained-source close seam and bound this operation.
+    /// Normal close/Drop/background cleanup NEVER invokes it automatically.
+    /// Results belong to a separate diagnostic attachment, not this receipt.
+    fn inspect_first_fault(&mut self, _original: &RxSessionV2Receipt) {}
 }
 #[derive(Debug, Clone, Copy)]
 pub struct RxSessionV2Limits {

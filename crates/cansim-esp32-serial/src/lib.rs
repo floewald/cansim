@@ -21,7 +21,9 @@ pub use hardware_setup::{ESP32_GUARDED_SETUP_PROVIDER, Esp32GuardedSetupProvider
 mod recording_source;
 pub use recording_source::{Esp32RecordingSource, open_recording_explicit};
 mod duplex;
+mod first_fault;
 mod session_v2_guarded;
+pub use first_fault::{FirstFaultCapture, FirstFaultSnapshot};
 mod session_v2_rx;
 pub use duplex::{Esp32H2Duplex, open_duplex_explicit};
 pub use session_v2_guarded::{SessionV2GuardedSerial, open_session_v2_guarded_explicit};

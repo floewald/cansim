@@ -1032,7 +1032,7 @@ The Rust gateway experiment additionally prepares optional, read-only
 [first-fault diagnostics](gateway-first-fault-v2.md). Its pure codec and bounded
 host collector preserve reason, stage, handler-clock availability and qualified
 SDK/controller context without admission as CAN evidence or permission. The
-explicit CLI pairs original I/O with historical JSON; normal native/MCP and C
+explicit CLI pairs original I/O with historical JSON; default native/MCP and C
 firmware support are not claimed. First-cause retention and a permanent output-
 uncertainty fence are separate: a diagnostic reply cannot recover a source,
 drain frozen evidence or retire controller work. On-device use remains opt-in.
@@ -1042,6 +1042,13 @@ port/reservation through one failure query. It suppresses capture retries only
 in that selected harness and keeps source, diagnostic and export outcomes
 separate in JSON. Default native/C/MCP behavior and wire grammar are unchanged;
 offline actual-peer composition is not an on-device reproducer or fault fix.
+An explicit `CANSIM_RUST_FIRST_FAULT=1` native option now uses that retained-port
+seam only on discovery/Start failure, before releasing the original connection.
+The production adapter enforces single-query uncertainty/correlation fences;
+post-release private JSON and the passive native/UI DTO keep historical report,
+source failure and export outcomes distinct. Default, healthy Stop and runtime/
+Drop/panic paths remain unchanged. Runtime collection, native rendering,
+on-device fault retrieval and physical MCP support remain unproven/unsupported.
 
 The [local automation adapter](../plans/shared-desktop-mcp-session.md) exposes
 version1 bounded virtual-workspace operations through MCP stdio. Desktop/native

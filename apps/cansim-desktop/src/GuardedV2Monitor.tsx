@@ -53,6 +53,9 @@ interface Snapshot {
   captureOriginDeviceUs: string | null; motorSamples: PhysicalBenchSample[];
   serialDiagnostics: {path: string; status: string; maxEvents: number; maxBytes: number; maxUs: number;
     retainedEvents: number | null; retainedBytes: number | null; truncation: string | null; error: string | null;
+    firstFault?: {path: string; status: string; requestId: string; error: string | null; exportStatus: string; exportError: string | null;
+      report: {boot: string; configuration: string; captureEpoch: string; timeProvenance: string;
+        firstFault: {reason: string; stage: string; deviceTimeUs: string | null; errorCode: number; alerts: number | null} | null} | null};
     connection?: {path: string; status: string; error: string | null}} | null;
 }
 interface SupportExport { attemptId: string; path: string; serialLogStatus: string; }
@@ -365,6 +368,17 @@ export function GuardedV2Monitor() {
         {report.serialDiagnostics.truncation && <p className="warning">Diagnostic prefix truncated: {report.serialDiagnostics.truncation}</p>}
         {report.serialDiagnostics.error && <p className="error" role="alert">Diagnostics only: {report.serialDiagnostics.error}</p>}
         <p className="signal-source">Original host I/O outcomes, not device receipt, CAN trace completion or command audit. Bounds/truncation are reported after export.</p>
+        {report.serialDiagnostics.firstFault && <section aria-label="Rust startup first-fault diagnostics">
+          <h3>Rust startup first-fault · historical</h3>
+          <p>Collection: {report.serialDiagnostics.firstFault.status} · export: {report.serialDiagnostics.firstFault.exportStatus} · <code>{report.serialDiagnostics.firstFault.path}</code></p>
+          <p className="signal-source">Explicit Rust R4 development option. Discovery/Start failures only; no automatic runtime, Drop or panic query. This report never clears the original failure or proves health. Its bytes may be outside the bounded serial prefix.</p>
+          {report.serialDiagnostics.firstFault.report && <>
+            <p>Reported boot {report.serialDiagnostics.firstFault.report.boot} · epoch {report.serialDiagnostics.firstFault.report.captureEpoch} · {report.serialDiagnostics.firstFault.report.timeProvenance}</p>
+            {report.serialDiagnostics.firstFault.report.firstFault ? <p>Reason: {report.serialDiagnostics.firstFault.report.firstFault.reason} · stage: {report.serialDiagnostics.firstFault.report.firstFault.stage} · code: {report.serialDiagnostics.firstFault.report.firstFault.errorCode} · alert mask: {report.serialDiagnostics.firstFault.report.firstFault.alerts ?? "unavailable"} · handler µs: {report.serialDiagnostics.firstFault.report.firstFault.deviceTimeUs ?? "unavailable"}</p> : <p>No fault retained in this reply; original connection failure remains unchanged.</p>}
+          </>}
+          {report.serialDiagnostics.firstFault.error && <p className="warning">Fault query unavailable: {report.serialDiagnostics.firstFault.error}</p>}
+          {report.serialDiagnostics.firstFault.exportError && <p className="warning">Fault report export failed: {report.serialDiagnostics.firstFault.exportError}</p>}
+        </section>}
         {report.serialDiagnostics.connection && <>
           <p>Connection lifecycle: {report.serialDiagnostics.connection.status} · <code>{report.serialDiagnostics.connection.path}</code></p>
           <p className="signal-source">Opener/port-drop timing and app/build identity use a separate monotonic clock; not a reset receipt or crash report.</p>

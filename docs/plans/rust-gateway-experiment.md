@@ -203,6 +203,67 @@ and separately bounded comparison/servo-demo acceptance, not more automatic runs
 
 ## R4 — first-fault USB diagnostics (offline authorization,2026-10-27)
 
+### R4c — current desktop same-open first-fault attachment (offline)
+
+User explicitly authorizes bringing current main96e1ac5 into the existing
+investigation branch. Local merge6415c7e retains both documentation tracks;
+application close/single-attempt seam and289-document checks pass. Main and
+its user HIL edits stay untouched. No push or GitHub integration authorized.
+
+Implement one development-only opt-in, `CANSIM_RUST_FIRST_FAULT=1`, on the
+CURRENT native guarded connection. Validate selection before opening; require
+normal bounded serial diagnostics. Default C/desktop behavior stays unchanged.
+No firmware rebuild/flash or hardware test in this slice. Read-only inspection
+occurs once in the explicit native STARTUP failure path, with SAME port and
+reservation held. Discovery Failed/Start failure invoke the inward optional
+hook through retained-source close. Ordinary close/background runtime failure,
+Drop/unwind/resource-only fallback do NOT invoke it. Review exposed those
+shutdown paths; runtime auto-collection is deliberately deferred rather than
+adding implicit query I/O to them. Existing retry/timing/control policy unchanged.
+
+Adapter uses the actual shared fault codec, bounded parser and existing raw
+observer. It tracks stream boundary/known boot through reads. Query at most
+once,2s/256reads/8192bytes;
+prior uncertain writes or unusable reads inhibit it. No query on healthy Stop,
+no restore/retry/Start/Arm/cleanup Stop. Reply is historical-only; source receipt,
+fault, audit and authority remain unchanged even if query succeeds/fails.
+One small passive shared result feeds native DTO and create-new first-fault.json
+after port release. Preflight precedes opener, export does not hold native locks.
+Unavailable/export failures stay distinct. Explicit JSON/DTO values support AI
+inspection; no physical MCP command or default C support is introduced.
+
+| Claim | Evidence / near miss | Still unproven |
+| --- | --- | --- |
+| Original desktop startup path inspects before release | Actual Rust producer bytes through adapter/native setup, exact query/drop ordering and no extra owner | HIL reproduction, runtime collection and physical timing |
+| Default and authority unchanged | Default peer sees no query; uncertain I/O/healthy Stop and resource-only Drop cases; immutable failure and controls | Root cause or recovery |
+| Raw/result/export reach UI/API | Producer-backed native DTO/file and monitor regression; query unavailable/export failure | Native rendering and hardware retrieval |
+
+Red-first focused tests, one targeted review of query/ownership/fault boundaries,
+then adapter/application/desktop focused tests, merged root gate, standalone
+experiment tests and reference frontend build/aggregate. No more synthetic
+frameworks or ordinary clean HIL retries. Next physical scope needs agreement.
+
+R4c offline checkpoint: production adapter6/6 tests include uncertain original
+write/partial-prefix error/flush/read inhibition, one uncertain query without
+replay, wrong-ID/foreign-known-boot/malformed reports rejecting later good data,
+conflicting original boot and expired raw prefix. Current native111/111 tests
+compose the Rust-produced fixture through both retained port wrappers and
+assert ownership/drop/export ordering, unchanged startup retry policy, original
+failure and no query on healthy/runtime close. Standalone47 tests verify fixture
+provenance against actual Rust runtime output. Reference frontend build and
+aggregate pass, including passive historical display and original failure.
+Strict native and standalone lint/format pass. Targeted review closes its
+production-probe coverage and owning-doc findings. Root final gate PASS:
+798 tests and289 Markdown whitespace/local-link checks.
+Logs `/tmp/cansim-r4c-*.log`; no hardware actions or native visual walkthrough.
+
+AI/API impact: covered passive native DTO/private versioned JSON with exact
+identity/time strings and independent query/export outcomes; same application
+failure truth as UI. Physical MCP operations remain unsupported, not added by
+this slice. Support exports retain sanitized statuses only. Runtime collection
+is deferred here; it needs an explicit non-Drop failure boundary and its own
+acceptance before integration. No new scheduler/control capability is delivered.
+
 ### R4b — same-open receive diagnostic harness (authorized offline)
 
 User approves continuing diagnostics; the reproducer remains UNKNOWN. Keep the

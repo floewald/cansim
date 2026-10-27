@@ -4,6 +4,37 @@ Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
 
 ## Active R4 override — 2026-10-27
 
+### R4c — original desktop startup-failure attachment, offline
+
+User approves local integration of current main96e1ac5 into the existing
+`codex/rust-gateway-experiment` branch; merge6415c7e preserves both tracks.
+Main and user HIL edits remain untouched. No push/merge-to-main authorized here.
+
+Implemented explicit `CANSIM_RUST_FIRST_FAULT=1` startup-only collection through
+the current desktop's original owned connection. Default behavior unchanged;
+requires bounded serial diagnostics. Discovery/Start failure can query once
+before port/lease release, then exports private first-fault.json and passive
+DTO/UI state. Original failure/blocked controls remain unchanged; uncertain I/O,
+malformed/wrong-ID/foreign-boot replies cannot be rescued by a later reply.
+Healthy Stop, runtime close, Drop and panic paths do NOT query. Runtime
+collection is deliberately deferred after review, not silently implemented.
+
+Offline acceptance: production adapter6 tests; native111 tests; actual Rust
+producer fixture and standalone47 tests; strict standalone/native lint/format;
+reference frontend build/aggregate PASS. Targeted review findings closed.
+Merged root final gate PASS:798 tests and289 Markdown checks; logs
+`/tmp/cansim-r4c-*.log`. Verified slice committed locally after these gates;
+inspect Git for its exact head. No push or integration to main in this slice.
+Contract/usage: [R4c plan](rust-gateway-experiment.md#r4c--current-desktop-same-open-first-fault-attachment-offline)
+and [native option](../../hil/firmware/rust-gateway/README.md#native-startup-diagnostics-opt-in).
+
+No physical opening/flash/reset/control, app launch or wiring change in this
+slice. Installed R4 image unchanged; both boards last powered, servo OFF,
+analyser absent, app/server closed. Native rendering, hardware fault retrieval,
+reproducer and root cause remain unproven. Next smallest step is one separately
+agreed bounded original native opening with the option, servo OFF; no repeated
+clean runs as root-cause closure. This handoff is not permission to run it.
+
 ### R4b — same-open receive harness, healthy HIL path verified
 
 **Subsequent authorized HIL check PASS:** One2s receive-only harness invocation

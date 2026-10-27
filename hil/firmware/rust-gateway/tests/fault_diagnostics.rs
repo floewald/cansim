@@ -7,6 +7,46 @@ fn query(r: &mut Guarded, id: u32) {
         r.receive_byte(byte, 20).unwrap();
     }
 }
+#[test]
+fn native_startup_fixture_is_actual_rust_producer_output() {
+    use cansim_physical::gateway_session_payload_v2::SessionPayloadV2;
+    let mut r = Guarded::new(7, 1);
+    let discover = GatewayPacketV2Codec::encode(
+        &SessionPayloadV2::Discover
+            .to_packet(GatewayRequestId::new(1))
+            .unwrap(),
+    );
+    let exchange = |r: &mut Guarded, input: &[u8]| {
+        for b in input {
+            r.receive_byte(*b, 20).unwrap();
+        }
+        let bytes = r.output().unwrap();
+        r.complete_write(bytes.len()).unwrap();
+        bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    };
+    let idle = exchange(&mut r, &discover);
+    r.record_first_fault(FirstFault {
+        reason: FaultReason::CanAlert,
+        stage: FaultStage::Alerts,
+        device_time_us: Some(123),
+        error_code: -1102,
+        alerts: Some(0x200),
+        status: Err(258),
+    });
+    r.source_failed(123);
+    let failed = exchange(&mut r, &discover);
+    let fault = exchange(
+        &mut r,
+        &GatewayPacketV2Codec::encode(&fault_request(GatewayRequestId::new(1001)).unwrap()),
+    );
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/rust-first-fault-synthetic.json"
+    ))
+    .unwrap();
+    assert_eq!(fixture["idle"], idle);
+    assert_eq!(fixture["failed"], failed);
+    assert_eq!(fixture["fault"], fault);
+}
 
 #[test]
 fn actual_peer_fragmented_host_and_saved_json_keep_first_cause_and_no_authority() {

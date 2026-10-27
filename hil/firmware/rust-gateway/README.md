@@ -111,7 +111,8 @@ reason/stage, handler software time or unavailable, internal/SDK code, exact
 consumed alert bitmap and separately qualified post-detection CAN status.
 Later faults cannot overwrite the first. Queries do not clear faults, Start,
 Arm, drain frozen evidence or retire Unknown. Uncertain writes close all output
-permanently. Default C and existing native/MCP paths are unchanged. One explicit
+permanently. Default C/native behavior and MCP paths are unchanged. The optional
+native startup attachment below is selected separately. One explicit
 R4 flash and healthy/no-retained-fault query now have hardware evidence in the
 [R4 deployment receipt](../../../docs/plans/rust-gateway-experiment.md#r4-authorized-deployment-and-one-query--2026-10-27).
 Later healthy receive/neutral command-path checks are recorded in that plan.
@@ -177,12 +178,46 @@ outcome/export errors, report u64 values as decimal strings). Failed sources
 remain failed even when report retrieval/export succeeds; required export
 failure also makes overall `ok=false`. Empty/incomplete artifacts can remain
 after setup/export failure. No crash durability or complete bus capture claim.
-No app/desktop/MCP path enables this automatically; default C lacks the query.
+No app/desktop/MCP path launches this harness automatically; default C lacks the query.
 Do not flash again merely to run this harness on the already installed R4.
 The command above is preparation, not physical-run authority or a reproducer.
 One separately authorized healthy receive/Stop/save/reopen trial now passes;
 the [R4b receipt](../../../docs/plans/rust-gateway-experiment.md#r4b-healthy-physical-path-acceptance)
 does not establish on-device failure-query retrieval or the historical cause.
+
+### Native startup diagnostics (opt-in)
+
+The experimental desktop can collect the same historical report during its
+original discovery/Start failure, before releasing that connection. From this
+worktree's `apps/cansim-desktop`, with the reference frontend runtime installed:
+
+```sh
+CANSIM_RUST_FIRST_FAULT=1 npm run tauri -- dev
+```
+
+This only selects the Rust R4 extension; it does not open hardware. Connect still
+requires a separately authorized isolated-bench action. Keep normal bounded
+serial diagnostics enabled. Unset the variable or use0 for default behavior;
+values other than0/1 are refused before opening. Default C peers are unsupported;
+firmware support is never inferred from the endpoint name or USB descriptor.
+
+On discovery/Start failure, one query runs on the same owned port with a2s/
+256-read/8192-byte budget and50ms reads; uncertain original I/O inhibits it.
+No query retry, second opening, cleanup Stop or recovery follows failure.
+Original source failure and blocked controls remain unchanged. Healthy Stop,
+runtime failure, Drop and panic cleanup do not query; runtime collection is a
+known gap. OS open/write/flush bounds are not guaranteed by the read budget.
+
+After source release, Diagnostics shows **Rust startup first-fault · historical**
+and the path to private `first-fault.json` beside serial/connection diagnostics.
+Query outcome and export outcome are independent. Identity/time values are
+decimal strings; handler time is not wire-event time, CAN status is a qualified
+post-detection sample. Neither a missing reply nor a report with no retained
+fault proves health. Query bytes
+may fall outside the expired original serial prefix. Existing native DTOs expose
+the same passive data; physical MCP operations remain unsupported. Offline
+composition/monitor regressions pass; native rendering and fault-path HIL remain
+pending. Do not flash again solely to enable this host option on installed R4.
 
 ### Existing guarded control
 

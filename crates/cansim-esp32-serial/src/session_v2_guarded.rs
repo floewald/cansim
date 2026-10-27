@@ -10,18 +10,32 @@ use std::io::{Read, Write};
 /// owner. Grammar validation here does not establish scope/grant/audit authority.
 pub struct SessionV2GuardedSerial<P> {
     port: P,
+    first_fault: Option<crate::first_fault::FirstFaultProbe>,
 }
 impl<P> SessionV2GuardedSerial<P> {
     /// Supplied stream must bound reads; the explicit OS opener uses 50 ms.
     /// Construction sends nothing and neither probes nor infers firmware mode.
     pub const fn new(port: P) -> Self {
-        Self { port }
+        Self {
+            port,
+            first_fault: None,
+        }
     }
     pub fn with_diagnostics(
         self,
         capture: crate::DiagnosticCapture,
     ) -> SessionV2GuardedSerial<crate::DiagnosticSerial<P>> {
-        SessionV2GuardedSerial::new(crate::DiagnosticSerial::new(self.port, capture))
+        SessionV2GuardedSerial {
+            port: crate::DiagnosticSerial::new(self.port, capture),
+            first_fault: self.first_fault,
+        }
+    }
+    /// Explicit experimental Rust R4 selection only; never infer support from
+    /// USB identity. Normal traffic/retry behavior is unchanged. This adds no
+    /// query on close/Drop: an authorized caller must invoke inspection.
+    pub fn with_first_fault_diagnostics(mut self, result: crate::FirstFaultCapture) -> Self {
+        self.first_fault = Some(crate::first_fault::FirstFaultProbe::new(result));
+        self
     }
 }
 impl<P: Read + Write> RxSessionV2Port for SessionV2GuardedSerial<P> {
@@ -37,10 +51,28 @@ impl<P: Read + Write> RxSessionV2Port for SessionV2GuardedSerial<P> {
         }
         // Preserve original bytes and uncertainty. No re-encoding, fallback,
         // policy/authority mutation or retry of a failed logical dispatch.
-        crate::session_v2_rx::write_exact(&mut self.port, bytes)
+        let result = crate::session_v2_rx::write_exact(&mut self.port, bytes);
+        if result.is_err()
+            && let Some(probe) = &mut self.first_fault
+        {
+            probe.inhibit("uncertain original write/flush");
+        }
+        result
     }
     fn read(&mut self, buffer: &mut [u8]) -> Result<usize, String> {
-        crate::session_v2_rx::read_bounded(&mut self.port, buffer)
+        let result = crate::session_v2_rx::read_bounded(&mut self.port, buffer);
+        if let Some(probe) = &mut self.first_fault {
+            match &result {
+                Ok(n) if *n <= buffer.len() => probe.observe(&buffer[..*n]),
+                _ => probe.inhibit("original reader unavailable"),
+            }
+        }
+        result
+    }
+    fn inspect_first_fault(&mut self, original: &cansim_application::RxSessionV2Receipt) {
+        if let Some(probe) = self.first_fault.take() {
+            probe.inspect(&mut self.port, original)
+        }
     }
 }
 /// Only a deliberate selected-profile action may call this: serial open can

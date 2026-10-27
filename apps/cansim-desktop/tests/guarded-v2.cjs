@@ -402,5 +402,11 @@ const deadline=setTimeout(()=>{console.error("Guarded component test did not set
   assert.equal(received.node("button","High preset").props.disabled,true);
   const beforeRead=received.calls.length;received.render();received.render();received.unmount();assert.equal(received.calls.length,beforeRead);
   custom.unmount();
+  const faultDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-first-fault.json"),"utf8"));
+  const faultUi=harness();faultUi.render();const faultRestore=click(faultUi,"Refresh owned attempts");
+  faultUi.pending.shift().resolve([{...fixture,connected:false,joined:true,canArm:false,canTarget:false,error:"original gateway reports Failed",serialDiagnostics:{...diagnostics.exported,firstFault:faultDto}}]);await faultRestore;
+  await click(faultUi,"Diagnostics");
+  assert.match(faultUi.html(),/Rust startup first-fault/);assert.match(faultUi.html(),/CanAlert/);assert.match(faultUi.html(),/Alerts/);assert.match(faultUi.html(),/512/);assert.match(faultUi.html(),/original gateway reports Failed/);
+  const faultCalls=faultUi.calls.length;faultUi.render();faultUi.render();faultUi.unmount();assert.equal(faultUi.calls.length,faultCalls,"reading historical diagnostics cannot query/reconnect");
   console.log("Guarded-v2 monitor: explicit connection, native DTO, passive bounded polls, stale replies and separate closure/audit.");
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>clearTimeout(deadline));
