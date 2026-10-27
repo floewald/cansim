@@ -274,6 +274,20 @@ this slice. Default native/C/physical MCP paths remain unchanged. Next needs
 fresh authorization for one bounded receive-only harness attempt. Hardware
 fault-path retrieval and historical cause remain open; no push/merge.
 
+#### R4b healthy physical path acceptance
+
+User separately approves one2s receive-only run on unchanged isolated bench,
+gateway0001/ECU6,servo external supply OFF,analyser absent. Hostfb7980a,
+installed R4 unchanged. One opening exits0:26 frames,confirmedStop,272 records,
+omissions0/0,no source fault; original raw266events/2594bytes,truncationNone.
+Exports succeed and normal offline reader reopens Finalized272records with
+identical Stopped summary. Independent raw envelope checks show exactly one
+Discover/Start/Stop, no TxRequest/FaultQuery/retry. Same boot; device duration
+2.059016s. Local originals: `hil/artifacts/rust-r4b-receive-20261027-PV41yH/`.
+Port released,both ESPs powered,servo OFF,app/server closed,wiring unchanged.
+Healthy branch only: on-device failure-query/native reproducer/historical cause
+remain unproven. No more physical work inferred; no reset/reflash/ECU access.
+
 Continue this related investigation on the existing Rust experiment branch,
 head69ba8f2; main/user HIL edits remain untouched. After the successful R3
 gateway-only session, a same-boot/epoch1 DiscoveryReport reports Failed before

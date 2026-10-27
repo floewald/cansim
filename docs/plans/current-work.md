@@ -4,7 +4,19 @@ Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
 
 ## Active R4 override — 2026-10-27
 
-### R4b active — same-open receive diagnostic harness, software only
+### R4b — same-open receive harness, healthy HIL path verified
+
+**Subsequent authorized HIL check PASS:** One2s receive-only harness invocation
+on unchanged gateway0001/ECU6/servo OFF exits0:26frames,confirmedStop,272records,
+zero reported fault/omissions; raw266events/2594bytes,no truncation. Healthy
+completion correctly sends NO fault query. Exactly Discover/Start/Stop writes,
+same R4 boot,device duration2.059016s. Independent offline archive reopen:
+Finalized272records,sourceStopped. Local receipt:
+`hil/artifacts/rust-r4b-receive-20261027-PV41yH/run.md`.
+Port released,both boards powered,servo OFF,analyser absent,app/server closed.
+No retries,reset/reflash,ECU access,control or wiring change. Hardware fault-path
+retrieval and original native reproducer remain UNPROVEN. No further run is
+authorized by this receipt; do not repeat clean trials as root-cause closure.
 
 User approves host diagnostic tooling after a healthy post-neutral query; the
 historical reproducer is still UNKNOWN. Existing experiment branch, no hardware

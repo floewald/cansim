@@ -149,7 +149,7 @@ incomplete files, which are never a successful report. Old images do not answer;
 a missing reply is an error, not proof of health. Initialization and terminal
 clock park cannot be retrieved through this path; a debugger may still be needed.
 
-### Same-open receive diagnostics (experimental host, offline verified only)
+### Same-open receive diagnostics (experimental host)
 
 This separate harness keeps one port/reservation from opening through capture
 and failure-query. It never exposes Arm or target control. With fresh explicit
@@ -180,6 +180,9 @@ after setup/export failure. No crash durability or complete bus capture claim.
 No app/desktop/MCP path enables this automatically; default C lacks the query.
 Do not flash again merely to run this harness on the already installed R4.
 The command above is preparation, not physical-run authority or a reproducer.
+One separately authorized healthy receive/Stop/save/reopen trial now passes;
+the [R4b receipt](../../../docs/plans/rust-gateway-experiment.md#r4b-healthy-physical-path-acceptance)
+does not establish on-device failure-query retrieval or the historical cause.
 
 ### Existing guarded control
 
