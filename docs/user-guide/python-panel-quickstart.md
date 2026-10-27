@@ -4,6 +4,10 @@ This example needs no ESP, servo or debugger. Python describes the workspace
 and its panel. An explicit generator writes JSON. The native Rust engine
 validates that JSON and runs the virtual model without Python.
 
+For the complete run→chart/raw reference→Stop/Save→original-fact exercise, use
+the [first engineering exercise](first-engineering-exercise.md). This page
+focuses on authoring the config and panel.
+
 ## 1. Configuration and layout
 
 Open `examples/motor-workspace/servo/` in your preferred editor. It contains

@@ -28,6 +28,7 @@ protocol semantics or authority do.
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
+| Complete one beginner engineering workflow | [First engineering exercise](user-guide/first-engineering-exercise.md): Python panel→Start/target/Advance→chart/raw reference→Stop/Save→original facts, with shared-desktop AI equivalents; no hardware. |
 | Start/stop the ESP measurement and find its charts | [Measurement workspace](user-guide/measurement-workspace.md): configured Start review, live panes, development evidence defaults and independent completion outcomes. |
 | Define and run the first saved virtual motor workspace | [Python-defined workspace](user-guide/motor-workspace.md): explicit generation, native validation, finite CLI execution and a manually stepped Bench panel; physical servo remains separate. |
 | Create your first config and panel in Python | [Panel quickstart](user-guide/python-panel-quickstart.md): complete no-import config/layout example, generate, validate and run virtually without hardware. |

@@ -1,4 +1,4 @@
-# Current work — dockable workbench
+# Current work — beginner engineering workflow
 
 Updated: 2026-10-27. Inspect Git before acting; this is not hardware permission.
 
@@ -13,36 +13,37 @@ and the final native virtual recording walkthrough pass. Exact evidence and
 known timeout caveats are in the [recording plan](modern-mcp-and-managed-virtual-recording.md).
 No incident closure, physical-servo acceptance or hardware action is implied.
 
-## Next authorized direction
+The virtual docking foundation is now merged as
+[PR108](https://github.com/floewald/cansim/pull/108), merge
+`d1d8af7e401c25eec9da3927b37134a3a5c85545`. Merge tree equals verified head
+`e168941`; main was synchronized before branching. No branch deletion or
+hardware action. Its final receipts and native limitations are in the
+[docking plan](dockable-workbench.md#native-walkthrough-and-rendering-repair).
 
-User selects dockable/source-aware views and UI improvement first, then a real
-servo workspace demonstration. Branch `codex/dockable-workbench` starts directly
-from synchronized main `55d8d00`. The first virtual docking implementation now
-has focused layout/React/bootstrap/native-source evidence and a closed targeted
-review. Final gates PASS:108 native tests/strict lint, reference frontend clean
-install/build/full aggregate and283 Markdown files. Source is a local verified
-checkpoint, not a second merged feature. Exact frozen-tree receipts are in the
-[plan](dockable-workbench.md#final-changed-surface-gates--2026-10-27). Follow the
-[bounded first-slice plan](dockable-workbench.md). Preserve one application
-owner and explicit controls; no duplicate engine or reconnect-per-movement.
-Review the changed view/source boundary once, not another broad fault review.
+## Current authorized outcome
 
-The fresh-source native walkthrough passed Move/resize/Restore, pinned child
-source, Re-dock, OS-close recovery and replacement invalidation. It exposed
-default-size chart placement and child horizontal clipping defects. Their
-scoped frontend repair has focused RED→green evidence. Native geometry recheck
-now PASSes: first chart lane visible in the default main window; full time axis
-and markers visible in the detached window. The second lane/Raw trace still need
-modest main-window scrolling. The renewed reference frontend install/build/full
-aggregate PASSes; unchanged native/core receipts remain applicable. Native drag
-is still unproven, with the native Move-controls alternative verified. See the
-plan's rendering-repair section for screenshots and exact final receipt. This
-is a local checkpoint, not a second merge or physical acceptance.
+User accepted a tutorial-shaped beginner exercise and workflow improvement.
+Branch `codex/beginner-workflow` starts from synchronized `d1d8af7`.
+Follow the [bounded plan](beginner-engineering-workflow.md): passive contextual
+Bench hints plus a complete Python-defined panel→run→observe→Stop/Save/read
+guide. No new model/native/API capability, physical run or whole-UI redesign.
+The batch ends at this independently useful software exercise.
 
-AI/API impact stays explicit. Layout gestures are presentation-only; simulation,
-recording, evidence and permissions still use the same existing native/MCP
-application operations. Do not hide new execution functionality behind GUI-only
-controls. Later physical view/demo work needs its own current HIL preflight.
+Guidance regression was RED then green. Focused virtual/shared/recording UI
+checks pass, including pending storage, lost-reply precedence, recording states
+and default/status-period limits. Real Python generation and native CLI
+validate/run pass: `high`600, model10 at100ms, original status payload retained.
+Final reference frontend clean install/build/full aggregate and285-file docs
+checks PASS; exact receipt in the plan. Native beginner walkthrough is waiting
+for Mac unlock; no owned app/server was started. Resume that bounded check
+using the plan's generated artifact, not unchanged software suites. Do not merge
+this checkpoint before native acceptance; PR108/107 native/core evidence remains
+applicable to unchanged source.
+
+AI/API impact is presentation-only: hints call no services. The guide maps the
+same shared-desktop structured tools, exact revisions/jobs and original facts;
+standalone remains separate/memory-only. Later guarded shell/servo work follows
+integration and, for physical actions, its own fresh HIL preflight.
 
 ## Preserved state and limits
 

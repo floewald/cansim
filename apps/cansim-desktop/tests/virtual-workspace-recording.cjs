@@ -19,6 +19,7 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
     current={...current,revision:String(BigInt(current.revision)+1n),job:start};h.setCurrent(current);return current;
   });
   await h.click('Start virtual run');
+  assert.match(h.text(),/Next step: Wait for the storage job/);
   assert.match(h.text(),/creating recording/);
   assert.equal(h.props('BUTTON','Start virtual run').disabled,true);
   assert.equal(h.props('BUTTON','Stop virtual run').disabled,true);
@@ -36,8 +37,10 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
   jobs.set(advancing.id,job(advancing.id,{state:'succeeded',stage:'complete'}));
   current=snapshot(5,{phase:'running',virtualTimeNs:'100000000',recordingAvailable:true,recording:recording()});h.setCurrent(current);await h.tick();
   assert.match(h.text(),/admission reply lost/);assert.equal(h.props('BUTTON','Advance 100 ms').disabled,true);
+  assert.match(h.text(),/Next step: Refresh virtual snapshot.*uncertain/,'a completed job does not acknowledge a lost mutation reply');
   await h.click('Refresh virtual snapshot');assert.equal(h.props('BUTTON','Advance 100 ms').disabled,false);
   current=snapshot(6,{phase:'stopped',recordingAvailable:true,recording:recording('stopped')});h.setCurrent(current);await h.tick();
+  assert.match(h.text(),/Next step: Choose Save virtual recording/);
   assert.equal(h.props('BUTTON','Save virtual recording').disabled,false);
   const saving=job('save-3',{kind:'save',stage:'finalizing recording',recording:recording('stopped')});jobs.set(saving.id,saving);
   h.on('control_virtual_motor_workspace',args=>{
@@ -47,6 +50,7 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
   await h.click('Save virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
   current=snapshot(8,{phase:'stopped',recordingAvailable:true,recording:recording('saved')});h.setCurrent(current);
   jobs.set(saving.id,job(saving.id,{state:'succeeded',kind:'save',stage:'complete',recording:recording('saved')}));await h.tick();
+  assert.match(h.text(),/Next step: Open Saved virtual recordings/);
   h.on('list_virtual_recordings',()=>[recording('saved')]);await h.click('Refresh virtual recordings');
   assert.ok(!h.calls.some(c=>Object.keys(c.args??{}).some(k=>/path|folder|directory/i.test(k))),'recording tools accept owned IDs, never client paths');
   const opened=job('open-4',{kind:'openRecording',stage:'verifying saved recording',recording:null});jobs.set(opened.id,opened);

@@ -62,7 +62,7 @@ function harness(preview = false) {
   const render = () => { cursor = 0; const tree = exports.VirtualMotorWorkspace();
     while (effects.length) effects.shift()(); return tree; };
   const all = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...React.Children.toArray(typeof tree.type === 'function' ? tree.type(tree.props) : tree.props?.children).flatMap(all)];
-  return { calls, pending, render, html: () => renderToStaticMarkup(render()),
+  return { calls, pending, render, guide: exports.nextVirtualStep, html: () => renderToStaticMarkup(render()),
     node: (type, label) => all(render()).find(n => n.type === type && (n.props['aria-label'] === label || n.props.children === label)),
     unmount: () => hooks.forEach(h => h?.cleanup?.()),
     replay: () => { hooks.forEach(h => h?.cleanup?.()); hooks.forEach(h => { if (h?.callback) h.cleanup = h.callback(); }); },
@@ -78,25 +78,43 @@ const click = (h, label) => h.node('button', label).props.onClick();
 async function reply(h, action, report) { const request = click(h, action); h.pending.shift().resolve(report); await request; }
 (async () => {
   const h = harness(); h.render(); h.render(); assert.equal(h.calls.length, 0);
+  assert.match(h.html(), /Next step:.*Open example/);
+  const settled = {uncertain:false, busy:false, jobRunning:false, readerSubmitting:false, jobError:null};
+  assert.match(h.guide({...ready, phase:'running', requestedTargetTicks:600, latestStatus:null, statusPeriodMs:1000}, settled), /1000 ms/);
+  assert.match(h.guide({...ready, phase:'faulted', fault:'model fault'}, settled), /fault/);
+  assert.match(h.guide({...ready, phase:'stopped', recording:{state:'failed'}}, settled), /failed.*not finalized/);
+  assert.match(h.guide({...ready, phase:'stopped', recording:{state:'saved'}}, settled), /Saved virtual recordings/);
+  assert.match(h.guide({...ready, phase:'stopped', recording:{state:'stopped'}}, settled), /Save virtual recording/);
+  assert.match(h.guide({...ready, phase:'stopped'}, settled), /memory-only/i);
+  assert.match(h.guide(running, {...settled, jobRunning:true}), /Wait.*storage/);
+  assert.match(h.guide(running, {...settled, uncertain:true, jobRunning:true}), /Refresh.*uncertain/);
+  assert.match(h.guide(running, {...settled, jobError:'job reply lost'}), /Inspect.*job/);
+  assert.match(h.guide({...running, admittedCommands:256}, settled), /limit.*Stop virtual run/);
+  assert.match(h.guide({...running, virtualTimeNs:'59900000001'}, settled), /limit.*Stop virtual run/);
+  assert.match(h.guide(running, {...settled, readerSubmitting:true}), /Wait.*current request/);
   const open = click(h, 'Open example'); const duplicate = click(h, 'Open example');
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0].command, 'load_virtual_motor_workspace');
   assert.equal(h.calls[0].args.path, null); assert.equal(h.node('button', 'Open example').props.disabled, true);
   h.pending.shift().resolve(ready); await open; await duplicate;
+  assert.match(h.html(), /Next step:.*Start virtual run/);
   assert.match(h.html(), /manual stepping/); assert.match(h.html(), /No status received yet/);
   assert.equal(h.node('button', 'Target direction_1').props.disabled, true);
   await click(h, 'Target direction_1'); assert.equal(h.calls.length, 1, 'handler refuses target before Start');
   await reply(h, 'Start virtual run', running);
+  assert.match(h.html(), /Next step:.*Choose.*Panel/);
   assert.equal(h.node('button', 'Open example').props.disabled, true);
   await click(h, 'Open example'); assert.equal(h.calls.length, 2, 'cannot replace a running run');
   const target = click(h, 'Target direction_1');
   assert.equal(h.calls.at(-1).args.token, '1'); assert.equal(h.calls.at(-1).args.action.kind, 'target');
   assert.equal(h.calls.at(-1).args.action.actionId, 'direction_1');
   h.pending.shift().resolve({ ...running, requestedTargetTicks: 750, admittedCommands: 1 }); await target;
+  assert.match(h.html(), /Next step:.*Advance 100 ms/);
   assert.match(h.html(), /Requested target<\/dt><dd>750 ticks/); assert.match(h.html(), /No status received yet/);
   const observed = { ...running, virtualTimeNs: '100000000', requestedTargetTicks: 750, admittedCommands: 1,
     latestStatus: { rawSequence: '8', atNs: '100000000', targetTicks: 750, actualTicks: 10, moving: true },
     observations: [{ sequence: '8', atNs: '100000000', identifier: 257, data: [10, 0, 238, 2, 3, 0, 100, 0] }], totalObservations: '65', omittedObservations: '64' };
   await reply(h, 'Advance 100 ms', observed);
+  assert.match(h.html(), /Next step:.*Inspect Graphics and Raw trace/);
   const pointOnly = JSON.parse(h.node('div', 'Cyclic received-status chart').props['data-chart-series']);
   assert.deepEqual(pointOnly.map(series => series.samples.map(sample => sample.rawSequence)), [['8'], ['8']], 'one-shot status renders only its received point');
   assert.match(h.html(), /Latest received status only; no history is inferred/);
@@ -111,6 +129,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(composed.html(), /raw #7/); assert.match(composed.html(), /0a 00 ee 02 03 00 64 00/);
   // An uncertain command completion must not authorize more input using the previous snapshot.
   const failed = click(h, 'Target direction_2'); h.pending.shift().reject('reply lost'); await failed;
+  assert.match(h.html(), /Next step:.*Refresh virtual snapshot.*uncertain/);
   assert.match(h.html(), /reply lost/); assert.equal(h.node('button', 'Advance 100 ms').props.disabled, true);
   await click(h, 'Advance 100 ms'); assert.equal(h.calls.length, 5);
   assert.equal(h.node('button', 'Stop virtual run').props.disabled, false, 'Stop remains available for recovery');
