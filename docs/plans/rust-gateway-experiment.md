@@ -329,6 +329,23 @@ Owned app/server closed,ports released,both ESPs connected,servo OFF. No further
 physical action. Fault-path retrieval,control/PWM/motion,load/soak,wire/reset
 timing and historical root cause remain unproven; next run needs agreement.
 
+### R4 single neutral command-path acceptance
+
+User approves one neutral500 cycle with servo external power OFF. Native
+Start→Arm10→target11/ControllerSuccess→Disarm12→Stop PASS. Fixture CAN status
+reaches target/position500, not measured shaft/PWM feedback. Same R4 boot as
+prior query/receive checks; no reset/reflash/retry, ECU access or wiring change.
+237 frames,1857 verified records,zero reported faults/omissions; audit/traffic
+finalized and separate native saved reader reopens Finalized/sourceStopped.
+Original prefix1818events/21737bytes,truncationNone; independent offline
+COBS/header/CRC32C checks verify exactly Discover/Start/Arm/target/Disarm/Stop.
+Device capture duration19.837893s. Local originals guarded-v2-e1f7e9f385b87d064e83299e1d046151;
+ignored detailed receipt: `hil/artifacts/rust-r4-flash-20261027-jprxdc/neutral-acceptance.md`.
+App/server closed,ports released,both boards powered,external servo supply OFF.
+This accepts one command path, not powered servo/PWM, first-fault retrieval,
+reliability/soak or historical root-cause closure. Disarm/Stop does not stop PWM;
+keep servo supply OFF pending fresh physical agreement. No push/merge.
+
 ## R3 — delayed Disarm revocation repair (2026-10-27)
 
 Resume this related repair on existing `codex/rust-gateway-experiment`, head

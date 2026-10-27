@@ -31,6 +31,19 @@ App/server closed,ports released,both ESPs connected,servo OFF. No reset/reflash
 Arm/target or ECU access. Next physical action needs a bounded agreement;
 servo/control/fault-path/soak and incident closure remain unproven.
 
+**Subsequent single neutral command-path acceptance:** User approves one cycle
+with servo external supply OFF. Native Start→Arm10→neutral500/ControllerSuccess11
+→confirmedDisarm12→confirmedStop PASS. Received fixture target/position reaches
+500 (not measured shaft/PWM). Same R4 boot; no reset/reflash/retry or ECU access.
+237 frames,1857 verified saved records,zero reported fault/omissions; audit and
+traffic finalized and native saved-reader reopen PASS. Original serial prefix
+1818events/21737bytes,truncationNone; source-defined offline envelope/CRC32C
+checks verify exactly one Discover/Start/Arm/target/Disarm/Stop sequence.
+Detailed ignored receipt: `hil/artifacts/rust-r4-flash-20261027-jprxdc/neutral-acceptance.md`.
+App/server closed,ports released,both ESPs connected,servo OFF. Keep supply OFF:
+Disarm/Stop does not disable ECU PWM. Powered movement/PWM,first-fault-path,
+soak and historical cause remain open; next physical step needs fresh agreement.
+
 After R3 acceptance, user reconnects ECU6 and authorizes powered reduced range.
 The sole opening instead receives same-boot/epoch1 Failed before Arm: no target
 sent. Operator confirms servo supply OFF; both ESPs remain connected, app/server
