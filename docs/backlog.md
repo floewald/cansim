@@ -2,6 +2,20 @@
 
 ## Current ordering — 2026-10-24
 
+**User-selected integration/order, 2026-10-27:** software workspace milestone
+[PR107](https://github.com/floewald/cansim/pull/107) is merged. Next is **W2a**
+dockable/source-aware workbench views and UI improvement, beginning with the
+[virtual pane/graphics tracer](plans/dockable-workbench.md). Then use the
+Python-defined configuration/panel as a real servo workspace demonstration,
+with separate physical preflight and acceptance. The earlier servo-demo-before-
+main hold is superseded; incident86 remains unresolved, not closed by the merge.
+
+W2a's first virtual pane/Graphics-window implementation now has passing focused
+and full frontend/native software checks; its two-window visual walkthrough is
+pending Mac unlock. It is a local checkpoint, not complete multi-monitor or
+physical-pane acceptance. The real servo demonstration still follows that UI
+work and fresh HIL preflight.
+
 **Priority update, 2026-10-26:** client-independent AI connectivity is important
 product work, not an optional embedded-chat feature. After the bounded WT4
 virtual tracer below, take the first **T5/M5/L3c automation** slice before

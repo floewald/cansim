@@ -9,6 +9,15 @@ function harness(preview = false) {
   let cursor = 0; const hooks = [], effects = [], calls = [], pending = [], exports = {};
   let initialRead = true, revision = 0;
   vm.runInNewContext(compiled, { exports, window:{setInterval() {return 1;}, clearInterval() {}}, require(name) {
+    if (name === './dockLayout' || name === './VirtualGraphics') {
+      const result = {};
+      vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src', name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), 'utf8'), {
+        compilerOptions: {jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+      }).outputText, {exports:result, require(child) {
+        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', {'data-chart-series': JSON.stringify(props.series), 'aria-label': 'Cyclic received-status chart'})};
+        return require(child);
+      }}); return result;
+    }
     if (name === './EngineeringChart') return { EngineeringChart: props => React.createElement('div', {
       'data-chart-series': JSON.stringify(props.series), 'aria-label': 'Cyclic received-status chart',
     }) };
@@ -23,7 +32,7 @@ function harness(preview = false) {
       return shared;
     }
     if (name === 'react') return { ...React,
-      useState(initial) { const i = cursor++; if (!(i in hooks)) hooks[i] = initial;
+      useState(initial) { const i = cursor++; if (!(i in hooks)) hooks[i] = typeof initial === 'function' ? initial() : initial;
         return [hooks[i], v => { hooks[i] = typeof v === 'function' ? v(hooks[i]) : v; }]; },
       useRef(initial) { const i = cursor++; return hooks[i] ??= { current: initial }; },
       useEffect(callback, deps) { const i = cursor++; const old = hooks[i];
@@ -33,6 +42,7 @@ function harness(preview = false) {
         } },
     };
     if (name === './desktopBridge') return { browserPreview: preview, invoke(command, args) {
+      if (command === 'virtual_graphics_detached') return Promise.resolve(null);
       // Startup/poll races use the real-reconciler companion regression. This
       // manual-lifecycle harness starts with no owner and never advances timers.
       if (command === 'get_virtual_ai_access') return Promise.resolve({enabled:false, mode:'readOnly', endpoint:null,token:null,config:null});
@@ -87,6 +97,9 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
     latestStatus: { rawSequence: '8', atNs: '100000000', targetTicks: 750, actualTicks: 10, moving: true },
     observations: [{ sequence: '8', atNs: '100000000', identifier: 257, data: [10, 0, 238, 2, 3, 0, 100, 0] }], totalObservations: '65', omittedObservations: '64' };
   await reply(h, 'Advance 100 ms', observed);
+  const pointOnly = JSON.parse(h.node('div', 'Cyclic received-status chart').props['data-chart-series']);
+  assert.deepEqual(pointOnly.map(series => series.samples.map(sample => sample.rawSequence)), [['8'], ['8']], 'one-shot status renders only its received point');
+  assert.match(h.html(), /Latest received status only; no history is inferred/);
   assert.equal(h.calls.at(-1).args.action.deltaMs, 100);
   assert.match(h.html(), /Reported actual<\/dt><dd>10 ticks/); assert.match(h.html(), /raw #8/);
   assert.match(h.html(), /64 earlier observations omitted from this display/); assert.match(h.html(), /not CAN loss/);

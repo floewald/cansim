@@ -150,3 +150,7 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .example-context summary { cursor: pointer; }
 @media(max-width:1250px){.virtual-workbench{grid-template-columns:minmax(0,1fr)}.virtual-workbench-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}}
 @media(max-width:700px){.virtual-workbench-details{display:block}}
+.virtual-dock { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.virtual-dock-pane { min-width: min(100%, 200px); flex-grow: 1; overflow: auto; border: 1px solid var(--border); padding: 8px; }
+.virtual-dock-pane > header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; cursor: grab; }
+.virtual-dock-pane > header h3 { margin: 0; }

@@ -1,5 +1,14 @@
 # Harness lessons learned
 
+## 2026-10: A detached view must not mount an execution-owning entry point
+
+Sharing the intended session backend is insufficient if the new window mounts
+the whole application: an unrelated startup effect may create/run a fixture.
+Use an explicit passive entry and test open/reload through its real bootstrap,
+not just the child component. Keep window permissions source/label scoped and
+reject delayed replies after view/source invalidation. This is view-lifetime
+evidence, not a new engine or a same-account security sandbox.
+
 ## 2026-10: Freeze admission receipts before launching background work
 
 A worker can update an atomic progress counter before its admitting call

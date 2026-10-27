@@ -54,6 +54,12 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
   await h.click('Open virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
   jobs.set(opened.id,job(opened.id,{state:'succeeded',kind:'openRecording',stage:'complete',inspectionId:'inspection-1',page:page(),recording:null}));await h.tick();
   assert.match(h.text(),/Finalized saved evidence/);assert.match(h.text(),/Original virtual fact/);
+  const beforeMove=h.calls.length;
+  await h.click('Move Raw trace earlier'); await h.drag('Panel dock handle', 'Raw trace dock handle'); await h.click('Restore layout');
+  const restored=h.paneOrder('Panel dock handle'); await h.cancelDragAndDrop('Panel dock handle', 'Raw trace dock handle');
+  assert.equal(h.paneOrder('Panel dock handle'),restored,'an unrelated later drop cannot reuse a cancelled drag');
+  assert.match(h.text(),/Finalized saved evidence/, 'moving and restoring panes retain the historical reader');
+  assert.equal(h.calls.length,beforeMove,'layout changes issue no native operations');
   const next=job('read-5',{kind:'readRecording',recording:null});jobs.set(next.id,next);
   h.on('read_virtual_recording',args=>{assert.deepEqual(JSON.parse(JSON.stringify(args)),{inspectionId:'inspection-1',firstSequence:'10',limit:256});return next;});
   await h.click('Next virtual recording page');

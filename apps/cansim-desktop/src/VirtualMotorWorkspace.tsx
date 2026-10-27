@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
-import { EngineeringChart } from "./EngineeringChart";
-import type { ChartSeries } from "./chartModel";
 import { VirtualWorkspaceRecordings, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
+import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
+import { VirtualGraphics } from "./VirtualGraphics";
 
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
 interface Observation { sequence: string; atNs: string; identifier: number; data: number[]; }
-interface Snapshot {
+export interface Snapshot {
   token: string; revision: string; instanceId: string; sessionRef: string;
   name: string; phase: "ready" | "running" | "stopped" | "completed" | "faulted";
   virtualTimeNs: string; statusPeriodMs: number; actions: Action[];
@@ -21,6 +21,7 @@ interface Snapshot {
 type Control = { kind: "start" | "stop" | "newRun" | "saveRecording" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
 interface AiAccess { enabled: boolean; mode: "readOnly" | "virtualControl"; endpoint: string | null; token: string | null; config: string | null; }
+interface GraphicsDescriptor { instanceId: string; sessionRef: string; token: string; }
 const disabledAccess: AiAccess = { enabled: false, mode: "readOnly", endpoint: null, token: null, config: null };
 
 function VirtualAiAccess() {
@@ -99,6 +100,45 @@ export function VirtualMotorWorkspace() {
   const generation = useRef(0);
   const mounted = useRef(false);
   const latest = useRef<Snapshot | null>(null);
+  const [layout, setLayout] = useState(() => {
+    try { return parseLayout(window.localStorage?.getItem('cansim.virtual.layout.v1') ?? null); } catch { return defaultLayout(); }
+  });
+  const [detachError, setDetachError] = useState<string | null>(null);
+  const [detached, setDetached] = useState<GraphicsDescriptor | null>(null);
+  const detachGeneration = useRef(0);
+  const dragged = useRef<Pane | null>(null);
+  function saveLayout(next: ReturnType<typeof defaultLayout>) {
+    setLayout(next);
+    try { window.localStorage?.setItem('cansim.virtual.layout.v1', JSON.stringify(next)); } catch { /* preferences are optional */ }
+  }
+  function paneHeader(pane: Pane, title: string) {
+    const index = layout.order.indexOf(pane);
+    return <header aria-label={`${title} dock handle`} draggable onDragStart={event => { dragged.current = pane; event.dataTransfer.setData('text/plain', pane); event.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { dragged.current = null; }} onDragOver={event => event.preventDefault()}
+      onDrop={event => { event.preventDefault(); if (dragged.current) saveLayout(movePane(layout, dragged.current, pane)); dragged.current = null; }}>
+      <h3>{title}</h3><button aria-label={`Move ${title} earlier`} disabled={index === 0} onClick={() => saveLayout(movePane(layout, pane, layout.order[index - 1]))}>Move earlier</button>
+      <button aria-label={`Move ${title} later`} disabled={index === 2} onClick={() => saveLayout(movePane(layout, layout.order[index + 1], pane))}>Move later</button>
+      <label>Width <input aria-label={`${title} width`} type="range" min="200" max="1200" step="10" value={layout.sizes[pane]} onChange={event => saveLayout(resizePane(layout, pane, Number(event.target.value)))} /></label>
+    </header>;
+  }
+  useEffect(() => {
+    if (browserPreview) return;
+    let active = true; const epoch = detachGeneration.current;
+    void invoke<GraphicsDescriptor | null>('virtual_graphics_detached', {}).then(open => { if (active && epoch === detachGeneration.current) setDetached(open); }).catch(reason => { if (active && epoch === detachGeneration.current) setDetachError(String(reason)); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!detached) return;
+    let active = true, pendingStatus = false;
+    const poll = async () => {
+      if (!active || pendingStatus) return;
+      pendingStatus = true;
+      try { const open = await invoke<GraphicsDescriptor | null>('virtual_graphics_detached', {}); if (active) setDetached(open); }
+      catch (reason) { if (active) setDetachError(String(reason)); }
+      finally { pendingStatus = false; }
+    };
+    const timer = window.setInterval(poll, 500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [detached]);
 
   function trackJob(job: VirtualWorkspaceJob) {
     if (!job.id || !["running", "succeeded", "failed"].includes(job.state)) throw new Error("Invalid virtual job identity/result");
@@ -208,6 +248,7 @@ export function VirtualMotorWorkspace() {
     }
   }
   const running = report?.phase === "running";
+  const currentDetached = !!report && !!detached && detached.instanceId === report.instanceId && detached.sessionRef === report.sessionRef && detached.token === report.token;
   const jobRunning = trackedJob?.state === "running" || report?.job?.state === "running";
   const blocked = busy || jobRunning || readerSubmitting;
   const mayOpen = !blocked && !running && !uncertain;
@@ -262,12 +303,12 @@ export function VirtualMotorWorkspace() {
   return <section className="card" aria-label="Virtual motor workspace">
     <h2>Virtual motor workspace</h2>
     <p className="subtitle">Virtual only · manual stepping · no hardware. Python defines the workspace; Rust runs it.</p>
-    <VirtualAiAccess />
+    <details><summary>AI access and workspace setup</summary><VirtualAiAccess /></details>
     <div className="filters">
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>
-      <label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
-      <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button>
+      <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
+      <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
     </div>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; {jobRunning ? "Stop waits for the active storage operation." : "Stop remains available for a running virtual run."}</p>}
@@ -293,10 +334,13 @@ export function VirtualMotorWorkspace() {
         {jobRunning && <p className="warning">Storage operation in progress. The chart and readouts show the last settled engine state. Stop cannot interrupt an OS write; no additional operation is queued.</p>}
         {jobError && <p className="error" role="alert">Job inspection: {jobError}. No operation was retried.</p>}
       </div>
-      <p className="subtitle">Targets are fixed positions, not held direction buttons. {report.cyclicCommand
+      <details><summary>Run semantics</summary><p className="subtitle">Targets are fixed positions, not held direction buttons. {report.cyclicCommand
         ? `${report.cyclicCommand.name} stages the latest input for each ${report.cyclicCommand.periodMs} ms deadline, with no transmission until an input is staged. Receipt applies at the next strictly future 10 ms plant tick.`
-        : "Input applies at the next 10 ms plant tick."} Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 input actions.</p>
+        : "Input applies at the next 10 ms plant tick."} Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 input actions.</p></details>
       {report.fault && <p className="error">Run fault: {report.fault}</p>}
+      <button onClick={() => saveLayout(defaultLayout())}>Restore layout</button>
+      <div className="virtual-dock">
+      <section className="virtual-dock-pane" style={{order: layout.order.indexOf('panel'), flexBasis: layout.sizes.panel}}>{paneHeader('panel', 'Panel')}
       {report.panel ? <>
         <WorkspacePanel panel={report.panel} targetEnabled={!!mayTarget} onAction={actionId => control({kind:"target", actionId})} />
         <p className="subtitle">Readouts belong to this run. Reported values are retained simulated status, not live freshness or measured shaft feedback.</p>
@@ -307,20 +351,20 @@ export function VirtualMotorWorkspace() {
       </dl>}
       <p className="subtitle">All numeric readouts use fixture ticks0..1000, not degrees or measured shaft feedback. Status availability is historical receipt, not live health.</p>
       {report.latestStatus && <p>Simulated status at {ms(report.latestStatus.atNs)} ms · raw #{report.latestStatus.rawSequence} · {report.latestStatus.moving ? "moving" : "not moving"}. Ticks0..1000, not degrees or measured shaft feedback.</p>}
-      {report.cyclicCommand && <>
-        <p>{report.cyclicCommand.signalName} · standard Classic CAN 0x100 / DLC3 · {report.cyclicCommand.transmittedCommands} cyclic command frames. Actions stage input; they are not sent-frame receipts.</p>
-        <EngineeringChart key={`cyclic:${report.token}`} series={([['actualTicks', 'Reported model position', '#4c94ff'], ['targetTicks', 'Reported target', '#e9b44c']] as const).map(([field, label, colour]): ChartSeries => ({
-          id: field, label, colour, unit: 'ticks', minimum: 0, maximum: 1000, interpolation: 'step',
-          samples: report.cyclicCommand!.statusSamples.map(sample => ({timeMs: ms(sample.atNs), value: sample[field], rawSequence: sample.rawSequence, segment: report.token})),
-        }))} selectedSequence={selectedRaw} onSelect={setSelectedRaw} sourceLabel="Virtual ECU-reported status · bounded raw window · no hardware" timeLabel="Virtual time (ms)" />
+      </section><section className="virtual-dock-pane" style={{order: layout.order.indexOf('graphics'), flexBasis: layout.sizes.graphics}}>{paneHeader('graphics', 'Graphics')}
+        <button disabled={!!detached} onClick={() => { detachGeneration.current++; setDetachError(null); const source = {instanceId: report.instanceId, sessionRef: report.sessionRef, token: report.token}; void invoke('open_virtual_graphics', source).then(() => setDetached(source)).catch(reason => setDetachError(String(reason))); }}>Detach graphics</button>
+        {detachError && <p className="error" role="alert">Graphics: {detachError}</p>}
+        {currentDetached && <p>Graphics is detached. Close its window or choose Re-dock to return it here.</p>}
+        {detached && !currentDetached && <p>Graphics window remains pinned to {detached.sessionRef}. Close it before detaching this run.</p>}
+        <div aria-label="Inline virtual graphics" hidden={currentDetached}><VirtualGraphics report={report} selectedRaw={selectedRaw} onSelect={setSelectedRaw} /></div>
         {selectedRaw && <p>Selected raw #{selectedRaw}{report.observations.some(raw => raw.sequence === selectedRaw) ? ' in the trace below.' : ' is outside this display window.'}</p>}
-      </>}
+      </section><section className="virtual-dock-pane" style={{order: layout.order.indexOf('trace'), flexBasis: layout.sizes.trace}}>{paneHeader('trace', 'Raw trace')}
       <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted {report.cyclicCommand ? 'input actions' : 'commands'}.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
-      <details><summary>Original virtual trace · {report.observations.length} loaded observations</summary>
+      <p>Original virtual trace · {report.observations.length} loaded observations</p>
       <div className="table-wrap"><table><caption>Original logical observations · standard Classic CAN · motor-target-v1</caption><thead><tr><th>Raw sequence</th><th>Virtual time</th><th>CAN ID</th><th>Data (hex)</th></tr></thead><tbody>
         {report.observations.map(raw => <tr key={raw.sequence}><td>#{raw.sequence}</td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
-      </tbody></table></div></details>
+      </tbody></table></div></section></div>
       <VirtualWorkspaceRecordings key={report.instanceId} recording={report.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
         onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </>}

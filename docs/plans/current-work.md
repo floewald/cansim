@@ -17,11 +17,22 @@ No incident closure, physical-servo acceptance or hardware action is implied.
 
 User selects dockable/source-aware views and UI improvement first, then a real
 servo workspace demonstration. Branch `codex/dockable-workbench` starts directly
-from synchronized main `55d8d00`; no runtime UI changes yet. Follow the
-[bounded first-slice plan](dockable-workbench.md), starting with test-first pane
-layout/lifetime and source-pinned virtual graphics. Preserve one application
+from synchronized main `55d8d00`. The first virtual docking implementation now
+has focused layout/React/bootstrap/native-source evidence and a closed targeted
+review. Final gates PASS:108 native tests/strict lint, reference frontend clean
+install/build/full aggregate and283 Markdown files. Source is a local verified
+checkpoint, not a second merged feature. Exact frozen-tree receipts are in the
+[plan](dockable-workbench.md#final-changed-surface-gates--2026-10-27). Follow the
+[bounded first-slice plan](dockable-workbench.md). Preserve one application
 owner and explicit controls; no duplicate engine or reconnect-per-movement.
 Review the changed view/source boundary once, not another broad fault review.
+
+Native two-window visual acceptance is pending: Mac locked again before any
+docking UI interaction; the owned development process was closed. User unlock
+requested. Resume with a fresh-source two-window walkthrough, not repeated
+unchanged suites. Do not claim window/rendering acceptance from component tests
+or merge this UI checkpoint before that check. Any repair stays within the
+selected UI scope; no hardware action is authorized by the pending check.
 
 AI/API impact stays explicit. Layout gestures are presentation-only; simulation,
 recording, evidence and permissions still use the same existing native/MCP

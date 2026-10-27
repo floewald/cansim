@@ -1078,6 +1078,23 @@ progress is only a lower bound. Files survive process-local handles, but restart
 discovery/forget and universal crash guarantees are not implemented. This finite
 virtual store does not adopt physical growing-segment Settings size policies.
 
+The first [dockable virtual workbench](../plans/dockable-workbench.md) keeps the
+controller and recording reader mounted while CSS presentation order/widths
+change. A native-adapter registry admits one fixed graphics window and pins it
+to the selected application instance/session/token. Its passive entry bypasses
+the main App tree and its fixture-startup effects. Native snapshots still come
+from the same application facade; no simulation owner, decoder or recording
+pipeline is recreated. The child has a fixed route/label and no additional
+core capability permissions. Closing/re-docking affects only presentation.
+
+Child data is explicitly last-settled evidence, not live-source freshness.
+Replacement is detected on a subsequent validity read; observed invalidation
+is irreversible for that view. The parent compares the entire detached source
+descriptor before hiding its inline graph, so an older child cannot hide or
+follow a replacement run. Only three pane roles/order/preferred widths persist,
+not source identities, credentials or facts. Physical pane detachment, cursor
+linking and monitor-geometry restoration remain separate work.
+
 The approved [measurement-run policy](measurement-run-policy.md) uses normal
 Start/Stop measurement with virtual, monitor-only and active-simulation modes.
 An explicitly scoped active Start is the future deliberate arming action, not
