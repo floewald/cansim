@@ -328,20 +328,19 @@ export function VirtualMotorWorkspace() {
   return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace">
     <h2>Virtual motor workspace</h2>
     <p className="subtitle" aria-label="Suggested next step">Virtual only · manual stepping · no hardware. Next step: {nextVirtualStep(report, {uncertain, busy, jobRunning, readerSubmitting, jobError})}</p>
-    <div className="filters">
+    <details aria-label="Virtual workspace setup" className="virtual-workspace-setup" open={!report}><summary>Workspace setup</summary><div className="filters">
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>
       <details><summary>AI access and workspace setup</summary><VirtualAiAccess /></details>
       <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
-    </div>
+    </div></details>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; {jobRunning ? "Stop waits for the active storage operation." : "Stop remains available for a running virtual run."}</p>}
     {!report && <p>Open the bundled example or a generated version1/version2/version3 motor-target-v1 workspace. Opening does not start it.</p>}
     {report && <>
-      <p><strong>{report.name}</strong> · Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
-      <details><summary>Session identity</summary><p className="subtitle">Shared UI/MCP session: {report.sessionRef} · revision {report.revision}. External actions refresh here; only explicit Advance changes virtual time.</p></details>
-      <div className="filters" aria-label="Host virtual run controls">
+      <p className="virtual-run-summary"><strong>{report.name}</strong> · Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
+      <div className="filters virtual-run-controls" aria-label="Host virtual run controls">
         <button onClick={() => control({ kind: "start" })} disabled={!mayStart}>Start virtual run</button>
         <button onClick={() => control({ kind: "advance", deltaMs: 100 })} disabled={!mayAdvance}>Advance 100 ms</button>
         <button onClick={() => control({ kind: "stop" })} disabled={blocked || !running}>Stop virtual run</button>
@@ -350,18 +349,24 @@ export function VirtualMotorWorkspace() {
         <button onClick={refresh} disabled={busy}>Refresh virtual snapshot</button>
       </div>
       <div aria-label="Virtual recording status">
-        <details><summary>Recording information</summary><p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p></details>
         {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
         {report.recording?.failure && <p className="error">Recording failure: {report.recording.failure}</p>}
-        {trackedJob && <p role="status">{trackedJob.kind}: {trackedJob.stage} · {trackedJob.state === "failed" ? `at least ${trackedJob.completedFactWrites} confirmed fact writes` : `${trackedJob.completedFactWrites} completed fact writes`} · {trackedJob.state}.</p>}
+        {trackedJob && trackedJob.state !== "succeeded" && <p role="status">{trackedJob.kind}: {trackedJob.stage} · {trackedJob.state === "failed" ? `at least ${trackedJob.completedFactWrites} confirmed fact writes` : `${trackedJob.completedFactWrites} completed fact writes`} · {trackedJob.state}.</p>}
         {jobRunning && <p className="warning">Storage operation in progress. The chart and readouts show the last settled engine state. Stop cannot interrupt an OS write; no additional operation is queued.</p>}
         {jobError && <p className="error" role="alert">Job inspection: {jobError}. No operation was retried.</p>}
       </div>
+      <div className="virtual-document-tools">
+      <details aria-label="Virtual workspace details"><summary>Workspace details</summary>
+      <details><summary>Session identity</summary><p className="subtitle">Shared UI/MCP session: {report.sessionRef} · revision {report.revision}. External actions refresh here; only explicit Advance changes virtual time.</p></details>
+      <details><summary>Recording information</summary><p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p></details>
+      {trackedJob?.state === "succeeded" && <p>Last successful job · {trackedJob.kind}: {trackedJob.stage} · {trackedJob.completedFactWrites} completed fact writes · succeeded.</p>}
       <details><summary>Run semantics</summary><p className="subtitle">Targets are fixed positions, not held direction buttons. {report.cyclicCommand
         ? `${report.cyclicCommand.name} stages the latest input for each ${report.cyclicCommand.periodMs} ms deadline, with no transmission until an input is staged. Receipt applies at the next strictly future 10 ms plant tick.`
         : "Input applies at the next 10 ms plant tick."} Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 input actions.</p></details>
+      </details>
+      <details><summary>Layout</summary><button onClick={() => saveLayout(defaultLayout())}>Restore layout</button></details>
+      </div>
       {report.fault && <p className="error">Run fault: {report.fault}</p>}
-      <button onClick={() => saveLayout(defaultLayout())}>Restore layout</button>
       <div className="virtual-dock">
       <section className="virtual-dock-pane" style={{order: layout.order.indexOf('panel'), flexBasis: layout.sizes.panel}}>{paneHeader('panel', 'Panel')}
       {!report.panel && <div className="filters">{report.actions.map(action => <button key={action.id} aria-label={`Target ${action.id}`} onClick={() => control({ kind: "target", actionId: action.id })} disabled={!mayTarget}>{action.id} → {action.targetTicks} ticks</button>)}</div>}

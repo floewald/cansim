@@ -79,6 +79,7 @@ export function GuardedV2Monitor() {
   const recordTraffic = true, serialDiagnostics = true;
   const [view, setView] = useState("live");
   const [panelWidth, setPanelWidth] = useState(32);
+  const [controlPosition, setControlPosition] = useState("right");
   const [traceHeight, setTraceHeight] = useState(190);
   const [startReview, setStartReview] = useState<{command:string; selection?:ConfiguredCanSelection; fingerprint:string} | null>(null);
   const [target, setTarget] = useState("725");
@@ -319,9 +320,14 @@ export function GuardedV2Monitor() {
     <nav className="measurement-viewbar" aria-label="Measurement views">
       {[["live","Charts and controls"],["recordings","Recordings"],["diagnostics","Diagnostics"]].map(([id,label]) =>
         <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
-      <details><summary>Pane sizes</summary>
+      <details><summary>Layout</summary>
+        <label>Control panel position <select aria-label="Control panel position" value={controlPosition} onChange={event => {
+          const value = event.target.value;
+          if (value === "left" || value === "right") setControlPosition(value);
+        }}><option value="right">Right of chart</option><option value="left">Left of chart</option></select></label>
         <label>Control panel width <input aria-label="Control panel width" type="range" min="25" max="50" value={panelWidth} onChange={e => setPanelWidth(Number(e.target.value))}/></label>
         <label>Trace height <input aria-label="Trace height" type="range" min="120" max="400" value={traceHeight} onChange={e => setTraceHeight(Number(e.target.value))}/></label>
+        <button onClick={() => {setControlPosition("right");setPanelWidth(32);setTraceHeight(190);}}>Restore measurement layout</button>
       </details>
     </nav>
     {!report && <div className="measurement-empty"><h3>No measurement yet</h3><p>Select a configured channel above, or use Connection / demo setup for a manual endpoint. Start captures observations; it does not Arm.</p></div>}
@@ -337,8 +343,10 @@ export function GuardedV2Monitor() {
       {report.recording?.failure && <p role="alert" className="error">Traffic recording: {report.recording.failure}. Required command audit remains separate.</p>}
       {controlBlocked && <p className="error">New Arm/target blocked after an observation or command-call failure. A healthy poll does not clear this latch; deliberate Disarm and resource close remain available under the gateway policy.</p>}
       <p className="signal-source">Start captures only. Each Arm permits one target; Disarm before the next cycle. Disarm/Stop/link loss do not prove actuator stop.</p>
-      <div className="measurement-body" style={{gridTemplateColumns:`minmax(0, ${100-panelWidth}fr) minmax(260px, ${panelWidth}fr)`}}>
-      <div className="measurement-chart-pane" hidden={view !== "live"}>
+      <div className="measurement-body" aria-label="Measurement panes" style={{gridTemplateColumns:controlPosition === "right"
+        ? `minmax(0, ${100-panelWidth}fr) minmax(260px, ${panelWidth}fr)`
+        : `minmax(260px, ${panelWidth}fr) minmax(0, ${100-panelWidth}fr)`}}>
+      <div className="measurement-chart-pane" style={{gridColumn:controlPosition === "right" ? 1 : 2}} hidden={view !== "live"}>
         <GuardedV2Chart key={`live:${report.attemptId}`} samples={report.motorSamples} originUs={report.captureOriginDeviceUs} selectedSequence={selected} onSelect={setSelected}
           interrupted={statusUnavailable || !report.connected || !!report.error}/>
       </div>
@@ -374,7 +382,7 @@ export function GuardedV2Monitor() {
         {report.commandCycles.historyOmitted && report.commandCycles.historyOmitted !== "0" && <p>Earlier command rows omitted from this live display: {report.commandCycles.historyOmitted}. Saved required audit retains the history; these are not missing CAN frames.</p>}
       </>}
       </div>
-      <aside className="measurement-control-pane" aria-label="Guarded demo controls" hidden={view !== "live"}>
+      <aside className="measurement-control-pane" style={{gridColumn:controlPosition === "right" ? 2 : 1}} aria-label="Guarded demo controls" hidden={view !== "live"}>
       <h3>Demo controls</h3>
       <p className="signal-source">{report.servoDemo ? `Powered servo · ${report.servoDemo.neutralRequired ? "neutral500 required" : "reduced400–600 targets"} · verify safe PWM/output before movement` : "Disconnected actuator policy"}. Controller success is not ECU acknowledgement or motion.</p>
       <div className="toolbar">

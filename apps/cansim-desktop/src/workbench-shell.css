@@ -60,7 +60,7 @@
 .wb-activity-bar button:not(:disabled):hover, .wb-activity-bar button[aria-pressed="true"], .wb-activity-bar button[aria-expanded="true"] { background: var(--wb-shell-hover); border-left-color: #bdc7cb; }
 .wb-activity-icon { display: block; width: 24px; height: 24px; background: transparent; }
 .wb-settings-entry { margin-top: auto; }
-.wb-context-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; min-height: 62px; background: var(--wb-shell-toolbar); color: var(--wb-shell-ink); border-bottom: 1px solid var(--wb-border); }
+.wb-context-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 6px 12px; min-height: 36px; background: var(--wb-shell-toolbar); color: var(--wb-shell-ink); border-bottom: 1px solid var(--wb-border); }
 .wb-context-toolbar select { background: var(--wb-shell-hover); color: var(--wb-shell-ink); border-color: var(--wb-border); }
 /* These fills identify an action, not a ready/armed state. Disabled admission
    and command ownership remain in the existing components/native layer. */
@@ -95,7 +95,7 @@ button.wb-command-record::before { content: "●"; margin-right: 7px; }
 .wb-recording-settings small { color: var(--wb-muted); line-height: 1.5; }
 .wb-recording-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .wb-settings-content .wb-recording-settings .error { color: var(--wb-error); }
-main.wb-content { flex: 1; min-width: 0; max-width: none; padding: 16px; margin: 0; }
+main.wb-content { flex: 1; min-width: 0; max-width: none; padding: 8px; margin: 0; }
 .wb-content .card > h2 { background: var(--wb-pane-heading); }
 .wb-content h1 { font-size: 1.2rem; font-weight: 550; }
 .wb-statusbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 6px 16px; margin: 0; font-size: 12px; background: var(--wb-chrome); border-top: 1px solid var(--wb-border); color: var(--wb-muted); }

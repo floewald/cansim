@@ -14,7 +14,8 @@ cargo build -p cansim-automation
 ```
 
 In desktop **Bench / virtual workspace**, load a generated definition if needed.
-Expand **AI access**, leave **Read only** selected initially, and explicitly
+Expand **Workspace setup → AI access and workspace setup**, leave
+**Read-only inspection** selected initially, and explicitly
 enable access. Show/copy the client configuration only when ready to put it in
 your MCP client's settings. The config contains an absolute executable path,
 `--desktop-endpoint 127.0.0.1:PORT`, and `CANSIM_DESKTOP_TOKEN` in its environment.

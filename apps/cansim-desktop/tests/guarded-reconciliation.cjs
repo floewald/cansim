@@ -32,6 +32,20 @@ function button(text) {
   const root = createRoot(host.root);
   await React.act(async () => root.render(React.createElement(exportsObject.GuardedV2Monitor)));
   await React.act(async () => button("Refresh owned attempts").onClick());
+  const byLabel = label => host.all().find(n => n.attributes["aria-label"] === label);
+  const initialChart = byLabel("received-chart"), initialReader = byLabel("saved-inspector");
+  const beforeLayout = calls.length;
+  for (const value of ["left", "right", "left"]) {
+    const select = byLabel("Control panel position");
+    await React.act(async () => select[Object.keys(select).find(k => k.startsWith("__reactProps"))].onChange({target:{value}}));
+    assert.equal(byLabel("received-chart"),initialChart,"layout preserves actual chart DOM identity");
+    assert.equal(byLabel("saved-inspector"),initialReader,"layout preserves saved inspector DOM identity");
+  }
+  await React.act(async () => button("Restore measurement layout").onClick());
+  for (const label of ["Recordings", "Diagnostics", "Charts and controls"]) await React.act(async () => button(label).onClick());
+  assert.equal(byLabel("received-chart"),initialChart);
+  assert.equal(byLabel("saved-inspector"),initialReader);
+  assert.equal(calls.length,beforeLayout,"layout/Restore/view switching cannot invoke native operations");
   for (let i = 0; i < 300; i++) {
     snapshot = {...fixture, totalRecords:String(i + 8), recording:i % 2 ? null : fixture.recording};
     await React.act(async () => {for (const f of [...timers]) await f();});
