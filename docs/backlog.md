@@ -39,7 +39,12 @@ metadata plus legacy2025-11-25 initialization pass the current official
 TypeScript client2.4.0 in standalone and exact shared-owner modes. Required
 cache metadata is regression-covered; client metadata never widens permission.
 See the [recording continuation plan](plans/modern-mcp-and-managed-virtual-recording.md).
-Recording latency/emission integration is in progress, not accepted save/reopen.
+The WT4b lower-level recording foundation routes real fixture emissions through
+managed admission, persists its fixture profile and separates Stop/Save/failure.
+It is not wired to Bench/MCP yet: the maximum-rate1s step's real writer drain
+took4.3s, too close to the5s client deadline. Background jobs/progress need the
+explicit scope decision recorded in that plan. Managed handles, UI/API parity
+and final integration acceptance remain pending; no desktop save/reopen claim.
 
 **Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,
 not an optional endpoint added after GUI work. Every new slice applies the

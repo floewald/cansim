@@ -114,6 +114,7 @@ mod motor_dbc_trace;
 mod motor_trace;
 mod motor_workspace;
 mod motor_workspace_cyclic;
+mod motor_workspace_recording;
 pub use motor_workspace_cyclic::{MotorWorkspaceCyclicCommand, MotorWorkspaceSignal};
 mod motor_workspace_panel;
 pub use interactive_motor_workspace::{
@@ -261,6 +262,11 @@ pub struct LocalRecordingAnalysisPage {
 }
 
 impl LocalRecordingAnalysis {
+    /// Persisted capture/fixture identity; never guess a decoder from CAN ID.
+    #[must_use]
+    pub const fn profile(&self) -> cansim_recording_local::VirtualCaptureProfile {
+        self.reader.profile()
+    }
     /// Opens one private local artifact for inspection only.
     pub fn open(
         directory: impl Into<std::path::PathBuf>,

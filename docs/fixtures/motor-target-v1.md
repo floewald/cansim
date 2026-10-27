@@ -65,3 +65,21 @@ The fixed fixture is a learning and integration asset, not an automotive
 database or a generic actuator model. Its explicit version name must travel
 with later recording metadata so bytes are decoded with their own fixture's
 meaning.
+
+## Managed recording seam
+
+The fixture's explicit `_with` transmission/advance methods route controller,
+cyclic, status and heartbeat emissions through an application-supplied callback.
+Existing direct APIs preserve their previous behavior. A recording lifecycle
+callback composes create/drain/finalize around the same session; it is not a
+second scheduler or permission to emit around managed admission. A failed
+emission/Advance may already have changed time/model state or emitted earlier
+facts. It is not a whole-tick transaction or automatic retry boundary.
+
+The finite application recording foundation persists private-v1 profile tag2
+(`MotorTargetV1`), distinct from the generic Classic/FD tag1. Header/manifest
+integrity covers the tag; reader snapshots refuse a changed profile. An older
+reader that does not know tag2 must refuse it, not guess a decoder from CAN ID.
+This is a private format discriminator, not a new public interchange format.
+UI/MCP managed save/reopen remains pending the
+[recording integration checkpoint](../plans/modern-mcp-and-managed-virtual-recording.md).

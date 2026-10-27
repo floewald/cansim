@@ -104,6 +104,15 @@ startup/foreign handles and a damaged artifact refuse or expose only a verified
 unclean prefix. No whole-scheduler/plant rollback is promised after a failed
 Advance. Profile identity must remain `motor-target-v1`, not `motor-v1`.
 
+Start stages a fresh scenario and recorder until both create and initial drain
+succeed; only then install Running. A failed initial drain leaves Ready without
+that contaminated journal, retains the failed artifact and cannot overwrite it.
+A failed later callback latches recording/engine failure while preserving the
+admitted original prefix; no early return may silently drop it or claim rollback.
+Unsuccessful Save remains failed even if the filesystem obstruction is removed;
+Stop still freezes independently. Reopen must refuse an unreadable artifact or
+return the existing reader's verified unclean prefix, never relabel it clean.
+
 Retained artifact handles and reader cursors are application-owned and bounded;
 AI clients choose owned IDs, not filesystem paths. First reopen is same-process,
 as in the existing finite recording workspace. Files persist, but restart
@@ -117,3 +126,63 @@ owner; do not ship a working-looking UI before those boundaries compose.
 | Coordinator→local writer→reader | Actual typed fact equality beyond display eviction, profile identity and clean/prefix disposition | No JSON-report export; writer failure cannot finalize; no universal power-loss claim |
 | Interactive owner→storage | Start/advance/drain/Stop/Save lifecycle and representative worst-step latency | Start remains Ready on failure; Stop is not Save; slow replies remain uncertain |
 | UI/API→shared recording owner | Same explicit run/revision/owned artifact selection and immutable reader pages | No AI-selected paths, hidden engine or additional physical authority |
+
+### Measured integration gate / lower-level checkpoint
+
+The real maximum-rate1000ms probe emitted202 observations/809 typed facts;
+draining808 new facts took4293ms (whole engine+drain4296ms) on this Mac. This is
+one local measurement, not a throughput guarantee. It leaves insufficient margin
+below the existing attached-client5s deadline. **Do not wire synchronous storage
+under the shared request lock.** The user has been asked to approve extending
+WT4b with bounded background jobs/progress rather than widening timeouts. Save
+and reopen timings are also collected at the small probe size; maximum-history
+reader latency remains unproven. No worker design is selected/implemented yet.
+
+The reusable finite lower-level checkpoint adds explicit `start_recorded` and
+`save_recording` to the existing interactive session, with real managed callbacks,
+staged startup, failure latch and private-v1 profile2. Ordinary `start()` remains
+in-memory and all existing shared-owner/tool behavior stays unchanged. Original
+typed journal equality, beyond-window persisted observations and startup/partial
+write/Save failure contracts are the focused acceptance. This is **not** a
+desktop recording workflow, managed catalog, background writer or AI recording
+tool. AI/API impact is an explicit bounded deferral under WT4b: shared job/handle
+controls, same-reader pages and native parity remain missing acceptance.
+
+Named review: original emission→writer→reader identity/finalization truth.
+The two startup/partial-Advance findings are closed against this lower-level
+diff and regressions; no remaining actionable P1/P2 in that reviewed scope.
+Existing direct fixture timing and physical permissions are unchanged.
+
+### Focused receipt / resume
+
+- Modern adapter checkpoint: `6c20732`. Three modern contracts, ten existing
+  protocol/shared/bridge contracts, strict adapter all-target lint, current
+  official dual-era SDK composition and Markdown/diff checks pass.
+- Recording fixture:22 executable tests, doctests and strict all-target lint
+  pass, including the two new managed-emission tests. Application:21 unit,
+  three existing interactive, four existing recording-analysis and five managed
+  recording contracts pass. The latter includes actual cyclic interactive
+  Start/input/100ms/Stop/Save→application reader:five commands, target600/actual8,
+  25 typed facts, original status link and persisted target-fixture profile.
+- Local storage:47 unit tests pass, including distinct profile roundtrip and a
+  CRC-valid cross-profile metadata replacement invalidating an opened reader.
+  Strict application/fixture/storage all-target lint and the final new-contract
+  lint pass; formatting and Markdown/diff checks pass.
+- Added measurement fields repeat the probe, not the whole gate:3571ms drain,
+  9ms Save and50ms reopen at809 facts. This does not erase the earlier4293ms
+  drain or establish maximum-history/slow-storage latency. No deadlines widened.
+- Logs: `target/cansim/managed-emission-{red,green,lint}.log`,
+  `managed-motor-{session-red,profile-red,session-green,final-contract,storage,lint,contract-lint,latency,latency-final,docs}.log`.
+  The first new startup-failure assertion expected a recoverable prefix while
+  an injected unreadable chunk-directory was still present. The existing reader
+  correctly refused it. The test now asserts that refusal, removes only its
+  obstruction and then verifies the unclean prefix; reader error behavior was
+  not weakened.
+
+This is a focused-verified internal checkpoint, **not** completed WT4b or a new
+passed full integration gate. User HIL edits remain untouched. No app/server,
+hardware, push or merge action. Resume by inspecting Git/current-work and the
+user's background-job decision. If approved, define bounded job identity,
+admission/revision/uncertain-reply behavior and Stop versus save completion, then
+TDD the worker/managed-handle application boundary before UI/MCP integration.
+Run the full relevant core/native/frontend gate once that feature completes.

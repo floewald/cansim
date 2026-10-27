@@ -11,9 +11,13 @@ unmerged demo branch under the documented demo-ready-before-main exception;
 preserve HIL-document/PulseView edits. Dual-era2026-07-28 metadata/discovery and
 legacy compatibility now pass red-first focused contracts, strict adapter lint
 and current official SDK2.4.0 pinned-modern/legacy shared-owner composition.
-The one required-cache-metadata finding is repaired and reviewed closed.
-Next: WT4b managed original-emission recording/
-save/reopen and bounded read-only AI inspection using the same reader. No
+The one required-cache-metadata finding is repaired and reviewed closed;
+checkpoint6c20732. WT4b lower-level managed emission/session/reader foundation
+is implemented with staged startup and partial-write/Save failure coverage.
+Real maximum-rate1s drain took4.3s versus the5s attached deadline: no synchronous
+recording work is wired under that shared request lock. User background-job/
+progress scope decision is pending. Next after approval: managed jobs/handles,
+native workflow and bounded read-only AI inspection using the same reader. No
 hardware, push or merge. App/dev-server absent at software preflight.
 
 ## Completed software milestone — shared desktop / MCP virtual session

@@ -6,7 +6,7 @@ use crate::{
     MotorWorkspaceDefinition, MotorWorkspaceError, MotorWorkspaceObservation, MotorWorkspacePanel,
     MotorWorkspaceStatus,
 };
-use cansim_core::{CanIdentifier, CanJournalPayload, VirtualInstant};
+use cansim_core::{CanIdentifier, CanJournalPayload, RecordingId, VirtualInstant};
 use cansim_motor_target_v1::{
     MOTOR_STATUS_CLASSIC_ID, MotorTargetScenario, TargetCommand, decode_motor_status,
 };
@@ -32,6 +32,7 @@ pub struct MotorWorkspaceSession {
     requested: Option<u16>,
     commands: usize,
     fault: Option<String>,
+    recording: Option<crate::motor_workspace_recording::MotorRecording>,
 }
 
 impl MotorWorkspaceSession {
@@ -44,6 +45,7 @@ impl MotorWorkspaceSession {
             requested: None,
             commands: 0,
             fault: None,
+            recording: None,
         }
     }
 
@@ -53,15 +55,74 @@ impl MotorWorkspaceSession {
     }
 
     pub fn start(&mut self) -> Result<(), MotorWorkspaceError> {
+        self.require_ready()?;
+        self.scenario = Some(self.definition.create_scenario()?);
+        self.phase = MotorWorkspacePhase::Running;
+        Ok(())
+    }
+
+    fn require_ready(&self) -> Result<(), MotorWorkspaceError> {
         if self.phase != MotorWorkspacePhase::Ready {
             return Err(invalid(
                 "state",
                 "Start requires a fresh Ready run; create New run after Stop",
             ));
         }
-        self.scenario = Some(self.definition.create_scenario()?);
+        Ok(())
+    }
+
+    /// Host-selected destination, never an AI-supplied path. This synchronous
+    /// finite seam is not yet wired to latency-sensitive UI/MCP requests.
+    pub fn start_recorded(
+        &mut self,
+        directory: &std::path::Path,
+        id: RecordingId,
+    ) -> Result<(), MotorWorkspaceError> {
+        self.start_recorded_with(directory, id, |_| {})
+    }
+
+    fn start_recorded_with(
+        &mut self,
+        directory: &std::path::Path,
+        id: RecordingId,
+        before_initial_drain: impl FnOnce(&std::path::Path),
+    ) -> Result<(), MotorWorkspaceError> {
+        self.require_ready()?;
+        // Stage both collaborators. A failed initial write must not install a
+        // contaminated journal into a Ready run, or reuse its artifact later.
+        let mut scenario = self.definition.create_scenario()?;
+        let recording = crate::motor_workspace_recording::MotorRecording::prepare(
+            &mut scenario,
+            directory,
+            id,
+            before_initial_drain,
+        )
+        .map_err(|error| invalid("recording_start", error))?;
+        self.scenario = Some(scenario);
+        self.recording = Some(recording);
         self.phase = MotorWorkspacePhase::Running;
         Ok(())
+    }
+
+    /// Finalization is explicit and separate from Stop. Files are never
+    /// deleted, silently overwritten or relabelled clean after a failure.
+    pub fn save_recording(
+        &mut self,
+    ) -> Result<cansim_recording_local::LocalRecordingFinalization, MotorWorkspaceError> {
+        if !matches!(
+            self.phase,
+            MotorWorkspacePhase::Stopped | MotorWorkspacePhase::Completed
+        ) {
+            return Err(invalid(
+                "recording_save",
+                "Save requires a healthy stopped/completed run",
+            ));
+        }
+        self.recording
+            .as_mut()
+            .ok_or_else(|| invalid("recording_save", "this run has no recording"))?
+            .save(self.scenario.as_mut().expect("started run owns scenario"))
+            .map_err(|error| invalid("recording_save", error))
     }
 
     fn require_running(&self) -> Result<(), MotorWorkspaceError> {
@@ -96,7 +157,17 @@ impl MotorWorkspaceSession {
         let result = if self.definition.spec().cyclic_command.is_some() {
             scenario.stage_cyclic_command(command)
         } else {
-            scenario.send_controller_command(command).map(|_| ())
+            match &mut self.recording {
+                Some(recording) => scenario
+                    .send_controller_command_with(
+                        command,
+                        &mut |session, endpoint, sender, frame| {
+                            recording.emit(session, endpoint, sender, frame)
+                        },
+                    )
+                    .map(|_| ()),
+                None => scenario.send_controller_command(command).map(|_| ()),
+            }
         };
         if let Err(error) = result {
             return Err(self.latch_fault(error.to_string()));
@@ -127,7 +198,16 @@ impl MotorWorkspaceSession {
                     "advance would exceed the 60000 ms virtual run limit",
                 )
             })?;
-        if let Err(error) = scenario.advance_to(VirtualInstant::from_nanos(target_ns)) {
+        let target = VirtualInstant::from_nanos(target_ns);
+        let result = match &mut self.recording {
+            Some(recording) => {
+                scenario.advance_to_with(target, &mut |session, endpoint, sender, frame| {
+                    recording.emit(session, endpoint, sender, frame)
+                })
+            }
+            None => scenario.advance_to(target),
+        };
+        if let Err(error) = result {
             return Err(self.latch_fault(error.to_string()));
         }
         if target_ns == MAX_MOTOR_WORKSPACE_DURATION_MS * 1_000_000 {
@@ -151,6 +231,9 @@ impl MotorWorkspaceSession {
     }
 
     fn latch_fault(&mut self, detail: String) -> MotorWorkspaceError {
+        if let Some(recording) = &mut self.recording {
+            recording.fail(detail.clone());
+        }
         if self.fault.is_none() {
             self.fault = Some(detail);
         }
@@ -256,4 +339,80 @@ pub struct MotorWorkspaceSessionSnapshot {
     pub omitted_observations: usize,
     pub admitted_commands: usize,
     pub fault: Option<String>,
+}
+
+#[cfg(test)]
+mod recording_start_tests {
+    use super::*;
+    use crate::MotorWorkspaceSpec;
+    use cansim_recording_local::{LocalRecordingDisposition, LocalRecordingReader};
+
+    #[test]
+    fn initial_drain_failure_does_not_install_or_reuse_a_contaminated_ready_run() {
+        let root = std::env::temp_dir().join(format!(
+            "cansim-recorded-start-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        let definition = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
+            version: 1,
+            profile: "motor-target-v1".into(),
+            mode: "virtual".into(),
+            name: "Start failure".into(),
+            status_period_ms: 100,
+            actions: vec![
+                MotorWorkspaceAction {
+                    id: "high".into(),
+                    target_ticks: 750,
+                },
+                MotorWorkspaceAction {
+                    id: "low".into(),
+                    target_ticks: 250,
+                },
+            ],
+            panel: None,
+            cyclic_command: None,
+        })
+        .unwrap();
+        let mut run = MotorWorkspaceSession::new(definition);
+        let path = root.join("failed");
+        assert!(
+            run.start_recorded_with(&path, RecordingId::new(84), |path| {
+                std::fs::create_dir(path.join("chunks").join("00000000000000000001.chunk"))
+                    .unwrap();
+            })
+            .is_err()
+        );
+        assert_eq!(run.phase, MotorWorkspacePhase::Ready);
+        assert!(run.scenario.is_none());
+        assert!(run.recording.is_none());
+        assert!(
+            LocalRecordingReader::open(&path).is_err(),
+            "an unreadable chunk is not a clean prefix claim"
+        );
+        std::fs::remove_dir(path.join("chunks").join("00000000000000000001.chunk")).unwrap();
+        assert!(matches!(
+            LocalRecordingReader::open(&path).unwrap().disposition(),
+            LocalRecordingDisposition::RecoverableUncleanPrefix { fact_count: 0, .. }
+        ));
+        assert!(
+            run.start_recorded(&path, RecordingId::new(85)).is_err(),
+            "never overwrite a failed artifact"
+        );
+        let fresh = root.join("fresh");
+        run.start_recorded(&fresh, RecordingId::new(86)).unwrap();
+        assert_eq!(run.snapshot().unwrap().virtual_time_ns, 0);
+        assert_eq!(run.snapshot().unwrap().total_observations, 0);
+        run.stop().unwrap();
+        run.save_recording().unwrap();
+        assert!(matches!(
+            LocalRecordingReader::open(&fresh).unwrap().disposition(),
+            LocalRecordingDisposition::Finalized { fact_count: 1, .. }
+        ));
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

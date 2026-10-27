@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Recording admission is not a whole-fixture transaction
+
+Managed transmission admission protects one transport operation, not previously
+dispatched scheduler time, plant changes or earlier emissions. Stage a recorded
+session through its initial durable drain before installing Running; test a
+failure after `RecordingStarted`, not only directory creation. Later emission/
+write failure must retain admitted evidence and latch clean-Save refusal. Test
+the actual partial prefix and clock, not assumed rollback. Measure the real
+writer inside the intended request budget before wiring UI/API controls; a
+successful tiny trace does not prove a maximum-rate step fits a client deadline.
+
 ## 2026-10: Verify a protocol revision with its actual consumer schema
 
 The modern MCP path passed direct discovery/tool tests but the official current
