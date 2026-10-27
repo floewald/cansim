@@ -24,6 +24,31 @@ interface AiAccess { enabled: boolean; mode: "readOnly" | "virtualControl"; endp
 interface GraphicsDescriptor { instanceId: string; sessionRef: string; token: string; }
 const disabledAccess: AiAccess = { enabled: false, mode: "readOnly", endpoint: null, token: null, config: null };
 
+/** Orientation only: accepted state and uncertainty win over the happy path.
+ * This projection never acknowledges a fault, advances time or retries a job. */
+export function nextVirtualStep(report: Snapshot | null, state: {
+  uncertain: boolean; busy: boolean; jobRunning: boolean; readerSubmitting: boolean; jobError: string | null;
+}): string {
+  if (state.uncertain) return "Refresh virtual snapshot to resolve the uncertain reply; do not repeat the action.";
+  if (state.jobRunning) return "Wait for the storage job; readouts show the last settled state.";
+  if (state.busy || state.readerSubmitting) return "Wait for the current request; no additional action is queued.";
+  if (state.jobError) return "Inspect the job error below; no operation was retried.";
+  if (!report) return "Choose Open example, or open a generated workspace. Opening does not start it.";
+  if (report.fault || report.phase === "faulted") return "Inspect the run fault below; this run cannot continue normally.";
+  if (report.recording?.state === "failed") return "Inspect the failed recording below; it is not finalized saved evidence.";
+  if (report.phase === "ready") return "Choose Start virtual run. Time moves only when you choose Advance.";
+  if (report.phase === "running") {
+    if (report.admittedCommands >= 256 || BigInt(report.virtualTimeNs) > 59_900_000_000n)
+      return "A run limit has been reached; choose Stop virtual run, then Save if recording is available.";
+    if (report.requestedTargetTicks === null) return "Choose a target in Panel, then Advance 100 ms.";
+    if (!report.latestStatus) return `Choose Advance 100 ms to progress toward a status publication (every ${report.statusPeriodMs} ms).`;
+    return "Inspect Graphics and Raw trace. Change a target and Advance again, or Stop to finish.";
+  }
+  if (report.recording?.state === "saved") return "Open Saved virtual recordings below to inspect original facts; this does not replay the model.";
+  if (report.recording) return "Choose Save virtual recording, wait for success, then open Saved virtual recordings below.";
+  return "This was a memory-only run; there is no recording to save. Inspect retained results or choose New virtual run.";
+}
+
 function VirtualAiAccess() {
   const [access, setAccess] = useState<AiAccess>(disabledAccess);
   const [mode, setMode] = useState<AiAccess["mode"]>("readOnly");
@@ -302,7 +327,7 @@ export function VirtualMotorWorkspace() {
   if (browserPreview) return <section className="card"><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
   return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace">
     <h2>Virtual motor workspace</h2>
-    <p className="subtitle">Virtual only · manual stepping · no hardware. Python defines the workspace; Rust runs it.</p>
+    <p className="subtitle" aria-label="Suggested next step">Virtual only · manual stepping · no hardware. Next step: {nextVirtualStep(report, {uncertain, busy, jobRunning, readerSubmitting, jobError})}</p>
     <div className="filters">
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>

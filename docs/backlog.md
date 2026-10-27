@@ -1,6 +1,6 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-24
+## Current ordering — 2026-10-27
 
 **User-selected integration/order, 2026-10-27:** software workspace milestone
 [PR107](https://github.com/floewald/cansim/pull/107) is merged. Next is **W2a**
@@ -10,11 +10,18 @@ Python-defined configuration/panel as a real servo workspace demonstration,
 with separate physical preflight and acceptance. The earlier servo-demo-before-
 main hold is superseded; incident86 remains unresolved, not closed by the merge.
 
-W2a's first virtual pane/Graphics-window implementation now has passing focused
-and full frontend/native software checks; its two-window visual walkthrough is
-pending Mac unlock. It is a local checkpoint, not complete multi-monitor or
-physical-pane acceptance. The real servo demonstration still follows that UI
-work and fresh HIL preflight.
+W2a's first virtual pane/Graphics-window implementation is merged in
+[PR108](https://github.com/floewald/cansim/pull/108), with software gates and a
+native two-window walkthrough. Native drag remains unproven; native Move
+controls work. Full multi-monitor/physical-pane acceptance is not claimed.
+
+**Next user-selected workflow tracer:** use a beginner end-to-end exercise as
+the usability benchmark, rather than expanding UI features in isolation. The
+[bounded plan](plans/beginner-engineering-workflow.md) adds contextual next-step
+guidance and a complete Python-panel→run→observe→save/read exercise, with AI
+equivalents. Then improve the guarded measurement shell against that exercise;
+physical servo demonstration still requires fresh HIL preflight. Later jobs:
+linked trace selection, authoring assistance and a restart recording catalog.
 
 **Priority update, 2026-10-26:** client-independent AI connectivity is important
 product work, not an optional embedded-chat feature. After the bounded WT4

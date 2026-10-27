@@ -1,0 +1,125 @@
+# First exercise: define, run, observe and save
+
+**Goal:** use one Python-defined panel to change a virtual motor target,
+inspect the received result and reopen its original recording. No ESP, servo,
+debugger or CAN interface is needed. This is manually stepped simulation,
+not a real-time or physical-servo demonstration.
+
+## 1. Prepare the workspace
+
+The example already separates engineering configuration from presentation:
+
+```text
+examples/motor-workspace/servo/
+  config/workspace.py    # Low400 / High600 target presets, status every100ms
+  panels/main.py         # buttons, values and status indicator
+```
+
+Python runs only during explicit generation. The desktop runs validated JSON
+through Rust; opening a workspace never executes its Python files. Use only
+trusted authoring code. See the [panel quickstart](python-panel-quickstart.md)
+to edit either file; no imports are required in those entrypoints.
+
+From the repository root, choose a new output filename:
+
+```sh
+mkdir -p target/workspace-tracer
+python3 examples/motor-workspace/generate.py --workspace examples/motor-workspace/servo --output target/workspace-tracer/first-exercise.json
+cargo run -p cansim-cli -- workspace validate --input target/workspace-tracer/first-exercise.json
+```
+
+Validation should name **Servo panel bench**, without starting a run or
+accessing hardware. Generation refuses an existing output; use a different
+filename rather than overwriting earlier work.
+
+## 2. Open and start
+
+In the native desktop app:
+
+1. Choose **Bench**, expand **Open generated workspace**, and enter the
+   generated file's absolute path. Choose **Open generated workspace**.
+2. Check the workspace name and **ready** state. The **Next step** hint explains
+   the normal sequence; it performs no action on your behalf.
+3. Choose **Start virtual run**, then wait for its storage job to finish.
+
+Virtual time stays at0. Start records by default in the Settings recording
+directory's `virtual-motor` subfolder. A storage job temporarily blocks other
+actions rather than queueing clicks. A permission prompt for a Documents file
+is an OS folder-access decision, not a simulation fault.
+
+## 3. Change a target and observe
+
+1. In **Panel**, choose **High preset** and wait for completion. Requested
+   target becomes600 ticks. No reported status exists yet.
+2. Choose **Advance 100 ms** and wait for completion.
+3. Check reported target600 and **ECU-reported model position10 ticks**.
+   These are received simulated values, not a target echoed into feedback.
+4. In **Graphics**, inspect the status marker. Its label/selection identifies
+   an original raw sequence. Compare that sequence in **Raw trace**: status
+   CAN ID is `0x101`, time100ms, payload `0a 00 58 02 03 00 64 00`.
+
+Use the displayed sequence rather than a hard-coded number: managed recording
+adds its own original facts. The graph shows the latest received point for this
+one-shot example, not an invented continuous trajectory. The
+[cyclic example](motor-workspace.md#first-cyclic-rest-bus-example-virtual-only)
+adds retained status history with deliberately different send timing.
+
+Choose another preset and Advance again without reconnecting or replacing the
+run. The model starts at0: both400 and600 initially move upward. They are
+position presets, not direction buttons. Values are fixture ticks, not degrees
+or measured shaft position. Time changes only through Advance; moving panes,
+refreshing or detaching the chart never drives the simulation.
+
+Need more room? Use **Move / resize**, **Restore layout** or **Detach graphics**.
+See [workbench layout](workbench-layout.md). The main window may need modest
+scrolling; the detached graph shows the complete time axis at its default size.
+
+## 4. Stop, save and inspect
+
+1. Choose **Stop virtual run**. Stop freezes the run; it does not save it.
+2. Choose **Save virtual recording** and wait for successful completion.
+3. Expand **Saved virtual recordings** below the panes. Select this run's
+   recording and choose **Open virtual recording**; wait for its read job.
+4. Confirm **Finalized saved evidence**, then expand **Original virtual facts**.
+   Inspect the status frame and its original timestamp/payload.
+
+This reads an immutable original-fact page; it neither replays the model nor
+exports the live display as evidence. A failed save/prefix is not finalized
+evidence. Failed or uncertain operations are not retried automatically: read
+the visible error and explicitly recover the snapshot/job as instructed.
+Do not keep clicking Start or Save to make an error disappear.
+
+The selector currently lists at most eight process-owned recording handles.
+Files persist, but this is not a restart-wide recording catalog. Before opening
+another workspace, save any healthy stopped run you want to retain.
+
+## The same exercise through an AI client
+
+Use [shared-desktop MCP attachment](virtual-ai-automation.md#attach-to-the-desktop-workspace)
+to operate the exact run visible in Bench. Access is off by default; an operator
+must explicitly enable the appropriate grant. Standalone MCP owns a separate,
+memory-only run and cannot substitute for this saved-recording exercise.
+
+| Intent | Existing shared-desktop tool |
+| --- | --- |
+| Inspect current identity, state and revision | `cansim_session_inspect` |
+| Install already-generated inert JSON, Ready only | `cansim_workspace_open` |
+| Start / select `high` / Advance100ms | `cansim_virtual_start` / `cansim_virtual_action` / `cansim_virtual_advance` |
+| Stop, then Save | `cansim_virtual_stop` / `cansim_recording_save` |
+| Wait for an admitted storage/read job | `cansim_job_inspect` with its exact job ID |
+| List and open original saved facts | `cansim_recordings_list` / `cansim_recording_open` / `cansim_recording_page` |
+
+Use the current session token and expected revision from inspection for every
+mutation. After a job finishes, inspect again for the settled revision; don't
+resubmit the action to poll progress. See the linked API guide for exact
+arguments, bounds and uncertainty handling. Python generation remains an
+explicit trusted local step, not an MCP code-execution tool.
+
+## What this does not prove
+
+This exercise demonstrates the supported config→panel→virtual run→saved-fact
+workflow. It proves neither physical CAN timing nor servo motion or gateway
+reliability. A physical demonstration needs its own
+[servo preflight](../../hil/docs/servo-actuator-preflight.md), deliberate
+connection/authority and independent power-off. No permission is inherited
+from completing the virtual exercise.

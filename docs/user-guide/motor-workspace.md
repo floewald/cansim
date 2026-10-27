@@ -251,9 +251,11 @@ and desktop use native validation. The guarded physical binding refuses these
 files entirely: it cannot silently drop periodic behavior or authorize cyclic
 hardware traffic. Version1/2 behavior remains unchanged.
 
-The current cyclic Bench trace is in-memory. The CLI output is a report, not a
-canonical recording. Managed recording/save/reopen is a follow-up checkpoint;
-loading a workspace does not restore runtime state or old authority.
+The CLI output is a finite report, not a canonical recording. Desktop Bench
+now records managed runs by default and supports explicit Stop/Save/reopen;
+see the [recording workflow](virtual-ai-automation.md#record-and-inspect-the-desktop-run).
+Standalone MCP remains memory-only. Loading a workspace does not restore
+runtime state or old authority.
 
 ## Supported definition reference
 
