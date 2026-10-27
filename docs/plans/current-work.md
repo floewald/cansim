@@ -19,7 +19,14 @@ local bundle `hil/artifacts/rust-r3-20261027-tQIBQy/guarded-image/`, app07a75eb2
 See the R3 plan for complete image identity/non-claims. Receipt-only commits
 do not replace that source build revision. Next gate: fresh gateway-only flash
 permission/role/port/power/ownership, then separately bounded acceptance.
-No new hardware access, flash, reset or movement has occurred.
+User subsequently explicitly authorizes gateway-only flash with ECU6 unplugged
+and servo power OFF. One invocation exits0, all3 writes hash-verified and normal
+post-flash reset; gateway is left on source d2ec915/app07a75eb2. Local record:
+`hil/artifacts/rust-r3-flash-20261027-u1MtNx/run.md`. No monitor, ECU access,
+Arm/target, retry or powered test followed; gateway aliases released. Next:
+freshly authorized bounded hardware acceptance of late Disarm, not another
+flash or an assumed servo-motion command. The previous software evidence is
+not replaced by programming success.
 The default C image, incident86 and first startup/PWM latch causes remain open.
 
 ## Active override — isolated Rust gateway experiment

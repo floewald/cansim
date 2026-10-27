@@ -281,3 +281,20 @@ No flash/reset/serial opening or further physical command occurred. Default
 C/host/native sources are unchanged; safe/RX profiles were not newly rebuilt.
 Next is a separately authorized gateway-only flash and bounded acceptance,
 not automatic continuation into powered movement.
+
+### R3 gateway deployment — acceptance still pending
+
+On fresh gateway-only flash permission, gateway0001 is present/unowned and
+ECU6 absent; operator keeps external servo supply OFF. Clean checkout head
+aa60a5b differs from the manifest's d2ec915 only in receipt docs. Every manifest
+source/image/ELF/config hash matches and pinned SDK is clean. One esptool
+invocation with one connect attempt exits0; all3 written hashes verify and
+the tool performs its normal post-flash hard reset. Gateway identity matches
+the prior ESP32-D0WDQ6/MAC08:3a:f2:b5:81:68. Local originals:
+`hil/artifacts/rust-r3-flash-20261027-u1MtNx/` (ignored).
+
+Gateway is now R3 app07a75eb2; ECU6 untouched/unplugged and servo unpowered.
+No follow-up opening, Arm/target, retry or powered-servo run. Image programming
+is verified; live startup, delayed-Disarm hardware acceptance, repeated powered
+cycles and incident86 closure remain pending. New physical work needs its own
+current setup/authorization; this receipt does not extend the flash scope.
