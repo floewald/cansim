@@ -298,3 +298,32 @@ No follow-up opening, Arm/target, retry or powered-servo run. Image programming
 is verified; live startup, delayed-Disarm hardware acceptance, repeated powered
 cycles and incident86 closure remain pending. New physical work needs its own
 current setup/authorization; this receipt does not extend the flash scope.
+
+### R3 gateway-only late Disarm acceptance
+
+User authorizes continuation without HIL changes/analyser. Fresh gateway0001
+is present/unowned, ECU6 absent and servo power OFF. One current-main96e1ac5
+native session uses the existing audited owner with restrictive servo policy;
+no false disconnected-signal assertion, target command or application CAN TX.
+Exactly one Arm and one deliberately delayed Disarm are requested. Same device
+clock reports Grant249575288us and Disarmed305392744us:55.817456s apart, beyond
+the30s lease. Target was disabled before revocation; afterward Disarm is
+confirmed and Arm available again on the same connection. No second cycle,
+automatic re-arm, retry, ECU access/reset/flash or powered move occurs.
+
+Normal Stop confirms source Stopped, joins/releases ownership and finalizes
+audit/traffic. The actual native saved reader independently reopens Finalized43
+verified records, frames0 (expected without ECU), omissions0/0 and no first
+fault. Source finalization is not bus completeness. Native serial diagnostics
+retain their configured30s prefix, not full-run byte/timing coverage.
+Local run receipt:
+`hil/artifacts/rust-r3-expired-disarm-20261027-gVzIQe/run.md` (ignored); original
+native files stay in the app-managed directory named there, not Git.
+
+This closes R3's real gateway/current-host late-revocation check, not powered
+repeated movement, analog stop, CAN load/soak, default-C behavior or incident86.
+Owned app/server closed; gateway left on R3, ECU unplugged, servo OFF, probes
+and wiring unchanged. Next reduced400/600 servo test needs a fresh HIL change
+and bounded movement scope. No push/merge or new physical action follows.
+Only documentation changed after source build d2ec915; deployed binary identity
+remains that build, not the later receipt revision.

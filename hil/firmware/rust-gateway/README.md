@@ -122,8 +122,11 @@ If an earlier expiry path already discarded the token, NotArmed remains a
 refusal; no tombstone, fabricated acknowledgement or automatic retry is added.
 The existing Unknown branch separately retains the exact revoked token in
 live controller work and can acknowledge that revocation without retiring it.
-The default C image is unchanged. This software repair is not yet deployed or
-physically verified; the previous powered move used the older image.
+The default C image is unchanged. R3 is now deployed and one gateway-only
+native Arm/wait-past-expiry/Disarm check passes with no motor target, confirmed
+Disarm/Stop and finalized recording reopen. See the [R3 acceptance receipt](../../../docs/plans/rust-gateway-experiment.md#r3-gateway-only-late-disarm-acceptance).
+The earlier powered move used the older image; powered repeated cycles on R3
+are still unverified. This is not CAN-load, actuator-stop or incident86 proof.
 
 The platform consumes alerts before UART and again before final fresh-time
 dispatch. Hardware submission uses single-shot, zero software TX queue slots,

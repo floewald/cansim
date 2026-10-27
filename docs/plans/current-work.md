@@ -1,35 +1,35 @@
 # Current work — resumption pointer
 
-Updated: 2026-10-26. Inspect Git before acting. This is not hardware permission.
+Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
 
 ## Active R3 override — 2026-10-27
 
-User authorizes the related delayed-Disarm software repair in the existing
-Rust experiment branch; see [R3 scope](rust-gateway-experiment.md#r3--delayed-disarm-revocation-repair-2026-10-27).
-Main is separately at96e1ac5 with user HIL edits preserved. Powered neutral
-produced observed motion and quiet settling; a delayed Disarm returned Expired.
-The native session stopped/closed normally and audit/traffic finalized, without
-confirmed Disarm. Operator confirms servo unpowered and both ESPs unplugged.
-Owned desktop/dev server closed before editing. R3 same-token late-revocation
-and actual-peer/audited-host regressions were RED then green.29 package tests,
-strict lint/format,3 packaging contracts and263 Markdown checks PASS. One
-targeted review closed a red-first token-aware capacity finding PASS.
-Source commitd2ec915 builds the source-bound guarded image successfully;
-local bundle `hil/artifacts/rust-r3-20261027-tQIBQy/guarded-image/`, app07a75eb2.
-See the R3 plan for complete image identity/non-claims. Receipt-only commits
-do not replace that source build revision. Next gate: fresh gateway-only flash
-permission/role/port/power/ownership, then separately bounded acceptance.
-User subsequently explicitly authorizes gateway-only flash with ECU6 unplugged
-and servo power OFF. One invocation exits0, all3 writes hash-verified and normal
-post-flash reset; gateway is left on source d2ec915/app07a75eb2. Local record:
-`hil/artifacts/rust-r3-flash-20261027-u1MtNx/run.md`. No monitor, ECU access,
-Arm/target, retry or powered test followed; gateway aliases released. Next:
-freshly authorized bounded hardware acceptance of late Disarm, not another
-flash or an assumed servo-motion command. The previous software evidence is
-not replaced by programming success.
-The default C image, incident86 and first startup/PWM latch causes remain open.
+The [R3 repair/acceptance](rust-gateway-experiment.md#r3--delayed-disarm-revocation-repair-2026-10-27)
+is complete in this existing Rust experiment branch. Main remains separately
+at96e1ac5 with user HIL edits unchanged. Earlier powered neutral produced
+motion/quiet settling; expired Disarm prompted red-first reducer/actual-host
+regressions, bounded repair and one targeted capacity-finding closure PASS.
+29 package tests, strict lint/format,3 packaging contracts and263 Markdown
+checks PASS. Source buildd2ec915/app07a75eb2 was explicitly flashed once to
+gateway0001,3 written hashes verified. Bundle:
+`hil/artifacts/rust-r3-20261027-tQIBQy/guarded-image/`; later receipt commits do
+not replace its build identity. No push/merge.
 
-## Active override — isolated Rust gateway experiment
+Separately authorized gateway-only/current-main native check PASSes: Arm then
+Disarm55.817456s later (30s lease), confirmed Disarm and Arm available on the
+same connection, no target/controller enqueue. Normal Stop/join, audit/trace
+finalization and independent native reopen PASS:43 records,frames0,omissions0/0,
+no first fault. Local receipt:
+`hil/artifacts/rust-r3-expired-disarm-20261027-gVzIQe/run.md`.
+
+Owned app/server closed, port released; gateway stays powered on R3, ECU6
+unplugged, servo OFF, wiring/analyser unchanged. Next gate: user HIL change
+to reconnect ECU and prepare a freshly authorized bounded400/600 servo test.
+Do not repeat the completed no-target check. Powered repeated cycles, default
+C expiry behavior, incident86 and startup/PWM latch causes remain open;
+Disarm is never actuator-stop proof.
+
+## Historical R1/R2 checkpoint — superseded by R3 above
 
 User approves a separate Rust-on-ESP-IDF receive-only gateway experiment,
 then a later guarded-TX replacement. See the
