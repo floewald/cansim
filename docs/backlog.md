@@ -34,6 +34,13 @@ native composition/walkthrough and final gates pass; package-scoped subprocess
 startup timeouts are a retained verification caveat in that plan, not a resolved
 runtime fault. Next: WT4b recording/save/reopen and its read-only tools.
 
+Compatibility checkpoint2026-10-27: dual-era MCP2026-07-28 discovery/per-request
+metadata plus legacy2025-11-25 initialization pass the current official
+TypeScript client2.4.0 in standalone and exact shared-owner modes. Required
+cache metadata is regression-covered; client metadata never widens permission.
+See the [recording continuation plan](plans/modern-mcp-and-managed-virtual-recording.md).
+Recording latency/emission integration is in progress, not accepted save/reopen.
+
 **Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,
 not an optional endpoint added after GUI work. Every new slice applies the
 [AI/API impact check](engineering/harness.md#aiapi-impact-check), with maintained

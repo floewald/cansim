@@ -5,6 +5,7 @@
 
 mod bridge;
 mod projection;
+mod protocol;
 mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 
@@ -201,11 +202,62 @@ impl McpServer {
                 "request id reused; no automatic command retry",
             ));
         }
-        let result = self.dispatch(&request);
+        let modern = match protocol::is_modern(request.params.as_deref()) {
+            Ok(value) => value,
+            Err(protocol::MetadataError::Invalid(message)) => {
+                return Some(error(id, -32602, &message));
+            }
+            Err(protocol::MetadataError::Unsupported(requested)) => {
+                return Some(json!({"jsonrpc":"2.0","id":id,"error":{
+                    "code":-32022,"message":"Unsupported protocol version",
+                    "data":{"requested":requested,"supported":[protocol::MODERN_VERSION,PROTOCOL_VERSION]}
+                }}));
+            }
+        };
+        let result = if modern {
+            self.dispatch_modern(&request).map(protocol::complete)
+        } else {
+            self.dispatch(&request)
+        };
         Some(match result {
             Ok(value) => json!({"jsonrpc":"2.0","id":id,"result":value}),
             Err((code, message)) => error(id, code, &message),
         })
+    }
+
+    fn dispatch_modern(&mut self, request: &Request) -> Result<Value, (i32, String)> {
+        let invalid = |message| (-32602, message);
+        match request.method.as_str() {
+            "server/discover" => {
+                params::<protocol::ModernEmpty>(request.params.as_deref()).map_err(invalid)?;
+                Ok(json!({
+                    "supportedVersions":[protocol::MODERN_VERSION,PROTOCOL_VERSION],
+                    "capabilities":{"tools":{"listChanged":false}},
+                    "ttlMs":0,"cacheScope":"private",
+                    "instructions":self.instructions()
+                }))
+            }
+            "tools/list" => {
+                params::<protocol::ModernEmpty>(request.params.as_deref()).map_err(invalid)?;
+                Ok(
+                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_))),"ttlMs":0,"cacheScope":"private"}),
+                )
+            }
+            "tools/call" => {
+                let call: protocol::ModernToolCall =
+                    params(request.params.as_deref()).map_err(invalid)?;
+                self.call_tool(&call.name, &call.arguments).map_err(invalid)
+            }
+            _ => Err((-32601, "method unavailable".into())),
+        }
+    }
+
+    fn instructions(&self) -> &'static str {
+        if matches!(self.backend, Backend::Standalone(_)) {
+            "Cansim API v1. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
+        } else {
+            "Cansim API v1. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
+        }
     }
 
     fn dispatch(&mut self, request: &Request) -> Result<Value, (i32, String)> {
@@ -230,11 +282,7 @@ impl McpServer {
             return Ok(json!({
                 "protocolVersion":PROTOCOL_VERSION, "capabilities":{"tools":{"listChanged":false}},
                 "serverInfo":{"name":"cansim-virtual","version":env!("CARGO_PKG_VERSION")},
-                "instructions": if matches!(self.backend, Backend::Standalone(_)) {
-                    "Cansim API v1. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
-                } else {
-                    "Cansim API v1. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
-                }
+                "instructions": self.instructions()
             }));
         }
         if !self.ready {

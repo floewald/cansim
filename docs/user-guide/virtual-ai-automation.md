@@ -87,7 +87,9 @@ on your client. Substitute your repository's absolute binary path:
 
 Standalone mode has no listener or credential. The client owns the subprocess
 and its separate in-memory run. Attachment failure never falls back to this
-mode. Supported MCP version:2025-11-25; initialize before calling tools.
+mode. Supported MCP wire revisions:2026-07-28 and2025-11-25. Modern requests
+carry version/capability metadata on every call and use `server/discover`;
+legacy clients initialize and notify initialized before calling tools.
 Real subprocess tests and an independent official SDK client are distinct from
 every AI vendor's settings UI or native-host compatibility.
 
@@ -152,6 +154,23 @@ Example request to a control-enabled attached server, after initialization:
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"cansim_virtual_advance","arguments":{"session_token":"COPY_FROM_INSPECT","expected_revision":"COPY_FROM_INSPECT","delta_ms":100}}}
 ```
 
+The equivalent modern request needs no Initialize handshake:
+
+```json
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"cansim_virtual_advance","arguments":{"session_token":"COPY_FROM_INSPECT","expected_revision":"COPY_FROM_INSPECT","delta_ms":100}}}
+```
+
+Modern successful results include `resultType:"complete"`. Discovery and tool
+lists use `ttlMs:0` and `cacheScope:"private"`; never reuse a catalogue across
+access grants. Client metadata cannot grant control, authenticate a desktop or
+select a run. Unsupported versions return-32022 with the supported revisions.
+Malformed or missing per-request metadata cannot inherit a prior modern call.
+The official TypeScript client2.4.0 was exercised in pinned-modern and legacy
+modes against standalone and shared owners. Its default remains legacy unless
+configured otherwise. A pinned-modern stdio client probes in a disposable
+sibling process before launching the real connection; discovery is passive.
+This does not establish every vendor host's configuration UI compatibility.
+
 ### Try the cyclic example
 
 Generate the [cyclic workspace](motor-workspace.md) and select its JSON at launch,
@@ -203,6 +222,6 @@ serialized owner with revision guards, not separate simultaneous simulations.
 MCP is an adapter for compatible clients,
 not a claim that any AI can automatically use the tool.
 
-Protocol references: [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports),
-[lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle),
-and [tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
+Protocol references: [modern stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio),
+[versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning),
+and [legacy lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle).

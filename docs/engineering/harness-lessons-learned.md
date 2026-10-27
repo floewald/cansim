@@ -1,5 +1,16 @@
 # Harness lessons learned
 
+## 2026-10: Verify a protocol revision with its actual consumer schema
+
+The modern MCP path passed direct discovery/tool tests but the official current
+SDK refused its first tool list: the new cacheable-result fields were missing.
+Discovery has the same requirement even though the probe accepted its minimal
+shape. Add required-field regressions against the authoritative schema and run
+the real client through discovery, list and tool execution—not only connection.
+Use zero-TTL/private catalogues so an access grant never leaks through a shared
+cache. This is wire compatibility, not additional application permission or
+every vendor host's UI acceptance.
+
 ## 2026-10: Preserve raw JSON through the actual transport envelope
 
 The shared-desktop bridge's first real Tool request failed before dispatch:

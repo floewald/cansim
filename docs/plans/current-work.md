@@ -3,6 +3,19 @@
 Updated: 2026-10-27. Inspect Git before acting. No hardware action is authorized
 by this pointer.
 
+## Active batch — current MCP compatibility, then managed virtual recording
+
+User accepts the next-step sequence and asks to continue from036ed88. Follow
+the [bounded batch plan](modern-mcp-and-managed-virtual-recording.md). Same
+unmerged demo branch under the documented demo-ready-before-main exception;
+preserve HIL-document/PulseView edits. Dual-era2026-07-28 metadata/discovery and
+legacy compatibility now pass red-first focused contracts, strict adapter lint
+and current official SDK2.4.0 pinned-modern/legacy shared-owner composition.
+The one required-cache-metadata finding is repaired and reviewed closed.
+Next: WT4b managed original-emission recording/
+save/reopen and bounded read-only AI inspection using the same reader. No
+hardware, push or merge. App/dev-server absent at software preflight.
+
 ## Completed software milestone — shared desktop / MCP virtual session
 
 User authorizes complete implementation with subagents, following the
