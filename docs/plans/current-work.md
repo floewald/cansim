@@ -2,7 +2,32 @@
 
 Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
 
-## Active R3 override — 2026-10-27
+## Active R4 override — 2026-10-27
+
+### R4 supersedes the next-action pointer — offline diagnostics only
+
+After R3 acceptance, user reconnects ECU6 and authorizes powered reduced range.
+The sole opening instead receives same-boot/epoch1 Failed before Arm: no target
+sent. Operator confirms servo supply OFF; both ESPs remain connected, app/server
+closed and ports released. No reset/retry. Original failure diagnostics stay in
+native directory guarded-v2-ea8684e2dae209db8e0c87c45d32a29b; details in main's
+ignored target/cansim/servo-deployment-preparation-20261027.md. Exact trigger is
+unknown: the old DiscoveryReport has no cause payload. Not proof of watchdog.
+
+User authorizes R4 first-fault implementation/OFFLINE tests, no serial opening,
+flash/reset or HIL change. Existing experiment branch, no unrelated main edits.
+See the [R4 scope](rust-gateway-experiment.md#r4--first-fault-usb-diagnostics-offline-authorization2026-10-27)
+and [wire/output contract](../architecture/gateway-first-fault-v2.md). New pure
+codec, immutable platform snapshot, passive guarded query and explicit CLI/raw/
+JSON reader are implemented.39 experimental tests and690 root-gate tests,
+strict lint/format,3 packaging contracts and264 Markdown checks PASS.
+One targeted review's non-write-lane and clock-provenance findings had failing
+regressions then repairs; closure PASS. ESP development compile passed; final
+source-bound packaging is the next software-only step after source commit.
+Native/MCP auto-query and default C support are explicit gaps. Installed board
+remains R3; do not attempt the new query until a separately approved R4 flash.
+
+### Prior R3 checkpoint
 
 The [R3 repair/acceptance](rust-gateway-experiment.md#r3--delayed-disarm-revocation-repair-2026-10-27)
 is complete in this existing Rust experiment branch. Main remains separately

@@ -534,6 +534,39 @@ fn source_fault_freezes_evidence_but_allows_only_failed_discovery_until_short_wr
 }
 
 #[test]
+fn diagnostic_query_cannot_drain_frozen_accepted_unknown_or_retire_live_work() {
+    use cansim_physical::gateway_fault_payload_v2::*;
+    let (mut r, s) = ready();
+    let g = arm(&mut r, s, 0);
+    target(&mut r, s, g, 1);
+    r.dispatch(2, |_| true).unwrap();
+    r.record_first_fault(FirstFault {
+        reason: FaultReason::CanAlert,
+        stage: FaultStage::Alerts,
+        device_time_us: Some(3),
+        error_code: -1102,
+        alerts: Some(512), // Pinned HAL BusError bit, synthetic fault input.
+        status: Err(259),
+    });
+    r.source_failed(3);
+    assert!(r.output().is_none());
+    send(&mut r, fault_request(GatewayRequestId::new(90)).unwrap(), 4);
+    let bytes = r.output().unwrap();
+    let report =
+        FaultReport::decode(&GatewayPacketV2Codec::decode_framed(&bytes).unwrap()).unwrap();
+    assert_eq!(report.capture_epoch, 1);
+    assert!(report.first.is_some());
+    r.complete_write(bytes.len()).unwrap();
+    assert!(r.output().is_none());
+    assert_eq!(r.controller_tx_id(), Some(1));
+    assert_eq!(r.failure(), Some(Fault::Source));
+    assert!(
+        r.dispatch(5, |_| panic!("diagnostic cannot retry work"))
+            .is_err()
+    );
+}
+
+#[test]
 fn capacity_and_backwards_clock_prevent_irreversible_enqueue() {
     let (mut r, s) = ready();
     let g = arm(&mut r, s, 0);

@@ -24,6 +24,9 @@ embuild = { version = "=0.33.5", features = ["espidf"], optional = true }
 
 [dev-dependencies]
 cansim-application = { path = "../../../crates/cansim-application" }
+cansim-esp32-serial = { path = "../../../crates/cansim-esp32-serial" }
+serialport = { version = "4.10.1", default-features = false }
+serde_json = "1.0"
 
 [[bin]]
 name = "cansim-rust-gateway-rx"

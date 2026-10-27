@@ -705,3 +705,15 @@ only the rejection; the matching-token near miss still reserves both outcomes
 before mutation and fails closed if they cannot fit. Validate the identity
 used by capacity preflight as well as the identity used by mutation. True
 evidence exhaustion remains a source fault, not permission to drop evidence.
+
+## 2026-10: First cause and diagnostic-output safety are different latches
+
+The Rust first-fault review found that reducer failures could latch before the
+platform handler, preventing passive diagnostics from being enabled. A second
+gap let a later successful clock read mask the failed clock that caused the
+fault. Red-first real reducer/query and clock-availability regressions now
+retain the cause while allowing passive non-write diagnostics; a separate
+permanent uncertain-output fence prevents later calls from reopening a failed
+write. Label handler time and post-detection counters honestly, rather than
+claiming electrical-event timestamps. This improves observability, not fault
+recovery or proof of the historical physical trigger.

@@ -32,6 +32,7 @@ other version and neither changes mode after a decode error.
 | `0x20` / `0x21` | Start / Ready. |
 | `0x22` / `0x23` | Stop / Stopped. |
 | `0x24` | Refused operation. |
+| `0x30` / `0x31` | Optional Rust-experiment [first-fault query/report](gateway-first-fault-v2.md); read-only, no C runtime support. |
 
 Type names reserve the vocabulary. The separate
 [session-control payload codec](gateway-session-payload-v2.md) now validates

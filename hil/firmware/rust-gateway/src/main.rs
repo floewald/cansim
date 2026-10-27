@@ -17,9 +17,13 @@ fn main() {
 #[cfg(any(feature = "physical-rx", feature = "physical-guarded"))]
 mod physical {
     #[cfg(feature = "physical-guarded")]
+    use cansim_physical::gateway_fault_payload_v2::{CanStatus, FaultReason, FaultStage};
+    #[cfg(feature = "physical-guarded")]
     use cansim_rust_gateway_experiment::Guarded as Runtime;
     #[cfg(feature = "physical-rx")]
     use cansim_rust_gateway_experiment::Runtime;
+    #[cfg(feature = "physical-guarded")]
+    use cansim_rust_gateway_experiment::diagnostics::PlatformFailure;
     use cansim_rust_gateway_experiment::{Fault, Witness, capture_frame, sdk_idle};
     use esp_idf_hal::{
         can::{self, Alert, CanDriver},
@@ -130,7 +134,7 @@ mod physical {
         Ok(())
     }
     #[cfg(feature = "physical-guarded")]
-    fn flush(runtime: &mut Runtime, uart: &UartDriver<'_>) -> Result<(), i32> {
+    fn flush(runtime: &mut Runtime, uart: &UartDriver<'_>) -> Result<(), PlatformFailure> {
         stage(40);
         for _ in 0..6 {
             let Some(bytes) = runtime.output() else { break };
@@ -138,20 +142,23 @@ mod physical {
                 Ok(n) => n,
                 Err(e) => {
                     runtime.write_failed();
-                    return Err(e.code());
+                    return Err(PlatformFailure::sdk(FaultStage::UartWrite, e.code()));
                 }
             };
-            runtime.complete_write(n).map_err(failure)?;
+            runtime
+                .complete_write(n)
+                .map_err(|e| PlatformFailure::runtime(FaultStage::UartWrite, e))?;
         }
         Ok(())
     }
     #[cfg(feature = "physical-guarded")]
-    fn check_alerts(runtime: &mut Runtime, can: &CanDriver<'_>) -> Result<(), i32> {
+    fn check_alerts(runtime: &mut Runtime, can: &CanDriver<'_>) -> Result<(), PlatformFailure> {
         stage(20);
         let Some(alerts) = sdk_idle(
             can.read_alerts(0).map_err(|e| e.code()),
             esp_idf_hal::sys::ESP_ERR_TIMEOUT,
-        )?
+        )
+        .map_err(|e| PlatformFailure::sdk(FaultStage::Alerts, e))?
         else {
             return Ok(());
         };
@@ -169,11 +176,52 @@ mod physical {
         .iter()
         .any(|v| alerts.contains(*v));
         runtime
-            .controller_alerts(unsafe_source, success, failed, now()?)
-            .map_err(failure)
+            .controller_alerts(unsafe_source, success, failed, diagnostic_now()?)
+            .map_err(|e| {
+                let mut context = PlatformFailure::runtime(FaultStage::Alerts, e);
+                if e == Fault::Source && (unsafe_source || (success && failed)) {
+                    context.reason = FaultReason::CanAlert;
+                    context.alerts = Some(alerts.as_repr());
+                }
+                context
+            })
     }
     #[cfg(feature = "physical-guarded")]
-    fn step(runtime: &mut Runtime, uart: &UartDriver<'_>, can: &CanDriver<'_>) -> Result<(), i32> {
+    fn diagnostic_now() -> Result<u64, PlatformFailure> {
+        now().map_err(|code| PlatformFailure {
+            reason: FaultReason::Clock,
+            stage: FaultStage::Clock,
+            code,
+            alerts: None,
+        })
+    }
+    #[cfg(feature = "physical-guarded")]
+    fn status_sample() -> Result<CanStatus, i32> {
+        let mut s = esp_idf_hal::sys::twai_status_info_t::default();
+        // SAFETY: SDK fills this owned valid struct, no pointer escapes. This
+        // samples AFTER detection; it is not an ISR/event-time snapshot.
+        let code = unsafe { esp_idf_hal::sys::twai_get_status_info(&mut s) };
+        if code != 0 {
+            return Err(code);
+        }
+        Ok(CanStatus {
+            state: s.state as u8,
+            tx_errors: s.tx_error_counter,
+            rx_errors: s.rx_error_counter,
+            rx_missed: s.rx_missed_count,
+            rx_overruns: s.rx_overrun_count,
+            bus_errors: s.bus_error_count,
+            arbitration_lost: s.arb_lost_count,
+            rx_queued: s.msgs_to_rx,
+            tx_queued: s.msgs_to_tx,
+        })
+    }
+    #[cfg(feature = "physical-guarded")]
+    fn step(
+        runtime: &mut Runtime,
+        uart: &UartDriver<'_>,
+        can: &CanDriver<'_>,
+    ) -> Result<(), PlatformFailure> {
         if runtime.failure().is_none() {
             check_alerts(runtime, can)?;
         }
@@ -184,9 +232,13 @@ mod physical {
                 uart.read(&mut byte, if i == 0 { 10 } else { 0 })
                     .map_err(|e| e.code()),
                 esp_idf_hal::sys::ESP_ERR_TIMEOUT,
-            )? {
+            )
+            .map_err(|e| PlatformFailure::sdk(FaultStage::UartRead, e))?
+            {
                 None | Some(0) => break,
-                Some(_) => runtime.receive_byte(byte[0], now()?).map_err(failure)?,
+                Some(_) => runtime
+                    .receive_byte(byte[0], diagnostic_now()?)
+                    .map_err(|e| PlatformFailure::runtime(FaultStage::UartRead, e))?,
             }
         }
         flush(runtime, uart)?;
@@ -198,12 +250,18 @@ mod physical {
             let Some(frame) = sdk_idle(
                 can.receive(0).map_err(|e| e.code()),
                 esp_idf_hal::sys::ESP_ERR_TIMEOUT,
-            )?
+            )
+            .map_err(|e| PlatformFailure::sdk(FaultStage::CanReceive, e))?
             else {
                 break;
             };
             if frame.dlc() > 8 {
-                return Err(-1201);
+                return Err(PlatformFailure {
+                    reason: FaultReason::InvalidFrame,
+                    stage: FaultStage::CanReceive,
+                    code: -1201,
+                    alerts: None,
+                });
             }
             let value = capture_frame(
                 frame.identifier(),
@@ -216,8 +274,15 @@ mod physical {
                     frame.data()
                 },
             )
-            .map_err(failure)?;
-            runtime.observe(value, now()?).map_err(failure)?;
+            .map_err(|e| PlatformFailure {
+                reason: FaultReason::InvalidFrame,
+                stage: FaultStage::CanReceive,
+                code: failure(e),
+                alerts: None,
+            })?;
+            runtime
+                .observe(value, diagnostic_now()?)
+                .map_err(|e| PlatformFailure::runtime(FaultStage::CanReceive, e))?;
             // Do not fill a four-packet outbox with a 32-frame receive pass.
             flush(runtime, uart)?;
         }
@@ -225,7 +290,7 @@ mod physical {
         flush(runtime, uart)?;
         stage(70);
         runtime
-            .dispatch(now()?, |frame| {
+            .dispatch(diagnostic_now()?, |frame| {
                 // Runtime constructs only standard Classic 0x100/DLC3. Hardware
                 // queue length is zero; rejection is before controller admission.
                 let message = can::Frame::new(
@@ -235,7 +300,7 @@ mod physical {
                 );
                 message.is_some_and(|message| can.transmit(&message, 0).is_ok())
             })
-            .map_err(failure)?;
+            .map_err(|e| PlatformFailure::runtime(FaultStage::Dispatch, e))?;
         flush(runtime, uart)?;
         stage(50);
         Ok(())
@@ -310,9 +375,12 @@ mod physical {
                 }
                 #[cfg(feature = "physical-guarded")]
                 {
+                    if !runtime.has_first_fault() {
+                        runtime.record_first_fault(error.snapshot(now().ok(), status_sample()));
+                    }
                     let _ = CANSIM_RUST_GATEWAY_ERROR.compare_exchange(
                         0,
-                        error,
+                        error.code,
                         Ordering::Relaxed,
                         Ordering::Relaxed,
                     );

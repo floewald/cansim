@@ -16,6 +16,7 @@ use std::collections::VecDeque;
 
 mod guarded;
 pub use guarded::Guarded;
+pub mod diagnostics;
 
 /// The HAL reports ordinary idle as an error code. Do not turn every empty
 /// UART/CAN poll into a fatal source fault, or hide a different SDK failure.

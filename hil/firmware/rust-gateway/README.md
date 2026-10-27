@@ -94,13 +94,59 @@ The debugger-visible symbols`CANSIM_RUST_GATEWAY_STAGE`,
 `CANSIM_RUST_GATEWAY_ERROR`,`CANSIM_RUST_GATEWAY_ALERTS` and
 `CANSIM_RUST_WITNESS_ERROR` retain phase/SDK/runtime error information.
 Stages:1 entry,2 UART init,3 CAN init,10 UART pass,20 alerts,30 CAN receive,
-40 UART write,50 step completed,60 yield. Source errors park without dropping
-live drivers or retrying. A stopped witness can mean that deliberate error
-park, broken instrumentation, task stall or reset—not necessarily a watchdog.
+40 UART write,50 step completed,60 yield,70 dispatch. RX source errors park
+without dropping live drivers; guarded faults retain drivers and serve only
+the passive diagnostic loop. A stopped witness can mean deliberate fault
+handling, broken instrumentation, task stall or reset—not necessarily a watchdog.
 Initialization failures may drop partially created drivers; the same retained
 error symbol distinguishes that path. GPIO failure disables only the witness.
 
 ## Guarded profile
+
+### Optional R4 first-fault diagnostics — offline prepared
+
+The [bounded diagnostic contract](../../../docs/architecture/gateway-first-fault-v2.md)
+adds one read-only query to this experimental guarded image. It freezes first
+reason/stage, handler software time or unavailable, internal/SDK code, exact
+consumed alert bitmap and separately qualified post-detection CAN status.
+Later faults cannot overwrite the first. Queries do not clear faults, Start,
+Arm, drain frozen evidence or retire Unknown. Uncertain writes close all output
+permanently. Default C and existing native/MCP paths are unchanged; no deployed
+R4 image or hardware retrieval is claimed.
+
+Offline decoder (no serial opening), from the repository root:
+
+```sh
+cargo run --manifest-path hil/firmware/rust-gateway/Cargo.toml \
+  --example fault-diagnostics -- \
+  --decode /absolute/path/serial.diag --id 77 --out /absolute/path/NEW-report.json
+```
+
+The actual query request ID is saved in query-result.json. Do not use77 unless
+that is the original request ID. JSON is historical, source-linked to the
+separate raw diagnostic file, with decimal-string u64 identities/times.
+
+The tool also prepares an explicit hardware mode, **not authorization to run**:
+
+```sh
+cargo run --manifest-path hil/firmware/rust-gateway/Cargo.toml \
+  --example fault-diagnostics -- \
+  --query /dev/cu.EXACT-GATEWAY --isolated-bench --servo-power-off \
+  --out /absolute/path/NEW-query-directory
+```
+
+Before any such run, obtain fresh permission/role/ownership/topology confirmation
+and verify servo supply OFF. Opening serial may affect reset lines. The tool
+opens one selected endpoint, sends one diagnostic query (never capture/control),
+reads for at most2seconds/256 calls with50ms read timeout, releases the port,
+then saves serial.diag, query-result.json and first-fault.json. OS open/write/
+flush duration is not proved bounded. No retry/reset/flash/Arm/CAN command.
+The directory/files are create-new; failed setup/query can leave empty or
+incomplete files, which are never a successful report. Old images do not answer;
+a missing reply is an error, not proof of health. Initialization and terminal
+clock park cannot be retrieved through this path; a debugger may still be needed.
+
+### Existing guarded control
 
 The Rust guarded owner shares the real RX reducer/outbox, not a C runtime shim.
 It adds full capture/configuration scope,30-second grants, one pending intent,
@@ -136,7 +182,9 @@ Source fault retains Unknown when capacity permits, freezes ordinary output,
 invalidates grants and disables the task witness. The same UART owner can
 service only a bounded passive Discover/Failed lane. An uncertain ordinary or
 diagnostic write permanently closes output, preserving the first error and
-packet. Other faults remain silent; no automatic recovery or reset occurs.
+packet. In R4, non-write reducer faults may also serve the passive diagnostic
+lane without changing their first cause. Uncertain output remains silent;
+no automatic recovery or reset occurs.
 
 Native tests compose the actual Rust peer with the actual audited host and
 real audit storage, including byte fragmentation and Unknown refusal. External

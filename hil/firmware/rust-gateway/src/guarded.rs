@@ -1,6 +1,7 @@
 //! One guarded owner around the actual RX reducer/outbox. No generic sender.
 use super::*;
 use cansim_physical::{
+    gateway_fault_payload_v2::{FaultReport, FirstFault, FirstFaultLatch, decode_fault_request},
     gateway_packet_v2::GatewayPacketV2Type,
     gateway_session_payload_v2::SessionTerminalV2,
     gateway_tx_payload_v2::{
@@ -124,7 +125,9 @@ pub struct Guarded {
     partial: bool,
     discard: bool,
     diagnostic_enabled: bool,
+    output_uncertain: bool,
     diagnostic: Option<GatewayPacketV2>,
+    first_fault: FirstFaultLatch,
 }
 impl Guarded {
     pub fn new(boot: u64, configuration: u64) -> Self {
@@ -142,7 +145,9 @@ impl Guarded {
             partial: false,
             discard: false,
             diagnostic_enabled: false,
+            output_uncertain: false,
             diagnostic: None,
+            first_fault: FirstFaultLatch::default(),
         }
     }
     pub fn state(&self) -> CaptureStateV2 {
@@ -150,6 +155,24 @@ impl Guarded {
     }
     pub fn failure(&self) -> Option<Fault> {
         self.rx.failure()
+    }
+    /// Record before continuing the passive loop; later faults cannot overwrite
+    /// the cause. This changes diagnostics only, never source state or authority.
+    pub fn record_first_fault(&mut self, fault: FirstFault) {
+        self.first_fault.record(fault);
+    }
+    pub fn has_first_fault(&self) -> bool {
+        self.first_fault.get().is_some()
+    }
+    fn fault_report(&self, id: GatewayRequestId) -> Result<GatewayPacketV2, Fault> {
+        FaultReport {
+            boot: self.rx.boot,
+            configuration: self.rx.configuration,
+            capture_epoch: self.rx.epoch,
+            first: self.first_fault.get(),
+        }
+        .to_packet(id)
+        .map_err(|_| Fault::Source)
     }
     pub fn controller_tx_id(&self) -> Option<u64> {
         self.live.map(|v| v.id)
@@ -159,6 +182,7 @@ impl Guarded {
         // Even if Source was first, an uncertain diagnostic write permanently
         // closes this separate lane; preserving Source must not replay bytes.
         self.diagnostic_enabled = false;
+        self.output_uncertain = true;
         let _: Result<(), Fault> = self.fault(Fault::Write);
     }
     fn fault<T>(&mut self, fault: Fault) -> Result<T, Fault> {
@@ -340,6 +364,11 @@ impl Guarded {
         }
     }
     fn packet(&mut self, p: &GatewayPacketV2, now: u64) -> Result<(), Fault> {
+        if decode_fault_request(p).is_ok() {
+            return self
+                .rx
+                .enqueue(self.fault_report(p.request_id())?, Completion::None);
+        }
         if p.packet_type() == GatewayPacketV2Type::TxRequest {
             if let Ok(request) = TxRequestPayloadV2::decode(p) {
                 return self.request(
@@ -463,6 +492,16 @@ impl Guarded {
                 return Ok(());
             }
             for p in self.decoder.push(&[byte]).into_iter().flatten() {
+                if self.diagnostic.is_none() && decode_fault_request(&p).is_ok() {
+                    match self.fault_report(p.request_id()) {
+                        Ok(report) => self.diagnostic = Some(report),
+                        Err(e) => {
+                            self.diagnostic_enabled = false;
+                            return Err(e);
+                        }
+                    }
+                    continue;
+                }
                 if self.diagnostic.is_none()
                     && matches!(SessionPayloadV2::decode(&p), Ok(SessionPayloadV2::Discover))
                 {
@@ -589,6 +628,18 @@ impl Guarded {
     pub fn source_failed(&mut self, now: u64) {
         if self.rx.failure.is_some() {
             self.grant = None;
+            // A reducer may latch Clock/Capacity before the platform sees its
+            // error. Keep only passive diagnostics alive without replacing that
+            // cause. Write uncertainty is a separate permanent output fence,
+            // even when an earlier non-write fault remains the first cause.
+            if !self.diagnostic_enabled
+                && !self.output_uncertain
+                && self.rx.failure != Some(Fault::Write)
+            {
+                self.diagnostic_enabled = true;
+                self.discard = self.partial;
+                self.decoder.reset();
+            }
             return;
         }
         if let Some(live) = self.live
@@ -658,6 +709,7 @@ impl Guarded {
                     .is_none_or(|p| GatewayPacketV2Codec::encode(p).len() != n)
             {
                 self.diagnostic_enabled = false;
+                self.output_uncertain = true;
                 return Err(Fault::Write);
             }
             self.diagnostic = None;
@@ -665,7 +717,12 @@ impl Guarded {
         }
         match self.rx.complete_write(n) {
             Ok(()) => Ok(()),
-            Err(e) => self.fault(e),
+            Err(e) => {
+                if e == Fault::Write {
+                    self.output_uncertain = true;
+                }
+                self.fault(e)
+            }
         }
     }
 }

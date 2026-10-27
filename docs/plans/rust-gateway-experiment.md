@@ -201,6 +201,66 @@ acceptance, not arbitrary TX/native UI/soak/actuator proof or incident#86 closur
 The silence did not reproduce; cause remains unknown. Next decision: integration
 and separately bounded comparison/servo-demo acceptance, not more automatic runs.
 
+## R4 — first-fault USB diagnostics (offline authorization,2026-10-27)
+
+Continue this related investigation on the existing Rust experiment branch,
+head69ba8f2; main/user HIL edits remain untouched. After the successful R3
+gateway-only session, a same-boot/epoch1 DiscoveryReport reports Failed before
+any control. Source cause is not present in the existing report. User authorizes
+implementation/offline tests only; no serial opening, reset, flash or HIL change.
+
+Outcome: immutable first-fault reason/stage/device-time availability, exact SDK
+code/alert mask and separately qualified post-detection CAN status, through a
+bounded versioned read-only request/report. Keep DiscoveryReport unchanged;
+older/default C peers do not implement this optional diagnostic operation.
+One sole UART owner, no automatic recovery/retry/Arm or relaxed source guards.
+Uncertain writes permanently close the diagnostic lane too. A dedicated
+command-line reader saves raw bytes and structured historical JSON; no physical
+MCP/native UI parity is claimed. API consumption uses the same pure codec and
+host collector, not screen scraping. Default product host/control stays unchanged.
+
+| Claim | Evidence / near miss | Still unproven |
+| --- | --- | --- |
+| First event wins, including stage/time/mask and status availability | Deterministic first/second fault and missing-time/status-error tests | Actual triggering electrical condition |
+| Report is strictly bounded/correlated and read-only | Real runtime→fragmented host collector→saved/reopened JSON; wrong ID/version/shape/CRC refused | USB/hardware timing |
+| Fault/Unknown/pending evidence remain latched | Fault then query; no controller enqueue or session advance; short/error write cannot retry | Actuator state or recovery |
+| Platform samples the actual failure boundary | Pinned ESP SDK cross-compile; pure boundary/context tests and packaging contracts | On-device capture (separate authorization) |
+
+TDD: failing focused tests before implementation, then bounded codec/latch,
+firmware integration, host collector/explicit CLI and one targeted adversarial
+review of first-cause fidelity/output safety. Run affected package/core checks,
+strict lint/format, cross-compilation and docs/diff once final. No deployment
+image or hardware success is implied by software acceptance. Stop before flash.
+
+### R4 software acceptance
+
+Initial test failed before the new codec/runtime API existed. The targeted
+review then found two demonstrated defects: already-latched non-write reducer
+faults could suppress diagnostics, and a later successful clock read could
+mask clock unavailability. Both real regressions failed before repair and now
+PASS; the same review closes PASS. A separate output-uncertainty latch prevents
+ordinary/diagnostic short or failed writes from reopening even when Clock or
+Source remains the first cause. Handler-clock and post-detection status are
+explicitly labelled, not electrical-event telemetry. A tentative review concern
+about transmit SDK errors was withdrawn: callback rejection is the unchanged
+nonfatal ControllerQueueUnavailable refusal, not a first source fault.
+
+39 experimental all-target tests PASS, including actual peer→fragmented reader
+and original DiagnosticSerial→offline CLI decode→JSON reopen; first wins,
+healthy/no-readiness, missing values, wrong ID/version/CRC, capacity/conflict,
+actual clock fault and frozen live-controller/Unknown cases. The shared codec
+also tests exact80-byte maximum and truncated/invalid discriminants. Whole root
+`cargo xtask check` PASS:690 tests, strict lint/format and264 Markdown checks.
+Standalone all-target strict Clippy/format and3 packaging contracts PASS.
+The new host serial/JSON dependencies are dev-only and locked; firmware driver
+versions/settings remain pinned. No UI/native changes or new HIL acceptance.
+
+Local logs: `/tmp/cansim-r4-{red,review-red-both,review-green,final-tests,final-focused,final-lint,packaging-tests,core-gate,cross-build}.log`.
+First development-only guarded ESP build PASSes; it is source_bound=false and
+not a deployment input. Next: commit verified source, package one clean
+source-bound guarded bundle, then stop before any flash/open. The board remains
+R3 with its existing fault; R4 cannot retroactively extract that old RAM cause.
+
 ## R3 — delayed Disarm revocation repair (2026-10-27)
 
 Resume this related repair on existing `codex/rust-gateway-experiment`, head

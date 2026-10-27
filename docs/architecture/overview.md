@@ -928,6 +928,15 @@ startup repair. See the [bounded diagnostic slice](../plans/bounded-serial-diagn
 
 ## Automation API versus hardware adapter
 
+The Rust gateway experiment additionally prepares optional, read-only
+[first-fault diagnostics](gateway-first-fault-v2.md). Its pure codec and bounded
+host collector preserve reason, stage, handler-clock availability and qualified
+SDK/controller context without admission as CAN evidence or permission. The
+explicit CLI pairs original I/O with historical JSON; normal native/MCP and C
+firmware support are not claimed. First-cause retention and a permanent output-
+uncertainty fence are separate: a diagnostic reply cannot recover a source,
+drain frozen evidence or retire controller work. On-device use remains opt-in.
+
 The approved [measurement-run policy](measurement-run-policy.md) uses normal
 Start/Stop measurement with virtual, monitor-only and active-simulation modes.
 An explicitly scoped active Start is the future deliberate arming action, not
