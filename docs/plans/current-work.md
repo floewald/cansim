@@ -4,7 +4,19 @@ Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
 
 ## Active R4 override — 2026-10-27
 
-### R4 supersedes the next-action pointer — offline diagnostics only
+### R4 deployed — healthy diagnostic query and command path verified
+
+**Latest check:** After the successful neutral cycle, user approves one
+read-only query with unchanged HIL/servo OFF. Query3864431832 exits0, same
+boot6799747377836211139/configuration1/epoch2, first_fault=null.7 I/O events/
+59bytes, no truncation; offline decode exactly matches saved JSON. No Start,
+Arm/target, reset/reflash/retry, ECU access or wiring/analyser change. Ports
+released, both ESPs powered, servo OFF, app/server closed. Local receipt:
+`hil/artifacts/rust-r4-post-neutral-query-20261027-hEZ9Q7/run.md`.
+Historical intermittent failure remains unreproduced/unresolved. Proposed next
+scope: host same-owner fault retrieval on Failed/Start/runtime failure before
+closing serial, tested offline; not yet implemented or authorized by this note.
+No further physical run is authorized by this receipt.
 
 **Latest authority/result:** User subsequently authorizes exact gateway0001
 flash and, separately, one read-only query with servo OFF. Both PASS. Three

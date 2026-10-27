@@ -346,6 +346,18 @@ This accepts one command path, not powered servo/PWM, first-fault retrieval,
 reliability/soak or historical root-cause closure. Disarm/Stop does not stop PWM;
 keep servo supply OFF pending fresh physical agreement. No push/merge.
 
+### R4 post-neutral read-only query
+
+One newly authorized query with unchanged HIL/servo OFF exits0: request3864431832,
+same boot6799747377836211139/configuration1/epoch2,first_fault=null.7 retained
+I/O events/59bytes,no truncation; independent offline decode matches saved
+JSON exactly. No capture/control,reset/reflash/retry,ECU access or analyser/
+wiring change. Ports released,both boards powered,servo OFF,app/server closed.
+Local receipt: `hil/artifacts/rust-r4-post-neutral-query-20261027-hEZ9Q7/run.md`.
+No latent first fault found at query time; historical failure remains open.
+Proposed next scope is same-owner host fault retrieval before closure, with
+offline tests, not another movement/flash/retry. This note grants no new run.
+
 ## R3 — delayed Disarm revocation repair (2026-10-27)
 
 Resume this related repair on existing `codex/rust-gateway-experiment`, head
