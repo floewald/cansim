@@ -83,14 +83,27 @@ HIL preflight; incident86 remains parked, unresolved and unrelated.
   plus the intended working diff; these final receipt-only docs do not alter it.
 - Markdown checks cover285 files; whitespace/diff pass. Native/core source and
   dependencies are unchanged; reuse applicable PR108/107 evidence.
-- Native walkthrough is **pending**, blocked before launch by the locked Mac.
-  No app/server, hardware access, serial opening or AI grant was started. User
-  unlock requested. This verified local software checkpoint is not native
-  appearance/whole-exercise acceptance or a second integration.
+- After the user's unlock, the native walkthrough **PASSed** at code commit
+  `36a2255`, using `/tmp/cansim-beginner-exercise.jAfiBu/servo-panel.json` and
+  the current debug binary (SHA prefix `a1879021`) with current dev assets.
+  Guidance followed empty→Open→Start→target→Advance→inspect→Stop→Save→facts;
+  waiting messages appeared during storage jobs and no action was automatic.
+  High reported requested/received target600, model10 at100ms. Original raw#4
+  command was `0x100 58 02 01`; raw#8 status was
+  `0x101 0a 00 58 02 03 00 64 00`. Save finalized nine facts, and the immutable
+  reader displayed all nine with original payloads/timestamps.
+- Native screenshots: `target/cansim/beginner-native.png` and
+  `target/cansim/beginner-native-facts.png`. At1180×820, only the upper portion
+  of the first chart lane is visible after recording progress rows; more plot
+  and readouts need scrolling. This is a known remaining layout limitation,
+  not full all-panes-visible acceptance. Fault/uncertain states were tested in
+  components, not induced in the native walkthrough. App/server were closed
+  and process check was clear; hardware, serial and AI grants were untouched.
 
-Resume on unlock: one native generated-panel walkthrough, exact artifact
-`/tmp/cansim-beginner-exercise.jAfiBu/servo-panel.json` if still present;
-otherwise explicitly regenerate to a new output. Check hints, default geometry,
-Start/high/100ms/Stop/Save and immutable saved facts. Close owned processes.
-Do not repeat unchanged full gates or open hardware. Integrate only after the
-bounded acceptance check; then consider the guarded shell as a separate slice.
+The bounded beginner exercise is ready for integration under the existing
+agreed-slice policy. These acceptance-receipt docs do not change tested code;
+run Markdown/diff checks only. Inspect Git/PR state on resumption rather than
+repeating this walkthrough or unchanged full gates. The next separate outcome
+is the compact guarded measurement shell, preserving host authority; reducing
+the remaining main-window prose/status footprint is a UI follow-up. Physical
+servo operation still needs its own current preflight.

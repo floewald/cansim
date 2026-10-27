@@ -34,16 +34,24 @@ checks pass, including pending storage, lost-reply precedence, recording states
 and default/status-period limits. Real Python generation and native CLI
 validate/run pass: `high`600, model10 at100ms, original status payload retained.
 Final reference frontend clean install/build/full aggregate and285-file docs
-checks PASS; exact receipt in the plan. Native beginner walkthrough is waiting
-for Mac unlock; no owned app/server was started. Resume that bounded check
-using the plan's generated artifact, not unchanged software suites. Do not merge
-this checkpoint before native acceptance; PR108/107 native/core evidence remains
-applicable to unchanged source.
+checks PASS; exact receipt in the plan. Native beginner walkthrough now PASSes
+at code commit `36a2255`: generated High preset→100ms gave target600/model10;
+Stop/Save/reopen displayed nine finalized original facts. App/server are closed.
+At1180×820 only the top of the first lane is visible after recording rows;
+more plot/readouts require scrolling. Fault/uncertainty coverage is component
+evidence, not a native fault experiment. See the plan for screenshots/limits.
+The bounded slice is ready for integration; inspect Git/PR state before repeating
+work. PR108/107 native/core evidence remains applicable to unchanged source.
 
 AI/API impact is presentation-only: hints call no services. The guide maps the
 same shared-desktop structured tools, exact revisions/jobs and original facts;
 standalone remains separate/memory-only. Later guarded shell/servo work follows
 integration and, for physical actions, its own fresh HIL preflight.
+
+Next separately scoped outcome: compact guarded measurement shell and further
+reduction of main-window setup/status footprint. Do not add that new behavior
+to this branch before integration. The beginner exercise is complete within
+its software-only scope, not a general usability study or physical servo proof.
 
 ## Preserved state and limits
 
