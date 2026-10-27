@@ -310,6 +310,25 @@ Flash discarded the previous RAM fault. A working reply after that new boot
 does not establish its cause or close incident86. README/receipt-only changes
 after deployment do not replace the firmware source/build identity above.
 
+### R4 native receive/record/reopen acceptance
+
+Fresh unchanged-HIL/servo-OFF confirmation and Mac unlock authorize one receive
+check. One native Start/Ready→146 frames→confirmedStop/join PASSes with no
+Arm/target,reported fault or omissions. Restrictive attached-servo host policy
+retains declared wiring/image facts,not a powered-servo run. Nominal5s host wait
+plus native interaction produces12.132894s on the gateway software clock.
+Exactly Discover/Start/Stop writes,zero command cycles. No retry/reset/reflash,
+ECU access or analyser/wiring change. Same reported boot as the earlier query.
+
+Required audit/traffic finalize; separate native reader reopens1166 verified
+records,sourceStopped,Stopconfirmed,frames146,omissions0/0,firstfaultnone.
+Original serial prefix1141events/13160bytes,truncationNone. Native originals:
+guarded-v2-972d78e39d9b536cfd678bceff66df43 in the local app recordings directory.
+Detailed ignored receipt: `hil/artifacts/rust-r4-flash-20261027-jprxdc/receive-acceptance.md`.
+Owned app/server closed,ports released,both ESPs connected,servo OFF. No further
+physical action. Fault-path retrieval,control/PWM/motion,load/soak,wire/reset
+timing and historical root cause remain unproven; next run needs agreement.
+
 ## R3 — delayed Disarm revocation repair (2026-10-27)
 
 Resume this related repair on existing `codex/rust-gateway-experiment`, head

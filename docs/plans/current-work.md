@@ -19,6 +19,18 @@ bounded receive capture; do not infer control/movement or root-cause closure.
 This is healthy diagnostic retrieval only, not on-device fault-path acceptance.
 Earlier offline-only/build paragraphs below are historical, not current limits.
 
+**Subsequent receive acceptance:** Fresh unchanged-HIL/servo-OFF confirmation
+and Mac unlock permit one native capture. PASS:146 CAN frames,confirmedStop,
+zero reported fault/omissions,zero command cycles; audit/traffic finalized.
+Saved native reader reopens1166 verified records with originalStopped summary.
+Nominal5s wait plus UI overhead gave12.132894s capture on gateway software time;
+do not call it exact5s. Same boot as diagnostic query. Original native directory
+guarded-v2-972d78e39d9b536cfd678bceff66df43; detailed local receipt:
+`hil/artifacts/rust-r4-flash-20261027-jprxdc/receive-acceptance.md`.
+App/server closed,ports released,both ESPs connected,servo OFF. No reset/reflash,
+Arm/target or ECU access. Next physical action needs a bounded agreement;
+servo/control/fault-path/soak and incident closure remain unproven.
+
 After R3 acceptance, user reconnects ECU6 and authorizes powered reduced range.
 The sole opening instead receives same-boot/epoch1 Failed before Arm: no target
 sent. Operator confirms servo supply OFF; both ESPs remain connected, app/server
