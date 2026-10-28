@@ -264,6 +264,34 @@ this slice. Support exports retain sanitized statuses only. Runtime collection
 is deferred here; it needs an explicit non-Drop failure boundary and its own
 acceptance before integration. No new scheduler/control capability is delivered.
 
+#### R4c healthy native path acceptance (2026-10-28)
+
+User confirms unchanged HIL/servo OFF,Mac unlocked and preserving the current
+firmware/boot. One original native opening at host c3bbe0f,explicit Rust option
+enabled,installed R4 unchanged. PASS:40 CAN frames,device-software interval
+33419267294..33422585426us (3.318132s including UI overhead over nominal2s),
+confirmedStop,zero fault/omissions or command cycles. Reported R4 boot
+6799747377836211139 unchanged,epoch3→4. No flash/reset/retry,ECU access,Arm/
+target or wiring/analyser change. Attached-servo policy used,external power OFF.
+
+Original serial336events/3834bytes,no truncation; independent COBS/CRC32C/header/
+length check verifies exact Discover1/Start99/Stop100 only,oneDiscoveryReport,
+oneReady,40Evidence,oneStopped. No FaultQuery on healthy completion; private
+first-fault.json notRequested/reportnull/exported matches native historical
+display. This is not an answered no-retained-fault query. Required audit and
+traffic finalized; actual application reader reopens Finalized343records,
+sourceStopped,Stopconfirmed,frames40,firstfaultNone,omissions0/0. Private native
+directory guarded-v2-ff13a373c9de220d9736b06f201d350a. Local receipt:
+`hil/artifacts/rust-r4c-native-20261028-nQL5aA/run.md`.
+
+Owned app/server closed,ports released,both boards powered,servo OFF. Healthy
+native rendering/source/save/reopen accepted; fault reply rendering/retrieval,
+runtime collection,loaded operation and historical cause remain open. Next
+proposed experiment is one controlled ECU restart with gateway power/firmware
+unchanged before one native opening. Earlier same-boot Failed after ECU
+reconnection motivates this CAN-alert branch; it is not proof. Needs fresh
+approval,not more clean USB retries or a speculative repair.
+
 ### R4b — same-open receive diagnostic harness (authorized offline)
 
 User approves continuing diagnostics; the reproducer remains UNKNOWN. Keep the

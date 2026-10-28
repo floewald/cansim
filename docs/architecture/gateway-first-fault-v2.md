@@ -137,9 +137,11 @@ claim its bytes exist in that prefix. A sanitized support summary includes only
 diagnostic/export statuses, not the private report payload.
 
 See the [Rust usage guide](../../hil/firmware/rust-gateway/README.md#native-startup-diagnostics-opt-in)
-for launch instructions. Native producer/consumer and UI tests are offline
-evidence only: no native rendering, on-device fault retrieval, reproducer or
-root-cause fix is established. Physical MCP access remains unsupported.
+for launch instructions. Producer/consumer and UI regression tests are offline
+evidence. One [healthy native run](../plans/rust-gateway-experiment.md#r4c-healthy-native-path-acceptance-2026-10-28)
+additionally verifies no query,post-close export/rendering and saved source
+reopen. Fault-reply rendering,on-device fault retrieval,reproducer and root-cause
+fix remain unproven. Physical MCP access remains unsupported.
 
 The pure codec and collector expose the same typed data without GUI automation.
 The CLI saves request ID/outcome, original serial diagnostics and versioned JSON.

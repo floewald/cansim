@@ -216,8 +216,10 @@ post-detection sample. Neither a missing reply nor a report with no retained
 fault proves health. Query bytes
 may fall outside the expired original serial prefix. Existing native DTOs expose
 the same passive data; physical MCP operations remain unsupported. Offline
-composition/monitor regressions pass; native rendering and fault-path HIL remain
-pending. Do not flash again solely to enable this host option on installed R4.
+composition/monitor regressions pass. One [healthy native run](../../../docs/plans/rust-gateway-experiment.md#r4c-healthy-native-path-acceptance-2026-10-28)
+now verifies historical notRequested/exported rendering and source/save/reopen,
+not a fault reply or fault-path HIL. Do not flash again solely to enable this
+host option on installed R4.
 
 ### Existing guarded control
 

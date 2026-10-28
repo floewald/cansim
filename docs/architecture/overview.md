@@ -1047,8 +1047,10 @@ seam only on discovery/Start failure, before releasing the original connection.
 The production adapter enforces single-query uncertainty/correlation fences;
 post-release private JSON and the passive native/UI DTO keep historical report,
 source failure and export outcomes distinct. Default, healthy Stop and runtime/
-Drop/panic paths remain unchanged. Runtime collection, native rendering,
-on-device fault retrieval and physical MCP support remain unproven/unsupported.
+Drop/panic paths remain unchanged. A healthy native opening now verifies
+notRequested/exported rendering and source/save/reopen without a new reported
+boot. Runtime collection,fault-reply rendering/on-device fault retrieval and
+physical MCP support remain unproven/unsupported.
 
 The [local automation adapter](../plans/shared-desktop-mcp-session.md) exposes
 version1 bounded virtual-workspace operations through MCP stdio. Desktop/native

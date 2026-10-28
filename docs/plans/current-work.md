@@ -1,6 +1,26 @@
 # Current work — compact working document
 
-Updated: 2026-10-27. Inspect Git before acting. This is not hardware permission.
+Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
+
+## Latest R4c native observation — 2026-10-28
+
+User confirms Mac unlocked, unchanged HIL/servo OFF and preserving installed
+firmware/boot. One original native opening at host c3bbe0f PASS:40 CAN frames,
+3.318132s device-software capture,confirmedStop,zero command cycles/faults/
+omissions. Same reported R4 boot6799747377836211139,epoch3→4. Original raw prefix
+336events/3834bytes,no truncation; exact Discover1/Start99/Stop100 only. Healthy
+startup correctly sends NO FaultQuery; first-fault.json is notRequested/exported,
+not an answered fault query. Native historical display observed; application
+reader reopens Finalized343records with originalStopped summary. Local receipt:
+`hil/artifacts/rust-r4c-native-20261028-nQL5aA/run.md`.
+
+App/server closed,ports released,both ESPs powered,servo OFF; no flash/reset/
+ECU access/Arm/target/retry or wiring/analyser change. Hardware fault retrieval
+and historical cause remain UNPROVEN. Do not repeat healthy openings as closure.
+Proposed next discriminating test: one operator-controlled ECU restart while
+gateway stays powered,then one native opening/failure-query. This tests whether
+an already-latched CAN alert is revealed,not caused,by the USB opening. Needs
+new explicit approval/current preflight; no further physical action authorized.
 
 ## Active R4 override — 2026-10-27
 
