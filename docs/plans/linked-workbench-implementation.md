@@ -142,3 +142,50 @@ horizontal scrolling in narrower panes. This remains browser fixture evidence;
 native virtual walkthrough and broader proposal implementation remain pending.
 No serial, hardware, native operation or AI grant was used. The side legend is
 presentation-only and does not change source evidence or application APIs.
+
+## Selected frame inspector
+
+Add a compact inspector alongside the virtual work area. A chart marker or raw
+row selects the same observation; the inspector shows the original bytes and
+time, with model status only when a retained status has that exact raw sequence.
+Explain empty and evicted selections without substituting a newer status. Keep
+the existing dock, controls and guards; stack the inspector on narrow screens.
+Exercise real native-produced virtual fixtures, selection/eviction and run
+replacement. AI/API impact: presentation-only, no new service or authority.
+Native visual review and remaining toolbar/browser polish stay pending.
+
+## View focus controls
+
+The top command area exposes All, Panel, Graphics and Raw trace views. Choosing
+a view changes presentation only, preserves dock order, selection and running
+state, and never calls the native owner. Controls remain available when the
+setup browser is hidden. Verify single-view and return-to-All with real virtual
+fixtures, including a running owner and unchanged selection; keep fault and
+recording notices visible. AI/API impact: presentation-only; no new operation
+or authority. Native review remains pending.
+
+## Workspace browser polish
+
+Show the loaded workspace name and real Panel/Graphics/Raw trace destinations
+in the left browser. These use the same focus state as the top view controls;
+setup, recovery and AI access remain reachable. Style disclosure controls as
+clearly bounded buttons instead of relying on a subtle triangle. Selection and
+navigation are presentation-only and issue no application commands.
+
+Fixture checkpoint: component regressions exercise shared selection, a status
+frame, a command near miss, an evicted raw frame, view changes and unchanged
+native call counts. The real React virtual components were also rendered with
+the native-produced cyclic DTO and a bridge stub that refuses mutations. A
+chart marker populated the matching inspector; view switching, Settings and
+light/dark appearance were inspected. Screenshots are under
+`output/playwright/workbench-focus-{dark,light,narrow}.png`. Narrow panes may
+still need horizontal/vertical scrolling; hiding the browser gives more room.
+This is virtual browser evidence, not native rendering or hardware evidence.
+The native walkthrough, design review and additional visual convergence with
+the concept remain open. In particular, the production graph retains separate
+signal lanes rather than the concept's overlaid chart.
+
+The initial frontend gate exposed improper reuse of the brand accent for view
+and focus controls; the shell regression passed after using the focus token.
+Reference Node24.21.0/npm11.19.0 clean install, build and full frontend suite
+then passed in `target/cansim/validation/1793195441170326000-30631-0`.

@@ -178,6 +178,7 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 @media(max-width:700px){.virtual-workbench-details{display:block}}
 .virtual-dock { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .virtual-dock-pane { min-width: min(100%, 200px); flex-grow: 1; overflow: auto; border: 1px solid var(--wb-border); padding: 8px; }
+.virtual-dock-pane[hidden] { display: none; }
 .virtual-dock-pane > header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; cursor: grab; }
 .virtual-dock-pane > header h3 { margin: 0; }
 .virtual-motor-workspace > p, .virtual-motor-workspace > details, .virtual-motor-workspace > div[aria-label="Virtual recording status"] p { margin: 5px 0; }
@@ -202,6 +203,10 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-command-area { padding: 7px 12px; background: var(--wb-toolbar); border-bottom: 1px solid var(--wb-border); }
 .virtual-command-area p { margin: 5px 0 0; font-size: 12px; }
 .virtual-command-row, .virtual-run-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.virtual-view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-left: 1px solid var(--wb-border); padding-left: 10px; }
+.virtual-view-controls[hidden] { display: none; }
+.virtual-view-controls span { color: var(--wb-muted); font-size: 11px; text-transform: uppercase; }
+.virtual-view-controls button[aria-pressed="true"] { background: var(--wb-heading); border-color: var(--wb-focus); }
 .virtual-command-row > strong { margin-right: 6px; font-size: 13px; }
 .virtual-command-source { font-size: 12px; color: var(--wb-muted); margin: 0 6px; }
 .virtual-command-area button { padding: 5px 8px; font-size: 12px; }
@@ -209,8 +214,30 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-workspace-browser { flex: 0 0 215px; min-width: 0; padding: 8px; background: var(--wb-heading); border: 1px solid var(--wb-border); }
 .virtual-workspace-browser[hidden] { display: none; }
 .virtual-workspace-browser h3 { margin: 0 0 8px; font-size: 13px; }
+.virtual-browser-views { display: grid; gap: 4px; margin: 0 0 16px; }
+.virtual-browser-views strong { padding: 7px; background: var(--wb-surface); overflow-wrap: anywhere; }
+.virtual-browser-views button { text-align: left; background: transparent; border-color: transparent; }
+.virtual-browser-views button[aria-pressed="true"] { background: var(--wb-surface); border-color: var(--wb-border); }
 .virtual-workspace-browser .filters { display: grid; align-items: start; margin: 8px 0; }
 .virtual-workspace-browser input { max-width: 100%; }
 .virtual-workspace-document { min-width: 0; flex: 1; }
 .virtual-workspace-document > p, .virtual-workspace-document > div[aria-label="Virtual recording status"] p { margin: 5px 0; }
-@media(max-width:850px) { .virtual-workspace-body { flex-wrap: wrap; } .virtual-workspace-browser { flex-basis: 100%; } .virtual-workspace-document { flex-basis: 100%; } }
+.virtual-content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 8px; align-items: start; }
+.virtual-frame-inspector { min-width: 0; border: 1px solid var(--wb-border); background: var(--wb-surface); padding: 10px; font-size: 12px; }
+.virtual-frame-inspector header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--wb-border); padding-bottom: 7px; }
+.virtual-frame-inspector header h3 { margin: 0; font-size: 13px; }
+.virtual-frame-inspector header span, .virtual-frame-inspector p, .virtual-frame-inspector dt { color: var(--wb-muted); }
+.virtual-frame-inspector h4 { margin: 14px 0 8px; font-size: 12px; }
+.virtual-frame-inspector dl { margin: 0; }
+.virtual-frame-inspector dl div { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.virtual-frame-inspector dd { margin: 0; text-align: right; }
+.virtual-frame-inspector code { display: block; overflow-wrap: anywhere; padding: 7px; background: var(--wb-heading); }
+.virtual-document-tools summary, .virtual-workspace-setup summary, .virtual-pane-menu summary, .virtual-source summary, .virtual-motor-workspace .chart-time-disclosure summary {
+  display: inline-flex; align-items: center; gap: 8px; list-style: none; padding: 4px 7px; border: 1px solid var(--wb-border); border-radius: 3px; background: var(--wb-surface); font-size: 12px;
+}
+.virtual-document-tools summary::-webkit-details-marker, .virtual-workspace-setup summary::-webkit-details-marker, .virtual-pane-menu summary::-webkit-details-marker, .virtual-source summary::-webkit-details-marker, .virtual-motor-workspace .chart-time-disclosure summary::-webkit-details-marker { display: none; }
+.virtual-document-tools summary::after, .virtual-workspace-setup summary::after, .virtual-pane-menu summary::after, .virtual-source summary::after, .virtual-motor-workspace .chart-time-disclosure summary::after { content: "+"; font-weight: 700; }
+.virtual-document-tools details[open] > summary::after, .virtual-workspace-setup details[open] > summary::after, .virtual-pane-menu[open] > summary::after, .virtual-source[open] > summary::after, .virtual-motor-workspace .chart-time-disclosure[open] > summary::after { content: "−"; }
+.virtual-document-tools summary:focus-visible, .virtual-workspace-setup summary:focus-visible, .virtual-pane-menu summary:focus-visible, .virtual-source summary:focus-visible, .virtual-motor-workspace .chart-time-disclosure summary:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
+@media(max-width:1050px) { .virtual-content-grid { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width:620px) { .virtual-workspace-body { flex-wrap: wrap; } .virtual-workspace-browser { flex-basis: 100%; } .virtual-workspace-document { flex-basis: 100%; } }

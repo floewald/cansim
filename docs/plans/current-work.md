@@ -38,7 +38,10 @@ plan receipt before resuming. The software checkpoint and browser fixtures pass;
 native virtual walkthrough is pending while the Mac is locked. User feedback
 adds a right-side legend with selectable color-matched names, square checkboxes
 and last-loaded signal details; the remaining concept-to-production differences
-stay open. This is
+stay open. The branch now also has focused view buttons, workspace navigation,
+a selected-frame inspector and clearer expansion controls; inspect the plan for
+fixture evidence. A native walkthrough and review against the proposal are still
+required. This is
 software-only and grants no hardware permission.
 
 ## Preserved state and limits

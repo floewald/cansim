@@ -134,6 +134,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
   const detachGeneration = useRef(0);
   const dragged = useRef<Pane | null>(null);
   const [browserOpen, setBrowserOpen] = useState(true);
+  const [focusedPane, setFocusedPane] = useState<Pane | "all">("all");
   function saveLayout(next: ReturnType<typeof defaultLayout>) {
     setLayout(next);
     try { window.localStorage?.setItem('cansim.virtual.layout.v1', JSON.stringify(next)); } catch { /* preferences are optional */ }
@@ -283,6 +284,13 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
   const mayTarget = !blocked && !uncertain && running && report.admittedCommands < 256;
   const mayAdvance = !blocked && !uncertain && running && ms(report.virtualTimeNs) <= 59_900;
   const terminal = report && ["stopped", "completed", "faulted"].includes(report.phase);
+  const selectedObservation = report?.observations.find(raw => raw.sequence === selectedRaw);
+  // Status is a projection of one raw fact. Never label the current/latest
+  // status as belonging to a different selected frame.
+  const selectedStatus = report && selectedRaw
+    ? (report.cyclicCommand?.statusSamples ?? (report.latestStatus ? [report.latestStatus] : []))
+      .find(status => status.rawSequence === selectedRaw)
+    : undefined;
   const mayReset = !blocked && !uncertain && terminal;
   const maySave = !blocked && !uncertain && !!report?.recording && ["stopped", "completed"].includes(report.phase) && !["saved", "failed"].includes(report.recording.state);
   const open = (generated: boolean) => {
@@ -339,6 +347,9 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
           <button onClick={() => control({ kind: "saveRecording" })} disabled={!maySave} aria-label="Save virtual recording">Save</button>
           <button onClick={() => control({ kind: "newRun" })} disabled={!mayReset} aria-label="New virtual run">New run</button>
           <button onClick={refresh} disabled={busy} aria-label="Refresh virtual snapshot">Refresh</button>
+        </div><div className="virtual-view-controls" aria-label="Virtual workbench views" hidden={!active}>
+          <span>View</span>{([['all', 'All'], ['panel', 'Panel'], ['graphics', 'Graphics'], ['trace', 'Raw trace']] as const).map(([pane, label]) =>
+            <button key={pane} aria-label={pane === 'all' ? 'All views' : `${label} view`} aria-pressed={focusedPane === pane} onClick={() => setFocusedPane(pane)}>{label}</button>)}
         </div></> : <span className="virtual-command-source">No workspace loaded</span>}
     </div>
     {uncertain && <p className="warning">Virtual reply uncertain. Refresh before further input; {jobRunning ? "Stop waits for the storage operation." : "Stop remains available for a running virtual run."}</p>}
@@ -352,6 +363,12 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
     <h2>Virtual motor workspace</h2>
     {toolbarTarget ? createPortal(virtualCommands, toolbarTarget) : virtualCommands}
     <div className="virtual-workspace-body"><aside className="virtual-workspace-browser" id="virtual-workspace-browser" hidden={!browserOpen} aria-label="Virtual workspace browser">
+    <h3>Workspace</h3>
+    {report && <nav className="virtual-browser-views" aria-label="Workspace views">
+      <strong>{report.name} · virtual</strong>
+      {([['panel', 'Panel'], ['graphics', 'Graphics'], ['trace', 'Raw trace']] as const).map(([pane, label]) =>
+        <button key={pane} aria-label={`Browser ${label}`} aria-pressed={focusedPane === pane} onClick={() => setFocusedPane(pane)}>{label}</button>)}
+    </nav>}
     <h3>Workspace setup</h3><div aria-label="Virtual workspace setup" className="virtual-workspace-setup"><div className="filters">
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>
@@ -384,8 +401,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
       <details><summary>Layout</summary><button onClick={() => saveLayout(defaultLayout())}>Restore layout</button></details>
       </div>
       {report.fault && <p className="error">Run fault: {report.fault}</p>}
-      <div className="virtual-dock">
-      <section className="virtual-dock-pane" style={{order: layout.order.indexOf('panel'), flexBasis: layout.sizes.panel}}>{paneHeader('panel', 'Panel')}
+      <div className="virtual-content-grid"><div className="virtual-dock">
+      <section className="virtual-dock-pane" aria-label="Panel pane" hidden={focusedPane !== 'all' && focusedPane !== 'panel'} style={{order: layout.order.indexOf('panel'), flexBasis: layout.sizes.panel}}>{paneHeader('panel', 'Panel')}
       {!report.panel && <div className="filters">{report.actions.map(action => <button key={action.id} aria-label={`Target ${action.id}`} onClick={() => control({ kind: "target", actionId: action.id })} disabled={!mayTarget}>{action.id} → {action.targetTicks} ticks</button>)}</div>}
       {report.panel ? <>
         <WorkspacePanel panel={report.panel} targetEnabled={!!mayTarget} onAction={actionId => control({kind:"target", actionId})} />
@@ -396,20 +413,36 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
       </dl>}
       <p className="subtitle">Reported values are historical simulated status, not live health or measured shaft position. Units are fixture ticks (0–1000), not degrees.</p>
       {report.latestStatus && <p>Simulated status at {ms(report.latestStatus.atNs)} ms · raw #{report.latestStatus.rawSequence} · {report.latestStatus.moving ? "moving" : "not moving"}.</p>}
-      </section><section className="virtual-dock-pane" style={{order: layout.order.indexOf('graphics'), flexBasis: layout.sizes.graphics}}>{paneHeader('graphics', 'Graphics')}
+      </section><section className="virtual-dock-pane" aria-label="Graphics pane" hidden={focusedPane !== 'all' && focusedPane !== 'graphics'} style={{order: layout.order.indexOf('graphics'), flexBasis: layout.sizes.graphics}}>{paneHeader('graphics', 'Graphics')}
         <button disabled={!!detached} onClick={() => { detachGeneration.current++; setDetachError(null); const source = {instanceId: report.instanceId, sessionRef: report.sessionRef, token: report.token}; void invoke('open_virtual_graphics', source).then(() => setDetached(source)).catch(reason => setDetachError(String(reason))); }}>Detach graphics</button>
         {detachError && <p className="error" role="alert">Graphics: {detachError}</p>}
         {currentDetached && <p>Graphics is detached. Close its window or choose Re-dock to return it here.</p>}
         {detached && !currentDetached && <p>Graphics window remains pinned to {detached.sessionRef}. Close it before detaching this run.</p>}
         <div aria-label="Inline virtual graphics" hidden={currentDetached}><VirtualGraphics report={report} selectedRaw={selectedRaw} onSelect={setSelectedRaw} /></div>
-        {selectedRaw && <p>Selected raw #{selectedRaw}{report.observations.some(raw => raw.sequence === selectedRaw) ? ' in the trace below.' : ' is outside this display window.'}</p>}
-      </section><section className="virtual-dock-pane" style={{order: layout.order.indexOf('trace'), flexBasis: layout.sizes.trace}}>{paneHeader('trace', 'Raw trace')}
+        {selectedRaw && <p>Selected raw #{selectedRaw}{report.observations.some(raw => raw.sequence === selectedRaw) ? ' in the loaded raw trace.' : ' is outside this display window.'}</p>}
+      </section><section className="virtual-dock-pane" aria-label="Raw trace pane" hidden={focusedPane !== 'all' && focusedPane !== 'trace'} style={{order: layout.order.indexOf('trace'), flexBasis: layout.sizes.trace}}>{paneHeader('trace', 'Raw trace')}
       <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted {report.cyclicCommand ? 'input actions' : 'commands'}.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
       <p>Original virtual trace · {report.observations.length} loaded observations</p>
       <div className="table-wrap"><table><caption>Original logical observations · standard Classic CAN · motor-target-v1</caption><thead><tr><th>Raw sequence</th><th>Virtual time</th><th>CAN ID</th><th>Data (hex)</th></tr></thead><tbody>
         {report.observations.map(raw => <tr key={raw.sequence} className={selectedRaw === raw.sequence ? "selected-row" : undefined}><td><button className="trace-select" aria-label={`Inspect virtual raw frame ${raw.sequence}`} aria-pressed={selectedRaw === raw.sequence} onClick={() => setSelectedRaw(raw.sequence)}>#{raw.sequence}</button></td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
       </tbody></table></div></section></div>
+      <aside className="virtual-frame-inspector" aria-label="Virtual selected frame">
+        <header><h3>Inspector</h3><span>Selected frame</span></header>
+        {selectedRaw === null ? <p>Select a chart marker or raw frame to inspect it.</p>
+          : !selectedObservation ? <p>Selected frame #{selectedRaw} is outside the loaded raw window.</p>
+          : <><h4>Selected frame #{selectedRaw}</h4>
+            {selectedStatus && <dl>
+              <div><dt>Reported position</dt><dd>{selectedStatus.actualTicks} ticks</dd></div>
+              <div><dt>Reported target</dt><dd>{selectedStatus.targetTicks} ticks</dd></div>
+            </dl>}
+            <h4>Original frame</h4><dl>
+              <div><dt>Virtual time</dt><dd>{ms(selectedObservation.atNs)} ms</dd></div>
+              <div><dt>CAN ID</dt><dd>0x{selectedObservation.identifier.toString(16).padStart(3, "0")} · standard</dd></div>
+              <div><dt>Source</dt><dd>Virtual run #{report.token}</dd></div>
+            </dl><code>{selectedObservation.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code>
+            <p>Virtual observations and model status, not physical position or live health.</p></>}
+      </aside></div>
       <VirtualWorkspaceRecordings key={report.instanceId} recording={report.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
         onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </>}

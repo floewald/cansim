@@ -10,6 +10,9 @@ Open **Bench** and the example or a generated Python workspace. The document
 contains **Graphics**, **Panel** and **Raw trace**. The top virtual command area contains Start/Advance/Stop/Save and the run state; it
 stays visible when navigating to another workspace or Settings while a run is
 loaded. Recording failures, active storage and uncertainty remain visible.
+Choose **All**, **Panel**, **Graphics** or **Raw trace** in the top View group
+to focus the document. The workspace browser offers the same individual views.
+Changing views does not change the run, and **All** restores the docked panes.
 
 - Drag a pane title to change its position, or open **Move / resize** and use
   **Move earlier** / **Move later** without dragging. The controls and evidence still belong to the same
@@ -23,7 +26,10 @@ loaded. Recording failures, active storage and uncertainty remain visible.
 
 Select a raw sequence in **Raw trace** or a chart marker to link the same
 original sequence across these views; selecting a frame without a plotted
-sample does not invent a chart point.
+sample does not invent a chart point. The inspector shows the selected original
+frame and any retained status with the same raw sequence. It reports when the
+selected frame is outside the loaded raw window instead of substituting a newer
+frame or status.
 
 The signal legend sits to the right of the virtual graph. Select a name or
 checkbox to show or hide that signal; its name uses the same color as its plotted
