@@ -59,16 +59,17 @@ Opening the resulting JSON never executes Python or opens hardware.
 
 ## 3. Try it in Bench
 
-In the desktop app, open **Bench**, enter the output file's absolute path,
-then choose **Open generated workspace**.
+In the desktop app, open **Bench**. In the workspace browser, expand
+**Open generated workspace**, enter the output file's absolute path, and choose
+**Open generated workspace**.
 
-1. Choose **Start virtual run**. Time remains at0.
+1. Choose **Start**. Time remains at0.
 2. Choose **High preset**. Requested target becomes600. Reported status is
    unavailable until the model publishes it.
 3. Choose **Advance100 ms**. Reported target is600 and model position is10.
    The raw status reference identifies the CAN observation behind that value.
-4. Choose another preset and advance again. **Stop virtual run** freezes the
-   run. **New virtual run** starts from fresh state.
+4. Choose another preset and advance again. **Stop** freezes the
+   run. **New run** starts from fresh state.
 
 The plant begins at0 and moves at most one tick every10 ms. Both400 and600
 initially move upward: these are positions, not direction buttons. Ticks are

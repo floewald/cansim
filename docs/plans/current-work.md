@@ -30,14 +30,13 @@ frontend/docs/native acceptance and nine finalized original facts. No HIL claim.
 PR110 merged at `96e1ac5`; main was fetched and matched origin before starting
 independent branch `codex/linked-workbench-focus`. The user found checkpoint
 `bb8f95e` insufficient: controls still feel embedded in the working area.
-Follow the [workbench design concept](workbench-design-concept.md): explore a
-separate command area, populated workflow and light/dark themes, and strengthen
-the design practice before selecting a production layout. The Rust gateway
+User accepted the [workbench design concept](workbench-design-concept.md) and
+authorized production implementation. Follow the [virtual command-area slice](linked-workbench-implementation.md):
+persistent virtual controls, setup browser and light/dark appearance. The Rust gateway
 experiment remains intentionally unmerged and separate. Inspect Git and the
-plan receipt before resuming. The offline concept and design practice are
-ready for user review. A follow-up adds the requested left activity bar and
-retains the top command area; see the plan for screenshots and limits. No
-production redesign or hardware permission is implied.
+plan receipt before resuming. The software checkpoint and browser fixtures pass;
+native virtual walkthrough is pending while the Mac is locked. This is
+software-only and grants no hardware permission.
 
 ## Preserved state and limits
 

@@ -17,7 +17,7 @@ JSON below and choose **Open generated workspace**. This reads the same strict
 definition as the CLI; it never executes Python. Browser preview refuses the
 interactive commands.
 
-1. **Start virtual run** creates the model; virtual time remains0.
+1. **Start** creates the model; virtual time remains0.
 2. Select `direction_1 → target750 ticks`. Requested target changes, but no
    reported status exists yet.
 3. **Advance100 ms** explicitly advances the native engine. With the example's
@@ -27,8 +27,8 @@ interactive commands.
    presets initially increase position from0. To demonstrate reversal quickly,
    generate a definition with the second target0; it then reverses toward0 from
    the position reached by the first action.
-5. **Stop virtual run** freezes the run, refusing further targets/advancement.
-   **New virtual run** creates fresh state/history from the same definition.
+5. **Stop** freezes the run, refusing further targets/advancement.
+   **New run** creates fresh state/history from the same definition.
 
 Time advances only through the explicit Advance button: there is no wall-clock
 pacer, UI timer or continuous background motion. Refresh, navigation and Settings

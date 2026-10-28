@@ -13,7 +13,9 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   const shown = series.filter(visible);
   const latest = chartEndMs(series);
   const window = chartWindow(viewport, latest);
-  const width = 840;
+  // Virtual panes are narrower than the full analysis view; keep labels
+  // readable while allowing the complete time range to fit beside the panel.
+  const width = compactLegend ? 640 : 840;
   // Read current view data without reattaching listeners on every received
   // sample or pan update; reattachment would cancel an in-progress drag.
   const gestureState = useRef({ viewport, latest });
@@ -32,7 +34,7 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
       onPan: (origin, fraction) => setViewport(panChart(origin.viewport, origin.latest, fraction)),
       onZoom: (factor, anchor) => setViewport(current => zoomChart(current, gestureState.current.latest, factor, anchor)),
     });
-  }, [plot, shown.length]);
+  }, [plot, shown.length, width]);
   const ticks = Array.from({ length: 6 }, (_, index) => window.startMs + (window.endMs - window.startMs) * index / 5);
   const x = (time: number) => 56 + (time - window.startMs) / (window.endMs - window.startMs) * (width - 70);
   const cursor = series.flatMap(signal => signal.samples).find(sample => sample.rawSequence === selectedSequence && Number.isFinite(sample.timeMs) && sample.timeMs >= window.startMs && sample.timeMs <= window.endMs);

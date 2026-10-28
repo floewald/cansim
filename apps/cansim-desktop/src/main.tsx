@@ -203,6 +203,7 @@ function LiveH2Gateway() {
 
 export function App() {
   const [workspace, setWorkspace] = useState<Workspace>("analysis");
+  const [virtualToolbarTarget, setVirtualToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [appearance, setAppearance] = useState<Appearance>("dark");
   const [physicalToolsVisited, setPhysicalToolsVisited] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -290,9 +291,9 @@ export function App() {
     chartsVisible={chartsVisible} tracesVisible={tracesVisible}
     onChartsVisibleChange={setChartsVisible} onTracesVisibleChange={setTracesVisible}
     onRestorePanes={() => { setChartsVisible(true); setTracesVisible(true); }}
-    physicalToolsVisited={physicalToolsVisited} toolbar={toolbar}>
+    physicalToolsVisited={physicalToolsVisited} toolbar={toolbar} virtualToolbarRef={setVirtualToolbarTarget}>
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /><CanHardwareSetup /></section>
-    <section data-workspace="bench" hidden={workspace !== "bench"}><VirtualMotorWorkspace /></section>
+    <section data-workspace="bench" hidden={workspace !== "bench"}><VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} active={workspace === "bench" && !settingsOpen} /></section>
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
     <h1>{mode === "motor" ? "Virtual workbench" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
     {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}

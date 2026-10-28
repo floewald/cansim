@@ -1,7 +1,7 @@
 export type Pane = 'panel' | 'graphics' | 'trace';
 export interface DockLayout { version: 1; order: Pane[]; sizes: Record<Pane, number>; }
 const panes: Pane[] = ['panel', 'graphics', 'trace'];
-export function defaultLayout(): DockLayout { return {version: 1, order: [...panes], sizes: {panel: 200, graphics: 750, trace: 400}}; }
+export function defaultLayout(): DockLayout { return {version: 1, order: ['graphics', 'panel', 'trace'], sizes: {panel: 200, graphics: 560, trace: 400}}; }
 export function parseLayout(raw: string | null): DockLayout {
   try {
     if (raw && raw.length > 2048) return defaultLayout();

@@ -14,7 +14,7 @@ cargo build -p cansim-automation
 ```
 
 In desktop **Bench / virtual workspace**, load a generated definition if needed.
-Expand **Workspace setup → AI access and workspace setup**, leave
+In the workspace browser, expand **AI access and workspace setup**, leave
 **Read-only inspection** selected initially, and explicitly
 enable access. Show/copy the client configuration only when ready to put it in
 your MCP client's settings. The config contains an absolute executable path,
@@ -66,7 +66,7 @@ added. Your AI client may send workspace/results to its model provider.
 ## Record and inspect the desktop run
 
 Desktop Bench binds a host-managed recording root when a workspace is loaded
-or AI access is enabled. **Start virtual run** records by default; neither UI
+or AI access is enabled. **Start** records by default; neither UI
 nor AI chooses the artifact path. The root uses Settings' effective recording
 directory, under `virtual-motor`. This finite virtual format does **not** use
 the physical growing-recorder segment/size policy from those Settings.

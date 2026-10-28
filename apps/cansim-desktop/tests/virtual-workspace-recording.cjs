@@ -9,6 +9,26 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
     frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
+  // Actual reconciler: the toolbar lives outside the workspace DOM, but uses
+  // the same owner and must retain uncertainty and admission guards.
+  const top=harness({toolbar:true, navigation:true}); top.setCurrent(snapshot(1,{...require('./virtual-workspace-shared.cjs').fixture.observed, phase:'running', recordingAvailable:true, recording:recording()})); await top.mount();
+  assert.match(top.toolbarText(), /Virtual workspace/); assert.match(top.toolbarText(), /Stop/);
+  await top.click('Inspect virtual raw frame 23'); assert.match(top.text(), /Selected raw #23/);
+  const beforeToggle=top.calls.length; await top.click('Hide workspace browser');
+  assert.equal(top.calls.length,beforeToggle, 'browser visibility cannot call the native owner');
+  assert.match(top.toolbarText(), /Stop/, 'hiding setup keeps Stop in the command area');
+  await top.click('Switch simulated workspace');
+  assert.equal(top.calls.length,beforeToggle, 'navigation cannot operate the native owner');
+  assert.match(top.text(), /Selected raw #23/, 'browser and workspace navigation retain the selected evidence');
+  assert.match(top.toolbarText(), /Stop/, 'Stop remains in the independent command area outside Bench');
+  const loss=top.defer('control_virtual_motor_workspace'); await top.startClick('Advance 100 ms'); await top.settle(loss,'reply lost',true);
+  assert.match(top.toolbarText(), /uncertain/i, 'uncertainty is visible outside the Bench document');
+  assert.equal(top.props('BUTTON','Advance 100 ms').disabled,true);
+  assert.equal(top.props('BUTTON','Stop virtual run').disabled,false);
+  top.setCurrent(snapshot(2,{phase:'faulted', fault:null, recordingAvailable:true, recording:recording('failed')})); await top.tick();
+  assert.match(top.toolbarText(), /Virtual run fault: details unavailable/, 'fault phase remains visible without a detail string');
+  assert.match(top.toolbarText(), /Virtual recording failed/, 'a failed recording is visible even without a failure detail');
+  await top.unmount();
   const h=harness(); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
   const jobs=new Map(); h.on('get_virtual_workspace_job',({jobId})=>jobs.get(jobId));
   await h.mount();
@@ -121,7 +141,8 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   // Only native IPC/time delivery is controlled here; projection fields and
   // original IDs/timestamps/payloads are not independently recreated.
   const produced=require('./fixtures/virtual-recording-workspace.json');
-  const actual=harness();actual.setCurrent(produced.ready);await actual.mount();
+  const actual=harness({toolbar:true});actual.setCurrent(produced.ready);await actual.mount();
+  assert.match(actual.toolbarText(), /Virtual workspace/, 'the real producer fixture is consumed through the relocated command area');
   actual.on('control_virtual_motor_workspace',args=>{
     assert.equal(args.expectedRevision,produced.ready.revision);assert.equal(args.action.kind,'start');
     actual.setCurrent(produced.admitted);return produced.admitted;

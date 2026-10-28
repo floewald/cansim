@@ -78,7 +78,7 @@ const click = (h, label) => h.node('button', label).props.onClick();
 async function reply(h, action, report) { const request = click(h, action); h.pending.shift().resolve(report); await request; }
 (async () => {
   const h = harness(); h.render(); h.render(); assert.equal(h.calls.length, 0);
-  assert.equal(h.node('details', 'Virtual workspace setup')?.props.open, true, 'setup is discoverable before opening');
+  assert.equal(!!h.node('div', 'Virtual workspace setup'), true, 'setup is discoverable before opening');
   assert.match(h.html(), /Next step:.*Open example/);
   const settled = {uncertain:false, busy:false, jobRunning:false, readerSubmitting:false, jobError:null};
   assert.match(h.guide({...ready, phase:'running', requestedTargetTicks:600, latestStatus:null, statusPeriodMs:1000}, settled), /1000 ms/);
@@ -97,7 +97,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0].command, 'load_virtual_motor_workspace');
   assert.equal(h.calls[0].args.path, null); assert.equal(h.node('button', 'Open example').props.disabled, true);
   h.pending.shift().resolve(ready); await open; await duplicate;
-  assert.equal(h.node('details', 'Virtual workspace setup').props.open, false, 'loaded workspace folds routine setup');
+  assert.equal(!!h.node('div', 'Virtual workspace setup'), true, 'loaded workspace keeps setup in its browser');
   assert.ok(h.node('details', 'Virtual workspace details'), 'source and successful-job detail have one disclosure');
   assert.match(h.html(), /Next step:.*Start virtual run/);
   assert.match(h.html(), /manual stepping/); assert.match(h.html(), /No status received yet/);

@@ -7,8 +7,9 @@ simulation. Hardware measurement layout remains a separate follow-up.
 ## Use the panes
 
 Open **Bench** and the example or a generated Python workspace. The document
-contains **Panel**, **Graphics** and **Raw trace**. Host Start/Advance/Stop,
-recording progress, errors and uncertainty remain outside the movable panel.
+contains **Graphics**, **Panel** and **Raw trace**. The top virtual command area contains Start/Advance/Stop/Save and the run state; it
+stays visible when navigating to another workspace or Settings while a run is
+loaded. Recording failures, active storage and uncertainty remain visible.
 
 - Drag a pane title to change its position, or open **Move / resize** and use
   **Move earlier** / **Move later** without dragging. The controls and evidence still belong to the same
@@ -19,6 +20,10 @@ recording progress, errors and uncertainty remain outside the movable panel.
 - **Detach graphics** opens the graph in a native window. Its source label
   identifies the exact virtual instance/run. **Re-dock**, or closing that
   window, returns to the main document without Stop or Save.
+
+Select a raw sequence in **Raw trace** or a chart marker to link the same
+original sequence across these views; selecting a frame without a plotted
+sample does not invent a chart point.
 
 **Signals** opens the compact graph legend for search and signal visibility.
 **Time navigation** contains fit, window duration, pan, zoom and reset controls;
@@ -32,10 +37,12 @@ valid width preferences survive updates; use **Restore layout** to adopt the
 current defaults. In narrow panes, scroll the signal lanes horizontally to see
 the full time axis.
 
-**Workspace setup** is expanded before a workspace exists and folds after
-loading. Reopen it to choose another definition, recover the current owner or
-configure AI access. Start/Advance/Stop/Save remain in the visible host toolbar;
-folding setup does not disconnect or stop anything.
+**Workspace setup** is in the left workspace browser. Use **Hide workspace
+browser** / **Show workspace browser** in the top command area to change the
+available space. Open another definition, recover the current owner or configure
+AI access in that browser. Hiding it does not disconnect or stop anything. The
+new default puts Graphics beside Panel and Raw trace below; existing saved
+layout preferences remain in place until **Restore layout** is chosen.
 
 Pane widths are preferred sizes from200 to1200 pixels; wrapping adapts them to
 the available document width. Saved layout input is bounded and validated before

@@ -65,7 +65,7 @@ assert.equal(samples.length, 5, 'time navigation leaves source evidence intact')
 
 
 assert.equal(all(compact()).filter(node => node.type === 'circle').length, 5, 'collapsing the legend preserves every observed marker');
-assert.equal(all(compact()).find(node => node.type === 'svg' && node.props.role === 'group').props.viewBox, '0 0 840 173', 'compact legend retains the full-size lane');
+assert.equal(all(compact()).find(node => node.type === 'svg' && node.props.role === 'group').props.viewBox, '0 0 640 173', 'compact chart keeps lane height while adapting its width');
 assert.ok(!all(render()).some(node => node.props?.className === 'chart-legend-disclosure'), 'existing charts retain the default legend');
 assert.match(renderToStaticMarkup(render()), /Time \(ms\)/);
 assert.match(renderToStaticMarkup(render()), /Last loaded/);

@@ -1,0 +1,80 @@
+# Linked workbench implementation — virtual command area
+
+User accepted the left activity bar, top command area and light/dark direction
+from the [concept](workbench-design-concept.md), and requested implementation.
+Continue `codex/linked-workbench-focus` from checkpoint `97988be`, independently
+of the paused HIL branch. This is the first production virtual slice, not a
+rewrite of the guarded measurement UI.
+
+## Outcome and checks
+
+1. Existing virtual Start/Advance/Stop/Save/New/Refresh controls appear once in
+   a clearly labeled, persistent top command area, including across workspace
+   and Settings navigation. They retain the existing owner, revision checks,
+   disabled states, and uncertain-Stop behavior. Empty workspace presents no
+   misleading live state. Active storage, uncertainty and run fault remain
+   visible even away from Bench. No action occurs on navigation or layout.
+2. Bench has a show/hide workspace browser holding existing workspace setup;
+   the movable panel, graphics and trace retain identity and layout. Selecting
+   an existing raw trace row and a chart marker links the same raw sequence.
+   Opening, hiding or changing views does not control the run or AI grant. Setup remains
+   discoverable before load.
+3. Both light and One Dark–inspired themes have differentiated shell, working
+   surfaces, readable signals, controls and errors; labels convey states. Left
+   workspace icons stay in place. Actual virtual data, not placeholder concept
+   content, occupies panes. Guarded controls remain owned and guarded as before.
+4. Regression exercise uses actual React and native-produced virtual fixtures,
+   including in-flight/failure/uncertain Stop, navigation and browser toggles;
+   focused shell/guarded suites, reference frontend gate, docs/diff and actual
+   rendered virtual flow in both themes are recorded. No hardware or serial.
+
+| Boundary / risk | Evidence and near miss | Not proved |
+| --- | --- | --- |
+| Toolbar target and virtual owner | Real React portal with native-produced fixture; duplicate admission blocked, uncertain Stop checks exact identity, target survives navigation | Physical work or multi-window hardware |
+| Setup browser and pane identity | Real component toggle, no native calls; preserved selection, recorder and panel across switches | Usability study / full workspace browser |
+| Presentation and theme | Shell/guarded component regressions, contrast checks, populated virtual render | Cross-platform accessibility or HIL |
+
+AI/API impact: **presentation-only**. Same structured shared desktop/MCP
+services, owner, revisions, recording result and permissions; no new operations
+or physical authority. Remaining authoring and physical API gaps are unchanged.
+
+Non-goals: new backend/service/schema, hardware preflight or access, global
+physical lifecycle, fake controls, generic docking framework, new recording or
+signal semantics, or a complete implementation of every concept detail. The prototype's richer
+inspector and contextual graphics toolbar remain later work.
+
+## Software checkpoint — 2026-10-28
+
+- Virtual toolbar and trace-selection checks failed before implementation and
+  pass afterward. Actual React reconciler checks keep the toolbar outside the
+  hidden Bench document, preserve the raw selection through navigation/browser
+  toggles, and issue no native action for these gestures. Lost admission still
+  blocks Advance; Stop retains the existing revalidation and identity guard.
+  Faulted-without-detail and failed-recording-without-detail remain visible in
+  the toolbar. The real React consumer uses the relocated Start and recording-inspection
+  controls with native-produced managed-recording snapshots, including saved
+  evidence. The broader focused suite exercises Stop and Save admissions.
+- Shell theme/navigation, guarded-v2/300-poll reconciliation and H2 fault
+  regressions pass. One bounded diff review inspected virtual owner identity,
+  guarded handler/disabled expressions and lifetime; the portal relocates only
+  UI, and physical components remain mounted/guarded. No extra review round.
+- Reference Node24.21.0/npm11.19.0 frontend clean install/build/full aggregate
+  passed with unchanged sampled Git state; final row is `passed` in
+  `target/cansim/validation/1793186701253652000-19482-0/receipt.tsv`. After the
+  gate, only the focused test was strengthened to exercise the producer fixture
+  through the portal; that focused test passed. Documentation checks pass.
+- Browser render used the actual shell and virtual components with an isolated
+  bridge stub returning the cyclic fixture and refusing mutations. At1180×820
+  both themes show the top controls and full time axis beside Panel; Raw trace
+  still needs vertical scrolling. Settings/theme, browser toggle and retained
+  toolbar were inspected. Screenshots are ignored
+  `output/playwright/implemented-virtual-{dark,light}.png`. This is browser
+  fixture evidence, not a real native run, recording, or an accessibility audit.
+  The settings read in this fixture was deliberately refused. Temporary fixture,
+  browser, app and dev server were closed.
+- Native virtual walkthrough is **pending**: Mac was locked and automatic
+  unlock failed. User was asked to unlock; no native interaction was performed.
+  Once available, run the generated Python panel through Open → Start → target
+  → Advance → chart/raw selection → Stop → Save, in both appearances, including
+  navigation while running. Do not substitute browser evidence for that check.
+  No hardware, serial, physical mutation or AI grant. Rust/native code unchanged.
