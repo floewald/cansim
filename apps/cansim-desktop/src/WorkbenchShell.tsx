@@ -19,6 +19,7 @@ interface WorkbenchShellProps {
   onTracesVisibleChange: (visible: boolean) => void;
   onRestorePanes: () => void;
   toolbar: ReactNode;
+  virtualToolbarRef: (element: HTMLDivElement | null) => void;
   children: ReactNode;
 }
 
@@ -85,9 +86,12 @@ export function WorkbenchShell(props: WorkbenchShellProps) {
           <ActivityIcon kind="settings"/><span>Settings</span></button>
       </nav>
     <div className="wb-document">
-    <section className="wb-context-toolbar" aria-label="Workspace toolbar" hidden={props.settingsOpen}>
+    <section className="wb-context-toolbar" aria-label="Workspace toolbar" hidden={props.settingsOpen || props.workspace === "bench"}>
       {props.toolbar}
     </section>
+    {/* This slot stays outside hidden workspace documents so a virtual Stop and
+        unresolved status remain reachable while another workspace is shown. */}
+    <div className="wb-virtual-toolbar-slot" ref={props.virtualToolbarRef} />
     {props.physicalToolsVisited && <aside className="wb-session-note">
       ESP tools stay open across workspaces. Check Operate for connection and authority state.
     </aside>}

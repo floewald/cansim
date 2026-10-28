@@ -16,7 +16,10 @@ const snapshot = (revision, additions = {}) => ({...fixture.ready, ...additions,
   sessionRef:additions.token ? `desktop-instance:${additions.token}` : 'desktop-instance:1', revision:String(revision)});
 const disabledAccess = {enabled:false, mode:'readOnly', endpoint:null, token:null, config:null};
 const flush = async () => {await Promise.resolve(); await Promise.resolve();};
-function harness({preview = false} = {}) {
+function harness({preview = false, toolbar = false, navigation = false} = {}) {
+  const toolbarTarget = toolbar ? document.createElement("div") : null;
+  if (toolbarTarget) document.appendChild(toolbarTarget);
+  const nodes = () => [...host.all(), ...(toolbarTarget ? (function visit(node) {return [node, ...node.children.flatMap(visit)];})(toolbarTarget) : [])];
   let current = null, access = disabledAccess;
   const calls = [], deferred = new Map(), responders = new Map(), out = {};
   async function invoke(command, args) {
@@ -62,16 +65,24 @@ function harness({preview = false} = {}) {
     }
     return require(name);
   }});
+  function TestWorkspace() {
+    const [area, setArea] = React.useState('operate');
+    const active = area === 'operate';
+    return React.createElement(React.Fragment, null,
+      navigation && React.createElement('button', {onClick: () => setArea(current => current === 'operate' ? 'bench' : current === 'bench' ? 'analysis' : 'operate')}, 'Switch simulated workspace'),
+      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area}));
+  }
   const root = createRoot(host.root);
   const props = node => node[Object.keys(node).find(k => k.startsWith('__reactProps'))];
   function element(tag, label) {
-    const result = host.all().find(n => n.tagName === tag && (n.textContent === label || n.attributes['aria-label'] === label));
+    const result = nodes().find(n => n.tagName === tag && (n.textContent === label || n.attributes['aria-label'] === label));
     assert.ok(result, `missing ${tag} ${label}`); return result;
   }
-  return {calls, setCurrent(value) {current = value;}, text:() => host.root.textContent,
+  return {calls, setCurrent(value) {current = value;}, text:() => host.root.textContent + (toolbarTarget?.textContent ?? ""),
+    toolbarText:() => toolbarTarget?.textContent ?? "",
     on(command, handler) {responders.set(command,handler);},
     props: (tag, label) => props(element(tag, label)),
-    async mount() {await React.act(async () => {root.render(React.createElement(out.VirtualMotorWorkspace)); await flush();});},
+    async mount() {await React.act(async () => {root.render(React.createElement(TestWorkspace)); await flush();});},
     async click(label) {await React.act(async () => {await props(element('BUTTON', label)).onClick(); await flush();});},
     async change(tag, label, value) {await React.act(async () => props(element(tag, label)).onChange({target:{value}}));},
     async drag(from, to) {await React.act(async () => {props(element('HEADER', from)).onDragStart({dataTransfer:{setData(){}}}); props(element('HEADER', to)).onDrop({preventDefault(){}});});},
@@ -82,7 +93,7 @@ function harness({preview = false} = {}) {
     async startTick() {await React.act(async () => {for (const f of [...timers]) f(); await flush();});},
     defer(command) {let resolve, reject; const promise = new Promise((yes, no) => {resolve=yes; reject=no;}); const entry = {promise, resolve, reject}; deferred.set(command, entry); return entry;},
     async settle(entry, value, failure = false) {await React.act(async () => {entry[failure ? 'reject' : 'resolve'](value); await flush();});},
-    async unmount() {await React.act(async () => root.unmount());},
+    async unmount() {await React.act(async () => root.unmount()); if (toolbarTarget) document.removeChild(toolbarTarget);},
   };
 }
 module.exports = {harness,snapshot,fixture};
@@ -97,6 +108,11 @@ if (require.main === module) (async () => {
   assert.match(h.text(), /100 ms virtual time/); assert.match(h.text(), /8 ticks/);
   assert.equal(h.calls.at(-1).command, 'get_virtual_motor_workspace', 'poll is passive, never Advance');
   await h.click('Select raw chart point'); assert.match(h.text(), /Selected raw #23/);
+  const beforeTraceSelect = h.calls.length;
+  await h.click('Inspect virtual raw frame 19'); assert.match(h.text(), /Selected raw #19/);
+  assert.equal(h.calls.length, beforeTraceSelect, 'selecting raw evidence is a local presentation action');
+  await h.click('Select raw chart point'); assert.match(h.text(), /Selected raw #23/);
+
   let open = null;
   h.on('open_virtual_graphics', args => { assert.deepEqual(JSON.parse(JSON.stringify(args)), {instanceId:'desktop-instance',sessionRef:'desktop-instance:1',token:'1'}); open=args; });
   h.on('virtual_graphics_detached', () => open);

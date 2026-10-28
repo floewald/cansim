@@ -9,8 +9,8 @@ const styles = fs.readFileSync(path.join(__dirname, '../src/styles.css'), 'utf8'
 assert.match(styles, /\.virtual-dock-pane\s*\{[^}]*border:\s*1px solid var\(--wb-border\)/, 'dock panes use the workbench theme border');
 const plain = x => JSON.parse(JSON.stringify(x));
 const base = defaultLayout();
-assert.deepEqual(plain(base.order), ['panel', 'graphics', 'trace']);
-assert.deepEqual(plain(movePane(base, 'trace', 'panel').order), ['trace', 'panel', 'graphics']);
+assert.deepEqual(plain(base.order), ['graphics', 'panel', 'trace']);
+assert.deepEqual(plain(movePane(base, 'trace', 'panel').order), ['graphics', 'trace', 'panel']);
 assert.deepEqual(plain(movePane(base, 'unknown', 'panel')), plain(base));
 assert.equal(resizePane(base, 'panel', 400).sizes.panel, 400);
 assert.deepEqual(plain(resizePane(base, 'panel', Infinity)), plain(base));

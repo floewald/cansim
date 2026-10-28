@@ -17,7 +17,7 @@ JSON below and choose **Open generated workspace**. This reads the same strict
 definition as the CLI; it never executes Python. Browser preview refuses the
 interactive commands.
 
-1. **Start virtual run** creates the model; virtual time remains0.
+1. **Start** creates the model; virtual time remains0.
 2. Select `direction_1 → target750 ticks`. Requested target changes, but no
    reported status exists yet.
 3. **Advance100 ms** explicitly advances the native engine. With the example's
@@ -27,8 +27,8 @@ interactive commands.
    presets initially increase position from0. To demonstrate reversal quickly,
    generate a definition with the second target0; it then reverses toward0 from
    the position reached by the first action.
-5. **Stop virtual run** freezes the run, refusing further targets/advancement.
-   **New virtual run** creates fresh state/history from the same definition.
+5. **Stop** freezes the run, refusing further targets/advancement.
+   **New run** creates fresh state/history from the same definition.
 
 Time advances only through the explicit Advance button: there is no wall-clock
 pacer, UI timer or continuous background motion. Refresh, navigation and Settings
@@ -117,7 +117,7 @@ python3 examples/motor-workspace/generate.py --workspace examples/motor-workspac
 cargo run -p cansim-cli -- workspace validate --input target/workspace-tracer/servo-panel.json
 ```
 
-Open that file's **absolute path** in Bench, Start, select High preset and
+Open that file's **absolute path** in Bench, switch to Operate, Start, select High preset and
 Advance100 ms. Requested/reported target becomes600; reported model position
 is10 ticks. The model starts at0, so both400/600 initially move upward; these
 are position presets, not direction controls. Change a label/order or preset,
@@ -217,7 +217,7 @@ cargo run -p cansim-cli -- workspace validate --input target/workspace-tracer/cy
 cargo run -p cansim-cli -- workspace run --input target/workspace-tracer/cyclic.json --action high --duration-ms 100
 ```
 
-In Bench, open its absolute path, Start, **Stage high target**, then
+In Bench, open its absolute path; switch to Operate, Start, **Stage high target**, then
 **Advance100 ms**. Expect five command frames at20/40/60/80/100 ms and one
 status at100 ms reporting target600/model position8. First transmission is at
 20 ms, so the first eligible plant tick is30 ms. Compare this with the original

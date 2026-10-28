@@ -45,6 +45,9 @@ human approval where required, ownership, audit and fault guards.
 Longer term, Cansim may grow into a CANoe-inspired desktop workbench for CAN,
 CAN FD, diagnostics, testing, signal panels, and real interfaces. Its design
 should make that possible without pretending to clone every CANoe feature.
+Network setup should leave room for other communication protocols and mixed
+setups; the present virtual topology remains CAN-specific, and this direction
+does not imply support for another protocol or a general topology editor.
 
 ## Explicit non-goals for the first releases
 

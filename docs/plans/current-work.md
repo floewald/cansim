@@ -1,6 +1,6 @@
 # Current work — compact working document
 
-Updated: 2026-10-27. Inspect Git before acting; this is not hardware permission.
+Updated: 2026-10-28. Inspect Git before acting; this is not hardware permission.
 
 ## Integrated milestone
 
@@ -25,37 +25,33 @@ The beginner exercise/hints are merged in
 to verified head94a8a63. Its [plan](beginner-engineering-workflow.md) records
 frontend/docs/native acceptance and nine finalized original facts. No HIL claim.
 
-## Current authorized outcome
+## UI integration and handoff
 
-User authorizes continuation until a real blocker. Branch
-`codex/compact-workbench` starts from synchronized `2cfd83f`. Follow the
-[bounded compact plan](compact-workbench.md): fold routine virtual setup and
-successful job detail; keep host lifecycle/pending/faults visible; add guarded
-host-controls left/right and Restore without changing authority or owners.
+PR110 merged at `96e1ac5`; main was fetched and matched origin before starting
+independent branch `codex/linked-workbench-focus`. The user found checkpoint
+`bb8f95e` insufficient: controls still feel embedded in the working area.
+The user approved the software-only UI checkpoint and explicitly requested its
+PR and merge. The [implementation plan](linked-workbench-implementation.md)
+records the fixture, frontend and earlier native evidence, and the revised
+layout's still-pending native check. Inspect Git/PR state rather than assuming
+integration occurred. This is software-only and grants no hardware permission.
 
-Virtual and guarded regressions were RED then green. Focused virtual/shared/
-recording, guarded/saved-reader and300-poll reconciliation tests pass, including
-actual pane DOM identity and zero native calls during layout/navigation.
-One targeted read-only review PASSes guard visibility/lifetime and responsive
-layout; no findings. Final reference frontend install/build/full aggregate
-PASSes with unchanged sampled Git state; exact receipt is in the compact plan.
-Native generated-panel flow/Restore/Stop/Save/reopen PASSes with nine original
-facts. At1180×820 all panel readouts and the first chart lane are visible;
-x-axis/Raw trace still need scrolling. Separate synthetic browser guarded
-preview PASSes side-swap/Restore/view switches, not physical/native acceptance.
-Owned app/tab/servers closed. Core/native source/dependencies unchanged; reuse
-applicable PR108/107 evidence. This slice is ready for integration; inspect
-Git/PR state before repeating checks.
+The user corrected and approved the workspace responsibilities. Bench now
+shows a read-only fixed virtual topology and setup, Operate holds the virtual
+panel/chart/trace, and Analysis holds its saved-recording reader. Duplicate
+browser navigation is removed. See the [separation checkpoint](linked-workbench-implementation.md#bench-setup-and-virtual-operation-separation)
+for tests and limits. Native review of this new arrangement, topology editing,
+physical topology and other protocols remain open. Preserve AI access, active
+session ownership and status visibility while continuing this work.
 
-Automation impact is presentation-only. Same existing native/MCP services,
-permission boundaries and historical/source labels remain. No physical MCP
-parity or new physical permission is claimed. Finish this bounded UI outcome
-and integrate before unrelated work. The next actual hardware step is a fresh
-servo preflight/current bench confirmation, not inferred from old HIL answers.
+After UI integration, the user intends to resume the separate embedded
+investigation in another session. Its worktree and checkpoint below remain
+intentionally unmerged. Do not merge main into that worktree or perform physical
+work without an appropriate new instruction and the current HIL preflight.
 
 ## Preserved state and limits
 
-The owned native test app/server are closed. User changes to
+User changes to
 `hil/docs/bench-plan.md`, `hil/docs/hardware-inventory.md` and the untracked
 `hil/config/pulseview/20261020-uart-can-en-gpio25.pvs` remain untouched/uncommitted.
 The Rust gateway experiment worktree is separate and was not merged.

@@ -39,6 +39,7 @@ protocol semantics or authority do.
 | Record/reopen the finite RX-v2 software demo | [RX-v2 recording commands](user-guide/session-v2-recording.md). Post-close archive or incremental synthetic stream, not hardware integration. |
 | Record beyond the finite RX journal limit | [Growing RX software demo](user-guide/growing-rx-recording.md): real application intake/worker/store, paced synthetic peer, explicit byte policy and bounded reopen; not native/HIL acceptance. |
 | Measure recording load without hardware | [Recording load probe](user-guide/recording-load-probe.md): disk-independent bounded bursts, delayed writer, independent source/storage results and full-prefix scan timings. |
+| Design a workbench workflow or visual direction | [Workbench design practice](engineering/workbench-design.md): task-first concepts, light/dark review, state clarity, and AI/API boundaries. The [offline concept](design/workbench-concept.html) is a synthetic proposal. |
 | Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
 | Choose the right engineering or HIL workflow | [Workflows and rules](engineering/workflows-and-rules.md), then the detailed [engineering harness](engineering/harness.md). |
 | Start a branch, finish a slice or merge it | [Git workflow](engineering/git-workflow.md): scope, evidence, merge approval, GitHub integration and local sync. Product versioning remains deferred. |
@@ -60,6 +61,7 @@ These repository skills are short routing instructions, not parallel harnesses:
 | --- | --- | --- |
 | Diagnose an unexpected result | [cansim-diagnose](../.agents/skills/cansim-diagnose/SKILL.md) | [Diagnostic analysis](engineering/diagnostic-analysis.md); affected contract and original evidence. |
 | Prepare or perform an authorized hardware verification | [cansim-hil-verify](../.agents/skills/cansim-hil-verify/SKILL.md) | [Safety](safety/physical-bus-and-automation.md), [HIL entry point](../hil/README.md), selected procedure. |
+| Explore or assess a substantial workbench design | [cansim-workbench-design](../.agents/skills/cansim-workbench-design/SKILL.md) | [Workbench design practice](engineering/workbench-design.md); same delivery and safety boundaries. |
 | Implement and hand off one bounded slice | [cansim-deliver-slice](../.agents/skills/cansim-deliver-slice/SKILL.md) | [Harness](engineering/harness.md), selected plan and boundary contracts. |
 | Continue an agreed batch across sequential PRs | [cansim-continue-delivery](../.agents/skills/cansim-continue-delivery/SKILL.md) | [Batch integration](engineering/git-workflow.md#authorized-multi-slice-batches); same per-slice harness and authority. |
 

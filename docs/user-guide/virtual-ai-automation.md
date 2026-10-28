@@ -13,8 +13,8 @@ Build the adapter once from the repository root:
 cargo build -p cansim-automation
 ```
 
-In desktop **Bench / virtual workspace**, load a generated definition if needed.
-Expand **Workspace setup → AI access and workspace setup**, leave
+In desktop **Bench**, load a generated definition if needed. Expand **AI access
+and workspace setup**, leave
 **Read-only inspection** selected initially, and explicitly
 enable access. Show/copy the client configuration only when ready to put it in
 your MCP client's settings. The config contains an absolute executable path,
@@ -31,7 +31,7 @@ access only if you intend it; a generated test file in a non-protected local
 folder also works. A newly built/test app can have a different permission scope
 from your existing installed copy.
 
-An attached client observes and operates the exact run visible in Bench. Passive
+An attached client observes and operates the exact run visible in Operate. Passive
 UI refresh follows AI changes without advancing simulation time. The snapshot
 shows instance, session reference and revision. Every attached mutation requires
 `expected_revision`, including opening a definition. Use the decimal string
@@ -66,7 +66,7 @@ added. Your AI client may send workspace/results to its model provider.
 ## Record and inspect the desktop run
 
 Desktop Bench binds a host-managed recording root when a workspace is loaded
-or AI access is enabled. **Start virtual run** records by default; neither UI
+or AI access is enabled. **Start** records by default; neither UI
 nor AI chooses the artifact path. The root uses Settings' effective recording
 directory, under `virtual-motor`. This finite virtual format does **not** use
 the physical growing-recorder segment/size policy from those Settings.
