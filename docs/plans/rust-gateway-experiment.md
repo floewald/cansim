@@ -292,6 +292,29 @@ unchanged before one native opening. Earlier same-boot Failed after ECU
 reconnection motivates this CAN-alert branch; it is not proof. Needs fresh
 approval,not more clean USB retries or a speculative repair.
 
+#### Controlled ECU EN restart observation (2026-10-28)
+
+User confirms one ECU6 EN press/release,servo OFF,gateway untouched. Same native
+executable c3bbe0f and installed R4 image. One opening/normalStop PASS:74frames,
+596records,zero reported fault/omissions/commands. Same reported gateway boot
+6799747377836211139,epoch4→5; device-software interval33877237229..33883433917us
+(6.196688s,nominal2s plus UI overhead). ECU status target/position0/0 rather than
+prior500/500 is consistent with its restart,not shaft feedback. No query on
+healthy startup; historical notRequested/exported matches native/private JSON.
+Original raw584events/6824bytes,no truncation; offline COBS/header/length/CRC32C
+checks exact Discover1/Start99/Stop100 only and74Evidence. Actual application
+reader reopens Finalized596records,Stopped/Stopconfirmed,no fault/omissions.
+Native private directory guarded-v2-54ed55646d0705547fefe9f08055632f; local receipt
+`hil/artifacts/rust-r4c-ecu-restart-20261028-45JSMB/run.md`.
+
+Owned app/server closed,ports released,both ESPs powered,servo OFF. No extra
+reset/flash/retry,ECU serial access,control or wiring/analyser change. ECU reset
+invalidates prior neutral/PWM assumptions. This does not reproduce/resolve the
+historical incident or exclude sporadic electrical/CAN failures. An EN-only
+restart is distinct from earlier ECU USB power removal/reconnection. A single
+ECU-only USB power-cycle comparison is proposed but needs fresh approval;
+do not repeat clean runs or induce other faults without a bounded agreement.
+
 ### R4b — same-open receive diagnostic harness (authorized offline)
 
 User approves continuing diagnostics; the reproducer remains UNKNOWN. Keep the

@@ -2,7 +2,26 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
-## Latest R4c native observation — 2026-10-28
+## Latest controlled ECU restart observation — 2026-10-28
+
+User confirms one ECU6 EN press/release,servo OFF,gateway untouched. One native
+opening at unchanged host c3bbe0f remains healthy:74frames,6.196688s device-
+software capture (nominal2s plus UI overhead),confirmedStop,zero faults/omissions/
+commands. Same gateway boot6799747377836211139,epoch4→5. First ECU status target/
+position0/0 is consistent with restart,not shaft feedback. Raw584events/6824bytes,
+no truncation,exact Discover1/Start99/Stop100 only; no FaultQuery on healthy path.
+Application reader reopens Finalized596records,Stopped summary. Local receipt:
+`hil/artifacts/rust-r4c-ecu-restart-20261028-45JSMB/run.md`.
+
+App/server closed,ports released,both ESPs powered,servo OFF; no extra reset,
+flash,ECU serial access,Arm/target,retry or wiring/analyser change. Previous
+neutral/PWM assumptions invalid after ECU reset. This single negative result
+does not explain the intermittent fault. EN reset differs from ECU USB power
+removal/reconnection,the earlier trigger context. Proposed next discriminating
+test: one ECU-only USB power cycle,then one native opening,with gateway power
+unchanged and servo OFF. Needs fresh approval; do not run from this handoff.
+
+## Earlier R4c native baseline — 2026-10-28
 
 User confirms Mac unlocked, unchanged HIL/servo OFF and preserving installed
 firmware/boot. One original native opening at host c3bbe0f PASS:40 CAN frames,
@@ -17,7 +36,7 @@ reader reopens Finalized343records with originalStopped summary. Local receipt:
 App/server closed,ports released,both ESPs powered,servo OFF; no flash/reset/
 ECU access/Arm/target/retry or wiring/analyser change. Hardware fault retrieval
 and historical cause remain UNPROVEN. Do not repeat healthy openings as closure.
-Proposed next discriminating test: one operator-controlled ECU restart while
+Then-proposed discriminating test: one operator-controlled ECU restart while
 gateway stays powered,then one native opening/failure-query. This tests whether
 an already-latched CAN alert is revealed,not caused,by the USB opening. Needs
 new explicit approval/current preflight; no further physical action authorized.
