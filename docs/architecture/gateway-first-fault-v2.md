@@ -3,8 +3,8 @@
 This Rust-experiment extension uses the [v2 envelope](gateway-packet-v2.md).
 It reports historical diagnostics, never canonical CAN facts, readiness,
 permission, recovery, actuator state or a reset cause. Default C firmware and
-default native/MCP paths do not implement/query it. An explicitly selected Rust
-R4 native startup-failure path is described below. Unknown old peers must not
+default native/MCP paths do not implement/query it. Explicitly selected Rust
+R4/R5 native failure paths are described below. Unknown old peers must not
 be treated as healthy when a report is absent. DiscoveryReport is unchanged.
 
 ## Strict bounded grammar
@@ -57,7 +57,8 @@ later failures and queries cannot replace it. Record cause/context before the
 continuing diagnostic loop can overwrite the live phase. No persistent/NVS
 write, recovery task, automatic reset or watchdog change is added. Initialization
 failure before a usable UART and the terminal clock-error park remain outside
-this query path. Power cycling/flashing loses the retained snapshot.
+this query path. The schema1 first-fault latch is RAM-only and is lost on reset;
+the separately enabled R5 RTC progress record below has different limitations.
 
 The guarded owner handles healthy queries through its existing bounded outbox.
 They cannot Start, Arm, change epoch/grants or enqueue CAN. After a non-write
@@ -117,13 +118,62 @@ values are refused before opening. Normal bounded serial diagnostics must be
 enabled. This launch configuration is not permission to Connect or transmit.
 It does not infer capability from USB identity or change discovery/Start retries.
 
-Only discovery/Start startup failure invokes the optional adapter inspection,
+Discovery/Start startup failure invokes the optional adapter inspection,
 through both retained native port wrappers, with the original lease still held.
 At most one query uses the same 2s/256-read/8192-byte limits and uncertainty,
-correlation, framing and known-boot fences. Healthy Stop, background runtime
-failure, ordinary close, Drop and panic cleanup send no query. Runtime failure
-collection remains deferred; no reply is possible after a device/output failure
-has made the UART unusable.
+correlation, framing and known-boot fences. The explicit non-panic background
+source-failure boundary also inspects the same owned port before release.
+Healthy Stop, ordinary close, worker-publish errors, Drop and panic cleanup send
+no query. A read or write already known unusable inhibits the query. Silence
+alone does not necessarily transition the source to Failed, and no reply is
+possible after a device/output failure has made the UART unusable.
+
+### R5 reset and progress extension
+
+`CANSIM_RUST_FIRST_FAULT=2` explicitly requests schema2 from the separately
+built `physical-guarded` R5 image with `--breadcrumbs`; `1` remains the exact
+R4 schema1 request. Older peers are not upgraded or inferred from USB identity.
+The request payload is byte2. The report keeps all schema1 fields in order,
+replaces the first byte by2 and appends exactly32 bytes:
+
+| Field | Encoding |
+| --- | --- |
+| Current boot reset reason | u8, pinned ESP-IDF enum0..15 |
+| Retention disposition | u8:0 excluded,1 missing,2 invalid,3 valid |
+| Previous stage and phase | u8 stage, u8 phase:1 entered,2 completed,3 failed |
+| Previous sequence | u32, nonzero |
+| Previous boot identity, software time | u64 each; time `u64::MAX` means unavailable |
+| Previous error code, consumed alerts | i32 and u32 |
+
+Absent previous data uses 30 zero bytes. Valid is refused for an excluded
+reset reason, invalid stage/phase, zero sequence, invalid clock or nonzero
+error/alerts outside a Failed entry. Unknown tags, noncanonical absence, wrong
+schema/ID/known boot and trailing bytes are rejected. Maximum report is112
+bytes within the114-byte envelope payload. The current boot's reset reason is
+not a cause assigned to the previous record. A previous record identifies the
+last **committed instrumented boot**, which might not be the immediate previous
+boot if a reset happened before instrumentation started.
+
+An opt-in two-slot100-byte RTC no-init journal records task progress and freezes
+the first handled failure. Commit-last plus CRC32C detects interrupted/corrupt
+entries; a single boot gate invalidates both old slots before publication of a
+new boot. When the current reset is power-on, brownout, unknown or otherwise
+excluded, no retained data is marked Valid. The reason classifies only the
+current reset: an intervening uninstrumented cold/brownout reset cannot be ruled
+out if a boot reset before its first invalidation store. Valid means the gate,
+checksum and fields validate, not proven electrical provenance or absence of
+an intervening reset. RTC is not NVS or proof of power-loss retention; CRC
+is not proof of electrical integrity. Sequence exhaustion freezes recording.
+This adds no automatic reset, CAN control, watchdog change or per-loop flash
+write. The R5 diagnostic GPIO32 marks deliberate failure, and GPIO33 is high
+around selected SDK calls. Marker initialization/write errors are debugger-
+visible; pin availability and levels require independent bench verification.
+Measured overhead, actual RTC retention and pin wiring remain pending HIL.
+
+If no fault is reported during startup, a separate explicitly approved
+`fault-diagnostics --query ... --restart` can read the previous-boot snapshot;
+opening a serial port may affect the target and is not an implicit recovery.
+`--decode ... --restart` is offline. Neither operation changes authority.
 
 The source stays Failed regardless of query success. After transport drop and
 lease release, the native diagnostics owner writes private create-new

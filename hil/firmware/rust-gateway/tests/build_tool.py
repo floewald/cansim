@@ -8,6 +8,16 @@ spec.loader.exec_module(module)
 
 
 class BuildInputs(unittest.TestCase):
+    def test_retained_journal_is_in_noload_section_at_exact_size(self):
+        header = "  3 .rtc_noinit 00000064 50000000 50000000 0006c000 2**2\n                  ALLOC\n"
+        symbols = "50000000 g O .rtc_noinit 00000064 CANSIM_R5_RTC_WORDS\n"
+        module.validate_rtc_section(header, symbols)
+        for bad_header, bad_symbols in [(header.replace("ALLOC", "ALLOC, LOAD"), symbols),
+                                        (header, symbols.replace(".rtc_noinit", ".dram0.bss")),
+                                        (header, symbols.replace("00000064", "00000060")),
+                                        (header, "")]:
+            with self.assertRaises(ValueError): module.validate_rtc_section(bad_header, bad_symbols)
+
     def test_only_explicit_guarded_elf_may_link_controller_transmit(self):
         module.validate_symbols(set(), "safe")
         module.validate_symbols({"twai_start"}, "physical-rx")

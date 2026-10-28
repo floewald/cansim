@@ -4,6 +4,7 @@ use cansim_physical::{
     GatewayRequestId,
     gateway_fault_payload_v2::{FaultReport, fault_request},
     gateway_packet_v2::{GatewayPacketV2Codec, GatewayPacketV2StreamDecoder, GatewayPacketV2Type},
+    gateway_restart_payload_v2::{RestartDiagnostics, RestartReport, restart_request},
     gateway_session_payload_v2::SessionPayloadV2,
 };
 use std::{
@@ -17,22 +18,32 @@ pub struct FirstFaultSnapshot {
     pub request_id: u32,
     pub status: &'static str,
     pub report: Option<FaultReport>,
+    pub restart: Option<RestartDiagnostics>,
     pub error: Option<String>,
 }
 /// Small passive typed result; copying it neither drives serial nor grants TX.
 #[derive(Clone, Debug)]
-pub struct FirstFaultCapture(Arc<Mutex<FirstFaultSnapshot>>);
+pub struct FirstFaultCapture(Arc<Mutex<FirstFaultSnapshot>>, bool);
 impl FirstFaultCapture {
     pub fn new(id: GatewayRequestId) -> Result<Self, String> {
         if id.value() <= 100 {
             return Err("diagnostic ID must be >100".into());
         }
-        Ok(Self(Arc::new(Mutex::new(FirstFaultSnapshot {
-            request_id: id.value(),
-            status: "notRequested",
-            report: None,
-            error: None,
-        }))))
+        Ok(Self(
+            Arc::new(Mutex::new(FirstFaultSnapshot {
+                request_id: id.value(),
+                status: "notRequested",
+                report: None,
+                restart: None,
+                error: None,
+            })),
+            false,
+        ))
+    }
+    /// Explicit R5 schema selection, never inferred or downgraded to schema1.
+    pub fn with_restart(mut self) -> Self {
+        self.1 = true;
+        self
     }
     pub fn snapshot(&self) -> FirstFaultSnapshot {
         self.0
@@ -42,15 +53,17 @@ impl FirstFaultCapture {
                 request_id: 0,
                 status: "unavailable",
                 report: None,
+                restart: None,
                 error: Some("diagnostic result unavailable".into()),
             })
     }
-    fn complete(&self, result: Result<FaultReport, String>) {
+    fn complete(&self, result: Result<(FaultReport, Option<RestartDiagnostics>), String>) {
         if let Ok(mut state) = self.0.lock() {
             match result {
-                Ok(report) => {
+                Ok((report, restart)) => {
                     state.status = "report";
-                    state.report = Some(report)
+                    state.report = Some(report);
+                    state.restart = restart;
                 }
                 Err(e) => {
                     state.status = "unavailable";
@@ -112,9 +125,19 @@ impl FirstFaultProbe {
         let result = self.exchange(port);
         self.result.complete(result);
     }
-    fn exchange(&self, port: &mut (impl Read + Write)) -> Result<FaultReport, String> {
+    fn exchange(
+        &self,
+        port: &mut (impl Read + Write),
+    ) -> Result<(FaultReport, Option<RestartDiagnostics>), String> {
         let id = GatewayRequestId::new(self.result.snapshot().request_id);
-        let request = GatewayPacketV2Codec::encode(&fault_request(id).map_err(str::to_owned)?);
+        let request = GatewayPacketV2Codec::encode(
+            &(if self.result.1 {
+                restart_request(id)
+            } else {
+                fault_request(id)
+            })
+            .map_err(str::to_owned)?,
+        );
         let n = port
             .write(&request)
             .map_err(|e| format!("uncertain diagnostic write: {e}"))?;
@@ -174,14 +197,19 @@ impl FirstFaultProbe {
                 if p.request_id() != id {
                     return Err("uncorrelated fault report".into());
                 }
-                let report = FaultReport::decode(&p).map_err(str::to_owned)?;
+                let (report, restart) = if self.result.1 {
+                    let r = RestartReport::decode(&p).map_err(str::to_owned)?;
+                    (r.fault, Some(r.restart))
+                } else {
+                    (FaultReport::decode(&p).map_err(str::to_owned)?, None)
+                };
                 if self.boot.is_some_and(|boot| boot != report.boot) {
                     return Err("diagnostic boot differs from original source".into());
                 }
-                if found.is_some_and(|old| old != report) {
+                if found.is_some_and(|old| old != (report, restart)) {
                     return Err("conflicting fault report".into());
                 }
-                found = Some(report);
+                found = Some((report, restart));
             }
             if let Some(report) = found {
                 return Ok(report);

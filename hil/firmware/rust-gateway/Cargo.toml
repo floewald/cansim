@@ -13,6 +13,7 @@ default = []
 esp = ["dep:esp-idf-hal", "dep:embuild"]
 physical-rx = ["esp"]
 physical-guarded = ["esp"]
+diagnostic-breadcrumbs = []
 
 [dependencies]
 cansim-core = { path = "../../../crates/cansim-core" }

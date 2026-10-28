@@ -16,6 +16,7 @@ use std::collections::VecDeque;
 
 mod guarded;
 pub use guarded::Guarded;
+pub mod breadcrumbs;
 pub mod diagnostics;
 
 /// The HAL reports ordinary idle as an error code. Do not turn every empty

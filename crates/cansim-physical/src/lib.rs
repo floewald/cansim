@@ -19,6 +19,8 @@ pub mod gateway_fault_payload_v2;
 pub mod gateway_packet;
 /// Explicit v2 envelope codec only; no session, serial or transmit authority.
 pub mod gateway_packet_v2;
+/// Explicit schema2 reset/previous-boot diagnostics, never live health evidence.
+pub mod gateway_restart_payload_v2;
 /// Pure v2 session-control grammar; no lifecycle, transport or authority.
 pub mod gateway_session_payload_v2;
 pub mod gateway_tx_control;

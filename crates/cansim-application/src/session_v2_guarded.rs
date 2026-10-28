@@ -901,6 +901,15 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
     }
     /// Resource closure, never implicit Disarm or confirmed capture Stop.
     pub fn close_source(&mut self) -> Option<RxSessionV2Receipt> {
+        self.close_source_inner(false)
+    }
+    /// Only the worker's observed non-panic source-failure boundary selects
+    /// inspection. The port decides whether its explicit profile permits it;
+    /// ordinary close/Drop/unwind never perform diagnostic I/O.
+    pub(crate) fn close_failed_source_with_diagnostics(&mut self) -> Option<RxSessionV2Receipt> {
+        self.close_source_inner(true)
+    }
+    fn close_source_inner(&mut self, inspect: bool) -> Option<RxSessionV2Receipt> {
         // Take ownership before invoking the supplied clock. Unwind must drop
         // the port, not retain a live source inside a closed background result.
         let mut rx = self.rx.take()?;
@@ -912,7 +921,12 @@ impl<P: RxSessionV2Port, C: FnMut() -> u64> GuardedMotorSessionV2Owner<P, C> {
                 detail:format!("compact audit coalesced {} repeated/unowned TX results; optional raw traffic recording/display is separate",self.coalesced_audit_evidence)});
         }
         self.closed_at = Some(HostReceiptTimeUs::new(now));
-        Some(rx.close())
+        Some(if inspect && rx.state == RxSessionV2State::Failed {
+            rx.close_with_diagnostics(|port, original| port.inspect_first_fault(original))
+                .0
+        } else {
+            rx.close()
+        })
     }
     /// Resource-only fallback for failed construction/unwind. No clock, wire
     /// command, receipt, Disarm or audit-finalization claim is manufactured.

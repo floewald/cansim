@@ -65,6 +65,19 @@ def validate_symbols(names, profile):
         raise ValueError("ELF profile/TWAI symbol mismatch")
 
 
+def validate_rtc_section(headers, symbols):
+    lines = headers.splitlines()
+    index = next((i for i, line in enumerate(lines) if ".rtc_noinit " in line), None)
+    if index is None or index + 1 >= len(lines):
+        raise ValueError("missing RTC no-init section")
+    flags = set(lines[index + 1].replace(",", " ").split())
+    if "ALLOC" not in flags or "LOAD" in flags:
+        raise ValueError("RTC no-init section must be allocated but not loaded")
+    matches = [line.split() for line in symbols.splitlines() if line.split() and line.split()[-1] == "CANSIM_R5_RTC_WORDS"]
+    if len(matches) != 1 or ".rtc_noinit" not in matches[0] or matches[0][-2] != "00000064":
+        raise ValueError("100-byte RTC journal not located in no-init section")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", required=True, choices=("safe", "physical-rx", "physical-guarded"))
@@ -72,7 +85,10 @@ def main(argv=None):
     parser.add_argument("--compiler-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--development", action="store_true", help="dirty-source compile only; never source-bound")
+    parser.add_argument("--breadcrumbs", action="store_true", help="explicit guarded-only R5 RTC/GPIO32/33 diagnostics; no hardware permission")
     args = parser.parse_args(argv)
+    if args.breadcrumbs and args.profile != "physical-guarded":
+        raise ValueError("breadcrumbs require physical-guarded")
     sdk, compiler, destination = args.sdk.resolve(), args.compiler_root.resolve(), args.output.absolute()
     if destination.exists():
         raise ValueError("output already exists; choose a new directory")
@@ -98,6 +114,8 @@ def main(argv=None):
                  "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_TARGET"):
         env.pop(name, None)  # Never silently use inherited alternate build inputs.
     features = "esp" if args.profile == "safe" else args.profile
+    if args.breadcrumbs:
+        features += ",diagnostic-breadcrumbs"
     command = ["bash", "-c", '. "$1"; shift; exec "$@"', "rust-build",
         str(compiler / "export-esp.sh"), shutil.which("cargo"), "build", "--locked",
         "--release", "--target", "xtensa-esp32-espidf", "--features", features, "--message-format=json"]
@@ -128,6 +146,11 @@ def main(argv=None):
     symbols = run([description["c_compiler"].removesuffix("gcc") + "nm", "--defined-only", str(elf)])
     names = {line.split()[-1] for line in symbols.splitlines() if line.split()}
     validate_symbols(names, args.profile)
+    if ("CANSIM_R5_RTC_WORDS" in names) != args.breadcrumbs:
+        raise ValueError("RTC diagnostic symbol/profile mismatch")
+    if args.breadcrumbs:
+        objdump = description["c_compiler"].removesuffix("gcc") + "objdump"
+        validate_rtc_section(run([objdump, "-h", str(elf)]), run([objdump, "-t", str(elf)]))
     shutil.copyfile(elf, destination / "gateway.elf")
     shutil.copyfile(config, destination / "sdkconfig")
     python = list((compiler / "espressif/python_env").glob("idf5.5*_env/bin/python"))
@@ -157,6 +180,9 @@ def main(argv=None):
         "sdkconfig_sha256": digest(config), "elf_sha256": digest(destination / "gateway.elf"),
         "application_can_tx": args.profile == "physical-guarded", "images": images,
         "twai_transmit_linked": "twai_transmit" in names,
+        "diagnostic_breadcrumbs": {"enabled": args.breadcrumbs, "rtc_bytes": 100 if args.breadcrumbs else 0,
+            "failure_gpio": 32 if args.breadcrumbs else None, "driver_interval_gpio": 33 if args.breadcrumbs else None,
+            "pins_physically_verified": False, "power_loss_retention": False},
         "flash_settings": {"flash_mode": "dio", "flash_size": "2MB", "flash_freq": "40m"}}
     with (destination / "manifest.json").open("x") as file:
         json.dump(manifest, file, indent=2, sort_keys=True)

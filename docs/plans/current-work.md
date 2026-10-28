@@ -2,6 +2,23 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## R5 diagnostics — offline verified 2026-10-28
+
+User authorizes expanded diagnostics/offline tests after the paired opening.
+Resume existing branch; [R5 scope and evidence](gateway-r5-diagnostic-breadcrumbs.md).
+Same-owner runtime-failure retrieval, validated RTC retained breadcrumbs/reset
+reason and opt-in GPIO32/33 markers are implemented and offline tested.
+Core801, native112 plus JSON test, standalone52, frontend, review and guarded
+diagnostic development cross-build pass. Hardware behavior and silence timeout
+remain unproven. Source-bound build follows the verified commit; inspect its
+local receipt. No flash/reset/opening,
+campaign, control or HIL change. Installed R4 unchanged; ESPs/analyser remain
+powered,servo OFF,ports released,owned app/server closed; user1420 server intact.
+Latest paired run:40M/2MHz samples,48frames/cleanStop,UART112write/4422read bytes
+exact-match; EN digital LOW39us without heartbeat interruption. Not a fault
+reproducer or proof of cause. Ignored receipt:
+`hil/artifacts/r4c-paired-opening-20261028-WcZF57/run.md`.
+
 ## Main reintegration and HIL setup — latest 2026-10-28
 
 User explicitly requests latest main merged into this investigation before

@@ -1497,14 +1497,20 @@ fn native_first_fault_selection(
 ) -> Result<Option<cansim_esp32_serial::FirstFaultCapture>, String> {
     match value {
         None | Some("0") => Ok(None),
-        Some("1") => {
-            cansim_esp32_serial::FirstFaultCapture::new(cansim_physical::GatewayRequestId::new(
-                u32::from_le_bytes(nonce()[..4].try_into().unwrap()) | 0x8000_0000,
-            ))
-            .map(Some)
+        Some("1" | "2") => {
+            let probe = cansim_esp32_serial::FirstFaultCapture::new(
+                cansim_physical::GatewayRequestId::new(
+                    u32::from_le_bytes(nonce()[..4].try_into().unwrap()) | 0x8000_0000,
+                ),
+            )?;
+            Ok(Some(if value == Some("2") {
+                probe.with_restart()
+            } else {
+                probe
+            }))
         }
         _ => Err(
-            "CANSIM_RUST_FIRST_FAULT must be unset,0 or1; Rust R4 firmware selection is explicit"
+            "CANSIM_RUST_FIRST_FAULT must be unset,0,1(R4) or2(R5); firmware selection is explicit"
                 .into(),
         ),
     }
@@ -1651,6 +1657,8 @@ mod tests {
         closed: bool,
         incoming: VecDeque<u8>,
         fail_read: bool,
+        fault_queries: usize,
+        fault_reply: Vec<u8>,
         silent: bool,
         allow_control: bool,
         repeat_control: bool,
@@ -1703,6 +1711,14 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             let packet =
                 GatewayPacketV2Codec::decode_framed(&std::mem::take(&mut self.output)).unwrap();
+            if packet.packet_type()
+                == cansim_physical::gateway_packet_v2::GatewayPacketV2Type::FaultQuery
+            {
+                let mut peer = self.peer.lock().unwrap();
+                peer.fault_queries += 1;
+                self.queued.extend(peer.fault_reply.iter().copied());
+                return Ok(());
+            }
             use cansim_physical::gateway_tx_payload_v2::{TxControlV2, TxRequestPayloadV2};
             let text = include_str!("../../../../hil/fixtures/gateway-guarded-runtime-v2.hex");
             if let Ok(request) = TxRequestPayloadV2::decode(&packet) {
@@ -4360,7 +4376,7 @@ mod tests {
     }
 
     #[test]
-    fn guarded_v2_rust_option_does_not_query_healthy_or_runtime_close() {
+    fn guarded_v2_rust_option_skips_healthy_and_inhibits_unusable_runtime_reader() {
         for runtime_failure in [false, true] {
             let state = NativeGuardedV2::default();
             let leases = GatewayLeases::default();
@@ -4397,11 +4413,26 @@ mod tests {
                 peer.lock().unwrap().fail_read = true;
                 wait_view(&state, &live.attempt_id, |s| !s.connected);
             } else {
+                // The recorded Stop fixture expects the preceding RX frame.
+                // Without it the fixture itself produces a StopBoundary fault.
+                peer.lock().unwrap().incoming.extend(vector(
+                    include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+                    "read.2",
+                ));
+                wait_view(&state, &live.attempt_id, |s| !s.observations.is_empty());
                 state.stop(&live.attempt_id).unwrap();
                 wait_view(&state, &live.attempt_id, |s| !s.connected);
             }
             state.close(&live.attempt_id).unwrap();
-            assert_eq!(probe.snapshot().status, "notRequested");
+            assert_eq!(
+                probe.snapshot().status,
+                if runtime_failure {
+                    "unavailable"
+                } else {
+                    "notRequested"
+                }
+            );
+            assert_eq!(peer.lock().unwrap().fault_queries, 0);
             assert!(peer.lock().unwrap().closed);
         }
         let mut invalid = request();
@@ -4410,6 +4441,68 @@ mod tests {
             invalid.validate().is_err(),
             "must require original raw diagnostics"
         );
+    }
+    #[test]
+    fn runtime_fault_retrieval_uses_original_adapter_and_preserves_native_failed_receipt() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (_dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../hil/fixtures/rust-first-fault-synthetic.json"
+        ))
+        .unwrap();
+        peer.lock().unwrap().fault_reply = fixture["fault"]
+            .as_str()
+            .unwrap()
+            .as_bytes()
+            .chunks_exact(2)
+            .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap())
+            .collect();
+        let probe = cansim_esp32_serial::FirstFaultCapture::new(
+            cansim_physical::GatewayRequestId::new(1001),
+        )
+        .unwrap();
+        let mut req = request();
+        req.serial_diagnostics = true;
+        req.rust_first_fault = Some(probe.clone());
+        let live = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |capture| {
+                    Ok(observed_port(
+                        SessionV2GuardedSerial::new(Wire {
+                            peer: peer.clone(),
+                            queued: VecDeque::new(),
+                            output: vec![],
+                        })
+                        .with_first_fault_diagnostics(probe.clone()),
+                        capture,
+                    ))
+                },
+                [0x11; 16],
+            )
+            .unwrap();
+        // The original reader is usable, but receives a damaged envelope after
+        // Ready. The query must use this exact stream, not a fresh opener.
+        peer.lock().unwrap().incoming.extend([1, 0]);
+        wait_view(&state, &live.attempt_id, |s| !s.connected);
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert_eq!(closed.source_state.as_deref(), Some("Failed"));
+        assert!(closed.error.is_some() && !closed.can_arm && !closed.can_target);
+        assert_eq!(probe.snapshot().status, "report");
+        assert!(peer.lock().unwrap().closed);
+        assert_eq!(peer.lock().unwrap().fault_queries, 1);
+        assert!(leases.claim("after query/drop").is_ok());
+        let saved: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(Path::new(&closed.destination).join("first-fault.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(saved["report"]["firstFault"]["reason"], "CanAlert");
+        state.status(&live.attempt_id).unwrap();
+        assert_eq!(peer.lock().unwrap().fault_queries, 1);
     }
     struct RustFaultWire {
         queued: VecDeque<u8>,

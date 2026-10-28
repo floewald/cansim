@@ -195,20 +195,35 @@ worktree's `apps/cansim-desktop`, with the reference frontend runtime installed:
 CANSIM_RUST_FIRST_FAULT=1 npm run tauri -- dev
 ```
 
-This only selects the Rust R4 extension; it does not open hardware. Connect still
+This selects the explicit Rust extension; it does not open hardware. Connect still
 requires a separately authorized isolated-bench action. Keep normal bounded
 serial diagnostics enabled. Unset the variable or use0 for default behavior;
-values other than0/1 are refused before opening. Default C peers are unsupported;
+use1 for R4 or2 for the R5 diagnostic image. Other values are refused before opening. Default C peers are unsupported;
 firmware support is never inferred from the endpoint name or USB descriptor.
 
-On discovery/Start failure, one query runs on the same owned port with a2s/
+On discovery/Start failure or an observed non-panic runtime source failure,
+one query runs on the same owned port with a2s/
 256-read/8192-byte budget and50ms reads; uncertain original I/O inhibits it.
 No query retry, second opening, cleanup Stop or recovery follows failure.
 Original source failure and blocked controls remain unchanged. Healthy Stop,
-runtime failure, Drop and panic cleanup do not query; runtime collection is a
-known gap. OS open/write/flush bounds are not guaranteed by the read budget.
+ordinary close, Drop and panic cleanup do not query. Silence by itself is not
+necessarily a source failure. OS open/write/flush bounds are not guaranteed by
+the read budget.
 
-After source release, Diagnostics shows **Rust startup first-fault · historical**
+For R5 reset breadcrumbs, build the explicitly guarded diagnostic image with
+the build tool's `--breadcrumbs` flag and select `CANSIM_RUST_FIRST_FAULT=2`.
+R4 remains `1`; no version fallback is attempted. Explicit `--restart` on the
+`fault-diagnostics` query or offline decoder selects schema2. The report includes
+the current reset reason and last valid committed instrumented boot's stage,
+phase and software time, if the reset type and journal checks permit it.
+GPIO32 marks deliberate failure and GPIO33 brackets selected driver calls;
+these pins and probe wiring must be verified before a separate physical run.
+RTC data is not persistent across power loss; reset survival, marker levels
+and diagnostic overhead are unverified on hardware. See the
+[R5 plan](../../../docs/plans/gateway-r5-diagnostic-breadcrumbs.md) and
+[report contract](../../../docs/architecture/gateway-first-fault-v2.md#r5-reset-and-progress-extension).
+
+After source release, Diagnostics shows **Rust first-fault · historical**
 and the path to private `first-fault.json` beside serial/connection diagnostics.
 Query outcome and export outcome are independent. Identity/time values are
 decimal strings; handler time is not wire-event time, CAN status is a qualified

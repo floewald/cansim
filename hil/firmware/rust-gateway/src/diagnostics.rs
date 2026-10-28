@@ -1,5 +1,6 @@
 //! Platform cause context and passive host collection. Neither owns CAN/serial.
 use crate::Fault;
+use cansim_physical::gateway_restart_payload_v2::*;
 use cansim_physical::{GatewayRequestId, gateway_fault_payload_v2::*, gateway_packet_v2::*};
 
 #[derive(Debug, Clone, Copy)]
@@ -58,6 +59,8 @@ pub struct FaultCollector {
     report: Option<FaultReport>,
     bytes: usize,
     failed: bool,
+    restart_mode: bool,
+    restart: Option<RestartDiagnostics>,
 }
 impl FaultCollector {
     pub fn new(id: GatewayRequestId) -> Result<Self, &'static str> {
@@ -68,10 +71,24 @@ impl FaultCollector {
             report: None,
             bytes: 0,
             failed: false,
+            restart_mode: false,
+            restart: None,
         })
     }
+    pub fn new_restart(id: GatewayRequestId) -> Result<Self, &'static str> {
+        let mut result = Self::new(id)?;
+        result.restart_mode = true;
+        Ok(result)
+    }
     pub fn request(&self) -> Vec<u8> {
-        GatewayPacketV2Codec::encode(&fault_request(self.id).unwrap())
+        GatewayPacketV2Codec::encode(
+            &(if self.restart_mode {
+                restart_request(self.id)
+            } else {
+                fault_request(self.id)
+            })
+            .unwrap(),
+        )
     }
     pub fn request_id(&self) -> GatewayRequestId {
         self.id
@@ -102,17 +119,43 @@ impl FaultCollector {
                 if p.request_id() != self.id {
                     return Err("uncorrelated fault report");
                 }
-                let report = FaultReport::decode(&p)?;
-                if self.report.is_some_and(|old| old != report) {
+                let (report, restart) = if self.restart_mode {
+                    let r = RestartReport::decode(&p)?;
+                    (r.fault, Some(r.restart))
+                } else {
+                    (FaultReport::decode(&p)?, None)
+                };
+                if self
+                    .report
+                    .is_some_and(|old| old != report || self.restart != restart)
+                {
                     return Err("conflicting fault report");
                 }
                 self.report = Some(report);
+                self.restart = restart;
             }
         }
         Ok(())
     }
     pub fn report(&self) -> Option<FaultReport> {
         if self.failed { None } else { self.report }
+    }
+    pub fn restart(&self) -> Option<RestartDiagnostics> {
+        if self.failed { None } else { self.restart }
+    }
+    pub fn json(&self) -> Result<String, &'static str> {
+        let base = report_json(self.report().ok_or("missing diagnostic report")?, self.id);
+        let Some(r) = self.restart() else {
+            return Ok(base);
+        };
+        let previous=r.previous.map_or("null".into(),|b|format!("{{\"boot\":\"{}\",\"sequence\":{},\"stage\":{},\"phase\":\"{:?}\",\"device_time_us\":{},\"error_code\":{},\"alerts\":{}}}",b.boot,b.sequence,b.stage,b.phase,b.device_time_us.map_or("null".into(),|t|format!("\"{t}\"")),b.error_code,b.alerts));
+        Ok(format!(
+            "{},\"restart\":{{\"reset_reason\":{},\"retention\":\"{:?}\",\"previous\":{},\"provenance\":\"current reset reason only; retained record may predate an uninstrumented cold or brownout reset\"}}}}\n",
+            base.strip_suffix("}\n").unwrap(),
+            r.reset_reason,
+            r.disposition,
+            previous
+        ))
     }
 }
 

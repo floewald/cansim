@@ -1,4 +1,4 @@
-//! Private historical startup attachment. No source/control or implicit export.
+//! Private historical failure attachment. No source/control or implicit export.
 use cansim_esp32_serial::FirstFaultCapture;
 use cansim_physical::gateway_fault_payload_v2::FaultReport;
 use serde::Serialize;
@@ -57,7 +57,7 @@ impl FirstFaultAttachment {
             path: self.path.clone(),
             status: state.status,
             request_id: state.request_id.to_string(),
-            report: state.report.map(report_value),
+            report: state.report.map(|r| report_value(r, state.restart)),
             error: state.error,
             export_status,
             export_error,
@@ -77,7 +77,7 @@ impl FirstFaultAttachment {
         let Some(mut file) = file else { return };
         let result = (|| {
             let state = self.capture.snapshot();
-            let value = serde_json::json!({"schema":"cansim-native-first-fault-v1","historicalOnly":true,"requestId":state.request_id.to_string(),"status":state.status,"report":state.report.map(report_value),"error":state.error});
+            let value = serde_json::json!({"schema":"cansim-native-first-fault-v1","historicalOnly":true,"requestId":state.request_id.to_string(),"status":state.status,"report":state.report.map(|r|report_value(r,state.restart)),"error":state.error});
             serde_json::to_writer(&mut file, &value).map_err(|e| e.to_string())?;
             file.flush().map_err(|e| e.to_string())?;
             file.sync_all().map_err(|e| e.to_string())
@@ -91,16 +91,69 @@ impl FirstFaultAttachment {
         }
     }
 }
-fn report_value(report: FaultReport) -> serde_json::Value {
+fn report_value(
+    report: FaultReport,
+    restart: Option<cansim_physical::gateway_restart_payload_v2::RestartDiagnostics>,
+) -> serde_json::Value {
     let first=report.first.map(|f|{
         let status=match f.status{Ok(s)=>serde_json::json!({"available":true,"provenance":"post-detection SDK sample","state":s.state,"txErrors":s.tx_errors,"rxErrors":s.rx_errors,"rxMissed":s.rx_missed,"rxOverruns":s.rx_overruns,"busErrors":s.bus_errors,"arbitrationLost":s.arbitration_lost,"rxQueued":s.rx_queued,"txQueued":s.tx_queued}),Err(e)=>serde_json::json!({"available":false,"sdkCode":e})};
         serde_json::json!({"reason":format!("{:?}",f.reason),"stage":format!("{:?}",f.stage),"deviceTimeUs":f.device_time_us.map(|t|t.to_string()),"errorCode":f.error_code,"alerts":f.alerts,"canStatus":status})
     });
-    serde_json::json!({"boot":report.boot.to_string(),"configuration":report.configuration.to_string(),"captureEpoch":report.capture_epoch.to_string(),"firstFault":first,"timeProvenance":"handler device software clock; not wire/event time"})
+    let mut result = serde_json::json!({"boot":report.boot.to_string(),"configuration":report.configuration.to_string(),"captureEpoch":report.capture_epoch.to_string(),"firstFault":first,"timeProvenance":"handler device software clock; not wire/event time"});
+    if let Some(r) = restart {
+        result["restart"] = serde_json::json!({"resetReason":r.reset_reason,"retention":format!("{:?}",r.disposition),"provenance":"current reset reason only; retained record may predate an uninstrumented cold or brownout reset","previous":r.previous.map(|b|serde_json::json!({"boot":b.boot.to_string(),"sequence":b.sequence.to_string(),"stage":b.stage,"phase":format!("{:?}",b.phase),"deviceTimeUs":b.device_time_us.map(|t|t.to_string()),"errorCode":b.error_code,"alerts":b.alerts}))});
+    }
+    result
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn restart_json_retains_boot_identity_and_explicit_uncertainty() {
+        use cansim_physical::gateway_restart_payload_v2::*;
+        let value = report_value(
+            FaultReport {
+                boot: 8,
+                configuration: 1,
+                capture_epoch: 0,
+                first: None,
+            },
+            Some(RestartDiagnostics {
+                reset_reason: 5,
+                disposition: RetentionDisposition::Valid,
+                previous: Some(Breadcrumb {
+                    boot: u64::MAX,
+                    sequence: 2,
+                    stage: 40,
+                    phase: ProgressPhase::Entered,
+                    device_time_us: Some(123),
+                    error_code: 0,
+                    alerts: 0,
+                }),
+            }),
+        );
+        assert_eq!(value["restart"]["previous"]["boot"], u64::MAX.to_string());
+        assert_eq!(value["restart"]["previous"]["deviceTimeUs"], "123");
+        assert!(
+            value["restart"]["provenance"]
+                .as_str()
+                .unwrap()
+                .contains("uninstrumented cold or brownout")
+        );
+        assert!(
+            report_value(
+                FaultReport {
+                    boot: 8,
+                    configuration: 1,
+                    capture_epoch: 0,
+                    first: None
+                },
+                None
+            )
+            .get("restart")
+            .is_none()
+        );
+    }
     #[test]
     fn preflight_never_overwrites_and_failed_export_is_not_retried_or_made_successful() {
         let dir = std::env::temp_dir().join(format!(

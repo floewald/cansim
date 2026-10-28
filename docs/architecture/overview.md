@@ -1046,11 +1046,14 @@ An explicit `CANSIM_RUST_FIRST_FAULT=1` native option now uses that retained-por
 seam only on discovery/Start failure, before releasing the original connection.
 The production adapter enforces single-query uncertainty/correlation fences;
 post-release private JSON and the passive native/UI DTO keep historical report,
-source failure and export outcomes distinct. Default, healthy Stop and runtime/
-Drop/panic paths remain unchanged. A healthy native opening now verifies
+source failure and export outcomes distinct. The R5 opt-in additionally inspects
+an observed non-panic runtime source failure on the same owned connection and
+can request schema2 reset/previous-boot RTC breadcrumbs. Default, healthy Stop,
+ordinary close and Drop/panic paths remain unchanged. A healthy native opening now verifies
 notRequested/exported rendering and source/save/reopen without a new reported
-boot. Runtime collection,fault-reply rendering/on-device fault retrieval and
-physical MCP support remain unproven/unsupported.
+boot. Runtime collection and reset retention require independent hardware
+acceptance; fault-reply rendering/on-device fault retrieval and physical MCP
+support remain unproven/unsupported.
 
 The [local automation adapter](../plans/shared-desktop-mcp-session.md) exposes
 version1 bounded virtual-workspace operations through MCP stdio. Desktop/native

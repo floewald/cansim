@@ -128,6 +128,7 @@ pub struct Guarded {
     output_uncertain: bool,
     diagnostic: Option<GatewayPacketV2>,
     first_fault: FirstFaultLatch,
+    restart: Option<cansim_physical::gateway_restart_payload_v2::RestartDiagnostics>,
 }
 impl Guarded {
     pub fn new(boot: u64, configuration: u64) -> Self {
@@ -148,6 +149,7 @@ impl Guarded {
             output_uncertain: false,
             diagnostic: None,
             first_fault: FirstFaultLatch::default(),
+            restart: None,
         }
     }
     pub fn state(&self) -> CaptureStateV2 {
@@ -164,14 +166,28 @@ impl Guarded {
     pub fn has_first_fault(&self) -> bool {
         self.first_fault.get().is_some()
     }
-    fn fault_report(&self, id: GatewayRequestId) -> Result<GatewayPacketV2, Fault> {
-        FaultReport {
+    pub fn set_restart_diagnostics(
+        &mut self,
+        value: cansim_physical::gateway_restart_payload_v2::RestartDiagnostics,
+    ) {
+        self.restart = Some(value);
+    }
+    fn fault_report(&self, id: GatewayRequestId, extended: bool) -> Result<GatewayPacketV2, Fault> {
+        let fault = FaultReport {
             boot: self.rx.boot,
             configuration: self.rx.configuration,
             capture_epoch: self.rx.epoch,
             first: self.first_fault.get(),
+        };
+        if extended {
+            cansim_physical::gateway_restart_payload_v2::RestartReport {
+                fault,
+                restart: self.restart.ok_or(Fault::Source)?,
+            }
+            .to_packet(id)
+        } else {
+            fault.to_packet(id)
         }
-        .to_packet(id)
         .map_err(|_| Fault::Source)
     }
     pub fn controller_tx_id(&self) -> Option<u64> {
@@ -364,10 +380,14 @@ impl Guarded {
         }
     }
     fn packet(&mut self, p: &GatewayPacketV2, now: u64) -> Result<(), Fault> {
-        if decode_fault_request(p).is_ok() {
-            return self
-                .rx
-                .enqueue(self.fault_report(p.request_id())?, Completion::None);
+        let extended = cansim_physical::gateway_restart_payload_v2::decode_restart_request(p)
+            .is_ok()
+            && self.restart.is_some();
+        if decode_fault_request(p).is_ok() || extended {
+            return self.rx.enqueue(
+                self.fault_report(p.request_id(), extended)?,
+                Completion::None,
+            );
         }
         if p.packet_type() == GatewayPacketV2Type::TxRequest {
             if let Ok(request) = TxRequestPayloadV2::decode(p) {
@@ -492,8 +512,11 @@ impl Guarded {
                 return Ok(());
             }
             for p in self.decoder.push(&[byte]).into_iter().flatten() {
-                if self.diagnostic.is_none() && decode_fault_request(&p).is_ok() {
-                    match self.fault_report(p.request_id()) {
+                let extended =
+                    cansim_physical::gateway_restart_payload_v2::decode_restart_request(&p).is_ok()
+                        && self.restart.is_some();
+                if self.diagnostic.is_none() && (decode_fault_request(&p).is_ok() || extended) {
+                    match self.fault_report(p.request_id(), extended) {
                         Ok(report) => self.diagnostic = Some(report),
                         Err(e) => {
                             self.diagnostic_enabled = false;

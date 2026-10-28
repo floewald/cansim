@@ -1,10 +1,21 @@
 #[cfg(all(feature = "physical-rx", feature = "physical-guarded"))]
 compile_error!("select exactly one physical gateway profile");
+#[cfg(all(feature = "diagnostic-breadcrumbs", not(feature = "physical-guarded")))]
+compile_error!("diagnostic-breadcrumbs requires explicit physical-guarded");
+
+#[cfg(feature = "diagnostic-breadcrumbs")]
+mod retained_platform;
 
 fn main() {
     esp_idf_hal::sys::link_patches();
     #[cfg(any(feature = "physical-rx", feature = "physical-guarded"))]
     if let Err(error) = physical::run() {
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        retained_platform::failed(
+            physical::CANSIM_RUST_GATEWAY_STAGE.load(std::sync::atomic::Ordering::Relaxed) as u8,
+            error,
+            0,
+        );
         physical::CANSIM_RUST_GATEWAY_ERROR.store(error, std::sync::atomic::Ordering::Relaxed);
     }
     // Safe build never starts a peripheral. Failed initialization never resets
@@ -46,6 +57,23 @@ mod physical {
 
     fn stage(value: u32) {
         CANSIM_RUST_GATEWAY_STAGE.store(value, Ordering::Relaxed);
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        crate::retained_platform::progress(
+            value as u8,
+            cansim_physical::gateway_restart_payload_v2::ProgressPhase::Entered,
+            0,
+            0,
+        );
+    }
+    fn traced<T>(value: u8, call: impl FnOnce() -> T) -> T {
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        crate::retained_platform::driver_entry(value);
+        let result = call();
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        crate::retained_platform::driver_return(value);
+        #[cfg(not(feature = "diagnostic-breadcrumbs"))]
+        let _ = value;
+        result
     }
     fn now() -> Result<u64, i32> {
         // SAFETY: read-only SDK monotonic clock; no pointers or owned resources.
@@ -55,6 +83,8 @@ mod physical {
         -1100 - error as i32
     }
     fn park(error: i32) -> ! {
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        crate::retained_platform::failed(80, error, 0);
         CANSIM_RUST_GATEWAY_ERROR.store(error, Ordering::Relaxed);
         loop {
             FreeRtos::delay_ms(100);
@@ -138,7 +168,7 @@ mod physical {
         stage(40);
         for _ in 0..6 {
             let Some(bytes) = runtime.output() else { break };
-            let n = match uart.write(&bytes) {
+            let n = match traced(40, || uart.write(&bytes)) {
                 Ok(n) => n,
                 Err(e) => {
                     runtime.write_failed();
@@ -155,7 +185,7 @@ mod physical {
     fn check_alerts(runtime: &mut Runtime, can: &CanDriver<'_>) -> Result<(), PlatformFailure> {
         stage(20);
         let Some(alerts) = sdk_idle(
-            can.read_alerts(0).map_err(|e| e.code()),
+            traced(20, || can.read_alerts(0)).map_err(|e| e.code()),
             esp_idf_hal::sys::ESP_ERR_TIMEOUT,
         )
         .map_err(|e| PlatformFailure::sdk(FaultStage::Alerts, e))?
@@ -200,7 +230,9 @@ mod physical {
         let mut s = esp_idf_hal::sys::twai_status_info_t::default();
         // SAFETY: SDK fills this owned valid struct, no pointer escapes. This
         // samples AFTER detection; it is not an ISR/event-time snapshot.
-        let code = unsafe { esp_idf_hal::sys::twai_get_status_info(&mut s) };
+        let code = traced(20, || unsafe {
+            esp_idf_hal::sys::twai_get_status_info(&mut s)
+        });
         if code != 0 {
             return Err(code);
         }
@@ -229,7 +261,7 @@ mod physical {
         for i in 0..256 {
             let mut byte = [0];
             match sdk_idle(
-                uart.read(&mut byte, if i == 0 { 10 } else { 0 })
+                traced(10, || uart.read(&mut byte, if i == 0 { 10 } else { 0 }))
                     .map_err(|e| e.code()),
                 esp_idf_hal::sys::ESP_ERR_TIMEOUT,
             )
@@ -248,7 +280,7 @@ mod physical {
         stage(30);
         for _ in 0..32 {
             let Some(frame) = sdk_idle(
-                can.receive(0).map_err(|e| e.code()),
+                traced(30, || can.receive(0)).map_err(|e| e.code()),
                 esp_idf_hal::sys::ESP_ERR_TIMEOUT,
             )
             .map_err(|e| PlatformFailure::sdk(FaultStage::CanReceive, e))?
@@ -298,7 +330,7 @@ mod physical {
                     can::Flags::SingleShot.into(),
                     frame.payload().unwrap(),
                 );
-                message.is_some_and(|message| can.transmit(&message, 0).is_ok())
+                message.is_some_and(|message| traced(70, || can.transmit(&message, 0)).is_ok())
             })
             .map_err(|e| PlatformFailure::runtime(FaultStage::Dispatch, e))?;
         flush(runtime, uart)?;
@@ -306,14 +338,27 @@ mod physical {
         Ok(())
     }
     pub fn run() -> Result<(), i32> {
-        stage(1);
-        let p = Peripherals::take().map_err(|e| e.code())?;
         // SAFETY: SDK RNG returns scalar values, no aliases or pointers escape.
         let boot = unsafe {
             (u64::from(esp_idf_hal::sys::esp_random()) << 32)
                 | u64::from(esp_idf_hal::sys::esp_random())
         };
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        let restart = crate::retained_platform::initialize(boot);
+        stage(1);
+        let p = Peripherals::take().map_err(|e| e.code())?;
         let mut runtime = Runtime::new(boot, 1);
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        runtime.set_restart_diagnostics(restart);
+        // Pin ownership stays on the single main task. No probe/pin change is
+        // authorized by compiling this explicit diagnostic feature.
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        let _markers = (
+            PinDriver::output(p.pins.gpio32),
+            PinDriver::output(p.pins.gpio33),
+        );
+        #[cfg(feature = "diagnostic-breadcrumbs")]
+        crate::retained_platform::initialize_markers(_markers.0.is_ok(), _markers.1.is_ok());
         let mut witness = Witness::new(now()?);
         let mut pin = match PinDriver::output(p.pins.gpio26) {
             Ok(mut pin) => match pin.set_low() {
@@ -376,6 +421,12 @@ mod physical {
                 #[cfg(feature = "physical-guarded")]
                 {
                     if !runtime.has_first_fault() {
+                        #[cfg(feature = "diagnostic-breadcrumbs")]
+                        crate::retained_platform::failed(
+                            error.stage as u8,
+                            error.code,
+                            error.alerts.unwrap_or(0),
+                        );
                         runtime.record_first_fault(error.snapshot(now().ok(), status_sample()));
                     }
                     let _ = CANSIM_RUST_GATEWAY_ERROR.compare_exchange(
@@ -390,6 +441,8 @@ mod physical {
             }
             #[cfg(feature = "physical-guarded")]
             if runtime.failure().is_some() {
+                #[cfg(feature = "diagnostic-breadcrumbs")]
+                crate::retained_platform::failed(50, -1102, 0);
                 witness.disable();
             }
             let time = now().unwrap_or_else(|error| park(error));

@@ -2,7 +2,7 @@
 //! query only with current bench permission. Never Start/Arm/Move/Stop/reset.
 use cansim_esp32_serial::{CaptureLimits, DiagnosticCapture, DiagnosticSerial};
 use cansim_physical::GatewayRequestId;
-use cansim_rust_gateway_experiment::diagnostics::{FaultCollector, report_json};
+use cansim_rust_gateway_experiment::diagnostics::FaultCollector;
 use std::{
     fs::{self, OpenOptions},
     io::{self, Read, Write},
@@ -10,13 +10,22 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const USAGE: &str = "fault-diagnostics --decode SERIAL_DIAG --id N --out NEW_JSON\n  or: --query ENDPOINT --isolated-bench --servo-power-off --out NEW_DIRECTORY\nQuery sends one read-only first-fault request; no retry, CAN command or reset.\nOpening USB serial can itself affect reset lines. Requires separately approved bench preflight and R4 Rust guarded firmware.\nOld C/Rust images do not implement this operation. A missing report is NOT healthy.";
+const USAGE: &str = "fault-diagnostics --decode SERIAL_DIAG --id N --out NEW_JSON [--restart]\n  or: --query ENDPOINT --isolated-bench --servo-power-off --out NEW_DIRECTORY [--restart]\n--restart explicitly selects R5 schema 2; R4 uses schema 1. Query sends one read-only request; no retry, CAN command or reset.\nOpening USB serial can itself affect reset lines. Requires separately approved bench preflight. A missing report is NOT healthy.";
 #[derive(Debug, PartialEq)]
 enum Mode {
     Decode { path: String, id: u32, out: String },
     Query { port: String, out: String },
+    Restart(Box<Mode>),
 }
 fn options(args: &[String]) -> Result<Mode, String> {
+    if args.last().is_some_and(|a| a == "--restart") {
+        let inner = options(&args[..args.len() - 1])?;
+        return if matches!(inner, Mode::Restart(_)) {
+            Err("duplicate restart selection".into())
+        } else {
+            Ok(Mode::Restart(Box::new(inner)))
+        };
+    }
     match args {
         [a, path, b, id, c, out] if a == "--decode" && b == "--id" && c == "--out" => {
             let id: u32 = id.parse().map_err(|_| "invalid request ID")?;
@@ -61,15 +70,16 @@ fn new_file(path: &Path) -> io::Result<std::fs::File> {
     o.open(path)
 }
 fn save_json(path: &Path, collector: &FaultCollector) -> Result<(), String> {
-    let report = collector
-        .report()
-        .ok_or("no valid correlated first-fault report; not proof of health")?;
+    let json = collector.json()?;
     let mut f = new_file(path).map_err(|e| e.to_string())?;
-    f.write_all(report_json(report, collector.request_id()).as_bytes())
+    f.write_all(json.as_bytes())
         .and_then(|()| f.sync_all())
         .map_err(|e| e.to_string())
 }
 fn decode(path: &Path, id: u32, out: &Path) -> Result<(), String> {
+    decode_selected(path, id, out, false)
+}
+fn decode_selected(path: &Path, id: u32, out: &Path, restart: bool) -> Result<(), String> {
     let mut text = String::new();
     fs::File::open(path)
         .map_err(|e| e.to_string())?
@@ -79,7 +89,11 @@ fn decode(path: &Path, id: u32, out: &Path) -> Result<(), String> {
     if text.len() > 131072 || !text.starts_with("cansim-serial-diagnostic-v1\n") {
         return Err("invalid or oversized diagnostic file".into());
     }
-    let mut collector = FaultCollector::new(GatewayRequestId::new(id))?;
+    let mut collector = if restart {
+        FaultCollector::new_restart(GatewayRequestId::new(id))?
+    } else {
+        FaultCollector::new(GatewayRequestId::new(id))?
+    };
     for line in text.lines().skip(4) {
         let fields: Vec<_> = line.split_whitespace().collect();
         if fields.len() != 6 {
@@ -140,7 +154,7 @@ fn exchange(port: &mut (impl Read + Write), collector: &mut FaultCollector) -> R
     }
     Err("first-fault reply deadline; no retry; no health conclusion".into())
 }
-fn query(port: &str, out: &Path) -> Result<(), String> {
+fn query(port: &str, out: &Path, restart: bool) -> Result<(), String> {
     // Preflight create-new files BEFORE opening the selected endpoint.
     fs::create_dir(out).map_err(|e| e.to_string())?;
     let mut raw = new_file(&out.join("serial.diag")).map_err(|e| e.to_string())?;
@@ -151,7 +165,11 @@ fn query(port: &str, out: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())?
         .as_nanos() as u32)
         .max(1);
-    let mut collector = FaultCollector::new(GatewayRequestId::new(id))?;
+    let mut collector = if restart {
+        FaultCollector::new_restart(GatewayRequestId::new(id))?
+    } else {
+        FaultCollector::new(GatewayRequestId::new(id))?
+    };
     let capture = DiagnosticCapture::new(CaptureLimits::new(1024, 16384, 5_000_000)?);
     let result = (|| {
         let port = serialport::new(port, 115200)
@@ -173,21 +191,28 @@ fn query(port: &str, out: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     result?;
     report_file
-        .write_all(
-            report_json(
-                collector.report().ok_or("missing report")?,
-                collector.request_id(),
-            )
-            .as_bytes(),
-        )
+        .write_all(collector.json()?.as_bytes())
         .and_then(|()| report_file.sync_all())
         .map_err(|e| e.to_string())
 }
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let result = options(&args).and_then(|mode| match mode {
-        Mode::Decode { path, id, out } => decode(Path::new(&path), id, Path::new(&out)),
-        Mode::Query { port, out } => query(&port, Path::new(&out)),
+    let result = options(&args).and_then(|mode| {
+        let (mode, restart) = if let Mode::Restart(inner) = mode {
+            (*inner, true)
+        } else {
+            (mode, false)
+        };
+        match mode {
+            Mode::Decode { path, id, out } if !restart => {
+                decode(Path::new(&path), id, Path::new(&out))
+            }
+            Mode::Decode { path, id, out } => {
+                decode_selected(Path::new(&path), id, Path::new(&out), true)
+            }
+            Mode::Query { port, out } => query(&port, Path::new(&out), restart),
+            Mode::Restart(_) => Err("nested restart selection".into()),
+        }
     });
     if let Err(e) = result {
         eprintln!("{e}");
@@ -207,7 +232,12 @@ mod tests {
     }
     impl Write for Peer {
         fn write(&mut self, b: &[u8]) -> io::Result<usize> {
-            assert!(decode_fault_request(&GatewayPacketV2Codec::decode_framed(b).unwrap()).is_ok());
+            let packet = GatewayPacketV2Codec::decode_framed(b).unwrap();
+            assert!(
+                decode_fault_request(&packet).is_ok()
+                    || cansim_physical::gateway_restart_payload_v2::decode_restart_request(&packet)
+                        .is_ok()
+            );
             self.writes += 1;
             for byte in b {
                 self.runtime.receive_byte(*byte, 20).unwrap();
@@ -277,6 +307,55 @@ mod tests {
         fs::remove_dir(dir).unwrap();
     }
     #[test]
+    fn restart_query_is_decoded_from_original_raw_bytes_without_schema_downgrade() {
+        use cansim_physical::gateway_restart_payload_v2::*;
+        let mut runtime = Guarded::new(8, 1);
+        runtime.set_restart_diagnostics(RestartDiagnostics {
+            reset_reason: 5,
+            disposition: RetentionDisposition::Valid,
+            previous: Some(Breadcrumb {
+                boot: u64::MAX,
+                sequence: 4,
+                stage: 40,
+                phase: ProgressPhase::Entered,
+                device_time_us: Some(123),
+                error_code: 0,
+                alerts: 0,
+            }),
+        });
+        runtime.source_failed(10);
+        let capture = DiagnosticCapture::new(CaptureLimits::new(1024, 16384, 5_000_000).unwrap());
+        let mut observed = DiagnosticSerial::new(
+            Peer {
+                runtime,
+                bytes: VecDeque::new(),
+                writes: 0,
+            },
+            capture.clone(),
+        );
+        let mut collector = FaultCollector::new_restart(GatewayRequestId::new(77)).unwrap();
+        exchange(&mut observed, &mut collector).unwrap();
+        assert_eq!(observed.into_inner().writes, 1);
+        let dir = std::env::temp_dir().join(format!("cansim-r5-cli-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let raw = dir.join("serial.diag");
+        let json = dir.join("report.json");
+        capture
+            .snapshot()
+            .unwrap()
+            .write_text(new_file(&raw).unwrap())
+            .unwrap();
+        assert!(decode(&raw, 77, &json).is_err());
+        decode_selected(&raw, 77, &json, true).unwrap();
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&json).unwrap()).unwrap();
+        assert_eq!(saved["restart"]["reset_reason"], 5);
+        assert_eq!(saved["restart"]["previous"]["boot"], u64::MAX.to_string());
+        assert_eq!(saved["restart"]["previous"]["phase"], "Entered");
+        fs::remove_file(raw).unwrap();
+        fs::remove_file(json).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+    #[test]
     fn partial_query_write_is_not_retried() {
         struct Short(usize);
         impl Write for Short {
@@ -315,5 +394,10 @@ mod tests {
             Ok(Mode::Query { .. })
         ));
         assert!(options(&args("--decode log --id 0 --out new")).is_err());
+        assert!(matches!(
+            options(&args("--decode log --id 77 --out new --restart")),
+            Ok(Mode::Restart(_))
+        ));
+        assert!(options(&args("--decode log --id 77 --out new --restart --restart")).is_err());
     }
 }
