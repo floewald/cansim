@@ -6,12 +6,15 @@ simulation. Hardware measurement layout remains a separate follow-up.
 
 ## Use the panes
 
-Open **Bench** and the example or a generated Python workspace. The document
-contains **Graphics**, **Panel** and **Raw trace**. The top virtual command area contains Start/Advance/Stop/Save and the run state; it
-stays visible when navigating to another workspace or Settings while a run is
-loaded. Recording failures, active storage and uncertainty remain visible.
+Open **Bench** and the example or a generated Python workspace. Bench shows the
+fixed virtual motor setup as host, virtual CAN and simulated ECU; it does not
+discover physical devices or provide topology editing. Choose **Open virtual
+operation** or **Operate** for **Graphics**, **Panel** and **Raw trace**.
+The top virtual command area contains Start/Advance/Stop/Save and the run state;
+while a run is active it remains visible across workspace and Settings
+navigation. Recording failures, active storage and uncertainty remain visible.
 Choose **All**, **Panel**, **Graphics** or **Raw trace** in the top View group
-to focus the document. The workspace browser offers the same individual views.
+to focus the document.
 Changing views does not change the run, and **All** restores the docked panes.
 
 - Drag a pane title to change its position, or open **Move / resize** and use
@@ -51,12 +54,11 @@ valid width preferences survive updates; use **Restore layout** to adopt the
 current defaults. In narrow panes, scroll the signal lanes horizontally to see
 the full time axis.
 
-**Workspace setup** is in the left workspace browser. Use **Hide workspace
-browser** / **Show workspace browser** in the top command area to change the
-available space. Open another definition, recover the current owner or configure
-AI access in that browser. Hiding it does not disconnect or stop anything. The
-new default puts Graphics beside Panel and Raw trace below; existing saved
-layout preferences remain in place until **Restore layout** is chosen.
+**Workspace setup** and AI access are in **Bench**. Opening another definition
+and recovering the current owner remain explicit actions. Changing between
+Bench and Operate does not disconnect or stop anything. The default puts
+Graphics beside Panel and Raw trace below; existing saved layout preferences
+remain in place until **Restore layout** is chosen.
 
 Pane widths are preferred sizes from200 to1200 pixels; wrapping adapts them to
 the available document width. Saved layout input is bounded and validated before

@@ -256,3 +256,46 @@ deferral with acceptance criteria. No new hardware authority follows.
 Next: agree the revised layout and smallest useful topology slice before moving
 or replacing the current virtual run UI. Native review is in progress; the
 temporary review app/server may be open. Do not disturb the user's session.
+
+## Bench setup and virtual operation separation
+
+User approved the corrected direction and asks to consider other protocols.
+Keep this first implementation deliberately scoped to the existing fixed
+motor-target-v1 virtual workspace. Bench offers workspace loading and a
+read-only diagram of the known virtual host, CAN network and simulated motor
+node, labelled as configuration rather than discovered/live hardware. Operate
+contains the existing virtual Panel, Graphics and Raw trace; Analysis contains
+the virtual saved-recording inspector. Remove the duplicated left view browser.
+Navigation never starts, stops,
+connects or replaces a run. Keep the owner mounted, Stop and faults accessible
+across workspaces, AI setup reachable from Bench and guarded physical tools
+unchanged. Other protocols, topology editing, drag-and-drop and physical ECU
+discovery remain future work; diagram terminology must not bake in CAN as the
+only possible network type.
+
+| Claim | Evidence and near miss | Not established |
+| --- | --- | --- |
+| Setup/operation separation | Actual React shell and workspace navigation; no chart/trace visible in Bench; same owner/selection on return | Full editor, native hardware topology |
+| Existing run/authority guards | Producer fixture, running/fault/uncertain/recording regressions across navigation | Physical access, fault resolution |
+| Honest virtual topology | Fixed fixture only, empty state before load, no detected/online inference | Other protocols or dynamic topology support |
+| AI/API impact | Presentation-only; existing workspace/MCP session and grants unchanged | Topology authoring API (backlog WT5 and W2; requires shared authoring contracts) |
+
+Named review risk: view movement must not unmount the session owner, hide Stop
+or activate physical/AI authority. Stop when navigation and uncertainty tests
+plus the existing guarded/recording regressions pass.
+
+Checkpoint: focused real React tests pass for Bench→Analysis→Operate navigation
+with the same running owner, selected evidence and persistent Stop; moving an
+open saved reader across views neither reopens nor replays it. Empty setup does
+not invent a network. The guarded-v2 suite and shell regression pass; the
+navigation handlers issue no control, physical-open or AI-grant action. A
+targeted diff review found no remaining owner-lifetime or guard change. Browser
+fixture inspection used native-produced cyclic DTOs and a bridge stub that
+refuses mutations; light/dark Bench and Operate screenshots are under
+`output/playwright/bench-network-{dark,light}.png` and `bench-operate-dark.png`.
+The fixture omits the actual physical-controls section; native rendering of the
+new layout and narrow-screen usability remain unverified. Reference Node24.21.0/
+npm11.19.0 clean install/build/full aggregate passed with unchanged sampled Git
+state in `target/cansim/validation/1793208732668294000-48826-0/receipt.tsv`.
+An earlier gate's tests passed but its receipt was rejected because a focused
+test was edited during the run; it is not the final receipt.

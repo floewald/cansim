@@ -244,9 +244,17 @@ assert.equal(calls.length, 0, "switching recording presentation never issues nat
 const hardwareSection = all(tree).find(node => node.props?.["data-workspace"] === "hardware");
 assert.equal(all(hardwareSection).find(node => node.type === hardware.HardwareWorkspace)?.type, hardware.HardwareWorkspace,
   "the Hardware document mounts the real candidate list, not the old placeholder");
-const bench = all(tree).find(node => node.props?.["data-workspace"] === "bench");
-assert.ok(all(bench).some(node => node.type === virtualWorkspace.VirtualMotorWorkspace),
-  "Bench keeps the real virtual workspace panel mounted across navigation/Settings");
+const ownedVirtual = all(tree).filter(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
+assert.equal(ownedVirtual.length, 1, "one virtual workspace owner stays mounted across navigation and Settings");
+assert.equal(ownedVirtual[0].props.area, "analysis", "the mounted owner receives the current workspace");
+const navigationCalls = calls.length;
+workspaceButton(tree, "Bench").props.onClick(); tree = renderApp();
+let owner = all(tree).find(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
+assert.equal(owner.props.area, "bench");
+owner.props.onOpenOperate(); tree = renderApp();
+owner = all(tree).find(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
+assert.equal(owner.props.area, "operate", "the topology action opens the same owner's operation view");
+assert.equal(calls.length, navigationCalls, "setup navigation never opens hardware or controls a virtual run");
 const placeholder = shell.BenchPlaceholder();
 const placeholderHtml = renderToStaticMarkup(placeholder);
 assert.match(placeholderHtml, /not implemented/i);

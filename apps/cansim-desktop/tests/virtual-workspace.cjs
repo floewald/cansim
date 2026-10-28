@@ -79,6 +79,8 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
 (async () => {
   const h = harness(); h.render(); h.render(); assert.equal(h.calls.length, 0);
   assert.equal(!!h.node('div', 'Virtual workspace setup'), true, 'setup is discoverable before opening');
+  assert.match(h.html(), /Open a virtual workspace to see its network setup/);
+  assert.ok(!h.node('section', 'Configured virtual network'), 'no topology is invented before a workspace is loaded');
   assert.match(h.html(), /Next step:.*Open example/);
   const settled = {uncertain:false, busy:false, jobRunning:false, readerSubmitting:false, jobError:null};
   assert.match(h.guide({...ready, phase:'running', requestedTargetTicks:600, latestStatus:null, statusPeriodMs:1000}, settled), /1000 ms/);
@@ -142,7 +144,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   click(h, 'All views');
   assert.equal(h.node('section', 'Panel pane').props.hidden, false);
   assert.equal(h.node('section', 'Raw trace pane').props.hidden, false);
-  click(h, 'Browser Raw trace');
+  click(h, 'Raw trace view');
   assert.equal(h.node('button', 'Raw trace view').props['aria-pressed'], true);
   assert.equal(h.node('section', 'Raw trace pane').props.hidden, false);
   assert.equal(h.node('section', 'Graphics pane').props.hidden, true);

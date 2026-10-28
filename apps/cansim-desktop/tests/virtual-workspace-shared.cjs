@@ -66,10 +66,11 @@ function harness({preview = false, toolbar = false, navigation = false} = {}) {
     return require(name);
   }});
   function TestWorkspace() {
-    const [active, setActive] = React.useState(true);
+    const [area, setArea] = React.useState('operate');
+    const active = area === 'operate';
     return React.createElement(React.Fragment, null,
-      navigation && React.createElement('button', {onClick: () => setActive(!active)}, 'Switch simulated workspace'),
-      React.createElement('div', {hidden: !active}, React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active})));
+      navigation && React.createElement('button', {onClick: () => setArea(current => current === 'operate' ? 'bench' : current === 'bench' ? 'analysis' : 'operate')}, 'Switch simulated workspace'),
+      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area}));
   }
   const root = createRoot(host.root);
   const props = node => node[Object.keys(node).find(k => k.startsWith('__reactProps'))];

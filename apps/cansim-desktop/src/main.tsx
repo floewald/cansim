@@ -293,7 +293,9 @@ export function App() {
     onRestorePanes={() => { setChartsVisible(true); setTracesVisible(true); }}
     physicalToolsVisited={physicalToolsVisited} toolbar={toolbar} virtualToolbarRef={setVirtualToolbarTarget}>
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /><CanHardwareSetup /></section>
-    <section data-workspace="bench" hidden={workspace !== "bench"}><VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} active={workspace === "bench" && !settingsOpen} /></section>
+    {/* One owner survives every workspace switch; its setup and operation
+        presentations are hidden independently inside the component. */}
+    <VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} area={workspace} active={workspace === "operate" && !settingsOpen} onOpenOperate={() => navigate("operate")} />
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
     <h1>{mode === "motor" ? "Virtual workbench" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
     {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}

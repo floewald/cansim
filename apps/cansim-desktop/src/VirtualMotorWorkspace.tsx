@@ -45,8 +45,8 @@ export function nextVirtualStep(report: Snapshot | null, state: {
     if (!report.latestStatus) return `Choose Advance 100 ms to progress toward a status publication (every ${report.statusPeriodMs} ms).`;
     return "Inspect Graphics and Raw trace. Change a target and Advance again, or Stop to finish.";
   }
-  if (report.recording?.state === "saved") return "Open Saved virtual recordings below to inspect original facts; this does not replay the model.";
-  if (report.recording) return "Choose Save virtual recording, wait for success, then open Saved virtual recordings below.";
+  if (report.recording?.state === "saved") return "Open Saved virtual recordings in Analysis to inspect original facts; this does not replay the model.";
+  if (report.recording) return "Choose Save virtual recording, wait for success, then open Saved virtual recordings in Analysis.";
   return "This was a memory-only run; there is no recording to save. Inspect retained results or choose New virtual run.";
 }
 
@@ -110,7 +110,9 @@ function VirtualAiAccess() {
   </section>;
 }
 
-export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {toolbarTarget?: HTMLElement | null; active?: boolean} = {}) {
+export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", onOpenOperate}: {
+  toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; onOpenOperate?: () => void;
+} = {}) {
   const [path, setPath] = useState("");
   const [report, setReport] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -133,7 +135,6 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
   const [detached, setDetached] = useState<GraphicsDescriptor | null>(null);
   const detachGeneration = useRef(0);
   const dragged = useRef<Pane | null>(null);
-  const [browserOpen, setBrowserOpen] = useState(true);
   const [focusedPane, setFocusedPane] = useState<Pane | "all">("all");
   function saveLayout(next: ReturnType<typeof defaultLayout>) {
     setLayout(next);
@@ -336,9 +337,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
 
   // The portal moves presentation, not ownership: guards and handlers remain in
   // this component even while Bench or Settings are hidden by the shell.
-  const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!report && !active}>
+  const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!active && !running && !uncertain && !jobRunning && !jobError && !report?.fault && report?.phase !== "faulted" && report?.recording?.state !== "failed"}>
     <div className="virtual-command-row"><strong>Virtual workspace</strong>
-      <button hidden={!active} onClick={() => setBrowserOpen(value => !value)} aria-expanded={browserOpen} aria-controls="virtual-workspace-browser">{browserOpen ? "Hide workspace browser" : "Show workspace browser"}</button>
       {report ? <><span className="virtual-command-source">Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms{report.recording ? ` · recording ${report.recording.state}` : " · memory only"}</span>
         <div className="virtual-run-controls" aria-label="Host virtual run controls">
           <button onClick={() => control({ kind: "start" })} disabled={!mayStart} aria-label="Start virtual run">Start</button>
@@ -358,28 +358,35 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
     {(report?.fault || report?.phase === "faulted") && <p className="error" role="alert">Virtual run fault: {report.fault || "details unavailable"}</p>}
     {report?.recording?.state === "failed" && <p className="error" role="alert">Virtual recording failed{report.recording.failure ? `: ${report.recording.failure}` : "."}</p>}
   </section>;
-  if (browserPreview) return <section className="card"><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
-  return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace">
-    <h2>Virtual motor workspace</h2>
+  if (browserPreview) return <section className="card" hidden={area !== "bench" && area !== "operate"}><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
+  return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace" hidden={area !== "bench" && area !== "operate" && !(area === "analysis" && report)}>
+    <h2>{area === "bench" ? "Bench setup" : area === "analysis" ? "Virtual recordings" : "Virtual operation"}</h2>
     {toolbarTarget ? createPortal(virtualCommands, toolbarTarget) : virtualCommands}
-    <div className="virtual-workspace-body"><aside className="virtual-workspace-browser" id="virtual-workspace-browser" hidden={!browserOpen} aria-label="Virtual workspace browser">
-    <h3>Workspace</h3>
-    {report && <nav className="virtual-browser-views" aria-label="Workspace views">
-      <strong>{report.name} · virtual</strong>
-      {([['panel', 'Panel'], ['graphics', 'Graphics'], ['trace', 'Raw trace']] as const).map(([pane, label]) =>
-        <button key={pane} aria-label={`Browser ${label}`} aria-pressed={focusedPane === pane} onClick={() => setFocusedPane(pane)}>{label}</button>)}
-    </nav>}
-    <h3>Workspace setup</h3><div aria-label="Virtual workspace setup" className="virtual-workspace-setup"><div className="filters">
+    <section className="virtual-bench" aria-label="Virtual bench setup" hidden={area !== "bench"}>
+    <div className="virtual-bench-heading"><div><h3>Network setup</h3><p>Define your virtual workspace and inspect its configured participants.</p></div>{report && onOpenOperate && <button onClick={onOpenOperate}>Open virtual operation</button>}</div>
+    <div aria-label="Virtual workspace setup" className="virtual-workspace-setup"><div className="filters">
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>
       <details><summary>AI access and workspace setup</summary><VirtualAiAccess /></details>
       <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
-    </div></div></aside><div className="virtual-workspace-document">
+    </div></div>
+    {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
+    {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input.</p>}
+    {report ? <section className="virtual-topology" aria-label="Configured virtual network">
+      <header><div><h3>{report.name}</h3><p>Configured virtual motor workspace · motor-target-v1</p></div><span>Virtual</span></header>
+      <ol className="virtual-topology-flow">
+        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="1"/><path d="M12 17v4M8 21h8"/></svg><div><strong>Cansim host</strong><small>Virtual controller</small></div></li>
+        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 12h20M7 12V7m10 5v5"/><circle cx="7" cy="5" r="2"/><circle cx="17" cy="19" r="2"/></svg><div><strong>Virtual CAN</strong><small>Simulated network</small></div></li>
+        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><div><strong>Simulated motor ECU</strong><small>Virtual participant</small></div></li>
+      </ol><p className="signal-source">Configuration view of the fixed virtual model. No physical connection or ECU presence is inferred.</p>
+    </section> : <p className="virtual-topology-empty">Open a virtual workspace to see its network setup.</p>}
+    <p className="signal-source">Network editing and additional communication protocols are not available in this view yet.</p>
+    </section><section className="virtual-workspace-document" aria-label="Virtual operation" hidden={area !== "operate"}>
     <p className="subtitle" aria-label="Suggested next step">Virtual only · manual stepping · no hardware. Next step: {nextVirtualStep(report, {uncertain, busy, jobRunning, readerSubmitting, jobError})}</p>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; {jobRunning ? "Stop waits for the active storage operation." : "Stop remains available for a running virtual run."}</p>}
-    {!report && <p>Open the bundled example or a generated version1/version2/version3 motor-target-v1 workspace. Opening does not start it.</p>}
+    {!report && <p>Open the bundled example or a generated version1/version2/version3 motor-target-v1 workspace in Bench. Opening does not start it.</p>}
     {report && <>
       <p className="virtual-run-summary"><strong>{report.name}</strong> · Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
       <div aria-label="Virtual recording status">
@@ -443,9 +450,10 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true}: {to
             </dl><code>{selectedObservation.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code>
             <p>Virtual observations and model status, not physical position or live health.</p></>}
       </aside></div>
-      <VirtualWorkspaceRecordings key={report.instanceId} recording={report.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
-        onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </>}
-    </div></div>
+    </section><section aria-label="Virtual recording analysis" hidden={area !== "analysis"}>
+      {report && <VirtualWorkspaceRecordings key={report.instanceId} recording={report.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
+        onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />}
+    </section>
   </section>;
 }

@@ -45,13 +45,13 @@ signals; reviewing the implementation against the proposal remains open, as
 does reopening the saved recording in the native reader. This is
 software-only and grants no hardware permission.
 
-The user has since corrected the intended workspace responsibilities: Bench
-should configure network topology rather than contain chart/raw measurement
-views, and the workspace browser duplicates top navigation. See the
-[review correction](linked-workbench-implementation.md#review-correction--workspace-responsibilities)
-before further UI implementation. The native review app and server may be open;
-do not interrupt the user's review. Define the revised layout and topology slice
-before relocating existing functions; preserve AI access and status visibility.
+The user corrected and approved the workspace responsibilities. Bench now
+shows a read-only fixed virtual topology and setup, Operate holds the virtual
+panel/chart/trace, and Analysis holds its saved-recording reader. Duplicate
+browser navigation is removed. See the [separation checkpoint](linked-workbench-implementation.md#bench-setup-and-virtual-operation-separation)
+for tests and limits. Native review of this new arrangement, topology editing,
+physical topology and other protocols remain open. Preserve AI access, active
+session ownership and status visibility while continuing this work.
 
 ## Preserved state and limits
 
