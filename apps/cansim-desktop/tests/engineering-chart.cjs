@@ -48,6 +48,22 @@ const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Chi
 const render = (input = [series]) => { cursor = 0; return component.EngineeringChart({ series: input, selectedSequence: "2", onSelect: value => { selected = value; }, sourceLabel: "Historical test source" }); };
 const compact = () => { cursor = 0; return component.EngineeringChart({series:[series], selectedSequence:'2', onSelect:()=>{}, sourceLabel:'Virtual', compactLegend:true}); };
 assert.ok(all(compact()).some(node => node.type === 'details' && node.props.className === 'chart-legend-disclosure'), 'compact chart provides a collapsed signal legend');
+const compactTree = compact();
+const timeDetails = all(compactTree).find(node => node.type === 'details' && node.props.className === 'chart-time-disclosure');
+assert.ok(timeDetails && !timeDetails.props.open, 'occasional time controls start folded');
+assert.ok(all(timeDetails).some(node => node.type === 'summary' && node.props.children === 'Time navigation'));
+assert.ok(all(timeDetails).some(node => node.type === 'button' && node.props.children === 'Fit history'));
+assert.ok(all(compactTree).some(node => node.type === 'button' && node.props.children === 'Follow latest'), 'follow action remains visible');
+assert.ok(renderToStaticMarkup(compactTree).includes('Loaded history'), 'current view mode remains visible');
+all(timeDetails).find(node => node.type === 'button' && node.props['aria-label'] === 'Zoom in').props.onClick();
+assert.ok(renderToStaticMarkup(compact()).includes('View paused'), 'manual navigation reports its paused view even with the menu closed');
+all(compact()).find(node => node.type === 'button' && node.props.children === 'Resume following').props.onClick();
+assert.ok(renderToStaticMarkup(compact()).includes('Following samples'));
+all(compact()).find(node => node.type === 'button' && node.props.children === 'Pause following').props.onClick();
+all(compact()).find(node => node.type === 'button' && node.props.children === 'Fit history').props.onClick();
+assert.equal(samples.length, 5, 'time navigation leaves source evidence intact');
+
+
 assert.equal(all(compact()).filter(node => node.type === 'circle').length, 5, 'collapsing the legend preserves every observed marker');
 assert.equal(all(compact()).find(node => node.type === 'svg' && node.props.role === 'group').props.viewBox, '0 0 840 173', 'compact legend retains the full-size lane');
 assert.ok(!all(render()).some(node => node.props?.className === 'chart-legend-disclosure'), 'existing charts retain the default legend');

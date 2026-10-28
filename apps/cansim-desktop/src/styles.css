@@ -51,7 +51,14 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 14px; }
 .engineering-chart--compact { display: block; min-width: 0; }
 .engineering-chart--compact .chart-legend-disclosure { position: relative; }
-.engineering-chart--compact .chart-legend-disclosure[open] .chart-legend { position: absolute; z-index: 2; width: min(280px, 100%); max-height: 300px; background: var(--wb-surface); border: 1px solid var(--wb-border); padding: 8px; }
+.engineering-chart--compact .chart-legend-disclosure[open] .chart-legend { position: absolute; z-index: 2; width: min(280px, 80vw); max-height: 300px; background: var(--wb-surface); border: 1px solid var(--wb-border); padding: 8px; }
+/* These menus only change the chart view; run and fault controls stay outside. */
+.chart-compact-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0; }
+.chart-compact-toolbar > span { color: var(--wb-muted); font-size: 12px; }
+.chart-time-disclosure { position: relative; }
+.chart-time-disclosure summary { cursor: pointer; }
+.chart-time-options { position: absolute; z-index: 3; top: 100%; left: 0; width: min(440px, 75vw); padding: 10px; border: 1px solid var(--wb-border); background: var(--wb-surface); box-shadow: 0 4px 12px #0002; }
+.chart-time-options .chart-controls + .chart-controls { margin-top: 8px; }
 .engineering-chart--compact .chart-scroll { max-width: 100%; }
 .engineering-plot { min-width: 0; }
 .chart-scroll { max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }

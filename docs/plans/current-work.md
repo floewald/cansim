@@ -1,6 +1,6 @@
 # Current work — compact working document
 
-Updated: 2026-10-27. Inspect Git before acting; this is not hardware permission.
+Updated: 2026-10-28. Inspect Git before acting; this is not hardware permission.
 
 ## Integrated milestone
 
@@ -27,31 +27,15 @@ frontend/docs/native acceptance and nine finalized original facts. No HIL claim.
 
 ## Current authorized outcome
 
-User authorizes continuation until a real blocker. Branch
-`codex/compact-workbench` starts from synchronized `2cfd83f`. Follow the
-[bounded compact plan](compact-workbench.md): fold routine virtual setup and
-successful job detail; keep host lifecycle/pending/faults visible; add guarded
-host-controls left/right and Restore without changing authority or owners.
-
-Virtual and guarded regressions were RED then green. Focused virtual/shared/
-recording, guarded/saved-reader and300-poll reconciliation tests pass, including
-actual pane DOM identity and zero native calls during layout/navigation.
-One targeted read-only review PASSes guard visibility/lifetime and responsive
-layout; no findings. Final reference frontend install/build/full aggregate
-PASSes with unchanged sampled Git state; exact receipt is in the compact plan.
-Native generated-panel flow/Restore/Stop/Save/reopen PASSes with nine original
-facts. At1180×820 all panel readouts and the first chart lane are visible;
-x-axis/Raw trace still need scrolling. Separate synthetic browser guarded
-preview PASSes side-swap/Restore/view switches, not physical/native acceptance.
-Owned app/tab/servers closed. Core/native source/dependencies unchanged; reuse
-applicable PR108/107 evidence. This slice is ready for integration; inspect
-Git/PR state before repeating checks.
-
-Automation impact is presentation-only. Same existing native/MCP services,
-permission boundaries and historical/source labels remain. No physical MCP
-parity or new physical permission is claimed. Finish this bounded UI outcome
-and integrate before unrelated work. The next actual hardware step is a fresh
-servo preflight/current bench confirmation, not inferred from old HIL answers.
+PR110 merged at `96e1ac5`; main was fetched and matched origin before starting
+independent branch `codex/linked-workbench-focus` in the separate
+`cansim-linked-workbench-focus` worktree. Follow the
+[virtual graphics focus plan](linked-workbench-focus.md): compact optional time
+controls and use the existing light/dark signal colors. This is software-only;
+the separate Rust gateway experiment is intentionally unmerged and must not be
+incorporated here. Frontend gate and synthetic light/dark visual check pass;
+native visual acceptance is pending. Inspect Git and the plan receipt before
+resuming.
 
 ## Preserved state and limits
 

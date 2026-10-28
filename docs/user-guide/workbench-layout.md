@@ -21,6 +21,9 @@ recording progress, errors and uncertainty remain outside the movable panel.
   window, returns to the main document without Stop or Save.
 
 **Signals** opens the compact graph legend for search and signal visibility.
+**Time navigation** contains fit, window duration, pan, zoom and reset controls;
+the current view mode and follow/pause action remain visible. These change the
+view only, not the virtual run or recording.
 **Workspace details** contains session identity, run semantics, recording
 explanations and the last successful job. **Virtual run / revision** in the
 graph expands its source identity without pushing routine prose ahead of data.

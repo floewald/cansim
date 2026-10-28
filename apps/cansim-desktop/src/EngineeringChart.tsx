@@ -53,27 +53,37 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
         </tbody>)}
       </table>{catalog.length === 0 && <p>No matching signals. Plotted visibility is unchanged.</p>}
     </aside>;
+  const followControl = viewport.mode === "follow" ? <button onClick={() => setViewport(current => pauseChart(current, latest))}>Pause following</button>
+    : <button onClick={follow}>{viewport.mode === "paused" ? "Resume following" : "Follow latest"}</button>;
+  const viewState = <span>{viewport.mode === "paused" ? "View paused" : viewport.mode === "follow" ? "Following samples" : "Loaded history"}</span>;
+  const timeWindow = <><button onClick={fit}>Fit history</button>
+    <label>Time window<select aria-label="Chart time window duration" value={viewport.windowMs} disabled={viewport.mode === "paused"}
+      onChange={event => { const windowMs = Number(event.target.value); if ([1000, 5000, 10000, 30000].includes(windowMs)) setViewport(current => ({ ...current, windowMs })); }}>
+      {[1000, 5000, 10000, 30000].map(duration => <option key={duration} value={duration}>{duration / 1000} s</option>)}
+    </select></label></>;
+  const timeNavigation = <div className="chart-controls" role="group" aria-label="Chart time navigation">
+    <button onClick={() => pan(-0.25)} title="Pan one quarter-window earlier">Earlier</button>
+    <button onClick={() => pan(0.25)} title="Pan one quarter-window later">Later</button>
+    <button onClick={() => zoom(0.5)} aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" className="chart-tool-icon" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M6 10h8m-4-4v8"/></svg></button>
+    <button onClick={() => zoom(2)} aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" className="chart-tool-icon" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M6 10h8"/></svg></button>
+    <button onClick={() => setViewport(initialChartViewport(defaultFollowing))}>Reset time</button>
+  </div>;
   return <div className={compactLegend ? "engineering-chart engineering-chart--compact" : "engineering-chart"}>
-    {compactLegend ? <details className="chart-legend-disclosure"><summary>Signals</summary>{legend}</details> : legend}
+    {!compactLegend && legend}
     <div className="engineering-plot">
       <p className="signal-source">{sourceLabel}</p>
-      <div className="chart-controls" role="group" aria-label="Chart time window">
-        {viewport.mode === "follow" ? <button onClick={() => setViewport(current => pauseChart(current, latest))}>Pause following</button>
-          : <button onClick={follow}>{viewport.mode === "paused" ? "Resume following" : "Follow latest"}</button>}
-        <button onClick={fit}>Fit history</button>
-        <label>Time window<select aria-label="Chart time window duration" value={viewport.windowMs} disabled={viewport.mode === "paused"}
-          onChange={event => { const windowMs = Number(event.target.value); if ([1000, 5000, 10000, 30000].includes(windowMs)) setViewport(current => ({ ...current, windowMs })); }}>
-          {[1000, 5000, 10000, 30000].map(duration => <option key={duration} value={duration}>{duration / 1000} s</option>)}
-        </select></label>
-        <span>{viewport.mode === "paused" ? "View paused" : viewport.mode === "follow" ? "Following samples" : "Loaded history"}</span>
-      </div>
-      <div className="chart-controls" role="group" aria-label="Chart time navigation">
-        <button onClick={() => pan(-0.25)} title="Pan one quarter-window earlier">Earlier</button>
-        <button onClick={() => pan(0.25)} title="Pan one quarter-window later">Later</button>
-        <button onClick={() => zoom(0.5)} aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 24 24" className="chart-tool-icon" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M6 10h8m-4-4v8"/></svg></button>
-        <button onClick={() => zoom(2)} aria-label="Zoom out" title="Zoom out (−)"><svg viewBox="0 0 24 24" className="chart-tool-icon" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6M6 10h8"/></svg></button>
-        <button onClick={() => setViewport(initialChartViewport(defaultFollowing))}>Reset time</button>
-      </div>
+      {compactLegend ? <>
+        <div className="chart-compact-toolbar" role="group" aria-label="Chart view">
+          <details className="chart-legend-disclosure"><summary>Signals</summary>{legend}</details>
+          <details className="chart-time-disclosure"><summary>Time navigation</summary>
+            <div className="chart-time-options"><div className="chart-controls">{timeWindow}</div>{timeNavigation}</div>
+          </details>
+          {followControl}{viewState}
+        </div>
+      </> : <>
+        <div className="chart-controls" role="group" aria-label="Chart time window">{followControl}{timeWindow}{viewState}</div>
+        {timeNavigation}
+      </>}
       {shown.length === 0 ? <p>Select a signal from the legend.</p> : <div className="chart-scroll" role="region" aria-label="Scrollable signal lanes" tabIndex={0} aria-describedby={`${clipId}-help`}><svg ref={setPlot} viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
         tabIndex={0} role="group" aria-describedby={`${clipId}-help`} aria-keyshortcuts="ArrowLeft ArrowRight + - Home"
         onKeyDown={event => {

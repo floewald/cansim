@@ -119,6 +119,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   await reply(h, 'Advance 100 ms', observed);
   assert.match(h.html(), /Next step:.*Inspect Graphics and Raw trace/);
   const pointOnly = JSON.parse(h.node('div', 'Cyclic received-status chart').props['data-chart-series']);
+  assert.deepEqual(pointOnly.map(signal => signal.colour), ['var(--wb-signal-actual)', 'var(--wb-signal-target)'], 'virtual signals use theme-aware palette');
   assert.deepEqual(pointOnly.map(series => series.samples.map(sample => sample.rawSequence)), [['8'], ['8']], 'one-shot status renders only its received point');
   assert.match(h.html(), /Latest received status only; no history is inferred/);
   assert.equal(h.calls.at(-1).args.action.deltaMs, 100);
