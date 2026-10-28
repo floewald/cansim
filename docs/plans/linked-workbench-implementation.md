@@ -299,3 +299,14 @@ npm11.19.0 clean install/build/full aggregate passed with unchanged sampled Git
 state in `target/cansim/validation/1793208732668294000-48826-0/receipt.tsv`.
 An earlier gate's tests passed but its receipt was rejected because a focused
 test was edited during the run; it is not the final receipt.
+
+## Integration handoff
+
+The user accepted this bounded UI direction and requested the PR and merge.
+The software gate above exercised code commit `88b8c28` against base `96e1ac5`;
+later changes in this handoff are documentation only. The design skill passes
+Skill Creator structural validation. Native rendering of the revised workspace
+split remains a follow-up; the earlier virtual native run predates this split
+and is not presented as acceptance for it. Other protocols, topology editing,
+physical work, HIL investigation and native recording-reader review remain
+separate. No physical access or new authority follows from UI integration.

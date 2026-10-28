@@ -25,25 +25,16 @@ The beginner exercise/hints are merged in
 to verified head94a8a63. Its [plan](beginner-engineering-workflow.md) records
 frontend/docs/native acceptance and nine finalized original facts. No HIL claim.
 
-## Current authorized outcome
+## UI integration and handoff
 
 PR110 merged at `96e1ac5`; main was fetched and matched origin before starting
 independent branch `codex/linked-workbench-focus`. The user found checkpoint
 `bb8f95e` insufficient: controls still feel embedded in the working area.
-User accepted the [workbench design concept](workbench-design-concept.md) and
-authorized production implementation. Follow the [virtual command-area slice](linked-workbench-implementation.md):
-persistent virtual controls, setup browser and light/dark appearance. The Rust gateway
-experiment remains intentionally unmerged and separate. Inspect Git and the
-plan receipt before resuming. The software checkpoint and browser fixtures pass;
-the native virtual run was walked through after manual Mac unlock. User feedback
-adds a right-side legend with selectable color-matched names, square checkboxes
-and last-loaded signal details; the remaining concept-to-production differences
-stay open. The branch now also has focused view buttons, workspace navigation,
-a selected-frame inspector and clearer expansion controls; inspect the plan for
-fixture and native evidence. The virtual chart now overlays its compatible
-signals; reviewing the implementation against the proposal remains open, as
-does reopening the saved recording in the native reader. This is
-software-only and grants no hardware permission.
+The user approved the software-only UI checkpoint and explicitly requested its
+PR and merge. The [implementation plan](linked-workbench-implementation.md)
+records the fixture, frontend and earlier native evidence, and the revised
+layout's still-pending native check. Inspect Git/PR state rather than assuming
+integration occurred. This is software-only and grants no hardware permission.
 
 The user corrected and approved the workspace responsibilities. Bench now
 shows a read-only fixed virtual topology and setup, Operate holds the virtual
@@ -52,6 +43,11 @@ browser navigation is removed. See the [separation checkpoint](linked-workbench-
 for tests and limits. Native review of this new arrangement, topology editing,
 physical topology and other protocols remain open. Preserve AI access, active
 session ownership and status visibility while continuing this work.
+
+After UI integration, the user intends to resume the separate embedded
+investigation in another session. Its worktree and checkpoint below remain
+intentionally unmerged. Do not merge main into that worktree or perform physical
+work without an appropriate new instruction and the current HIL preflight.
 
 ## Preserved state and limits
 
