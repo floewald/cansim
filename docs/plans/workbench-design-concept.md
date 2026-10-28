@@ -58,3 +58,24 @@ slices. Preserve the separate HIL branch and primary worktree changes.
 The two arrangements differ only in whether the workspace browser is visible;
 this does not compare alternative ribbon structures. Next: user review of the
 command grouping and both themes, then a separately planned production slice.
+
+## Activity-bar iteration
+
+User likes the existing left-side workspace icons and asks to try them with
+the dedicated top command area. Keep Hardware, Bench, Operate, Analysis and
+Settings recognizable with labels. In the concept, choosing an area changes
+only the illustrative browser; the chart, trace, Run/Stop strip and example
+fault stay in place. A browser toggle makes the wide view explicit. Check both
+themes, navigation, fault persistence and narrow layout in the browser. No
+native integration, actual session switch or authority change is implied.
+
+Browser review: at1440×900, the dark layout shows the labeled activity bar
+and open Bench browser; light shows the wider layout with the browser hidden.
+At1180×820 and390×850, the example fault remains above the panes and the
+sidebar/inspector stack as space narrows. Tested Hardware/Analysis selection,
+opening the browser from wide view, hiding it, and retaining the synthetic
+chart, Stop control, selected raw frame and fault label. At390px the chart and
+trace need horizontal scrolling and the page is tall; this is not mobile
+acceptance. Screenshots: `output/playwright/concept-activity-{dark,light,fault,small}.png`.
+Browser console showed only the local fixture favicon404. Browser/server closed.
+No product behavior, services, AI/API permissions or hardware changed.

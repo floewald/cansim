@@ -35,7 +35,9 @@ separate command area, populated workflow and light/dark themes, and strengthen
 the design practice before selecting a production layout. The Rust gateway
 experiment remains intentionally unmerged and separate. Inspect Git and the
 plan receipt before resuming. The offline concept and design practice are
-ready for user review; no production redesign or hardware permission is implied.
+ready for user review. A follow-up adds the requested left activity bar and
+retains the top command area; see the plan for screenshots and limits. No
+production redesign or hardware permission is implied.
 
 ## Preserved state and limits
 
