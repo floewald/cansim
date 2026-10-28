@@ -6,7 +6,7 @@ use cansim_application::{
 use cansim_esp32_serial::{CaptureLimits, DiagnosticCapture, DiagnosticSerial};
 use cansim_physical::{GatewayRequestId, gateway_fault_payload_v2::*, gateway_packet_v2::*};
 use cansim_rust_gateway_experiment::{Guarded, diagnostics::PlatformFailure};
-use observer::{Diagnostic, observe};
+use observer::Diagnostic;
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -174,6 +174,17 @@ fn run_recorded(
     Vec<GatewayPacketV2Type>,
     DiagnosticCapture,
 ) {
+    run_recorded_selected(mode, width, false)
+}
+fn run_recorded_selected(
+    mode: Mode,
+    width: usize,
+    restart: bool,
+) -> (
+    observer::Observation,
+    Vec<GatewayPacketV2Type>,
+    DiagnosticCapture,
+) {
     let registry = ConnectionReservationRegistry::new(1).unwrap();
     let writes = Rc::new(RefCell::new(vec![]));
     let dropped = Rc::new(Cell::new(false));
@@ -188,12 +199,22 @@ fn run_recorded(
         registry: registry.clone(),
         width,
     };
+    if restart {
+        use cansim_physical::gateway_restart_payload_v2::{
+            RestartDiagnostics, RetentionDisposition,
+        };
+        peer.runtime.set_restart_diagnostics(RestartDiagnostics {
+            reset_reason: 5,
+            disposition: RetentionDisposition::Missing,
+            previous: None,
+        });
+    }
     if mode == Mode::BeforeDiscovery {
         peer.fault();
     }
     let mut opens = 0;
     let capture = DiagnosticCapture::new(CaptureLimits::new(4096, 65536, 30_000_000).unwrap());
-    let result = observe(
+    let result = observer::observe_selected(
         &registry,
         || {
             opens += 1;
@@ -207,6 +228,7 @@ fn run_recorded(
         [1; 16],
         1,
         GatewayRequestId::new(1000),
+        restart,
     )
     .unwrap();
     assert_eq!(opens, 1);
@@ -218,6 +240,25 @@ fn run_recorded(
     );
     let writes = writes.borrow().clone();
     (result, writes, capture)
+}
+#[test]
+fn r5_fault_query_preserves_restart_data_without_changing_original_failure() {
+    let (result, writes, _) = run_recorded_selected(Mode::BeforeDiscovery, 7, true);
+    assert!(!result.passed());
+    assert_eq!(result.receipt.state, RxSessionV2State::Failed);
+    let Diagnostic::Restart(json) = result.diagnostic else {
+        panic!("missing R5 report")
+    };
+    let report: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(report["restart"]["reset_reason"], 5);
+    assert_eq!(report["first_fault"]["error_code"], 259);
+    assert_eq!(
+        writes
+            .iter()
+            .filter(|k| **k == GatewayPacketV2Type::FaultQuery)
+            .count(),
+        1
+    );
 }
 fn run(mode: Mode, width: usize) -> (observer::Observation, Vec<GatewayPacketV2Type>) {
     let (r, w, _) = run_recorded(mode, width);

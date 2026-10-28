@@ -87,6 +87,7 @@ pub enum Diagnostic {
     NotNeeded,
     Unavailable(String),
     Report(FaultReport),
+    Restart(String),
 }
 pub struct Observation {
     pub receipt: RxSessionV2Receipt,
@@ -117,13 +118,22 @@ fn known_boot(receipt: &RxSessionV2Receipt) -> Option<u64> {
     })
 }
 impl<P: Read + Write> CapturePort<P> {
-    fn query(&mut self, id: GatewayRequestId, receipt: &RxSessionV2Receipt) -> Diagnostic {
+    fn query(
+        &mut self,
+        id: GatewayRequestId,
+        receipt: &RxSessionV2Receipt,
+        restart: bool,
+    ) -> Diagnostic {
         if let Some(e) = &self.unavailable {
             return Diagnostic::Unavailable(format!(
                 "query inhibited after transport failure: {e}"
             ));
         }
-        let mut collector = match FaultCollector::new(id) {
+        let mut collector = match if restart {
+            FaultCollector::new_restart(id)
+        } else {
+            FaultCollector::new(id)
+        } {
             Ok(c) => c,
             Err(e) => return Diagnostic::Unavailable(e.into()),
         };
@@ -171,13 +181,20 @@ impl<P: Read + Write> CapturePort<P> {
                                 .into(),
                         );
                     }
-                    return Ok(report);
+                    return if restart {
+                        collector
+                            .json()
+                            .map(Diagnostic::Restart)
+                            .map_err(str::to_owned)
+                    } else {
+                        Ok(Diagnostic::Report(report))
+                    };
                 }
             }
             Err("diagnostic reply budget exhausted; no retry".into())
         })();
         match result {
-            Ok(r) => Diagnostic::Report(r),
+            Ok(r) => r,
             Err(e) => Diagnostic::Unavailable(e),
         }
     }
@@ -186,13 +203,15 @@ impl<P: Read + Write> CapturePort<P> {
 /// One reserve/open/capture/failure-query/drop. All protocol decisions remain
 /// in the real receive owner. Only this experimental mode suppresses retries.
 /// The opener must supply bounded reads (50 ms in the explicit CLI).
-pub fn observe<P: Read + Write, C: FnMut() -> u64 + Clone>(
+/// Explicit R5 selection never falls back to the older fault-report schema.
+pub fn observe_selected<P: Read + Write, C: FnMut() -> u64 + Clone>(
     registry: &ConnectionReservationRegistry,
     open: impl FnOnce() -> Result<P, String>,
     mut clock: C,
     nonce: [u8; 16],
     seconds: u64,
     query_id: GatewayRequestId,
+    restart: bool,
 ) -> Result<Observation, String> {
     if !(1..=10).contains(&seconds) || query_id.value() <= 100 {
         return Err("observer requires1..10 seconds and diagnostic ID>100".into());
@@ -235,7 +254,7 @@ pub fn observe<P: Read + Write, C: FnMut() -> u64 + Clone>(
         if run_error.is_none() && receipt.stop_confirmed && receipt.first_fault.is_none() {
             Diagnostic::NotNeeded
         } else {
-            port.query(query_id, receipt)
+            port.query(query_id, receipt, restart)
         }
     });
     Ok(Observation {

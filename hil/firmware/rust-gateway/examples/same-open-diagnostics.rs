@@ -7,8 +7,12 @@ use cansim_application::{
 };
 use cansim_esp32_serial::{CaptureLimits, DiagnosticCapture, DiagnosticSerial};
 use cansim_physical::GatewayRequestId;
+use cansim_physical::{
+    gateway_capture_admission_v2::CaptureAdmissionKindV2,
+    gateway_evidence_payload_v2::EvidenceBodyV2,
+};
 use cansim_rust_gateway_experiment::diagnostics::report_json;
-use fault_observer::{Diagnostic, Observation, observe};
+use fault_observer::{Diagnostic, Observation, observe_selected};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -16,18 +20,19 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const USAGE: &str = "same-open-diagnostics --port ENDPOINT --rust-r4 --isolated-bench --servo-power-off --seconds 1..10 --out NEW_DIRECTORY\nOne serial opening, receive capture only, same-open fault query on failure. No Arm/target/reset/retry/reopen. Fresh bench permission required. USB opening can affect reset lines. Not the normal desktop workflow.";
+const USAGE: &str = "same-open-diagnostics --port ENDPOINT --rust-r4|--rust-r5 --isolated-bench --servo-power-off --seconds 1..10 --out NEW_DIRECTORY\nOne serial opening, receive capture only, same-open fault query on failure. No Arm/target/reset/retry/reopen. Fresh bench permission required. USB opening can affect reset lines. Not the normal desktop workflow.";
 #[derive(Debug, PartialEq)]
 struct Options {
     port: String,
     seconds: u64,
     out: String,
+    restart: bool,
 }
 fn options(args: &[String]) -> Result<Options, String> {
     match args {
         [a, port, b, c, d, e, seconds, f, out]
             if a == "--port"
-                && b == "--rust-r4"
+                && (b == "--rust-r4" || b == "--rust-r5")
                 && c == "--isolated-bench"
                 && d == "--servo-power-off"
                 && e == "--seconds"
@@ -47,6 +52,7 @@ fn options(args: &[String]) -> Result<Options, String> {
                 port: port.clone(),
                 seconds,
                 out: out.clone(),
+                restart: b == "--rust-r5",
             })
         }
         _ => Err(USAGE.into()),
@@ -71,6 +77,9 @@ fn diagnostic_json(o: &Observation, id: GatewayRequestId) -> serde_json::Value {
         Diagnostic::Report(r) => {
             serde_json::json!({"status":"report","report":serde_json::from_str::<serde_json::Value>(&report_json(*r,id)).expect("typed report JSON")})
         }
+        Diagnostic::Restart(json) => {
+            serde_json::json!({"status":"report","report":serde_json::from_str::<serde_json::Value>(json).expect("typed restart JSON")})
+        }
     }
 }
 fn summary_json(
@@ -81,12 +90,32 @@ fn summary_json(
 ) -> serde_json::Value {
     match result {
         Ok(r) => {
-            serde_json::json!({"schema":"cansim-same-open-observation-v1","ok":r.passed() && raw_error.is_none() && archive_error.is_none(),"source_ok":r.passed(),"source_state":format!("{:?}",r.receipt.state),"source_first_fault":r.receipt.first_fault,"run_error":r.run_error,"stop_confirmed":r.receipt.stop_confirmed,"frames":r.receipt.frames.to_string(),"records":r.receipt.records.len(),"omitted_records":r.receipt.omitted_records,"omitted_bytes":r.receipt.omitted_bytes,"diagnostic_request_id":id.value(),"diagnostic":diagnostic_json(r,id),"raw_export_error":raw_error,"archive_export_error":archive_error,"no_motor_command":true,"no_reopen":true})
+            serde_json::json!({"schema":"cansim-same-open-observation-v1","ok":r.passed() && raw_error.is_none() && archive_error.is_none(),"source_ok":r.passed(),"source_state":format!("{:?}",r.receipt.state),"source_first_fault":r.receipt.first_fault,"run_error":r.run_error,"stop_confirmed":r.receipt.stop_confirmed,"frames":r.receipt.frames.to_string(),"last_frame_to_stop_us":last_frame_to_stop_us(&r.receipt),"records":r.receipt.records.len(),"omitted_records":r.receipt.omitted_records,"omitted_bytes":r.receipt.omitted_bytes,"diagnostic_request_id":id.value(),"diagnostic":diagnostic_json(r,id),"raw_export_error":raw_error,"archive_export_error":archive_error,"no_motor_command":true,"no_reopen":true})
         }
         Err(e) => {
             serde_json::json!({"schema":"cansim-same-open-observation-v1","ok":false,"setup_error":e,"raw_export_error":raw_error,"no_motor_command":true,"no_reopen":true})
         }
     }
+}
+fn last_frame_to_stop_us(receipt: &cansim_application::RxSessionV2Receipt) -> Option<u64> {
+    let mut last_frame = None;
+    for record in &receipt.records {
+        if let cansim_application::RxSessionV2Record::Admission(admission) = record {
+            match &admission.classification {
+                CaptureAdmissionKindV2::Evidence {
+                    value,
+                    concern: None,
+                } if matches!(value.body, EvidenceBodyV2::Frame { .. }) => {
+                    last_frame = Some(admission.received_at.value());
+                }
+                CaptureAdmissionKindV2::Stopped { clean: true, .. } => {
+                    return admission.received_at.value().checked_sub(last_frame?);
+                }
+                _ => {}
+            }
+        }
+    }
+    None
 }
 fn run(o: Options) -> Result<(), String> {
     let out = Path::new(&o.out);
@@ -104,7 +133,7 @@ fn run(o: Options) -> Result<(), String> {
     let capture = DiagnosticCapture::new(CaptureLimits::new(4096, 65536, 30_000_000)?);
     let registry = ConnectionReservationRegistry::new(1).map_err(|e| e.to_string())?;
     let origin = Instant::now();
-    let result = observe(
+    let result = observe_selected(
         &registry,
         || {
             serialport::new(&o.port, 115200)
@@ -117,6 +146,7 @@ fn run(o: Options) -> Result<(), String> {
         nonce,
         o.seconds,
         id,
+        o.restart,
     );
     // observe consumes/closes the real stream before any disk export.
     let raw_error = match capture.snapshot() {
@@ -192,6 +222,117 @@ mod tests {
             bad[6] = seconds.into();
             assert!(options(&bad).is_err());
         }
+    }
+    #[test]
+    fn r5_profile_must_be_explicit_and_selects_restart_schema() {
+        let args = [
+            "--port",
+            "/dev/cu.EXPLICIT",
+            "--rust-r5",
+            "--isolated-bench",
+            "--servo-power-off",
+            "--seconds",
+            "1",
+            "--out",
+            "/tmp/create-new",
+        ]
+        .map(str::to_owned);
+        assert!(options(&args).unwrap().restart);
+        let mut invalid = args;
+        invalid[2] = "--rust".into();
+        assert!(options(&invalid).is_err());
+    }
+    #[test]
+    fn last_frame_freshness_uses_admitted_frame_and_clean_stop_host_times() {
+        use cansim_application::{RxSessionV2Receipt, RxSessionV2Record, RxSessionV2State};
+        use cansim_physical::{
+            HostReceiptTimeUs, gateway_capture_admission_v2::CaptureAdmissionRecordV2,
+            gateway_evidence_payload_v2::EvidencePayloadV2,
+            gateway_packet_v2::GatewayPacketV2Codec,
+        };
+        let fixture = include_str!("../../../fixtures/session-v2-rx-cli.hex");
+        let packet = |key: &str| {
+            let hex = fixture
+                .lines()
+                .find_map(|line| {
+                    let (name, data) = line.split_once(' ')?;
+                    (name == key).then_some(data)
+                })
+                .unwrap();
+            let bytes: Vec<u8> = hex
+                .as_bytes()
+                .chunks_exact(2)
+                .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+                .collect();
+            GatewayPacketV2Codec::decode_framed(&bytes).unwrap()
+        };
+        let frame = packet("read.2");
+        let value = EvidencePayloadV2::decode(&frame).unwrap();
+        let stop = packet("read.3");
+        let mut receipt = RxSessionV2Receipt {
+            state: RxSessionV2State::Stopped,
+            stop_confirmed: true,
+            frames: 1,
+            records: vec![RxSessionV2Record::Admission(CaptureAdmissionRecordV2 {
+                packet: frame,
+                received_at: HostReceiptTimeUs::new(200),
+                classification: CaptureAdmissionKindV2::Evidence {
+                    value,
+                    concern: None,
+                },
+            })],
+            first_fault: None,
+            omitted_records: 0,
+            omitted_bytes: 0,
+        };
+        assert_eq!(last_frame_to_stop_us(&receipt), None);
+        receipt
+            .records
+            .push(RxSessionV2Record::Admission(CaptureAdmissionRecordV2 {
+                packet: stop,
+                received_at: HostReceiptTimeUs::new(500),
+                classification: CaptureAdmissionKindV2::Stopped {
+                    next_sequence: 1,
+                    clean: true,
+                },
+            }));
+        assert_eq!(last_frame_to_stop_us(&receipt), Some(300));
+        // Compose the real summary and serial exporter with the Python campaign
+        // verifier; all bytes and the receipt here are synthetic, never HIL.
+        struct Stream;
+        impl std::io::Read for Stream {
+            fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+                bytes[0] = 0;
+                Ok(1)
+            }
+        }
+        impl std::io::Write for Stream {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let capture = DiagnosticCapture::new(CaptureLimits::new(4096, 65536, 30_000_000).unwrap());
+        let mut stream = DiagnosticSerial::new(Stream, capture.clone());
+        std::io::Write::write_all(&mut stream, &[0]).unwrap();
+        std::io::Read::read_exact(&mut stream, &mut [0]).unwrap();
+        let mut raw = Vec::new();
+        capture.snapshot().unwrap().write_text(&mut raw).unwrap();
+        let observation = Ok(Observation {
+            receipt,
+            diagnostic: Diagnostic::NotNeeded,
+            run_error: None,
+        });
+        let summary = summary_json(&observation, GatewayRequestId::new(1000), &None, &None);
+        let python_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../host");
+        let status = std::process::Command::new("python3.12")
+            .env("PYTHONPATH", python_path)
+            .args(["-c", "import json,sys,r5_campaign; r5_campaign.verify_observation(json.loads(sys.argv[1]),sys.argv[2])",
+                &summary.to_string(), std::str::from_utf8(&raw).unwrap()])
+            .status().unwrap();
+        assert!(status.success());
     }
     #[test]
     fn required_export_failure_cannot_report_overall_success() {

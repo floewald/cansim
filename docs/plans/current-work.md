@@ -2,6 +2,24 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## R5 first deployment and marker check — 2026-10-28
+
+One initial flash attempt failed at download-mode sync. A later user-approved
+gateway EN recovery produced a resumed GPIO26 heartbeat. One further explicitly
+requested flash succeeded on gateway MAC `08:3a:f2:b5:81:68`; all three written
+image hashes verified. The concurrent analyser capture ended early (13.23M of
+90M samples). A subsequent five-second passive capture shows GPIO26 toggling,
+GPIO33 activity on D4/blue, and GPIO32 low on D7/purple. The operator corrected
+the previously reversed GPIO32/33 mapping. This does not test the GPIO32 fault
+assertion, validate long captures or explain the failed flash/historical fault.
+Servo supply OFF; ECU not accessed. Detailed local receipt and waveforms:
+`hil/artifacts/r5-pin-check-20261028-qY2i9b/run.md` (ignored). The
+[campaign preparation](gateway-r5-campaign.md) adds the R5 observer and bounded
+segmented supervisor with offline composition, loss/heartbeat/first-failure
+checks and targeted review. No campaign has run; a short separately approved
+HIL pilot is needed before the hour-long run. GPIO-only failures found after
+port closure cannot obtain a same-open diagnostic report.
+
 ## R5 diagnostics — offline verified 2026-10-28
 
 User authorizes expanded diagnostics/offline tests after the paired opening.

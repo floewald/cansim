@@ -1,0 +1,213 @@
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import r5_campaign as campaign
+
+
+def waveform(path, data, rate=100):
+    with zipfile.ZipFile(path, 'x') as z:
+        z.writestr('metadata', f'[device 1]\nsamplerate={rate} Hz\nunitsize=1\ntotal probes=8\n' +
+                   ''.join(f'probe{i+1}=D{i}\n' for i in range(8)))
+        z.writestr('logic-1-1', bytes(data))
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_full_capture_requires_heartbeat_and_no_failure_marker(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'wave.sr'
+            waveform(p, ([0] * 10 + [64] * 10) * 10)
+            result = campaign.verify_waveform(p, 200, 100, max_gap_seconds=0.5)
+            self.assertEqual(result['samples'], 200)
+            self.assertEqual(result['heartbeat_edges'], 19)
+
+    def test_incomplete_stale_or_failure_marker_refuses(self):
+        for data, samples in [([0, 64] * 99, 200), ([0] * 200, 200),
+                              ([128, 64] * 100, 200)]:
+            with self.subTest(data=data[:2]), tempfile.TemporaryDirectory() as d:
+                p = Path(d) / 'wave.sr'
+                waveform(p, data)
+                with self.assertRaises(ValueError):
+                    campaign.verify_waveform(p, samples, 100, max_gap_seconds=0.5)
+
+    def test_channel_map_mismatch_is_not_interpreted_as_heartbeat(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'wave.sr'
+            with zipfile.ZipFile(p, 'x') as z:
+                z.writestr('metadata', '[device 1]\nsamplerate=100 Hz\nunitsize=1\ntotal probes=8\n' +
+                           ''.join(f'probe{i+1}={"D7" if i == 6 else f"D{i}"}\n' for i in range(8)))
+                z.writestr('logic-1-1', bytes([0, 64] * 100))
+            with self.assertRaisesRegex(ValueError, 'metadata'):
+                campaign.verify_waveform(p, 200, 100)
+
+    def test_final_receipt_must_have_confirmed_stop_frames_and_complete_raw(self):
+        good = {'schema': 'cansim-same-open-observation-v1', 'ok': True, 'source_ok': True, 'source_state': 'Stopped',
+                'stop_confirmed': True, 'frames': '1', 'omitted_records': 0,
+                'omitted_bytes': 0, 'raw_export_error': None, 'archive_export_error': None,
+                'last_frame_to_stop_us': 300000, 'source_first_fault': None, 'run_error': None,
+                'no_motor_command': True, 'no_reopen': True, 'diagnostic': {'status': 'not_requested'}}
+        raw = ('cansim-serial-diagnostic-v1\nclock=host-monotonic-us-from-wrapper-creation device-receipt=unknown\n'
+               'limits events=4096 bytes=65536 us=30000000\nretained events=2 bytes=2 truncation=None\n'
+               '1 1 2 write ok:1 00\n2 3 4 read ok:1 00\n')
+        campaign.verify_observation(good, raw)
+        for key, value in [('ok', False), ('frames', '0'), ('source_state', 'Failed'),
+                           ('stop_confirmed', False), ('omitted_records', 1),
+                           ('last_frame_to_stop_us', 1000001), ('last_frame_to_stop_us', None)]:
+            bad = dict(good, **{key: value})
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                campaign.verify_observation(bad, raw)
+        with self.assertRaises(ValueError):
+            campaign.verify_observation(good, raw.replace('truncation=None', 'truncation=Limit'))
+        with self.assertRaises(ValueError):
+            campaign.verify_observation(good, raw.rsplit('\n', 2)[0] + '\n')
+
+    def test_first_failure_stops_next_opening_and_preserves_receipts(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            called = []
+            def attempt(path, number):
+                called.append(number)
+                if number == 2:
+                    raise ValueError('early capture exit')
+                return {'samples': 30000000, 'sample_rate_hz': 2000000, 'heartbeat_edges': 10,
+                        'failure_marker_high': False, 'frames': '1'}
+            result = campaign.run_campaign(root, attempt, seconds=3600, max_attempts=10,
+                                           monotonic=lambda: 1.0)
+            self.assertEqual(called, [1, 2])
+            self.assertEqual(result['status'], 'stopped_on_failure')
+            self.assertEqual(result['attempts'], 2)
+            rows = [json.loads(x) for x in (root / 'campaign.jsonl').read_text().splitlines()]
+            self.assertEqual(rows[-1]['reason'], 'early capture exit')
+
+    def test_unvalidated_attempt_result_is_not_a_pass(self):
+        with tempfile.TemporaryDirectory() as d:
+            called = []
+            def bad(_path, number):
+                called.append(number)
+                return {'ok': False}
+            result = campaign.run_campaign(Path(d), bad, seconds=1, max_attempts=5,
+                                           monotonic=lambda: 1.0)
+            self.assertEqual(result['status'], 'stopped_on_failure')
+            self.assertEqual(called, [1])
+
+    def test_interruption_records_ownership_unknown_and_never_starts_next(self):
+        with tempfile.TemporaryDirectory() as d:
+            called = []
+            def interrupted(_path, number):
+                called.append(number)
+                raise KeyboardInterrupt()
+            with self.assertRaises(KeyboardInterrupt):
+                campaign.run_campaign(Path(d), interrupted, seconds=3600, max_attempts=10)
+            self.assertEqual(called, [1])
+            self.assertIn('interrupted_ownership_unknown', (Path(d) / 'campaign.jsonl').read_text())
+
+    def test_early_capture_exit_during_observer_is_not_accepted(self):
+        class Child:
+            def __init__(self, capture):
+                self.capture = capture
+                self.waited = False
+                self.pid = 123
+            def poll(self):
+                return 0 if self.capture and helper.waited else None
+            def wait(self, timeout=None):
+                self.waited = True
+                return 0
+            def terminate(self):
+                raise AssertionError('already exited capture should not be terminated')
+        helper = Child(False)
+        capture = Child(True)
+        class Decision:
+            state = 'ready'
+            reason = 'test'
+        with tempfile.TemporaryDirectory() as d, \
+             patch.object(campaign, 'require_free_ports'), \
+             patch.object(campaign, 'check_identity'), \
+             patch.object(campaign.shutil, 'disk_usage', return_value=type('Disk', (), {'free': 10**9})()), \
+             patch.object(campaign, 'assess', return_value=Decision()), \
+             patch.object(campaign.subprocess, 'Popen', side_effect=[capture, helper]):
+            with self.assertRaisesRegex(ValueError, 'capture ended before observer'):
+                campaign.physical_attempt(Path(d), 1, sigrok=Path('/fake/sigrok'),
+                                          observer=Path('/fake/observer'), connection='1.4',
+                                          sigrok_hash='a' * 64, observer_hash='b' * 64)
+
+    def test_failed_observer_preserves_capture_and_stops_campaign(self):
+        class Capture:
+            pid = 1
+            returncode = None
+            def poll(self):
+                return self.returncode
+            def wait(self, timeout=None):
+                self.returncode = 0
+                return 0
+        class Helper:
+            pid = 2
+            def wait(self, timeout=None):
+                return 1
+        class Decision:
+            state, reason = 'ready', 'test'
+        capture = Capture()
+        with tempfile.TemporaryDirectory() as d, \
+             patch.object(campaign, 'require_free_ports'), patch.object(campaign, 'check_identity'), \
+             patch.object(campaign.shutil, 'disk_usage', return_value=type('Disk', (), {'free': 10**9})()), \
+             patch.object(campaign, 'assess', return_value=Decision()), \
+             patch.object(campaign.subprocess, 'Popen', side_effect=[capture, Helper()]) as popen:
+            def attempt(path, number):
+                return campaign.physical_attempt(path, number, sigrok=Path('/fake/sigrok'),
+                                                 observer=Path('/fake/observer'), connection='1.4',
+                                                 sigrok_hash='a' * 64, observer_hash='b' * 64)
+            result = campaign.run_campaign(Path(d), attempt, seconds=3600, max_attempts=10)
+            self.assertEqual(result['status'], 'stopped_on_failure')
+            self.assertEqual(result['attempts'], 1)
+            self.assertEqual(popen.call_count, 2)
+            rows = (Path(d) / 'attempt-0001/process.jsonl').read_text()
+            self.assertIn('capture_preserved_after_failure', rows)
+
+    def test_complete_fake_children_compose_with_real_waveform_and_receipt_verifiers(self):
+        class Capture:
+            pid, returncode = 1, None
+            def poll(self): return self.returncode
+            def wait(self, timeout=None):
+                self.returncode = 0
+                return 0
+        class Helper:
+            pid = 2
+            def wait(self, timeout=None): return 0
+        class Decision:
+            state, reason = 'ready', 'test'
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            def launch(command, **_):
+                if '--driver' in command:
+                    waveform(root / 'waveform.sr', (bytes(200000) + bytes([64]) * 200000) * 75, 2000000)
+                    return Capture()
+                host = root / 'host'
+                host.mkdir()
+                summary = {'schema': 'cansim-same-open-observation-v1', 'ok': True, 'source_ok': True,
+                           'source_state': 'Stopped', 'stop_confirmed': True, 'frames': '2',
+                           'omitted_records': 0, 'omitted_bytes': 0, 'raw_export_error': None,
+                           'archive_export_error': None, 'last_frame_to_stop_us': 100,
+                           'source_first_fault': None, 'run_error': None, 'no_motor_command': True,
+                           'no_reopen': True, 'diagnostic': {'status': 'not_requested'}}
+                (host / 'observation.json').write_text(json.dumps(summary))
+                (host / 'serial.diag').write_text('cansim-serial-diagnostic-v1\nclock=test\nlimits=test\n'
+                    'retained events=2 bytes=2 truncation=None\n1 1 2 write ok:1 00\n2 3 4 read ok:1 00\n')
+                return Helper()
+            with patch.object(campaign, 'require_free_ports'), patch.object(campaign, 'check_identity'), \
+                 patch.object(campaign.shutil, 'disk_usage', return_value=type('Disk', (), {'free': 10**9})()), \
+                 patch.object(campaign, 'assess', return_value=Decision()), \
+                 patch.object(campaign, 'assess_source', return_value=Decision()), \
+                 patch.object(campaign.subprocess, 'Popen', side_effect=launch):
+                result = campaign.physical_attempt(root, 1, sigrok=Path('/fake/sigrok'),
+                                                   observer=Path('/fake/observer'), connection='1.4',
+                                                   sigrok_hash='a' * 64, observer_hash='b' * 64)
+            self.assertEqual(result['samples'], 30000000)
+            self.assertEqual(result['frames'], '2')
+
+
+if __name__ == '__main__':
+    unittest.main()
