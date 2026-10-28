@@ -28,14 +28,14 @@ frontend/docs/native acceptance and nine finalized original facts. No HIL claim.
 ## Current authorized outcome
 
 PR110 merged at `96e1ac5`; main was fetched and matched origin before starting
-independent branch `codex/linked-workbench-focus` in the separate
-`cansim-linked-workbench-focus` worktree. Follow the
-[virtual graphics focus plan](linked-workbench-focus.md): compact optional time
-controls and use the existing light/dark signal colors. This is software-only;
-the separate Rust gateway experiment is intentionally unmerged and must not be
-incorporated here. Frontend gate and synthetic light/dark visual check pass;
-native visual acceptance is pending. Inspect Git and the plan receipt before
-resuming.
+independent branch `codex/linked-workbench-focus`. The user found checkpoint
+`bb8f95e` insufficient: controls still feel embedded in the working area.
+Follow the [workbench design concept](workbench-design-concept.md): explore a
+separate command area, populated workflow and light/dark themes, and strengthen
+the design practice before selecting a production layout. The Rust gateway
+experiment remains intentionally unmerged and separate. Inspect Git and the
+plan receipt before resuming. The offline concept and design practice are
+ready for user review; no production redesign or hardware permission is implied.
 
 ## Preserved state and limits
 

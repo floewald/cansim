@@ -22,9 +22,10 @@ guidance and a complete Python-panel→run→observe→save/read exercise, with 
 equivalents. That exercise is merged in [PR109](https://github.com/floewald/cansim/pull/109).
 The [compact workbench slice](plans/compact-workbench.md) is merged in PR110;
 it reduces routine setup/status chrome and adds passive guarded placement/Restore.
-The independent [virtual graphics focus](plans/linked-workbench-focus.md) folds
-occasional chart controls and uses theme-aware signal colors;
-physical servo demonstration still requires fresh HIL preflight. Later jobs:
+The independent [workbench design concept](plans/workbench-design-concept.md)
+explores a dedicated command area, populated workflow and light/dark themes in
+response to feedback on the earlier compact graphics checkpoint; physical
+servo demonstration still requires fresh HIL preflight. Later jobs:
 linked trace selection, authoring assistance and a restart recording catalog.
 
 **Priority update, 2026-10-26:** client-independent AI connectivity is important

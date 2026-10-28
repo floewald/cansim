@@ -1,0 +1,60 @@
+# Workbench design concept
+
+Branch `codex/linked-workbench-focus`, base `96e1ac5`. User feedback on
+`bb8f95e`: moving individual chart controls into a triangle still leaves the
+working data and controls embedded together. The user requests a dedicated
+command area, familiar VS Code/Office/CANoe-inspired hierarchy and a design
+process that improves learning and evaluation. Explore dark and light themes.
+The prior checkpoint remains historical, not approval of its UI direction.
+
+## Acceptance
+
+1. A standalone, offline concept depicts a populated virtual workspace with a
+   distinct top command area, work panes and clear source/lifecycle status.
+   It offers browser-visible and wide arrangements of the same concept for review.
+2. Light and One Dark–inspired dark themes retain readable text, signal
+   identity and explicit state labels. Essential actions and fault/connection
+   examples do not rely on color alone. Synthetic/inert behavior is obvious.
+3. Review the actual browser rendering at desktop and narrow widths, test
+   local preview switches, and document limitations. No native service,
+   serial access, connection, recording, control, or physical permission.
+4. Add a reusable, short workbench-design practice and a discoverable skill
+   routing to it, with no replacement of harness or safety requirements.
+
+AI/API: **no product capability change**. The offline concept communicates
+existing intent only and adds no execution or authoring surface. A future
+implementation must use existing shared services, cover changed intent and
+record bounded gaps. No new AI or physical access is granted.
+
+## Review boundary
+
+The user decides whether either layout and palette is a useful direction; this
+concept is not a shipped UI or proof of user acceptance. Production redesign,
+actual fault behavior, native visuals and physical validation remain separate
+slices. Preserve the separate HIL branch and primary worktree changes.
+
+## Evidence — 2026-10-28
+
+- The standalone [concept](../design/workbench-concept.html) uses only local
+  HTML/CSS/JS and illustrative data. Theme, arrangement, command context and
+  fault example change local display state only; run and physical controls are
+  disabled. The sample selected status and bytes are consistent (450 and 600
+  ticks). The graph is illustrative, not an engine fixture or raw recording.
+- Browser checks at1440×900 and800×900 inspected the dark/light views, both
+  arrangements, context changes and a visible fault example. At390px the
+  navigation is hidden, inspector stacks below and the chart needs horizontal
+  scrolling: desktop is the intended review size. Screenshots are ignored
+  `output/playwright/concept-*.png`. Browser-only favicon404; no application
+  errors observed. The local server and browser were closed. No native-window,
+  hardware, real run, complete accessibility audit or user-study claim.
+- Explicit text/foreground pairs on pane backgrounds measured at least4.5:1
+  for both theme text, muted text and fault text; the two light signal colors
+  also exceed4.5:1. This is not a comprehensive contrast audit.
+- Skill Creator structural validation passes; manually reviewed the three
+  workbench-design routing scenarios against the guide and unchanged hardware
+  rules. A fresh-context scenario evaluator and runtime discovery in a new
+  session were not run. `cargo xtask docs` and `git diff --check` pass.
+
+The two arrangements differ only in whether the workspace browser is visible;
+this does not compare alternative ribbon structures. Next: user review of the
+command grouping and both themes, then a separately planned production slice.
