@@ -226,3 +226,33 @@ misleading-axis issue: compatibility is checked against all source series and
 the other charts do not opt in. Reference Node24.21.0/npm11.19.0 frontend clean
 install/build/full aggregate passed with unchanged sampled Git state; final
 `passed` in `target/cansim/validation/1793204114986969000-39386-0/receipt.tsv`.
+
+## Review correction — workspace responsibilities
+
+The user's native review identifies a foundational mismatch: Bench should be
+for creating and inspecting the test setup, not for placing Graphics and Raw
+trace alongside configuration. The left workspace pane also duplicates the
+top view controls. Treat the current arrangement as an implementation checkpoint
+to revise, not approval of the information architecture.
+
+The user's desired Bench direction is a network topology showing the host,
+gateway/connection, CAN networks and participating nodes. Later, participants
+should be addable through a drag-and-drop editor, analogous to planned panel
+authoring. Physical interfaces and their connection/capabilities belong in
+Hardware; a physical ECU can be represented as a participant in the Bench
+and linked to its physical context. A diagram must distinguish configured from
+observed connections and must not infer that a physical ECU is online merely
+because it is configured. Virtual nodes and buses remain first-class.
+
+Proposed next design: Bench configures the network; Operate presents controls
+and live measurement; Analysis inspects recorded evidence. Keep Start/Stop,
+connection state and faults reachable where needed. Remove duplicate navigation
+when moving existing functions, but retain access to virtual simulation, saved
+evidence, and AI/API controls. Do not depict editing, discovery or hardware
+capability as implemented before it exists. GUI authoring needs the same shared
+structured application operations for AI/API users, or an explicitly bounded
+deferral with acceptance criteria. No new hardware authority follows.
+
+Next: agree the revised layout and smallest useful topology slice before moving
+or replacing the current virtual run UI. Native review is in progress; the
+temporary review app/server may be open. Do not disturb the user's session.

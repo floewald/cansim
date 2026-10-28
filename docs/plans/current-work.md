@@ -45,9 +45,17 @@ signals; reviewing the implementation against the proposal remains open, as
 does reopening the saved recording in the native reader. This is
 software-only and grants no hardware permission.
 
+The user has since corrected the intended workspace responsibilities: Bench
+should configure network topology rather than contain chart/raw measurement
+views, and the workspace browser duplicates top navigation. See the
+[review correction](linked-workbench-implementation.md#review-correction--workspace-responsibilities)
+before further UI implementation. The native review app and server may be open;
+do not interrupt the user's review. Define the revised layout and topology slice
+before relocating existing functions; preserve AI access and status visibility.
+
 ## Preserved state and limits
 
-The owned native test app/server are closed. User changes to
+User changes to
 `hil/docs/bench-plan.md`, `hil/docs/hardware-inventory.md` and the untracked
 `hil/config/pulseview/20261020-uart-can-en-gpio25.pvs` remain untouched/uncommitted.
 The Rust gateway experiment worktree is separate and was not merged.
