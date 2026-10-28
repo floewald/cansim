@@ -79,3 +79,11 @@ trace need horizontal scrolling and the page is tall; this is not mobile
 acceptance. Screenshots: `output/playwright/concept-activity-{dark,light,fault,small}.png`.
 Browser console showed only the local fixture favicon404. Browser/server closed.
 No product behavior, services, AI/API permissions or hardware changed.
+
+## Signal legend feedback
+
+The accepted direction includes a directly selectable legend: each signal name
+uses its line's color and has a clear, square checkbox. The concept demonstrates
+visibility toggles only; this does not alter underlying data or select raw
+evidence. See the [implementation checkpoint](linked-workbench-implementation.md#signal-legend-feedback--2026-10-28)
+for production status and evidence.

@@ -48,8 +48,8 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
       <table className="chart-signal-table" aria-label="Signal visibility"><thead><tr><th>Show</th><th>Signal</th><th>Last</th></tr></thead>
         {groups.map(group => <tbody key={group}><tr className="chart-signal-group"><th colSpan={3}><button aria-expanded={!collapsed[group]} onClick={() => setCollapsed(current => ({ ...current, [group]: !current[group] }))}>{collapsed[group] ? "▸" : "▾"} {group}</button></th></tr>
           {!collapsed[group] && catalog.filter(signal => (signal.group ?? "Signals") === group).map(signal => <tr key={signal.id}>
-            <td><input type="checkbox" aria-label={`Show ${signal.label}`} checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/></td>
-            <td><span className="chart-signal-name" style={{ color: signal.colour }}>{signal.label}</span><small>{signal.unit || "raw"}</small></td>
+            <td><input id={`${clipId}-signal-${series.indexOf(signal)}`} type="checkbox" aria-label={`Show ${signal.label}`} checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/></td>
+            <td><label htmlFor={`${clipId}-signal-${series.indexOf(signal)}`}><span className="chart-signal-name" style={{ color: signal.colour }}>{signal.label}</span><small>{signal.unit || "raw"}</small></label></td>
             <td>{signal.samples.at(-1)?.value ?? "—"}</td>
           </tr>)}
         </tbody>)}
@@ -75,8 +75,13 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
     <div className="engineering-plot">
       <p className="signal-source">{sourceLabel}</p>
       {compactLegend ? <>
+        <fieldset className="chart-inline-signals" aria-label="Chart signals">
+          {series.map(signal => <label key={signal.id}>
+            <input type="checkbox" aria-label={`Show ${signal.label}`} checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/>
+            <span className="chart-inline-signal-name" style={{color: signal.colour}}>{signal.label}</span>
+          </label>)}
+        </fieldset>
         <div className="chart-compact-toolbar" role="group" aria-label="Chart view">
-          <details className="chart-legend-disclosure"><summary>Signals</summary>{legend}</details>
           <details className="chart-time-disclosure"><summary>Time navigation</summary>
             <div className="chart-time-options"><div className="chart-controls">{timeWindow}</div>{timeNavigation}</div>
           </details>
@@ -125,7 +130,7 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
               Starting on a marker selects evidence instead. Wheel inside a lane zooms around the pointer.
               Modified gestures and touch remain with the browser.</p>
             <p>For more lanes, use the scrollbars or focus the scroll area and press PageUp/PageDown. The time axis is below the last lane.
-              Search/collapse filters the signal list only; checkboxes control plotted visibility.
+              On charts with a signal catalog, search/collapse filters the list only; checkboxes control plotted visibility.
               Marker click or Enter/Space selects its raw frame. Value-axis editing is not enabled yet.</p>
             <p>Pausing the view does not stop reception or recording. No new sample means no automatic time advance.</p>
           </div>

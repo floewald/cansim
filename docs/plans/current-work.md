@@ -35,7 +35,9 @@ authorized production implementation. Follow the [virtual command-area slice](li
 persistent virtual controls, setup browser and light/dark appearance. The Rust gateway
 experiment remains intentionally unmerged and separate. Inspect Git and the
 plan receipt before resuming. The software checkpoint and browser fixtures pass;
-native virtual walkthrough is pending while the Mac is locked. This is
+native virtual walkthrough is pending while the Mac is locked. User feedback
+adds directly selectable, color-matched signal names and square checkboxes;
+the remaining concept-to-production differences stay open. This is
 software-only and grants no hardware permission.
 
 ## Preserved state and limits

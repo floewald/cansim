@@ -25,7 +25,10 @@ Select a raw sequence in **Raw trace** or a chart marker to link the same
 original sequence across these views; selecting a frame without a plotted
 sample does not invent a chart point.
 
-**Signals** opens the compact graph legend for search and signal visibility.
+The virtual graph shows its signal names and checkboxes above the plot. Select
+a name or checkbox to show or hide that signal; its name uses the same color as
+its plotted observations. Visibility only changes the view, not the run or
+recording. Other charts retain their searchable signal catalog.
 **Time navigation** contains fit, window duration, pan, zoom and reset controls;
 the current view mode and follow/pause action remain visible. These change the
 view only, not the virtual run or recording.

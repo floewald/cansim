@@ -46,8 +46,29 @@ const component = load("EngineeringChart.tsx", name => name === "./chartModel" ?
   } } : require(name));
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const render = (input = [series]) => { cursor = 0; return component.EngineeringChart({ series: input, selectedSequence: "2", onSelect: value => { selected = value; }, sourceLabel: "Historical test source" }); };
-const compact = () => { cursor = 0; return component.EngineeringChart({series:[series], selectedSequence:'2', onSelect:()=>{}, sourceLabel:'Virtual', compactLegend:true}); };
-assert.ok(all(compact()).some(node => node.type === 'details' && node.props.className === 'chart-legend-disclosure'), 'compact chart provides a collapsed signal legend');
+const compact = (input = [series]) => { cursor = 0; return component.EngineeringChart({series:input, selectedSequence:'2', onSelect:value=>{selected=value;}, sourceLabel:'Virtual', compactLegend:true}); };
+const second = {...series, id:'target', label:'Target', colour:'orange'};
+let visibleLegend = compact([series, second]);
+const legendGroup = all(visibleLegend).find(node => node.props?.['aria-label'] === 'Chart signals');
+assert.ok(legendGroup && legendGroup.type === 'fieldset', 'compact signal selectors are visible in the chart');
+assert.equal(all(legendGroup).filter(node => node.type === 'input' && node.props.type === 'checkbox').length, 2);
+for (const signal of [series, second]) {
+  const label = all(legendGroup).find(node => node.type === 'label' && all(node).some(child => child.props?.['aria-label'] === `Show ${signal.label}`));
+  assert.equal(all(label).find(node => node.props?.className === 'chart-inline-signal-name').props.style.color, signal.colour);
+  assert.ok(all(visibleLegend).some(node => node.type === 'path' && node.props.stroke === signal.colour), 'legend and line use the same series color');
+}
+const oldSamples = JSON.stringify([series, second]);
+selected = null;
+all(legendGroup).find(node => node.props?.['aria-label'] === 'Show Position').props.onChange({target:{checked:false}});
+visibleLegend = compact([series, second]);
+assert.equal(all(visibleLegend).filter(node => node.type === 'circle').length, 5, 'hiding one signal leaves the other observations visible');
+assert.equal(all(visibleLegend).find(node => node.props?.['aria-label'] === 'Show Position').props.checked, false);
+assert.equal(all(visibleLegend).find(node => node.props?.['aria-label'] === 'Show Target').props.checked, true);
+assert.equal(selected, null, 'signal visibility is not raw-frame selection');
+assert.equal(JSON.stringify([series, second]), oldSamples, 'signal visibility cannot alter source samples');
+all(visibleLegend).find(node => node.props?.['aria-label'] === 'Show Position').props.onChange({target:{checked:true}});
+states.length = 0;
+
 const compactTree = compact();
 const timeDetails = all(compactTree).find(node => node.type === 'details' && node.props.className === 'chart-time-disclosure');
 assert.ok(timeDetails && !timeDetails.props.open, 'occasional time controls start folded');
@@ -64,11 +85,16 @@ all(compact()).find(node => node.type === 'button' && node.props.children === 'F
 assert.equal(samples.length, 5, 'time navigation leaves source evidence intact');
 
 
-assert.equal(all(compact()).filter(node => node.type === 'circle').length, 5, 'collapsing the legend preserves every observed marker');
+assert.equal(all(compact()).filter(node => node.type === 'circle').length, 5, 'the visible legend preserves every observed marker');
 assert.equal(all(compact()).find(node => node.type === 'svg' && node.props.role === 'group').props.viewBox, '0 0 640 173', 'compact chart keeps lane height while adapting its width');
 assert.ok(!all(render()).some(node => node.props?.className === 'chart-legend-disclosure'), 'existing charts retain the default legend');
 assert.match(renderToStaticMarkup(render()), /Time \(ms\)/);
 assert.match(renderToStaticMarkup(render()), /Last loaded/);
+const fullLegendInput = all(render()).find(node => node.type === 'input' && node.props['aria-label'] === 'Show Position');
+const fullLegendLabel = all(render()).find(node => node.type === 'label' && node.props.htmlFor === fullLegendInput.props.id);
+assert.ok(fullLegendLabel, 'the searchable catalog name is a clickable label for its checkbox');
+assert.equal(all(fullLegendLabel).find(node => node.props?.className === 'chart-signal-name').props.style.color, series.colour);
+
 assert.equal(all(render()).filter(node => node.type === "circle").length, 5);
 all(render()).find(node => node.type === "circle" && node.props["data-raw-sequence"] === "3").props.onClick();
 assert.equal(selected, "3");

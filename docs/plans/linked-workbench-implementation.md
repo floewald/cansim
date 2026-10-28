@@ -78,3 +78,36 @@ inspector and contextual graphics toolbar remain later work.
   → Advance → chart/raw selection → Stop → Save, in both appearances, including
   navigation while running. Do not substitute browser evidence for that check.
   No hardware, serial, physical mutation or AI grant. Rust/native code unchanged.
+
+## Signal legend feedback — 2026-10-28
+
+User asks for a directly selectable legend, signal names colored like their
+lines, and clearer, squarer checkboxes. For the two-signal virtual chart, show
+both signal selectors beside the chart controls without a disclosure. Checkboxes
+change plotted visibility only; they do not select a raw frame or affect the
+run, capture or API. Names keep their series colors in both themes and remain
+readable with checkbox state and labels, not color alone. Retain the searchable
+catalog on other charts. Update the offline concept to demonstrate the same
+interaction. Test visibility/independent series/raw selection, light/dark
+rendering and keyboard/checkbox state; native visual acceptance remains pending.
+
+Legend checkpoint evidence: `test:chart` was RED for the missing visible
+selectors and passes with two independently controlled series. It checks that
+names use their corresponding series color, visibility leaves the other series,
+raw selection and input samples unchanged, and the full searchable catalog
+uses a clickable signal label. Virtual workspace and chart viewport regressions
+pass. Reference Node24.21.0/npm11.19.0 frontend install/build/full aggregate
+passed with unchanged sampled Git state, final `passed` in
+`target/cansim/validation/1793188621912988000-23197-0/receipt.tsv`. A later
+focused test strengthened the unchanged catalog label assertion and passed.
+
+Browser inspection used actual virtual components and an isolated bridge stub
+with the cyclic fixture. At1180×820, both themes show the square checkboxes and
+colored names; mouse unchecking removes only the matching lane and Space restores
+it. The offline concept was also checked with one signal hidden and restored.
+Screenshots are ignored under `output/playwright/virtual-selectable-legend-*`
+and `output/playwright/concept-selectable-legend-*`. The fixture refuses native
+mutations. Browser, temporary fixture and servers were closed. This is not a
+native UI, full accessibility or user study pass; the native walkthrough and
+remaining concept-to-production work are still pending. AI/API impact remains
+presentation-only; hiding a plotted signal is not data deletion or execution.
