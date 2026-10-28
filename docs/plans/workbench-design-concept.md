@@ -83,7 +83,8 @@ No product behavior, services, AI/API permissions or hardware changed.
 ## Signal legend feedback
 
 The accepted direction includes a directly selectable legend: each signal name
-uses its line's color and has a clear, square checkbox. The concept demonstrates
+uses its line's color and has a clear, square checkbox. The legend is beside the plot and
+shows last-loaded value, unit, time and raw reference. The concept demonstrates
 visibility toggles only; this does not alter underlying data or select raw
 evidence. See the [implementation checkpoint](linked-workbench-implementation.md#signal-legend-feedback--2026-10-28)
 for production status and evidence.

@@ -15,7 +15,7 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   const window = chartWindow(viewport, latest);
   // Virtual panes are narrower than the full analysis view; keep labels
   // readable while allowing the complete time range to fit beside the panel.
-  const width = compactLegend ? 640 : 840;
+  const width = compactLegend ? 500 : 840;
   // Read current view data without reattaching listeners on every received
   // sample or pan update; reattachment would cancel an in-progress drag.
   const gestureState = useRef({ viewport, latest });
@@ -71,16 +71,21 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
     <button onClick={() => setViewport(initialChartViewport(defaultFollowing))}>Reset time</button>
   </div>;
   return <div className={compactLegend ? "engineering-chart engineering-chart--compact" : "engineering-chart"}>
-    {!compactLegend && legend}
+    {compactLegend ? <fieldset className="chart-side-signals" aria-label="Chart signals">
+      <legend>Signals</legend><p>{legendLabel}</p>
+      {series.map(signal => {
+        const last = signal.samples.at(-1);
+        const lastValid = last && Number.isFinite(last.value) && Number.isFinite(last.timeMs) && last.timeMs >= 0;
+        return <div className="chart-side-signal" key={signal.id}>
+          <label><input type="checkbox" aria-label={`Show ${signal.label}`} checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/>
+            <span className="chart-inline-signal-name" style={{color: signal.colour}}>{signal.label}</span></label>
+          <small>{!last ? "No samples" : lastValid ? `${last.value} ${signal.unit || "raw"} · ${last.timeMs} ms · raw #${last.rawSequence}` : `Invalid latest sample · raw #${last.rawSequence}`}</small>
+        </div>;
+      })}
+    </fieldset> : legend}
     <div className="engineering-plot">
       <p className="signal-source">{sourceLabel}</p>
       {compactLegend ? <>
-        <fieldset className="chart-inline-signals" aria-label="Chart signals">
-          {series.map(signal => <label key={signal.id}>
-            <input type="checkbox" aria-label={`Show ${signal.label}`} checked={visible(signal)} onChange={event => setVisibility(current => ({ ...current, [signal.id]: event.target.checked }))}/>
-            <span className="chart-inline-signal-name" style={{color: signal.colour}}>{signal.label}</span>
-          </label>)}
-        </fieldset>
         <div className="chart-compact-toolbar" role="group" aria-label="Chart view">
           <details className="chart-time-disclosure"><summary>Time navigation</summary>
             <div className="chart-time-options"><div className="chart-controls">{timeWindow}</div>{timeNavigation}</div>

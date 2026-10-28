@@ -25,9 +25,11 @@ Select a raw sequence in **Raw trace** or a chart marker to link the same
 original sequence across these views; selecting a frame without a plotted
 sample does not invent a chart point.
 
-The virtual graph shows its signal names and checkboxes above the plot. Select
-a name or checkbox to show or hide that signal; its name uses the same color as
-its plotted observations. Visibility only changes the view, not the run or
+The signal legend sits to the right of the virtual graph. Select a name or
+checkbox to show or hide that signal; its name uses the same color as its plotted
+observations. The legend shows the last loaded value, unit, time and raw-frame
+reference, or an explicit empty/invalid state. These are retained observations,
+not a freshness guarantee. Visibility only changes the view, not the run or
 recording. Other charts retain their searchable signal catalog.
 **Time navigation** contains fit, window duration, pan, zoom and reset controls;
 the current view mode and follow/pause action remain visible. These change the

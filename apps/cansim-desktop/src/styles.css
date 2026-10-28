@@ -49,27 +49,32 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .signal-source { margin: 0 0 4px; font-size: 12px; }
 .analysis-session-strip { display: flex; gap: 18px; flex-wrap: wrap; border-block: 1px solid var(--wb-border); padding: 8px 0; color: var(--wb-muted); font-size: 12px; }
 .engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 14px; }
-.engineering-chart--compact { display: block; min-width: 0; }
+.engineering-chart--compact { grid-template-columns: minmax(0, 1fr) 180px; gap: 10px; min-width: 0; }
+.engineering-chart--compact .engineering-plot { grid-column: 1; grid-row: 1; }
 /* These menus only change the chart view; run and fault controls stay outside. */
 .chart-compact-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0; }
 .chart-compact-toolbar > span { color: var(--wb-muted); font-size: 12px; }
-.chart-inline-signals { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; border: 0; padding: 0; margin: 4px 0; }
-.chart-inline-signals label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; }
+.chart-side-signals { grid-column: 2; grid-row: 1; min-width: 0; border: 0; border-left: 1px solid var(--wb-border); padding: 0 0 0 10px; margin: 0; }
+.chart-side-signals legend { padding: 0 4px; font-weight: 600; font-size: 12px; }
+.chart-side-signals p { font-size: 11px; color: var(--wb-muted); margin: 4px 0 8px; }
+.chart-side-signal { padding: 6px 0; border-bottom: 1px solid var(--wb-border); }
+.chart-side-signal label { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; cursor: pointer; overflow-wrap: anywhere; }
+.chart-side-signal small { display: block; color: var(--wb-muted); font-size: 11px; padding: 3px 0 0 21px; overflow-wrap: anywhere; }
 .chart-inline-signal-name { font-weight: 600; }
 /* Keep a native checkbox for keyboard and screen readers, with a square,
    high-contrast visual in both themes. Forced-color mode uses the OS control. */
-.chart-inline-signals input, .chart-signal-table input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; padding: 0; border: 1.5px solid var(--wb-text); border-radius: 1px; background: var(--wb-control); position: relative; cursor: pointer; }
-.chart-inline-signals input:checked, .chart-signal-table input:checked { background: var(--wb-text); }
-.chart-inline-signals input:checked::after, .chart-signal-table input:checked::after { content: ""; position: absolute; width: 7px; height: 4px; left: 3px; top: 3px; border-left: 2px solid var(--wb-surface); border-bottom: 2px solid var(--wb-surface); transform: rotate(-45deg); }
-@media (forced-colors: active) { .chart-inline-signals input, .chart-signal-table input { appearance: auto; } .chart-inline-signals input::after, .chart-signal-table input::after { display: none; } }
+.chart-side-signals input, .chart-signal-table input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; padding: 0; border: 1.5px solid var(--wb-text); border-radius: 1px; background: var(--wb-control); position: relative; cursor: pointer; }
+.chart-side-signals input:checked, .chart-signal-table input:checked { background: var(--wb-text); }
+.chart-side-signals input:checked::after, .chart-signal-table input:checked::after { content: ""; position: absolute; width: 7px; height: 4px; left: 3px; top: 3px; border-left: 2px solid var(--wb-surface); border-bottom: 2px solid var(--wb-surface); transform: rotate(-45deg); }
+@media (forced-colors: active) { .chart-side-signals input, .chart-signal-table input { appearance: auto; } .chart-side-signals input::after, .chart-signal-table input::after { display: none; } }
 
 .chart-time-disclosure { position: relative; }
 .chart-time-disclosure summary { cursor: pointer; }
 .chart-time-options { position: absolute; z-index: 3; top: 100%; left: 0; width: min(440px, 75vw); padding: 10px; border: 1px solid var(--wb-border); background: var(--wb-surface); box-shadow: 0 4px 12px #0002; }
 .chart-time-options .chart-controls + .chart-controls { margin-top: 8px; }
 .engineering-chart--compact .chart-scroll { max-width: 100%; }
-.engineering-chart--compact .chart-scroll svg { min-width: 560px; }
-.engineering-chart--compact .chart-label, .engineering-chart--compact .chart-axis { font-size: 13px; }
+.engineering-chart--compact .chart-scroll svg { min-width: 380px; }
+.engineering-chart--compact .chart-label, .engineering-chart--compact .chart-axis { font-size: 14px; }
 .engineering-plot { min-width: 0; }
 .chart-scroll { max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }
 /* Keep lane/label geometry readable in narrow panes. Extra signals add height,
@@ -110,7 +115,7 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .chart-legend-row small { display: block; color: var(--wb-muted); margin-top: 4px; }
 .chart-swatch { width: 12px; height: 3px; flex-shrink: 0; margin-top: 8px; }
 .trace-select { border: none; padding: 0; background: none; color: var(--wb-text); }
-@media(max-width:700px){.engineering-chart{grid-template-columns:minmax(0,1fr)}.chart-legend{border-right:0;border-bottom:1px solid var(--wb-border);padding:8px 0;max-height:220px}}
+@media(max-width:700px){.engineering-chart{grid-template-columns:minmax(0,1fr)}.engineering-chart--compact{grid-template-columns:minmax(0,1fr) 160px}.chart-legend{border-right:0;border-bottom:1px solid var(--wb-border);padding:8px 0;max-height:220px}}
 .signal-item { display: flex; justify-content: space-between; padding: 6px; text-align: left; width: 100%; }
 .signal-item small { color: var(--wb-muted); }
 .signal-item.selected { background: var(--wb-selection); border-color: var(--wb-focus); }

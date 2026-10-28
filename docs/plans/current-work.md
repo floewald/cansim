@@ -36,8 +36,9 @@ persistent virtual controls, setup browser and light/dark appearance. The Rust g
 experiment remains intentionally unmerged and separate. Inspect Git and the
 plan receipt before resuming. The software checkpoint and browser fixtures pass;
 native virtual walkthrough is pending while the Mac is locked. User feedback
-adds directly selectable, color-matched signal names and square checkboxes;
-the remaining concept-to-production differences stay open. This is
+adds a right-side legend with selectable color-matched names, square checkboxes
+and last-loaded signal details; the remaining concept-to-production differences
+stay open. This is
 software-only and grants no hardware permission.
 
 ## Preserved state and limits

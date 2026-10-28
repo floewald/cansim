@@ -111,3 +111,34 @@ mutations. Browser, temporary fixture and servers were closed. This is not a
 native UI, full accessibility or user study pass; the native walkthrough and
 remaining concept-to-production work are still pending. AI/API impact remains
 presentation-only; hiding a plotted signal is not data deletion or execution.
+
+## Side legend feedback
+
+Place the virtual chart's selectable legend to the right of the graph, following
+existing workbench precedent. Keep each colored signal name and square checkbox;
+show its last loaded value, unit, sample time and raw reference, or an explicit
+empty state. These describe retained observations, not a live freshness claim.
+Visibility remains a presentation action. At constrained widths keep controls
+reachable and let the plot scroll instead of shrinking labels into illegibility.
+Update the concept and guide, exercise independent toggles and missing samples,
+and inspect light/dark browser rendering. The native virtual check and broader
+concept-to-production work remain pending.
+
+Side-legend checkpoint evidence: `test:chart` first failed on the missing side
+legend, then passed for independent visibility, colored names, last value/time/
+raw reference, empty series and an invalid latest sample. Chart gesture and
+virtual workspace tests pass. Reference Node24.21.0/npm11.19.0 frontend clean
+install/build/full aggregate passed with unchanged sampled Git state; final
+`passed` is in `target/cansim/validation/1793194530279530000-27061-0/receipt.tsv`.
+Documentation/diff checks pass.
+
+Browser rendering of the actual virtual components with the controlled cyclic
+fixture at1180×820 shows the side legend and full time axis in light and dark;
+checkbox mouse and Space interaction preserve independent signal visibility.
+The mock bridge refuses mutations. The offline proposal was also rendered at
+1440×900. Screenshots are in ignored `output/playwright/virtual-side-legend-*`
+and `output/playwright/concept-side-legend-dark.png`. The layout may still need
+horizontal scrolling in narrower panes. This remains browser fixture evidence;
+native virtual walkthrough and broader proposal implementation remain pending.
+No serial, hardware, native operation or AI grant was used. The side legend is
+presentation-only and does not change source evidence or application APIs.

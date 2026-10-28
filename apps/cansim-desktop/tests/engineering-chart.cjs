@@ -51,6 +51,10 @@ const second = {...series, id:'target', label:'Target', colour:'orange'};
 let visibleLegend = compact([series, second]);
 const legendGroup = all(visibleLegend).find(node => node.props?.['aria-label'] === 'Chart signals');
 assert.ok(legendGroup && legendGroup.type === 'fieldset', 'compact signal selectors are visible in the chart');
+assert.equal(legendGroup.props.className, 'chart-side-signals', 'selectors belong in a side legend');
+assert.match(renderToStaticMarkup(legendGroup), /Last loaded.*historical/);
+assert.match(renderToStaticMarkup(legendGroup), /6 ticks.*50 ms.*raw #5/, 'last value retains its time and raw link');
+
 assert.equal(all(legendGroup).filter(node => node.type === 'input' && node.props.type === 'checkbox').length, 2);
 for (const signal of [series, second]) {
   const label = all(legendGroup).find(node => node.type === 'label' && all(node).some(child => child.props?.['aria-label'] === `Show ${signal.label}`));
@@ -67,6 +71,13 @@ assert.equal(all(visibleLegend).find(node => node.props?.['aria-label'] === 'Sho
 assert.equal(selected, null, 'signal visibility is not raw-frame selection');
 assert.equal(JSON.stringify([series, second]), oldSamples, 'signal visibility cannot alter source samples');
 all(visibleLegend).find(node => node.props?.['aria-label'] === 'Show Position').props.onChange({target:{checked:true}});
+states.length = 0;
+const emptyLegend = compact([{...series, samples:[]}]);
+assert.match(renderToStaticMarkup(all(emptyLegend).find(node => node.props?.['aria-label'] === 'Chart signals')), /No samples/, 'missing values remain explicit');
+states.length = 0;
+const invalidLegend = compact([{...series, samples:[{...samples[0], value:NaN}]}]);
+assert.match(renderToStaticMarkup(all(invalidLegend).find(node => node.props?.['aria-label'] === 'Chart signals')), /Invalid latest sample.*raw #1/, 'invalid latest samples are not presented as valid values');
+
 states.length = 0;
 
 const compactTree = compact();
@@ -86,7 +97,7 @@ assert.equal(samples.length, 5, 'time navigation leaves source evidence intact')
 
 
 assert.equal(all(compact()).filter(node => node.type === 'circle').length, 5, 'the visible legend preserves every observed marker');
-assert.equal(all(compact()).find(node => node.type === 'svg' && node.props.role === 'group').props.viewBox, '0 0 640 173', 'compact chart keeps lane height while adapting its width');
+assert.equal(all(compact()).find(node => node.type === 'svg' && node.props.role === 'group').props.viewBox, '0 0 500 173', 'compact chart keeps lane height while adapting its width');
 assert.ok(!all(render()).some(node => node.props?.className === 'chart-legend-disclosure'), 'existing charts retain the default legend');
 assert.match(renderToStaticMarkup(render()), /Time \(ms\)/);
 assert.match(renderToStaticMarkup(render()), /Last loaded/);
