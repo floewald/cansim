@@ -315,6 +315,25 @@ restart is distinct from earlier ECU USB power removal/reconnection. A single
 ECU-only USB power-cycle comparison is proposed but needs fresh approval;
 do not repeat clean runs or induce other faults without a bounded agreement.
 
+#### Probe qualification and operator power-down (2026-10-28)
+
+User requests GPIO26 analyser setup for a later remotely operated bounded
+opening campaign. After instructed power-off attachment,user reports wired/test.
+Both ESP aliases present/unowned at preflight. One analyser-only3s/2MHz capture
+completes cleanly,6000000samples. All8channels are steadyHIGH,zero transitions,
+including intended D6/GPIO26,D5/EN and D0/D1 UART. No heartbeat found on another
+channel. This is not a qualified wiring baseline or proof of firmware failure;
+contact/mapping versus source state remains unknown. No ESP serial opening,
+query,captureStart,Arm/target,flash/reset or campaign follows. Local receipt:
+`hil/artifacts/rust-r4c-probe-check-20261028-FVO99S/run.md`.
+
+User leaves and confirms both ESPs/analyser unplugged;servo supply remainsOFF.
+HIL waits until operator returns. Power removal loses prior RAM-fault/boot
+continuity; next action needs fresh preflight and passive heartbeat/probe
+qualification. No remote repower/reset/opening authorized while unavailable.
+Independent UI work should use another chat/worktree from main and leave this
+unmerged investigation intact. No root cause/reproducer/fix is established.
+
 ### R4b — same-open receive diagnostic harness (authorized offline)
 
 User approves continuing diagnostics; the reproducer remains UNKNOWN. Keep the

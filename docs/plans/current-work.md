@@ -2,6 +2,26 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## HIL waiting for operator return — latest 2026-10-28
+
+User wires analyser while at bench and requests test. One analyser-only3s/2MHz
+capture completes with6000000samples; all8channels steadyHIGH,zero transitions,
+including intended GPIO26 (D6) and EN (D5). No heartbeat on another channel.
+Contact/mapping versus firmware state remains UNKNOWN; do not call wiring
+qualified or this a captured watchdog/CAN fault. No ESP serial opening,flash,
+reset,Start/Arm/target or proposed opening campaign occurs. Local originals:
+`hil/artifacts/rust-r4c-probe-check-20261028-FVO99S/run.md`.
+
+User then confirms both ESPs and analyser UNPLUGGED and postpones HIL until
+home. Servo supply OFF; app/server closed,no hardware owner. Prior boot/RAM
+fault continuity ends with power removal. Resume only after fresh operator
+preflight and passive probe/heartbeat qualification. No remote hardware run
+authorized while absent. Earlier healthy native observations below are history.
+
+Keep this HIL investigation on codex/rust-gateway-experiment. User proposes
+independent UI work in another chat: use a separate worktree/branch from current
+main,not this unmerged investigation. No fault fix/merge or UI change here.
+
 ## Latest controlled ECU restart observation — 2026-10-28
 
 User confirms one ECU6 EN press/release,servo OFF,gateway untouched. One native
