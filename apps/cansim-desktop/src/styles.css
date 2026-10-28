@@ -49,10 +49,32 @@ tbody tr:hover, tbody tr.selected-row { background: var(--wb-selection); }
 .signal-source { margin: 0 0 4px; font-size: 12px; }
 .analysis-session-strip { display: flex; gap: 18px; flex-wrap: wrap; border-block: 1px solid var(--wb-border); padding: 8px 0; color: var(--wb-muted); font-size: 12px; }
 .engineering-chart { --chart-direction: light-dark(#704599, #bb88dd); --chart-speed: light-dark(#246b94, #5199c9); display: grid; grid-template-columns: 215px minmax(0, 1fr); gap: 14px; }
-.engineering-chart--compact { display: block; min-width: 0; }
-.engineering-chart--compact .chart-legend-disclosure { position: relative; }
-.engineering-chart--compact .chart-legend-disclosure[open] .chart-legend { position: absolute; z-index: 2; width: min(280px, 100%); max-height: 300px; background: var(--wb-surface); border: 1px solid var(--wb-border); padding: 8px; }
+.engineering-chart--compact { grid-template-columns: minmax(0, 1fr) 180px; gap: 10px; min-width: 0; }
+.engineering-chart--compact .engineering-plot { grid-column: 1; grid-row: 1; }
+/* These menus only change the chart view; run and fault controls stay outside. */
+.chart-compact-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0; }
+.chart-compact-toolbar > span { color: var(--wb-muted); font-size: 12px; }
+.chart-side-signals { grid-column: 2; grid-row: 1; min-width: 0; border: 0; border-left: 1px solid var(--wb-border); padding: 0 0 0 10px; margin: 0; }
+.chart-side-signals legend { padding: 0 4px; font-weight: 600; font-size: 12px; }
+.chart-side-signals p { font-size: 11px; color: var(--wb-muted); margin: 4px 0 8px; }
+.chart-side-signal { padding: 6px 0; border-bottom: 1px solid var(--wb-border); }
+.chart-side-signal label { display: flex; align-items: flex-start; gap: 5px; font-size: 12px; cursor: pointer; overflow-wrap: anywhere; }
+.chart-side-signal small { display: block; color: var(--wb-muted); font-size: 11px; padding: 3px 0 0 21px; overflow-wrap: anywhere; }
+.chart-inline-signal-name { font-weight: 600; }
+/* Keep a native checkbox for keyboard and screen readers, with a square,
+   high-contrast visual in both themes. Forced-color mode uses the OS control. */
+.chart-side-signals input, .chart-signal-table input { appearance: none; flex: none; width: 16px; height: 16px; margin: 0; padding: 0; border: 1.5px solid var(--wb-text); border-radius: 1px; background: var(--wb-control); position: relative; cursor: pointer; }
+.chart-side-signals input:checked, .chart-signal-table input:checked { background: var(--wb-text); }
+.chart-side-signals input:checked::after, .chart-signal-table input:checked::after { content: ""; position: absolute; width: 7px; height: 4px; left: 3px; top: 3px; border-left: 2px solid var(--wb-surface); border-bottom: 2px solid var(--wb-surface); transform: rotate(-45deg); }
+@media (forced-colors: active) { .chart-side-signals input, .chart-signal-table input { appearance: auto; } .chart-side-signals input::after, .chart-signal-table input::after { display: none; } }
+
+.chart-time-disclosure { position: relative; }
+.chart-time-disclosure summary { cursor: pointer; }
+.chart-time-options { position: absolute; z-index: 3; top: 100%; left: 0; width: min(440px, 75vw); padding: 10px; border: 1px solid var(--wb-border); background: var(--wb-surface); box-shadow: 0 4px 12px #0002; }
+.chart-time-options .chart-controls + .chart-controls { margin-top: 8px; }
 .engineering-chart--compact .chart-scroll { max-width: 100%; }
+.engineering-chart--compact .chart-scroll svg { min-width: 380px; }
+.engineering-chart--compact .chart-label, .engineering-chart--compact .chart-axis { font-size: 14px; }
 .engineering-plot { min-width: 0; }
 .chart-scroll { max-height: min(60vh, 560px); overflow: auto; overscroll-behavior: contain; }
 /* Keep lane/label geometry readable in narrow panes. Extra signals add height,
@@ -84,7 +106,7 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .chart-signal-table th { font-size: 10px; }
 .chart-signal-table td:first-child { width: 26px; }
 .chart-signal-table td:last-child { text-align: right; }
-.chart-signal-table input { margin: 0; accent-color: var(--wb-focus); }
+.chart-signal-table label { cursor: pointer; }
 .chart-signal-table small { display: block; color: var(--wb-muted); font-size: 10px; }
 .chart-signal-table .chart-signal-name { font-weight: 600; overflow-wrap: anywhere; }
 .chart-signal-group button { border: 0; padding: 3px 0; background: none; text-align: left; font-size: 11px; width: 100%; }
@@ -93,7 +115,7 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .chart-legend-row small { display: block; color: var(--wb-muted); margin-top: 4px; }
 .chart-swatch { width: 12px; height: 3px; flex-shrink: 0; margin-top: 8px; }
 .trace-select { border: none; padding: 0; background: none; color: var(--wb-text); }
-@media(max-width:700px){.engineering-chart{grid-template-columns:minmax(0,1fr)}.chart-legend{border-right:0;border-bottom:1px solid var(--wb-border);padding:8px 0;max-height:220px}}
+@media(max-width:700px){.engineering-chart{grid-template-columns:minmax(0,1fr)}.engineering-chart--compact{grid-template-columns:minmax(0,1fr) 160px}.chart-legend{border-right:0;border-bottom:1px solid var(--wb-border);padding:8px 0;max-height:220px}}
 .signal-item { display: flex; justify-content: space-between; padding: 6px; text-align: left; width: 100%; }
 .signal-item small { color: var(--wb-muted); }
 .signal-item.selected { background: var(--wb-selection); border-color: var(--wb-focus); }
@@ -156,6 +178,7 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 @media(max-width:700px){.virtual-workbench-details{display:block}}
 .virtual-dock { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .virtual-dock-pane { min-width: min(100%, 200px); flex-grow: 1; overflow: auto; border: 1px solid var(--wb-border); padding: 8px; }
+.virtual-dock-pane[hidden] { display: none; }
 .virtual-dock-pane > header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; cursor: grab; }
 .virtual-dock-pane > header h3 { margin: 0; }
 .virtual-motor-workspace > p, .virtual-motor-workspace > details, .virtual-motor-workspace > div[aria-label="Virtual recording status"] p { margin: 5px 0; }
@@ -173,3 +196,57 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-chart-scroll-hint { color: var(--wb-muted); font-size: 11px; }
 .detached-virtual-graphics { margin: 0; padding: 8px; }
 .detached-virtual-graphics h1, .detached-virtual-graphics p { margin: 4px 0; }
+/* Virtual browser and command strip are presentation-only; the run owner stays
+   mounted when the browser or the Bench document is hidden. */
+.wb-virtual-toolbar-slot { position: sticky; top: 0; z-index: 15; }
+.wb-virtual-toolbar-slot:empty { display: none; }
+.virtual-command-area { padding: 7px 12px; background: var(--wb-toolbar); border-bottom: 1px solid var(--wb-border); }
+.virtual-command-area p { margin: 5px 0 0; font-size: 12px; }
+.virtual-command-row, .virtual-run-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.virtual-view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-left: 1px solid var(--wb-border); padding-left: 10px; }
+.virtual-view-controls[hidden] { display: none; }
+.virtual-view-controls span { color: var(--wb-muted); font-size: 11px; text-transform: uppercase; }
+.virtual-view-controls button[aria-pressed="true"] { background: var(--wb-heading); border-color: var(--wb-focus); }
+.virtual-command-row > strong { margin-right: 6px; font-size: 13px; }
+.virtual-command-source { font-size: 12px; color: var(--wb-muted); margin: 0 6px; }
+.virtual-command-area button { padding: 5px 8px; font-size: 12px; }
+.virtual-motor-workspace[hidden], .virtual-bench[hidden], .virtual-workspace-document[hidden] { display: none; }
+.virtual-bench { padding: 14px; }
+.virtual-bench-heading { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.virtual-bench-heading h3, .virtual-bench-heading p { margin: 0 0 6px; }
+.virtual-bench-heading p { color: var(--wb-muted); }
+.virtual-workspace-setup { margin: 14px 0; }
+.virtual-workspace-setup .filters { align-items: start; }
+.virtual-topology { border: 1px solid var(--wb-border); background: var(--wb-surface); }
+.virtual-topology header { display: flex; justify-content: space-between; gap: 12px; padding: 12px; background: var(--wb-heading); }
+.virtual-topology header h3, .virtual-topology header p { margin: 0; }
+.virtual-topology header p, .virtual-topology header span { color: var(--wb-muted); font-size: 12px; }
+.virtual-topology-flow { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 0; padding: 26px 20px; list-style: none; }
+.virtual-topology-flow li { display: flex; align-items: center; gap: 12px; min-width: 170px; flex: 1; padding: 14px; border: 1px solid var(--wb-border); background: var(--wb-heading); }
+.virtual-topology-flow li + li::before { content: ""; width: 24px; height: 2px; flex: 0 0 24px; margin-left: -27px; background: var(--wb-border); }
+.topology-icon { width: 26px; height: 26px; flex: 0 0 26px; color: var(--wb-muted); }
+.virtual-topology-flow strong, .virtual-topology-flow small { display: block; }
+.virtual-topology-flow small { color: var(--wb-muted); margin-top: 4px; }
+.virtual-topology > p { margin: 0; padding: 0 12px 12px; }
+.virtual-topology-empty { padding: 24px; border: 1px dashed var(--wb-border); color: var(--wb-muted); }
+.virtual-workspace-document { min-width: 0; flex: 1; }
+.virtual-workspace-document > p, .virtual-workspace-document > div[aria-label="Virtual recording status"] p { margin: 5px 0; }
+.virtual-content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 8px; align-items: start; }
+.virtual-frame-inspector { min-width: 0; border: 1px solid var(--wb-border); background: var(--wb-surface); padding: 10px; font-size: 12px; }
+.virtual-frame-inspector header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--wb-border); padding-bottom: 7px; }
+.virtual-frame-inspector header h3 { margin: 0; font-size: 13px; }
+.virtual-frame-inspector header span, .virtual-frame-inspector p, .virtual-frame-inspector dt { color: var(--wb-muted); }
+.virtual-frame-inspector h4 { margin: 14px 0 8px; font-size: 12px; }
+.virtual-frame-inspector dl { margin: 0; }
+.virtual-frame-inspector dl div { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.virtual-frame-inspector dd { margin: 0; text-align: right; }
+.virtual-frame-inspector code { display: block; overflow-wrap: anywhere; padding: 7px; background: var(--wb-heading); }
+.virtual-document-tools summary, .virtual-workspace-setup summary, .virtual-pane-menu summary, .virtual-source summary, .virtual-motor-workspace .chart-time-disclosure summary {
+  display: inline-flex; align-items: center; gap: 8px; list-style: none; padding: 4px 7px; border: 1px solid var(--wb-border); border-radius: 3px; background: var(--wb-surface); font-size: 12px;
+}
+.virtual-document-tools summary::-webkit-details-marker, .virtual-workspace-setup summary::-webkit-details-marker, .virtual-pane-menu summary::-webkit-details-marker, .virtual-source summary::-webkit-details-marker, .virtual-motor-workspace .chart-time-disclosure summary::-webkit-details-marker { display: none; }
+.virtual-document-tools summary::after, .virtual-workspace-setup summary::after, .virtual-pane-menu summary::after, .virtual-source summary::after, .virtual-motor-workspace .chart-time-disclosure summary::after { content: "+"; font-weight: 700; }
+.virtual-document-tools details[open] > summary::after, .virtual-workspace-setup details[open] > summary::after, .virtual-pane-menu[open] > summary::after, .virtual-source[open] > summary::after, .virtual-motor-workspace .chart-time-disclosure[open] > summary::after { content: "−"; }
+.virtual-document-tools summary:focus-visible, .virtual-workspace-setup summary:focus-visible, .virtual-pane-menu summary:focus-visible, .virtual-source summary:focus-visible, .virtual-motor-workspace .chart-time-disclosure summary:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
+@media(max-width:1050px) { .virtual-content-grid { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width:620px) { .virtual-topology-flow { display: grid; } .virtual-topology-flow li + li::before { width: 2px; height: 22px; flex: 0 0 2px; margin-left: 0; } }

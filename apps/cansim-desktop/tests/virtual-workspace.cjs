@@ -14,7 +14,7 @@ function harness(preview = false) {
       vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src', name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), 'utf8'), {
         compilerOptions: {jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
       }).outputText, {exports:result, require(child) {
-        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', {'data-chart-series': JSON.stringify(props.series), 'aria-label': 'Cyclic received-status chart'})};
+        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', {'data-chart-series': JSON.stringify(props.series), 'data-overlay-shared-scale': props.overlaySharedScale, 'aria-label': 'Cyclic received-status chart'})};
         return require(child);
       }}); return result;
     }
@@ -78,7 +78,9 @@ const click = (h, label) => h.node('button', label).props.onClick();
 async function reply(h, action, report) { const request = click(h, action); h.pending.shift().resolve(report); await request; }
 (async () => {
   const h = harness(); h.render(); h.render(); assert.equal(h.calls.length, 0);
-  assert.equal(h.node('details', 'Virtual workspace setup')?.props.open, true, 'setup is discoverable before opening');
+  assert.equal(!!h.node('div', 'Virtual workspace setup'), true, 'setup is discoverable before opening');
+  assert.match(h.html(), /Open a virtual workspace to see its network setup/);
+  assert.ok(!h.node('section', 'Configured virtual network'), 'no topology is invented before a workspace is loaded');
   assert.match(h.html(), /Next step:.*Open example/);
   const settled = {uncertain:false, busy:false, jobRunning:false, readerSubmitting:false, jobError:null};
   assert.match(h.guide({...ready, phase:'running', requestedTargetTicks:600, latestStatus:null, statusPeriodMs:1000}, settled), /1000 ms/);
@@ -97,7 +99,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0].command, 'load_virtual_motor_workspace');
   assert.equal(h.calls[0].args.path, null); assert.equal(h.node('button', 'Open example').props.disabled, true);
   h.pending.shift().resolve(ready); await open; await duplicate;
-  assert.equal(h.node('details', 'Virtual workspace setup').props.open, false, 'loaded workspace folds routine setup');
+  assert.equal(!!h.node('div', 'Virtual workspace setup'), true, 'loaded workspace keeps setup in its browser');
   assert.ok(h.node('details', 'Virtual workspace details'), 'source and successful-job detail have one disclosure');
   assert.match(h.html(), /Next step:.*Start virtual run/);
   assert.match(h.html(), /manual stepping/); assert.match(h.html(), /No status received yet/);
@@ -119,12 +121,35 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   await reply(h, 'Advance 100 ms', observed);
   assert.match(h.html(), /Next step:.*Inspect Graphics and Raw trace/);
   const pointOnly = JSON.parse(h.node('div', 'Cyclic received-status chart').props['data-chart-series']);
+  assert.deepEqual(pointOnly.map(signal => signal.colour), ['var(--wb-signal-actual)', 'var(--wb-signal-target)'], 'virtual signals use theme-aware palette');
   assert.deepEqual(pointOnly.map(series => series.samples.map(sample => sample.rawSequence)), [['8'], ['8']], 'one-shot status renders only its received point');
   assert.match(h.html(), /Latest received status only; no history is inferred/);
   assert.equal(h.calls.at(-1).args.action.deltaMs, 100);
   assert.match(h.html(), /Reported actual<\/dt><dd>10 ticks/); assert.match(h.html(), /raw #8/);
   assert.match(h.html(), /64 earlier observations omitted from this display/); assert.match(h.html(), /not CAN loss/);
   assert.match(h.html(), /0x101/); assert.match(h.html(), /0a 00 ee 02 03 00 64 00/);
+  assert.match(h.html(), /Select a chart marker or raw frame to inspect it/);
+  const selectionCalls = h.calls.length;
+  click(h, 'Inspect virtual raw frame 8');
+  assert.match(h.html(), /Selected frame #8/);
+  assert.match(h.html(), /Reported position<\/dt><dd>10 ticks/);
+  assert.match(h.html(), /Reported target<\/dt><dd>750 ticks/);
+  assert.match(h.html(), /Original frame/);
+  assert.equal(h.calls.length, selectionCalls, 'inspection never calls the native owner');
+  click(h, 'Graphics view');
+  assert.equal(h.node('button', 'Graphics view').props['aria-pressed'], true);
+  assert.equal(h.node('section', 'Panel pane').props.hidden, true);
+  assert.equal(h.node('section', 'Graphics pane').props.hidden, false);
+  assert.match(h.html(), /Selected frame #8/);
+  click(h, 'All views');
+  assert.equal(h.node('section', 'Panel pane').props.hidden, false);
+  assert.equal(h.node('section', 'Raw trace pane').props.hidden, false);
+  click(h, 'Raw trace view');
+  assert.equal(h.node('button', 'Raw trace view').props['aria-pressed'], true);
+  assert.equal(h.node('section', 'Raw trace pane').props.hidden, false);
+  assert.equal(h.node('section', 'Graphics pane').props.hidden, true);
+  click(h, 'All views');
+  assert.equal(h.calls.length, selectionCalls, 'changing views must not affect the run');
   const composed = harness(); composed.render(); await reply(composed, 'Open example', ready);
   await reply(composed, 'Start virtual run', running);
   await reply(composed, 'Advance 100 ms', fixture.observed);
@@ -200,6 +225,8 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(panel.html(), /ECU-reported model position<\/dt><dd>10 ticks/);
   assert.match(panel.html(), /Status received<\/dt><dd>Received \(historical status\)/);
   assert.match(panel.html(), /raw #7/);
+  click(panel, 'Inspect virtual raw frame 7');
+  assert.match(panel.html(), /Selected frame #7/);
   const beforePassive = panel.calls.length;
   panel.render(); panel.render(); assert.equal(panel.calls.length, beforePassive);
   const lateWrong = click(panel, 'Low preset');
@@ -211,6 +238,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   await reply(panel, 'Refresh virtual snapshot', evicted);
   assert.match(panel.html(), /ECU-reported model position<\/dt><dd>10 ticks/);
   assert.match(panel.html(), /raw #7/);
+  assert.match(panel.html(), /Selected frame #7 is outside the loaded raw window/);
   await reply(panel, 'Stop virtual run', { ...evicted, phase: 'stopped' });
   assert.equal(panel.node('button', 'High preset').props.disabled, true);
   await reply(panel, 'New virtual run', { ...defined.ready, token: '2' });
@@ -233,10 +261,17 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(cycle.html(), /5 cyclic command frames/);
   assert.match(cycle.html(), /1 admitted input actions/);
   const chart = JSON.parse(cycle.node('div', 'Cyclic received-status chart').props['data-chart-series']);
+  assert.equal(cycle.node('div', 'Cyclic received-status chart').props['data-overlay-shared-scale'], true, 'the native-produced virtual fixture opts into the compatible shared scale');
   assert.equal(chart[0].samples[0].rawSequence, '23');
   assert.equal(chart[0].samples[0].timeMs, 100);
   assert.equal(chart[0].samples[0].value, 8);
   assert.equal(chart[1].samples[0].value, 600);
+  click(cycle, 'Inspect virtual raw frame 19');
+  const commandInspector = renderToStaticMarkup(cycle.node('aside', 'Virtual selected frame'));
+  assert.match(commandInspector, /Selected frame #19/);
+  assert.match(commandInspector, /0x100/);
+  assert.doesNotMatch(commandInspector, /Reported position|Reported target/, 'a command must not inherit the later status projection');
+  assert.match(commandInspector, /58 02 01/);
   const requests = cycle.calls.length;
   cycle.render(); cycle.render(); assert.equal(cycle.calls.length, requests);
   await reply(cycle, 'Stop virtual run', {...cyclic.observed, phase:'stopped'});

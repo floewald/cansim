@@ -203,6 +203,29 @@ and separately bounded comparison/servo-demo acceptance, not more automatic runs
 
 ## R4 — first-fault USB diagnostics (offline authorization,2026-10-27)
 
+### Main reintegration before probe setup (2026-10-28)
+
+User explicitly authorizes merge of latest main into this investigation.
+Incoming origin/main d4b88b0 (Linked workbench PR111) onto cd05e07. Primary
+main96e1ac5 and user-edited HIL notes/preset stay untouched. Single current-work
+conflict resolved by retaining both tracks; no source conflict. Rust/core,
+native diagnostics and firmware unchanged; preserve first-fault option/DTO/UI.
+Acceptance: reference frontend build/full aggregate,docs/diff checks and exact
+source comparison for unchanged owners/firmware. Reuse prior798 core/111 native
+tests for unchanged source,not a new HIL or native-rendering claim. Reference
+Node24.21.0/npm11.19.0 clean install,build/full frontend aggregate and293 Markdown
+checks PASS; exact Rust/native/firmware and incoming UI comparisons PASS.
+Logs `/tmp/cansim-r4-main111-{frontend,docs}.log`. Only handoff/receipt conflict
+resolution changes incoming content; both tracks retained. No push/main merge.
+AI/API impact: presentation integration only; same native/MCP authorities and
+services,physical MCP unsupported. No new physical permission or fault fix.
+
+Operator at bench confirms servo OFF,both ESPs/analyser UNPLUGGED. Next setup
+checks ground,actual channel labels and probe contact before repowering and
+one passive qualification. Prior allHIGH/no-heartbeat capture remains unresolved;
+do not assume firmware hang or wiring success. No flash/reset/control/campaign
+authorized by this plan. Existing UI worktree's1420 server remains untouched.
+
 ### R4c — current desktop same-open first-fault attachment (offline)
 
 User explicitly authorizes bringing current main96e1ac5 into the existing

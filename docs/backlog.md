@@ -20,9 +20,13 @@ the usability benchmark, rather than expanding UI features in isolation. The
 [bounded plan](plans/beginner-engineering-workflow.md) adds contextual next-step
 guidance and a complete Python-panel→run→observe→save/read exercise, with AI
 equivalents. That exercise is merged in [PR109](https://github.com/floewald/cansim/pull/109).
-The next [compact workbench slice](plans/compact-workbench.md) reduces routine
-setup/status chrome and adds passive guarded chart/control placement/Restore;
-physical servo demonstration still requires fresh HIL preflight. Later jobs:
+The [compact workbench slice](plans/compact-workbench.md) is merged in PR110;
+it reduces routine setup/status chrome and adds passive guarded placement/Restore.
+The independent [workbench design concept](plans/workbench-design-concept.md)
+records the accepted command-area and light/dark direction. The independent
+[virtual implementation](plans/linked-workbench-implementation.md) has a
+software checkpoint; native virtual rendering and workflow remain pending.
+Physical servo demonstration still requires fresh HIL preflight. Later jobs:
 linked trace selection, authoring assistance and a restart recording catalog.
 
 **Priority update, 2026-10-26:** client-independent AI connectivity is important

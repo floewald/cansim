@@ -9,7 +9,37 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
     frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
-  const h=harness(); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
+  // Actual reconciler: the toolbar lives outside the workspace DOM, but uses
+  // the same owner and must retain uncertainty and admission guards.
+  const top=harness({toolbar:true, navigation:true}); top.setCurrent(snapshot(1,{...require('./virtual-workspace-shared.cjs').fixture.observed, phase:'running', recordingAvailable:true, recording:recording()})); await top.mount();
+  assert.match(top.toolbarText(), /Virtual workspace/); assert.match(top.toolbarText(), /Stop/);
+  await top.click('Inspect virtual raw frame 23'); assert.match(top.text(), /Selected raw #23/);
+  assert.equal(top.props('SECTION','Virtual bench setup').hidden, true);
+  assert.equal(top.props('SECTION','Virtual operation').hidden, false);
+  const beforeToggle=top.calls.length;
+  await top.click('Switch simulated workspace');
+  assert.equal(top.calls.length,beforeToggle, 'navigation cannot operate the native owner');
+  assert.equal(top.props('SECTION','Virtual bench setup').hidden, false, 'Bench displays setup');
+  assert.equal(top.props('SECTION','Virtual operation').hidden, true, 'Bench does not display Panel, Graphics or Raw trace');
+  assert.match(top.text(), /Virtual CAN/); assert.match(top.text(), /Simulated motor ECU/);
+  assert.match(top.text(), /Selected raw #23/, 'browser and workspace navigation retain the selected evidence');
+  assert.match(top.toolbarText(), /Stop/, 'Stop remains in the independent command area outside Bench');
+  await top.click('Switch simulated workspace');
+  assert.equal(top.props('SECTION','Virtual recording analysis').hidden, false, 'saved evidence belongs in Analysis');
+  assert.equal(top.props('SECTION','Virtual operation').hidden, true);
+  assert.match(top.toolbarText(), /Stop/, 'Stop remains reachable while inspecting Analysis');
+  await top.click('Switch simulated workspace');
+  assert.equal(top.props('SECTION','Virtual operation').hidden, false);
+  assert.equal(top.calls.length,beforeToggle, 'returning to Operate also leaves the run unchanged');
+  const loss=top.defer('control_virtual_motor_workspace'); await top.startClick('Advance 100 ms'); await top.settle(loss,'reply lost',true);
+  assert.match(top.toolbarText(), /uncertain/i, 'uncertainty is visible outside the Bench document');
+  assert.equal(top.props('BUTTON','Advance 100 ms').disabled,true);
+  assert.equal(top.props('BUTTON','Stop virtual run').disabled,false);
+  top.setCurrent(snapshot(2,{phase:'faulted', fault:null, recordingAvailable:true, recording:recording('failed')})); await top.tick();
+  assert.match(top.toolbarText(), /Virtual run fault: details unavailable/, 'fault phase remains visible without a detail string');
+  assert.match(top.toolbarText(), /Virtual recording failed/, 'a failed recording is visible even without a failure detail');
+  await top.unmount();
+  const h=harness({navigation:true}); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
   const jobs=new Map(); h.on('get_virtual_workspace_job',({jobId})=>jobs.get(jobId));
   await h.mount();
   assert.match(h.text(),/recorded by default/i);
@@ -61,6 +91,13 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   await h.click('Open virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
   jobs.set(opened.id,job(opened.id,{state:'succeeded',kind:'openRecording',stage:'complete',inspectionId:'inspection-1',page:page(),recording:null}));await h.tick();
   assert.match(h.text(),/Finalized saved evidence/);assert.match(h.text(),/Original virtual fact/);
+  const beforeNavigation=h.calls.length;
+  await h.click('Switch simulated workspace'); await h.click('Switch simulated workspace');
+  assert.equal(h.props('SECTION','Virtual recording analysis').hidden,false);
+  assert.match(h.text(),/Finalized saved evidence/, 'the same reader remains available in Analysis');
+  await h.click('Switch simulated workspace');
+  assert.match(h.text(),/Finalized saved evidence/, 'navigating away keeps the reader mounted');
+  assert.equal(h.calls.length,beforeNavigation, 'navigation does not reopen or replay the recording');
   const beforeMove=h.calls.length;
   await h.click('Move Raw trace earlier'); await h.drag('Panel dock handle', 'Raw trace dock handle'); await h.click('Restore layout');
   const restored=h.paneOrder('Panel dock handle'); await h.cancelDragAndDrop('Panel dock handle', 'Raw trace dock handle');
@@ -121,7 +158,8 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   // Only native IPC/time delivery is controlled here; projection fields and
   // original IDs/timestamps/payloads are not independently recreated.
   const produced=require('./fixtures/virtual-recording-workspace.json');
-  const actual=harness();actual.setCurrent(produced.ready);await actual.mount();
+  const actual=harness({toolbar:true});actual.setCurrent(produced.ready);await actual.mount();
+  assert.match(actual.toolbarText(), /Virtual workspace/, 'the real producer fixture is consumed through the relocated command area');
   actual.on('control_virtual_motor_workspace',args=>{
     assert.equal(args.expectedRevision,produced.ready.revision);assert.equal(args.action.kind,'start');
     actual.setCurrent(produced.admitted);return produced.admitted;

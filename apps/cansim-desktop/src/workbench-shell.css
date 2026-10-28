@@ -2,32 +2,32 @@
    signal/error colours. Appearance changes presentation, never signal data. */
 :root {
   color-scheme: light dark;
-  /* Light mode separates dark chrome from a bright document. Dark mode uses a
-     black recessed document; explicit chrome roles keep navigation distinct. */
-  --wb-chrome: light-dark(#d4d4d4, #202020);
-  --wb-toolbar: light-dark(#e2e2e2, #292929);
-  --wb-background: light-dark(#ededed, #000000);
-  --wb-surface: light-dark(#fafafa, #141414);
-  --wb-heading: light-dark(#e5e5e5, #242424);
-  --wb-control: light-dark(#ffffff, #333333);
-  --wb-control-hover: light-dark(#ededed, #444444);
-  --wb-control-active: light-dark(#dfdfdf, #292929);
-  --wb-text: light-dark(#252525, #e8e8e8);
-  --wb-muted: light-dark(#515151, #cccccc);
-  --wb-border: light-dark(#858585, #626262);
-  --wb-accent: light-dark(#555555, #bdbdbd);
-  --wb-selection: light-dark(#dddddd, #383838);
-  --wb-focus: light-dark(#444444, #cccccc);
-  --wb-error: light-dark(#a42c37, #ffa2aa);
-  --wb-warning: light-dark(#765215, #e5c27d);
-  --wb-signal-actual: light-dark(#126882, #72d7ff);
-  --wb-signal-target: light-dark(#865800, #ffc56f);
-  --wb-shell-chrome: #101010;
-  --wb-shell-sidebar: #282828;
-  --wb-shell-toolbar: #202020;
-  --wb-shell-hover: #414141;
-  --wb-shell-ink: #e8e8e8;
-  --wb-pane-heading: light-dark(#e1e1e1, #242424);
+  /* The two themes share a hierarchy: distinct chrome, a recessed document
+     and readable panes. Signal and fault colors carry meaning, not authority. */
+  --wb-chrome: light-dark(#eef0f4, #21252b);
+  --wb-toolbar: light-dark(#f7f8fa, #282c34);
+  --wb-background: light-dark(#e6eaf0, #1d2026);
+  --wb-surface: light-dark(#ffffff, #282c34);
+  --wb-heading: light-dark(#f0f2f6, #303640);
+  --wb-control: light-dark(#ffffff, #353c48);
+  --wb-control-hover: light-dark(#e4e9f0, #424b59);
+  --wb-control-active: light-dark(#d7e0eb, #252a32);
+  --wb-text: light-dark(#202b39, #e6e9ef);
+  --wb-muted: light-dark(#495869, #bec5d0);
+  --wb-border: light-dark(#a1acb9, #677180);
+  --wb-accent: light-dark(#384555, #c0c6d0);
+  --wb-selection: light-dark(#d9e7f8, #39485e);
+  --wb-focus: light-dark(#285b9c, #90bfff);
+  --wb-error: light-dark(#992b38, #ffadb2);
+  --wb-warning: light-dark(#795100, #f0c17a);
+  --wb-signal-actual: light-dark(#006779, #75d4e6);
+  --wb-signal-target: light-dark(#895000, #eac083);
+  --wb-shell-chrome: light-dark(#eef0f4, #21252b);
+  --wb-shell-sidebar: light-dark(#e4e8ee, #252a32);
+  --wb-shell-toolbar: light-dark(#f7f8fa, #282c34);
+  --wb-shell-hover: light-dark(#d9e7f8, #39485e);
+  --wb-shell-ink: light-dark(#202b39, #e6e9ef);
+  --wb-pane-heading: light-dark(#f0f2f6, #303640);
   --wb-command-primary: light-dark(#555555, #bdbdbd);
   --wb-command-primary-hover: light-dark(#444444, #d0d0d0);
   --wb-command-primary-active: light-dark(#333333, #a8a8a8);
@@ -40,7 +40,7 @@
 /* Hidden workspaces keep component/session identity without remaining in the
    visual or keyboard tree. Other layout rules must never override this. */
 .workbench-shell [hidden] { display: none !important; }
-.wb-titlebar { --wb-accent: #c0c0c0; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: var(--wb-shell-chrome); color: var(--wb-shell-ink); border-bottom: 1px solid var(--wb-border); }
+.wb-titlebar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: var(--wb-shell-chrome); color: var(--wb-shell-ink); border-bottom: 1px solid var(--wb-border); }
 .wb-brand { font-weight: 650; color: var(--wb-accent); }
 .wb-project { color: var(--wb-shell-ink); font-size: 13px; }
 .wb-appearance { display: grid; gap: 8px; font-size: 13px; }
@@ -57,7 +57,7 @@
 .wb-view-options input { accent-color: var(--wb-focus); }
 .wb-activity-bar { flex: 0 0 72px; display: flex; flex-direction: column; gap: 4px; padding: 8px 3px; background: var(--wb-shell-sidebar); border-right: 1px solid var(--wb-border); }
 .wb-activity-bar button { display: grid; justify-items: center; gap: 5px; border: 0; border-left: 3px solid transparent; border-radius: 0; padding: 10px 2px; font-size: 11px; background: transparent; color: var(--wb-shell-ink); }
-.wb-activity-bar button:not(:disabled):hover, .wb-activity-bar button[aria-pressed="true"], .wb-activity-bar button[aria-expanded="true"] { background: var(--wb-shell-hover); border-left-color: #bdc7cb; }
+.wb-activity-bar button:not(:disabled):hover, .wb-activity-bar button[aria-pressed="true"], .wb-activity-bar button[aria-expanded="true"] { background: var(--wb-shell-hover); border-left-color: var(--wb-focus); }
 .wb-activity-icon { display: block; width: 24px; height: 24px; background: transparent; }
 .wb-settings-entry { margin-top: auto; }
 .wb-context-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 6px 12px; min-height: 36px; background: var(--wb-shell-toolbar); color: var(--wb-shell-ink); border-bottom: 1px solid var(--wb-border); }

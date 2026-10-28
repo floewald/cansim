@@ -6,9 +6,16 @@ simulation. Hardware measurement layout remains a separate follow-up.
 
 ## Use the panes
 
-Open **Bench** and the example or a generated Python workspace. The document
-contains **Panel**, **Graphics** and **Raw trace**. Host Start/Advance/Stop,
-recording progress, errors and uncertainty remain outside the movable panel.
+Open **Bench** and the example or a generated Python workspace. Bench shows the
+fixed virtual motor setup as host, virtual CAN and simulated ECU; it does not
+discover physical devices or provide topology editing. Choose **Open virtual
+operation** or **Operate** for **Graphics**, **Panel** and **Raw trace**.
+The top virtual command area contains Start/Advance/Stop/Save and the run state;
+while a run is active it remains visible across workspace and Settings
+navigation. Recording failures, active storage and uncertainty remain visible.
+Choose **All**, **Panel**, **Graphics** or **Raw trace** in the top View group
+to focus the document.
+Changing views does not change the run, and **All** restores the docked panes.
 
 - Drag a pane title to change its position, or open **Move / resize** and use
   **Move earlier** / **Move later** without dragging. The controls and evidence still belong to the same
@@ -20,7 +27,25 @@ recording progress, errors and uncertainty remain outside the movable panel.
   identifies the exact virtual instance/run. **Re-dock**, or closing that
   window, returns to the main document without Stop or Save.
 
-**Signals** opens the compact graph legend for search and signal visibility.
+Select a raw sequence in **Raw trace** or a chart marker to link the same
+original sequence across these views; selecting a frame without a plotted
+sample does not invent a chart point. The inspector shows the selected original
+frame and any retained status with the same raw sequence. It reports when the
+selected frame is outside the loaded raw window instead of substituting a newer
+frame or status.
+
+The signal legend sits to the right of the virtual graph. Select a name or
+checkbox to show or hide that signal; its name uses the same color as its plotted
+observations. The legend shows the last loaded value, unit, time and raw-frame
+reference, or an explicit empty/invalid state. These are retained observations,
+not a freshness guarantee. Visibility only changes the view, not the run or
+recording. Other charts retain their searchable signal catalog.
+The virtual motor's position and target share one plot and value axis because
+both use the same ticks scale. If signals do not share units and bounds, they
+retain separate axes rather than being overlaid misleadingly.
+**Time navigation** contains fit, window duration, pan, zoom and reset controls;
+the current view mode and follow/pause action remain visible. These change the
+view only, not the virtual run or recording.
 **Workspace details** contains session identity, run semantics, recording
 explanations and the last successful job. **Virtual run / revision** in the
 graph expands its source identity without pushing routine prose ahead of data.
@@ -29,10 +54,11 @@ valid width preferences survive updates; use **Restore layout** to adopt the
 current defaults. In narrow panes, scroll the signal lanes horizontally to see
 the full time axis.
 
-**Workspace setup** is expanded before a workspace exists and folds after
-loading. Reopen it to choose another definition, recover the current owner or
-configure AI access. Start/Advance/Stop/Save remain in the visible host toolbar;
-folding setup does not disconnect or stop anything.
+**Workspace setup** and AI access are in **Bench**. Opening another definition
+and recovering the current owner remain explicit actions. Changing between
+Bench and Operate does not disconnect or stop anything. The default puts
+Graphics beside Panel and Raw trace below; existing saved layout preferences
+remain in place until **Restore layout** is chosen.
 
 Pane widths are preferred sizes from200 to1200 pixels; wrapping adapts them to
 the available document width. Saved layout input is bounded and validated before

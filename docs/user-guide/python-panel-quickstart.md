@@ -57,28 +57,29 @@ Python: generation is ordinary local code execution, not a sandbox. Generation
 refuses to overwrite an existing file; choose a new output name after editing.
 Opening the resulting JSON never executes Python or opens hardware.
 
-## 3. Try it in Bench
+## 3. Open in Bench and operate
 
-In the desktop app, open **Bench**, enter the output file's absolute path,
-then choose **Open generated workspace**.
+In the desktop app, open **Bench**. Expand
+**Open generated workspace**, enter the output file's absolute path, and choose
+**Open generated workspace**, then choose **Open virtual operation**.
 
-1. Choose **Start virtual run**. Time remains at0.
+1. Choose **Start**. Time remains at0.
 2. Choose **High preset**. Requested target becomes600. Reported status is
    unavailable until the model publishes it.
 3. Choose **Advance100 ms**. Reported target is600 and model position is10.
    The raw status reference identifies the CAN observation behind that value.
-4. Choose another preset and advance again. **Stop virtual run** freezes the
-   run. **New virtual run** starts from fresh state.
+4. Choose another preset and advance again. **Stop** freezes the
+   run. **New run** starts from fresh state.
 
 The plant begins at0 and moves at most one tick every10 ms. Both400 and600
 initially move upward: these are positions, not direction buttons. Ticks are
 fixture units, not degrees or measured shaft feedback. Refresh/navigation do
 not advance time. This example uses manual virtual stepping, not real-time
-execution. In desktop Bench, Start now creates a managed recording in the
+execution. In desktop Operate, Start creates a managed recording in the
 Settings directory's `virtual-motor` subfolder. A short progress strip shows
 storage jobs; wait for completion before another action. Stop freezes the run;
-choose **Save recording** separately to finalize it. Expand **Saved recordings**
-below the charts to open original facts without running the model again.
+choose **Save recording** separately to finalize it. In **Analysis**, expand
+**Saved virtual recordings** to open original facts without running the model again.
 See the [recording workflow](virtual-ai-automation.md#record-and-inspect-the-desktop-run)
 for limits, failure handling and the matching AI tools.
 

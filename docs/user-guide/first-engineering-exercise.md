@@ -36,11 +36,13 @@ filename rather than overwriting earlier work.
 
 In the native desktop app:
 
-1. Choose **Bench**, expand **Workspace setup → Open generated workspace**, and enter the
-   generated file's absolute path. Choose **Open generated workspace**.
-2. Check the workspace name and **ready** state. The **Next step** hint explains
+1. Choose **Bench**. Expand **Open generated
+   workspace** and enter the generated file's absolute path. Choose **Open
+   generated workspace**.
+2. Check the workspace name and virtual network setup, then choose **Open virtual
+   operation**. Check the **ready** state. The **Next step** hint explains
    the normal sequence; it performs no action on your behalf.
-3. Choose **Start virtual run**, then wait for its storage job to finish.
+3. Choose **Start**, then wait for its storage job to finish.
 
 Virtual time stays at0. Start records by default in the Settings recording
 directory's `virtual-motor` subfolder. A storage job temporarily blocks other
@@ -73,15 +75,14 @@ refreshing or detaching the chart never drives the simulation.
 Need more room? Use **Move / resize**, **Layout → Restore layout** or **Detach graphics**.
 See [workbench layout](workbench-layout.md). The main window may need modest
 scrolling; the detached graph shows the complete time axis at its default size.
-Workspace setup folds after loading; reopen it for another definition or AI
-access. Workspace details holds routine provenance and successful job details;
-pending jobs/errors stay visible.
+Return to **Bench** for another definition or AI access. Workspace details holds routine provenance and
+successful job details; pending jobs/errors stay visible.
 
 ## 4. Stop, save and inspect
 
-1. Choose **Stop virtual run**. Stop freezes the run; it does not save it.
-2. Choose **Save virtual recording** and wait for successful completion.
-3. Expand **Saved virtual recordings** below the panes. Select this run's
+1. Choose **Stop**. Stop freezes the run; it does not save it.
+2. Choose **Save** and wait for successful completion.
+3. Choose **Analysis** and expand **Saved virtual recordings**. Select this run's
    recording and choose **Open virtual recording**; wait for its read job.
 4. Confirm **Finalized saved evidence**, then expand **Original virtual facts**.
    Inspect the status frame and its original timestamp/payload.
@@ -99,7 +100,7 @@ another workspace, save any healthy stopped run you want to retain.
 ## The same exercise through an AI client
 
 Use [shared-desktop MCP attachment](virtual-ai-automation.md#attach-to-the-desktop-workspace)
-to operate the exact run visible in Bench. Access is off by default; an operator
+to operate the exact run visible in Operate. Access is off by default; an operator
 must explicitly enable the appropriate grant. Standalone MCP owns a separate,
 memory-only run and cannot substitute for this saved-recording exercise.
 
