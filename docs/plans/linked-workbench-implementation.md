@@ -182,10 +182,47 @@ light/dark appearance were inspected. Screenshots are under
 still need horizontal/vertical scrolling; hiding the browser gives more room.
 This is virtual browser evidence, not native rendering or hardware evidence.
 The native walkthrough, design review and additional visual convergence with
-the concept remain open. In particular, the production graph retains separate
-signal lanes rather than the concept's overlaid chart.
+the concept remained open at this checkpoint.
 
 The initial frontend gate exposed improper reuse of the brand accent for view
 and focus controls; the shell regression passed after using the focus token.
 Reference Node24.21.0/npm11.19.0 clean install, build and full frontend suite
 then passed in `target/cansim/validation/1793195441170326000-30631-0`.
+
+## Shared-scale virtual plot
+
+The approved concept overlays virtual position and target on a single time and
+value axis. Opt in only for the virtual chart, and only when every series has
+the same unit and finite, equal bounds. Otherwise retain independent lanes.
+Each series keeps its own observed markers, connectors, visibility and raw
+selection; loss/time-reset breaks and viewport gestures remain unchanged.
+Check same-scale geometry, mismatched units/bounds, toggles, invalid points and
+selected raw identity, plus the producer fixture and chart gesture regressions.
+AI/API impact: presentation-only; no source, decoding or control change.
+The browser fixture is not native rendering or hardware evidence. Review risk:
+an incompatible scale could misrepresent values; stop after verifying fallback
+and separate existing charts remain unchanged.
+
+Native check after manual Mac unlock: a fresh development executable and source
+were packaged in a temporary test app. The generated Python servo workspace
+opened once (initially pending, eventually ready); Start, High preset and
+Advance100ms produced target600/model10 at raw#8. The shared chart, color-matched
+legend and linked inspector rendered in dark; a legend toggle hid/restored the
+target marker. Raw trace selected command#4 and its inspector did not borrow
+status values. While running, Settings retained Stop and showed the same run;
+light appearance rendered the trace/inspector, and the selected frame survived
+navigation. Stop and Save completed with nine finalized facts in the default
+app-managed recording folder. Original dark appearance was restored, and the
+owned app/server closed. The saved-recording reader was not reopened in this
+walkthrough. The open delay is not a diagnosed defect; no retry was performed.
+This confirms a native virtual flow, not automatic unlock, physical behavior,
+a comprehensive accessibility check or final user acceptance of the layout.
+
+Shared-scale test was red before implementation and passes for both markers,
+one grid, raw selection, incompatible unit/bounds (including hidden and restored
+series), and invalid observations. Chart gestures and virtual producer-fixture
+consumer checks pass. The named scale-compatibility review found no unresolved
+misleading-axis issue: compatibility is checked against all source series and
+the other charts do not opt in. Reference Node24.21.0/npm11.19.0 frontend clean
+install/build/full aggregate passed with unchanged sampled Git state; final
+`passed` in `target/cansim/validation/1793204114986969000-39386-0/receipt.tsv`.

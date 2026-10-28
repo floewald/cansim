@@ -3,14 +3,20 @@ import { bindChartGestures } from "./chartGestures";
 import { buildLane, type ChartSeries } from "./chartModel";
 import { chartEndMs, chartWindow, initialChartViewport, panChart, pauseChart, zoomChart, type ChartViewportState } from "./chartViewport";
 
-interface Props { series: ChartSeries[]; selectedSequence: string | null; onSelect: (sequence: string) => void; sourceLabel: string; timeLabel?: string; legendLabel?: string; defaultFollowing?: boolean; compactLegend?: boolean; }
-export function EngineeringChart({ series, selectedSequence, onSelect, sourceLabel, timeLabel = "Time (ms)", legendLabel = "Last loaded · historical", defaultFollowing = false, compactLegend = false }: Props) {
+interface Props { series: ChartSeries[]; selectedSequence: string | null; onSelect: (sequence: string) => void; sourceLabel: string; timeLabel?: string; legendLabel?: string; defaultFollowing?: boolean; compactLegend?: boolean; overlaySharedScale?: boolean; }
+export function EngineeringChart({ series, selectedSequence, onSelect, sourceLabel, timeLabel = "Time (ms)", legendLabel = "Last loaded · historical", defaultFollowing = false, compactLegend = false, overlaySharedScale = false }: Props) {
   const [visibility, setVisibility] = useState<Record<string, boolean>>({});
   const [viewport, setViewport] = useState<ChartViewportState>(() => initialChartViewport(defaultFollowing));
   // Multiple continuity charts can share one window. Their clip IDs must not.
   const clipId = useId();
   const visible = (signal: ChartSeries) => visibility[signal.id] ?? signal.defaultVisible ?? true;
   const shown = series.filter(visible);
+  // Overlay only genuinely compatible scales, even when a conflicting series
+  // is currently hidden; otherwise its return could silently change meaning.
+  const first = series[0];
+  const overlay = !!overlaySharedScale && !!first && Number.isFinite(first.minimum) && Number.isFinite(first.maximum)
+    && first.maximum > first.minimum && series.every(signal => signal.unit === first.unit && signal.minimum === first.minimum && signal.maximum === first.maximum);
+  const laneCount = overlay && shown.length ? 1 : shown.length;
   const latest = chartEndMs(series);
   const window = chartWindow(viewport, latest);
   // Virtual panes are narrower than the full analysis view; keep labels
@@ -30,11 +36,11 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
   useEffect(() => {
     if (!plot) return;
     return bindChartGestures(plot, {
-      width, lanes: shown.length, read: () => gestureState.current,
+      width, lanes: laneCount, read: () => gestureState.current,
       onPan: (origin, fraction) => setViewport(panChart(origin.viewport, origin.latest, fraction)),
       onZoom: (factor, anchor) => setViewport(current => zoomChart(current, gestureState.current.latest, factor, anchor)),
     });
-  }, [plot, shown.length, width]);
+  }, [plot, laneCount, width]);
   const ticks = Array.from({ length: 6 }, (_, index) => window.startMs + (window.endMs - window.startMs) * index / 5);
   const x = (time: number) => 56 + (time - window.startMs) / (window.endMs - window.startMs) * (width - 70);
   const cursor = series.flatMap(signal => signal.samples).find(sample => sample.rawSequence === selectedSequence && Number.isFinite(sample.timeMs) && sample.timeMs >= window.startMs && sample.timeMs <= window.endMs);
@@ -96,7 +102,7 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
         <div className="chart-controls" role="group" aria-label="Chart time window">{followControl}{timeWindow}{viewState}</div>
         {timeNavigation}
       </>}
-      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <div className="chart-scroll" role="region" aria-label="Scrollable signal lanes" tabIndex={0} aria-describedby={`${clipId}-help`}><svg ref={setPlot} viewBox={`0 0 ${width} ${shown.length * 138 + 35}`} aria-label="Signal chart with received samples"
+      {shown.length === 0 ? <p>Select a signal from the legend.</p> : <div className="chart-scroll" role="region" aria-label="Scrollable signal lanes" tabIndex={0} aria-describedby={`${clipId}-help`}><svg ref={setPlot} viewBox={`0 0 ${width} ${laneCount * 138 + 35}`} aria-label="Signal chart with received samples"
         tabIndex={0} role="group" aria-describedby={`${clipId}-help`} aria-keyshortcuts="ArrowLeft ArrowRight + - Home"
         onKeyDown={event => {
           // Marker keys belong to the selected evidence, not viewport motion;
@@ -113,19 +119,20 @@ export function EngineeringChart({ series, selectedSequence, onSelect, sourceLab
         <defs><clipPath id={clipId}><rect x="56" y="24" width={width - 70} height="86"/></clipPath></defs>
         {shown.map((signal, index) => {
           const lane = buildLane(signal, width, undefined, window);
-          return <g key={signal.id} transform={`translate(0 ${index * 138})`}>
-            <text x="56" y="14" className="chart-label">{signal.label} ({signal.unit || "raw"})</text>
+          return <g key={signal.id} transform={`translate(0 ${overlay ? 0 : index * 138})`}>
+            {(!overlay || index === 0) && <><text x="56" y="14" className="chart-label">{overlay ? `Value (${signal.unit || "raw"})` : `${signal.label} (${signal.unit || "raw"})`}</text>
             {[0, 1, 2].map(tick => <g key={tick}><line className="chart-grid" x1="56" x2={width - 14} y1={24 + tick * 43} y2={24 + tick * 43}/><text className="chart-axis" x="48" y={28 + tick * 43} textAnchor="end">{(signal.maximum - tick * (signal.maximum - signal.minimum) / 2).toFixed(1)}</text></g>)}
-            {ticks.map(tick => <line key={tick} className="chart-grid" x1={x(tick)} x2={x(tick)} y1="24" y2="110"/>)}
+            {ticks.map(tick => <line key={tick} className="chart-grid" x1={x(tick)} x2={x(tick)} y1="24" y2="110"/>)}</>}
             <g clipPath={`url(#${clipId})`}>{lane.paths.map((path, pathIndex) => <path key={pathIndex} d={path} fill="none" stroke={signal.colour} strokeWidth="1.5" strokeDasharray="5 3"/>)}</g>
             {lane.points.map((point, pointIndex) => <circle key={`${point.rawSequence}:${pointIndex}`} data-raw-sequence={point.rawSequence} cx={point.x} cy={point.y} r={selectedSequence === point.rawSequence ? 5 : 3} fill={signal.colour} stroke={selectedSequence === point.rawSequence || point.outOfRange ? "var(--wb-text)" : "none"} role="button" tabIndex={0} aria-label={`${signal.label}, ${point.value} ${signal.unit}, ${point.timeMs} ms, raw frame ${point.rawSequence}${point.evidenceLabel ? `, ${point.evidenceLabel}` : ""}`} onClick={() => onSelect(point.rawSequence)} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(point.rawSequence); } }}><title>{`${point.value} ${signal.unit} at ${point.timeMs} ms · raw #${point.rawSequence}${point.evidenceLabel ? ` · ${point.evidenceLabel}` : ""}${point.outOfRange ? " · outside displayed scale" : ""}`}</title></circle>)}
-            {cursor && <line className="chart-cursor" x1={x(cursor.timeMs)} x2={x(cursor.timeMs)} y1="24" y2="110"/>}
-            {lane.rejected > 0 && <text x="56" y="130" className="chart-label">{lane.rejected} invalid observations omitted; connectors broken.</text>}
+            {cursor && (!overlay || index === 0) && <line className="chart-cursor" x1={x(cursor.timeMs)} x2={x(cursor.timeMs)} y1="24" y2="110"/>}
+            {!overlay && lane.rejected > 0 && <text x="56" y="130" className="chart-label">{lane.rejected} invalid observations omitted; connectors broken.</text>}
           </g>;
         })}
-        {ticks.map(tick => <text key={tick} className="chart-axis" x={x(tick)} y={shown.length * 138 + 4} textAnchor="middle">{Number(tick.toFixed(3))}</text>)}
-        <text className="chart-label" x={width / 2} y={shown.length * 138 + 26} textAnchor="middle">{timeLabel}</text>
+        {ticks.map(tick => <text key={tick} className="chart-axis" x={x(tick)} y={laneCount * 138 + 4} textAnchor="middle">{Number(tick.toFixed(3))}</text>)}
+        <text className="chart-label" x={width / 2} y={laneCount * 138 + 26} textAnchor="middle">{timeLabel}</text>
       </svg></div>}
+      {overlay && shown.map(signal => { const count = buildLane(signal, width, undefined, window).rejected; return count > 0 && <p key={signal.id} className="warning">{signal.label}: {count} invalid observations omitted; connectors broken.</p>; })}
       <footer className="chart-footer"><span>● observed sample · ┄ display assumption</span>
         <details className="chart-help" id={`${clipId}-help`}><summary aria-label="Chart help" title="Chart help">?</summary>
           <div><p>Markers are received observations; dashed connectors are step/linear display assumptions, not continuous measurements.</p>

@@ -14,7 +14,7 @@ function harness(preview = false) {
       vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src', name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), 'utf8'), {
         compilerOptions: {jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
       }).outputText, {exports:result, require(child) {
-        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', {'data-chart-series': JSON.stringify(props.series), 'aria-label': 'Cyclic received-status chart'})};
+        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', {'data-chart-series': JSON.stringify(props.series), 'data-overlay-shared-scale': props.overlaySharedScale, 'aria-label': 'Cyclic received-status chart'})};
         return require(child);
       }}); return result;
     }
@@ -259,6 +259,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(cycle.html(), /5 cyclic command frames/);
   assert.match(cycle.html(), /1 admitted input actions/);
   const chart = JSON.parse(cycle.node('div', 'Cyclic received-status chart').props['data-chart-series']);
+  assert.equal(cycle.node('div', 'Cyclic received-status chart').props['data-overlay-shared-scale'], true, 'the native-produced virtual fixture opts into the compatible shared scale');
   assert.equal(chart[0].samples[0].rawSequence, '23');
   assert.equal(chart[0].samples[0].timeMs, 100);
   assert.equal(chart[0].samples[0].value, 8);
