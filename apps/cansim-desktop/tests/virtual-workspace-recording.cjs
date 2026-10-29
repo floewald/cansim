@@ -6,9 +6,9 @@ const testJobIds=new Map();
 const jobId=id=>id.includes(':job:') ? id : (testJobIds.has(id) ? testJobIds.get(id) : (testJobIds.set(id,`desktop-instance:job:${testJobIds.size+100}`),testJobIds.get(id)));
 const job = (id, additions={}) => ({id:jobId(id),kind:'advance',state:'running',stage:'writing managed facts',completedFactWrites:'8',
   error:null,recording:recording(),inspectionId:null,page:null,...additions});
-const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1',
-  disposition:{kind:'finalized',final_sequence:'25',fact_count:'25'},facts:[{sequence:start,atNanos:'100000000',factType:'RawObservation',detail:'original virtual observation',health:false,
-    frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],statusSamples:[{rawSequence:start,atNs:'100000000',targetTicks:600,actualTicks:8,enabled:true,moving:true,rollingCounter:100}],hasMore:more,nextSequence:more?'10':null});
+const page = (start='1',more=true,atNs='100000000') => ({recordingId:'1',profile:'motor-target-v1',
+  disposition:{kind:'finalized',final_sequence:'25',fact_count:'25'},facts:[{sequence:start,atNanos:atNs,factType:'RawObservation',detail:'original virtual observation',health:false,
+    frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],statusSamples:[{rawSequence:start,atNs,targetTicks:600,actualTicks:8,enabled:true,moving:true,rollingCounter:100}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
   // A shared client can open a workspace while a reader job admitted from an
@@ -162,9 +162,14 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   const opened=job('open-4',{kind:'openRecording',stage:'verifying saved recording',recording:null});jobs.set(opened.id,opened);
   h.on('open_virtual_recording',args=>{assert.equal(args.recordingId,'recording-1');return opened;});
   await h.click('Open virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
-  jobs.set(opened.id,job(opened.id,{state:'succeeded',kind:'openRecording',stage:'complete',inspectionId:'inspection-1',page:page(),recording:null}));await h.tick();
+  const firstPage=page(), secondStatus=page('2',false,'200000000');
+  firstPage.facts.push(secondStatus.facts[0]); firstPage.statusSamples.push(secondStatus.statusSamples[0]);
+  jobs.set(opened.id,job(opened.id,{state:'succeeded',kind:'openRecording',stage:'complete',inspectionId:'inspection-1',page:firstPage,recording:null}));await h.tick();
   assert.match(h.text(),/Finalized saved evidence/);assert.match(h.text(),/Original virtual fact/);
   assert.match(h.text(),/Saved recording status/);
+  assert.match(h.text(),/Last loaded · time since first status on this page/);
+  assert.match(h.text(),/since first status on this page/);
+  assert.match(h.text(),/raw #1 at 0 ms; raw #2 at 100 ms/,'the page projection uses the first original status as zero');
   await h.click('Select saved chart point');
   assert.match(h.text(),/Selected original fact #1/);
   const beforeNavigation=h.calls.length;
@@ -188,8 +193,11 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   const next=job('read-5',{kind:'readRecording',recording:null});jobs.set(next.id,next);
   h.on('read_virtual_recording',args=>{assert.deepEqual(JSON.parse(JSON.stringify(args)),{inspectionId:'inspection-1',firstSequence:'10',limit:256});return next;});
   await h.click('Next virtual recording page');
-  jobs.set(next.id,job(next.id,{state:'succeeded',kind:'readRecording',stage:'complete',inspectionId:'inspection-1',page:page('10',false),recording:null}));await h.tick();
+  jobs.set(next.id,job(next.id,{state:'succeeded',kind:'readRecording',stage:'complete',inspectionId:'inspection-1',page:page('10',false,'500000000'),recording:null}));await h.tick();
   assert.doesNotMatch(h.text(),/Selected original fact #1/,'a new page cannot retain the prior page selection');
+  assert.match(h.text(),/raw #10 at 0 ms/,'the new page uses its own first status as zero');
+  await h.click('Select saved chart point');
+  assert.match(h.text(),/Selected original fact #10 · virtual 500000000 ns/,'selection retains the original run timestamp');
   assert.equal(h.props('BUTTON','Previous virtual recording page').disabled,false);
   assert.equal(h.props('BUTTON','Next virtual recording page').disabled,true);
   await h.click('Select original fact 10');

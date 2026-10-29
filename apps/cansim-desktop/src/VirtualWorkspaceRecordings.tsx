@@ -206,7 +206,8 @@ export function VirtualWorkspaceRecordings({ownerInstance, recording, job, block
           id: field, label, colour, unit: 'ticks', minimum: 0, maximum: 1000, interpolation: 'step' as const,
           // Distinct segments prevent connectors implying continuity between observations.
           samples: page.statusSamples.map(sample => ({timeMs: Number(BigInt(sample.atNs) - BigInt(page.statusSamples[0].atNs)) / 1_000_000, value: sample[field], rawSequence: sample.rawSequence, segment: sample.rawSequence})),
-        }))} selectedSequence={selectedFact} onSelect={setSelectedFact} sourceLabel="Saved virtual recording · loaded page only" timeLabel="Time since first page status (ms)" />
+        }))} selectedSequence={selectedFact} onSelect={setSelectedFact} sourceLabel="Saved virtual recording · loaded page only" timeLabel="Time since first page status (ms)"
+        legendLabel="Last loaded · time since first status on this page" sampleTimeContext="since first status on this page" />
         : <p>No matching status observations on this page.</p>}
       {selectedFact && <p>Selected original fact #{selectedFact} · virtual {page.facts.find(fact => fact.sequence === selectedFact)?.atNanos} ns</p>}
       <details><summary>Original virtual facts · {page.facts.length} loaded (maximum256)</summary>

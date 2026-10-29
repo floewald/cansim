@@ -60,7 +60,10 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
       const panel = {};
       vm.runInNewContext(compile(name === './WorkspacePanel' ? 'WorkspacePanel.tsx' : 'VirtualWorkspaceRecordings.tsx'), {exports:panel, window, require(module) {
         if (module === './desktopBridge') return {browserPreview:preview,invoke};
-        if (module === './EngineeringChart') return {EngineeringChart: props => React.createElement('button', {onClick:() => props.onSelect(props.series[0].samples[0].rawSequence)}, 'Select saved chart point')};
+        if (module === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', null,
+          React.createElement('span', null, props.legendLabel, ' · ', props.sampleTimeContext),
+          props.series[0].samples.map(sample => React.createElement('span', {key:sample.rawSequence}, `raw #${sample.rawSequence} at ${sample.timeMs} ms; `)),
+          React.createElement('button', {onClick:() => props.onSelect(props.series[0].samples[0].rawSequence)}, 'Select saved chart point'))};
         return require(module);
       }});
       return panel;

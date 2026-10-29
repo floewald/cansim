@@ -13,8 +13,10 @@ The user asks for subagent-assisted autonomous progress toward a CANoe-like
 tool. Two bounded reviewers checked engineering workflows and architecture;
 `codex/servo-roadmap-review` records an outcome sequence under existing backlog
 anchors and updates stale automation status. PR120 merged at `3b4450c`.
-Resume a useful eligible virtual slice, address observed UI friction and diagnose
-the separate accessibility-tree omission. No serial, hardware or actuator action
+The active goal is a colleague-reviewable software-only servo demo. On branch
+`codex/saved-chart-time-origin` from main `412e8ea`, clarify saved chart times
+using the [slice plan](saved-chart-time-origin.md); then diagnose the separate
+accessibility-tree omission and continue eligible UI work. No serial, hardware or actuator action
 is authorized; the gateway experiment worktree stays untouched.
 
 ## Previous recording slice

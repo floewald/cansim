@@ -97,7 +97,9 @@ successful job details; pending jobs/errors stay visible.
    observations on the loaded page; select a marker, then expand **Original
    virtual facts** to inspect its original sequence, timestamp and payload.
    Select a fact in the table to link back to the chart. Changing pages replaces
-   the displayed evidence and selection.
+   the displayed evidence and selection. The chart measures time from the first
+   status on the loaded page, so its zero can change between pages. The selected
+   original fact retains its run-relative virtual timestamp.
 
 This reads an immutable original-fact page; it neither replays the model nor
 exports the live display as evidence. A failed save/prefix is not finalized
