@@ -16,6 +16,11 @@ per-port delivery counts; it does not execute ECU behavior. Existing motor
 workspaces and physical authority remain unchanged. The local adapter and MCP
 operations use the same application validation and probe.
 
+The [virtual LIN tracer](../plans/virtual-lin-tracer.md) uses its own typed
+header/response semantics and standalone virtual clock. Its bounded example
+is exposed through one application report to the desktop and MCP; it does not
+attach to the existing CAN run, prove shared timing or access hardware.
+
 The virtual Analysis workspace can discover candidates in the host-configured
 `virtual-motor` recording root after restart. A bounded worker scans names and
 returns process-scoped handles; UI and attached read-only MCP use that same

@@ -433,3 +433,21 @@ new requests. Failure is reported without an automatic retry; repeat an
 intentional demonstration only on a new request. This bundled example does not
 provide general project execution, behavior editing, CAN FD fixture behavior,
 LIN, wire timing or hardware evidence.
+
+### Run the isolated LIN demonstration
+
+An authorized virtual-control client can call `cansim_virtual_lin_demo` with
+`{}`. It runs a private virtual LIN schedule for 50 ms, with a header every
+10 ms and one simulated responder. Each original header fact gives the frame
+ID, protected identifier, symbolic break and sync byte; its following response
+fact names the responder, refers to that header's sequence and includes the
+data and enhanced checksum. Sequence and time values are decimal strings;
+times are session-relative virtual nanoseconds. The profile is
+`lin-unconditional-enhanced-v1` and the result contains at most ten facts.
+
+This demonstration does not use the current CAN owner or advance its clock.
+Header and response have the same logical instant but distinct ordering; no
+bitrate, duration, physical delivery or timing is simulated. It does not
+import LDF, record, route between networks or control hardware. Read-only or
+revoked clients cannot invoke it. It is a bounded example, not general LIN
+compatibility; a failed call is not automatically retried.

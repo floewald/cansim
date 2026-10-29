@@ -29,6 +29,11 @@ interface TwoMotorReport {
   motors: { network_id: string; motor_participant: string; position_ticks: number }[];
   observations: { sequence: string; at_ns: string; network_id: string; source_participant: string; source_port: string; identifier: number; identifier_format: string; frame_form: string; data: number[] }[];
 }
+type LinEvent =
+  | { kind: "header"; sequence: string; at_ns: string; participant: string; identifier: number; protected_identifier: number; break: string; sync_byte: number }
+  | { kind: "response"; sequence: string; at_ns: string; participant: string; header_sequence: string; data: number[]; checksum: number };
+interface LinReport { ownership: string; network_id: string; profile: string; at_ns: string; period_ms: number; events: LinEvent[]; }
+const hexByte = (value: number) => `0x${value.toString(16).toUpperCase().padStart(2, "0")}`;
 interface AiAccess { enabled: boolean; mode: "readOnly" | "virtualControl"; endpoint: string | null; token: string | null; config: string | null; }
 interface GraphicsDescriptor { instanceId: string; sessionRef: string; token: string; }
 const disabledAccess: AiAccess = { enabled: false, mode: "readOnly", endpoint: null, token: null, config: null };
@@ -121,6 +126,19 @@ function VirtualAiAccess() {
 export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", showAnalysisRecordings = true, onOpenOperate, onOpenRecordings}: {
   toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; showAnalysisRecordings?: boolean; onOpenOperate?: () => void; onOpenRecordings?: () => void;
 } = {}) {
+  const [linResult, setLinResult] = useState<LinReport | null>(null);
+  const [linBusy, setLinBusy] = useState(false);
+  const [linError, setLinError] = useState<string | null>(null);
+  const linPending = useRef(false);
+  async function runLinDemo() {
+    if (linPending.current) return;
+    linPending.current = true; setLinBusy(true); setLinResult(null); setLinError(null);
+    try {
+      const result = await invoke<LinReport>("run_virtual_lin_demo", {});
+      if (mounted.current) setLinResult(result);
+    } catch (reason) { if (mounted.current) setLinError(String(reason)); }
+    finally { linPending.current = false; if (mounted.current) setLinBusy(false); }
+  }
   const [demoTargetA, setDemoTargetA] = useState("600");
   const [demoTargetB, setDemoTargetB] = useState("0");
   const [demoBusy, setDemoBusy] = useState(false);
@@ -405,6 +423,19 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
     </div></div>
+    <section aria-label="Virtual LIN demonstration">
+      <h3>Virtual LIN schedule</h3>
+      <p>Runs an isolated, finite LIN-only schedule. Headers and responses are logical facts at virtual times; break and sync do not model wire duration. This does not connect hardware, synchronize with CAN, change the active workspace or create a recording.</p>
+      <button onClick={runLinDemo} disabled={linBusy}>Run virtual LIN demo</button>
+      {linBusy && <p role="status">Running isolated virtual LIN demonstration…</p>}
+      {linError && <p className="error" role="alert">Virtual LIN demonstration: {linError}</p>}
+      {linResult && <div aria-label="Virtual LIN results">
+        <p>{linResult.network_id} · {linResult.profile} · isolated LIN session · {linResult.period_ms} ms schedule · {linResult.at_ns} ns virtual time</p>
+        <ol>{linResult.events.map(event => <li key={event.sequence}>
+          {event.kind === "header" ? <><strong>Header</strong> #{event.sequence} · {event.at_ns} ns · {event.participant} · ID {hexByte(event.identifier)} · protected ID {hexByte(event.protected_identifier)} · {event.break} break · sync {hexByte(event.sync_byte)}</> : <><strong>Response</strong> #{event.sequence} · {event.at_ns} ns · {event.participant} · header #{event.header_sequence} · data {event.data.map(byte => byte.toString(16).padStart(2, "0")).join(" ")} · enhanced checksum {hexByte(event.checksum)}</>}
+        </li>)}</ol>
+      </div>}
+    </section>
     <section aria-label="Two-network virtual demonstration">
       <h3>Two-network virtual motor demonstration</h3>
       <p>Runs two simulated motors for 100 ms of virtual time in an isolated session. It does not change the active workspace or create a recording. Model position is not physical servo feedback.</p>

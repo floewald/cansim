@@ -123,6 +123,24 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(demo.html(), /demo failed/);
   assert.doesNotMatch(demo.html(), /Original virtual observations/, 'failed run clears old result');
 
+  const lin = harness(); lin.render();
+  const linFirst = click(lin, 'Run virtual LIN demo');
+  const linDuplicate = click(lin, 'Run virtual LIN demo');
+  assert.equal(lin.calls.length, 1, 'LIN demo submits once');
+  assert.equal(lin.calls[0].command, 'run_virtual_lin_demo');
+  assert.equal(JSON.stringify(lin.calls[0].args), '{}');
+  const linReport = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/virtual-lin-demo-report.json'), 'utf8'));
+  lin.pending.shift().resolve(linReport); await linFirst; await linDuplicate;
+  assert.match(lin.html(), /lin_demo · lin-unconditional-enhanced-v1/);
+  assert.match(lin.html(), /Header/); assert.match(lin.html(), /Response/);
+  assert.match(lin.html(), /lin_controller/); assert.match(lin.html(), /lin_responder/);
+  assert.match(lin.html(), /10000000 ns/); assert.match(lin.html(), /0x50/);
+  assert.match(lin.html(), /4a 55 93 e5/); assert.match(lin.html(), /0x96/);
+  assert.equal(lin.calls.length, 1, 'isolated report never controls the workspace');
+  const linFailure = click(lin, 'Run virtual LIN demo');
+  lin.pending.shift().reject('LIN demo failed'); await linFailure;
+  assert.match(lin.html(), /LIN demo failed/);
+  assert.doesNotMatch(lin.html(), /lin-unconditional-enhanced-v1/, 'failure clears old report');
   const servo = harness(); servo.render();
   const servoOpen = click(servo, 'Open virtual servo demo');
   const servoDuplicate = click(servo, 'Open virtual servo demo');

@@ -11,6 +11,29 @@ mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 pub use owner::DesktopOwner;
 
+/// Shared desktop/MCP projection of typed, standalone virtual LIN facts.
+#[must_use]
+pub fn virtual_lin_demo_json(report: &cansim_application::VirtualLinReport) -> serde_json::Value {
+    use cansim_application::{LinFact, LinParticipant};
+    serde_json::json!({
+        "api_version":1,"ownership":"isolated_lin_demo","profile":report.profile,"network_id":report.network_id,
+        "period_ms":report.period_ms,"at_ns":report.at_ns.to_string(),
+        "events":report.events.iter().map(|event| match &event.fact {
+            LinFact::Header {identifier,protected_id} => serde_json::json!({
+                "kind":"header","sequence":event.sequence.to_string(),"at_ns":event.at.as_nanos().to_string(),
+                "participant":"lin_controller","identifier":identifier.value(),"protected_identifier":protected_id.byte(),
+                "break":"symbolic","sync_byte":85
+            }),
+            LinFact::Response {header_sequence,responder,payload,checksum} => serde_json::json!({
+                "kind":"response","sequence":event.sequence.to_string(),"at_ns":event.at.as_nanos().to_string(),
+                "participant":match responder {LinParticipant::Responder=>"lin_responder"},
+                "header_sequence":header_sequence.to_string(),"data":payload,"checksum":checksum
+            }),
+        }).collect::<Vec<_>>(),
+        "evidence":"Logical LIN-only session; same-time ordered events do not model wire duration or a shared CAN clock. No LDF, recording, physical bus or hardware."
+    })
+}
+
 /// Shared desktop/MCP projection of a bounded isolated motor demonstration.
 #[must_use]
 pub fn virtual_motor_project_report_json(

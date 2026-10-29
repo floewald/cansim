@@ -5,6 +5,7 @@ members = [
     "crates/cansim-automation",
     "crates/cansim-cli",
     "crates/cansim-core",
+    "crates/cansim-lin",
     "crates/cansim-definition",
     "crates/cansim-esp32-serial",
     "crates/cansim-motor-v1",
