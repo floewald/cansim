@@ -7,13 +7,13 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 PR117 merged at `6410666`; its [virtual servo entry](servo-demo-entry.md) passed
 a native macOS walkthrough. PR119 merged at `2ef494d`: the [status-history slice](virtual-servo-status-history.md)
 exposes bounded observations in the chart and inspector, with software gates
-and independent review passed; its two-point native visual check remains open.
+and independent review passed; its two-point native visual check now passes
+as described in the plan, including save/reopen.
 The user asks for subagent-assisted autonomous progress toward a CANoe-like
 tool. Two bounded reviewers checked engineering workflows and architecture;
 `codex/servo-roadmap-review` records an outcome sequence under existing backlog
-anchors, updates stale automation status, and does not create a persistent
-goal. After integrating this docs checkpoint, resume a useful eligible virtual
-slice; visually check the two-point chart when the Mac is available and diagnose
+anchors and updates stale automation status. PR120 merged at `3b4450c`.
+Resume a useful eligible virtual slice, address observed UI friction and diagnose
 the separate accessibility-tree omission. No serial, hardware or actuator action
 is authorized; the gateway experiment worktree stays untouched.
 

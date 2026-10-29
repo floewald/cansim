@@ -66,3 +66,21 @@ and core gates. Preserve historical observations and the paused HIL worktree.
   unlock failed. The earlier native walkthrough covers the previous one-point
   display; the new two-point native visual check is pending. No HIL or physical
   motion is claimed.
+
+## Native follow-up — 2026-10-29
+
+On synchronized main `3b4450c`, an isolated macOS debug app opened the bundled
+virtual servo, selected the high target and advanced twice. The live chart showed
+samples at 100 and 200 ms; the latest was model position 20 ticks, target 600,
+raw #12. Selecting the earlier marker showed 100 ms, position 10, target 600 and
+its original raw #8 (`0x101`, `0a 00 58 02 03 00 64 00`) in the inspector.
+Stop and Save completed, and Analysis reopened the saved recording with 13
+facts and both chart markers. This was manually stepped software
+only, not measured physical position or a timing/load guarantee.
+
+The saved chart's time axis is relative to the first status on the page; its
+legend shows the latest point as 100 ms whereas the live chart shows 200 ms.
+The axis label specifies the origin, but the difference deserves a usability
+check. The computer-use accessibility tree still omitted virtual content after
+navigation. This does not establish the cause or actual VoiceOver behavior;
+native keyboard and screen-reader verification remain open.
