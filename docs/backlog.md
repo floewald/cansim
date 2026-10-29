@@ -148,8 +148,9 @@ ARXML support or arbitrary-format compatibility follows from this direction.
 The bundled servo entry has a passing native virtual walkthrough, with
 [presentation and accessibility observations](plans/servo-demo-entry.md#native-virtual-walkthrough--2026-10-29).
 The [status-history slice](plans/virtual-servo-status-history.md) now projects
-bounded received samples for the one-shot chart; software checks pass and a
-two-point native visual check is pending. The default window requires scrolling,
+bounded received samples for the one-shot chart; software checks and the
+two-point native visual check pass. The saved chart's relative time origin needs
+a usability check. The default window requires scrolling,
 and virtual content was absent from the computer-use accessibility tree after
 workspace navigation. The last cause and actual screen-reader impact remain
 unverified.
@@ -164,7 +165,7 @@ physical, CAN FD, LIN or general automotive compatibility evidence.
 
 | Order / existing anchors | User-visible outcome and next evidence | Boundary or decision |
 | --- | --- | --- |
-| 1 — WT2, W3, L3c | Make the servo walkthrough understandable: verify the new two-point native chart, select an older point and its original fact, save/reopen, and improve the most important UI friction. Diagnose the reported accessibility-tree omission and check native keyboard/VoiceOver use. Preserve equivalent shared-owner AI inspection. | Virtual and manually stepped; native two-point visual and screen-reader evidence remain open. |
+| 1 — WT2, W3, L3c | Make the servo walkthrough understandable: improve the most important UI friction, including saved-chart time origin. Diagnose the reported accessibility-tree omission and check native keyboard/VoiceOver use. Preserve equivalent shared-owner AI inspection. | Virtual and manually stepped; two-point chart, older-point raw selection and save/reopen passed in the native window. Screen-reader evidence remains open. |
 | 2 — W3b, H2c, H2b | When the user makes the bench available and authorizes it, prove a bounded physical servo workflow: selected source, command/controller outcome, later ECU status, separately observed movement, confirmed Disarm and recording where supported. | Watchdog investigation is paused; fresh role/port/wiring/ownership, independent power-off, preflight and explicit permission precede hardware access. Model feedback is not measured shaft position; Disarm is not actuator-stop proof. |
 | 3 — A1, L1, L4 | After a useful servo demo, select suitable CAN FD hardware and one interface/OS profile, then demonstrate capability-aware configuration and received, raw-linked traffic; plan physical transmission separately. | Device, drivers, licensing, timing provenance and actual FD capability are unconfirmed. Classic-only ESP evidence is not FD evidence. |
 | 4 — M4, M5, W3 | Build a narrowly specified virtual project in which multiple participants and CAN networks run real behavior, keeping observed frames isolated and linked to signals. Offer the same supported project/run evidence through the app and structured API. | Existing topology/probe does not yet execute general ECU behavior or provide a project editor. Freeze a run's configuration and retain source identity; select the concrete behavior before implementing. Eligible independent virtual work can proceed while hardware is unavailable. |
@@ -181,7 +182,9 @@ next outcome from an engineering-user perspective and the relevant protocol/
 architecture risk. Reconcile findings with existing anchors, implement one
 verified slice at a time, and ask the user when a choice changes the product or
 requires hardware. An AI persona is a review aid, not evidence of actual user
-acceptance. Keep the named reviewer, tested head and resumable handoff under the
+acceptance. Learn from established tools, but make and record Cansim's own
+decisions against its users' workflows and architectural constraints. Keep the
+named reviewer, tested head and resumable handoff under the
 existing [Git workflow](engineering/git-workflow.md).
 
 **2026-10-25 workflow clarification:** continue on the private laptop with the
