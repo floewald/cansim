@@ -10,6 +10,8 @@ editors, while hardware/colleague feedback wait. The active independent branch
 `codex/arxml-virtual-trace` starts at `3d00602`. Its
 [deep-lane plan](arxml-virtual-trace.md) implements a bounded ARXML CAN profile
 decoded against original virtual servo facts, with shared desktop/MCP access.
+Draft [PR126](https://github.com/floewald/cansim/pull/126) contains the reviewed
+software outcome and the preserved intermittent bridge investigation.
 The owned example, focused tests, native walkthrough, frontend/native gates and
 independent review are complete. The default core gate reported intermittent
 local bridge read failures; isolated shared-tool tests passed 117 normal-thread
