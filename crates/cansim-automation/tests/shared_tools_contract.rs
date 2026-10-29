@@ -149,7 +149,7 @@ fn shared_read_only_and_revocation_refuse_without_engine_mutation() {
             .as_array()
             .unwrap()
             .len(),
-        3
+        4
     );
     assert!(
         tool(
@@ -221,7 +221,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 9 } else { 3 }
+            if writable { 10 } else { 4 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(
@@ -259,4 +259,36 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         );
         assert_eq!(owner.lock().unwrap().revision(), u64::from(writable));
     }
+}
+
+#[test]
+fn attached_read_only_project_validation_uses_shared_contract_without_changing_owner() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let mut bridge = DesktopBridge::start(owner.clone(), false).unwrap();
+    let mut server = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    init(&mut server);
+    let document = include_str!("../../../examples/virtual-project/two-can-networks.json");
+    let local = cansim_workspace_local::parse_virtual_project_json(document.as_bytes()).unwrap();
+    let response = tool(
+        &mut server,
+        2,
+        "cansim_virtual_project_validate",
+        json!({"document":document}),
+    );
+    let result = &response["result"]["structuredContent"];
+    assert_eq!(result["project_id"], local.spec().project_id);
+    assert_eq!(result["network_count"], local.spec().networks.len());
+    assert_eq!(result["participant_count"], local.spec().participants.len());
+    assert_eq!(result["executable"], false);
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    bridge.close().unwrap();
+    assert!(
+        tool(
+            &mut server,
+            3,
+            "cansim_virtual_project_validate",
+            json!({"document":document})
+        )["error"]
+            .is_object()
+    );
 }

@@ -312,3 +312,25 @@ not a claim that any AI can automatically use the tool.
 Protocol references: [modern stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio),
 [versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning),
 and [legacy lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle).
+
+### Validate a multi-network project definition
+
+`cansim_virtual_project_validate` checks an inert virtual CAN project document
+without opening a session or accessing a file. Its tool schema includes a complete
+[two-network example](../../examples/virtual-project/two-can-networks.json); a
+client can use that example as the `document` string. Successful validation
+returns `valid: true` and `executable: false`: this first checkpoint validates
+connections but does not yet run participant behavior. It does not change an
+existing desktop or standalone session.
+
+Version 1 supports 1–16 virtual CAN networks, 1–32 participants and up to 64
+ports/connections. Every port must connect to exactly one existing network;
+participant and network IDs are unique in their scopes, and port IDs are unique
+within their participant. IDs are 1–64 ASCII characters, starting with a letter,
+then letters, digits, `_` or `-`. `fd_enabled` describes the virtual network's
+allowed CAN FD form, not hardware capability or physical timing. The `revision`
+is a positive u64 represented as a canonical decimal string; it is a document
+label, not yet a server-enforced revision or globally unique identity. Documents
+are limited to 49152 UTF-8 bytes. Unknown fields, duplicate JSON fields, LIN,
+physical mode and unresolved references are rejected. Saving, starting a project,
+behavior models, broader protocol support and UI authoring remain future work.

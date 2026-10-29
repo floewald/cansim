@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "project_id": "two_networks",
+  "revision": "1",
+  "name": "Two virtual CAN networks",
+  "mode": "virtual",
+  "networks": [
+    { "id": "can_a", "protocol": "can", "fd_enabled": false },
+    { "id": "can_b", "protocol": "can", "fd_enabled": true }
+  ],
+  "participants": [
+    { "id": "controller", "ports": [{ "id": "can", "protocol": "can" }] },
+    { "id": "motor", "ports": [{ "id": "can", "protocol": "can" }] },
+    { "id": "monitor", "ports": [{ "id": "can", "protocol": "can" }] },
+    { "id": "sensor", "ports": [{ "id": "can", "protocol": "can" }] }
+  ],
+  "connections": [
+    { "participant_id": "controller", "port_id": "can", "network_id": "can_a" },
+    { "participant_id": "motor", "port_id": "can", "network_id": "can_a" },
+    { "participant_id": "monitor", "port_id": "can", "network_id": "can_a" },
+    { "participant_id": "sensor", "port_id": "can", "network_id": "can_b" }
+  ]
+}

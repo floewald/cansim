@@ -125,3 +125,69 @@ The direction should guide small independently verifiable implementation
 slices. Do not introduce a general plugin system, arbitrary protocol registry,
 full CANoe compatibility or physical operation simply because the model makes
 room for them.
+
+## Selected delivery — 2026-10-29
+
+The user approves this direction. Start with a bounded, versioned **virtual CAN
+project definition and shared validation** checkpoint, then compose a finite
+multi-network run in a following checkpoint. The first contract represents
+project/revision, named networks, participant identities, typed CAN ports and
+explicit port-to-network connections. Only supported virtual CAN declarations
+are accepted; an unknown protocol, physical binding, unknown field/version,
+dangling reference, duplicate identity or incompatible/double port binding is
+refused before execution. CAN FD permission is explicit per virtual network;
+physical bit timing is not inferred. Keep v1–3 motor definitions unchanged.
+
+The initial project document is bounded inert data, and is not itself an owner,
+permission, running session, recording snapshot or general project manager.
+Round-trip uses the local adapter; validation is application-owned. A structured
+read-only AI operation exposes the same validation and a concrete example, so
+this checkpoint does not require GUI clicking. A desktop editor, project file
+persistence UX, editable shared owner/revisions and run lifecycle remain open
+and must use the same contract when implemented. This is a named incremental
+AI/API coverage boundary, not a claim of full authoring parity.
+
+Deep lane: red-first application and parser tests including cross-network and
+identity near misses, real parser→application and API→application composition,
+one named review of protocol/identity/authority and one final appropriate gate.
+The later execution checkpoint must copy the validated revision, construct actual
+virtual buses and receivers, demonstrate isolation, exactly one observed fact
+per emission with multiple receivers, and expose equivalent structured results.
+No LIN implementation, physical access, generic plugin mechanism or hardware
+acceptance is implied by either checkpoint.
+
+### Definition checkpoint evidence
+
+Application tests reject duplicate or missing references, duplicate connections,
+unconnected ports, wrong version and zero revision. The strict local adapter
+round-trips a two-network example and a maximum-sized valid project, rejects
+LIN/physical/unknown/duplicate fields and noncanonical revision strings, and
+keeps the canonical example within the existing MCP request bound. The real
+standalone and attached read-only MCP paths validate the same document without
+changing the active owner; revocation still refuses access. Existing motor
+workspace behavior is separate. Revision is an authored decimal-string label,
+not yet a guarded server revision or evidence of a saved run.
+
+The named independent review passed identity, protocol/authority separation and
+bounds, but found that the original AI validation tool did not expose its input
+shape. The published tool schema now includes the actual complete example;
+the contract test discovers that example and validates it, and the reviewer
+closed the finding. No physical access or LIN simulation was performed.
+
+The first broad gates did not pass. The native attached-MCP test reported a
+desktop request read error during attachment; its focused repeat passed, but
+the underlying I/O cause is unknown. The core gate later found an existing
+catalog-test temporary directory already present. A deterministic same-clock
+test reproduced identical generated names; a test-only counter now guarantees
+distinct names within one process, and the catalog test group passes. The
+original collision's exact cause is not proved. Failed receipts remain under
+`target/cansim/validation/1793296334381569000-46813-0/receipt.tsv` and
+`target/cansim/validation/1793296334381564000-46812-0/receipt.tsv`.
+
+After the test-only correction, the core gate passed in
+`target/cansim/validation/1793296769344294000-49286-0/receipt.tsv`; the native
+tests and strict lint passed separately in
+`target/cansim/validation/1793296700817670000-49035-0/receipt.tsv`. Python
+subprocesses used the dedicated virtual environment. The independent reviewer
+also passed the same-clock test isolation repair, without claiming a proven
+root cause for the original collision.

@@ -3,6 +3,9 @@
 //! Local adapter for Cansim-owned workspace files, shared by CLI and desktop.
 //! Imported DBC material remains separate in `cansim-definition`.
 
+mod virtual_project;
+pub use virtual_project::{parse_virtual_project_json, serialize_virtual_project_json};
+
 use cansim_application::{
     MAX_MOTOR_WORKSPACE_DOCUMENT_BYTES, MotorWorkspaceAction, MotorWorkspaceCyclicCommand,
     MotorWorkspaceDefinition, MotorWorkspaceIndicatorSource, MotorWorkspacePanel,

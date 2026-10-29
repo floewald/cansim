@@ -71,6 +71,13 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             true,
         ),
         tool(
+            "cansim_virtual_project_validate",
+            "Validate an inert v1 virtual CAN project topology. No session is opened and no ECU behavior, LIN or hardware operation is implemented by this tool.",
+            json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual project JSON text, at most 49152 UTF-8 bytes; no filesystem path. The example illustrates the entire v1 document shape.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}),
+            &["document"],
+            true,
+        ),
+        tool(
             "cansim_session_inspect",
             "Passive current-run recovery and bounded raw-linked status/trace. Empty shared owners report has_workspace:false and revision0. No Start or clock advancement; historical status may reference an evicted raw row.",
             json!({}),
@@ -393,7 +400,7 @@ impl McpServer {
                 "session_ownership":if shared {"shared_desktop"} else {"standalone"},
                 "workspace_versions":[1,2,3],"profile":"motor-target-v1","same_engine_as":if shared {"desktop Bench; exact shared application owner"} else {"desktop Bench MotorWorkspaceSession; independent owner"},
                 "tools":allowed_tools.iter().map(|t| t["name"].clone()).collect::<Vec<_>>(),
-                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
+                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
                 "unavailable": if shared { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","real-time pacing","asynchronous tasks"] } else { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","GUI session attachment","real-time pacing","asynchronous tasks"] },
                 "privacy":if shared {"Explicitly enabled authenticated loopback bridge to the desktop; MCP remains stdio. Client may send results to its model provider. No server upload."} else {"Only stdio to the launching client. That client may send results to its provider. No server network listener or upload."},
                 "cancellation":if shared {"Serialized bounded synchronous calls; cancellation cannot preempt or roll back completed work. EOF leaves the desktop run intact. Inspect after lost replies; never automatically retry mutations. Unique request IDs are required."} else {"Serialized bounded synchronous calls; cancellation does not preempt or roll back completed work. EOF drops this in-memory session. No automatic retries; request IDs must be unique within connection."}
@@ -418,6 +425,21 @@ impl McpServer {
                 );
             }
             return Ok(result(capabilities));
+        }
+        if name == "cansim_virtual_project_validate" {
+            let input: Document = params(Some(raw))?;
+            return Ok(
+                match cansim_workspace_local::parse_virtual_project_json(input.document.as_bytes())
+                {
+                    Ok(project) => {
+                        let spec = project.spec();
+                        result(
+                            json!({"api_version":1,"valid":true,"executable":false,"mode":"virtual","project_id":spec.project_id,"revision":spec.revision.to_string(),"name":spec.name,"version":spec.version,"network_count":spec.networks.len(),"participant_count":spec.participants.len(),"connection_count":spec.connections.len(),"evidence":"Topology validation only; ECU behavior, session execution, LIN and physical bindings are not implemented by this operation."}),
+                        )
+                    }
+                    Err(error) => execution_error(error),
+                },
+            );
         }
         if name == "cansim_workspace_validate" || name == "cansim_workspace_open" {
             let (document, revision) = if name == "cansim_workspace_validate" {
