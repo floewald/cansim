@@ -153,7 +153,8 @@ two-point native visual check pass. The saved chart identifies its page-relative
 time origin in the legend and marker descriptions. The default window requires scrolling,
 and virtual content was absent from the computer-use accessibility tree after
 workspace navigation. The last cause and actual screen-reader impact remain
-unverified.
+unverified; a [bounded diagnosis](plans/virtual-workspace-accessibility-diagnosis.md)
+records the native reproduction and a minimal WebKit comparison.
 
 #### Servo-to-workbench outcome sequence
 
