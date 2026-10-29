@@ -18,16 +18,19 @@ main was synchronized. Its [deep-lane plan](virtual-multiecu-servo.md) delivers 
 shared-clock virtual example using real servo behaviors on separate CAN
 networks, with desktop and API access. Independent review, focused tests, a
 native walkthrough and all relevant gates pass; the plan records two earlier
-core failures and their verified test repairs. The new independent branch
-`codex/virtual-lin-tracer` starts at `1f25910`; its
-[plan](virtual-lin-tracer.md) selects a standalone, bounded logical LIN
-schedule with shared desktop/API intent. Feature checkpoint `8f65748` has
-focused tests, independent review and passing native/frontend gates. The core
-gate exposed a synthetic guarded-audit test race; the plan records the failed
-receipt, diagnostic reproduction, reviewed test-only repair and passing final
-core gate. Integrate the reviewed branch and synchronize main. The separate
+core failures and their verified test repairs. [PR128](https://github.com/floewald/cansim/pull/128)
+merged at `97472d8`; its [plan](virtual-lin-tracer.md) records the bounded
+standalone LIN schedule, review, gates and guarded-test diagnosis. A separate
 Mac review build exists but native visual inspection is pending because the
-desktop locked. No physical action or gateway-worktree access is authorized.
+desktop locked.
+
+The active branch `codex/servo-panel-authoring` starts at `97472d8`.
+Its [plan](servo-panel-authoring.md) selects a bounded saved servo-panel
+template with shared API access. User preference and recording-replacement
+questions are pending; honor later steering. The existing Open/New Run may
+lose a stopped unsaved run's clean-Save path. Work on inert draft/validation
+independently while awaiting the product decision; do not change replacement
+semantics yet. No physical action or gateway-worktree access is authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is

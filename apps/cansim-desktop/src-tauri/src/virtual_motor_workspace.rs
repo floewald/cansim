@@ -767,6 +767,64 @@ pub(crate) async fn load_virtual_motor_workspace(
     .await
     .map_err(|e| e.to_string())?
 }
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ServoPanelDraftInput {
+    panel_title: String,
+    low_label: String,
+    low_target_ticks: u16,
+    high_label: String,
+    high_target_ticks: u16,
+}
+
+impl From<ServoPanelDraftInput> for cansim_application::ServoPanelDraft {
+    fn from(input: ServoPanelDraftInput) -> Self {
+        Self {
+            panel_title: input.panel_title,
+            low_label: input.low_label,
+            low_target_ticks: input.low_target_ticks,
+            high_label: input.high_label,
+            high_target_ticks: input.high_target_ticks,
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) fn preview_servo_panel_draft(draft: ServoPanelDraftInput) -> Result<String, String> {
+    let definition = cansim_application::build_servo_panel(&draft.into())?;
+    let bytes = cansim_workspace_local::serialize_motor_panel_workspace_json(&definition)?;
+    String::from_utf8(bytes).map_err(|error| format!("workspace JSON is not UTF-8: {error}"))
+}
+
+async fn save_servo_panel_with(
+    draft: ServoPanelDraftInput,
+    path: String,
+    write: impl FnOnce(&Path, &cansim_application::MotorWorkspaceDefinition) -> Result<(), String>
+    + Send
+    + 'static,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let definition = cansim_application::build_servo_panel(&draft.into())?;
+        write(Path::new(&path), &definition)?;
+        Ok(path)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn save_new_servo_panel_draft(
+    draft: ServoPanelDraftInput,
+    path: String,
+) -> Result<String, String> {
+    save_servo_panel_with(
+        draft,
+        path,
+        cansim_workspace_local::write_new_motor_panel_workspace,
+    )
+    .await
+}
+
 #[tauri::command]
 pub(crate) fn run_virtual_lin_demo() -> Result<serde_json::Value, String> {
     let report = cansim_application::virtual_lin_demo()?;
@@ -1029,6 +1087,107 @@ pub(crate) async fn disable_virtual_ai_access(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn servo_panel_draft_preview_and_create_new_preserve_active_owner() {
+        let draft = ServoPanelDraftInput {
+            panel_title: "Servo controls".into(),
+            low_label: "Low preset".into(),
+            low_target_ticks: 400,
+            high_label: "High preset".into(),
+            high_target_ticks: 600,
+        };
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let preview = preview_servo_panel_draft(draft.clone()).unwrap();
+        assert_eq!(
+            preview,
+            include_str!("../../tests/fixtures/servo-panel-draft.json")
+        );
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "cansim-servo-draft-{}-{unique}.json",
+            std::process::id()
+        ));
+        let path_string = path.to_str().unwrap().to_owned();
+        assert_eq!(
+            tauri::async_runtime::block_on(save_new_servo_panel_draft(
+                draft.clone(),
+                path_string.clone()
+            ))
+            .unwrap(),
+            path_string
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), preview.as_bytes());
+        let reopened = cansim_workspace_local::read_motor_workspace(&path).unwrap();
+        assert_eq!(
+            reopened.spec().panel.as_ref().unwrap().title,
+            "Servo controls"
+        );
+        assert!(
+            tauri::async_runtime::block_on(save_new_servo_panel_draft(
+                draft.clone(),
+                "relative.json".into()
+            ))
+            .is_err()
+        );
+        assert!(
+            tauri::async_runtime::block_on(save_new_servo_panel_draft(draft.clone(), path_string))
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), preview.as_bytes());
+        let mut invalid = draft;
+        invalid.low_target_ticks = 1001;
+        assert!(preview_servo_panel_draft(invalid.clone()).is_err());
+        invalid.low_target_ticks = 400;
+        invalid.panel_title.clear();
+        assert!(preview_servo_panel_draft(invalid).is_err());
+        let after = owner.current().unwrap();
+        assert_eq!(before.token, after.token);
+        assert_eq!(before.revision, after.revision);
+        assert_eq!(before.virtual_time_ns, after.virtual_time_ns);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn blocked_draft_writer_does_not_hold_workspace_owner() {
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let draft = ServoPanelDraftInput {
+            panel_title: "Servo controls".into(),
+            low_label: "Low preset".into(),
+            low_target_ticks: 400,
+            high_label: "High preset".into(),
+            high_target_ticks: 600,
+        };
+        let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let task = tauri::async_runtime::spawn(save_servo_panel_with(
+            draft,
+            "/unused".into(),
+            move |_, _| {
+                entered_tx.send(()).unwrap();
+                release_rx
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .map_err(|e| e.to_string())?;
+                Ok(())
+            },
+        ));
+        entered_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
+        let current = owner.current().unwrap();
+        assert_eq!(current.revision, before.revision);
+        assert_eq!(current.token, before.token);
+        release_tx.send(()).unwrap();
+        assert_eq!(
+            tauri::async_runtime::block_on(task).unwrap().unwrap(),
+            "/unused"
+        );
+    }
 
     #[test]
     fn isolated_lin_demo_returns_real_report_without_touching_owner() {

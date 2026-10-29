@@ -34,6 +34,45 @@ fn tool(server: &mut McpServer, id: u64, name: &str, args: Value) -> Value {
 const DOCUMENT: &str = include_str!("../../../examples/motor-workspace/bench.workspace.json");
 
 #[test]
+fn servo_panel_draft_is_read_only_structured_and_uses_the_same_validated_bytes() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let mut bridge = DesktopBridge::start(owner.clone(), false).unwrap();
+    let mut client = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    init(&mut client);
+    let input = json!({"panel_title":"My panel","low_label":"Lower","low_target_ticks":350,"high_label":"Higher","high_target_ticks":650});
+    let draft = cansim_application::ServoPanelDraft {
+        panel_title: "My panel".into(),
+        low_label: "Lower".into(),
+        low_target_ticks: 350,
+        high_label: "Higher".into(),
+        high_target_ticks: 650,
+    };
+    let definition = cansim_application::build_servo_panel(&draft).unwrap();
+    let bytes = cansim_workspace_local::serialize_motor_panel_workspace_json(&definition).unwrap();
+    let result = tool(&mut client, 2, "cansim_servo_panel_create", input);
+    let content = &result["result"]["structuredContent"];
+    assert_eq!(content["ownership"], "inert_draft");
+    assert_eq!(content["document"], String::from_utf8(bytes).unwrap());
+    assert_eq!(
+        cansim_workspace_local::parse_motor_workspace_json(
+            content["document"].as_str().unwrap().as_bytes()
+        )
+        .unwrap(),
+        definition
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    let bad = tool(
+        &mut client,
+        3,
+        "cansim_servo_panel_create",
+        json!({"panel_title":" ","low_label":"L","low_target_ticks":0,"high_label":"H","high_target_ticks":1001}),
+    );
+    assert_eq!(bad["result"]["isError"], true);
+    bridge.close().unwrap();
+    assert!(tool(&mut client, 4, "cansim_servo_panel_create", json!({}))["error"].is_object());
+}
+
+#[test]
 fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
     let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
     let lease = Arc::new(AtomicBool::new(true));
@@ -251,7 +290,7 @@ fn shared_read_only_and_revocation_refuse_without_engine_mutation() {
             .as_array()
             .unwrap()
             .len(),
-        6
+        7
     );
     assert!(
         tool(
@@ -323,7 +362,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 17 } else { 6 }
+            if writable { 18 } else { 7 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(

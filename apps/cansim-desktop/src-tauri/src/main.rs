@@ -1582,6 +1582,8 @@ fn main() {
             virtual_motor_workspace::load_virtual_servo_example,
             virtual_motor_workspace::run_virtual_two_motor_demo,
             virtual_motor_workspace::run_virtual_lin_demo,
+            virtual_motor_workspace::preview_servo_panel_draft,
+            virtual_motor_workspace::save_new_servo_panel_draft,
             virtual_motor_workspace::get_virtual_motor_workspace,
             virtual_motor_workspace::get_virtual_arxml_selection,
             virtual_motor_workspace::install_virtual_arxml,

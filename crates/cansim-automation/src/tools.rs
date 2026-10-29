@@ -12,6 +12,15 @@ struct Document {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ServoPanelDraft {
+    panel_title: String,
+    low_label: String,
+    low_target_ticks: u16,
+    high_label: String,
+    high_target_ticks: u16,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct TwoMotorDemo {
     target_a: u16,
     target_b: u16,
@@ -96,6 +105,19 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             "Validate an inert v1 virtual CAN project topology. No session is opened and no ECU behavior, LIN or hardware operation is implemented by this tool.",
             json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual project JSON text, at most 49152 UTF-8 bytes; no filesystem path. The example illustrates the entire v1 document shape.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}),
             &["document"],
+            true,
+        ),
+        tool(
+            "cansim_servo_panel_create",
+            "Create validated inert version 2 virtual motor-target-v1 panel JSON with two fixed targets. Read-only: does not save files, select a workspace, start a run, access hardware or execute Python. Text must be nonblank, without control characters, at most 120 UTF-8 bytes.",
+            json!({"panel_title":{"type":"string","minLength":1,"maxLength":120},"low_label":{"type":"string","minLength":1,"maxLength":120},"low_target_ticks":{"type":"integer","minimum":0,"maximum":1000},"high_label":{"type":"string","minLength":1,"maxLength":120},"high_target_ticks":{"type":"integer","minimum":0,"maximum":1000}}),
+            &[
+                "panel_title",
+                "low_label",
+                "low_target_ticks",
+                "high_label",
+                "high_target_ticks",
+            ],
             true,
         ),
         tool(
@@ -574,6 +596,27 @@ impl McpServer {
                     Err(error) => execution_error(error),
                 },
             );
+        }
+        if name == "cansim_servo_panel_create" {
+            let input: ServoPanelDraft = params(Some(raw))?;
+            let draft = cansim_application::ServoPanelDraft {
+                panel_title: input.panel_title,
+                low_label: input.low_label,
+                low_target_ticks: input.low_target_ticks,
+                high_label: input.high_label,
+                high_target_ticks: input.high_target_ticks,
+            };
+            let document = cansim_application::build_servo_panel(&draft)
+                .and_then(|definition| {
+                    cansim_workspace_local::serialize_motor_panel_workspace_json(&definition)
+                })
+                .and_then(|bytes| String::from_utf8(bytes).map_err(|error| error.to_string()));
+            return Ok(match document {
+                Ok(document) => result(
+                    json!({"api_version":1,"ownership":"inert_draft","profile":"motor-target-v1","document":document}),
+                ),
+                Err(error) => execution_error(error),
+            });
         }
         if name == "cansim_virtual_project_probe" {
             let input: Document = params(Some(raw))?;
