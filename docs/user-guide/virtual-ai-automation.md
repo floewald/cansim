@@ -334,3 +334,20 @@ label, not yet a server-enforced revision or globally unique identity. Documents
 are limited to 49152 UTF-8 bytes. Unknown fields, duplicate JSON fields, LIN,
 physical mode and unresolved references are rejected. Saving, starting a project,
 behavior models, broader protocol support and UI authoring remain future work.
+
+`cansim_virtual_project_probe` uses the same document to run a short, isolated
+virtual-only connectivity probe; it requires explicit virtual-control access.
+It never starts or changes the current desktop/standalone workspace and does not
+accept a shared-workspace revision: its input is the supplied project snapshot.
+The result exists only in that response and says `ownership: isolated_probe`.
+
+For each nonempty network in document order, the first connected port sends one
+standard Classic `0x100` data frame (`01 02 03`); an FD-enabled network also
+sends one standard FD `0x101` data frame (eight `5a` bytes, BRS off). Events use
+one virtual clock, advanced by 1 ms per frame. The response contains each
+original observed sequence/time and its network, source port and raw frame,
+plus received-frame counts per configured port. Empty networks are named
+without invented observations. At most 32 frames are emitted. These fixed
+frames exercise logical delivery; they do not execute ECU behavior, model wire
+arbitration, prove physical delivery or access hardware. Read-only clients
+cannot invoke the probe; revocation prevents new admissions.

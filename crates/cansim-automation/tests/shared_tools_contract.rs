@@ -52,7 +52,9 @@ fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|t| t["annotations"]["readOnlyHint"] == false)
+        .filter(|t| {
+            t["annotations"]["readOnlyHint"] == false && t["name"] != "cansim_virtual_project_probe"
+        })
     {
         assert!(
             item["inputSchema"]["required"]
@@ -221,7 +223,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 10 } else { 4 }
+            if writable { 11 } else { 4 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(
@@ -288,6 +290,70 @@ fn attached_read_only_project_validation_uses_shared_contract_without_changing_o
             3,
             "cansim_virtual_project_validate",
             json!({"document":document})
+        )["error"]
+            .is_object()
+    );
+}
+
+#[test]
+fn attached_isolated_probe_requires_control_and_preserves_desktop_owner() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut reader = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    let mut writer = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
+    init(&mut reader);
+    init(&mut writer);
+    let doc = include_str!("../../../examples/virtual-project/two-can-networks.json");
+    assert!(
+        tool(
+            &mut reader,
+            2,
+            "cansim_virtual_project_probe",
+            json!({"document":doc})
+        )["error"]
+            .is_object()
+    );
+    let definition = cansim_workspace_local::parse_virtual_project_json(doc.as_bytes()).unwrap();
+    let original = cansim_application::VirtualProjectProbe::start(&definition)
+        .unwrap()
+        .run()
+        .unwrap();
+    let report = tool(
+        &mut writer,
+        2,
+        "cansim_virtual_project_probe",
+        json!({"document":doc}),
+    );
+    let result = &report["result"]["structuredContent"];
+    assert_eq!(result["ownership"], "isolated_probe");
+    assert_eq!(
+        result["observations"].as_array().unwrap().len(),
+        original.observations.len()
+    );
+    for (json, observation) in result["observations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(&original.observations)
+    {
+        assert_eq!(json["sequence"], observation.sequence.to_string());
+        assert_eq!(json["at_ns"], observation.at_ns.to_string());
+        assert_eq!(json["network_id"], observation.network_id);
+        assert_eq!(json["source_participant"], observation.source_participant);
+        assert_eq!(
+            json["frame"]["data"],
+            serde_json::json!(observation.frame.payload())
+        );
+    }
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    assert!(owner.lock().unwrap().current().is_err());
+    bridge.close().unwrap();
+    assert!(
+        tool(
+            &mut writer,
+            3,
+            "cansim_virtual_project_probe",
+            json!({"document":doc})
         )["error"]
             .is_object()
     );

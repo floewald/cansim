@@ -88,6 +88,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
     if control {
         let token = json!({"type":"string","maxLength":128,"description":"Exact session_token from this connection's most recent snapshot."});
         list.extend([
+            tool("cansim_virtual_project_probe", "Run a bounded fixed-frame probe in an isolated virtual session made from a validated v1 CAN project. Requires virtual-control permission. Does not start or change the current workspace; no ECU behavior, LIN or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete v1 virtual project JSON, at most 49152 UTF-8 bytes.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}), &["document"], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
             tool("cansim_virtual_start", "Start this fresh Ready virtual run; never hardware. No wall-clock pacing.", json!({"session_token":token}), &["session_token"], false),
             tool("cansim_virtual_action", "Apply a declared named action. V1/2 sends once; V3 stages latest input for a later native cyclic deadline. Does not advance time.", json!({"session_token":token,"action_id":{"type":"string","minLength":1,"maxLength":64}}), &["session_token","action_id"], false),
@@ -135,7 +136,12 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
                 "{description} When recording is configured this admits a background job, not completed execution; inspect/poll its ID. Busy refuses competing mutations, never queues or retries."
             ));
         }
-        if entry["annotations"]["readOnlyHint"] == false {
+        // This operation owns a separate finite session; it neither selects
+        // nor mutates the shared workspace and must not pretend its revision
+        // guards the isolated probe's input.
+        if entry["annotations"]["readOnlyHint"] == false
+            && entry["name"] != "cansim_virtual_project_probe"
+        {
             entry["inputSchema"]["properties"]["expected_revision"] = json!({"type":"string","maxLength":20,"pattern":"^(0|[1-9][0-9]*)$","description":"Exact decimal revision from current shared session inspection; 0 only when no workspace is open. Stale requests refuse without retry."});
             if shared {
                 entry["inputSchema"]["required"]
@@ -440,6 +446,30 @@ impl McpServer {
                     Err(error) => execution_error(error),
                 },
             );
+        }
+        if name == "cansim_virtual_project_probe" {
+            let input: Document = params(Some(raw))?;
+            let report =
+                cansim_workspace_local::parse_virtual_project_json(input.document.as_bytes())
+                    .and_then(|project| cansim_application::VirtualProjectProbe::start(&project))
+                    .and_then(cansim_application::VirtualProjectProbe::run);
+            return Ok(match report {
+                Ok(report) => result(json!({
+                    "api_version":1,"ownership":"isolated_probe","project_id":report.project_id,
+                    "project_revision":report.project_revision.to_string(),"clock":"session_virtual_nanoseconds",
+                    "observations":report.observations.iter().map(|observation| {
+                        let frame = &observation.frame;
+                        json!({"sequence":observation.sequence.to_string(),"at_ns":observation.at_ns.to_string(),
+                            "network_id":observation.network_id,"source_participant":observation.source_participant,"source_port":observation.source_port,
+                            "frame":{"identifier":frame.identifier().raw(),"extended":frame.identifier().is_extended(),
+                                "form":match frame.form(){cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},
+                                "dlc":frame.data_length_code(),"data":frame.payload(),"fd_flags":frame.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))}})
+                    }).collect::<Vec<_>>(),
+                    "deliveries":report.deliveries.iter().map(|port|json!({"network_id":port.network_id,"participant_id":port.participant_id,"port_id":port.port_id,"received_frames":port.received_frames})).collect::<Vec<_>>(),
+                    "empty_networks":report.empty_networks,"evidence":"Fixed virtual probe facts, not ECU behavior, a shared run, replay, wire arbitration or hardware capture."
+                })),
+                Err(error) => execution_error(error),
+            });
         }
         if name == "cansim_workspace_validate" || name == "cansim_workspace_open" {
             let (document, revision) = if name == "cansim_workspace_validate" {

@@ -4,18 +4,13 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
-PR114 merged at `a3a8226`; synchronized main is the base for
-`codex/virtual-topology-authoring`. The saved-recording analysis plan records
-its virtual/native/MCP evidence and the unresolved first-gate socket read error.
-The user requested a small editable virtual Bench topology and then a strategy,
-architecture and backlog discussion. The [topology decision checkpoint](virtual-topology-authoring.md)
-records the current implementation constraints. The user prefers a broader
-architecture for multiple ECUs and CAN/CAN FD/LIN and approved the proposed
-direction. Begin the linked draft’s versioned virtual CAN project-definition
-and shared-validation checkpoint; then compose the two-network tracer. LIN
-execution and physical authority remain separate.
-Preserve the original HIL edits and experiment worktree. No serial, hardware or
-actuator action is authorized.
+PR115 merged at `e61e3c0`; synchronized main is the base for
+`codex/virtual-project-probe`. The user approved the broader direction for
+multiple ECUs and CAN/CAN FD/LIN. The first project-definition checkpoint is
+merged; continue with the [bounded two-network virtual probe](virtual-project-probe.md),
+then assess a real behavior-composition and UI/API follow-up. LIN execution,
+physical authority and the original HIL/experiment worktrees remain separate.
+No serial, hardware or actuator action is authorized.
 
 ## Previous recording slice
 

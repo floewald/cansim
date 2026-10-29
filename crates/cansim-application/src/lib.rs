@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 mod background_virtual_workspace;
 mod virtual_automation;
 mod virtual_project;
+mod virtual_project_probe;
 pub use background_virtual_workspace::{
     BackgroundVirtualWorkspace, VirtualRecordingCatalogEntry, VirtualRecordingSnapshot,
     VirtualWorkspaceJobSnapshot,
@@ -25,6 +26,9 @@ pub use virtual_automation::{
 pub use virtual_project::{
     CanProjectConnection, CanProjectNetwork, CanProjectParticipant, CanProjectPort,
     VirtualProjectDefinition, VirtualProjectSpec,
+};
+pub use virtual_project_probe::{
+    ProjectProbeDelivery, ProjectProbeObservation, ProjectProbeReport, VirtualProjectProbe,
 };
 
 use cansim_core::{

@@ -6,7 +6,7 @@ const EXAMPLE: &[u8] = include_bytes!("../../../examples/virtual-project/two-can
 fn canonical_project_round_trips_and_rejects_unsupported_near_misses() {
     let project = parse_virtual_project_json(EXAMPLE).unwrap();
     assert_eq!(project.spec().networks.len(), 2);
-    assert_eq!(project.spec().participants.len(), 4);
+    assert_eq!(project.spec().participants.len(), 5);
     let encoded = serialize_virtual_project_json(&project).unwrap();
     assert_eq!(parse_virtual_project_json(&encoded).unwrap(), project);
     let text = std::str::from_utf8(EXAMPLE).unwrap();
