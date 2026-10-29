@@ -10,6 +10,14 @@ those workflows. SPI and debugging need a concrete later use case. The first
 API boundaries; the bounded implementation is under final verification. CAN FD
 hardware selection and all physical work remain separately scoped.
 
+**AI bridge reliability follow-up:** investigate intermittent local socket
+request-read errors seen during full-suite attachment tests. Capture bounded,
+sanitized OS error kind and timing at the failing boundary before attempting a
+repair; neither the cause nor a connection to separate recording deadlines is
+established. Focused repeats and subsequent full gates passed, but do not prove
+the intermittent behavior is fixed. See the
+[ARXML verification evidence](plans/arxml-virtual-trace.md#implementation-evidence-and-current-status).
+
 **Demo priority, 2026-10-29:** present the software-only virtual servo on the
 user's Mac first. The [Mac demo entry](plans/mac-virtual-demo-entry.md) brings
 the launch, Bench → Operate → Analysis and shared AI route together. A clean
