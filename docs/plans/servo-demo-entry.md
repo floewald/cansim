@@ -55,5 +55,30 @@ physical work remain paused until fresh user permission and preflight.
   validation. Python subprocesses used the dedicated virtual environment.
 - Independent `catalog_review` passed the owner/revision, generator and AI
   boundaries. The component test mocks the native command and therefore does
-  not prove a native-window click-through. The Mac was locked when the visual
-  walkthrough was attempted; it remains pending, as do physical/HIL claims.
+  not itself prove a native-window click-through.
+
+## Native virtual walkthrough — 2026-10-29
+
+After the user's manual unlock, built a separate debug app from merged main
+`64106668aadb24c7dfeb3eff40b84cf5bf6d519d` with app identity
+`io.github.floewald.cansim.servo-review`. In the actual macOS window, Bench →
+Open virtual servo demo showed the configured virtual topology; Open virtual
+operation showed Ready at 0 ms. Start → High preset → Advance 100 ms showed
+requested/reported target 600, simulated model position 10 and raw #8 at
+100 ms. Stop → Save → Analysis reopened nine finalized facts. Selecting the
+chart marker linked it to original fact #8 at 100000000 ns, CAN ID 0x101,
+payload `0a 00 58 02 03 00 64 00`. The app was closed after the saved run.
+
+The source is virtual, manually stepped and not physical shaft measurement;
+no port, hardware, servo, flash or reset was used. This checks one macOS window
+and workflow, not accessibility, other platforms or long-duration behavior.
+
+Observed follow-ups: the one-shot demo chart intentionally shows only the
+latest status, so it does not yet show a motion history; the operating view has
+substantial vertical content at the default window; and the toolbar labels the
+active state `recording recording`. After switching workspaces, computer-use's
+accessibility tree omitted the visible virtual panel and Analysis contents,
+although screenshot/coordinate interaction worked. That last observation
+matches a previously noted omission but does not establish whether WebKit,
+application markup or the automation tool is responsible. A screen-reader
+check and bounded diagnosis remain open; do not claim an accessibility pass.

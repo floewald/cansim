@@ -4,17 +4,17 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
-PR116 merged at `ecc3d92`, completing the bounded two-network virtual probe.
-The user selected a presentable servo demo first, with CAN FD hardware later
-and a colleague's ECU/ARXML/LIN workflow following when feasible. Start with
-the [virtual servo demo entry](servo-demo-entry.md) on `codex/servo-demo-entry`
-from synchronized `main`: the existing Python-defined panel now opens directly
-in Bench; software gates and independent review pass. Integrate this software
-slice, then perform its native visual walkthrough when the Mac is unlocked and
-choose the next virtual/UI slice from the observed presentation. HIL,
-LIN execution, physical authority and the separate gateway experiment remain
-outside this software outcome. No serial, hardware or actuator action is
-authorized.
+PR117 merged at `6410666`. The [virtual servo entry](servo-demo-entry.md) now
+opens the Python-defined panel directly from Bench; software gates, independent
+review and the native macOS virtual walkthrough pass. The user selected a
+presentable servo demo first, then CAN FD hardware and, as available, the
+colleague's ECU/ARXML/LIN workflow. This checkpoint records the native result
+and remaining UI observations on `codex/servo-demo-native-checkpoint` from
+synchronized main. Next assess one bounded virtual demo/UI improvement; the
+one-shot chart currently shows only the latest status, and the accessibility
+tree omission after workspace changes needs diagnosis. HIL, LIN execution,
+physical authority and the separate gateway experiment remain outside this
+software outcome. No serial, hardware or actuator action is authorized.
 
 ## Previous recording slice
 
@@ -70,10 +70,10 @@ integration occurred. This is software-only and grants no hardware permission.
 The user corrected and approved the workspace responsibilities. Bench now
 shows a read-only fixed virtual topology and setup, Operate holds the virtual
 panel/chart/trace, and Analysis holds its saved-recording reader. Duplicate
-browser navigation is removed. See the [separation checkpoint](linked-workbench-implementation.md#bench-setup-and-virtual-operation-separation)
-for tests and limits. Native review of this new arrangement, topology editing,
-physical topology and other protocols remain open. Preserve AI access, active
-session ownership and status visibility while continuing this work.
+browser navigation is removed. The [native virtual walkthrough](servo-demo-entry.md#native-virtual-walkthrough--2026-10-29)
+now covers this arrangement for the bundled servo demo. Topology editing,
+physical topology, other protocols and broader accessibility/platform coverage
+remain open. Preserve AI access, active session ownership and status visibility.
 
 After UI integration, the user intends to resume the separate embedded
 investigation in another session. Its worktree and checkpoint below remain
@@ -87,7 +87,7 @@ User changes to
 `hil/config/pulseview/20261020-uart-can-en-gpio25.pvs` remain untouched/uncommitted.
 The Rust gateway experiment worktree is separate and was not merged.
 Incident86 remains unresolved; do not resume experiments or open serial ports
-from historical evidence. Servo demonstration is a later acceptance step.
+from historical evidence. The physical servo demonstration is a later acceptance step.
 
 Earlier evidence, installed-image history and diagnostic handoffs are retained
 in the [archived handoff](current-work-history-2026-10-27.md); load only when relevant.
