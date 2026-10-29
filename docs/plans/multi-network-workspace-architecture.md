@@ -11,7 +11,9 @@ product as one hard-coded motor topology.
 The core `VirtualCanSession` already supports multiple CAN endpoints and multiple
 receivers under one virtual clock and journal. Its CAN transport is logical:
 it does not model wire duration, arbitration or physical ACK. The scheduler is
-session-owned, but individual fixture code handles its wake-ups. The present
+currently owned by the CAN-specific session, and individual fixture code handles
+its wake-ups. Sharing that coordination with a future LIN runtime requires an
+explicit boundary change; it does not exist today. The present
 motor-target scenario creates its own fixed bus and actors; the editable
 workspace document describes that motor fixture, not a general multi-ECU
 project. Durable recording, AI jobs and desktop views are useful but remain

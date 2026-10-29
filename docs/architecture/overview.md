@@ -10,9 +10,11 @@ it must not own capture, timing, or protocol truth.
 
 The bounded [virtual project checkpoint](../plans/multi-network-workspace-architecture.md#definition-checkpoint-evidence)
 validates a separate v1 CAN topology document with multiple networks, participants,
-ports and explicit connections. It does not compose or run the topology yet;
-existing motor workspaces and physical authority remain unchanged. The local
-adapter and read-only MCP operation use the same application validation.
+ports and explicit connections. A bounded isolated virtual probe composes that
+topology into real virtual CAN buses and reports original observations and
+per-port delivery counts; it does not execute ECU behavior. Existing motor
+workspaces and physical authority remain unchanged. The local adapter and MCP
+operations use the same application validation and probe.
 
 The virtual Analysis workspace can discover candidates in the host-configured
 `virtual-motor` recording root after restart. A bounded worker scans names and

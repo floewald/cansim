@@ -12,12 +12,14 @@
     { "id": "controller", "ports": [{ "id": "can", "protocol": "can" }] },
     { "id": "motor", "ports": [{ "id": "can", "protocol": "can" }] },
     { "id": "monitor", "ports": [{ "id": "can", "protocol": "can" }] },
-    { "id": "sensor", "ports": [{ "id": "can", "protocol": "can" }] }
+    { "id": "sensor", "ports": [{ "id": "can", "protocol": "can" }] },
+    { "id": "listener_b", "ports": [{ "id": "can", "protocol": "can" }] }
   ],
   "connections": [
     { "participant_id": "controller", "port_id": "can", "network_id": "can_a" },
     { "participant_id": "motor", "port_id": "can", "network_id": "can_a" },
     { "participant_id": "monitor", "port_id": "can", "network_id": "can_a" },
-    { "participant_id": "sensor", "port_id": "can", "network_id": "can_b" }
+    { "participant_id": "sensor", "port_id": "can", "network_id": "can_b" },
+    { "participant_id": "listener_b", "port_id": "can", "network_id": "can_b" }
   ]
 }
