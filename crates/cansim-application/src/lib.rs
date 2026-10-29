@@ -34,7 +34,7 @@ use cansim_motor_v1::{
 use cansim_recording_local::{
     LocalRecordingError, LocalRecordingFinalization, LocalRecordingFinalizeError,
     LocalRecordingReadError, LocalRecordingReader, LocalRecordingRecovery,
-    LocalRecordingStartError, LocalVirtualRecording, VirtualCaptureProfile, recover,
+    LocalRecordingStartError, LocalVirtualRecording, recover,
 };
 
 /// Typed historical evidence exposed only through application-owned read-only
@@ -44,7 +44,9 @@ pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 /// projection so presentation adapters can render explicit warnings/rejections
 /// without parsing raw bytes themselves.
 pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
-pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDisposition};
+pub use cansim_recording_local::{
+    LocalRecordingDisposition, PhysicalRecordingDisposition, VirtualCaptureProfile,
+};
 
 mod background_recording;
 mod guarded_audit;
@@ -239,6 +241,31 @@ pub use physical_stream_recording::{
 
 /// Largest read-only local analysis page accepted by this application service.
 pub const MAX_RECORDING_ANALYSIS_PAGE_FACTS: usize = 256;
+
+/// Decode a historical observation only under its explicitly persisted fixture
+/// profile. The returned sequence and time refer to the original recorded fact.
+#[must_use]
+pub fn recording_motor_status(
+    fact: &RecordedCanJournalFact,
+    profile: VirtualCaptureProfile,
+) -> Option<MotorWorkspaceStatus> {
+    if profile != VirtualCaptureProfile::MotorTargetV1 {
+        return None;
+    }
+    let CanJournalPayload::FrameObserved(observed) = fact.payload() else {
+        return None;
+    };
+    let status = cansim_motor_target_v1::decode_motor_status(observed.frame()).ok()?;
+    Some(MotorWorkspaceStatus {
+        raw_sequence: fact.sequence().value(),
+        at_ns: fact.at().as_nanos(),
+        target_ticks: status.target_position_ticks(),
+        actual_ticks: status.actual_position_ticks(),
+        enabled: status.enabled(),
+        moving: status.moving(),
+        rolling_counter: status.rolling_counter(),
+    })
+}
 
 static NEXT_ANALYSIS_SCOPE: AtomicU64 = AtomicU64::new(1);
 

@@ -85,8 +85,11 @@ successful job details; pending jobs/errors stay visible.
 3. Choose **Analysis**, select **Saved virtual recordings** as its source if
    needed, and expand **Saved virtual recordings**. Select this run's
    recording and choose **Open virtual recording**; wait for its read job.
-4. Confirm **Finalized saved evidence**, then expand **Original virtual facts**.
-   Inspect the status frame and its original timestamp/payload.
+4. Confirm **Finalized saved evidence**. The status chart shows only matching
+   observations on the loaded page; select a marker, then expand **Original
+   virtual facts** to inspect its original sequence, timestamp and payload.
+   Select a fact in the table to link back to the chart. Changing pages replaces
+   the displayed evidence and selection.
 
 This reads an immutable original-fact page; it neither replays the model nor
 exports the live display as evidence. A failed save/prefix is not finalized

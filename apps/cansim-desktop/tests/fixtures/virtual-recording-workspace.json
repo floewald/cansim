@@ -263,7 +263,18 @@
       "hasMore": false,
       "nextSequence": null,
       "profile": "motor-target-v1",
-      "recordingId": "1"
+      "recordingId": "1",
+      "statusSamples": [
+        {
+          "actualTicks": 10,
+          "atNs": "100000000",
+          "enabled": true,
+          "moving": true,
+          "rawSequence": "8",
+          "rollingCounter": 0,
+          "targetTicks": 750
+        }
+      ]
     },
     "recording": {
       "completedFactWrites": "9",

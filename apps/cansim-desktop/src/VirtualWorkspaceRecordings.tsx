@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
+import { EngineeringChart } from "./EngineeringChart";
 
 export interface VirtualRecording {
   id: string; sessionToken: string; profile: string; state: "recording" | "stopped" | "saved" | "failed";
@@ -9,11 +10,15 @@ interface RecordingFact {
   sequence: string; atNanos: string; factType: string; detail: string; health: boolean;
   frame: null | { identifier: string; identifierFormat: string; form: string; payload: number[]; hasPayload: boolean };
 }
+interface RecordingStatus {
+  rawSequence: string; atNs: string; targetTicks: number; actualTicks: number;
+  enabled: boolean; moving: boolean; rollingCounter: number;
+}
 export interface VirtualRecordingPage {
   recordingId: string; profile: "motor-target-v1";
   disposition: { kind: "finalized"; final_sequence: string; fact_count: string }
     | { kind: "uncleanVerifiedPrefix"; verified_through: string | null; fact_count: string };
-  facts: RecordingFact[]; hasMore: boolean; nextSequence: string | null;
+  facts: RecordingFact[]; statusSamples: RecordingStatus[]; hasMore: boolean; nextSequence: string | null;
 }
 export interface VirtualWorkspaceJob {
   id: string; kind: string; state: "running" | "succeeded" | "failed"; stage: string;
@@ -41,6 +46,15 @@ function checkedPage(page: VirtualRecordingPage): VirtualRecordingPage {
       || (fact.frame && (!Array.isArray(fact.frame.payload) || fact.frame.payload.length > 64
         || !fact.frame.payload.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)))) throw new Error("Invalid original virtual recording fact");
   }
+  if (!Array.isArray(page.statusSamples) || page.statusSamples.length > page.facts.length || page.statusSamples.some(sample =>
+    !decimal(sample.rawSequence) || !/^(0|[1-9]\d*)$/.test(sample.atNs) || BigInt(sample.atNs) > 0xffffffffffffffffn
+    || !Number.isInteger(sample.actualTicks) || sample.actualTicks < 0 || sample.actualTicks > 65535
+    || !Number.isInteger(sample.targetTicks) || sample.targetTicks < 0 || sample.targetTicks > 65535
+    || typeof sample.enabled !== "boolean" || typeof sample.moving !== "boolean"
+    || !Number.isInteger(sample.rollingCounter) || sample.rollingCounter < 0 || sample.rollingCounter > 255
+    || !page.facts.some(fact => fact.sequence === sample.rawSequence && fact.atNanos === sample.atNs && fact.frame))) {
+    throw new Error("Invalid saved recording status projection");
+  }
   return page;
 }
 interface PendingPage { jobId: string; recordingId: string; offset: string; history: string[]; }
@@ -57,6 +71,7 @@ export function VirtualWorkspaceRecordings({ownerInstance, recording, job, block
   const [catalog, setCatalog] = useState<{id:string; label:string}[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(recording?.id ?? null);
   const [page, setPage] = useState<VirtualRecordingPage | null>(null);
+  const [selectedFact, setSelectedFact] = useState<string | null>(null);
   const [inspectionId, setInspectionId] = useState<string | null>(null);
   const [offset, setOffset] = useState("1");
   const [history, setHistory] = useState<string[]>([]);
@@ -108,7 +123,7 @@ export function VirtualWorkspaceRecordings({ownerInstance, recording, job, block
     try {
       if (job.state !== "succeeded") throw new Error(job.error ?? "Saved recording read failed");
       if (!job.inspectionId || !job.page) throw new Error("Saved recording job completed without an immutable page");
-      setPage(checkedPage(job.page)); setInspectionId(job.inspectionId);
+      setPage(checkedPage(job.page)); setSelectedFact(null); setInspectionId(job.inspectionId);
       setOffset(expected.offset); setHistory(expected.history);
     } catch (reason) { setError(String(reason)); }
   }, [job]);
@@ -184,10 +199,20 @@ export function VirtualWorkspaceRecordings({ownerInstance, recording, job, block
     {page && <section aria-label="Historical virtual recording page">
       <h3>{page.disposition.kind === "finalized" ? "Finalized saved evidence" : "Unclean verified prefix"}</h3>
       <p>{page.recordingId} · {page.profile} · {page.disposition.fact_count} verified facts · page from original sequence {offset}. Historical virtual nanoseconds, not wall-clock or hardware time.</p>
+      <h3>Saved recording status</h3>
+      <p>Only exact observed motor-target-v1 status frames from this page. Model ticks are not measured shaft position; markers do not imply continuity across missing evidence.</p>
+      {page.statusSamples.length ? <EngineeringChart key={`${inspectionId}:${offset}`} compactLegend overlaySharedScale
+        series={([['actualTicks', 'Reported model position', 'var(--wb-signal-actual)'], ['targetTicks', 'Reported target', 'var(--wb-signal-target)']] as const).map(([field, label, colour]) => ({
+          id: field, label, colour, unit: 'ticks', minimum: 0, maximum: 1000, interpolation: 'step' as const,
+          // Distinct segments prevent connectors implying continuity between observations.
+          samples: page.statusSamples.map(sample => ({timeMs: Number(BigInt(sample.atNs) - BigInt(page.statusSamples[0].atNs)) / 1_000_000, value: sample[field], rawSequence: sample.rawSequence, segment: sample.rawSequence})),
+        }))} selectedSequence={selectedFact} onSelect={setSelectedFact} sourceLabel="Saved virtual recording · loaded page only" timeLabel="Time since first page status (ms)" />
+        : <p>No matching status observations on this page.</p>}
+      {selectedFact && <p>Selected original fact #{selectedFact} · virtual {page.facts.find(fact => fact.sequence === selectedFact)?.atNanos} ns</p>}
       <details><summary>Original virtual facts · {page.facts.length} loaded (maximum256)</summary>
         <div className="table-wrap"><table><caption>Original virtual fact page · immutable reader, not live display export</caption>
           <thead><tr><th>Sequence</th><th>Virtual ns</th><th>Fact</th><th>Detail</th><th>Frame</th></tr></thead>
-          <tbody>{page.facts.map(fact => <tr key={fact.sequence}><td>{fact.sequence}</td><td>{fact.atNanos}</td><td>{fact.factType}{fact.health ? " · health fact" : ""}</td><td>{fact.detail}</td>
+          <tbody>{page.facts.map(fact => <tr key={fact.sequence} className={selectedFact === fact.sequence ? "selected-row" : undefined}><td><button onClick={() => setSelectedFact(fact.sequence)} aria-label={`Select original fact ${fact.sequence}`}>{fact.sequence}</button></td><td>{fact.atNanos}</td><td>{fact.factType}{fact.health ? " · health fact" : ""}</td><td>{fact.detail}</td>
             <td>{fact.frame ? `${fact.frame.identifier} · ${fact.frame.identifierFormat} · ${fact.frame.form} · ${fact.frame.hasPayload ? fact.frame.payload.map(byte => byte.toString(16).padStart(2,"0")).join(" ") : "no payload"}` : "—"}</td></tr>)}</tbody>
         </table></div>
       </details>

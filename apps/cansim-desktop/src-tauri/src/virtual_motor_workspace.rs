@@ -423,6 +423,18 @@ struct RecordingPage {
     page: crate::DesktopRecordingPage,
     profile: &'static str,
     next_sequence: Option<String>,
+    status_samples: Vec<RecordingStatus>,
+}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordingStatus {
+    raw_sequence: String,
+    at_ns: String,
+    target_ticks: u16,
+    actual_ticks: u16,
+    enabled: bool,
+    moving: bool,
+    rolling_counter: u8,
 }
 impl Job {
     fn from_application(value: VirtualWorkspaceJobSnapshot) -> Self {
@@ -436,6 +448,25 @@ impl Job {
             recording: value.recording.map(Recording::from_application),
             inspection_id: value.inspection_id,
             page: value.page.map(|page| RecordingPage {
+                status_samples: page
+                    .facts()
+                    .iter()
+                    .filter_map(|fact| {
+                        cansim_application::recording_motor_status(
+                            fact,
+                            cansim_application::VirtualCaptureProfile::MotorTargetV1,
+                        )
+                    })
+                    .map(|sample| RecordingStatus {
+                        raw_sequence: sample.raw_sequence.to_string(),
+                        at_ns: sample.at_ns.to_string(),
+                        target_ticks: sample.target_ticks,
+                        actual_ticks: sample.actual_ticks,
+                        enabled: sample.enabled,
+                        moving: sample.moving,
+                        rolling_counter: sample.rolling_counter,
+                    })
+                    .collect(),
                 next_sequence: if page.has_more() {
                     page.facts()
                         .last()
@@ -984,6 +1015,17 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         };
         assert_eq!(read.state, "succeeded");
+        let samples = &read.page.as_ref().unwrap().status_samples;
+        assert_eq!(samples.len(), 1);
+        assert_eq!(
+            (
+                samples[0].raw_sequence.as_str(),
+                samples[0].at_ns.as_str(),
+                samples[0].target_ticks,
+                samples[0].actual_ticks
+            ),
+            ("8", "100000000", 750, 10)
+        );
         let mut produced = serde_json::json!({"ready":&ready,"admitted":&admitted,"started":&started,"observed":&observed,"stopped":&stopped,"saved":&saved,"opening":&opening,"opened":&read,"recordings":[&recording]});
         fn normalize_identity(value: &mut serde_json::Value, instance: &str) {
             match value {
