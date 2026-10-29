@@ -25,7 +25,7 @@ is exactly one byte1. Report payload is at most80bytes (within114):
 | Triggering alerts | u8 flag0/1, then optional consumed HAL u32 bitmap |
 | CAN status available | u8 flag0/1 |
 | Available status | u8 state0..3, then eight u32 counters below |
-| Unavailable status | Nonzero i32 SDK status-query result |
+| Unavailable status | Nonzero i32 SDK status-query result, or documented internal disposition |
 
 Status states:0 stopped,1 running,2 bus-off,3 recovering. Counters, in order:
 TX error counter, RX error counter, RX missed, RX FIFO overruns, bus errors,
@@ -36,6 +36,18 @@ Internal codes: -1100 Write,-1101 Capacity,-1102 Source,-1103 Clock,
 An alert fault normally uses Source/-1102; its exact consumed alert bitmap,
 not that synthetic code, distinguishes the CAN trigger. A nonfatal controller
 queue refusal is not a first fatal fault and does not latch this diagnostic.
+
+For Rust guarded firmware built with the fault-latch change, status error
+`-1402` means deliberately **not sampled**, not an SDK error. The failure path
+avoids the optional CAN status call to preserve the original fault if the
+driver is stuck. Older images can report an actual post-detection SDK sample;
+use the image revision to distinguish behavior. This does not make a stuck UART
+or clock queryable and does not establish why the original fault occurred.
+The experimental CLI retains its existing `sdk_code` JSON field for compatibility
+and adds `disposition: "not_sampled_or_sdk_error_check_image"` for this value.
+The unchanged wire format cannot distinguish a foreign or older peer returning
+the same SDK code: the image revision is necessary to interpret it. Older
+native projections may show the raw code without that label.
 
 For the pinned ESP-IDF5.5.5/HAL0.47.0, fatal-mask bits are BusError0x200,
 ReceiveQueueFull0x800, ErrorPass0x1000, BusOffline0x2000,

@@ -28,7 +28,7 @@ fn main() {
 #[cfg(any(feature = "physical-rx", feature = "physical-guarded"))]
 mod physical {
     #[cfg(feature = "physical-guarded")]
-    use cansim_physical::gateway_fault_payload_v2::{CanStatus, FaultReason, FaultStage};
+    use cansim_physical::gateway_fault_payload_v2::{FaultReason, FaultStage};
     #[cfg(feature = "physical-guarded")]
     use cansim_rust_gateway_experiment::Guarded as Runtime;
     #[cfg(feature = "physical-rx")]
@@ -223,29 +223,6 @@ mod physical {
             stage: FaultStage::Clock,
             code,
             alerts: None,
-        })
-    }
-    #[cfg(feature = "physical-guarded")]
-    fn status_sample() -> Result<CanStatus, i32> {
-        let mut s = esp_idf_hal::sys::twai_status_info_t::default();
-        // SAFETY: SDK fills this owned valid struct, no pointer escapes. This
-        // samples AFTER detection; it is not an ISR/event-time snapshot.
-        let code = traced(20, || unsafe {
-            esp_idf_hal::sys::twai_get_status_info(&mut s)
-        });
-        if code != 0 {
-            return Err(code);
-        }
-        Ok(CanStatus {
-            state: s.state as u8,
-            tx_errors: s.tx_error_counter,
-            rx_errors: s.rx_error_counter,
-            rx_missed: s.rx_missed_count,
-            rx_overruns: s.rx_overrun_count,
-            bus_errors: s.bus_error_count,
-            arbitration_lost: s.arb_lost_count,
-            rx_queued: s.msgs_to_rx,
-            tx_queued: s.msgs_to_tx,
         })
     }
     #[cfg(feature = "physical-guarded")]
@@ -456,7 +433,9 @@ mod physical {
                             error.code,
                             error.alerts.unwrap_or(0),
                         );
-                        runtime.record_first_fault(error.snapshot(now().ok(), status_sample()));
+                        // Do not enter CAN SDK status sampling before latching:
+                        // a wedged driver could hide the original failure.
+                        error.record_without_status(&mut runtime, now().ok());
                     }
                     let _ = CANSIM_RUST_GATEWAY_ERROR.compare_exchange(
                         0,

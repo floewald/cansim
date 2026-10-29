@@ -2,6 +2,60 @@ use cansim_physical::{GatewayRequestId, gateway_fault_payload_v2::*, gateway_pac
 use cansim_rust_gateway_experiment::diagnostics::{FaultCollector, PlatformFailure, report_json};
 use cansim_rust_gateway_experiment::{Fault, Guarded};
 
+#[test]
+fn first_failure_is_queryable_without_calling_can_status() {
+    use cansim_rust_gateway_experiment::diagnostics::STATUS_NOT_SAMPLED;
+    let mut runtime = Guarded::new(7, 1);
+    let failure = PlatformFailure::sdk(FaultStage::CanReceive, 259);
+    // This is the same entry point used by the firmware: no callback into the
+    // potentially wedged driver is needed before entering Failed.
+    failure.record_without_status(&mut runtime, Some(123));
+    runtime.source_failed(123);
+    PlatformFailure::sdk(FaultStage::Alerts, 999).record_without_status(&mut runtime, Some(124));
+    let mut host = FaultCollector::new(GatewayRequestId::new(77)).unwrap();
+    for b in host.request() {
+        runtime.receive_byte(b, 125).unwrap();
+    }
+    let bytes = runtime.output().unwrap();
+    runtime.complete_write(bytes.len()).unwrap();
+    host.feed(&bytes).unwrap();
+    let first = host.report().unwrap().first.unwrap();
+    assert_eq!(first.stage, FaultStage::CanReceive);
+    assert_eq!(first.error_code, 259);
+    assert_eq!(first.status, Err(STATUS_NOT_SAMPLED));
+    assert_eq!(runtime.failure(), Some(Fault::Source));
+    assert!(
+        runtime
+            .dispatch(126, |_| panic!("no CAN authority"))
+            .is_err()
+    );
+    let json: serde_json::Value =
+        serde_json::from_str(&report_json(host.report().unwrap(), host.request_id())).unwrap();
+    assert_eq!(
+        json["first_fault"]["can_status"]["sdk_code"],
+        STATUS_NOT_SAMPLED
+    );
+    assert_eq!(
+        json["first_fault"]["can_status"]["disposition"],
+        "not_sampled_or_sdk_error_check_image"
+    );
+    // The wire format carries no producer identity: an older peer can emit
+    // the same number as an SDK error, so the projection stays ambiguous.
+    let foreign = FaultReport {
+        first: Some(FirstFault {
+            status: Err(STATUS_NOT_SAMPLED),
+            ..first
+        }),
+        ..host.report().unwrap()
+    };
+    let foreign_json: serde_json::Value =
+        serde_json::from_str(&report_json(foreign, host.request_id())).unwrap();
+    assert_eq!(
+        foreign_json["first_fault"]["can_status"]["disposition"],
+        "not_sampled_or_sdk_error_check_image"
+    );
+}
+
 fn query(r: &mut Guarded, id: u32) {
     for byte in GatewayPacketV2Codec::encode(&fault_request(GatewayRequestId::new(id)).unwrap()) {
         r.receive_byte(byte, 20).unwrap();

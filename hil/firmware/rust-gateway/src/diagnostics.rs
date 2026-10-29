@@ -1,8 +1,11 @@
 //! Platform cause context and passive host collection. Neither owns CAN/serial.
-use crate::Fault;
+use crate::{Fault, Guarded};
 use cansim_physical::gateway_raw_restart_v3::{RawRestartReport, raw_restart_request};
 use cansim_physical::gateway_restart_payload_v2::*;
 use cansim_physical::{GatewayRequestId, gateway_fault_payload_v2::*, gateway_packet_v2::*};
+
+/// Internal diagnostic disposition, not an ESP-IDF status-query error.
+pub const STATUS_NOT_SAMPLED: i32 = -1402;
 
 #[derive(Debug, Clone, Copy)]
 pub struct PlatformFailure {
@@ -12,6 +15,10 @@ pub struct PlatformFailure {
     pub alerts: Option<u32>,
 }
 impl PlatformFailure {
+    /// Preserve the first context without entering a possibly stuck CAN driver.
+    pub fn record_without_status(self, runtime: &mut Guarded, time: Option<u64>) {
+        runtime.record_first_fault(self.snapshot(time, Err(STATUS_NOT_SAMPLED)));
+    }
     pub fn sdk(stage: FaultStage, code: i32) -> Self {
         Self {
             reason: FaultReason::Sdk,
@@ -196,6 +203,9 @@ pub fn report_json(report: FaultReport, id: GatewayRequestId) -> String {
         None => "null".to_owned(),
         Some(f) => {
             let status = match f.status {
+                Err(STATUS_NOT_SAMPLED) => format!(
+                    "{{\"available\":false,\"sdk_code\":{STATUS_NOT_SAMPLED},\"disposition\":\"not_sampled_or_sdk_error_check_image\"}}"
+                ),
                 Err(code) => format!("{{\"available\":false,\"sdk_code\":{code}}}"),
                 Ok(s) => format!(
                     "{{\"available\":true,\"provenance\":\"post-detection SDK sample\",\"state\":{},\"tx_errors\":{},\"rx_errors\":{},\"rx_missed\":{},\"rx_overruns\":{},\"bus_errors\":{},\"arbitration_lost\":{},\"rx_queued\":{},\"tx_queued\":{}}}",

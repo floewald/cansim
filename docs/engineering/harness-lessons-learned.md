@@ -855,3 +855,11 @@ B applies at30. Check coincident deadlines as well as ordinary period spacing.
 One scheduler/phase order remains necessary, but it does not alone prove every
 fixture's sample-and-apply semantics. This is virtual software evidence, not
 wire timing or historical ESP fault diagnosis.
+
+## 2026-10: Do not infer a disposition from an unversioned error alone
+
+The fault-latch review found that an unchanged diagnostic wire schema allows
+any nonzero status error. An internal sentinel therefore collides in principle
+with older or foreign producers. Keep the raw value, label the interpretation
+as ambiguous without producer identity, and test that near miss. Do not treat
+an optional status query as safe to run before preserving the original fault.
