@@ -56,6 +56,11 @@ exhausted. No request is retried automatically after a lost reply. The desktop
 UI retains an uncertainty warning until explicit Refresh/recovery; periodic
 refresh alone does not acknowledge a possibly completed action.
 
+Socket read errors include bounded error category, OS code, elapsed and
+remaining time, and received-byte count to aid diagnosis. They do not include
+the request contents or credential. A timeout or failed reply does not establish
+whether an earlier admitted operation completed.
+
 Trust boundary: an OS-random256-bit bearer credential prevents accidental or
 unauthorized local clients, not malicious software running as the same account.
 An unauthenticated peer can temporarily occupy the serialized listener until

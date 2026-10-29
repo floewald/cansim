@@ -210,3 +210,42 @@ the observed fast test does not establish that its remaining timeout was zero.
 The earlier
 background-recording deadline failure is separate and has no established
 connection to those errors. No HIL was accessed.
+
+## Bridge investigation and bounded repair
+
+After the user chose to investigate before integration, an isolated temporary
+source copy added sanitized error and timing diagnostics. Four concurrently
+running shared-tool suites reproduced server request-read `WouldBlock`, OS code
+35, after 3–4 µs, with about 500 ms remaining and zero bytes received. A
+separate loopback probe on this Mac confirmed that accepted sockets inherit the
+nonblocking listener's mode. The installed Rust Darwin accept path does not
+clear that mode. This explains the newly observed early read failures; the old
+logs omitted error kinds, so it does not prove the exact cause of every prior
+failure.
+
+The repair explicitly sets the accepted stream to blocking mode before the
+existing absolute read/write deadlines; setup failure refuses without admission.
+A real-socket delayed-request regression failed before the repair and passed
+after it, with explicit nonblocking setup for cross-platform coverage and a
+revocation-before-request near miss. This test uses a short timing window; it
+is not a proof of scheduler behavior under every load. The partial-request test
+checks bounded refusal and unchanged ownership. An isolated experimental copy
+with the same socket-mode change completed 2,000 concurrent suite iterations;
+that is stress evidence, not a universal reliability guarantee.
+
+The separate client read-timeout setup failure remains unexplained. Both read
+setup and read errors now report only bounded error kind, OS code, elapsed and
+remaining time, and received-byte count, without request content or credential
+values. A partial-request test checks that diagnostic content is not leaked.
+This provides evidence if the client error recurs; it does not claim that error
+is fixed. No deadlines, permission rules or request retries were relaxed.
+AI/API impact: the same bridge and structured tool operations remain in use;
+socket read failure text now contains diagnostic metadata, so clients should
+not compare the full error text as a stable protocol value. The stdio and
+attached-client tests cover the affected path; no other client host or OS is
+claimed.
+Independent transport review passed the mode change, lease/revocation tests,
+bounded timeout and diagnostics privacy; it notes the scheduling limitation of
+the delayed-request test and that other operating systems remain unproved. The
+focused automation suite, 112 native tests, native strict clippy, and the final
+normal-thread core gate passed after the repair.
