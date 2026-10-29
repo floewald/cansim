@@ -1579,6 +1579,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
+            virtual_motor_workspace::load_virtual_servo_example,
             virtual_motor_workspace::get_virtual_motor_workspace,
             virtual_motor_workspace::open_virtual_graphics,
             virtual_motor_workspace::get_detached_virtual_graphics,

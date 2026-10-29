@@ -257,6 +257,17 @@ configured otherwise. A pinned-modern stdio client probes in a disposable
 sibling process before launching the real connection; discovery is passive.
 This does not establish every vendor host's configuration UI compatibility.
 
+### Open the virtual servo example
+
+An authorized shared-desktop client can pass the exact contents of
+[`servo.workspace.json`](../../examples/motor-workspace/servo.workspace.json)
+as the `document` string to `cansim_workspace_open`, with the current expected
+revision. This opens the same inert definition as **Bench → Open virtual servo
+demo** in the shared owner. It prepares a Ready run only; Start, `high`, and
+Advance are separate virtual-control operations. Inspect the current identity
+and revision between mutations. The example is manually stepped and does not
+provide physical hardware access or measured shaft position.
+
 ### Try the cyclic example
 
 Generate the [cyclic workspace](motor-workspace.md) and select its JSON at launch,

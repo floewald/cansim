@@ -11,7 +11,9 @@ preflighted physical attempt.
 For a shorter complete config/layout walkthrough, start with the
 [Python panel quickstart](python-panel-quickstart.md).
 
-Open **Bench → Open example** in the native desktop app. No generation step is
+For the generated servo panel without a file step, choose **Bench → Open virtual
+servo demo** and follow the [first exercise](first-engineering-exercise.md).
+The steps below describe the older generic **Bench → Open example**. No generation step is
 required for the bundled example. Or paste the absolute path to your generated
 JSON below and choose **Open generated workspace**. This reads the same strict
 definition as the CLI; it never executes Python. Browser preview refuses the

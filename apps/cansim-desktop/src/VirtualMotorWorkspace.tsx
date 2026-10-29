@@ -34,7 +34,7 @@ export function nextVirtualStep(report: Snapshot | null, state: {
   if (state.jobRunning) return "Wait for the storage job; readouts show the last settled state.";
   if (state.busy || state.readerSubmitting) return "Wait for the current request; no additional action is queued.";
   if (state.jobError) return "Inspect the job error below; no operation was retried.";
-  if (!report) return "Choose Open example, or open a generated workspace. Opening does not start it.";
+  if (!report) return "Choose Open virtual servo demo, Open example, or open a generated workspace. Opening does not start it.";
   if (report.fault || report.phase === "faulted") return "Inspect the run fault below; this run cannot continue normally.";
   if (report.recording?.state === "failed") return "Inspect the failed recording below; it is not finalized saved evidence.";
   if (report.phase === "ready") return "Choose Start virtual run. Time moves only when you choose Advance.";
@@ -372,6 +372,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     <section className="virtual-bench" aria-label="Virtual bench setup" hidden={area !== "bench"}>
     <div className="virtual-bench-heading"><div><h3>Network setup</h3><p>Define your virtual workspace and inspect its configured participants.</p></div>{report && onOpenOperate && <button onClick={onOpenOperate}>Open virtual operation</button>}</div>
     <div aria-label="Virtual workspace setup" className="virtual-workspace-setup"><div className="filters">
+      <button onClick={() => { if (mayOpen) return request("load_virtual_servo_example", { expectedRevision: latest.current?.revision ?? "0" }); }} disabled={!mayOpen}>Open virtual servo demo</button>
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>
       <details><summary>AI access and workspace setup</summary><VirtualAiAccess /></details>

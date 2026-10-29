@@ -4,13 +4,17 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
-PR115 merged at `e61e3c0`; synchronized main is the base for
-`codex/virtual-project-probe`. The user approved the broader direction for
-multiple ECUs and CAN/CAN FD/LIN. The first project-definition checkpoint is
-merged; continue with the [bounded two-network virtual probe](virtual-project-probe.md),
-then assess a real behavior-composition and UI/API follow-up. LIN execution,
-physical authority and the original HIL/experiment worktrees remain separate.
-No serial, hardware or actuator action is authorized.
+PR116 merged at `ecc3d92`, completing the bounded two-network virtual probe.
+The user selected a presentable servo demo first, with CAN FD hardware later
+and a colleague's ECU/ARXML/LIN workflow following when feasible. Start with
+the [virtual servo demo entry](servo-demo-entry.md) on `codex/servo-demo-entry`
+from synchronized `main`: the existing Python-defined panel now opens directly
+in Bench; software gates and independent review pass. Integrate this software
+slice, then perform its native visual walkthrough when the Mac is unlocked and
+choose the next virtual/UI slice from the observed presentation. HIL,
+LIN execution, physical authority and the separate gateway experiment remain
+outside this software outcome. No serial, hardware or actuator action is
+authorized.
 
 ## Previous recording slice
 
