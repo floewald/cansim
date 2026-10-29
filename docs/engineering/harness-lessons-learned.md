@@ -839,6 +839,12 @@ counter; force an equal-clock pair in the regression. The observed AlreadyExists
 alone does not prove that its cause was a shared clock tick or exclude stale
 paths across process lifetimes.
 
+Process-ID-only audit-test directory names later failed when paths already
+existed. Claim test directories atomically with a bounded collision fallback,
+preserving all pre-existing content; a regression seeds the collision and
+checks its marker survives. PID reuse is a possible explanation for the
+original failure, not a proven historical cause.
+
 ## 2026-10: Raw fixture evidence needs its interpretation identity
 
 The multi-network motor review found that a report could contain valid raw CAN

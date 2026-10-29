@@ -9,6 +9,35 @@ use cansim_physical::gateway_tx_payload_v2::*;
 use cansim_physical::{GatewayRequestId, HostReceiptTimeUs};
 use std::collections::BTreeMap;
 
+// Process IDs can be reused while old test directories remain on disk. Claim a
+// new directory atomically, preserving every pre-existing path and its contents.
+fn reserve_test_dir(parent: &std::path::Path, prefix: &str) -> std::io::Result<std::path::PathBuf> {
+    for index in 0..10_000 {
+        let path = parent.join(format!("{prefix}-{index}"));
+        match std::fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Err(std::io::Error::other("no unused audit test directory"))
+}
+
+#[test]
+fn temporary_audit_directory_collision_preserves_existing_data() {
+    let root = reserve_test_dir(
+        &std::env::temp_dir(),
+        &format!("cansim-audit-dir-test-{}", std::process::id()),
+    )
+    .unwrap();
+    let first = reserve_test_dir(&root, "case").unwrap();
+    std::fs::write(first.join("marker"), b"keep").unwrap();
+    let second = reserve_test_dir(&root, "case").unwrap();
+    assert_ne!(first, second);
+    assert_eq!(std::fs::read(first.join("marker")).unwrap(), b"keep");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 fn records(scenario: &str, count: usize) -> Vec<CaptureAdmissionRecordV2> {
     let rows: BTreeMap<_, _> = include_str!("../../../hil/fixtures/gateway-guarded-runtime-v2.hex")
         .lines()
@@ -392,8 +421,11 @@ fn malformed_preparation_and_regressed_or_stopped_capture_fail_closed() {
 
 #[test]
 fn real_audit_companion_reopens_original_c_result_for_historical_correlation() {
-    let dir = std::env::temp_dir().join(format!("cansim-audit-correlation-{}", std::process::id()));
-    std::fs::create_dir(&dir).unwrap();
+    let dir = reserve_test_dir(
+        &std::env::temp_dir(),
+        &format!("cansim-audit-correlation-{}", std::process::id()),
+    )
+    .unwrap();
     let path = dir.join("commands.csga");
     let context = GuardedAuditContextV1 {
         run_id: [0x42; 16],
@@ -460,11 +492,11 @@ fn real_audit_companion_reopens_original_c_result_for_historical_correlation() {
 
 #[test]
 fn actual_c_result_survives_worker_receipt_reopen_and_historical_correlation() {
-    let dir = std::env::temp_dir().join(format!(
-        "cansim-audit-worker-correlation-{}",
-        std::process::id()
-    ));
-    std::fs::create_dir(&dir).unwrap();
+    let dir = reserve_test_dir(
+        &std::env::temp_dir(),
+        &format!("cansim-audit-worker-correlation-{}", std::process::id()),
+    )
+    .unwrap();
     let path = dir.join("commands.csga");
     let context = GuardedAuditContextV1 {
         run_id: [0x43; 16],

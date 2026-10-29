@@ -17,8 +17,12 @@ The active independent branch `codex/virtual-multiecu-servo` starts at
 `ac1a985`. Its [deep-lane plan](virtual-multiecu-servo.md) targets a bounded
 shared-clock virtual example using real servo behaviors on separate CAN
 networks, with desktop and API access. Resume by implementing and verifying the
-fixture composition and its application boundaries. No physical action or
-gateway-worktree access is authorized.
+fixture composition and its application boundaries. The feature checkpoint
+`f06a1c1` has independent review, focused tests, native walkthrough and
+passing native/frontend gates. The core gate failed on existing PID-only audit
+test directories; the plan records a test-only collision repair and pending
+follow-up review/core gate. No physical action or gateway-worktree access is
+authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is

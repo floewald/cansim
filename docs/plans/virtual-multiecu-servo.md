@@ -68,6 +68,25 @@ component test, rather than maintained as an unrelated handwritten DTO.
 | Validated topology → behavior composition | `virtual_motor_project_contract`: swapped targets, raw observation source, frozen setup, wrong/missing/reused ports and duplicate fixture network | General project lifecycle, persistence and arbitrary model loading |
 | Application → desktop/API | Native and component demo tests plus `isolated_motor_demo_requires_permission_matches_application_and_respects_revocation`; invalid target, denied/revoked grant, unchanged owner | Real user validation and recording support |
 
+The macOS native review app showed target 600/0 and position 10/0, then the
+reverse target and position; both raw status rows remained on their respective
+networks. The application was left open with the original virtual example.
+Frontend install/build/aggregate and native tests/strict lint passed at
+`f06a1c1`: receipts `target/cansim/validation/1793314028147872000-21749-0/receipt.tsv`
+and `target/cansim/validation/1793314028147872000-21748-0/receipt.tsv`.
+They do not prove physical behavior, other platforms or user acceptance.
+
+The first core gate failed at two existing synthetic-audit tests with
+`AlreadyExists` when creating process-ID-only temp directories. The complete
+failure is retained in
+`target/cansim/validation/1793314028147869000-21750-0/core.log`. A reused PID
+and leftovers are plausible, but the failure did not record when those paths
+were created. A red-first test now pre-creates a candidate with a marker and
+requires the allocator to create a different directory without touching it.
+The two tests use this bounded atomic allocation instead; their full 11-test
+group passes. This changes test infrastructure only, not runtime behavior;
+the independent reviewer passed the repair, and a fresh core gate is pending.
+
 AI/API impact: **covered for this bounded intent**. Both surfaces use the same
 application run and report projection. The API exposes two targets and full
 returned configuration/evidence, with explicit virtual-control permission; no
