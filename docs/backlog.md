@@ -146,11 +146,13 @@ Cansim-owned setup, panel and simulated ECU behavior; no `cantools` dependency,
 ARXML support or arbitrary-format compatibility follows from this direction.
 
 The bundled servo entry has a passing native virtual walkthrough, with
-[presentation and accessibility observations](plans/servo-demo-entry.md#native-virtual-walkthrough--2026-10-29)
-remaining: the one-shot chart shows only the latest sample, the default window
-requires scrolling, and the virtual content was absent from the computer-use
-accessibility tree after workspace navigation. The last cause and actual
-screen-reader impact remain unverified.
+[presentation and accessibility observations](plans/servo-demo-entry.md#native-virtual-walkthrough--2026-10-29).
+The [status-history slice](plans/virtual-servo-status-history.md) now projects
+bounded received samples for the one-shot chart; software checks pass and a
+two-point native visual check is pending. The default window requires scrolling,
+and virtual content was absent from the computer-use accessibility tree after
+workspace navigation. The last cause and actual screen-reader impact remain
+unverified.
 
 **2026-10-25 workflow clarification:** continue on the private laptop with the
 ESP bench first. Vector integration and testing on the Windows work PC are

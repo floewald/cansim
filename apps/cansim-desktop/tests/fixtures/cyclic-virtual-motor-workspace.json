@@ -12,7 +12,7 @@
       {"kind":"value","label":"Model position","source":"motor.reported_actual_ticks","value":null},
       {"kind":"indicator","label":"Status received","source":"motor.status_available","value":false}
     ]},
-    "requestedTargetTicks":null,"latestStatus":null,"observations":[],"totalObservations":"0","omittedObservations":"0","admittedCommands":0,"fault":null
+    "requestedTargetTicks":null,"latestStatus":null, "statusSamples": [],"observations":[],"totalObservations":"0","omittedObservations":"0","admittedCommands":0,"fault":null
   },
   "observed": {
     "instanceId":"fixture-instance", "sessionRef":"fixture-instance:1", "revision":"4",
@@ -27,7 +27,7 @@
       {"kind":"value","label":"Model position","source":"motor.reported_actual_ticks","value":8},
       {"kind":"indicator","label":"Status received","source":"motor.status_available","value":true}
     ]},
-    "requestedTargetTicks":600,"latestStatus":{"rawSequence":"23","atNs":"100000000","targetTicks":600,"actualTicks":8,"moving":true},
+    "requestedTargetTicks":600,"latestStatus":{"rawSequence":"23","atNs":"100000000","targetTicks":600,"actualTicks":8,"moving":true}, "statusSamples": [{"rawSequence":"23","atNs":"100000000","targetTicks":600,"actualTicks":8,"moving":true}],
     "observations":[
       {"sequence":"3","atNs":"20000000","identifier":256,"data":[88,2,1]},
       {"sequence":"7","atNs":"40000000","identifier":256,"data":[88,2,1]},

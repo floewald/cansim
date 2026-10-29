@@ -4,7 +4,7 @@ import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
 import { VirtualWorkspaceRecordings, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
-import { VirtualGraphics } from "./VirtualGraphics";
+import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
 
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
@@ -13,7 +13,7 @@ export interface Snapshot {
   token: string; revision: string; instanceId: string; sessionRef: string;
   name: string; phase: "ready" | "running" | "stopped" | "completed" | "faulted";
   virtualTimeNs: string; statusPeriodMs: number; actions: Action[];
-  requestedTargetTicks: number | null; latestStatus: Status | null; observations: Observation[];
+  requestedTargetTicks: number | null; latestStatus: Status | null; statusSamples?: Status[]; observations: Observation[];
   totalObservations: string; omittedObservations: string; admittedCommands: number; fault: string | null;
   panel?: ProjectedWorkspacePanel;
   recordingAvailable?: boolean; recording?: VirtualRecording; job?: VirtualWorkspaceJob;
@@ -296,8 +296,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   // Status is a projection of one raw fact. Never label the current/latest
   // status as belonging to a different selected frame.
   const selectedStatus = report && selectedRaw
-    ? (report.cyclicCommand?.statusSamples ?? (report.latestStatus ? [report.latestStatus] : []))
-      .find(status => status.rawSequence === selectedRaw)
+    ? retainedStatusSamples(report).find(status => status.rawSequence === selectedRaw)
     : undefined;
   const mayReset = !blocked && !uncertain && terminal;
   const maySave = !blocked && !uncertain && !!report?.recording && ["stopped", "completed"].includes(report.phase) && !["saved", "failed"].includes(report.recording.state);
