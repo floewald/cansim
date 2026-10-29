@@ -4,20 +4,18 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
-PR117 merged at `6410666`. The [virtual servo entry](servo-demo-entry.md) now
-opens the Python-defined panel directly from Bench; software gates, independent
-review and the native macOS virtual walkthrough pass. The user selected a
-presentable servo demo first, then CAN FD hardware and, as available, the
-colleague's ECU/ARXML/LIN workflow. PR118 recorded the native result and UI
-observations. The next bounded slice is [virtual servo status history](virtual-servo-status-history.md)
-on `codex/virtual-servo-status-history` from synchronized main: existing bounded
-observed statuses now reach the native chart and inspector. Software gates and
-independent review pass; integrate, then visually check two points when the Mac
-is available. The accessibility tree omission after workspace changes needs
-separate diagnosis.
-HIL, LIN execution,
-physical authority and the separate gateway experiment remain outside this
-software outcome. No serial, hardware or actuator action is authorized.
+PR117 merged at `6410666`; its [virtual servo entry](servo-demo-entry.md) passed
+a native macOS walkthrough. PR119 merged at `2ef494d`: the [status-history slice](virtual-servo-status-history.md)
+exposes bounded observations in the chart and inspector, with software gates
+and independent review passed; its two-point native visual check remains open.
+The user asks for subagent-assisted autonomous progress toward a CANoe-like
+tool. Two bounded reviewers checked engineering workflows and architecture;
+`codex/servo-roadmap-review` records an outcome sequence under existing backlog
+anchors, updates stale automation status, and does not create a persistent
+goal. After integrating this docs checkpoint, resume a useful eligible virtual
+slice; visually check the two-point chart when the Mac is available and diagnose
+the separate accessibility-tree omission. No serial, hardware or actuator action
+is authorized; the gateway experiment worktree stays untouched.
 
 ## Previous recording slice
 
