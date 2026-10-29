@@ -154,6 +154,36 @@ and virtual content was absent from the computer-use accessibility tree after
 workspace navigation. The last cause and actual screen-reader impact remain
 unverified.
 
+#### Servo-to-workbench outcome sequence
+
+This is a view of existing backlog anchors, not a second queue or a promise
+that all CANoe capabilities are implemented. The user wants a compelling servo
+demo first and a flexible engineering workbench that can grow from real use.
+Keep a useful visible workflow at each checkpoint; a virtual result is not
+physical, CAN FD, LIN or general automotive compatibility evidence.
+
+| Order / existing anchors | User-visible outcome and next evidence | Boundary or decision |
+| --- | --- | --- |
+| 1 — WT2, W3, L3c | Make the servo walkthrough understandable: verify the new two-point native chart, select an older point and its original fact, save/reopen, and improve the most important UI friction. Diagnose the reported accessibility-tree omission and check native keyboard/VoiceOver use. Preserve equivalent shared-owner AI inspection. | Virtual and manually stepped; native two-point visual and screen-reader evidence remain open. |
+| 2 — W3b, H2c, H2b | When the user makes the bench available and authorizes it, prove a bounded physical servo workflow: selected source, command/controller outcome, later ECU status, separately observed movement, confirmed Disarm and recording where supported. | Watchdog investigation is paused; fresh role/port/wiring/ownership, independent power-off, preflight and explicit permission precede hardware access. Model feedback is not measured shaft position; Disarm is not actuator-stop proof. |
+| 3 — A1, L1, L4 | After a useful servo demo, select suitable CAN FD hardware and one interface/OS profile, then demonstrate capability-aware configuration and received, raw-linked traffic; plan physical transmission separately. | Device, drivers, licensing, timing provenance and actual FD capability are unconfirmed. Classic-only ESP evidence is not FD evidence. |
+| 4 — M4, M5, W3 | Build a narrowly specified virtual project in which multiple participants and CAN networks run real behavior, keeping observed frames isolated and linked to signals. Offer the same supported project/run evidence through the app and structured API. | Existing topology/probe does not yet execute general ECU behavior or provide a project editor. Freeze a run's configuration and retain source identity; select the concrete behavior before implementing. Eligible independent virtual work can proceed while hardware is unavailable. |
+| 5 — L2/F7, L5 | Import a documented ARXML CAN profile with useful errors and raw-linked signal analysis, and independently demonstrate a deterministic virtual LIN schedule/header/response/checksum. Start from owned or appropriately licensed examples. | Import compatibility is sample/profile-specific. LIN is a separate protocol with its own semantics; physical LIN and broader AUTOSAR support need separate acceptance. |
+
+The architecture keeps imported definitions, Cansim-owned setup, ECU behavior,
+protocol-specific data, raw observations and UI projections distinct. Shared
+session/clock/evidence coordination does not imply a universal CAN/LIN frame or
+permission. See the [multi-network plan](plans/multi-network-workspace-architecture.md)
+and [protocol boundary](adr/0003-protocol-family-boundary.md).
+
+For an authorized multi-slice batch, bounded subagent reviews can challenge the
+next outcome from an engineering-user perspective and the relevant protocol/
+architecture risk. Reconcile findings with existing anchors, implement one
+verified slice at a time, and ask the user when a choice changes the product or
+requires hardware. An AI persona is a review aid, not evidence of actual user
+acceptance. Keep the named reviewer, tested head and resumable handoff under the
+existing [Git workflow](engineering/git-workflow.md).
+
 **2026-10-25 workflow clarification:** continue on the private laptop with the
 ESP bench first. Vector integration and testing on the Windows work PC are
 later, after confidence in the small workflow. The user can later make a
