@@ -66,11 +66,12 @@ use (at most2048 UTF-16 code units). Layout does not store the current virtual
 source or credentials. This first slice supports one detached graphics window;
 close an old source before deliberately detaching another.
 
-Use the [Python cyclic example](motor-workspace.md) for periodic status history.
-The one-shot example may show only its latest supported status sample, labelled
-as such; no unrecorded history or interpolation is invented. All units remain
-fixture ticks, not degrees or measured servo feedback. Raw sequences and virtual
-timestamps keep their original meaning in either window.
+Both the one-shot and [Python cyclic example](motor-workspace.md) show the
+received status samples in the current bounded raw window. Older observations
+may be omitted; the separately displayed latest status can refer to a raw row
+outside that window. All units remain fixture ticks, not degrees or measured
+servo feedback. Raw sequences and virtual timestamps keep their original meaning
+in either window.
 
 Each graph has its own presentation cursor. Cross-window cursor linking and
 saved monitor geometry are not implemented by this first slice.

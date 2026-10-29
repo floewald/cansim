@@ -8,11 +8,14 @@ PR117 merged at `6410666`. The [virtual servo entry](servo-demo-entry.md) now
 opens the Python-defined panel directly from Bench; software gates, independent
 review and the native macOS virtual walkthrough pass. The user selected a
 presentable servo demo first, then CAN FD hardware and, as available, the
-colleague's ECU/ARXML/LIN workflow. This checkpoint records the native result
-and remaining UI observations on `codex/servo-demo-native-checkpoint` from
-synchronized main. Next assess one bounded virtual demo/UI improvement; the
-one-shot chart currently shows only the latest status, and the accessibility
-tree omission after workspace changes needs diagnosis. HIL, LIN execution,
+colleague's ECU/ARXML/LIN workflow. PR118 recorded the native result and UI
+observations. The next bounded slice is [virtual servo status history](virtual-servo-status-history.md)
+on `codex/virtual-servo-status-history` from synchronized main: existing bounded
+observed statuses now reach the native chart and inspector. Software gates and
+independent review pass; integrate, then visually check two points when the Mac
+is available. The accessibility tree omission after workspace changes needs
+separate diagnosis.
+HIL, LIN execution,
 physical authority and the separate gateway experiment remain outside this
 software outcome. No serial, hardware or actuator action is authorized.
 

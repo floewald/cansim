@@ -14,7 +14,7 @@ function harness(preview = false) {
       vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src', name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), 'utf8'), {
         compilerOptions: {jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
       }).outputText, {exports:result, require(child) {
-        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', {'data-chart-series': JSON.stringify(props.series), 'data-overlay-shared-scale': props.overlaySharedScale, 'aria-label': 'Cyclic received-status chart'})};
+        if (child === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', {'data-chart-series': JSON.stringify(props.series), 'data-overlay-shared-scale': props.overlaySharedScale, 'aria-label': 'Cyclic received-status chart', onClick: () => props.onSelect(props.series[0].samples[0].rawSequence)})};
         return require(child);
       }}); return result;
     }
@@ -129,13 +129,14 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(h.html(), /Requested target<\/dt><dd>750 ticks/); assert.match(h.html(), /No status received yet/);
   const observed = { ...running, virtualTimeNs: '100000000', requestedTargetTicks: 750, admittedCommands: 1,
     latestStatus: { rawSequence: '8', atNs: '100000000', targetTicks: 750, actualTicks: 10, moving: true },
+    statusSamples: [{ rawSequence: '8', atNs: '100000000', targetTicks: 750, actualTicks: 10, moving: true }],
     observations: [{ sequence: '8', atNs: '100000000', identifier: 257, data: [10, 0, 238, 2, 3, 0, 100, 0] }], totalObservations: '65', omittedObservations: '64' };
   await reply(h, 'Advance 100 ms', observed);
   assert.match(h.html(), /Next step:.*Inspect Graphics and Raw trace/);
   const pointOnly = JSON.parse(h.node('div', 'Cyclic received-status chart').props['data-chart-series']);
   assert.deepEqual(pointOnly.map(signal => signal.colour), ['var(--wb-signal-actual)', 'var(--wb-signal-target)'], 'virtual signals use theme-aware palette');
   assert.deepEqual(pointOnly.map(series => series.samples.map(sample => sample.rawSequence)), [['8'], ['8']], 'one-shot status renders only its received point');
-  assert.match(h.html(), /Latest received status only; no history is inferred/);
+  assert.match(h.html(), /Received status in the loaded raw window/);
   assert.equal(h.calls.at(-1).args.action.deltaMs, 100);
   assert.match(h.html(), /Reported actual<\/dt><dd>10 ticks/); assert.match(h.html(), /raw #8/);
   assert.match(h.html(), /64 earlier observations omitted from this display/); assert.match(h.html(), /not CAN loss/);
@@ -239,6 +240,17 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(panel.html(), /raw #7/);
   click(panel, 'Inspect virtual raw frame 7');
   assert.match(panel.html(), /Selected frame #7/);
+  // Exact two-status DTO produced and checked by the native shared-owner test.
+  const history = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/servo-history-native.json'), 'utf8'));
+  await reply(panel, 'Advance 100 ms', history);
+  const servoChart = JSON.parse(panel.node('div', 'Cyclic received-status chart').props['data-chart-series']);
+  assert.deepEqual(servoChart[0].samples.map(sample => [sample.rawSequence, sample.timeMs, sample.value]),
+    [['7', 100, 10], ['11', 200, 20]], 'one-shot chart shows only actual received history');
+  click(panel, 'Inspect virtual raw frame 11');
+  assert.match(renderToStaticMarkup(panel.node('aside', 'Virtual selected frame')), /Reported position<\/dt><dd>20 ticks/);
+  panel.node('div', 'Cyclic received-status chart').props.onClick();
+  assert.match(renderToStaticMarkup(panel.node('aside', 'Virtual selected frame')), /Selected frame #7/);
+  assert.match(renderToStaticMarkup(panel.node('aside', 'Virtual selected frame')), /Reported position<\/dt><dd>10 ticks/, 'an older point selects its own status');
   const beforePassive = panel.calls.length;
   panel.render(); panel.render(); assert.equal(panel.calls.length, beforePassive);
   const lateWrong = click(panel, 'Low preset');
@@ -246,11 +258,17 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(panel.html(), /different virtual run/);
   assert.equal(panel.node('button', 'High preset').props.disabled, true);
   assert.equal(panel.node('button', 'Stop virtual run').props.disabled, false);
-  const evicted = { ...defined.observed, observations: [], omittedObservations: '72', totalObservations: '72' };
+  const evicted = { ...defined.observed, statusSamples: [], observations: [], omittedObservations: '72', totalObservations: '72' };
   await reply(panel, 'Refresh virtual snapshot', evicted);
   assert.match(panel.html(), /ECU-reported model position<\/dt><dd>10 ticks/);
   assert.match(panel.html(), /raw #7/);
+  assert.equal(JSON.parse(panel.node('div', 'Cyclic received-status chart').props['data-chart-series'])[0].samples.length, 0,
+    'the chart does not reintroduce a status outside the loaded raw window');
   assert.match(panel.html(), /Selected frame #7 is outside the loaded raw window/);
+  const legacyEvicted = {...evicted}; delete legacyEvicted.statusSamples;
+  await reply(panel, 'Refresh virtual snapshot', legacyEvicted);
+  assert.equal(JSON.parse(panel.node('div', 'Cyclic received-status chart').props['data-chart-series'])[0].samples.length, 0,
+    'a legacy snapshot cannot reintroduce an evicted latest status');
   await reply(panel, 'Stop virtual run', { ...evicted, phase: 'stopped' });
   assert.equal(panel.node('button', 'High preset').props.disabled, true);
   await reply(panel, 'New virtual run', { ...defined.ready, token: '2' });

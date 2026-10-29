@@ -367,6 +367,7 @@ pub(crate) struct Snapshot {
     panel: Option<ProjectedWorkspacePanel>,
     requested_target_ticks: Option<u16>,
     latest_status: Option<Status>,
+    status_samples: Vec<Status>,
     observations: Vec<Observation>,
     total_observations: String,
     omitted_observations: String,
@@ -520,7 +521,7 @@ struct CyclicCommand {
     transmitted_commands: String,
     status_samples: Vec<Status>,
 }
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Status {
     raw_sequence: String,
@@ -548,6 +549,19 @@ impl Snapshot {
             MotorWorkspacePhase::Completed => "completed",
             MotorWorkspacePhase::Faulted => "faulted",
         };
+        // The application bounds these samples to the same raw observation
+        // window for both one-shot and cyclic workspaces.
+        let status_samples: Vec<Status> = report
+            .status_samples
+            .iter()
+            .map(|status| Status {
+                raw_sequence: status.raw_sequence.to_string(),
+                at_ns: status.at_ns.to_string(),
+                target_ticks: status.target_ticks,
+                actual_ticks: status.actual_ticks,
+                moving: status.moving,
+            })
+            .collect();
         Self {
             session_ref: format!("{}:{}", snapshot.instance_id, snapshot.token),
             instance_id: snapshot.instance_id,
@@ -581,17 +595,9 @@ impl Snapshot {
                 signal_name: command.signal.name,
                 period_ms: command.period_ms,
                 transmitted_commands: report.transmitted_commands.to_string(),
-                status_samples: report
-                    .status_samples
-                    .into_iter()
-                    .map(|status| Status {
-                        raw_sequence: status.raw_sequence.to_string(),
-                        at_ns: status.at_ns.to_string(),
-                        target_ticks: status.target_ticks,
-                        actual_ticks: status.actual_ticks,
-                        moving: status.moving,
-                    })
-                    .collect(),
+                // Preserve the existing cyclic DTO while exposing the same
+                // samples at the common workspace level.
+                status_samples: status_samples.clone(),
             }),
             actions: report
                 .actions
@@ -609,6 +615,7 @@ impl Snapshot {
                 actual_ticks: status.actual_ticks,
                 moving: status.moving,
             }),
+            status_samples,
             observations: report
                 .observations
                 .into_iter()
@@ -1454,6 +1461,10 @@ mod tests {
         }
         let evicted = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
         assert_eq!(evicted["omittedObservations"], "8");
+        assert!(
+            evicted["statusSamples"].as_array().unwrap().is_empty(),
+            "evicted status is retained as latest but is not invented inside the raw window"
+        );
         assert_eq!(evicted["panel"]["widgets"][2]["value"], 400);
         assert_eq!(evicted["panel"]["widgets"][3]["value"], 600);
         assert_eq!(evicted["panel"]["widgets"][4]["value"], 10);
@@ -1617,6 +1628,93 @@ mod tests {
             "running owner cannot be replaced"
         );
         assert_eq!(native.current().unwrap().token, ready.token);
+    }
+
+    #[test]
+    fn one_shot_servo_history_is_raw_linked_in_the_native_snapshot() {
+        use cansim_automation::{McpServer, serve};
+        use serde_json::json;
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        native.control(&ready.token, Control::Start {}).unwrap();
+        native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let observed = native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let serialized = serde_json::to_value(&observed).unwrap();
+        let samples = serialized["statusSamples"]
+            .as_array()
+            .expect("all workspaces expose bounded status samples");
+        assert_eq!(samples.len(), 2);
+        assert_eq!(samples[0]["actualTicks"], 10);
+        assert_eq!(samples[1]["actualTicks"], 20);
+        assert_eq!(samples[0]["atNs"], "100000000");
+        assert_eq!(samples[1]["atNs"], "200000000");
+        for sample in samples {
+            assert!(serialized["observations"].as_array().unwrap().iter().any(
+                |raw| raw["sequence"] == sample["rawSequence"]
+                    && raw["atNs"] == sample["atNs"]
+                    && raw["identifier"] == 0x101
+            ));
+        }
+        let mut bridge = DesktopBridge::start(native.0.clone(), false).unwrap();
+        let mut mcp = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+        let messages = [
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"servo-history","version":"1"}}}),
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_session_inspect","arguments":{}}}),
+        ];
+        let input = messages
+            .iter()
+            .map(|message| format!("{message}\n"))
+            .collect::<String>();
+        let mut output = Vec::new();
+        serve(&mut mcp, std::io::Cursor::new(input), &mut output).unwrap();
+        let replies: Vec<serde_json::Value> = String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let api = &replies[1]["result"]["structuredContent"];
+        assert_eq!(api["session_token"], observed.session_ref);
+        for (desktop, api_sample) in samples
+            .iter()
+            .zip(api["status_samples"].as_array().unwrap())
+        {
+            assert_eq!(desktop["rawSequence"], api_sample["raw_sequence"]);
+            assert_eq!(desktop["atNs"], api_sample["at_ns"]);
+            assert_eq!(desktop["actualTicks"], api_sample["actual_ticks"]);
+            assert_eq!(desktop["targetTicks"], api_sample["target_ticks"]);
+            assert_eq!(desktop["moving"], api_sample["moving"]);
+        }
+        assert_eq!(
+            samples.len(),
+            api["status_samples"].as_array().unwrap().len()
+        );
+        bridge.close().unwrap();
+
+        // The real DTO is also consumed by the frontend test, so the chart
+        // assertion cannot accidentally agree with an independently hand-built fake.
+        let produced = fixture(&observed);
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/cansim/servo-history-native-produced.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, serde_json::to_vec_pretty(&produced).unwrap()).unwrap();
+        let golden: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/servo-history-native.json"
+        ))
+        .unwrap();
+        assert_eq!(produced, golden);
     }
 
     #[test]

@@ -68,10 +68,11 @@ is an OS folder-access decision, not a simulation fault.
    CAN ID is `0x101`, time100ms, payload `0a 00 58 02 03 00 64 00`.
 
 Use the displayed sequence rather than a hard-coded number: managed recording
-adds its own original facts. The graph shows the latest received point for this
-one-shot example, not an invented continuous trajectory. The
+adds its own original facts. Advance another100 ms to see the next observed
+status point. The graph shows received statuses in the current bounded raw
+window; earlier observations may be omitted. The
 [cyclic example](motor-workspace.md#first-cyclic-rest-bus-example-virtual-only)
-adds retained status history with deliberately different send timing.
+uses deliberately different command send timing.
 
 Choose another preset and Advance again without reconnecting or replacing the
 run. The model starts at0: both400 and600 initially move upward. They are
