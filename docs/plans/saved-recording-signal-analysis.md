@@ -18,7 +18,7 @@ with no inferred history, replay, physical measurement or completeness claim.
 | Boundary | Guarantee and evidence |
 | --- | --- |
 | Reader → shared application projection | Original typed facts and persisted profile determine decoded samples; exact-frame and profile near misses stay raw. Focused tests cover the decoder and recording producer/reader composition. |
-| Application → desktop and MCP | Both use that one projection and preserve exact raw sequence/time; actual native DTO and existing MCP composition cover the same recording. Invalid or foreign page does not populate the view. |
+| Application → desktop and MCP | Both use that one projection and preserve exact raw sequence/time; actual native DTO and MCP composition cover the same identity contract using their respective recordings. Invalid or foreign page does not populate the view. |
 | UI | Page-bounded trace and chart link selection in both directions, clear source, units and prefix/finalization. Paging/source changes reset selection; navigation has no source mutation. Real React tests cover source identity and near misses. |
 | AI/API impact | Covered: existing read-only recording job pages expose the same derived samples and raw references without GUI interactions; no new permissions or physical authority. |
 
