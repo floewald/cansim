@@ -47,6 +47,15 @@ const component = load("EngineeringChart.tsx", name => name === "./chartModel" ?
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const render = (input = [series]) => { cursor = 0; return component.EngineeringChart({ series: input, selectedSequence: "2", onSelect: value => { selected = value; }, sourceLabel: "Historical test source" }); };
 const compact = (input = [series]) => { cursor = 0; return component.EngineeringChart({series:input, selectedSequence:'2', onSelect:value=>{selected=value;}, sourceLabel:'Virtual', compactLegend:true}); };
+const pageRelative = () => { cursor = 0; return component.EngineeringChart({series:[series], selectedSequence:'2', onSelect:value=>{selected=value;}, sourceLabel:'Saved', compactLegend:true, sampleTimeContext:'since first status on this page'}); };
+states.length = 0;
+const relativeMarker = all(pageRelative()).find(node => node.type === 'circle' && node.props['data-raw-sequence'] === '2');
+assert.match(relativeMarker.props['aria-label'], /100 ms since first status on this page, raw frame 2/);
+assert.match(renderToStaticMarkup(relativeMarker), /100 ms since first status on this page/);
+states.length = 0;
+const defaultMarker = all(compact()).find(node => node.type === 'circle' && node.props['data-raw-sequence'] === '2');
+assert.match(defaultMarker.props['aria-label'], /100 ms, raw frame 2/);
+assert.doesNotMatch(defaultMarker.props['aria-label'], /since first status/);
 const second = {...series, id:'target', label:'Target', colour:'orange'};
 const overlay = input => { cursor = 0; return component.EngineeringChart({series:input, selectedSequence:'2', onSelect:value=>{selected=value;}, sourceLabel:'Virtual', compactLegend:true, overlaySharedScale:true}); };
 states.length = 0;
