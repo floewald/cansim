@@ -19,7 +19,7 @@ import type { LatestMessageSnapshot } from "./LatestMessages";
 import type { Appearance, Workspace } from "./WorkbenchShell";
 import "./styles.css";
 
-type Mode = "motor" | "recording" | "finite";
+type Mode = "virtual-recordings" | "motor" | "recording" | "finite";
 type MotorPreset = "forward" | "forward-stop-reverse";
 type TraceForm = "ClassicData" | "ClassicRemote" | "FdData";
 interface SignalSample { definitionRevision: string; messageName: string; signalName: string; rawValue: string; enumLabel: string | null; unit: string; warnings: string[]; }
@@ -209,7 +209,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [chartsVisible, setChartsVisible] = useState(true);
   const [tracesVisible, setTracesVisible] = useState(true);
-  const [mode, setMode] = useState<Mode>("motor");
+  const [mode, setMode] = useState<Mode>(browserPreview ? "motor" : "virtual-recordings");
   const [preset, setPreset] = useState<MotorPreset>("forward"); const [run, setRun] = useState(0);
   const [motor, setMotor] = useState<MotorReport | null>(null); const [rows, setRows] = useState<TraceRow[]>([]); const [catalog, setCatalog] = useState<SignalCatalogEntry[]>([]); const [selectedTrace, setSelectedTrace] = useState<string | null>(null); const [hasMore, setHasMore] = useState(false); const [motorError, setMotorError] = useState<string | null>(null);
   const [recording, setRecording] = useState<RecordingReport | null>(null); const [recordingFacts, setRecordingFacts] = useState<RecordingFact[]>([]); const [selectedFact, setSelectedFact] = useState<string | null>(null); const [recordingError, setRecordingError] = useState<string | null>(null); const [recordingLoading, setRecordingLoading] = useState(false);
@@ -281,8 +281,8 @@ export function App() {
   };
   const toolbar = workspace === "analysis"
     ? <><label>Analysis source<select aria-label="Analysis source" value={mode} onChange={event => {
-      if (event.target.value === "motor" || event.target.value === "recording" || event.target.value === "finite") setMode(event.target.value);
-    }}><option value="motor">Virtual motor · completed fixture</option><option value="recording" disabled={browserPreview}>Recording inspector · development fixture</option><option value="finite" disabled={browserPreview}>Finite recording · fake gateway test</option></select></label><span className="wb-toolbar-note">{browserPreview ? "Browser preview · historical Rust snapshots · no hardware" : mode === "finite" ? "Manual finite fake-source capture · no physical adapter" : "Completed historical analysis · no physical adapter"}</span></>
+      if ((event.target.value === "virtual-recordings" && !browserPreview) || event.target.value === "motor" || event.target.value === "recording" || event.target.value === "finite") setMode(event.target.value);
+    }}><option value="virtual-recordings" disabled={browserPreview}>Saved virtual recordings</option><option value="motor">Virtual motor · completed fixture</option><option value="recording" disabled={browserPreview}>Recording inspector · development fixture</option><option value="finite" disabled={browserPreview}>Finite recording · fake gateway test</option></select></label><span className="wb-toolbar-note">{browserPreview ? "Browser preview · historical Rust snapshots · no hardware" : mode === "virtual-recordings" ? "Original virtual recordings · no replay or physical adapter" : mode === "finite" ? "Manual finite fake-source capture · no physical adapter" : "Completed historical analysis · no physical adapter"}</span></>
     : <span className="wb-toolbar-note">{workspace === "hardware" ? "Device inventory / CAN channel bindings" : workspace === "bench" ? "Buses / ECUs / simulation models" : "Measurement connection and guarded example controls"}</span>;
 
   return <WorkbenchShell workspace={workspace} onWorkspaceChange={navigate}
@@ -295,8 +295,8 @@ export function App() {
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /><CanHardwareSetup /></section>
     {/* One owner survives every workspace switch; its setup and operation
         presentations are hidden independently inside the component. */}
-    <VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} area={workspace} active={workspace === "operate" && !settingsOpen} onOpenOperate={() => navigate("operate")} />
-    <section data-workspace="analysis" hidden={workspace !== "analysis"}>
+    <VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} area={workspace} active={workspace === "operate" && !settingsOpen} showAnalysisRecordings={mode === "virtual-recordings"} onOpenOperate={() => navigate("operate")} />
+    <section data-workspace="analysis" hidden={workspace !== "analysis" || mode === "virtual-recordings"}>
     <h1>{mode === "motor" ? "Independent virtual example" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
     {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}
     <div hidden={mode !== "finite"}><FiniteRecordingControls /></div>

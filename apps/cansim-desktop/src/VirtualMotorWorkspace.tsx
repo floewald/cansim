@@ -110,8 +110,8 @@ function VirtualAiAccess() {
   </section>;
 }
 
-export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", onOpenOperate}: {
-  toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; onOpenOperate?: () => void;
+export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", showAnalysisRecordings = true, onOpenOperate}: {
+  toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; showAnalysisRecordings?: boolean; onOpenOperate?: () => void;
 } = {}) {
   const [path, setPath] = useState("");
   const [report, setReport] = useState<Snapshot | null>(null);
@@ -366,7 +366,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     {report?.recording?.state === "failed" && <p className="error" role="alert">Virtual recording failed{report.recording.failure ? `: ${report.recording.failure}` : "."}</p>}
   </section>;
   if (browserPreview) return <section className="card" hidden={area !== "bench" && area !== "operate"}><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
-  return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace" hidden={area !== "bench" && area !== "operate" && area !== "analysis"}>
+  return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace" hidden={area !== "bench" && area !== "operate" && (area !== "analysis" || !showAnalysisRecordings)}>
     <h2>{area === "bench" ? "Bench setup" : area === "analysis" ? "Virtual recordings" : "Virtual operation"}</h2>
     {toolbarTarget ? createPortal(virtualCommands, toolbarTarget) : virtualCommands}
     <section className="virtual-bench" aria-label="Virtual bench setup" hidden={area !== "bench"}>
@@ -458,7 +458,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
             <p>Virtual observations and model status, not physical position or live health.</p></>}
       </aside></div>
     </>}
-    </section><section aria-label="Virtual recording analysis" hidden={area !== "analysis"}>
+    </section><section aria-label="Virtual recording analysis" hidden={area !== "analysis" || !showAnalysisRecordings}>
       <VirtualWorkspaceRecordings ownerInstance={report?.instanceId} recording={report?.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
         onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </section>

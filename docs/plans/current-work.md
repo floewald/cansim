@@ -4,6 +4,16 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software slice
 
+PR112 merged at `682cebe` with a tree equal to verified head `40c20ee`.
+`main` was synchronized in this clean worktree; the original checkout retains
+its unrelated HIL edits. Continue `codex/analysis-source-separation` from that
+base using the [bounded Analysis plan](analysis-source-separation.md): choose
+one visible analysis source while keeping the existing owner and reader mounted.
+Virtual-only; no serial or hardware access. See that plan for review and
+validation. Inspect Git and PR status before continuing.
+
+## Previous recording slice
+
 `codex/virtual-recording-catalog` starts from synchronized main `d4b88b0`
 (PR111 merged). The user selected a restart-discoverable virtual recording
 catalog in Analysis, with shared AI/API access and clear workspace separation.
@@ -16,8 +26,7 @@ local slice was reviewed independently at the user's request. Two review
 findings were repaired with red-first regressions and the reviewer passed
 closure. The user authorized push/PR/merge after review. Core, native and
 reference frontend gates for the repair pass; the test-only root-collision
-follow-up is covered by the final core gate. Push and integrate the verified
-head after checking the current remote base and PR state.
+follow-up is covered by the final core gate. PR112 is merged as noted above.
 Do not touch the separate Rust experiment worktree.
 
 ## Integrated milestone

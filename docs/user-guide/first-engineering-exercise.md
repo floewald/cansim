@@ -82,7 +82,8 @@ successful job details; pending jobs/errors stay visible.
 
 1. Choose **Stop**. Stop freezes the run; it does not save it.
 2. Choose **Save** and wait for successful completion.
-3. Choose **Analysis** and expand **Saved virtual recordings**. Select this run's
+3. Choose **Analysis**, select **Saved virtual recordings** as its source if
+   needed, and expand **Saved virtual recordings**. Select this run's
    recording and choose **Open virtual recording**; wait for its read job.
 4. Confirm **Finalized saved evidence**, then expand **Original virtual facts**.
    Inspect the status frame and its original timestamp/payload.
