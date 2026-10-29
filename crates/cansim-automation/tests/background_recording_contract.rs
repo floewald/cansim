@@ -10,7 +10,9 @@ fn raw(value: Value) -> Box<RawValue> {
     RawValue::from_string(value.to_string()).unwrap()
 }
 fn call(client: &mut DesktopClient, name: &str, arguments: Value) -> Value {
-    let result = client.call_tool(name, &raw(arguments)).unwrap();
+    let result = client
+        .call_tool(name, &raw(arguments))
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
     assert_eq!(result["isError"], false, "{result}");
     let content = result["structuredContent"].clone();
     assert_eq!(
@@ -104,6 +106,10 @@ fn actual_socket_jobs_share_recording_identity_and_original_reader_facts() {
         json!({"recording_id":recording["id"]}),
     );
     let read = wait(&mut client, &opened["id"]);
+    assert_eq!(
+        read["page"]["status_samples"][0], status,
+        "MCP saved status must preserve the original live sample and its raw identity"
+    );
     let facts = read["page"]["facts"].as_array().unwrap();
     assert!(
         facts

@@ -59,7 +59,9 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
     if (name === './WorkspacePanel' || name === './VirtualWorkspaceRecordings') {
       const panel = {};
       vm.runInNewContext(compile(name === './WorkspacePanel' ? 'WorkspacePanel.tsx' : 'VirtualWorkspaceRecordings.tsx'), {exports:panel, window, require(module) {
-        if (module === './desktopBridge') return {browserPreview:preview,invoke}; return require(module);
+        if (module === './desktopBridge') return {browserPreview:preview,invoke};
+        if (module === './EngineeringChart') return {EngineeringChart: props => React.createElement('button', {onClick:() => props.onSelect(props.series[0].samples[0].rawSequence)}, 'Select saved chart point')};
+        return require(module);
       }});
       return panel;
     }

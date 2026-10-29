@@ -8,7 +8,7 @@ const job = (id, additions={}) => ({id:jobId(id),kind:'advance',state:'running',
   error:null,recording:recording(),inspectionId:null,page:null,...additions});
 const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1',
   disposition:{kind:'finalized',final_sequence:'25',fact_count:'25'},facts:[{sequence:start,atNanos:'100000000',factType:'RawObservation',detail:'original virtual observation',health:false,
-    frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],hasMore:more,nextSequence:more?'10':null});
+    frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],statusSamples:[{rawSequence:start,atNs:'100000000',targetTicks:600,actualTicks:8,enabled:true,moving:true,rollingCounter:100}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
   // A shared client can open a workspace while a reader job admitted from an
@@ -164,6 +164,9 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   await h.click('Open virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
   jobs.set(opened.id,job(opened.id,{state:'succeeded',kind:'openRecording',stage:'complete',inspectionId:'inspection-1',page:page(),recording:null}));await h.tick();
   assert.match(h.text(),/Finalized saved evidence/);assert.match(h.text(),/Original virtual fact/);
+  assert.match(h.text(),/Saved recording status/);
+  await h.click('Select saved chart point');
+  assert.match(h.text(),/Selected original fact #1/);
   const beforeNavigation=h.calls.length;
   await h.click('Switch simulated workspace'); await h.click('Switch simulated workspace');
   assert.equal(h.props('SECTION','Virtual recording analysis').hidden,false);
@@ -186,8 +189,11 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   h.on('read_virtual_recording',args=>{assert.deepEqual(JSON.parse(JSON.stringify(args)),{inspectionId:'inspection-1',firstSequence:'10',limit:256});return next;});
   await h.click('Next virtual recording page');
   jobs.set(next.id,job(next.id,{state:'succeeded',kind:'readRecording',stage:'complete',inspectionId:'inspection-1',page:page('10',false),recording:null}));await h.tick();
+  assert.doesNotMatch(h.text(),/Selected original fact #1/,'a new page cannot retain the prior page selection');
   assert.equal(h.props('BUTTON','Previous virtual recording page').disabled,false);
   assert.equal(h.props('BUTTON','Next virtual recording page').disabled,true);
+  await h.click('Select original fact 10');
+  assert.match(h.text(),/Selected original fact #10/,'trace selection links to the page chart');
   // A replaced selection cannot receive an old page or synthesize a retry.
   const requests=h.calls.length;h.setCurrent(snapshot(9,{phase:'ready',token:'2',recordingAvailable:true}));await h.tick();
   assert.match(h.text(),/Finalized saved evidence/,'saved historical view survives a new run without becoming live state');
@@ -211,6 +217,12 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   await reader.click('Open virtual recording');
   assert.match(reader.text(),/Invalid or foreign virtual recording page/);assert.ok(!reader.text().includes('Finalized saved evidence'));
   assert.equal(reader.props('BUTTON','New virtual run').disabled,false,'bad historical page cannot change engine controls');
+  const foreignSample=job('bad-sample',{kind:'openRecording',recording:null});
+  reader.on('open_virtual_recording',()=>foreignSample);
+  reader.on('get_virtual_workspace_job',()=>job(foreignSample.id,{state:'succeeded',kind:'openRecording',inspectionId:'bad-inspection',recording:null,
+    page:{...page(),statusSamples:[{...page().statusSamples[0],atNs:'999'}]}}));
+  await reader.click('Open virtual recording');
+  assert.match(reader.text(),/Invalid saved recording status projection/,'a sample must link to the same original fact and timestamp');
   const stalePage=job('late-page',{kind:'openRecording',recording:null});
   reader.on('open_virtual_recording',()=>stalePage);
   const late=reader.defer('get_virtual_workspace_job');await reader.click('Open virtual recording');
@@ -256,6 +268,8 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   assert.match(actual.text(),/Finalized saved evidence/);assert.match(actual.text(),/9 verified facts/);
   assert.match(actual.text(),/Recording started/);assert.match(actual.text(),/CAN frame observed/);
   assert.match(actual.text(),/0a 00 ee 02 03 00 64 00/);
+  await actual.click('Select saved chart point');
+  assert.match(actual.text(),/Selected original fact #8 · virtual 100000000 ns/,'native producer sample links to its original recorded fact');
   assert.equal(actual.props('BUTTON','Next virtual recording page').disabled,true);
   assert.ok(actual.calls.slice(beforeActualOpen).every(c=>['open_virtual_recording','get_virtual_workspace_job'].includes(c.command)),'historical Open never starts, advances or reruns the engine');
   await actual.unmount();

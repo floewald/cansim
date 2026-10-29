@@ -105,13 +105,11 @@ fn decoded_status(fact: &RecordedCanJournalFact, profile: Option<&str>) -> Optio
     if profile != Some("motor-target-v1") {
         return None;
     }
-    let CanJournalPayload::FrameObserved(observed) = fact.payload() else {
-        return None;
-    };
-    let status = cansim_motor_target_v1::decode_motor_status(observed.frame()).ok()?;
-    Some(
-        json!({"raw_sequence":fact.sequence().value().to_string(),"at_ns":fact.at().as_nanos().to_string(),"target_ticks":status.target_position_ticks(),"actual_ticks":status.actual_position_ticks(),"enabled":status.enabled(),"moving":status.moving(),"rolling_counter":status.rolling_counter()}),
-    )
+    let sample = cansim_application::recording_motor_status(
+        fact,
+        cansim_recording_local::VirtualCaptureProfile::MotorTargetV1,
+    )?;
+    Some(status(&sample))
 }
 fn frame(value: &CanFrame) -> Value {
     json!({"identifier":value.identifier().raw(),"extended":value.identifier().is_extended(),"frame_form":form(value.form()),"dlc":value.data_length_code(),"data":value.payload(),"fd_flags":value.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))})

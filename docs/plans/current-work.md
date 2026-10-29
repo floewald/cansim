@@ -2,15 +2,15 @@
 
 Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
-## Active software slice
+## Active software batch
 
-PR112 merged at `682cebe` with a tree equal to verified head `40c20ee`.
-`main` was synchronized in this clean worktree; the original checkout retains
-its unrelated HIL edits. Continue `codex/analysis-source-separation` from that
-base using the [bounded Analysis plan](analysis-source-separation.md): choose
-one visible analysis source while keeping the existing owner and reader mounted.
-Virtual-only; no serial or hardware access. See that plan for review and
-validation. Inspect Git and PR status before continuing.
+PR113 merged at `a93cdcc`; synchronized main is the base for
+`codex/saved-recording-signal-analysis`. The user requested saved recording
+trace/signal analysis and a separate small editable virtual Bench topology,
+then a strategy/architecture/backlog discussion. Start with the
+[saved recording plan](saved-recording-signal-analysis.md); integrate before
+branching for topology. Preserve the original HIL edits and experiment worktree.
+No serial, hardware or actuator action is authorized.
 
 ## Previous recording slice
 

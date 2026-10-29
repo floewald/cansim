@@ -106,6 +106,12 @@ surfaces without closing the reader or changing the active virtual run. Native
 Analysis starts with saved recordings; the read-only browser preview starts
 with its available example.
 
+The saved recording chart uses the persisted motor-target profile to decode
+matching observed status frames in the loaded page. Markers and the raw fact
+table share selection and original sequence IDs; the chart's time axis is
+relative to the first status in that page. There are no implied lines between
+samples. Values are simulated model ticks, not measured shaft position.
+
 ## AI operation
 
 The same native application owner remains visible through the
