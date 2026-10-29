@@ -28,9 +28,10 @@ records the accepted command-area and light/dark direction. The independent
 software checkpoint; native virtual rendering and workflow remain pending.
 Physical servo demonstration still requires fresh HIL preflight. Later jobs:
 linked trace selection and authoring assistance. The bounded virtual restart
-recording catalog is verified locally in the
-[Analysis slice](plans/virtual-recording-catalog.md); integration remains
-pending. Broader catalog/search, trusted-root hardening against hostile
+recording catalog is merged in [PR112](https://github.com/floewald/cansim/pull/112);
+see the [Analysis slice](plans/virtual-recording-catalog.md). The subsequent
+[Analysis source separation](plans/analysis-source-separation.md) keeps saved
+recordings and examples distinct. Broader catalog/search, trusted-root hardening against hostile
 concurrent filesystem changes and physical recording discovery remain open.
 
 **Priority update, 2026-10-26:** client-independent AI connectivity is important

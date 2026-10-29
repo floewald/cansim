@@ -66,7 +66,7 @@ const load = file => {
   return exports;
 };
 
-const bridge = load("desktopBridge.ts");
+let bridge = load("desktopBridge.ts");
 const recordingSettings = load("RecordingStorageSettings.tsx");
 const shell = load("WorkbenchShell.tsx");
 const chartModel = load("chartModel.ts");
@@ -84,6 +84,17 @@ const dockLayout = load("dockLayout.ts");
 const virtualGraphics = load("VirtualGraphics.tsx");
 const detachedGraphics = load("DetachedVirtualGraphics.tsx");
 const virtualWorkspace = load("VirtualMotorWorkspace.tsx");
+const nativeBridge = bridge;
+bridge = {...nativeBridge, browserPreview:true};
+const previewApp = load("main.tsx");
+cursor = 0;
+const previewTree = previewApp.App();
+const previewShell = previewTree.type(previewTree.props);
+const previewNodes = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(previewNodes)];
+const previewSource = previewNodes(previewShell).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source");
+assert.equal(previewSource.props.value, "motor", "browser preview starts with its available example");
+assert.equal(React.Children.toArray(previewSource.props.children).find(node => node.props.value === "virtual-recordings").props.disabled, true);
+states.length = 0; cursor = 0; bridge = nativeBridge;
 const app = load("main.tsx");
 const all = tree => !tree || typeof tree !== "object" ? [] : [tree, ...React.Children.toArray(tree.props?.children).flatMap(all)];
 const renderApp = () => { cursor = 0; return app.App(); };
@@ -92,6 +103,21 @@ const workspaceButton = (tree, label) => all(renderShell(tree)).find(node => nod
 const physicalSection = tree => all(tree).find(node => node.props?.["data-workspace"] === "operate");
 
 let tree = renderApp();
+let analysisSource = all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source");
+assert.equal(analysisSource.props.value, "virtual-recordings", "native Analysis starts with saved recordings");
+let virtualOwner = all(tree).find(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
+assert.equal(virtualOwner.props.showAnalysisRecordings, true);
+assert.equal(all(tree).find(node => node.props?.["data-workspace"] === "analysis").props.hidden, true, "the independent example does not share the recording surface");
+analysisSource.props.onChange({target:{value:"motor"}}); tree = renderApp();
+virtualOwner = all(tree).find(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
+assert.equal(virtualOwner.props.showAnalysisRecordings, false);
+assert.equal(all(tree).find(node => node.props?.["data-workspace"] === "analysis").props.hidden, false);
+analysisSource = all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source");
+analysisSource.props.onChange({target:{value:"invalid"}}); tree = renderApp();
+assert.equal(all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source").props.value, "motor");
+analysisSource = all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source");
+analysisSource.props.onChange({target:{value:"virtual-recordings"}}); tree = renderApp();
+assert.equal(calls.length, 0, "changing analysis source is presentation only");
 const settingsToggle = tree => all(renderShell(tree)).find(node => node.type === "button" && node.props["aria-controls"] === "wb-settings");
 assert.equal(settingsToggle(tree).props["aria-expanded"], false, "settings must not occupy the workspace at startup");
 assert.equal(all(renderShell(tree)).find(node => node.props?.id === "wb-settings").props.hidden, true);

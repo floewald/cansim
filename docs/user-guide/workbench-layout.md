@@ -99,6 +99,13 @@ Saved recording inspection remains separate from the live panes. See the
 for Start, Stop, explicit Save, failed prefixes and original-fact paging.
 Rearranging live views never exports their rows as recording truth.
 
+In **Analysis**, choose **Saved virtual recordings** to find and inspect those
+facts, or select the separate completed motor-v1 example or development/fake
+recording views from **Analysis source**. Switching sources hides the other
+surfaces without closing the reader or changing the active virtual run. Native
+Analysis starts with saved recordings; the read-only browser preview starts
+with its available example.
+
 ## AI operation
 
 The same native application owner remains visible through the

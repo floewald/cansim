@@ -16,7 +16,7 @@ const snapshot = (revision, additions = {}) => ({...fixture.ready, ...additions,
   sessionRef:additions.token ? `desktop-instance:${additions.token}` : 'desktop-instance:1', revision:String(revision)});
 const disabledAccess = {enabled:false, mode:'readOnly', endpoint:null, token:null, config:null};
 const flush = async () => {await Promise.resolve(); await Promise.resolve();};
-function harness({preview = false, toolbar = false, navigation = false} = {}) {
+function harness({preview = false, toolbar = false, navigation = false, sourceSelection = false} = {}) {
   const toolbarTarget = toolbar ? document.createElement("div") : null;
   if (toolbarTarget) document.appendChild(toolbarTarget);
   const nodes = () => [...host.all(), ...(toolbarTarget ? (function visit(node) {return [node, ...node.children.flatMap(visit)];})(toolbarTarget) : [])];
@@ -67,10 +67,12 @@ function harness({preview = false, toolbar = false, navigation = false} = {}) {
   }});
   function TestWorkspace() {
     const [area, setArea] = React.useState('operate');
+    const [showAnalysisRecordings, setShowAnalysisRecordings] = React.useState(true);
     const active = area === 'operate';
     return React.createElement(React.Fragment, null,
       navigation && React.createElement('button', {onClick: () => setArea(current => current === 'operate' ? 'bench' : current === 'bench' ? 'analysis' : 'operate')}, 'Switch simulated workspace'),
-      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area}));
+      sourceSelection && React.createElement('button', {onClick: () => setShowAnalysisRecordings(value => !value)}, 'Switch analysis source'),
+      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area, showAnalysisRecordings}));
   }
   const root = createRoot(host.root);
   const props = node => node[Object.keys(node).find(k => k.startsWith('__reactProps'))];

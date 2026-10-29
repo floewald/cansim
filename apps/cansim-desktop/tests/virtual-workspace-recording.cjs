@@ -81,7 +81,7 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   await restart.unmount();
   // Actual reconciler: the toolbar lives outside the workspace DOM, but uses
   // the same owner and must retain uncertainty and admission guards.
-  const top=harness({toolbar:true, navigation:true}); top.setCurrent(snapshot(1,{...require('./virtual-workspace-shared.cjs').fixture.observed, phase:'running', recordingAvailable:true, recording:recording()})); await top.mount();
+  const top=harness({toolbar:true, navigation:true, sourceSelection:true}); top.setCurrent(snapshot(1,{...require('./virtual-workspace-shared.cjs').fixture.observed, phase:'running', recordingAvailable:true, recording:recording()})); await top.mount();
   assert.match(top.toolbarText(), /Virtual workspace/); assert.match(top.toolbarText(), /Stop/);
   await top.click('Inspect virtual raw frame 23'); assert.match(top.text(), /Selected raw #23/);
   assert.equal(top.props('SECTION','Virtual bench setup').hidden, true);
@@ -98,6 +98,9 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   assert.equal(top.props('SECTION','Virtual recording analysis').hidden, false, 'saved evidence belongs in Analysis');
   assert.equal(top.props('SECTION','Virtual operation').hidden, true);
   assert.match(top.toolbarText(), /Stop/, 'Stop remains reachable while inspecting Analysis');
+  await top.click('Switch analysis source');
+  assert.match(top.toolbarText(), /Stop/, 'Stop remains reachable while another analysis source is selected');
+  await top.click('Switch analysis source');
   await top.click('Switch simulated workspace');
   assert.equal(top.props('SECTION','Virtual operation').hidden, false);
   assert.equal(top.calls.length,beforeToggle, 'returning to Operate also leaves the run unchanged');
@@ -109,7 +112,7 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   assert.match(top.toolbarText(), /Virtual run fault: details unavailable/, 'fault phase remains visible without a detail string');
   assert.match(top.toolbarText(), /Virtual recording failed/, 'a failed recording is visible even without a failure detail');
   await top.unmount();
-  const h=harness({navigation:true}); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
+  const h=harness({navigation:true,sourceSelection:true}); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
   const jobs=new Map(); h.on('get_virtual_workspace_job',({jobId})=>jobs.get(jobId));
   await h.mount();
   assert.match(h.text(),/recorded by default/i);
@@ -165,6 +168,11 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   await h.click('Switch simulated workspace'); await h.click('Switch simulated workspace');
   assert.equal(h.props('SECTION','Virtual recording analysis').hidden,false);
   assert.match(h.text(),/Finalized saved evidence/, 'the same reader remains available in Analysis');
+  await h.click('Switch analysis source');
+  assert.equal(h.props('SECTION','Virtual recording analysis').hidden,true, 'selecting another source hides recordings');
+  await h.click('Switch analysis source');
+  assert.equal(h.props('SECTION','Virtual recording analysis').hidden,false);
+  assert.match(h.text(),/Finalized saved evidence/, 'source selection preserves the same reader');
   await h.click('Switch simulated workspace');
   assert.match(h.text(),/Finalized saved evidence/, 'navigating away keeps the reader mounted');
   assert.equal(h.calls.length,beforeNavigation, 'navigation does not reopen or replay the recording');
