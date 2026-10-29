@@ -1,5 +1,26 @@
 # Harness lessons learned
 
+## 2026-10: Parallel test roots need more than a wall-clock timestamp
+
+Two parallel recording tests failed with symptoms consistent with sharing one
+temporary directory. A process ID plus system-clock nanoseconds can collide
+when parallel callers observe the same clock tick. Add a process-local atomic
+counter to the test-root name and prove uniqueness with a fixed-clock
+regression. Preserve failed-test artifacts and the original failed gate; a
+passing follow-up verifies the test isolation fix, not the unlogged exact root
+chosen by each prior failing test.
+
+## 2026-10: Read-only background jobs still have owner and retry semantics
+
+A recording-discovery review found that an empty workspace becoming populated
+could discard the pending job reply, or let a foreign owner's completed result
+survive a later owner change. Track the source owner from admission through
+completion, preserve the same-owner transition, reject delayed foreign replies
+and clear foreign completed state. Test all three interleavings. A read-only
+job can also allocate handles or invalidate selections: MCP `readOnlyHint` is
+not evidence of `idempotentHint`. Advertise stateful job admissions as
+non-idempotent and test the real tool catalogue rather than recommending retry.
+
 ## 2026-10: A detached view must not mount an execution-owning entry point
 
 Sharing the intended session backend is insufficient if the new window mounts

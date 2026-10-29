@@ -1,6 +1,24 @@
 # Current work — compact working document
 
-Updated: 2026-10-28. Inspect Git before acting; this is not hardware permission.
+Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
+
+## Active software slice
+
+`codex/virtual-recording-catalog` starts from synchronized main `d4b88b0`
+(PR111 merged). The user selected a restart-discoverable virtual recording
+catalog in Analysis, with shared AI/API access and clear workspace separation.
+The [slice plan](virtual-recording-catalog.md) records scope, acceptance and
+evidence. The native example reached Save and, after restart, Analysis reopened
+nine finalized facts without a workspace; no hardware access. Core, native and
+reference frontend gates pass. The final frontend-only race fix has its own
+regression and fresh frontend gate; Rust evidence is unchanged. The verified
+local slice was reviewed independently at the user's request. Two review
+findings were repaired with red-first regressions and the reviewer passed
+closure. The user authorized push/PR/merge after review. Core, native and
+reference frontend gates for the repair pass; the test-only root-collision
+follow-up is covered by the final core gate. Push and integrate the verified
+head after checking the current remote base and PR state.
+Do not touch the separate Rust experiment worktree.
 
 ## Integrated milestone
 

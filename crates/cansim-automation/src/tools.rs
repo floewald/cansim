@@ -93,6 +93,8 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         let id = json!({"type":"string","minLength":1,"maxLength":128,"description":"Exact application-owned ID returned by this desktop; never a filesystem path."});
         list.extend([
             tool("cansim_recordings_list","List at most8 retained recording attempts. State/write completion is distinct from clean Save. No filesystem paths or source execution.",json!({}),&[],true),
+            tool("cansim_recording_discover","Admit a read-only background scan of the host-configured virtual recording root. Poll the returned job. At most128 candidate names; candidates are not verified until opened. Refresh invalidates earlier catalog handles.",json!({}),&[],true),
+            tool("cansim_recording_catalog_open","Open an exact candidate handle from the latest successful discovery using the immutable reader. Poll the returned job. No filesystem path input, replay or control.",json!({"recording_id":id}),&["recording_id"],true),
             tool("cansim_job_inspect","Passively inspect one retained application job; running is not completed. Never retries, cancels or advances virtual time. Results may be evicted after16 jobs.",json!({"job_id":id}),&["job_id"],true),
             tool("cansim_recording_open","Admit a bounded read-only application job opening an owned artifact with the existing immutable reader. Pass the returned job's id to cansim_job_inspect; no replay or arbitrary paths. At most4 inspections.",json!({"recording_id":id}),&["recording_id"],true),
             tool("cansim_recording_page","Admit a read-only job for1..256 original typed facts at a one-based sequence. Poll the returned job; an unclean verified prefix is not a finalized recording.",json!({"inspection_id":id,"first_sequence":{"type":"string","pattern":"^[1-9][0-9]*$","maxLength":20},"limit":{"type":"integer","minimum":1,"maximum":256}}),&["inspection_id","first_sequence","limit"],true),
@@ -102,6 +104,19 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         }
     }
     for entry in &mut list {
+        // These read-only operations admit jobs and consume or invalidate
+        // process-local handles. A client must inspect a lost reply, not retry.
+        if matches!(
+            entry["name"].as_str(),
+            Some(
+                "cansim_recording_discover"
+                    | "cansim_recording_catalog_open"
+                    | "cansim_recording_open"
+                    | "cansim_recording_page"
+            )
+        ) {
+            entry["annotations"]["idempotentHint"] = json!(false);
+        }
         if recording_jobs
             && matches!(
                 entry["name"].as_str(),
@@ -266,6 +281,8 @@ impl McpServer {
     fn recording_tool(&mut self, name: &str, raw: &RawValue) -> Result<Value, String> {
         enum Query {
             List,
+            Discover,
+            CatalogOpen(String),
             Job(String),
             Open(String),
             Page(String, u64, usize),
@@ -282,6 +299,13 @@ impl McpServer {
             "cansim_recordings_list" => {
                 params::<Empty>(Some(raw))?;
                 Query::List
+            }
+            "cansim_recording_discover" => {
+                params::<Empty>(Some(raw))?;
+                Query::Discover
+            }
+            "cansim_recording_catalog_open" => {
+                Query::CatalogOpen(bounded(params::<Recording>(Some(raw))?.recording_id)?)
             }
             "cansim_job_inspect" => Query::Job(bounded(params::<Job>(Some(raw))?.job_id)?),
             "cansim_recording_open" => {
@@ -320,6 +344,8 @@ impl McpServer {
             let runtime=guard.runtime()?;
             Ok(match query {
                 Query::List=>json!({"recordings":runtime.recordings()?.iter().map(|recording|projection::recording(&self.instance,recording)).collect::<Vec<_>>()}),
+                Query::Discover=>projection::job(&self.instance,&runtime.discover_recordings()?),
+                Query::CatalogOpen(id)=>projection::job(&self.instance,&runtime.open_catalog_recording(&id)?),
                 Query::Job(id)=>projection::job(&self.instance,&runtime.job(&id)?),
                 Query::Open(id)=>projection::job(&self.instance,&runtime.open_recording(&id)?),
                 Query::Page(id,first,limit)=>projection::job(&self.instance,&runtime.read_recording(&id,first,limit)?),
@@ -375,6 +401,7 @@ impl McpServer {
             if self.recording_jobs() {
                 capabilities["recording_jobs"] = json!(true);
                 capabilities["limits"]["recordings"] = json!(8);
+                capabilities["limits"]["catalog_candidates"] = json!(128);
                 capabilities["limits"]["job_results"] = json!(16);
                 capabilities["limits"]["reader_inspections"] = json!(4);
                 capabilities["limits"]["recording_page_facts"] = json!(256);

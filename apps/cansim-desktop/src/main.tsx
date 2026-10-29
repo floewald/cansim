@@ -297,11 +297,11 @@ export function App() {
         presentations are hidden independently inside the component. */}
     <VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} area={workspace} active={workspace === "operate" && !settingsOpen} onOpenOperate={() => navigate("operate")} />
     <section data-workspace="analysis" hidden={workspace !== "analysis"}>
-    <h1>{mode === "motor" ? "Virtual workbench" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
+    <h1>{mode === "motor" ? "Independent virtual example" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
     {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}
     <div hidden={mode !== "finite"}><FiniteRecordingControls /></div>
     {mode === "motor" && <>
-      <p className="subtitle">{browserPreview ? "Completed Rust snapshots · read-only browser mode · no hardware" : "Completed virtual session · motor-v1 / included DBC v0 · no hardware selected"}</p>
+      <p className="subtitle">{browserPreview ? "Completed Rust snapshots · read-only browser mode · no hardware" : "Completed motor-v1 example · independent of saved virtual recordings · included DBC v0 · no hardware selected"}</p>
       <section className="toolbar">
         <button className={preset === "forward" ? "selected" : ""} onClick={() => { setPreset("forward"); setRun(value => value + 1); }}>{browserPreview ? "View forward" : "Run forward"}</button>
         <button className={preset === "forward-stop-reverse" ? "selected" : ""} onClick={() => { setPreset("forward-stop-reverse"); setRun(value => value + 1); }}>{browserPreview ? "View forward / stop / reverse" : "Run forward / stop / reverse"}</button>

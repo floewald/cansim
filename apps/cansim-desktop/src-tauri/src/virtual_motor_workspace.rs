@@ -70,6 +70,24 @@ impl NativeVirtualMotorWorkspace {
             .collect())
     }
 
+    fn discover_recordings(&self) -> Result<Job, String> {
+        Ok(Job::from_application(
+            self.0
+                .lock()
+                .map_err(|_| "virtual workspace lock unavailable")?
+                .discover_recordings()?,
+        ))
+    }
+
+    fn open_catalog_recording(&self, id: &str) -> Result<Job, String> {
+        Ok(Job::from_application(
+            self.0
+                .lock()
+                .map_err(|_| "virtual workspace lock unavailable")?
+                .open_catalog_recording(id)?,
+        ))
+    }
+
     fn job(&self, id: &str) -> Result<Job, String> {
         Ok(Job::from_application(
             self.0
@@ -388,6 +406,14 @@ pub(crate) struct Job {
     recording: Option<Recording>,
     inspection_id: Option<String>,
     page: Option<RecordingPage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    catalog: Option<Vec<CatalogEntry>>,
+}
+
+#[derive(Debug, Serialize)]
+struct CatalogEntry {
+    id: String,
+    label: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -420,6 +446,15 @@ impl Job {
                 },
                 page: crate::desktop_recording_page(&page),
                 profile: "motor-target-v1",
+            }),
+            catalog: value.catalog.map(|entries| {
+                entries
+                    .into_iter()
+                    .map(|entry| CatalogEntry {
+                        id: entry.id,
+                        label: entry.label,
+                    })
+                    .collect()
             }),
         }
     }
@@ -597,6 +632,27 @@ pub(crate) fn list_virtual_recordings(
     state: tauri::State<'_, NativeVirtualMotorWorkspace>,
 ) -> Result<Vec<Recording>, String> {
     state.recordings()
+}
+#[tauri::command]
+pub(crate) async fn discover_virtual_recordings(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+) -> Result<Job, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.discover_recordings()
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+#[tauri::command]
+pub(crate) fn open_virtual_catalog_recording(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    recording_id: String,
+) -> Result<Job, String> {
+    state.open_catalog_recording(&recording_id)
 }
 #[tauri::command]
 pub(crate) fn get_virtual_workspace_job(

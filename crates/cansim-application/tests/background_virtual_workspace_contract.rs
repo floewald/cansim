@@ -28,14 +28,29 @@ fn definition() -> MotorWorkspaceDefinition {
 }
 
 fn directory() -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "cansim-background-virtual-{}-{}",
-        std::process::id(),
+    directory_at(
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+    )
+}
+
+fn directory_at(nanos: u128) -> PathBuf {
+    static NEXT_TEST_ROOT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    std::env::temp_dir().join(format!(
+        "cansim-background-virtual-{}-{}-{}",
+        std::process::id(),
+        nanos,
+        NEXT_TEST_ROOT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ))
+}
+
+#[test]
+fn parallel_recording_tests_do_not_share_a_clock_tick_directory() {
+    // Distinct test roots must not rely on wall-clock resolution: two parallel
+    // tests can start within one system-clock tick.
+    assert_ne!(directory_at(123), directory_at(123));
 }
 
 fn settle(owner: &mut BackgroundVirtualWorkspace, id: &str) -> VirtualWorkspaceJobSnapshot {
@@ -51,6 +66,131 @@ fn settle(owner: &mut BackgroundVirtualWorkspace, id: &str) -> VirtualWorkspaceJ
         );
         std::thread::park_timeout(Duration::from_millis(1));
     }
+}
+
+#[test]
+fn restart_discovers_saved_evidence_without_creating_a_virtual_session() {
+    let root = directory();
+    let mut first = BackgroundVirtualWorkspace::default();
+    first.bind_recording_directory(root.clone()).unwrap();
+    let ready = first.open(definition(), Some(0)).unwrap();
+    let start = first
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    assert_eq!(
+        settle(&mut first, &start.job.unwrap().id).state,
+        "succeeded"
+    );
+    let running = first.current().unwrap();
+    let stopped = first
+        .control(
+            running.token,
+            Some(running.revision),
+            VirtualAutomationOperation::Stop,
+        )
+        .unwrap();
+    let save = first
+        .save_recording(stopped.token, Some(stopped.revision))
+        .unwrap();
+    assert_eq!(settle(&mut first, &save.job.unwrap().id).state, "succeeded");
+    let original = first.current().unwrap().recording.unwrap();
+    let opened = first.open_recording(&original.id).unwrap();
+    let original_page = settle(&mut first, &opened.id).page.unwrap();
+    drop(first);
+
+    let mut restarted = BackgroundVirtualWorkspace::default();
+    restarted.bind_recording_directory(root.clone()).unwrap();
+    let discover = restarted.discover_recordings().unwrap();
+    let discovered = settle(&mut restarted, &discover.id);
+    assert_eq!(discovered.state, "succeeded");
+    let entries = discovered.catalog.unwrap();
+    assert_eq!(entries.len(), 1);
+    assert!(
+        restarted.current().is_err(),
+        "discovery must not create a run"
+    );
+    assert!(restarted.open_catalog_recording("/tmp/not-owned").is_err());
+    let open = restarted.open_catalog_recording(&entries[0].id).unwrap();
+    let page = settle(&mut restarted, &open.id).page.unwrap();
+    assert_eq!(page.facts(), original_page.facts());
+    assert_eq!(page.disposition(), original_page.disposition());
+    let refreshed = restarted.discover_recordings().unwrap();
+    let refreshed = settle(&mut restarted, &refreshed.id).catalog.unwrap();
+    assert_eq!(refreshed.len(), 1);
+    assert!(
+        restarted.open_catalog_recording(&entries[0].id).is_err(),
+        "refresh invalidates old discovery handles"
+    );
+    restarted
+        .bind_recording_directory(root.join("other"))
+        .unwrap();
+    assert!(
+        restarted.open_catalog_recording(&refreshed[0].id).is_err(),
+        "rebinding invalidates old-root handles"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn replacing_a_discovered_candidate_with_a_symlink_refuses_open() {
+    let root = directory();
+    std::fs::create_dir(&root).unwrap();
+    let candidate = root.join("virtual-12-123456-0-1");
+    std::fs::create_dir(&candidate).unwrap();
+    let mut owner = BackgroundVirtualWorkspace::default();
+    owner.bind_recording_directory(root.clone()).unwrap();
+    let job = owner.discover_recordings().unwrap();
+    let entry = settle(&mut owner, &job.id).catalog.unwrap().remove(0);
+    std::fs::remove_dir(&candidate).unwrap();
+    std::os::unix::fs::symlink(std::env::temp_dir(), &candidate).unwrap();
+    let job = owner.open_catalog_recording(&entry.id).unwrap();
+    assert_eq!(settle(&mut owner, &job.id).state, "failed");
+    assert!(owner.current().is_err());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn discovered_unsaved_recording_remains_a_verified_prefix() {
+    let root = directory();
+    let mut first = BackgroundVirtualWorkspace::default();
+    first.bind_recording_directory(root.clone()).unwrap();
+    let ready = first.open(definition(), Some(0)).unwrap();
+    let start = first
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    assert_eq!(
+        settle(&mut first, &start.job.unwrap().id).state,
+        "succeeded"
+    );
+    let running = first.current().unwrap();
+    first
+        .control(
+            running.token,
+            Some(running.revision),
+            VirtualAutomationOperation::Stop,
+        )
+        .unwrap();
+    drop(first); // A stopped run is not an implicit Save.
+    let mut restarted = BackgroundVirtualWorkspace::default();
+    restarted.bind_recording_directory(root.clone()).unwrap();
+    let job = restarted.discover_recordings().unwrap();
+    let entry = settle(&mut restarted, &job.id).catalog.unwrap().remove(0);
+    let job = restarted.open_catalog_recording(&entry.id).unwrap();
+    let page = settle(&mut restarted, &job.id).page.unwrap();
+    assert!(matches!(
+        page.disposition(),
+        LocalRecordingDisposition::RecoverableUncleanPrefix { .. }
+    ));
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

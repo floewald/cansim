@@ -93,9 +93,12 @@ evidence. Failed or uncertain operations are not retried automatically: read
 the visible error and explicitly recover the snapshot/job as instructed.
 Do not keep clicking Start or Save to make an error disappear.
 
-The selector currently lists at most eight process-owned recording handles.
-Files persist, but this is not a restart-wide recording catalog. Before opening
-another workspace, save any healthy stopped run you want to retain.
+The selector lists at most eight current-process recording handles. After a
+restart, open **Analysis → Saved virtual recordings**, choose **Find saved
+virtual recordings**, and open a candidate from the configured virtual folder.
+The reader verifies it on Open; the candidate list alone does not prove that a
+file is finalized. Discovery is bounded and does not replay or start a run.
+Before opening another workspace, save any healthy stopped run you want to retain.
 
 ## The same exercise through an AI client
 
@@ -112,6 +115,7 @@ memory-only run and cannot substitute for this saved-recording exercise.
 | Stop, then Save | `cansim_virtual_stop` / `cansim_recording_save` |
 | Wait for an admitted storage/read job | `cansim_job_inspect` with its exact job ID |
 | List and open original saved facts | `cansim_recordings_list` / `cansim_recording_open` / `cansim_recording_page` |
+| Find and open a prior-process recording | `cansim_recording_discover` / `cansim_recording_catalog_open` / `cansim_recording_page` |
 
 Use the current session token and expected revision from inspection for every
 mutation. After a job finishes, inspect again for the settled revision; don't

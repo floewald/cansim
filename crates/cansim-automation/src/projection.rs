@@ -72,8 +72,10 @@ pub(crate) fn recording(instance: &str, value: &VirtualRecordingSnapshot) -> Val
     json!({"id":value.id,"session_token":format!("{instance}:{}",value.session_token),"profile":value.profile,"state":value.state,"completed_fact_writes":value.completed_fact_writes.to_string(),"finalized_fact_count":value.finalized_fact_count.map(|count|count.to_string()),"failure":value.failure})
 }
 pub(crate) fn job(instance: &str, value: &VirtualWorkspaceJobSnapshot) -> Value {
-    let profile = value.recording.as_ref().map(|recording| recording.profile);
-    json!({"id":value.id,"kind":value.kind,"state":value.state,"stage":value.stage,"completed_fact_writes":value.completed_fact_writes.to_string(),"error":value.error,"recording":value.recording.as_ref().map(|value|recording(instance,value)),"inspection_id":value.inspection_id,"page":value.page.as_ref().map(|page|recording_page(page,profile))})
+    // Every page returned by this facade has already passed the explicit
+    // motor-target profile check, including pages opened from the catalog.
+    let profile = value.page.as_ref().map(|_| "motor-target-v1");
+    json!({"id":value.id,"kind":value.kind,"state":value.state,"stage":value.stage,"completed_fact_writes":value.completed_fact_writes.to_string(),"error":value.error,"recording":value.recording.as_ref().map(|value|recording(instance,value)),"inspection_id":value.inspection_id,"page":value.page.as_ref().map(|page|recording_page(page,profile)),"catalog":value.catalog.as_ref().map(|entries|entries.iter().map(|entry|json!({"id":entry.id,"label":entry.label})).collect::<Vec<_>>())})
 }
 fn recording_page(page: &LocalRecordingAnalysisPage, profile: Option<&str>) -> Value {
     use cansim_recording_local::LocalRecordingDisposition;

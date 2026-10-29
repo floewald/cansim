@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
-import { VirtualWorkspaceRecordings, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
+import { VirtualWorkspaceRecordings, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics } from "./VirtualGraphics";
 
@@ -170,7 +170,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   }, [detached]);
 
   function trackJob(job: VirtualWorkspaceJob) {
-    if (!job.id || !["running", "succeeded", "failed"].includes(job.state)) throw new Error("Invalid virtual job identity/result");
+    const source = virtualJobOwner(job.id);
+    if (!source || (latest.current && latest.current.instanceId !== source) || !["running", "succeeded", "failed"].includes(job.state)) throw new Error("Invalid or foreign virtual job identity/result");
     const previous = currentJob.current;
     if (previous?.id === job.id && previous.state !== "running" && job.state === "running") return;
     if (previous?.id !== job.id) setJobError(null);
@@ -190,6 +191,11 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     if (previous?.instanceId === next.instanceId && BigInt(next.revision) < BigInt(previous.revision)) return false;
     if (previous?.instanceId !== next.instanceId || previous?.sessionRef !== next.sessionRef) setSelectedRaw(null);
     if (previous && previous.instanceId !== next.instanceId) { currentJob.current = null; setTrackedJob(null); setJobError(null); }
+    if (!previous && currentJob.current && !currentJob.current.id.startsWith(`${next.instanceId}:job:`)) {
+      // A job admitted before any workspace was open must still belong to the
+      // newly observed owner. Do not attach a foreign job to this run.
+      currentJob.current = null; setTrackedJob(null); setJobError("The previous recording job belongs to a different virtual owner");
+    }
     latest.current = next;
     if (next.job) trackJob(next.job);
     setReport(next); return true;
@@ -203,7 +209,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       querying = true;
       try {
         const next = await invoke<VirtualWorkspaceJob>("get_virtual_workspace_job", { jobId: id });
-        if (!active || currentJob.current?.id !== id || latest.current?.instanceId !== instance) return;
+        const observedInstance = latest.current?.instanceId;
+        if (!active || currentJob.current?.id !== id || (instance ? observedInstance !== instance : !!observedInstance && !id.startsWith(`${observedInstance}:job:`))) return;
         if (next.id !== id) throw new Error("Job reply belongs to a different operation");
         trackJob(next);
         if (next.state === "failed") setJobError(previous => previous ?? next.error ?? "Virtual workspace operation failed");
@@ -339,7 +346,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   // this component even while Bench or Settings are hidden by the shell.
   const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!active && !running && !uncertain && !jobRunning && !jobError && !report?.fault && report?.phase !== "faulted" && report?.recording?.state !== "failed"}>
     <div className="virtual-command-row"><strong>Virtual workspace</strong>
-      {report ? <><span className="virtual-command-source">Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms{report.recording ? ` · recording ${report.recording.state}` : " · memory only"}</span>
+      {report ? <><span className="virtual-command-source">Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms{report.recording ? ` · recording ${report.recording.state}` : report.recordingAvailable ? " · recording on Start" : " · memory only"}</span>
         <div className="virtual-run-controls" aria-label="Host virtual run controls">
           <button onClick={() => control({ kind: "start" })} disabled={!mayStart} aria-label="Start virtual run">Start</button>
           <button onClick={() => control({ kind: "advance", deltaMs: 100 })} disabled={!mayAdvance}>Advance 100 ms</button>
@@ -353,13 +360,13 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
         </div></> : <span className="virtual-command-source">No workspace loaded</span>}
     </div>
     {uncertain && <p className="warning">Virtual reply uncertain. Refresh before further input; {jobRunning ? "Stop waits for the storage operation." : "Stop remains available for a running virtual run."}</p>}
-    {jobRunning && <p className="warning">Virtual storage operation in progress · Stop waits for the write to finish.</p>}
+    {jobRunning && <p className="warning">Virtual storage operation in progress · Stop waits for it to finish.</p>}
     {jobError && <p className="error" role="alert">Virtual job inspection: {jobError}. No operation was retried.</p>}
     {(report?.fault || report?.phase === "faulted") && <p className="error" role="alert">Virtual run fault: {report.fault || "details unavailable"}</p>}
     {report?.recording?.state === "failed" && <p className="error" role="alert">Virtual recording failed{report.recording.failure ? `: ${report.recording.failure}` : "."}</p>}
   </section>;
   if (browserPreview) return <section className="card" hidden={area !== "bench" && area !== "operate"}><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
-  return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace" hidden={area !== "bench" && area !== "operate" && !(area === "analysis" && report)}>
+  return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace" hidden={area !== "bench" && area !== "operate" && area !== "analysis"}>
     <h2>{area === "bench" ? "Bench setup" : area === "analysis" ? "Virtual recordings" : "Virtual operation"}</h2>
     {toolbarTarget ? createPortal(virtualCommands, toolbarTarget) : virtualCommands}
     <section className="virtual-bench" aria-label="Virtual bench setup" hidden={area !== "bench"}>
@@ -393,7 +400,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
         {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
         {report.recording?.failure && <p className="error">Recording failure: {report.recording.failure}</p>}
         {trackedJob && trackedJob.state !== "succeeded" && <p role="status">{trackedJob.kind}: {trackedJob.stage} · {trackedJob.state === "failed" ? `at least ${trackedJob.completedFactWrites} confirmed fact writes` : `${trackedJob.completedFactWrites} completed fact writes`} · {trackedJob.state}.</p>}
-        {jobRunning && <p className="warning">Storage operation in progress. The chart and readouts show the last settled engine state. Stop cannot interrupt an OS write; no additional operation is queued.</p>}
+        {jobRunning && <p className="warning">Storage operation in progress. The chart and readouts show the last settled engine state. Stop cannot interrupt the storage operation; no additional operation is queued.</p>}
         {jobError && <p className="error" role="alert">Job inspection: {jobError}. No operation was retried.</p>}
       </div>
       <div className="virtual-document-tools">
@@ -452,8 +459,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       </aside></div>
     </>}
     </section><section aria-label="Virtual recording analysis" hidden={area !== "analysis"}>
-      {report && <VirtualWorkspaceRecordings key={report.instanceId} recording={report.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
-        onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />}
+      <VirtualWorkspaceRecordings ownerInstance={report?.instanceId} recording={report?.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
+        onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </section>
   </section>;
 }

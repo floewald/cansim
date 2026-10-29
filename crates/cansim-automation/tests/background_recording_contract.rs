@@ -147,6 +147,42 @@ fn actual_socket_jobs_share_recording_identity_and_original_reader_facts() {
             .virtual_time_ns,
         100_000_000
     );
+    // A new read-only desktop owner must discover and inspect the same file
+    // without creating a session or granting virtual-control access.
+    let mut restarted = BackgroundVirtualWorkspace::default();
+    restarted
+        .bind_recording_directory(directory.clone())
+        .unwrap();
+    let restarted = Arc::new(Mutex::new(restarted));
+    let mut bridge = DesktopBridge::start(restarted.clone(), false).unwrap();
+    let mut reader = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let discover = call(&mut reader, "cansim_recording_discover", json!({}));
+    let discovered = wait(&mut reader, &discover["id"]);
+    let candidates = discovered["catalog"].as_array().unwrap();
+    assert_eq!(candidates.len(), 1);
+    let opened = call(
+        &mut reader,
+        "cansim_recording_catalog_open",
+        json!({"recording_id":candidates[0]["id"]}),
+    );
+    let historical = wait(&mut reader, &opened["id"]);
+    assert_eq!(historical["page"]["facts"], read["page"]["facts"]);
+    assert_eq!(historical["page"]["profile"], "motor-target-v1");
+    assert_eq!(
+        call(&mut reader, "cansim_session_inspect", json!({}))["has_workspace"],
+        false
+    );
+    assert!(
+        reader
+            .call_tool(
+                "cansim_recording_catalog_open",
+                &raw(json!({"recording_id":"/tmp/not-owned"}))
+            )
+            .unwrap()["isError"]
+            .as_bool()
+            .unwrap()
+    );
+    bridge.close().unwrap();
     std::fs::remove_dir_all(directory).unwrap();
 }
 
@@ -317,7 +353,34 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
     // connection notification to establish any permission.
     let meta = json!({"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{"virtualControl":true}});
     let listed = request("tools/list", json!({"_meta":meta}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 9);
+    for name in ["cansim_recording_discover", "cansim_recording_catalog_open"] {
+        assert!(
+            listed["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == name)
+        );
+    }
+    for name in [
+        "cansim_recording_discover",
+        "cansim_recording_catalog_open",
+        "cansim_recording_open",
+        "cansim_recording_page",
+    ] {
+        let tool = listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap();
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(
+            tool["annotations"]["idempotentHint"], false,
+            "{name} admits a job and cannot be blindly retried"
+        );
+    }
     assert!(
         !listed["result"]["tools"]
             .as_array()
@@ -345,6 +408,14 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
         (
             "cansim_recording_open",
             json!({"recording_id":"foreign","path":"/tmp/never-open"}),
+        ),
+        (
+            "cansim_recording_catalog_open",
+            json!({"recording_id":"foreign","path":"/tmp/never-open"}),
+        ),
+        (
+            "cansim_recording_discover",
+            json!({"path":"/tmp/never-open"}),
         ),
     ] {
         assert!(

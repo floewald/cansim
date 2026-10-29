@@ -27,7 +27,11 @@ records the accepted command-area and light/dark direction. The independent
 [virtual implementation](plans/linked-workbench-implementation.md) has a
 software checkpoint; native virtual rendering and workflow remain pending.
 Physical servo demonstration still requires fresh HIL preflight. Later jobs:
-linked trace selection, authoring assistance and a restart recording catalog.
+linked trace selection and authoring assistance. The bounded virtual restart
+recording catalog is verified locally in the
+[Analysis slice](plans/virtual-recording-catalog.md); integration remains
+pending. Broader catalog/search, trusted-root hardening against hostile
+concurrent filesystem changes and physical recording discovery remain open.
 
 **Priority update, 2026-10-26:** client-independent AI connectivity is important
 product work, not an optional embedded-chat feature. After the bounded WT4
@@ -76,7 +80,7 @@ failure/quarantine, actual native-producer/React-consumer and official SDK
 composition have focused evidence; final gate/visual receipts belong in the
 plan. The4.3s maximum-rate drain is not hidden by a larger client deadline.
 Finite limits remain:8 attempts,16 job results,4 inspections,256 facts/page.
-Close/forget handles, restart discovery/import and representative long-history
+Close/forget handles, arbitrary import and representative long-history
 storage/reader load remain future work, not permission to delete old artifacts.
 
 **Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,

@@ -10,7 +10,8 @@ use std::collections::BTreeMap;
 mod background_virtual_workspace;
 mod virtual_automation;
 pub use background_virtual_workspace::{
-    BackgroundVirtualWorkspace, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
+    BackgroundVirtualWorkspace, VirtualRecordingCatalogEntry, VirtualRecordingSnapshot,
+    VirtualWorkspaceJobSnapshot,
 };
 use std::error::Error;
 use std::fmt;
