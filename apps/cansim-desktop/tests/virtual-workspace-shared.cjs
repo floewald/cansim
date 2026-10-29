@@ -77,7 +77,7 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
     return React.createElement(React.Fragment, null,
       navigation && React.createElement('button', {onClick: () => setArea(current => current === 'operate' ? 'bench' : current === 'bench' ? 'analysis' : 'operate')}, 'Switch simulated workspace'),
       sourceSelection && React.createElement('button', {onClick: () => setShowAnalysisRecordings(value => !value)}, 'Switch analysis source'),
-      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area, showAnalysisRecordings}));
+      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area, showAnalysisRecordings, onOpenRecordings:() => {setShowAnalysisRecordings(true); setArea('analysis');}}));
   }
   const root = createRoot(host.root);
   const props = node => node[Object.keys(node).find(k => k.startsWith('__reactProps'))];
@@ -89,6 +89,7 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
     toolbarText:() => toolbarTarget?.textContent ?? "",
     on(command, handler) {responders.set(command,handler);},
     props: (tag, label) => props(element(tag, label)),
+    node: (tag, label) => element(tag, label),
     async mount() {await React.act(async () => {root.render(React.createElement(TestWorkspace)); await flush();});},
     async click(label) {await React.act(async () => {await props(element('BUTTON', label)).onClick(); await flush();});},
     async change(tag, label, value) {await React.act(async () => props(element(tag, label)).onChange({target:{value}}));},

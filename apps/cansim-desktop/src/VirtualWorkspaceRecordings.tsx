@@ -60,13 +60,14 @@ function checkedPage(page: VirtualRecordingPage): VirtualRecordingPage {
 interface PendingPage { jobId: string; recordingId: string; offset: string; history: string[]; }
 interface Props {
   ownerInstance?: string;
+  revealRequest?: number;
   recording?: VirtualRecording; job: VirtualWorkspaceJob | null; blocked: boolean; uncertain: boolean;
   onJob(job: VirtualWorkspaceJob): void;
   onRequestBusy(value: boolean): void;
 }
 
 /** Historical reader only. It never copies the live display cache or drives time. */
-export function VirtualWorkspaceRecordings({ownerInstance, recording, job, blocked, uncertain, onJob, onRequestBusy}: Props) {
+export function VirtualWorkspaceRecordings({ownerInstance, recording, job, blocked, uncertain, onJob, onRequestBusy, revealRequest = 0}: Props) {
   const [attempts, setAttempts] = useState<VirtualRecording[]>([]);
   const [catalog, setCatalog] = useState<{id:string; label:string}[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(recording?.id ?? null);
@@ -84,6 +85,8 @@ export function VirtualWorkspaceRecordings({ownerInstance, recording, job, block
   const sourceOwner = useRef<string | undefined>(undefined);
   const currentOwner = useRef(ownerInstance); currentOwner.current = ownerInstance;
   const selection = useRef(selectedId); selection.current = selectedId;
+  const readerDetails = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (revealRequest && readerDetails.current) readerDetails.current.open = true; }, [revealRequest]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; generation.current++; pending.current = null; onRequestBusy(false); }; }, []);
   useEffect(() => {
     if (!ownerInstance) return;
@@ -174,18 +177,19 @@ export function VirtualWorkspaceRecordings({ownerInstance, recording, job, block
       if (mounted.current && epoch === generation.current) { setError(String(reason)); setUncertainRead(true); }
     } finally { if (mounted.current && epoch === generation.current) { inFlight.current = false; setBusy(false); onRequestBusy(false); } }
   }
-  return <details aria-label="Saved virtual recordings">
+  return <details ref={readerDetails} aria-label="Saved virtual recordings">
     <summary>Saved virtual recordings</summary>
-    <p>Historical original evidence · current-process attempts and recordings found in the configured virtual folder. Discovery lists candidates; Open verifies each file. No replay.</p>
+    <p>Choose a recording and Open to inspect its original evidence. Find searches the virtual folder for earlier recordings; Open verifies the selected file. This does not replay the run.</p>
+    {recording?.state === "saved" && selectedId && selectedId !== recording.id && <p>Run #{recording.sessionToken} was saved; a different recording is selected. Choose the run you want to inspect.</p>}
     <div className="filters">
-      <button onClick={discover} disabled={busy || blocked || browserPreview || uncertainRead}>Find saved virtual recordings</button>
-      <button onClick={refresh} disabled={busy || blocked || browserPreview}>Refresh virtual recordings</button>
       <label>Recording<select aria-label="Virtual recording" value={selectedId ?? ""} disabled={busy || blocked} onChange={event => {
         if (inFlight.current || blocked) return;
         generation.current++; pending.current = null;
         setSelectedId(event.target.value || null); setPage(null); setInspectionId(null); setOffset("1"); setHistory([]); setError(null); setUncertainRead(false);
-      }}><option value="">Select a recording</option>{attempts.map((item,index) => <option key={item.id} value={item.id} title={item.id}>Current process {index+1} · {item.state} · {item.state === "failed" ? `≥${item.completedFactWrites} writes` : `${item.finalizedFactCount ?? item.completedFactWrites} facts`}</option>)}{catalog.map(item => <option key={item.id} value={item.id}>Found · {item.label} · not yet verified</option>)}</select></label>
+      }}><option value="">Select a recording</option>{attempts.map(item => <option key={item.id} value={item.id} title={item.id}>Run #{item.sessionToken} · {item.state} · {item.state === "failed" ? `≥${item.completedFactWrites} writes` : `${item.finalizedFactCount ?? item.completedFactWrites} facts`}</option>)}{catalog.map(item => <option key={item.id} value={item.id}>Found · {item.label} · not yet verified</option>)}</select></label>
       <button onClick={() => load(null, [])} disabled={!mayRead}>Open virtual recording</button>
+      <button onClick={discover} disabled={busy || blocked || browserPreview || uncertainRead}>Find saved virtual recordings</button>
+      <button onClick={refresh} disabled={busy || blocked || browserPreview}>Refresh virtual recordings</button>
       <button onClick={() => history.length > 0 && load(history.at(-1)!, history.slice(0,-1))} disabled={!mayRead || !inspectionId || history.length === 0}>Previous virtual recording page</button>
       <button onClick={() => page?.nextSequence && load(page.nextSequence, [...history, offset])} disabled={!mayRead || !inspectionId || !page?.hasMore}>Next virtual recording page</button>
     </div>

@@ -17,8 +17,13 @@ The active goal is a colleague-reviewable software-only servo demo. PR122
 merged at `679b3bd`, clarifying the [saved chart time origin](saved-chart-time-origin.md).
 The [accessibility diagnosis](virtual-workspace-accessibility-diagnosis.md)
 reproduces the omission and narrows a hypothesis, without finding its cause.
-Continue a discriminating software-only investigation or an independent demo
-UI slice; preserve workspace ownership and run state. No serial, hardware or actuator action
+PR123 merged at `57511b3`. The user requested a cohesive outcome rather than
+rapid small PRs: the [virtual servo journey](virtual-servo-journey.md) on
+`codex/virtual-servo-journey` has its focused, full frontend, native virtual
+and independent-review evidence. Integrate the verified outcome, then assess
+the remaining accessibility and real-user evidence; preserve workspace ownership
+and run state.
+No serial, hardware or actuator action
 is authorized; the gateway experiment worktree stays untouched.
 
 ## Previous recording slice

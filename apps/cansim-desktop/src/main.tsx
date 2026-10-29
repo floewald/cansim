@@ -202,7 +202,7 @@ function LiveH2Gateway() {
 }
 
 export function App() {
-  const [workspace, setWorkspace] = useState<Workspace>("analysis");
+  const [workspace, setWorkspace] = useState<Workspace>(browserPreview ? "analysis" : "bench");
   const [virtualToolbarTarget, setVirtualToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [appearance, setAppearance] = useState<Appearance>("dark");
   const [physicalToolsVisited, setPhysicalToolsVisited] = useState(false);
@@ -295,7 +295,8 @@ export function App() {
     <section data-workspace="hardware" hidden={workspace !== "hardware"}><HardwareWorkspace /><CanHardwareSetup /></section>
     {/* One owner survives every workspace switch; its setup and operation
         presentations are hidden independently inside the component. */}
-    <VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} area={workspace} active={workspace === "operate" && !settingsOpen} showAnalysisRecordings={mode === "virtual-recordings"} onOpenOperate={() => navigate("operate")} />
+    <VirtualMotorWorkspace toolbarTarget={virtualToolbarTarget} area={workspace} active={workspace === "operate" && !settingsOpen} showAnalysisRecordings={mode === "virtual-recordings"} onOpenOperate={() => navigate("operate")}
+      onOpenRecordings={() => { setMode("virtual-recordings"); navigate("analysis"); }} />
     <section data-workspace="analysis" hidden={workspace !== "analysis" || mode === "virtual-recordings"}>
     <h1>{mode === "motor" ? "Independent virtual example" : mode === "finite" ? "Finite recording demo" : "Recording inspector"}</h1>
     {/* Keep recording presentation mounted; hiding a workspace is not Stop. */}

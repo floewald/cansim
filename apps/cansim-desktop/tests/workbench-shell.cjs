@@ -103,6 +103,9 @@ const workspaceButton = (tree, label) => all(renderShell(tree)).find(node => nod
 const physicalSection = tree => all(tree).find(node => node.props?.["data-workspace"] === "operate");
 
 let tree = renderApp();
+assert.equal(workspaceButton(tree, "Bench").props["aria-pressed"], true, "native starts at the discoverable Bench without starting a workspace");
+assert.equal(calls.length, 0, "initial Bench selection does not connect or load anything");
+workspaceButton(tree, "Analysis").props.onClick(); tree = renderApp();
 let analysisSource = all(renderShell(tree)).find(node => node.type === "select" && node.props["aria-label"] === "Analysis source");
 assert.equal(analysisSource.props.value, "virtual-recordings", "native Analysis starts with saved recordings");
 let virtualOwner = all(tree).find(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
@@ -280,6 +283,10 @@ assert.equal(owner.props.area, "bench");
 owner.props.onOpenOperate(); tree = renderApp();
 owner = all(tree).find(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
 assert.equal(owner.props.area, "operate", "the topology action opens the same owner's operation view");
+owner.props.onOpenRecordings(); tree = renderApp();
+owner = all(tree).find(node => node.type === virtualWorkspace.VirtualMotorWorkspace);
+assert.equal(owner.props.area, "analysis");
+assert.equal(owner.props.showAnalysisRecordings, true, "review route selects the existing recording reader");
 assert.equal(calls.length, navigationCalls, "setup navigation never opens hardware or controls a virtual run");
 const placeholder = shell.BenchPlaceholder();
 const placeholderHtml = renderToStaticMarkup(placeholder);

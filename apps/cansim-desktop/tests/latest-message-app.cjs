@@ -32,7 +32,8 @@ const report = (sessionId, count) => ({ sessionId, tracePage: page(["3", "7", "1
 const table = tree => all(tree).find(node => node.type === LatestMessages);
 const button = (tree, label) => all(tree).find(node => node.type === "button" && node.props.children === label);
 (async () => {
-  const initial = render(); assert.equal(calls.length, 1);
+  let initial = render(); assert.equal(calls.length, 1);
+  initial.props.onWorkspaceChange("analysis"); initial = render();
   const source = all(initial.props.toolbar).find(node => node.props["aria-label"] === "Analysis source");
   assert.equal(source.props.value, "virtual-recordings");
   source.props.onChange({ target: { value: "motor" } });

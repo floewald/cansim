@@ -7,8 +7,8 @@ not a real-time or physical-servo demonstration.
 
 ## 1. Choose the workspace
 
-To try the demo immediately, open the native desktop app and choose **Bench →
-Open virtual servo demo**. The bundled example is the same generated inert
+To try the demo immediately, open the native desktop app on **Bench** and choose
+**Open virtual servo demo**. The bundled example is the same generated inert
 JSON described below. Opening it prepares a virtual run; it does not start it
 or connect to hardware. Continue at step 2.
 
@@ -90,9 +90,11 @@ successful job details; pending jobs/errors stay visible.
 
 1. Choose **Stop**. Stop freezes the run; it does not save it.
 2. Choose **Save** and wait for successful completion.
-3. Choose **Analysis**, select **Saved virtual recordings** as its source if
-   needed, and expand **Saved virtual recordings**. Select this run's
-   recording and choose **Open virtual recording**; wait for its read job.
+3. After Save succeeds, choose **Review saved recordings**. This opens Analysis
+   and expands the reader without opening or changing a selected recording.
+   Select the run by its number and state, then choose **Open virtual recording**;
+   wait for its read job. If a different recording was already selected, it
+   remains selected until you choose another one.
 4. Confirm **Finalized saved evidence**. The status chart shows only matching
    observations on the loaded page; select a marker, then expand **Original
    virtual facts** to inspect its original sequence, timestamp and payload.

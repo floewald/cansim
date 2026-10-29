@@ -24,6 +24,16 @@ software-only; no hardware was accessed.
 | Every native WebKit `hidden` transition loses the newly shown AX subtree | A separate minimal WKWebView probe with two persistent labelled sibling sections, the same `hidden` plus `display:none !important` pattern, and a button toggling them showed the correct section in the computer-use AX snapshot in both directions. DOM-reported `hidden` and computed display agreed. This simple case does not reproduce the symptom; more complex nesting, app integration or timing remain possible. |
 | Cansim DOM, styling, WebKit integration or the computer-use snapshot causes the omission | Unknown. Compare the actual section's DOM `hidden` and computed display and a second native accessibility observer at the same transition, or reduce the application structure further in a native probe. Do not infer VoiceOver behavior from this snapshot. |
 
+A second synthetic WKWebView probe added an outer labelled workspace, a changing
+heading, three persistent sections, nested details and flex/scroll containers.
+Analysis → Bench → Analysis and Operate all produced the expected AX subtree.
+This rules out that simplified combination as a sufficient reproducer, not an
+app-specific WebKit or inspection-tool issue. In the subsequent
+[journey walkthrough](virtual-servo-journey.md), the fresh Bench → Operate
+transition exposed the panel in the computer-use tree, but switching to
+Analysis still omitted its visible subtree. The variable observations leave
+the actual cause open.
+
 The minimal probe is derived synthetic input, not the original application.
 No fix is selected. The actual app's workspace owner, run and reader state,
 pending jobs, selected evidence, pane layout, current Stop availability and

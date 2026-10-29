@@ -110,8 +110,8 @@ function VirtualAiAccess() {
   </section>;
 }
 
-export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", showAnalysisRecordings = true, onOpenOperate}: {
-  toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; showAnalysisRecordings?: boolean; onOpenOperate?: () => void;
+export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", showAnalysisRecordings = true, onOpenOperate, onOpenRecordings}: {
+  toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; showAnalysisRecordings?: boolean; onOpenOperate?: () => void; onOpenRecordings?: () => void;
 } = {}) {
   const [path, setPath] = useState("");
   const [report, setReport] = useState<Snapshot | null>(null);
@@ -122,6 +122,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [trackedJob, setTrackedJob] = useState<VirtualWorkspaceJob | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const [readerSubmitting, setReaderSubmitting] = useState(false);
+  const [readerReveal, setReaderReveal] = useState(0);
   const readerPending = useRef(false);
   const currentJob = useRef<VirtualWorkspaceJob | null>(null);
   const pending = useRef(false);
@@ -287,6 +288,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const currentDetached = !!report && !!detached && detached.instanceId === report.instanceId && detached.sessionRef === report.sessionRef && detached.token === report.token;
   const jobRunning = trackedJob?.state === "running" || report?.job?.state === "running";
   const blocked = busy || jobRunning || readerSubmitting;
+  // The writer snapshot can say saved before the admitted Save job settles.
+  const saving = (trackedJob?.kind === "save" && trackedJob.state === "running") || (report?.job?.kind === "save" && report.job.state === "running");
   const mayOpen = !blocked && !running && !uncertain;
   const mayStart = !blocked && !uncertain && report?.phase === "ready";
   const mayTarget = !blocked && !uncertain && running && report.admittedCommands < 256;
@@ -345,7 +348,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   // this component even while Bench or Settings are hidden by the shell.
   const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!active && !running && !uncertain && !jobRunning && !jobError && !report?.fault && report?.phase !== "faulted" && report?.recording?.state !== "failed"}>
     <div className="virtual-command-row"><strong>Virtual workspace</strong>
-      {report ? <><span className="virtual-command-source">Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms{report.recording ? ` · recording ${report.recording.state}` : report.recordingAvailable ? " · recording on Start" : " · memory only"}</span>
+      {report ? <><span className="virtual-command-source">Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time{report.recording ? ` · recording: ${saving ? "saving" : report.recording.state === "recording" ? "active" : report.recording.state}` : report.recordingAvailable ? " · recording on Start" : " · memory only"}</span>
         <div className="virtual-run-controls" aria-label="Host virtual run controls">
           <button onClick={() => control({ kind: "start" })} disabled={!mayStart} aria-label="Start virtual run">Start</button>
           <button onClick={() => control({ kind: "advance", deltaMs: 100 })} disabled={!mayAdvance}>Advance 100 ms</button>
@@ -369,9 +372,9 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     <h2>{area === "bench" ? "Bench setup" : area === "analysis" ? "Virtual recordings" : "Virtual operation"}</h2>
     {toolbarTarget ? createPortal(virtualCommands, toolbarTarget) : virtualCommands}
     <section className="virtual-bench" aria-label="Virtual bench setup" hidden={area !== "bench"}>
-    <div className="virtual-bench-heading"><div><h3>Network setup</h3><p>Define your virtual workspace and inspect its configured participants.</p></div>{report && onOpenOperate && <button onClick={onOpenOperate}>Open virtual operation</button>}</div>
+    <div className="virtual-bench-heading"><div><h3>Network setup</h3><p>Open the virtual servo demo to prepare a run. It does not start time or connect hardware.</p></div>{report && onOpenOperate && <button onClick={onOpenOperate}>Open virtual operation</button>}</div>
     <div aria-label="Virtual workspace setup" className="virtual-workspace-setup"><div className="filters">
-      <button onClick={() => { if (mayOpen) return request("load_virtual_servo_example", { expectedRevision: latest.current?.revision ?? "0" }); }} disabled={!mayOpen}>Open virtual servo demo</button>
+      <button className="wb-command-primary" onClick={() => { if (mayOpen) return request("load_virtual_servo_example", { expectedRevision: latest.current?.revision ?? "0" }); }} disabled={!mayOpen}>Open virtual servo demo</button>
       <button onClick={() => open(false)} disabled={!mayOpen}>Open example</button>
       <button onClick={() => request("get_virtual_motor_workspace", { token: null })} disabled={busy}>Recover current virtual workspace</button>
       <details><summary>AI access and workspace setup</summary><VirtualAiAccess /></details>
@@ -395,9 +398,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input; {jobRunning ? "Stop waits for the active storage operation." : "Stop remains available for a running virtual run."}</p>}
     {!report && <p>Open the bundled example or a generated version1/version2/version3 motor-target-v1 workspace in Bench. Opening does not start it.</p>}
     {report && <>
-      <p className="virtual-run-summary"><strong>{report.name}</strong> · Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time · status every {report.statusPeriodMs} ms</p>
       <div aria-label="Virtual recording status">
-        {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
         {report.recording?.failure && <p className="error">Recording failure: {report.recording.failure}</p>}
         {trackedJob && trackedJob.state !== "succeeded" && <p role="status">{trackedJob.kind}: {trackedJob.stage} · {trackedJob.state === "failed" ? `at least ${trackedJob.completedFactWrites} confirmed fact writes` : `${trackedJob.completedFactWrites} completed fact writes`} · {trackedJob.state}.</p>}
         {jobRunning && <p className="warning">Storage operation in progress. The chart and readouts show the last settled engine state. Stop cannot interrupt the storage operation; no additional operation is queued.</p>}
@@ -405,6 +406,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       </div>
       <div className="virtual-document-tools">
       <details aria-label="Virtual workspace details"><summary>Workspace details</summary>
+      <p>{report.name} · status every {report.statusPeriodMs} ms.</p>
+      {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
       <details><summary>Session identity</summary><p className="subtitle">Shared UI/MCP session: {report.sessionRef} · revision {report.revision}. External actions refresh here; only explicit Advance changes virtual time.</p></details>
       <details><summary>Recording information</summary><p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p></details>
       {trackedJob?.state === "succeeded" && <p>Last successful job · {trackedJob.kind}: {trackedJob.stage} · {trackedJob.completedFactWrites} completed fact writes · succeeded.</p>}
@@ -413,6 +416,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
         : "Input applies at the next 10 ms plant tick."} Only Advance moves virtual time. Stop freezes this run; New run clears its history. Limit:60 s /256 input actions.</p></details>
       </details>
       <details><summary>Layout</summary><button onClick={() => saveLayout(defaultLayout())}>Restore layout</button></details>
+      {report.recording?.state === "saved" && !blocked && !uncertain && !jobError && trackedJob?.state !== "failed" && onOpenRecordings && <button onClick={() => { setReaderReveal(value => value + 1); onOpenRecordings(); }}>Review saved recordings</button>}
       </div>
       {report.fault && <p className="error">Run fault: {report.fault}</p>}
       <div className="virtual-content-grid"><div className="virtual-dock">
@@ -459,7 +463,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       </aside></div>
     </>}
     </section><section aria-label="Virtual recording analysis" hidden={area !== "analysis" || !showAnalysisRecordings}>
-      <VirtualWorkspaceRecordings ownerInstance={report?.instanceId} recording={report?.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
+      <VirtualWorkspaceRecordings ownerInstance={report?.instanceId} recording={report?.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob} revealRequest={readerReveal}
         onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </section>
   </section>;
