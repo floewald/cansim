@@ -11,10 +11,11 @@ API boundaries; the bounded implementation is under final verification. CAN FD
 hardware selection and all physical work remain separately scoped.
 
 **AI bridge reliability follow-up:** a macOS server request-read race was
-reproduced and a repair is being verified. The separate client read-timeout
-setup error remains unexplained; bounded, sanitized OS error and timing details
-are available if it recurs. A connection to separate recording deadlines is
-not established. Focused repeats cannot prove all intermittent errors fixed. See the
+reproduced and repaired. Controlled loopback experiments show how that race
+can lead to the observed client timeout-setup symptom; the historical client
+error's OS code was not captured, so its exact cause remains unproved. Bounded,
+sanitized OS error and timing details are available if it recurs. A connection
+to separate recording deadlines is not established. See the
 [ARXML verification evidence](plans/arxml-virtual-trace.md#implementation-evidence-and-current-status).
 
 **Demo priority, 2026-10-29:** present the software-only virtual servo on the

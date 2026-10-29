@@ -437,6 +437,7 @@ mod tests {
                 &worker_owner,
                 &worker_lease,
             );
+            write_message(&mut server, &reply, MAX_REPLY_BYTES, IO_TIMEOUT).unwrap();
             reply_tx.send(reply).unwrap();
         });
         started_rx.recv().unwrap();
@@ -459,17 +460,31 @@ mod tests {
             Err(_) => reply_rx.recv_timeout(Duration::from_secs(2)).unwrap(),
         };
         worker.join().unwrap();
+        let wire_reply: Option<Reply> = if arrived_too_early {
+            None
+        } else {
+            Some(
+                serde_json::from_slice(
+                    &read_message(&mut client, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap(),
+                )
+                .unwrap(),
+            )
+        };
         assert!(
             !arrived_too_early,
             "an idle request must wait for bytes or deadline"
         );
         if revoke_before_send {
             assert!(matches!(reply, Reply::Error { message } if message.contains("disabled")));
+            assert!(
+                matches!(wire_reply, Some(Reply::Error { message }) if message.contains("disabled"))
+            );
         } else {
             assert!(
                 matches!(reply, Reply::Ok { .. }),
                 "a valid request within the deadline must succeed"
             );
+            assert!(matches!(wire_reply, Some(Reply::Ok { .. })));
         }
         assert_eq!(owner.lock().unwrap().revision(), 0);
     }

@@ -19,11 +19,12 @@ repeats before a different timeout-setup error, then 400 temporarily instrumente
 repeats passed without capturing its cause. Both one-thread and normal-thread
 full gates passed on repeat. The user selected investigation before merge. A
 macOS nonblocking accepted-socket race was reproduced and a bounded repair plus
-red-first test passed independent transport review. The separate client timeout-setup error remains
-unknown; safe diagnostics were added for a future recurrence, and 2,000
-post-repair concurrent client attachment runs did not reproduce it. The final
-native and core gates passed after the repair. Reconcile the remaining client error
-before integration. The next eligible slice is executable multi-ECU virtual CAN. No physical action or
+red-first test passed independent transport review. Further controlled loopback
+experiments reproduced a plausible chain from that race to the recorded client
+timeout-setup symptom; its historical OS error remains unknown. Safe diagnostics
+and a real socket response regression are included; independent review and the
+full core gate passed after that change. The next eligible slice after
+integration is executable multi-ECU virtual CAN. No physical action or
 gateway-worktree access is authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking

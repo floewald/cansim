@@ -233,7 +233,8 @@ checks bounded refusal and unchanged ownership. An isolated experimental copy
 with the same socket-mode change completed 2,000 concurrent suite iterations;
 that is stress evidence, not a universal reliability guarantee.
 
-The separate client read-timeout setup failure remains unexplained. Both read
+The exact cause of the recorded client read-timeout setup failure remains
+unproved because its underlying OS error was not retained. Both read
 setup and read errors now report only bounded error kind, OS code, elapsed and
 remaining time, and received-byte count, without request content or credential
 values. A partial-request test checks that diagnostic content is not leaked.
@@ -250,5 +251,31 @@ claimed.
 Independent transport review passed the mode change, lease/revocation tests,
 bounded timeout and diagnostics privacy; it notes the scheduling limitation of
 the delayed-request test and that other operating systems remain unproved. The
-focused automation suite, 112 native tests, native strict clippy, and the final
+focused automation suite, 112 native tests, native strict clippy, and the
 normal-thread core gate passed after the repair.
+
+### Further investigation of the client symptom
+
+The user asked to continue investigation. On this Mac, a synthetic loopback
+probe exercised the old sequence: an empty nonblocking server read fails, the
+server sends an error response, the complete synthetic request arrives, and
+the server closes normally without consuming it. With no deliberate delay after
+close, 191 of 500 client timeout-setup calls failed with macOS `EINVAL`; after
+250 µs, 500 of 500 failed. A control that consumed the complete request before
+closing had zero timeout-setup failures in 500 cases at either delay. An
+independent reviewer ran the stable probe and observed the same direction
+(116/500 immediate, 500/500 delayed, zero in both drained controls). Two
+earlier probe runs stopped with an input-readiness harness error and are not
+counted as successful trials. These synthetic cases contain no credentials.
+
+This demonstrates a plausible chain from the repaired early server read to a
+client timeout-setup error, and the regression now exercises framed server
+response and client read for both valid and revoked requests. The historical
+client error's OS code was not recorded, so the exact historical cause is not
+proved. A request arriving after the genuine deadline or another OS failure can
+still fail; the repair does not promise every client error is eliminated.
+Separate loopback probes found no errors in 1.6 million valid timeout settings
+and no interrupted calls in 500,000 settings under synthetic signal load; these
+negative tests do not rule out other causes. Independent review passed the
+strengthened response regression and the reproduced chain; the full core gate
+passed again after the test change.
