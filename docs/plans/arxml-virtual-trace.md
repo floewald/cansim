@@ -238,7 +238,10 @@ setup and read errors now report only bounded error kind, OS code, elapsed and
 remaining time, and received-byte count, without request content or credential
 values. A partial-request test checks that diagnostic content is not leaked.
 This provides evidence if the client error recurs; it does not claim that error
-is fixed. No deadlines, permission rules or request retries were relaxed.
+is fixed. After the repair, the previously affected client attachment test also
+passed 2,000 runs across eight concurrent workers; absence of recurrence does
+not identify the historical OS error. No deadlines, permission rules or request
+retries were relaxed.
 AI/API impact: the same bridge and structured tool operations remain in use;
 socket read failure text now contains diagnostic metadata, so clients should
 not compare the full error text as a stable protocol value. The stdio and

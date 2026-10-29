@@ -20,8 +20,9 @@ repeats passed without capturing its cause. Both one-thread and normal-thread
 full gates passed on repeat. The user selected investigation before merge. A
 macOS nonblocking accepted-socket race was reproduced and a bounded repair plus
 red-first test passed independent transport review. The separate client timeout-setup error remains
-unknown; safe diagnostics were added for a future recurrence. The final native
-and core gates passed after the repair. Reconcile the remaining client error
+unknown; safe diagnostics were added for a future recurrence, and 2,000
+post-repair concurrent client attachment runs did not reproduce it. The final
+native and core gates passed after the repair. Reconcile the remaining client error
 before integration. The next eligible slice is executable multi-ECU virtual CAN. No physical action or
 gateway-worktree access is authorized.
 
