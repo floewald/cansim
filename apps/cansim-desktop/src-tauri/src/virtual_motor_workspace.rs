@@ -13,6 +13,8 @@ use std::{
 };
 
 const BUNDLED: &[u8] = include_bytes!("../../../../examples/motor-workspace/bench.workspace.json");
+const SERVO_EXAMPLE: &[u8] =
+    include_bytes!("../../../../examples/motor-workspace/servo.workspace.json");
 
 #[derive(Default, Clone)]
 pub(crate) struct NativeVirtualMotorWorkspace(Arc<Mutex<BackgroundVirtualWorkspace>>);
@@ -131,6 +133,19 @@ impl NativeVirtualMotorWorkspace {
                 cansim_workspace_local::read_motor_workspace(Path::new(path))?
             }
         };
+        let snapshot = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .open(definition, Some(expected))?;
+        Ok(Snapshot::from_application(snapshot))
+    }
+
+    fn load_servo_at(&self, expected_revision: &str) -> Result<Snapshot, String> {
+        let expected = decimal(expected_revision, true)?;
+        // The bundled file is inert and still goes through the same validator
+        // and revision-checked owner as a user-provided document.
+        let definition = cansim_workspace_local::parse_motor_workspace_json(SERVO_EXAMPLE)?;
         let snapshot = self
             .0
             .lock()
@@ -634,6 +649,21 @@ pub(crate) async fn load_virtual_motor_workspace(
         let settings = crate::recording_settings::resolve_for_start(&app)?;
         state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
         state.load_at(path.as_deref(), &expected_revision)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub(crate) async fn load_virtual_servo_example(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    expected_revision: String,
+) -> Result<Snapshot, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.load_servo_at(&expected_revision)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1207,6 +1237,42 @@ mod tests {
     }
 
     #[test]
+    fn bundled_servo_document_opens_through_shared_mcp_owner() {
+        use cansim_automation::{McpServer, serve};
+        use serde_json::json;
+
+        let native = NativeVirtualMotorWorkspace::default();
+        let mut bridge = DesktopBridge::start(native.0.clone(), true).unwrap();
+        let mut mcp = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
+        let document = std::str::from_utf8(SERVO_EXAMPLE).unwrap();
+        let messages = [
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"servo-example","version":"1"}}}),
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_workspace_open","arguments":{"document":document,"expected_revision":"0"}}}),
+        ];
+        let input = messages
+            .iter()
+            .map(|message| format!("{message}\n"))
+            .collect::<String>();
+        let mut output = Vec::new();
+        serve(&mut mcp, std::io::Cursor::new(input), &mut output).unwrap();
+        let replies: Vec<serde_json::Value> = String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let api = &replies[1]["result"]["structuredContent"];
+        let current = native.current().unwrap();
+        assert_eq!(current.name, "Servo panel bench");
+        assert_eq!(current.phase, "ready");
+        assert_eq!(current.virtual_time_ns, "0");
+        assert!(current.panel.is_some());
+        assert_eq!(api["session_token"], current.session_ref);
+        assert_eq!(api["revision"], current.revision);
+        bridge.close().unwrap();
+    }
+
+    #[test]
     fn ai_access_descriptor_is_explicit_ephemeral_and_revocation_preserves_run() {
         assert!(serde_json::from_str::<AiMode>("\"physicalControl\"").is_err());
         let native = NativeVirtualMotorWorkspace::default();
@@ -1338,6 +1404,11 @@ mod tests {
             generated.status.success(),
             "{}",
             String::from_utf8_lossy(&generated.stderr)
+        );
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            SERVO_EXAMPLE,
+            "the bundled servo demo must match the actual Python generator"
         );
         let native = NativeVirtualMotorWorkspace::default();
         let ready = native.load(Some(path.to_str().unwrap())).unwrap();
@@ -1523,6 +1594,29 @@ mod tests {
         assert_eq!(recovered.token, fresh.token);
         assert_eq!(recovered.virtual_time_ns, "0");
         assert_eq!(recovered.phase, "ready");
+    }
+
+    #[test]
+    fn bundled_servo_example_opens_ready_and_respects_owner_guards() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        assert_eq!(ready.name, "Servo panel bench");
+        assert_eq!(ready.phase, "ready");
+        assert_eq!(ready.virtual_time_ns, "0");
+        assert!(ready.panel.is_some());
+        assert!(ready.latest_status.is_none());
+        assert!(
+            native.load_servo_at("0").is_err(),
+            "stale revision cannot replace owner"
+        );
+        let running = native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        assert!(
+            native.load_servo_at(&running.revision).is_err(),
+            "running owner cannot be replaced"
+        );
+        assert_eq!(native.current().unwrap().token, ready.token);
     }
 
     #[test]

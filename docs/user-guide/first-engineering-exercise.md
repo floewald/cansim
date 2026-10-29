@@ -5,7 +5,14 @@ inspect the received result and reopen its original recording. No ESP, servo,
 debugger or CAN interface is needed. This is manually stepped simulation,
 not a real-time or physical-servo demonstration.
 
-## 1. Prepare the workspace
+## 1. Choose the workspace
+
+To try the demo immediately, open the native desktop app and choose **Bench →
+Open virtual servo demo**. The bundled example is the same generated inert
+JSON described below. Opening it prepares a virtual run; it does not start it
+or connect to hardware. Continue at step 2.
+
+To edit the Python definitions first, generate a separate file as follows.
 
 The example already separates engineering configuration from presentation:
 
@@ -36,9 +43,9 @@ filename rather than overwriting earlier work.
 
 In the native desktop app:
 
-1. Choose **Bench**. Expand **Open generated
-   workspace** and enter the generated file's absolute path. Choose **Open
-   generated workspace**.
+1. If using your own generated file, choose **Bench**, expand **Open generated
+   workspace**, enter its absolute path and choose **Open generated workspace**.
+   Otherwise use **Open virtual servo demo** as described above.
 2. Check the workspace name and virtual network setup, then choose **Open virtual
    operation**. Check the **ready** state. The **Next step** hint explains
    the normal sequence; it performs no action on your behalf.

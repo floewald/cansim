@@ -81,6 +81,7 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.equal(!!h.node('div', 'Virtual workspace setup'), true, 'setup is discoverable before opening');
   assert.match(h.html(), /Open a virtual workspace to see its network setup/);
   assert.ok(!h.node('section', 'Configured virtual network'), 'no topology is invented before a workspace is loaded');
+  assert.ok(h.node('button', 'Open virtual servo demo'), 'servo demo is available without a generated file');
   assert.match(h.html(), /Next step:.*Open example/);
   const settled = {uncertain:false, busy:false, jobRunning:false, readerSubmitting:false, jobError:null};
   assert.match(h.guide({...ready, phase:'running', requestedTargetTicks:600, latestStatus:null, statusPeriodMs:1000}, settled), /1000 ms/);
@@ -95,6 +96,17 @@ async function reply(h, action, report) { const request = click(h, action); h.pe
   assert.match(h.guide({...running, admittedCommands:256}, settled), /limit.*Stop virtual run/);
   assert.match(h.guide({...running, virtualTimeNs:'59900000001'}, settled), /limit.*Stop virtual run/);
   assert.match(h.guide(running, {...settled, readerSubmitting:true}), /Wait.*current request/);
+  const servo = harness(); servo.render();
+  const servoOpen = click(servo, 'Open virtual servo demo');
+  const servoDuplicate = click(servo, 'Open virtual servo demo');
+  assert.equal(servo.calls.length, 1);
+  assert.equal(servo.calls[0].command, 'load_virtual_servo_example');
+  assert.equal(servo.calls[0].args.expectedRevision, '0');
+  servo.pending.shift().resolve(ready); await servoOpen; await servoDuplicate;
+  await reply(servo, 'Start virtual run', running);
+  assert.equal(servo.node('button', 'Open virtual servo demo').props.disabled, true);
+  await click(servo, 'Open virtual servo demo');
+  assert.equal(servo.calls.length, 2, 'a running servo demo cannot be replaced');
   const open = click(h, 'Open example'); const duplicate = click(h, 'Open example');
   assert.equal(h.calls.length, 1); assert.equal(h.calls[0].command, 'load_virtual_motor_workspace');
   assert.equal(h.calls[0].args.path, null); assert.equal(h.node('button', 'Open example').props.disabled, true);

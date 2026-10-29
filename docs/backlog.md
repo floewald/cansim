@@ -130,6 +130,21 @@ action, gateway rewrite or scripting-language choice follows from that result.
 
 ### Workspace-to-servo tracer bullets — direction and checkpoint status
 
+**2026-10-29 demo direction:** make the virtual servo workflow presentable and
+easy to try, then separately diagnose/verify the real servo bench with fresh
+user authority. A colleague can assess the UI before any corporate data or
+equipment is needed. After a useful servo demo, select suitable CAN FD hardware
+and a concrete physical interface workflow; later pursue the colleague's ECU,
+ARXML and LIN as availability permits. Do not imply that the existing ESP or
+the virtual probe verifies physical FD, LIN, measured shaft position or the
+paused watchdog incident. The first software step is the
+[virtual servo demo entry](plans/servo-demo-entry.md).
+
+Public `cantools` ARXML examples can inform a future importer and Python
+authoring exploration. Imported message/signal descriptions are distinct from
+Cansim-owned setup, panel and simulated ECU behavior; no `cantools` dependency,
+ARXML support or arbitrary-format compatibility follows from this direction.
+
 **2026-10-25 workflow clarification:** continue on the private laptop with the
 ESP bench first. Vector integration and testing on the Windows work PC are
 later, after confidence in the small workflow. The user can later make a
