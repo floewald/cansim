@@ -1,65 +1,92 @@
 # Cansim demo: getting started
 
-**New guarded-v2 path:** the [headless fixed-cycle guide](../../hil/docs/session-v2-guarded-cli.md)
-has the software-demo, recording/reopen and separately authorized physical-run
-commands. It needs the separate guarded-v2 image. The native v2 monitor below
-now supports the explicit fixed guarded cycle and optional size-bounded growing trace. Legacy H2
-controls still use v1: do not expect that old screen to operate the new image.
+The first demo is a **software-only virtual servo**, shown from a source
+checkout on your Mac. It needs no ESP, debugger, CAN adapter or servo. It uses
+manually advanced virtual time and a simulated model; it does not demonstrate
+real-time behavior or physical servo motion.
 
-This guide gives you a short, honest demonstration route for Cansim today:
+## Start the native workbench on your Mac
 
-1. run the deterministic virtual motor workbench;
-2. connect the H2 gateway and inspect real motor status; and
-3. run the guarded target loop without claiming that it is already
-   a full CANoe replacement.
+This route assumes a Mac already set up for development, with Rustup, macOS
+native build tools, and Node/npm installed. From a terminal in the repository
+root, use the pinned Rust toolchain from `rust-toolchain.toml` and the desktop's
+reference Node 24.21.0 / npm 11.19.0.
+The [developer setup](../development/getting-started.md#frontend-runtime-and-validation)
+explains the versions and lockfile. The first `npm ci` installs the pinned
+frontend dependencies and may need network access. Rustup and Cargo may also
+need network access to obtain the toolchain and dependencies. Then run:
 
-Use only the isolated ESP32/SN65HVD230 bench. Never connect this setup to a
-vehicle, company bus, or safety-relevant device.
+```sh
+cd apps/cansim-desktop
+npm ci
+npm run tauri -- dev
+```
 
-## 1. Show the virtual Cansim workbench
+Keep the terminal running while presenting. The native window starts in
+**Bench**; a browser preview is not the interactive desktop workspace. This is
+a development/source-run route, not a packaged installer or a claim that a
+fresh machine has already been validated.
 
-From the repository root, generate the self-contained HTML workbench:
+## Present the virtual servo
 
-```text
+1. In **Bench**, choose **Open virtual servo demo**. The fixed virtual network
+   appears; opening it prepares the run but does not start time or connect to
+   hardware. Choose **Open virtual operation**.
+2. Choose **Start** in the virtual workspace toolbar and wait for its job to
+   finish. Choose **High
+   preset**, wait, then choose **Advance 100 ms** and wait. The panel reports
+   target 600 and simulated model position 10 fixture ticks. These are received
+   virtual status values, not measured shaft position or degrees.
+3. Compare the **Graphics** status marker with its original row in **Raw
+   trace** and the selected-frame inspector. Advance again to show another
+   observation. Time moves only when you explicitly advance it.
+4. Choose **Stop**, then **Save** in the virtual workspace toolbar and wait for
+   success. Choose **Review saved recordings**; in Analysis select the run and
+   **Open virtual recording**. Inspect the finalized facts and their chart.
+   Opening a recording reads the original facts; it does not replay the model.
+
+For detailed expected values, paging, recovery and the same workflow through
+an AI client, use the [first engineering exercise](first-engineering-exercise.md).
+The chart is a bounded view of received observations, and the saved chart uses
+the first status on the loaded page as its displayed time origin. No colleague
+acceptance or hardware behavior is implied by this virtual walkthrough.
+
+### Connect a compatible AI client
+
+The optional [AI automation guide](virtual-ai-automation.md#attach-to-the-desktop-workspace)
+explains how to build the MCP adapter and enable **AI access and workspace
+setup** in Bench. Start with read-only access. The desktop owner and an attached
+client see the same virtual run; virtual control requires an explicit separate
+grant. The copied local configuration contains a credential, and an AI client
+may send workspace content to its model provider. Compatible client settings
+and installed artifacts vary; this is not a claim about every AI host.
+
+### Other views and demonstrations
+
+The left activity bar switches workspaces. **Bench** shows the fixed virtual
+setup; it is not yet a general topology editor. **Analysis** defaults to saved
+virtual recordings and offers other historical fixtures in its source selector.
+Use **Settings** for appearance and the **View** menu for observation panes;
+switching views does not stop a session.
+
+For a separate offline HTML snapshot, run from the repository root:
+
+```sh
 cargo run --quiet --locked -p cansim-cli -- demo motor-v1 \
   --preset forward-stop-reverse \
   --html target/cansim/motor-v1-demo.html
 ```
 
-Open `target/cansim/motor-v1-demo.html` in a browser. It shows the virtual
-motor's trace, decoded position/target values, and the deterministic command
-sequence. This is a standalone offline demonstration; the native workbench
-below is the normal interactive app entry. Neither needs hardware.
+Open the generated file in a browser. It is a historical standalone snapshot,
+not the interactive native demo above.
 
-### Start the native desktop workbench
-
-The native desktop window contains the early **Motor Bench** and guarded H2
-panel. Its normal entry now also composes the approved virtual workbench
-layout; you do not need `workbench-preview.html` for that. From a VS Code
-terminal, run:
-
-```text
-cd /Users/florianewald/Documents/01_git_projects/cansim/apps/cansim-desktop
-npm run tauri -- dev
-```
-
-Choose **Operate** for the new **Gateway connection · guarded v2** monitor.
-It binds the existing audited background owner, with explicit one-use controls.
-Legacy Motor Bench/H1/H2 tools are under a separate disclosure and still speak
-v1: **do not use them with the guarded-v2 gateway**. **Analysis** opens the virtual fixture by default; its
-toolbar also selects the development recording inspector. The narrow left
-activity bar switches workspaces. Open **Settings** at its bottom and use
-Appearance for System, Dark or Light. It opens a full-width settings view
-only when requested; **Back to workspace** returns to the document.
-Use the header's **View** menu to show/hide signal charts and raw traces
-(frames and events), or **Restore observation panes** to show both again.
-Visibility changes do not stop capture or sessions. H2 authority, command audit
-and separate diagnostic concerns remain visible. Live node monitoring is
-not implemented yet.
-Hardware offers manual read-only candidate discovery/inspection; Bench remains
-a placeholder. Neither is a working configuration editor. Switching workspaces keeps visited ESP tools
-open; use their explicit Disconnect/Disarm lifecycle controls. Before reloading
-the development UI, Disarm and Disconnect any physical session.
+The remaining sections describe separately authorized physical bench work.
+Use only the isolated ESP32/SN65HVD230 bench; never connect it to a vehicle,
+company bus or safety-relevant device. The [headless guarded-v2 guide](../../hil/docs/session-v2-guarded-cli.md)
+describes its separate image and procedures. Legacy H2 controls use v1 and
+must not be used with the guarded-v2 gateway. Switching workspaces keeps visited
+ESP tools open; before reloading a physical session, Disarm and Disconnect it
+using its explicit lifecycle controls.
 
 ### Guarded-v2 native monitor and recorded command cycle
 

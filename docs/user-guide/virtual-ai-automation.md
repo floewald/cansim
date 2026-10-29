@@ -83,9 +83,12 @@ the UI shows the stage and confirmed fact writes, a lower bound after failure.
 2. Stop the virtual run. Stop freezes execution; it does **not** save the file.
 3. Choose **Save recording**, then wait for success. Failed storage is never
    presented as a clean save and cannot be retried to hide the failure.
-4. Expand **Saved recordings** below the charts. Select an owned attempt and
-   Open it. The immutable reader shows original typed facts and up to256 facts
-   per page; paging never replays the model or transmits anything.
+4. After Save succeeds, choose **Review saved recordings**. In Analysis, select
+   an owned attempt and choose **Open virtual recording**. Alternatively, open
+   **Analysis → Saved virtual recordings** directly. The immutable reader
+   shows original typed facts and up to256 facts per page; paging never replays
+   the model or transmits anything. Review does not replace an existing reader
+   selection automatically.
 
 Control-enabled desktop attachment exposes14 tools rather than the9 legacy
 memory-only tools. Read-only attachment exposes7, including these readers:

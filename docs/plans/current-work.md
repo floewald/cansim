@@ -4,6 +4,19 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
+The user chose a first colleague presentation on their Mac and approved parking
+the unfinished computer-use accessibility investigation unless an easy fix is
+supported by evidence. Its independent local branch is
+`codex/virtual-workspace-ax-investigation` at `46e7bf2`, based on `18aeea3`;
+its diagnostics are not merged. The user explicitly selected the demo guide
+while that branch remains open, an exception to the default sequential workflow.
+The independent `codex/mac-virtual-demo-entry` branch starts from synchronized
+`main` `18aeea3` and has no dependency on the parked branch. Its
+[plan](mac-virtual-demo-entry.md) covers a source-run Mac presenter route,
+stale guide corrections and AI/API verification. Integrate this outcome first;
+reconcile the parked branch before returning to it. No physical action is
+authorized.
+
 PR117 merged at `6410666`; its [virtual servo entry](servo-demo-entry.md) passed
 a native macOS walkthrough. PR119 merged at `2ef494d`: the [status-history slice](virtual-servo-status-history.md)
 exposes bounded observations in the chart and inspector, with software gates
@@ -19,12 +32,11 @@ The [accessibility diagnosis](virtual-workspace-accessibility-diagnosis.md)
 reproduces the omission and narrows a hypothesis, without finding its cause.
 PR123 merged at `57511b3`. The user requested a cohesive outcome rather than
 rapid small PRs: the [virtual servo journey](virtual-servo-journey.md) on
-`codex/virtual-servo-journey` has its focused, full frontend, native virtual
-and independent-review evidence. Integrate the verified outcome, then assess
-the remaining accessibility and real-user evidence; preserve workspace ownership
-and run state.
-No serial, hardware or actuator action
-is authorized; the gateway experiment worktree stays untouched.
+`codex/virtual-servo-journey` has focused, full frontend, native virtual and
+independent-review evidence and merged as PR124 at `18aeea3`. Real-user and
+screen-reader evidence remain open; preserve workspace ownership and run state.
+No serial, hardware or actuator action is authorized; the gateway experiment
+worktree stays untouched.
 
 ## Previous recording slice
 
