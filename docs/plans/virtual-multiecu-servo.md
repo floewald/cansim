@@ -51,7 +51,7 @@ The bounded example is available to the desktop and through the same structured
 application result in MCP. An attached bridge test checks read-only denial,
 equivalence to the application result, unchanged owner and revoked access.
 The named independent review of timing, isolation, identity and authority is
-complete; final gates remain pending.
+complete; final gate evidence is recorded below.
 
 The independent review found that raw IDs and bytes were returned without the
 fixture-profile identity needed to interpret them. The application regression
@@ -91,7 +91,11 @@ tool increased the expected count from 15 to 16. The failed receipt is
 `target/cansim/validation/1793314309033053000-26016-0/receipt.tsv`. The test
 now checks the new tool is discoverable and successfully executes it through
 modern metadata without changing the shared owner; its focused group passes.
-A fresh core gate is pending.
+The complete automation suite passed after the correction. The final core gate
+passed at `011bb34`, receipt
+`target/cansim/validation/1793314498112742000-26588-0/receipt.tsv`. Native and
+frontend receipts at `f06a1c1` remain applicable: the intervening changes are
+test-only and documentation, with no changes to their source or inputs.
 
 AI/API impact: **covered for this bounded intent**. Both surfaces use the same
 application run and report projection. The API exposes two targets and full

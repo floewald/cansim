@@ -6,9 +6,11 @@
 unavailable, deliver a bounded ARXML CAN import/virtual trace, then an
 executable multi-ECU CAN project, a virtual LIN tracer and editor work driven by
 those workflows. SPI and debugging need a concrete later use case. The first
-[ARXML plan](plans/arxml-virtual-trace.md) names the input profile, evidence and
-API boundaries; the bounded implementation is under final verification. CAN FD
-hardware selection and all physical work remain separately scoped.
+[ARXML plan](plans/arxml-virtual-trace.md) names the merged input profile,
+evidence and API boundaries. The bounded [two-motor tracer](plans/virtual-multiecu-servo.md)
+demonstrates real behaviors on separate virtual CAN networks; general editable
+project execution remains open. CAN FD hardware selection and all physical
+work remain separately scoped.
 
 **AI bridge reliability follow-up:** a macOS server request-read race was
 reproduced and repaired. Controlled loopback experiments show how that race
