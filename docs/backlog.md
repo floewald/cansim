@@ -1,14 +1,22 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-27
+## Current ordering — 2026-10-29
+
+**Demo priority, 2026-10-29:** present the software-only virtual servo on the
+user's Mac first. The [Mac demo entry](plans/mac-virtual-demo-entry.md) brings
+the launch, Bench → Operate → Analysis and shared AI route together. A clean
+colleague-machine install, colleague acceptance and distribution remain open.
+The user chose to park the unresolved computer-use accessibility snapshot
+investigation on `codex/virtual-workspace-ax-investigation` at `46e7bf2` unless
+an easy evidence-supported fix appears. Its omission is not established as a
+VoiceOver defect; preserve equivalent shared-owner API/MCP access.
 
 **User-selected integration/order, 2026-10-27:** software workspace milestone
-[PR107](https://github.com/floewald/cansim/pull/107) is merged. Next is **W2a**
+[PR107](https://github.com/floewald/cansim/pull/107) was followed by **W2a**
 dockable/source-aware workbench views and UI improvement, beginning with the
-[virtual pane/graphics tracer](plans/dockable-workbench.md). Then use the
-Python-defined configuration/panel as a real servo workspace demonstration,
-with separate physical preflight and acceptance. The earlier servo-demo-before-
-main hold is superseded; incident86 remains unresolved, not closed by the merge.
+[virtual pane/graphics tracer](plans/dockable-workbench.md). The current next
+step is the Mac virtual demo entry above. The real servo demonstration requires
+separate physical preflight and acceptance; incident86 remains unresolved.
 
 W2a's first virtual pane/Graphics-window implementation is merged in
 [PR108](https://github.com/floewald/cansim/pull/108), with software gates and a
@@ -24,8 +32,8 @@ The [compact workbench slice](plans/compact-workbench.md) is merged in PR110;
 it reduces routine setup/status chrome and adds passive guarded placement/Restore.
 The independent [workbench design concept](plans/workbench-design-concept.md)
 records the accepted command-area and light/dark direction. The independent
-[virtual implementation](plans/linked-workbench-implementation.md) has a
-software checkpoint; native virtual rendering and workflow remain pending.
+[virtual implementation](plans/linked-workbench-implementation.md) has native
+virtual rendering and workflow evidence, with the later journey in PR124.
 Physical servo demonstration still requires fresh HIL preflight. Later jobs:
 linked trace selection and authoring assistance. The bounded virtual restart
 recording catalog is merged in [PR112](https://github.com/floewald/cansim/pull/112);
