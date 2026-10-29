@@ -260,12 +260,34 @@ mod physical {
         stage(10);
         for i in 0..256 {
             let mut byte = [0];
-            match sdk_idle(
-                traced(10, || uart.read(&mut byte, if i == 0 { 10 } else { 0 }))
-                    .map_err(|e| e.code()),
-                esp_idf_hal::sys::ESP_ERR_TIMEOUT,
-            )
-            .map_err(|e| PlatformFailure::sdk(FaultStage::UartRead, e))?
+            #[cfg(not(feature = "diagnostic-raw-substages"))]
+            let read_result = traced(10, || uart.read(&mut byte, if i == 0 { 10 } else { 0 }))
+                .map_err(|e| e.code());
+            #[cfg(feature = "diagnostic-raw-substages")]
+            let read_result = {
+                use cansim_rust_gateway_experiment::uart_read_substages::{ReadOutcome, read_one};
+                match read_one(if i == 0 { 10 } else { 0 }, |substage, ticks, target| {
+                    // Same one-byte calls as the pinned HAL: first zero ticks,
+                    // then its timed read only if needed. Extra markers can
+                    // perturb scheduling; this is a diagnostic variant.
+                    traced(substage, || unsafe {
+                        esp_idf_hal::sys::uart_read_bytes(
+                            uart.port(),
+                            std::ptr::from_mut(target).cast(),
+                            1,
+                            ticks,
+                        )
+                    })
+                }) {
+                    ReadOutcome::Timeout => Err(esp_idf_hal::sys::ESP_ERR_TIMEOUT),
+                    ReadOutcome::Byte(value) => {
+                        byte[0] = value;
+                        Ok(1)
+                    }
+                }
+            };
+            match sdk_idle(read_result, esp_idf_hal::sys::ESP_ERR_TIMEOUT)
+                .map_err(|e| PlatformFailure::sdk(FaultStage::UartRead, e))?
             {
                 None | Some(0) => break,
                 Some(_) => runtime
@@ -338,6 +360,8 @@ mod physical {
         Ok(())
     }
     pub fn run() -> Result<(), i32> {
+        #[cfg(feature = "diagnostic-raw-substages")]
+        let raw_reset = crate::retained_platform::raw_reset_reasons();
         // SAFETY: SDK RNG returns scalar values, no aliases or pointers escape.
         let boot = unsafe {
             (u64::from(esp_idf_hal::sys::esp_random()) << 32)
@@ -350,6 +374,11 @@ mod physical {
         let mut runtime = Runtime::new(boot, 1);
         #[cfg(feature = "diagnostic-breadcrumbs")]
         runtime.set_restart_diagnostics(restart);
+        #[cfg(feature = "diagnostic-raw-substages")]
+        {
+            let (cpu0, cpu1) = raw_reset;
+            runtime.set_raw_reset_reasons(cpu0, cpu1);
+        }
         // Pin ownership stays on the single main task. No probe/pin change is
         // authorized by compiling this explicit diagnostic feature.
         #[cfg(feature = "diagnostic-breadcrumbs")]

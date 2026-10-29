@@ -2,6 +2,21 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## R6 diagnostic preparation — 2026-10-29
+
+Campaign attempt74 stopped after73 passes. One approved R5 query returned
+ESP_RST_WDT=7 with valid last instrumented boot matching attempt73, stage10
+Entered; raw watchdog source and causal mechanism unknown. Complete waveform
+shows GPIO33 HIGH about12.8s until capture end, and recovery in a later passive
+capture. Evidence remains ignored in `hil/artifacts/r5-fault74-query-20261029-XZufdi/`.
+User requests offline preparation of [R6 diagnostics](gateway-r6-uart-reset-diagnostics.md):
+raw ROM reset reasons and UART nonblocking/wait substage distinction. No HIL
+action or flash authorized; servo power last confirmed OFF. Offline feature,
+versioned schema3, CLI, campaign selection, compatibility tests, independent
+review and a dirty development ESP cross-build are complete. A clean post-commit
+source-bound build and separately approved one-shot schema3/marker HIL pilot
+remain; old R5 may reject new retained substage records after rollback.
+
 ## R5 first deployment and marker check — 2026-10-28
 
 One initial flash attempt failed at download-mode sync. A later user-approved

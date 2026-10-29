@@ -122,14 +122,16 @@ impl<P: Read + Write> CapturePort<P> {
         &mut self,
         id: GatewayRequestId,
         receipt: &RxSessionV2Receipt,
-        restart: bool,
+        schema: u8,
     ) -> Diagnostic {
         if let Some(e) = &self.unavailable {
             return Diagnostic::Unavailable(format!(
                 "query inhibited after transport failure: {e}"
             ));
         }
-        let mut collector = match if restart {
+        let mut collector = match if schema == 3 {
+            FaultCollector::new_raw_restart(id)
+        } else if schema == 2 {
             FaultCollector::new_restart(id)
         } else {
             FaultCollector::new(id)
@@ -181,7 +183,7 @@ impl<P: Read + Write> CapturePort<P> {
                                 .into(),
                         );
                     }
-                    return if restart {
+                    return if schema >= 2 {
                         collector
                             .json()
                             .map(Diagnostic::Restart)
@@ -211,9 +213,9 @@ pub fn observe_selected<P: Read + Write, C: FnMut() -> u64 + Clone>(
     nonce: [u8; 16],
     seconds: u64,
     query_id: GatewayRequestId,
-    restart: bool,
+    schema: u8,
 ) -> Result<Observation, String> {
-    if !(1..=10).contains(&seconds) || query_id.value() <= 100 {
+    if !(1..=10).contains(&seconds) || query_id.value() <= 100 || !(1..=3).contains(&schema) {
         return Err("observer requires1..10 seconds and diagnostic ID>100".into());
     }
     let mut owner = RxSessionV2Owner::open_guarded_observer(
@@ -254,7 +256,7 @@ pub fn observe_selected<P: Read + Write, C: FnMut() -> u64 + Clone>(
         if run_error.is_none() && receipt.stop_confirmed && receipt.first_fault.is_none() {
             Diagnostic::NotNeeded
         } else {
-            port.query(query_id, receipt, restart)
+            port.query(query_id, receipt, schema)
         }
     });
     Ok(Observation {

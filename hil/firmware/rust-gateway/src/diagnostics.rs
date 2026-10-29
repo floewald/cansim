@@ -1,5 +1,6 @@
 //! Platform cause context and passive host collection. Neither owns CAN/serial.
 use crate::Fault;
+use cansim_physical::gateway_raw_restart_v3::{RawRestartReport, raw_restart_request};
 use cansim_physical::gateway_restart_payload_v2::*;
 use cansim_physical::{GatewayRequestId, gateway_fault_payload_v2::*, gateway_packet_v2::*};
 
@@ -61,6 +62,8 @@ pub struct FaultCollector {
     failed: bool,
     restart_mode: bool,
     restart: Option<RestartDiagnostics>,
+    raw_mode: bool,
+    raw: Option<(u8, u8)>,
 }
 impl FaultCollector {
     pub fn new(id: GatewayRequestId) -> Result<Self, &'static str> {
@@ -73,6 +76,8 @@ impl FaultCollector {
             failed: false,
             restart_mode: false,
             restart: None,
+            raw_mode: false,
+            raw: None,
         })
     }
     pub fn new_restart(id: GatewayRequestId) -> Result<Self, &'static str> {
@@ -80,9 +85,16 @@ impl FaultCollector {
         result.restart_mode = true;
         Ok(result)
     }
+    pub fn new_raw_restart(id: GatewayRequestId) -> Result<Self, &'static str> {
+        let mut result = Self::new_restart(id)?;
+        result.raw_mode = true;
+        Ok(result)
+    }
     pub fn request(&self) -> Vec<u8> {
         GatewayPacketV2Codec::encode(
-            &(if self.restart_mode {
+            &(if self.raw_mode {
+                raw_restart_request(self.id)
+            } else if self.restart_mode {
                 restart_request(self.id)
             } else {
                 fault_request(self.id)
@@ -119,20 +131,28 @@ impl FaultCollector {
                 if p.request_id() != self.id {
                     return Err("uncorrelated fault report");
                 }
-                let (report, restart) = if self.restart_mode {
+                let (report, restart, raw) = if self.raw_mode {
+                    let r = RawRestartReport::decode(&p)?;
+                    (
+                        r.restart.fault,
+                        Some(r.restart.restart),
+                        Some((r.cpu0_raw, r.cpu1_raw)),
+                    )
+                } else if self.restart_mode {
                     let r = RestartReport::decode(&p)?;
-                    (r.fault, Some(r.restart))
+                    (r.fault, Some(r.restart), None)
                 } else {
-                    (FaultReport::decode(&p)?, None)
+                    (FaultReport::decode(&p)?, None, None)
                 };
                 if self
                     .report
-                    .is_some_and(|old| old != report || self.restart != restart)
+                    .is_some_and(|old| old != report || self.restart != restart || self.raw != raw)
                 {
                     return Err("conflicting fault report");
                 }
                 self.report = Some(report);
                 self.restart = restart;
+                self.raw = raw;
             }
         }
         Ok(())
@@ -149,13 +169,23 @@ impl FaultCollector {
             return Ok(base);
         };
         let previous=r.previous.map_or("null".into(),|b|format!("{{\"boot\":\"{}\",\"sequence\":{},\"stage\":{},\"phase\":\"{:?}\",\"device_time_us\":{},\"error_code\":{},\"alerts\":{}}}",b.boot,b.sequence,b.stage,b.phase,b.device_time_us.map_or("null".into(),|t|format!("\"{t}\"")),b.error_code,b.alerts));
-        Ok(format!(
+        let json = format!(
             "{},\"restart\":{{\"reset_reason\":{},\"retention\":\"{:?}\",\"previous\":{},\"provenance\":\"current reset reason only; retained record may predate an uninstrumented cold or brownout reset\"}}}}\n",
             base.strip_suffix("}\n").unwrap(),
             r.reset_reason,
             r.disposition,
             previous
-        ))
+        );
+        if let Some((cpu0, cpu1)) = self.raw {
+            Ok(format!(
+                "{},\"raw_reset\":{{\"cpu0\":{},\"cpu1\":{},\"unavailable_sentinel\":255}}}}\n",
+                json.strip_suffix("}\n").unwrap(),
+                cpu0,
+                cpu1
+            ))
+        } else {
+            Ok(json)
+        }
     }
 }
 

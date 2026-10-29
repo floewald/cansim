@@ -29,7 +29,7 @@ impl Breadcrumb {
         if self.sequence == 0
             || !matches!(
                 self.stage,
-                1 | 2 | 3 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80
+                1 | 2 | 3 | 10 | 11 | 12 | 20 | 30 | 40 | 50 | 60 | 70 | 80
             )
             || self.device_time_us.is_some_and(|t| t > i64::MAX as u64)
             || (self.phase != ProgressPhase::Failed && (self.error_code != 0 || self.alerts != 0))
@@ -93,6 +93,9 @@ impl RestartReport {
         bytes.extend([r.reset_reason, r.disposition as u8]);
         if let Some(b) = r.previous {
             b.validate()?;
+            if matches!(b.stage, 11 | 12) {
+                return Err("UART substage requires schema3");
+            }
             bytes.extend([b.stage, b.phase as u8]);
             bytes.extend(b.sequence.to_le_bytes());
             bytes.extend(b.boot.to_le_bytes());

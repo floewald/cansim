@@ -129,6 +129,7 @@ pub struct Guarded {
     diagnostic: Option<GatewayPacketV2>,
     first_fault: FirstFaultLatch,
     restart: Option<cansim_physical::gateway_restart_payload_v2::RestartDiagnostics>,
+    raw_reset: Option<(u8, u8)>,
 }
 impl Guarded {
     pub fn new(boot: u64, configuration: u64) -> Self {
@@ -150,6 +151,7 @@ impl Guarded {
             diagnostic: None,
             first_fault: FirstFaultLatch::default(),
             restart: None,
+            raw_reset: None,
         }
     }
     pub fn state(&self) -> CaptureStateV2 {
@@ -172,19 +174,37 @@ impl Guarded {
     ) {
         self.restart = Some(value);
     }
-    fn fault_report(&self, id: GatewayRequestId, extended: bool) -> Result<GatewayPacketV2, Fault> {
+    pub fn set_raw_reset_reasons(&mut self, cpu0: u8, cpu1: u8) {
+        self.raw_reset = Some((cpu0, cpu1));
+    }
+    fn fault_report(&self, id: GatewayRequestId, schema: u8) -> Result<GatewayPacketV2, Fault> {
         let fault = FaultReport {
             boot: self.rx.boot,
             configuration: self.rx.configuration,
             capture_epoch: self.rx.epoch,
             first: self.first_fault.get(),
         };
-        if extended {
-            cansim_physical::gateway_restart_payload_v2::RestartReport {
-                fault,
-                restart: self.restart.ok_or(Fault::Source)?,
+        if schema == 3 {
+            let (cpu0_raw, cpu1_raw) = self.raw_reset.ok_or(Fault::Source)?;
+            cansim_physical::gateway_raw_restart_v3::RawRestartReport {
+                restart: cansim_physical::gateway_restart_payload_v2::RestartReport {
+                    fault,
+                    restart: self.restart.ok_or(Fault::Source)?,
+                },
+                cpu0_raw,
+                cpu1_raw,
             }
             .to_packet(id)
+        } else if schema == 2 {
+            let mut restart = self.restart.ok_or(Fault::Source)?;
+            // R5 consumers understand stage10, not the schema3 substages.
+            if let Some(b) = restart.previous.as_mut()
+                && matches!(b.stage, 11 | 12)
+            {
+                b.stage = 10;
+            }
+            cansim_physical::gateway_restart_payload_v2::RestartReport { fault, restart }
+                .to_packet(id)
         } else {
             fault.to_packet(id)
         }
@@ -380,12 +400,24 @@ impl Guarded {
         }
     }
     fn packet(&mut self, p: &GatewayPacketV2, now: u64) -> Result<(), Fault> {
+        let raw = cansim_physical::gateway_raw_restart_v3::decode_raw_restart_request(p).is_ok()
+            && self.restart.is_some()
+            && self.raw_reset.is_some();
         let extended = cansim_physical::gateway_restart_payload_v2::decode_restart_request(p)
             .is_ok()
             && self.restart.is_some();
-        if decode_fault_request(p).is_ok() || extended {
+        if decode_fault_request(p).is_ok() || extended || raw {
             return self.rx.enqueue(
-                self.fault_report(p.request_id(), extended)?,
+                self.fault_report(
+                    p.request_id(),
+                    if raw {
+                        3
+                    } else if extended {
+                        2
+                    } else {
+                        1
+                    },
+                )?,
                 Completion::None,
             );
         }
@@ -512,11 +544,26 @@ impl Guarded {
                 return Ok(());
             }
             for p in self.decoder.push(&[byte]).into_iter().flatten() {
+                let raw = cansim_physical::gateway_raw_restart_v3::decode_raw_restart_request(&p)
+                    .is_ok()
+                    && self.restart.is_some()
+                    && self.raw_reset.is_some();
                 let extended =
                     cansim_physical::gateway_restart_payload_v2::decode_restart_request(&p).is_ok()
                         && self.restart.is_some();
-                if self.diagnostic.is_none() && (decode_fault_request(&p).is_ok() || extended) {
-                    match self.fault_report(p.request_id(), extended) {
+                if self.diagnostic.is_none()
+                    && (decode_fault_request(&p).is_ok() || extended || raw)
+                {
+                    match self.fault_report(
+                        p.request_id(),
+                        if raw {
+                            3
+                        } else if extended {
+                            2
+                        } else {
+                            1
+                        },
+                    ) {
                         Ok(report) => self.diagnostic = Some(report),
                         Err(e) => {
                             self.diagnostic_enabled = false;

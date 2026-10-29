@@ -8,6 +8,11 @@ spec.loader.exec_module(module)
 
 
 class BuildInputs(unittest.TestCase):
+    def test_raw_substages_are_only_enabled_with_explicit_guarded_breadcrumbs(self):
+        module.validate_diagnostic_options('physical-guarded', True, True)
+        for profile, breadcrumbs in [('safe', True), ('physical-rx', True), ('physical-guarded', False)]:
+            with self.assertRaises(ValueError):
+                module.validate_diagnostic_options(profile, breadcrumbs, True)
     def test_retained_journal_is_in_noload_section_at_exact_size(self):
         header = "  3 .rtc_noinit 00000064 50000000 50000000 0006c000 2**2\n                  ALLOC\n"
         symbols = "50000000 g O .rtc_noinit 00000064 CANSIM_R5_RTC_WORDS\n"

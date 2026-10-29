@@ -18,6 +18,15 @@ def waveform(path, data, rate=100):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_manifest_profile_mismatch_refuses_before_hardware(self):
+        base = {'profile': 'rust-physical-guarded', 'source_bound': True,
+                'diagnostic_breadcrumbs': {'enabled': True, 'failure_gpio': 32,
+                                           'driver_interval_gpio': 33}}
+        campaign.validate_manifest_profile(base, 'r5')
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6')
+        base['diagnostic_breadcrumbs']['raw_substages'] = True
+        campaign.validate_manifest_profile(base, 'r6')
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r5')
     def test_full_capture_requires_heartbeat_and_no_failure_marker(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'wave.sr'

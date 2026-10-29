@@ -78,6 +78,13 @@ def validate_rtc_section(headers, symbols):
         raise ValueError("100-byte RTC journal not located in no-init section")
 
 
+def validate_diagnostic_options(profile, breadcrumbs, raw_substages):
+    if breadcrumbs and profile != 'physical-guarded':
+        raise ValueError('breadcrumbs require physical-guarded')
+    if raw_substages and (not breadcrumbs or profile != 'physical-guarded'):
+        raise ValueError('raw substages require explicit guarded breadcrumbs')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", required=True, choices=("safe", "physical-rx", "physical-guarded"))
@@ -86,9 +93,9 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--development", action="store_true", help="dirty-source compile only; never source-bound")
     parser.add_argument("--breadcrumbs", action="store_true", help="explicit guarded-only R5 RTC/GPIO32/33 diagnostics; no hardware permission")
+    parser.add_argument("--raw-substages", action="store_true", help="explicit R6 raw reset and split UART diagnostics; requires --breadcrumbs")
     args = parser.parse_args(argv)
-    if args.breadcrumbs and args.profile != "physical-guarded":
-        raise ValueError("breadcrumbs require physical-guarded")
+    validate_diagnostic_options(args.profile, args.breadcrumbs, args.raw_substages)
     sdk, compiler, destination = args.sdk.resolve(), args.compiler_root.resolve(), args.output.absolute()
     if destination.exists():
         raise ValueError("output already exists; choose a new directory")
@@ -116,6 +123,8 @@ def main(argv=None):
     features = "esp" if args.profile == "safe" else args.profile
     if args.breadcrumbs:
         features += ",diagnostic-breadcrumbs"
+    if args.raw_substages:
+        features += ",diagnostic-raw-substages"
     command = ["bash", "-c", '. "$1"; shift; exec "$@"', "rust-build",
         str(compiler / "export-esp.sh"), shutil.which("cargo"), "build", "--locked",
         "--release", "--target", "xtensa-esp32-espidf", "--features", features, "--message-format=json"]
@@ -182,6 +191,7 @@ def main(argv=None):
         "twai_transmit_linked": "twai_transmit" in names,
         "diagnostic_breadcrumbs": {"enabled": args.breadcrumbs, "rtc_bytes": 100 if args.breadcrumbs else 0,
             "failure_gpio": 32 if args.breadcrumbs else None, "driver_interval_gpio": 33 if args.breadcrumbs else None,
+            "raw_substages": args.raw_substages,
             "pins_physically_verified": False, "power_loss_retention": False},
         "flash_settings": {"flash_mode": "dio", "flash_size": "2MB", "flash_freq": "40m"}}
     with (destination / "manifest.json").open("x") as file:

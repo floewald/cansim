@@ -103,6 +103,27 @@ error symbol distinguishes that path. GPIO failure disables only the witness.
 
 ## Guarded profile
 
+### Explicit R6 diagnostic variant
+
+The opt-in R6 experiment adds `--raw-substages` alongside the build tool's
+explicit `--breadcrumbs --profile physical-guarded`. Its schema3 query uses
+`fault-diagnostics ... --raw-restart`; `same-open-diagnostics` uses explicit
+`--rust-r6`. Schema3 exposes per-core raw ROM reset codes sampled at boot;
+255 means unavailable/out-of-byte-range. CPU1 can reflect a different core
+reset lifecycle, and neither value proves immediate predecessor provenance.
+The breadcrumb's UART stages are 11 (immediate SDK read) and 12 (timed SDK
+read). R6 returns these as legacy stage10 to a schema2 client. R5 firmware
+may reject saved R6-only stages after rollback; do not rely on such a downgrade
+to preserve evidence. The R6 GPIO33 marker drops between the two calls, unlike
+R5's one outer interval. These extra markers and RTC writes can perturb timing.
+
+Schema3 is separate and never silently falls back. The R6 build, JSON and
+campaign support are diagnostic instrumentation, not a demonstrated fix,
+watchdog proof, GPIO timing guarantee, or permission to flash/query. A healthy
+campaign session does not itself query or prove schema3 support; a separate
+approved read-only query and marker pilot are required before the campaign.
+Native desktop/MCP schema3 presentation is deferred; no new authority is added.
+
 ### Optional R4 first-fault diagnostics
 
 The [bounded diagnostic contract](../../../docs/architecture/gateway-first-fault-v2.md)

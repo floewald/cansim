@@ -238,3 +238,61 @@ fn sdk_classic_frame_mapping_preserves_format_remote_dlc_and_rejects_near_misses
         assert!(capture_frame(id, false, remote, dlc, data).is_err());
     }
 }
+#[test]
+fn r6_raw_restart_query_is_explicit_and_never_downgrades() {
+    use cansim_physical::{
+        gateway_raw_restart_v3::{RawRestartReport, raw_restart_request},
+        gateway_restart_payload_v2::{RestartDiagnostics, RetentionDisposition},
+    };
+    use cansim_rust_gateway_experiment::Guarded;
+    let id = GatewayRequestId::new(123);
+    let mut gateway = Guarded::new(7, 1);
+    gateway.set_restart_diagnostics(RestartDiagnostics {
+        reset_reason: 7,
+        disposition: RetentionDisposition::Missing,
+        previous: None,
+    });
+    gateway.set_raw_reset_reasons(16, 9);
+    for b in GatewayPacketV2Codec::encode(&raw_restart_request(id).unwrap()) {
+        gateway.receive_byte(b, 100).unwrap();
+    }
+    let response = GatewayPacketV2Codec::decode_framed(&gateway.output().unwrap()).unwrap();
+    let report = RawRestartReport::decode(&response).unwrap();
+    assert_eq!((report.cpu0_raw, report.cpu1_raw), (16, 9));
+    assert_eq!(report.restart.fault.boot, 7);
+}
+
+#[test]
+fn r6_returns_legacy_uart_stage_for_schema2_consumers() {
+    use cansim_physical::gateway_restart_payload_v2::*;
+    use cansim_rust_gateway_experiment::Guarded;
+    let id = GatewayRequestId::new(124);
+    let mut gateway = Guarded::new(7, 1);
+    gateway.set_restart_diagnostics(RestartDiagnostics {
+        reset_reason: 7,
+        disposition: RetentionDisposition::Valid,
+        previous: Some(Breadcrumb {
+            boot: 6,
+            sequence: 5,
+            stage: 12,
+            phase: ProgressPhase::Entered,
+            device_time_us: Some(7),
+            error_code: 0,
+            alerts: 0,
+        }),
+    });
+    gateway.set_raw_reset_reasons(16, 9);
+    for b in GatewayPacketV2Codec::encode(&restart_request(id).unwrap()) {
+        gateway.receive_byte(b, 100).unwrap();
+    }
+    let response = GatewayPacketV2Codec::decode_framed(&gateway.output().unwrap()).unwrap();
+    assert_eq!(
+        RestartReport::decode(&response)
+            .unwrap()
+            .restart
+            .previous
+            .unwrap()
+            .stage,
+        10
+    );
+}

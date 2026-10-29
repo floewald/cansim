@@ -174,12 +174,12 @@ fn run_recorded(
     Vec<GatewayPacketV2Type>,
     DiagnosticCapture,
 ) {
-    run_recorded_selected(mode, width, false)
+    run_recorded_selected(mode, width, 1)
 }
 fn run_recorded_selected(
     mode: Mode,
     width: usize,
-    restart: bool,
+    schema: u8,
 ) -> (
     observer::Observation,
     Vec<GatewayPacketV2Type>,
@@ -199,7 +199,7 @@ fn run_recorded_selected(
         registry: registry.clone(),
         width,
     };
-    if restart {
+    if schema >= 2 {
         use cansim_physical::gateway_restart_payload_v2::{
             RestartDiagnostics, RetentionDisposition,
         };
@@ -208,6 +208,9 @@ fn run_recorded_selected(
             disposition: RetentionDisposition::Missing,
             previous: None,
         });
+    }
+    if schema == 3 {
+        peer.runtime.set_raw_reset_reasons(16, 9);
     }
     if mode == Mode::BeforeDiscovery {
         peer.fault();
@@ -228,7 +231,7 @@ fn run_recorded_selected(
         [1; 16],
         1,
         GatewayRequestId::new(1000),
-        restart,
+        schema,
     )
     .unwrap();
     assert_eq!(opens, 1);
@@ -243,7 +246,7 @@ fn run_recorded_selected(
 }
 #[test]
 fn r5_fault_query_preserves_restart_data_without_changing_original_failure() {
-    let (result, writes, _) = run_recorded_selected(Mode::BeforeDiscovery, 7, true);
+    let (result, writes, _) = run_recorded_selected(Mode::BeforeDiscovery, 7, 2);
     assert!(!result.passed());
     assert_eq!(result.receipt.state, RxSessionV2State::Failed);
     let Diagnostic::Restart(json) = result.diagnostic else {
@@ -252,6 +255,24 @@ fn r5_fault_query_preserves_restart_data_without_changing_original_failure() {
     let report: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(report["restart"]["reset_reason"], 5);
     assert_eq!(report["first_fault"]["error_code"], 259);
+    assert_eq!(
+        writes
+            .iter()
+            .filter(|k| **k == GatewayPacketV2Type::FaultQuery)
+            .count(),
+        1
+    );
+}
+#[test]
+fn r6_failure_uses_same_owner_and_exports_raw_reset_reasons() {
+    let (result, writes, _) = run_recorded_selected(Mode::BeforeDiscovery, 7, 3);
+    assert!(!result.passed());
+    let Diagnostic::Restart(json) = result.diagnostic else {
+        panic!("missing schema3 report")
+    };
+    let report: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(report["raw_reset"]["cpu0"], 16);
+    assert_eq!(report["raw_reset"]["cpu1"], 9);
     assert_eq!(
         writes
             .iter()

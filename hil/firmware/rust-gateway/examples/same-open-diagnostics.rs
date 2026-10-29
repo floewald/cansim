@@ -20,19 +20,19 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const USAGE: &str = "same-open-diagnostics --port ENDPOINT --rust-r4|--rust-r5 --isolated-bench --servo-power-off --seconds 1..10 --out NEW_DIRECTORY\nOne serial opening, receive capture only, same-open fault query on failure. No Arm/target/reset/retry/reopen. Fresh bench permission required. USB opening can affect reset lines. Not the normal desktop workflow.";
+const USAGE: &str = "same-open-diagnostics --port ENDPOINT --rust-r4|--rust-r5|--rust-r6 --isolated-bench --servo-power-off --seconds 1..10 --out NEW_DIRECTORY\nOne serial opening, receive capture only, same-open fault query on failure. No Arm/target/reset/retry/reopen. Fresh bench permission required. USB opening can affect reset lines. Not the normal desktop workflow.";
 #[derive(Debug, PartialEq)]
 struct Options {
     port: String,
     seconds: u64,
     out: String,
-    restart: bool,
+    schema: u8,
 }
 fn options(args: &[String]) -> Result<Options, String> {
     match args {
         [a, port, b, c, d, e, seconds, f, out]
             if a == "--port"
-                && (b == "--rust-r4" || b == "--rust-r5")
+                && (b == "--rust-r4" || b == "--rust-r5" || b == "--rust-r6")
                 && c == "--isolated-bench"
                 && d == "--servo-power-off"
                 && e == "--seconds"
@@ -52,7 +52,11 @@ fn options(args: &[String]) -> Result<Options, String> {
                 port: port.clone(),
                 seconds,
                 out: out.clone(),
-                restart: b == "--rust-r5",
+                schema: match b.as_str() {
+                    "--rust-r6" => 3,
+                    "--rust-r5" => 2,
+                    _ => 1,
+                },
             })
         }
         _ => Err(USAGE.into()),
@@ -146,7 +150,7 @@ fn run(o: Options) -> Result<(), String> {
         nonce,
         o.seconds,
         id,
-        o.restart,
+        o.schema,
     );
     // observe consumes/closes the real stream before any disk export.
     let raw_error = match capture.snapshot() {
@@ -237,7 +241,10 @@ mod tests {
             "/tmp/create-new",
         ]
         .map(str::to_owned);
-        assert!(options(&args).unwrap().restart);
+        assert_eq!(options(&args).unwrap().schema, 2);
+        let mut r6 = args.clone();
+        r6[2] = "--rust-r6".into();
+        assert_eq!(options(&r6).unwrap().schema, 3);
         let mut invalid = args;
         invalid[2] = "--rust".into();
         assert!(options(&invalid).is_err());

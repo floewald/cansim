@@ -89,3 +89,21 @@ fn checksum_tags_ambiguity_and_sequence_exhaustion_fail_closed() {
             .is_none()
     );
 }
+
+#[test]
+fn uart_substage_retention_never_recovers_a_torn_record() {
+    for stage in [11, 12] {
+        let mut words = [0u32; JOURNAL_WORDS];
+        initialize(&mut words, entry(1)).unwrap();
+        let mut next = entry(2);
+        next.stage = stage;
+        let writes = update(1, next).unwrap();
+        for cut in 0..writes.len() {
+            let mut torn = words;
+            apply(&mut torn, &writes[..cut]);
+            assert_eq!(recover(7, &torn).previous, Some(entry(1)));
+        }
+        apply(&mut words, &writes);
+        assert_eq!(recover(7, &words).previous, Some(next));
+    }
+}

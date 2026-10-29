@@ -10,17 +10,26 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const USAGE: &str = "fault-diagnostics --decode SERIAL_DIAG --id N --out NEW_JSON [--restart]\n  or: --query ENDPOINT --isolated-bench --servo-power-off --out NEW_DIRECTORY [--restart]\n--restart explicitly selects R5 schema 2; R4 uses schema 1. Query sends one read-only request; no retry, CAN command or reset.\nOpening USB serial can itself affect reset lines. Requires separately approved bench preflight. A missing report is NOT healthy.";
+const USAGE: &str = "fault-diagnostics --decode SERIAL_DIAG --id N --out NEW_JSON [--restart|--raw-restart]\n  or: --query ENDPOINT --isolated-bench --servo-power-off --out NEW_DIRECTORY [--restart|--raw-restart]\n--restart selects schema 2; --raw-restart selects schema 3; default schema 1. No retry, CAN command or reset.\nOpening USB serial can itself affect reset lines. Requires separately approved bench preflight. A missing report is NOT healthy.";
 #[derive(Debug, PartialEq)]
 enum Mode {
     Decode { path: String, id: u32, out: String },
     Query { port: String, out: String },
     Restart(Box<Mode>),
+    RawRestart(Box<Mode>),
 }
 fn options(args: &[String]) -> Result<Mode, String> {
+    if args.last().is_some_and(|a| a == "--raw-restart") {
+        let inner = options(&args[..args.len() - 1])?;
+        return if matches!(inner, Mode::Restart(_) | Mode::RawRestart(_)) {
+            Err("duplicate schema selection".into())
+        } else {
+            Ok(Mode::RawRestart(Box::new(inner)))
+        };
+    }
     if args.last().is_some_and(|a| a == "--restart") {
         let inner = options(&args[..args.len() - 1])?;
-        return if matches!(inner, Mode::Restart(_)) {
+        return if matches!(inner, Mode::Restart(_) | Mode::RawRestart(_)) {
             Err("duplicate restart selection".into())
         } else {
             Ok(Mode::Restart(Box::new(inner)))
@@ -80,6 +89,9 @@ fn decode(path: &Path, id: u32, out: &Path) -> Result<(), String> {
     decode_selected(path, id, out, false)
 }
 fn decode_selected(path: &Path, id: u32, out: &Path, restart: bool) -> Result<(), String> {
+    decode_schema(path, id, out, if restart { 2 } else { 1 })
+}
+fn decode_schema(path: &Path, id: u32, out: &Path, schema: u8) -> Result<(), String> {
     let mut text = String::new();
     fs::File::open(path)
         .map_err(|e| e.to_string())?
@@ -89,7 +101,9 @@ fn decode_selected(path: &Path, id: u32, out: &Path, restart: bool) -> Result<()
     if text.len() > 131072 || !text.starts_with("cansim-serial-diagnostic-v1\n") {
         return Err("invalid or oversized diagnostic file".into());
     }
-    let mut collector = if restart {
+    let mut collector = if schema == 3 {
+        FaultCollector::new_raw_restart(GatewayRequestId::new(id))?
+    } else if schema == 2 {
         FaultCollector::new_restart(GatewayRequestId::new(id))?
     } else {
         FaultCollector::new(GatewayRequestId::new(id))?
@@ -154,7 +168,7 @@ fn exchange(port: &mut (impl Read + Write), collector: &mut FaultCollector) -> R
     }
     Err("first-fault reply deadline; no retry; no health conclusion".into())
 }
-fn query(port: &str, out: &Path, restart: bool) -> Result<(), String> {
+fn query(port: &str, out: &Path, schema: u8) -> Result<(), String> {
     // Preflight create-new files BEFORE opening the selected endpoint.
     fs::create_dir(out).map_err(|e| e.to_string())?;
     let mut raw = new_file(&out.join("serial.diag")).map_err(|e| e.to_string())?;
@@ -165,7 +179,9 @@ fn query(port: &str, out: &Path, restart: bool) -> Result<(), String> {
         .map_err(|e| e.to_string())?
         .as_nanos() as u32)
         .max(1);
-    let mut collector = if restart {
+    let mut collector = if schema == 3 {
+        FaultCollector::new_raw_restart(GatewayRequestId::new(id))?
+    } else if schema == 2 {
         FaultCollector::new_restart(GatewayRequestId::new(id))?
     } else {
         FaultCollector::new(GatewayRequestId::new(id))?
@@ -198,20 +214,20 @@ fn query(port: &str, out: &Path, restart: bool) -> Result<(), String> {
 fn main() {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let result = options(&args).and_then(|mode| {
-        let (mode, restart) = if let Mode::Restart(inner) = mode {
-            (*inner, true)
-        } else {
-            (mode, false)
+        let (mode, schema) = match mode {
+            Mode::Restart(inner) => (*inner, 2),
+            Mode::RawRestart(inner) => (*inner, 3),
+            other => (other, 1),
         };
         match mode {
-            Mode::Decode { path, id, out } if !restart => {
+            Mode::Decode { path, id, out } if schema == 1 => {
                 decode(Path::new(&path), id, Path::new(&out))
             }
             Mode::Decode { path, id, out } => {
-                decode_selected(Path::new(&path), id, Path::new(&out), true)
+                decode_schema(Path::new(&path), id, Path::new(&out), schema)
             }
-            Mode::Query { port, out } => query(&port, Path::new(&out), restart),
-            Mode::Restart(_) => Err("nested restart selection".into()),
+            Mode::Query { port, out } => query(&port, Path::new(&out), schema),
+            Mode::Restart(_) | Mode::RawRestart(_) => Err("nested schema selection".into()),
         }
     });
     if let Err(e) = result {
@@ -225,6 +241,68 @@ mod tests {
     use cansim_physical::{gateway_fault_payload_v2::*, gateway_packet_v2::*};
     use cansim_rust_gateway_experiment::Guarded;
     use std::collections::VecDeque;
+    #[test]
+    fn schema3_actual_firmware_to_collector_preserves_raw_reasons_and_rejects_downgrade() {
+        use cansim_physical::gateway_restart_payload_v2::{
+            RestartDiagnostics, RestartReport, RetentionDisposition,
+        };
+        let mut runtime = Guarded::new(8, 1);
+        runtime.set_restart_diagnostics(RestartDiagnostics {
+            reset_reason: 7,
+            disposition: RetentionDisposition::Missing,
+            previous: None,
+        });
+        runtime.set_raw_reset_reasons(16, 9);
+        let mut stream = Peer {
+            runtime,
+            bytes: VecDeque::new(),
+            writes: 0,
+        };
+        let mut collector = FaultCollector::new_raw_restart(GatewayRequestId::new(77)).unwrap();
+        exchange(&mut stream, &mut collector).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&collector.json().unwrap()).unwrap();
+        assert_eq!(value["raw_reset"]["cpu0"], 16);
+        assert_eq!(value["raw_reset"]["cpu1"], 9);
+        assert_eq!(value["restart"]["reset_reason"], 7);
+        let old = RestartReport {
+            fault: FaultReport {
+                boot: 8,
+                configuration: 1,
+                capture_epoch: 0,
+                first: None,
+            },
+            restart: RestartDiagnostics {
+                reset_reason: 7,
+                disposition: RetentionDisposition::Missing,
+                previous: None,
+            },
+        };
+        let mut strict = FaultCollector::new_raw_restart(GatewayRequestId::new(77)).unwrap();
+        assert!(
+            strict
+                .feed(&GatewayPacketV2Codec::encode(
+                    &old.to_packet(GatewayRequestId::new(77)).unwrap()
+                ))
+                .is_err()
+        );
+    }
+    #[test]
+    fn raw_restart_selection_is_explicit_and_conflicting_schemas_are_refused() {
+        let args = [
+            "--decode",
+            "/tmp/raw",
+            "--id",
+            "77",
+            "--out",
+            "/tmp/report",
+            "--raw-restart",
+        ]
+        .map(str::to_owned);
+        assert!(matches!(options(&args), Ok(Mode::RawRestart(_))));
+        let mut duplicate = args.to_vec();
+        duplicate.push("--restart".into());
+        assert!(options(&duplicate).is_err());
+    }
     struct Peer {
         runtime: Guarded,
         bytes: VecDeque<u8>,
@@ -236,6 +314,8 @@ mod tests {
             assert!(
                 decode_fault_request(&packet).is_ok()
                     || cansim_physical::gateway_restart_payload_v2::decode_restart_request(&packet)
+                        .is_ok()
+                    || cansim_physical::gateway_raw_restart_v3::decode_raw_restart_request(&packet)
                         .is_ok()
             );
             self.writes += 1;

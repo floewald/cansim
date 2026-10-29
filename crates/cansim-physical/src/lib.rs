@@ -71,3 +71,4 @@ pub use gateway_tx_control::{
 pub use history::{
     PhysicalHistoryFact, PhysicalHistorySequence, PhysicalHistorySnapshot, PhysicalHistorySource,
 };
+pub mod gateway_raw_restart_v3;

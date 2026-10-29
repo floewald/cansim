@@ -16,6 +16,9 @@ application hash; actual deployed identity remains a separate flash receipt,
 not a device readback. The CLI requires explicit `--approved-r5-rx-campaign`,
 output, executable paths/hashes, firmware manifest, and analyser bus.address.
 The flag is not permission and does not authorize physical work by itself.
+For the explicit R6 diagnostic build select `--profile r6` and an R6 manifest;
+the same owner uses schema3 on an eligible failure. The default `r5` refuses
+an R6 manifest and vice versa. This checks the bundle, not device readback.
 
 Each attempt is a separate 15s/2MHz eight-channel capture paired with one R5
 receive-only observer. D4/blue GPIO33, D5/green EN, D6/grey GPIO26 and

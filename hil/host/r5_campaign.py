@@ -148,7 +148,18 @@ def check_identity(path, digest):
         raise ValueError('executable identity changed')
 
 
-def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash):
+def validate_manifest_profile(manifest, profile):
+    if (profile not in ('r5', 'r6') or manifest.get('profile') != 'rust-physical-guarded'
+            or manifest.get('source_bound') is not True
+            or manifest.get('diagnostic_breadcrumbs', {}).get('enabled') is not True
+            or manifest['diagnostic_breadcrumbs'].get('failure_gpio') != 32
+            or manifest['diagnostic_breadcrumbs'].get('driver_interval_gpio') != 33):
+        raise ValueError('not a source-bound guarded diagnostic manifest')
+    if manifest['diagnostic_breadcrumbs'].get('raw_substages', False) is not (profile == 'r6'):
+        raise ValueError('manifest diagnostic profile does not match selected schema')
+
+
+def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5'):
     """One bounded attempt; no child that may own serial is forcibly terminated."""
     require_free_ports()
     check_identity(sigrok, sigrok_hash)
@@ -160,7 +171,9 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
                        '--config', 'samplerate=2m', '--samples', '30000000',
                        '--channels', 'D0,D1,D2,D3,D4,D5,D6,D7',
                        '--output-file', str(waveform), '--loglevel', '5']
-    host_command = [str(observer), '--port', '/dev/cu.usbserial-0001', '--rust-r5',
+    if profile not in ('r5', 'r6'):
+        raise ValueError('unsupported diagnostic profile')
+    host_command = [str(observer), '--port', '/dev/cu.usbserial-0001', f'--rust-{profile}',
                     '--isolated-bench', '--servo-power-off', '--seconds', '3',
                     '--out', str(root / 'host')]
     with (root / 'process.jsonl').open('x') as events, \
@@ -249,6 +262,7 @@ def main():
     parser.add_argument('--firmware-manifest', type=Path, required=True,
                         help='source-bound R5 bundle manifest; deployed identity remains operator evidence')
     parser.add_argument('--analyser-connection', required=True, help='explicit observed fx2lafw bus.address')
+    parser.add_argument('--profile', choices=('r5', 'r6'), default='r5', help='explicit firmware diagnostic schema')
     parser.add_argument('--seconds', type=int, default=3600)
     parser.add_argument('--max-attempts', type=int, default=200)
     args = parser.parse_args()
@@ -262,11 +276,7 @@ def main():
         check_identity(path, digest)
     manifest_bytes = args.firmware_manifest.read_bytes()
     manifest = json.loads(manifest_bytes)
-    if (manifest.get('profile') != 'rust-physical-guarded' or manifest.get('source_bound') is not True
-            or manifest.get('diagnostic_breadcrumbs', {}).get('enabled') is not True
-            or manifest['diagnostic_breadcrumbs'].get('failure_gpio') != 32
-            or manifest['diagnostic_breadcrumbs'].get('driver_interval_gpio') != 33):
-        raise ValueError('not a source-bound R5 guarded manifest')
+    validate_manifest_profile(manifest, args.profile)
     apps = [entry for entry in manifest.get('images', []) if entry.get('file') == 'gateway.bin']
     if len(apps) != 1:
         raise ValueError('missing/ambiguous firmware image')
@@ -283,7 +293,7 @@ def main():
                      for p in (Path(__file__), Path(__file__).with_name('analyser_readiness.py'))}
     root.mkdir()
     with (root / 'scope.json').open('x') as f:
-        json.dump({'gateway': '0001', 'ecu': '6', 'profile': 'rust-r5', 'servo_power': 'off',
+        json.dump({'gateway': '0001', 'ecu': '6', 'profile': f'rust-{args.profile}', 'servo_power': 'off',
                    'analyser': args.analyser_connection, 'rate_hz': 2000000, 'samples': 30000000,
                    'mapping': {'D4': 'GPIO33', 'D5': 'EN', 'D6': 'GPIO26', 'D7': 'GPIO32'},
                    'sigrok_sha256': args.sigrok_sha256, 'observer_sha256': args.observer_sha256,
@@ -295,7 +305,8 @@ def main():
                    'continuous_coverage': False, 'physical_permission_inferred': False}, f, indent=2)
     result = run_campaign(root, lambda p, n: physical_attempt(p, n, sigrok=args.sigrok,
                           observer=args.observer, connection=args.analyser_connection,
-                          sigrok_hash=args.sigrok_sha256, observer_hash=args.observer_sha256),
+                          sigrok_hash=args.sigrok_sha256, observer_hash=args.observer_sha256,
+                          profile=args.profile),
                           seconds=args.seconds, max_attempts=args.max_attempts, admission_margin=60)
     print(json.dumps(result))
     if result['status'] == 'stopped_on_failure':
