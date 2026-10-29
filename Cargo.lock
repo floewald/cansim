@@ -249,6 +249,7 @@ dependencies = [
  "cansim-motor-v1",
  "cansim-physical",
  "cansim-recording-local",
+ "sha2",
 ]
 
 [[package]]
@@ -286,6 +287,7 @@ name = "cansim-definition"
 version = "0.1.0"
 dependencies = [
  "cansim-core",
+ "quick-xml",
 ]
 
 [[package]]

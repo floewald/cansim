@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 mod background_virtual_workspace;
+mod virtual_arxml;
 mod virtual_automation;
 mod virtual_project;
 mod virtual_project_probe;
@@ -19,6 +20,10 @@ use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+pub use virtual_arxml::{
+    ArxmlSelectionInfo, ArxmlTraceProjection, ArxmlTraceRow, PreparedVirtualArxml,
+    prepare_virtual_arxml,
+};
 pub use virtual_automation::{
     SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,
     VirtualAutomationSnapshot, VirtualAutomationWorkspace,
@@ -52,7 +57,7 @@ pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 /// Decoder-domain values intentionally exposed through the application-owned
 /// projection so presentation adapters can render explicit warnings/rejections
 /// without parsing raw bytes themselves.
-pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
+pub use cansim_definition::{FrameDecodeOutcome, SignalValidationWarning, StructuralRejection};
 pub use cansim_recording_local::{
     LocalRecordingDisposition, PhysicalRecordingDisposition, VirtualCaptureProfile,
 };

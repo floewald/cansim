@@ -1,0 +1,257 @@
+use cansim_application::{BackgroundVirtualWorkspace, VirtualAutomationOperation};
+use cansim_automation::{DesktopBridge, DesktopClient, McpServer};
+use serde_json::{Value, json, value::RawValue};
+use std::sync::{Arc, Mutex};
+
+fn raw(value: Value) -> Box<RawValue> {
+    RawValue::from_string(value.to_string()).unwrap()
+}
+fn call(client: &mut DesktopClient, name: &str, args: Value) -> Value {
+    let reply = client.call_tool(name, &raw(args)).unwrap();
+    assert_eq!(reply["isError"], false, "{reply}");
+    assert_eq!(
+        serde_json::from_str::<Value>(reply["content"][0]["text"].as_str().unwrap()).unwrap(),
+        reply["structuredContent"]
+    );
+    reply["structuredContent"].clone()
+}
+
+#[test]
+fn attached_client_selects_and_reads_the_same_original_virtual_observations() {
+    let mut runtime = BackgroundVirtualWorkspace::default();
+    let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+        "../../../examples/motor-workspace/servo.workspace.json"
+    ))
+    .unwrap();
+    let ready = runtime.open(definition, Some(0)).unwrap();
+    let owner = Arc::new(Mutex::new(runtime));
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let state = call(&mut client, "cansim_session_inspect", json!({}));
+    let token = state["session_token"].as_str().unwrap();
+    let initial = call(&mut client, "cansim_arxml_inspect", json!({}));
+    assert_eq!(initial["selection_revision"], "0");
+    let xml = include_str!("../../../examples/arxml/virtual-servo.arxml");
+    let selection = call(
+        &mut client,
+        "cansim_arxml_select",
+        json!({"document":xml,"session_token":token,"expected_revision":state["revision"],"expected_selection_revision":"0"}),
+    );
+    assert_eq!(selection["selection_revision"], "1");
+    assert_eq!(
+        selection["channel_path"],
+        "/Clusters/VirtualServo/VirtualCAN"
+    );
+    assert_eq!(
+        owner
+            .lock()
+            .unwrap()
+            .arxml_selection()
+            .unwrap()
+            .digest
+            .as_deref(),
+        selection["digest"].as_str()
+    );
+    let stale = client.call_tool("cansim_arxml_select", &raw(json!({"document":xml,"session_token":token,"expected_revision":state["revision"],"expected_selection_revision":"0"}))).unwrap();
+    assert_eq!(stale["isError"], true);
+    let mut engine = owner.lock().unwrap();
+    let started = engine
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    let action = engine
+        .control(
+            ready.token,
+            Some(started.revision),
+            VirtualAutomationOperation::Action {
+                action_id: "high".into(),
+            },
+        )
+        .unwrap();
+    let after = engine
+        .control(
+            ready.token,
+            Some(action.revision),
+            VirtualAutomationOperation::Advance { delta_ms: 100 },
+        )
+        .unwrap();
+    let desktop = engine.project_arxml().unwrap();
+    drop(engine);
+    let api = call(&mut client, "cansim_arxml_decode", json!({}));
+    assert_eq!(api["instance_id"], desktop.instance_id);
+    assert_eq!(api["session_token"], token);
+    assert_eq!(api["session_revision"], after.revision.to_string());
+    assert_eq!(api["definition_digest"], desktop.definition_digest);
+    let seq = after.state.latest_status.unwrap().raw_sequence.to_string();
+    let row = api["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["sequence"] == seq)
+        .unwrap();
+    assert_eq!(row["at_ns"], "100000000");
+    let source = desktop
+        .rows
+        .iter()
+        .find(|row| row.source.sequence.to_string() == seq)
+        .unwrap();
+    assert_eq!(row["capture_point"], "virtual_bus_monitor");
+    assert_eq!(row["provenance"]["kind"], "virtual_actor");
+    assert_eq!(
+        row["caused_by_tx"].as_str(),
+        source
+            .source
+            .observation
+            .caused_by_tx()
+            .map(|id| id.value().to_string())
+            .as_deref()
+    );
+    assert!(
+        row["decode"]["samples"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(
+                |s| api["signal_names"][s["signal_index"].as_u64().unwrap() as usize]
+                    == "ReportedTarget"
+                    && s["raw_value"] == "600"
+            )
+    );
+    assert_eq!(
+        owner.lock().unwrap().current().unwrap().revision,
+        after.revision
+    );
+    // Exercise the actual MCP dispatcher attached through the private socket,
+    // not just the bridge tool implementation.
+    let mut mcp = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    let request = |server: &mut McpServer, value: Value| {
+        server.handle_line(&serde_json::to_vec(&value).unwrap())
+    };
+    request(&mut mcp, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"arxml-composition","version":"1"}}})).unwrap();
+    assert!(
+        request(
+            &mut mcp,
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+        )
+        .is_none()
+    );
+    let mcp_reply = request(&mut mcp, json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_arxml_decode","arguments":{}}})).unwrap();
+    assert_eq!(mcp_reply["result"]["structuredContent"], api);
+    bridge.close().unwrap();
+    assert!(
+        client
+            .call_tool("cansim_arxml_decode", &raw(json!({})))
+            .is_err()
+    );
+    assert!(client.call_tool("cansim_arxml_select", &raw(json!({"document":xml,"session_token":token,"expected_revision":after.revision.to_string(),"expected_selection_revision":"1"}))).is_err());
+    assert_eq!(
+        owner.lock().unwrap().current().unwrap().revision,
+        after.revision
+    );
+    assert_eq!(owner.lock().unwrap().arxml_selection().unwrap().revision, 1);
+    drop(client);
+    let mut readonly_bridge = DesktopBridge::start(owner.clone(), false).unwrap();
+    let mut readonly =
+        DesktopClient::connect(&readonly_bridge.endpoint(), readonly_bridge.token()).unwrap();
+    assert_eq!(
+        call(&mut readonly, "cansim_arxml_inspect", json!({}))["digest"],
+        selection["digest"]
+    );
+    assert!(
+        readonly
+            .call_tool("cansim_arxml_select", &raw(json!({})))
+            .is_err()
+    );
+    assert!(
+        readonly
+            .call_tool("cansim_arxml_clear", &raw(json!({})))
+            .is_err()
+    );
+    readonly_bridge.close().unwrap();
+}
+
+#[test]
+fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
+    let mut mappings = String::new();
+    let mut signals = String::new();
+    let mut systems = String::new();
+    for bit in 0..16 {
+        let name = format!("S{bit:02}{}", "x".repeat(61));
+        let start = bit * 4;
+        mappings.push_str(&format!("<I-SIGNAL-TO-I-PDU-MAPPING><SHORT-NAME>M{bit}</SHORT-NAME><I-SIGNAL-REF DEST=\"I-SIGNAL\">/Signals/{name}</I-SIGNAL-REF><PACKING-BYTE-ORDER>MOST-SIGNIFICANT-BYTE-LAST</PACKING-BYTE-ORDER><START-POSITION>{start}</START-POSITION></I-SIGNAL-TO-I-PDU-MAPPING>"));
+        signals.push_str(&format!("<I-SIGNAL><SHORT-NAME>{name}</SHORT-NAME><LENGTH>4</LENGTH><NETWORK-REPRESENTATION-PROPS><SW-DATA-DEF-PROPS-VARIANTS><SW-DATA-DEF-PROPS-CONDITIONAL><BASE-TYPE-REF DEST=\"SW-BASE-TYPE\">/Types/U8</BASE-TYPE-REF></SW-DATA-DEF-PROPS-CONDITIONAL></SW-DATA-DEF-PROPS-VARIANTS></NETWORK-REPRESENTATION-PROPS><SYSTEM-SIGNAL-REF DEST=\"SYSTEM-SIGNAL\">/SystemSignals/{name}</SYSTEM-SIGNAL-REF></I-SIGNAL>"));
+        systems.push_str(&format!(
+            "<SYSTEM-SIGNAL><SHORT-NAME>{name}</SHORT-NAME></SYSTEM-SIGNAL>"
+        ));
+    }
+    let xml = format!(
+        r#"<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00046.xsd"><AR-PACKAGES>
+    <AR-PACKAGE><SHORT-NAME>Clusters</SHORT-NAME><ELEMENTS><CAN-CLUSTER><SHORT-NAME>C</SHORT-NAME><CAN-CLUSTER-VARIANTS><CAN-CLUSTER-CONDITIONAL><PHYSICAL-CHANNELS><CAN-PHYSICAL-CHANNEL><SHORT-NAME>Bus</SHORT-NAME><FRAME-TRIGGERINGS><CAN-FRAME-TRIGGERING><SHORT-NAME>T</SHORT-NAME><FRAME-REF DEST="CAN-FRAME">/Frames/Status</FRAME-REF><CAN-ADDRESSING-MODE>STANDARD</CAN-ADDRESSING-MODE><IDENTIFIER>257</IDENTIFIER></CAN-FRAME-TRIGGERING></FRAME-TRIGGERINGS></CAN-PHYSICAL-CHANNEL></PHYSICAL-CHANNELS></CAN-CLUSTER-CONDITIONAL></CAN-CLUSTER-VARIANTS></CAN-CLUSTER></ELEMENTS></AR-PACKAGE>
+    <AR-PACKAGE><SHORT-NAME>Frames</SHORT-NAME><ELEMENTS><CAN-FRAME><SHORT-NAME>Status</SHORT-NAME><FRAME-LENGTH>8</FRAME-LENGTH><PDU-TO-FRAME-MAPPINGS><PDU-TO-FRAME-MAPPING><SHORT-NAME>Mapping</SHORT-NAME><PACKING-BYTE-ORDER>MOST-SIGNIFICANT-BYTE-LAST</PACKING-BYTE-ORDER><PDU-REF DEST="I-SIGNAL-I-PDU">/Pdus/P</PDU-REF><START-POSITION>0</START-POSITION></PDU-TO-FRAME-MAPPING></PDU-TO-FRAME-MAPPINGS></CAN-FRAME></ELEMENTS></AR-PACKAGE>
+    <AR-PACKAGE><SHORT-NAME>Pdus</SHORT-NAME><ELEMENTS><I-SIGNAL-I-PDU><SHORT-NAME>P</SHORT-NAME><LENGTH>8</LENGTH><I-SIGNAL-TO-PDU-MAPPINGS>{mappings}</I-SIGNAL-TO-PDU-MAPPINGS></I-SIGNAL-I-PDU></ELEMENTS></AR-PACKAGE>
+    <AR-PACKAGE><SHORT-NAME>Signals</SHORT-NAME><ELEMENTS>{signals}</ELEMENTS></AR-PACKAGE>
+    <AR-PACKAGE><SHORT-NAME>SystemSignals</SHORT-NAME><ELEMENTS>{systems}</ELEMENTS></AR-PACKAGE>
+    <AR-PACKAGE><SHORT-NAME>Types</SHORT-NAME><ELEMENTS><SW-BASE-TYPE><SHORT-NAME>U8</SHORT-NAME><CATEGORY>FIXED_LENGTH</CATEGORY><BASE-TYPE-SIZE>8</BASE-TYPE-SIZE><BASE-TYPE-ENCODING>NONE</BASE-TYPE-ENCODING></SW-BASE-TYPE></ELEMENTS></AR-PACKAGE></AR-PACKAGES></AUTOSAR>"#
+    );
+    let xml = xml.replace("Status", &"S".repeat(64));
+    let prepared = cansim_application::prepare_virtual_arxml(&xml).unwrap();
+    let workspace = include_str!("../../../examples/motor-workspace/servo.workspace.json")
+        .replace("\"status_period_ms\": 100", "\"status_period_ms\": 10");
+    let definition =
+        cansim_workspace_local::parse_motor_workspace_json(workspace.as_bytes()).unwrap();
+    let mut runtime = BackgroundVirtualWorkspace::default();
+    let ready = runtime.open(definition, Some(0)).unwrap();
+    runtime
+        .install_arxml(ready.token, ready.revision, 0, prepared)
+        .unwrap();
+    let started = runtime
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    runtime
+        .control(
+            ready.token,
+            Some(started.revision),
+            VirtualAutomationOperation::Advance { delta_ms: 910 },
+        )
+        .unwrap();
+    let owner = Arc::new(Mutex::new(runtime));
+    let mut bridge = DesktopBridge::start(owner, false).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let reply = client
+        .call_tool("cansim_arxml_decode", &raw(json!({})))
+        .unwrap();
+    assert_eq!(reply["isError"], false);
+    let rows = reply["structuredContent"]["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 64);
+    let decoded = rows
+        .iter()
+        .find(|row| {
+            row["decode"]["samples"]
+                .as_array()
+                .is_some_and(|samples| samples.len() == 16)
+        })
+        .unwrap();
+    // The motor also emits heartbeats; conservatively synthesize an all-decoded
+    // window from a real row to bound the serialized bridge envelope.
+    let mut worst = decoded.clone();
+    for field in ["sequence", "at_ns", "endpoint", "caused_by_tx"] {
+        worst[field] = json!(u64::MAX.to_string());
+    }
+    worst["provenance"]["id"] = json!(u64::MAX.to_string());
+    for sample in worst["decode"]["samples"].as_array_mut().unwrap() {
+        sample["raw_value"] = json!("15");
+    }
+    let mut bounded = reply.clone();
+    bounded["structuredContent"]["rows"] = json!(vec![worst; 64]);
+    bounded["content"][0]["text"] = json!(bounded["structuredContent"].to_string());
+    let framed = json!({"kind":"Ok", "value":bounded});
+    assert!(serde_json::to_vec(&framed).unwrap().len() < 262_144);
+    bridge.close().unwrap();
+}

@@ -1,12 +1,51 @@
 use cansim_application::{
-    LocalRecordingAnalysisPage, MotorWorkspacePhase, MotorWorkspaceStatus,
-    VirtualAutomationSnapshot, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
+    ArxmlSelectionInfo, ArxmlTraceProjection, FrameDecodeOutcome, LocalRecordingAnalysisPage,
+    MotorWorkspacePhase, MotorWorkspaceStatus, VirtualAutomationSnapshot, VirtualRecordingSnapshot,
+    VirtualWorkspaceJobSnapshot,
 };
 use cansim_core::{
     CanCapturePoint, CanFrame, CanFrameForm, CanJournalPayload, CanObservationProvenance,
     CanTransmitOrigin, CanTxRejectReason, RecordedCanJournalFact, RecordingWriteFailure,
 };
 use serde_json::{Value, json};
+
+pub(crate) fn arxml_selection(info: &ArxmlSelectionInfo) -> Value {
+    json!({"selection_revision":info.revision.to_string(),"digest":info.digest,"channel_path":info.channel_path,
+        "binding":"Selected ARXML channel interpreted on this fixed virtual motor bus; not independently observed channel identity."})
+}
+
+pub(crate) fn arxml_trace(value: &ArxmlTraceProjection) -> Value {
+    let names: Vec<_> = value
+        .rows
+        .iter()
+        .filter_map(|row| match &row.decode {
+            FrameDecodeOutcome::Decoded(message) => Some(message.samples()),
+            _ => None,
+        })
+        .flatten()
+        .map(|sample| sample.signal_name())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    json!({"api_version":1,"instance_id":value.instance_id,"session_token":format!("{}:{}", value.instance_id,value.session_token),
+        "session_revision":value.session_revision.to_string(),"selection_revision":value.selection_revision.to_string(),
+        "definition_digest":value.definition_digest,"channel_path":value.channel_path,
+        "virtual_time_ns":value.virtual_time_ns.to_string(),"omitted_observations":value.omitted_observations.to_string(),
+        "binding":"Selected ARXML channel interpreted on the fixed virtual motor bus; not an observed channel identity.","signal_names":names,
+        "rows":value.rows.iter().map(|row| {
+            let decode = match &row.decode {
+                FrameDecodeOutcome::NoMatchingMessage => json!({"kind":"no_match"}),
+                FrameDecodeOutcome::Rejected {message_name,reason} => json!({"kind":"rejected","message_name":message_name,"reason":format!("{reason:?}")}),
+                FrameDecodeOutcome::Decoded(message) => json!({"kind":"decoded","message_name":message.message_name(),"samples":message.samples().iter().map(|sample|json!({"signal_index":names.binary_search(&sample.signal_name()).expect("catalog contains every sample"),"raw_value":sample.raw_value().to_string()})).collect::<Vec<_>>()})
+            };
+            let observed = &row.source.observation;
+            json!({"sequence":row.source.sequence.to_string(),"at_ns":row.source.at_ns.to_string(),
+                "endpoint":observed.endpoint().value().to_string(),"frame":frame(observed.frame()),
+                "capture_point":match observed.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"},
+                "provenance":match observed.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})},
+                "caused_by_tx":observed.caused_by_tx().map(|id|id.value().to_string()),"decode":decode})
+        }).collect::<Vec<_>>()})
+}
 
 fn status(s: &MotorWorkspaceStatus) -> Value {
     json!({"raw_sequence":s.raw_sequence.to_string(),"at_ns":s.at_ns.to_string(),"target_ticks":s.target_ticks,"actual_ticks":s.actual_ticks,"enabled":s.enabled,"moving":s.moving,"rolling_counter":s.rolling_counter})

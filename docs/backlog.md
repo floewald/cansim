@@ -2,6 +2,14 @@
 
 ## Current ordering — 2026-10-29
 
+**User-selected software order:** while colleague feedback and hardware are
+unavailable, deliver a bounded ARXML CAN import/virtual trace, then an
+executable multi-ECU CAN project, a virtual LIN tracer and editor work driven by
+those workflows. SPI and debugging need a concrete later use case. The first
+[ARXML plan](plans/arxml-virtual-trace.md) names the input profile, evidence and
+API boundaries; the bounded implementation is under final verification. CAN FD
+hardware selection and all physical work remain separately scoped.
+
 **Demo priority, 2026-10-29:** present the software-only virtual servo on the
 user's Mac first. The [Mac demo entry](plans/mac-virtual-demo-entry.md) brings
 the launch, Bench → Operate → Analysis and shared AI route together. A clean
@@ -148,10 +156,11 @@ the virtual probe verifies physical FD, LIN, measured shaft position or the
 paused watchdog incident. The first software step is the
 [virtual servo demo entry](plans/servo-demo-entry.md).
 
-Public `cantools` ARXML examples can inform a future importer and Python
-authoring exploration. Imported message/signal descriptions are distinct from
-Cansim-owned setup, panel and simulated ECU behavior; no `cantools` dependency,
-ARXML support or arbitrary-format compatibility follows from this direction.
+Public `cantools` examples can inform ARXML and Python authoring exploration.
+Imported message/signal descriptions are distinct from Cansim-owned setup, panel
+and simulated ECU behavior. The first importer has a narrowly defined profile;
+it neither adds a `cantools` runtime dependency nor implies arbitrary-format
+compatibility.
 
 The bundled servo entry has a passing native virtual walkthrough, with
 [presentation and accessibility observations](plans/servo-demo-entry.md#native-virtual-walkthrough--2026-10-29).

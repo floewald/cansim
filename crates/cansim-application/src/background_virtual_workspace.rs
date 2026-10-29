@@ -190,6 +190,55 @@ impl BackgroundVirtualWorkspace {
         &self.instance_id
     }
 
+    // An active storage job owns the underlying engine. Refuse interpretation
+    // until it returns instead of attaching results to its last-settled cache.
+    pub fn arxml_selection(&mut self) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.available()?;
+        Ok(self
+            .owner
+            .as_ref()
+            .expect("available owner")
+            .arxml_selection())
+    }
+
+    pub fn install_arxml(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+        expected_arxml_revision: u64,
+        definition: crate::PreparedVirtualArxml,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.available()?;
+        self.owner.as_mut().expect("available owner").install_arxml(
+            token,
+            expected_revision,
+            expected_arxml_revision,
+            definition,
+        )
+    }
+
+    pub fn clear_arxml(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+        expected_arxml_revision: u64,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.available()?;
+        self.owner.as_mut().expect("available owner").clear_arxml(
+            token,
+            expected_revision,
+            expected_arxml_revision,
+        )
+    }
+
+    pub fn project_arxml(&mut self) -> Result<crate::ArxmlTraceProjection, String> {
+        self.available()?;
+        self.owner
+            .as_ref()
+            .expect("available owner")
+            .project_arxml()
+    }
+
     pub fn bind_recording_directory(&mut self, directory: PathBuf) -> Result<(), String> {
         if self.directory.as_ref() == Some(&directory) {
             return Ok(());
@@ -1119,6 +1168,10 @@ mod tests {
         let runtime = Arc::new(Mutex::new(runtime));
         let client = runtime.clone();
         let same_root = root.clone();
+        let arxml = crate::prepare_virtual_arxml(include_str!(
+            "../../../examples/arxml/virtual-servo.arxml"
+        ))
+        .unwrap();
         let (sender, receiver) = mpsc::channel();
         let requester = std::thread::spawn(move || {
             let mut facade = client.lock().unwrap();
@@ -1137,6 +1190,14 @@ mod tests {
                     .contains("Busy")
             );
             assert!(facade.open(definition(), Some(snapshot.revision)).is_err());
+            assert!(facade.arxml_selection().unwrap_err().contains("Busy"));
+            assert!(facade.project_arxml().unwrap_err().contains("Busy"));
+            assert!(
+                facade
+                    .install_arxml(snapshot.token, snapshot.revision, 0, arxml)
+                    .unwrap_err()
+                    .contains("Busy")
+            );
             facade.bind_recording_directory(same_root.clone()).unwrap();
             assert!(
                 facade

@@ -12,6 +12,21 @@ struct Document {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ArxmlSelect {
+    document: String,
+    session_token: String,
+    expected_revision: String,
+    expected_selection_revision: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArxmlClear {
+    session_token: String,
+    expected_revision: String,
+    expected_selection_revision: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Open {
     document: String,
     expected_revision: Option<String>,
@@ -84,10 +99,26 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             &[],
             true,
         ),
+        tool(
+            "cansim_arxml_inspect",
+            "Inspect the current run's selected in-memory ARXML definition digest and channel binding; no source text or mutation. Busy during a storage job.",
+            json!({}),
+            &[],
+            true,
+        ),
+        tool(
+            "cansim_arxml_decode",
+            "Passively decode the current selected ARXML definition against the shared run's retained original virtual observations. Each sample's zero-based signal_index refers to this result's signal_names array; raw_value is an unsigned decimal string. Results identify the exact session/revisions, raw rows, channel interpretation and omissions. Busy during a storage job; no replay, transmission or physical access.",
+            json!({}),
+            &[],
+            true,
+        ),
     ];
     if control {
         let token = json!({"type":"string","maxLength":128,"description":"Exact session_token from this connection's most recent snapshot."});
         list.extend([
+            tool("cansim_arxml_select", "Explicitly bind validated inline ARXML to the current virtual run. Requires virtual-control grant and exact run/selection revisions. This interpretation does not configure an ECU, advance time or grant physical authority.", json!({"document":{"type":"string","maxLength":32768,"description":"Bounded UTF-8 ARXML source text, not a path. Existing 65536-byte encoded request limit also applies.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]},"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["document","session_token","expected_revision","expected_selection_revision"], false),
+            tool("cansim_arxml_clear", "Explicitly clear the current run's ARXML interpretation with exact run and selection revisions. Does not change the simulation or its evidence.", json!({"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["session_token","expected_revision","expected_selection_revision"], false),
             tool("cansim_virtual_project_probe", "Run a bounded fixed-frame probe in an isolated virtual session made from a validated v1 CAN project. Requires virtual-control permission. Does not start or change the current workspace; no ECU behavior, LIN or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete v1 virtual project JSON, at most 49152 UTF-8 bytes.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}), &["document"], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
             tool("cansim_virtual_start", "Start this fresh Ready virtual run; never hardware. No wall-clock pacing.", json!({"session_token":token}), &["session_token"], false),
@@ -141,6 +172,8 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         // guards the isolated probe's input.
         if entry["annotations"]["readOnlyHint"] == false
             && entry["name"] != "cansim_virtual_project_probe"
+            && entry["name"] != "cansim_arxml_select"
+            && entry["name"] != "cansim_arxml_clear"
         {
             entry["inputSchema"]["properties"]["expected_revision"] = json!({"type":"string","maxLength":20,"pattern":"^(0|[1-9][0-9]*)$","description":"Exact decimal revision from current shared session inspection; 0 only when no workspace is open. Stale requests refuse without retry."});
             if shared {
@@ -394,6 +427,91 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if name == "cansim_arxml_inspect" {
+            params::<Empty>(Some(raw))?;
+            let info = match &mut self.backend {
+                Backend::Standalone(owner) => Ok(owner.arxml_selection()),
+                Backend::Shared { owner, lease } => {
+                    owner.access(lease, |guard| guard.arxml_selection())
+                }
+                Backend::Desktop(_) => unreachable!("desktop calls are forwarded"),
+            };
+            return Ok(match info {
+                Ok(info) => result(projection::arxml_selection(&info)),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_arxml_decode" {
+            params::<Empty>(Some(raw))?;
+            let report = match &mut self.backend {
+                Backend::Standalone(owner) => owner.project_arxml(),
+                Backend::Shared { owner, lease } => {
+                    owner.access(lease, |guard| guard.project_arxml())
+                }
+                Backend::Desktop(_) => unreachable!("desktop calls are forwarded"),
+            };
+            return Ok(match report {
+                Ok(report) => result(projection::arxml_trace(&report)),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_arxml_select" || name == "cansim_arxml_clear" {
+            let (session_token, expected_revision, selection_revision, prepared) = if name
+                == "cansim_arxml_select"
+            {
+                let input: ArxmlSelect = params(Some(raw))?;
+                // Potentially costly parsing occurs before the owner mutex;
+                // the lease and exact revisions are checked again at install.
+                let prepared = match cansim_application::prepare_virtual_arxml(&input.document) {
+                    Ok(value) => value,
+                    Err(error) => return Ok(execution_error(error)),
+                };
+                (
+                    input.session_token,
+                    input.expected_revision,
+                    input.expected_selection_revision,
+                    Some(prepared),
+                )
+            } else {
+                let input: ArxmlClear = params(Some(raw))?;
+                (
+                    input.session_token,
+                    input.expected_revision,
+                    input.expected_selection_revision,
+                    None,
+                )
+            };
+            let token = self.token(&session_token)?;
+            let revision = self
+                .revision(Some(expected_revision))?
+                .expect("supplied revision");
+            let selection = selection_revision.parse::<u64>().map_err(
+                |_| "expected_selection_revision must be a canonical decimal u64 string",
+            )?;
+            if selection.to_string() != selection_revision {
+                return Err(
+                    "expected_selection_revision must be a canonical decimal u64 string".into(),
+                );
+            }
+            let info = match (&mut self.backend, prepared) {
+                (Backend::Standalone(owner), Some(definition)) => {
+                    owner.install_arxml(token, revision, selection, definition)
+                }
+                (Backend::Standalone(owner), None) => owner.clear_arxml(token, revision, selection),
+                (Backend::Shared { owner, lease }, Some(definition)) => owner
+                    .access(lease, |guard| {
+                        guard.install_arxml(token, revision, selection, definition)
+                    }),
+                (Backend::Shared { owner, lease }, None) => {
+                    owner.access(lease, |guard| guard.clear_arxml(token, revision, selection))
+                }
+                (Backend::Desktop(_), _) => unreachable!("desktop calls are forwarded"),
+            };
+            return Ok(match info {
+                Ok(info) => result(projection::arxml_selection(&info)),
+                Err(error) => execution_error(error),
+            });
+        }
         if name.starts_with("cansim_recording") || name == "cansim_job_inspect" {
             return self.recording_tool(name, raw);
         }
@@ -406,7 +524,7 @@ impl McpServer {
                 "session_ownership":if shared {"shared_desktop"} else {"standalone"},
                 "workspace_versions":[1,2,3],"profile":"motor-target-v1","same_engine_as":if shared {"desktop Bench; exact shared application owner"} else {"desktop Bench MotorWorkspaceSession; independent owner"},
                 "tools":allowed_tools.iter().map(|t| t["name"].clone()).collect::<Vec<_>>(),
-                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
+                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"arxml_document_bytes":32768,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
                 "unavailable": if shared { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","real-time pacing","asynchronous tasks"] } else { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","GUI session attachment","real-time pacing","asynchronous tasks"] },
                 "privacy":if shared {"Explicitly enabled authenticated loopback bridge to the desktop; MCP remains stdio. Client may send results to its model provider. No server upload."} else {"Only stdio to the launching client. That client may send results to its provider. No server network listener or upload."},
                 "cancellation":if shared {"Serialized bounded synchronous calls; cancellation cannot preempt or roll back completed work. EOF leaves the desktop run intact. Inspect after lost replies; never automatically retry mutations. Unique request IDs are required."} else {"Serialized bounded synchronous calls; cancellation does not preempt or roll back completed work. EOF drops this in-memory session. No automatic retries; request IDs must be unique within connection."}

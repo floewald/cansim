@@ -442,6 +442,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted {report.cyclicCommand ? 'input actions' : 'commands'}.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
       <p>Original virtual trace · {report.observations.length} loaded observations</p>
+      <VirtualArxml report={report} blocked={!!blocked || uncertain} selectedRaw={selectedRaw} onSelect={setSelectedRaw} />
       <div className="table-wrap"><table><caption>Original logical observations · standard Classic CAN · motor-target-v1</caption><thead><tr><th>Raw sequence</th><th>Virtual time</th><th>CAN ID</th><th>Data (hex)</th></tr></thead><tbody>
         {report.observations.map(raw => <tr key={raw.sequence} className={selectedRaw === raw.sequence ? "selected-row" : undefined}><td><button className="trace-select" aria-label={`Inspect virtual raw frame ${raw.sequence}`} aria-pressed={selectedRaw === raw.sequence} onClick={() => setSelectedRaw(raw.sequence)}>#{raw.sequence}</button></td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
       </tbody></table></div></section></div>
@@ -466,5 +467,99 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <VirtualWorkspaceRecordings ownerInstance={report?.instanceId} recording={report?.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob} revealRequest={readerReveal}
         onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </section>
+  </section>;
+}
+
+type Selection = { revision: string; digest: string | null; channelPath: string | null };
+type Decode = { kind: "noMatch" | "rejected" | "decoded"; messageName?: string; reason?: string; samples?: { name: string; rawValue: string }[] };
+type Projection = { instanceId: string; token: string; revision: string; selectionRevision: string; digest: string; channelPath: string; virtualTimeNs: string; omittedObservations: string; rows: { sequence: string; atNs: string; decode: Decode }[] };
+
+export function VirtualArxml({ report, blocked, selectedRaw, onSelect }: { report: Snapshot; blocked: boolean; selectedRaw: string | null; onSelect(value: string): void }) {
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [projection, setProjection] = useState<Projection | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const epoch = useRef(0);
+  const pending = useRef(false);
+  const identity = `${report.instanceId}:${report.token}:${report.revision}`;
+  useEffect(() => {
+    const current = ++epoch.current;
+    setSelection(null); setProjection(null);
+    if (blocked) return;
+    void (async () => {
+      try {
+        const next = await invoke<Selection>("get_virtual_arxml_selection", {});
+        if (current !== epoch.current) return;
+        setSelection(next); setError(null);
+        if (!next.digest) return;
+        const trace = await invoke<Projection>("project_virtual_arxml", {});
+        if (current !== epoch.current) return;
+        if (trace.instanceId !== report.instanceId || trace.token !== report.token || trace.revision !== report.revision || trace.selectionRevision !== next.revision || trace.digest !== next.digest) {
+          setError("ARXML source changed; refresh ARXML to inspect it."); return;
+        }
+        setProjection(trace); setError(null);
+      } catch (reason) { if (current === epoch.current) setError(String(reason)); }
+    })();
+    return () => { epoch.current++; };
+  }, [identity, blocked, refreshRevision]);
+
+  // The attached AI client may change the shared selection without changing
+  // the run revision. Invalidate the displayed projection on the next poll.
+  useEffect(() => {
+    if (blocked || !selection || busy) return;
+    let active = true;
+    const expected = selection.revision;
+    const timer = window.setInterval(() => {
+      void invoke<Selection>("get_virtual_arxml_selection", {}).then(next => {
+        if (!active || pending.current) return;
+        if (next.revision !== expected || next.digest !== selection.digest) {
+          epoch.current++; setProjection(null); setSelection(next);
+          setError("ARXML selection changed; refresh ARXML to inspect it.");
+        }
+      }).catch(reason => { if (active) { setProjection(null); setError(String(reason)); } });
+    }, 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [blocked, busy, selection]);
+
+  async function change(kind: "example" | "file" | "clear", file?: File) {
+    if (blocked || busy || pending.current || !selection) return;
+    pending.current = true; setBusy(true); setError(null); setProjection(null);
+    const current = ++epoch.current;
+    try {
+      let source: string | null = null;
+      if (kind === "file") {
+        if (!file) return;
+        if (file.size > 32768) throw new Error("ARXML source exceeds 32768 bytes");
+        source = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      }
+      if (current !== epoch.current) return;
+      const args = { token: report.token, revision: report.revision, selectionRevision: selection.revision };
+      const next = await invoke<Selection>(kind === "clear" ? "clear_virtual_arxml" : "install_virtual_arxml", kind === "clear" ? args : { ...args, source });
+      if (current !== epoch.current) return;
+      setSelection(next);
+      if (next.digest) {
+        const trace = await invoke<Projection>("project_virtual_arxml", {});
+        if (current !== epoch.current) return;
+        if (trace.instanceId === report.instanceId && trace.token === report.token && trace.revision === report.revision && trace.selectionRevision === next.revision && trace.digest === next.digest) setProjection(trace);
+        else setError("ARXML source changed; refresh ARXML to inspect it.");
+      }
+    } catch (reason) { if (current === epoch.current) { setSelection(null); setError(`${String(reason)}. Refresh ARXML before another selection; no action was retried.`); } }
+    finally { pending.current = false; setBusy(false); }
+  }
+  return <section aria-label="ARXML virtual trace"><h3>ARXML interpretation</h3>
+    <p>Passive definition on the fixed virtual motor bus; the channel is a definition selection, not an observed bus identity. Raw trace remains authoritative.</p>
+    <button disabled={blocked || busy} onClick={() => { epoch.current++; setRefreshRevision(value => value + 1); }}>Refresh ARXML</button>{" "}
+    <button disabled={blocked || busy || !selection} onClick={() => void change("example")}>Select bundled ARXML example</button>{" "}
+    <label>Choose local .arxml <input type="file" accept=".arxml" disabled={blocked || busy || !selection} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void change("file", file); }} /></label>{" "}
+    <button disabled={blocked || busy || !selection?.digest} onClick={() => void change("clear")}>Clear ARXML</button>
+    {blocked && <p>ARXML unavailable while a virtual operation or storage job is active.</p>}
+    {error && <p role="alert">{error}</p>}
+    {selection?.digest && <p>Definition {selection.digest} · channel {selection.channelPath} · selection revision {selection.revision}</p>}
+    {projection && <><p>Snapshot of virtual run #{projection.token}, revision {projection.revision}, ARXML selection {projection.selectionRevision}. Another client can change the selection between checks.</p>
+      <p>{projection.omittedObservations} earlier observations omitted from the retained window; this is not CAN loss. Values are unsigned raw values, not engineering units.</p>
+      <table><caption>Named values linked to original virtual frames</caption><thead><tr><th>Raw frame</th><th>Message</th><th>Interpretation</th></tr></thead><tbody>
+        {projection.rows.filter(row => row.decode.kind !== "noMatch").map(row => <tr key={row.sequence}><td><button aria-pressed={selectedRaw === row.sequence} onClick={() => onSelect(row.sequence)}>#{row.sequence}</button></td><td>{row.decode.messageName}</td><td>{row.decode.kind === "rejected" ? `Rejected: ${row.decode.reason}` : row.decode.samples?.map(sample => `${sample.name}: ${sample.rawValue}`).join(", ")}</td></tr>)}
+      </tbody></table></>}
   </section>;
 }

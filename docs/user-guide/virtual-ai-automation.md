@@ -90,8 +90,8 @@ the UI shows the stage and confirmed fact writes, a lower bound after failure.
    the model or transmits anything. Review does not replace an existing reader
    selection automatically.
 
-Control-enabled desktop attachment exposes14 tools rather than the9 legacy
-memory-only tools. Read-only attachment exposes7, including these readers:
+Desktop attachment includes the following recording tools. Availability depends
+on the desktop grant; use `tools/list` for the current complete inventory:
 
 | Tool | Arguments / result |
 | --- | --- |
@@ -151,6 +151,46 @@ success. Disable access prevents new admission but does not cancel an admitted
 worker. Client EOF/view close neither Stop nor Save. These are Cansim jobs,
 not the optional MCP task protocol, and a hung filesystem cannot be preempted.
 
+## Interpret the virtual servo trace with ARXML
+
+In the virtual workspace, choose **Select bundled ARXML example**, then start
+the virtual run, apply an action and advance time. The ARXML interpretation
+shows named unsigned raw values linked to the original trace rows. You can
+instead select a local `.arxml` file; it is read into the application and is
+not saved as project configuration. Clearing the selection does not change the
+run. A new run requires a new selection. The example's offset-probe frame is
+for parser verification; the servo model does not emit it.
+
+This is a deliberately restricted first importer, not general K-matrix or
+AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
+frames and explicit unsigned little-endian signals without physical conversion.
+Unsupported content fails rather than being interpreted approximately. The
+selected channel is an interpretation bound to the fixed virtual motor bus,
+not independent evidence of a channel. The source is limited to 32768 UTF-8
+bytes; full structural restrictions and the independent-check limitation are
+in the [slice plan](../plans/arxml-virtual-trace.md). No schema validation,
+CAN FD, LIN, hardware operation or saved-recording decode is implied.
+
+The same in-memory selection is visible to an attached AI client. Read-only
+access permits `cansim_arxml_inspect` and `cansim_arxml_decode`; selecting or
+clearing requires virtual-control access. To select, inspect the session and
+selection, then call `cansim_arxml_select` with the complete inline `document`,
+the session's `session_token` and `revision` as `expected_revision`, and the
+selection's `selection_revision` as `expected_selection_revision`. The tool
+catalog includes the complete bundled example. Clear uses the same three
+identity/revision arguments without `document`. No tool accepts a file path.
+The 65536-byte encoded MCP request limit also applies, so JSON escaping can
+make an otherwise acceptable document too large for a request.
+
+The decode response identifies the run, selection revision, SHA-256 digest,
+virtual time and omitted observations, and includes original frames with each
+result. Each sample's zero-based `signal_index` refers to that response's
+`signal_names` array; `raw_value` is a decimal string. Match those identities
+before associating it with another snapshot;
+omitted retained rows are not evidence of bus loss. Selection and decoding
+refuse while a desktop background job owns the run. On stale or uncertain
+results, inspect again and decide deliberately; do not automatically retry.
+
 ## Standalone mode: start read-only
 
 Build once from the repository root:
@@ -188,7 +228,9 @@ Default tools:
 | --- | --- |
 | `cansim_capabilities` | Reports API version1, launch policy, tools, limits and unavailable features. |
 | `cansim_workspace_validate` | Checks inline generated JSON; no file access, Python execution or session replacement. |
+| `cansim_virtual_project_validate` | Checks an inert virtual project without starting it. |
 | `cansim_session_inspect` | Returns the current Ready/running/stopped state, declared actions, raw-linked status and at most64 raw observations. Reading never advances time. |
+| `cansim_arxml_inspect`, `cansim_arxml_decode` | Inspect the selected interpretation and decode the current run's retained observations; see below. |
 
 The bundled workspace is installed as Ready, not started. To inspect your own
 generated JSON instead, the **operator** can add launch arguments:

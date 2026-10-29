@@ -1,7 +1,8 @@
 //! Host-selected ownership; client metadata never changes this boundary.
 use cansim_application::{
-    BackgroundVirtualWorkspace, MotorWorkspaceDefinition, SharedVirtualWorkspace,
-    VirtualAutomationOperation, VirtualAutomationSnapshot,
+    ArxmlSelectionInfo, ArxmlTraceProjection, BackgroundVirtualWorkspace, MotorWorkspaceDefinition,
+    PreparedVirtualArxml, SharedVirtualWorkspace, VirtualAutomationOperation,
+    VirtualAutomationSnapshot,
 };
 use std::sync::{
     Arc, Mutex,
@@ -76,6 +77,45 @@ fn live(lease: &AtomicBool) -> Result<(), String> {
     }
 }
 impl Guard<'_> {
+    pub(crate) fn arxml_selection(&mut self) -> Result<ArxmlSelectionInfo, String> {
+        match self {
+            Self::Synchronous(owner) => Ok(owner.arxml_selection()),
+            Self::Background(owner) => owner.arxml_selection(),
+        }
+    }
+    pub(crate) fn install_arxml(
+        &mut self,
+        token: u64,
+        revision: u64,
+        selection_revision: u64,
+        definition: PreparedVirtualArxml,
+    ) -> Result<ArxmlSelectionInfo, String> {
+        match self {
+            Self::Synchronous(owner) => {
+                owner.install_arxml(token, revision, selection_revision, definition)
+            }
+            Self::Background(owner) => {
+                owner.install_arxml(token, revision, selection_revision, definition)
+            }
+        }
+    }
+    pub(crate) fn clear_arxml(
+        &mut self,
+        token: u64,
+        revision: u64,
+        selection_revision: u64,
+    ) -> Result<ArxmlSelectionInfo, String> {
+        match self {
+            Self::Synchronous(owner) => owner.clear_arxml(token, revision, selection_revision),
+            Self::Background(owner) => owner.clear_arxml(token, revision, selection_revision),
+        }
+    }
+    pub(crate) fn project_arxml(&mut self) -> Result<ArxmlTraceProjection, String> {
+        match self {
+            Self::Synchronous(owner) => owner.project_arxml(),
+            Self::Background(owner) => owner.project_arxml(),
+        }
+    }
     pub(crate) fn instance_id(&self) -> &str {
         match self {
             Self::Synchronous(owner) => owner.instance_id(),

@@ -664,3 +664,5 @@ fn extract_intel_unsigned(payload: &[u8], start_bit: u8, bit_length: u8) -> u64 
     }
     value
 }
+
+pub mod arxml;
