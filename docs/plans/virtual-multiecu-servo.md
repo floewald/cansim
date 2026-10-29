@@ -85,7 +85,13 @@ were created. A red-first test now pre-creates a candidate with a marker and
 requires the allocator to create a different directory without touching it.
 The two tests use this bounded atomic allocation instead; their full 11-test
 group passes. This changes test infrastructure only, not runtime behavior;
-the independent reviewer passed the repair, and a fresh core gate is pending.
+the independent reviewer passed the repair. The next core gate passed both
+audit tests, then failed its modern MCP catalogue test because the added demo
+tool increased the expected count from 15 to 16. The failed receipt is
+`target/cansim/validation/1793314309033053000-26016-0/receipt.tsv`. The test
+now checks the new tool is discoverable and successfully executes it through
+modern metadata without changing the shared owner; its focused group passes.
+A fresh core gate is pending.
 
 AI/API impact: **covered for this bounded intent**. Both surfaces use the same
 application run and report projection. The API exposes two targets and full
