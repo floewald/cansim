@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
-import { VirtualWorkspaceRecordings, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
+import { VirtualWorkspaceRecordings, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics } from "./VirtualGraphics";
 
@@ -170,7 +170,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   }, [detached]);
 
   function trackJob(job: VirtualWorkspaceJob) {
-    if (!job.id || !["running", "succeeded", "failed"].includes(job.state)) throw new Error("Invalid virtual job identity/result");
+    const source = virtualJobOwner(job.id);
+    if (!source || (latest.current && latest.current.instanceId !== source) || !["running", "succeeded", "failed"].includes(job.state)) throw new Error("Invalid or foreign virtual job identity/result");
     const previous = currentJob.current;
     if (previous?.id === job.id && previous.state !== "running" && job.state === "running") return;
     if (previous?.id !== job.id) setJobError(null);
@@ -190,6 +191,11 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     if (previous?.instanceId === next.instanceId && BigInt(next.revision) < BigInt(previous.revision)) return false;
     if (previous?.instanceId !== next.instanceId || previous?.sessionRef !== next.sessionRef) setSelectedRaw(null);
     if (previous && previous.instanceId !== next.instanceId) { currentJob.current = null; setTrackedJob(null); setJobError(null); }
+    if (!previous && currentJob.current && !currentJob.current.id.startsWith(`${next.instanceId}:job:`)) {
+      // A job admitted before any workspace was open must still belong to the
+      // newly observed owner. Do not attach a foreign job to this run.
+      currentJob.current = null; setTrackedJob(null); setJobError("The previous recording job belongs to a different virtual owner");
+    }
     latest.current = next;
     if (next.job) trackJob(next.job);
     setReport(next); return true;
@@ -203,7 +209,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       querying = true;
       try {
         const next = await invoke<VirtualWorkspaceJob>("get_virtual_workspace_job", { jobId: id });
-        if (!active || currentJob.current?.id !== id || latest.current?.instanceId !== instance) return;
+        const observedInstance = latest.current?.instanceId;
+        if (!active || currentJob.current?.id !== id || (instance ? observedInstance !== instance : !!observedInstance && !id.startsWith(`${observedInstance}:job:`))) return;
         if (next.id !== id) throw new Error("Job reply belongs to a different operation");
         trackJob(next);
         if (next.state === "failed") setJobError(previous => previous ?? next.error ?? "Virtual workspace operation failed");
@@ -452,7 +459,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       </aside></div>
     </>}
     </section><section aria-label="Virtual recording analysis" hidden={area !== "analysis"}>
-      <VirtualWorkspaceRecordings key={report?.instanceId ?? "empty"} recording={report?.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
+      <VirtualWorkspaceRecordings ownerInstance={report?.instanceId} recording={report?.recording} job={trackedJob} blocked={!!blocked} uncertain={uncertain} onJob={trackJob}
         onRequestBusy={value => { readerPending.current = value; setReaderSubmitting(value); if (value) generation.current++; }} />
     </section>
   </section>;

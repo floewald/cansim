@@ -12,7 +12,12 @@ evidence. The native example reached Save and, after restart, Analysis reopened
 nine finalized facts without a workspace; no hardware access. Core, native and
 reference frontend gates pass. The final frontend-only race fix has its own
 regression and fresh frontend gate; Rust evidence is unchanged. The verified
-local slice is ready for review; push and integration require their own authorization.
+local slice was reviewed independently at the user's request. Two review
+findings were repaired with red-first regressions and the reviewer passed
+closure. The user authorized push/PR/merge after review. Core, native and
+reference frontend gates for the repair pass; the test-only root-collision
+follow-up is covered by the final core gate. Push and integrate the verified
+head after checking the current remote base and PR state.
 Do not touch the separate Rust experiment worktree.
 
 ## Integrated milestone

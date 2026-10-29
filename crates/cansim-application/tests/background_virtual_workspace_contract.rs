@@ -28,14 +28,29 @@ fn definition() -> MotorWorkspaceDefinition {
 }
 
 fn directory() -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "cansim-background-virtual-{}-{}",
-        std::process::id(),
+    directory_at(
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+    )
+}
+
+fn directory_at(nanos: u128) -> PathBuf {
+    static NEXT_TEST_ROOT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    std::env::temp_dir().join(format!(
+        "cansim-background-virtual-{}-{}-{}",
+        std::process::id(),
+        nanos,
+        NEXT_TEST_ROOT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ))
+}
+
+#[test]
+fn parallel_recording_tests_do_not_share_a_clock_tick_directory() {
+    // Distinct test roots must not rely on wall-clock resolution: two parallel
+    // tests can start within one system-clock tick.
+    assert_ne!(directory_at(123), directory_at(123));
 }
 
 fn settle(owner: &mut BackgroundVirtualWorkspace, id: &str) -> VirtualWorkspaceJobSnapshot {

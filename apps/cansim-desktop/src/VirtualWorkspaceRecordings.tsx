@@ -21,6 +21,11 @@ export interface VirtualWorkspaceJob {
   inspectionId: string | null; page: VirtualRecordingPage | null;
   catalog?: {id: string; label: string}[] | null;
 }
+/** Job IDs are created by the shared application owner, not by the client. */
+export function virtualJobOwner(id: string): string | null {
+  const marker = id.lastIndexOf(":job:");
+  return marker > 0 && /^[1-9]\d*$/.test(id.slice(marker + 5)) ? id.slice(0, marker) : null;
+}
 const decimal = (value: unknown): value is string => typeof value === "string" && /^[1-9]\d{0,19}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn;
 function checkedPage(page: VirtualRecordingPage): VirtualRecordingPage {
   // The file's canonical writer ID is not its process-owned handle. The exact
@@ -40,13 +45,14 @@ function checkedPage(page: VirtualRecordingPage): VirtualRecordingPage {
 }
 interface PendingPage { jobId: string; recordingId: string; offset: string; history: string[]; }
 interface Props {
+  ownerInstance?: string;
   recording?: VirtualRecording; job: VirtualWorkspaceJob | null; blocked: boolean; uncertain: boolean;
   onJob(job: VirtualWorkspaceJob): void;
   onRequestBusy(value: boolean): void;
 }
 
 /** Historical reader only. It never copies the live display cache or drives time. */
-export function VirtualWorkspaceRecordings({recording, job, blocked, uncertain, onJob, onRequestBusy}: Props) {
+export function VirtualWorkspaceRecordings({ownerInstance, recording, job, blocked, uncertain, onJob, onRequestBusy}: Props) {
   const [attempts, setAttempts] = useState<VirtualRecording[]>([]);
   const [catalog, setCatalog] = useState<{id:string; label:string}[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(recording?.id ?? null);
@@ -59,8 +65,27 @@ export function VirtualWorkspaceRecordings({recording, job, blocked, uncertain, 
   const mounted = useRef(false), generation = useRef(0), inFlight = useRef(false);
   const pending = useRef<PendingPage | null>(null);
   const pendingDiscovery = useRef<string | null>(null);
+  const previousOwner = useRef<string | undefined>(undefined);
+  const sourceOwner = useRef<string | undefined>(undefined);
+  const currentOwner = useRef(ownerInstance); currentOwner.current = ownerInstance;
   const selection = useRef(selectedId); selection.current = selectedId;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; generation.current++; pending.current = null; onRequestBusy(false); }; }, []);
+  useEffect(() => {
+    if (!ownerInstance) return;
+    if ((previousOwner.current && previousOwner.current !== ownerInstance) || (sourceOwner.current && sourceOwner.current !== ownerInstance)) {
+      // Keep the empty-to-same-owner transition, but never attach a foreign
+      // owner's handles, pending replies or historical page to this owner.
+      generation.current++; pending.current = null; pendingDiscovery.current = null; inFlight.current = false;
+      sourceOwner.current = undefined;
+      setAttempts([]); setCatalog([]); setSelectedId(null); setPage(null); setInspectionId(null); setOffset("1"); setHistory([]); setBusy(false); setError(null); setUncertainRead(false); onRequestBusy(false);
+    }
+    previousOwner.current = ownerInstance;
+  }, [ownerInstance]);
+  function acceptJobOwner(job: VirtualWorkspaceJob) {
+    const source = virtualJobOwner(job.id);
+    if (!source || (currentOwner.current && currentOwner.current !== source)) throw new Error("Recording job belongs to a different virtual owner");
+    sourceOwner.current = source;
+  }
   useEffect(() => {
     if (!job || pendingDiscovery.current !== job.id || job.state === "running") return;
     pendingDiscovery.current = null;
@@ -97,7 +122,7 @@ export function VirtualWorkspaceRecordings({recording, job, blocked, uncertain, 
     try {
       const next = await invoke<VirtualWorkspaceJob>("discover_virtual_recordings", {});
       if (!mounted.current || epoch !== generation.current) return;
-      if (!next.id) throw new Error("Discovery returned no job identity");
+      acceptJobOwner(next);
       pendingDiscovery.current = next.id; onJob(next);
     } catch (reason) {
       if (mounted.current && epoch === generation.current) { setError(String(reason)); setUncertainRead(true); }
@@ -127,7 +152,7 @@ export function VirtualWorkspaceRecordings({recording, job, blocked, uncertain, 
       const next = await invoke<VirtualWorkspaceJob>(first === null ? (selectedCatalog ? "open_virtual_catalog_recording" : "open_virtual_recording") : "read_virtual_recording", first === null
         ? { recordingId: id } : { inspectionId, firstSequence: first, limit: 256 });
       if (!mounted.current || epoch !== generation.current || selection.current !== id) return;
-      if (!next.id) throw new Error("Recording read returned no job identity");
+      acceptJobOwner(next);
       pending.current = {jobId:next.id, recordingId:id, offset:first ?? "1", history:previous};
       onJob(next);
     } catch (reason) {

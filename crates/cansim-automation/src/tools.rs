@@ -104,6 +104,19 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         }
     }
     for entry in &mut list {
+        // These read-only operations admit jobs and consume or invalidate
+        // process-local handles. A client must inspect a lost reply, not retry.
+        if matches!(
+            entry["name"].as_str(),
+            Some(
+                "cansim_recording_discover"
+                    | "cansim_recording_catalog_open"
+                    | "cansim_recording_open"
+                    | "cansim_recording_page"
+            )
+        ) {
+            entry["annotations"]["idempotentHint"] = json!(false);
+        }
         if recording_jobs
             && matches!(
                 entry["name"].as_str(),

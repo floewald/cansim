@@ -2,20 +2,66 @@ const assert = require('node:assert/strict');
 const {harness,snapshot} = require('./virtual-workspace-shared.cjs');
 const recording = (state='recording') => ({id:'recording-1',sessionToken:'1',profile:'motor-target-v1',state,
   completedFactWrites:'25',finalizedFactCount:state==='saved'?'25':null,failure:null});
-const job = (id, additions={}) => ({id,kind:'advance',state:'running',stage:'writing managed facts',completedFactWrites:'8',
+const testJobIds=new Map();
+const jobId=id=>id.includes(':job:') ? id : (testJobIds.has(id) ? testJobIds.get(id) : (testJobIds.set(id,`desktop-instance:job:${testJobIds.size+100}`),testJobIds.get(id)));
+const job = (id, additions={}) => ({id:jobId(id),kind:'advance',state:'running',stage:'writing managed facts',completedFactWrites:'8',
   error:null,recording:recording(),inspectionId:null,page:null,...additions});
 const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1',
   disposition:{kind:'finalized',final_sequence:'25',fact_count:'25'},facts:[{sequence:start,atNanos:'100000000',factType:'RawObservation',detail:'original virtual observation',health:false,
     frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
+  // A shared client can open a workspace while a reader job admitted from an
+  // empty desktop owner is in flight. It is still the same job/owner.
+  const sharedArrival=harness({navigation:true}); await sharedArrival.mount();
+  await sharedArrival.click('Switch simulated workspace'); await sharedArrival.click('Switch simulated workspace');
+  const sharedJob=job('desktop-instance:job:1',{kind:'discoverRecordings',recording:null});
+  sharedArrival.on('discover_virtual_recordings',()=>sharedJob);
+  const delayedDiscovery=sharedArrival.defer('get_virtual_workspace_job');
+  await sharedArrival.click('Find saved virtual recordings');
+  sharedArrival.setCurrent(snapshot(1)); await sharedArrival.tick();
+  await sharedArrival.settle(delayedDiscovery,job(sharedJob.id,{kind:'discoverRecordings',state:'succeeded',stage:'complete',recording:null,catalog:[{id:'catalog-1',label:'virtual-12-123456-0-1'}]}));
+  assert.match(sharedArrival.text(),/virtual-12-123456-0-1/,'same-owner workspace arrival retains the admitted discovery');
+  await sharedArrival.click('Switch simulated workspace');
+  assert.equal(sharedArrival.props('BUTTON','Start virtual run').disabled,false,'completed discovery must release the run controls');
+  await sharedArrival.unmount();
+  const foreignArrival=harness({navigation:true}); await foreignArrival.mount();
+  await foreignArrival.click('Switch simulated workspace'); await foreignArrival.click('Switch simulated workspace');
+  foreignArrival.on('discover_virtual_recordings',()=>sharedJob);
+  const foreignReply=foreignArrival.defer('get_virtual_workspace_job');
+  await foreignArrival.click('Find saved virtual recordings');
+  foreignArrival.setCurrent({...snapshot(1),instanceId:'foreign-instance',sessionRef:'foreign-instance:1'}); await foreignArrival.tick();
+  await foreignArrival.settle(foreignReply,job(sharedJob.id,{kind:'discoverRecordings',state:'succeeded',recording:null,catalog:[{id:'old-catalog',label:'virtual-12-123456-0-1'}]}));
+  assert.doesNotMatch(foreignArrival.text(),/virtual-12-123456-0-1/,'foreign-owner result cannot be published');
+  assert.match(foreignArrival.text(),/previous recording job belongs to a different virtual owner/i);
+  await foreignArrival.click('Switch simulated workspace');
+  assert.equal(foreignArrival.props('BUTTON','Start virtual run').disabled,false,'foreign completion does not leave a permanent busy state');
+  await foreignArrival.unmount();
+  const settledForeign=harness({navigation:true}); await settledForeign.mount();
+  await settledForeign.click('Switch simulated workspace'); await settledForeign.click('Switch simulated workspace');
+  settledForeign.on('discover_virtual_recordings',()=>sharedJob);
+  settledForeign.on('get_virtual_workspace_job',()=>job(sharedJob.id,{kind:'discoverRecordings',state:'succeeded',recording:null,catalog:[{id:'old-catalog',label:'virtual-12-123456-0-1'}]}));
+  await settledForeign.click('Find saved virtual recordings'); await settledForeign.tick();
+  assert.match(settledForeign.text(),/virtual-12-123456-0-1/);
+  settledForeign.setCurrent({...snapshot(1),instanceId:'foreign-instance',sessionRef:'foreign-instance:1'}); await settledForeign.tick();
+  assert.doesNotMatch(settledForeign.text(),/virtual-12-123456-0-1/,'settled foreign catalog must be cleared');
+  await settledForeign.unmount();
+  const lateAdmission=harness({navigation:true}); await lateAdmission.mount();
+  await lateAdmission.click('Switch simulated workspace'); await lateAdmission.click('Switch simulated workspace');
+  const deferredAdmission=lateAdmission.defer('discover_virtual_recordings');
+  await lateAdmission.startClick('Find saved virtual recordings');
+  lateAdmission.setCurrent({...snapshot(1),instanceId:'foreign-instance',sessionRef:'foreign-instance:1'}); await lateAdmission.tick();
+  await lateAdmission.settle(deferredAdmission,sharedJob);
+  assert.match(lateAdmission.text(),/different virtual owner/i);
+  assert.ok(!lateAdmission.calls.some(c=>c.command==='get_virtual_workspace_job'),'late foreign admission must not attach a job');
+  await lateAdmission.unmount();
   // Analysis must find a previous run even when this process has no workspace.
   const restart=harness({navigation:true}); await restart.mount();
   await restart.click('Switch simulated workspace'); await restart.click('Switch simulated workspace');
   assert.equal(restart.props('SECTION','Virtual recording analysis').hidden,false);
   const scan=job('scan-1',{kind:'discoverRecordings',recording:null});
   restart.on('discover_virtual_recordings',()=>scan);
-  restart.on('get_virtual_workspace_job',({jobId})=>jobId==='scan-1'
+  restart.on('get_virtual_workspace_job',({jobId})=>jobId===scan.id
     ? job('scan-1',{kind:'discoverRecordings',state:'succeeded',stage:'complete',recording:null,catalog:[{id:'catalog-1',label:'virtual-12-123456-0-1'}]})
     : job('catalog-open',{kind:'openRecording',state:'succeeded',stage:'complete',recording:null,inspectionId:'inspection-1',page:page() }));
   const pendingScan=restart.defer('get_virtual_workspace_job');

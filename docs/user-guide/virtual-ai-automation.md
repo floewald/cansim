@@ -138,6 +138,9 @@ unclean prefix. Maximum virtual duration/input bounds still apply. Save is a
 local durability receipt, not universal power-loss or hardware-capture proof.
 
 If a reply is lost, inspect the session/job; never blindly repeat a mutation.
+Discovery, Open and page calls are also non-idempotent job admissions: they may
+invalidate catalog handles or consume bounded job/reader slots, so do not retry
+them automatically after an uncertain reply.
 The UI preserves uncertainty until explicit acknowledgement. If a terminal job
 has expired, recovery may release the presentation's busy state only after the
 owner reports no active job; it does not recover the missing result or claim

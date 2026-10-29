@@ -363,6 +363,24 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
                 .any(|tool| tool["name"] == name)
         );
     }
+    for name in [
+        "cansim_recording_discover",
+        "cansim_recording_catalog_open",
+        "cansim_recording_open",
+        "cansim_recording_page",
+    ] {
+        let tool = listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap();
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(
+            tool["annotations"]["idempotentHint"], false,
+            "{name} admits a job and cannot be blindly retried"
+        );
+    }
     assert!(
         !listed["result"]["tools"]
             .as_array()

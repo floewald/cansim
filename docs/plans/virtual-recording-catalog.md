@@ -83,3 +83,41 @@ deadline changes. This is software and native virtual evidence, not physical
 servo, other-OS or hostile-filesystem acceptance. Commit the verified local
 slice; push and integration are separate authorization steps. Preserve unrelated
 HIL edits and the separate Rust gateway worktree.
+
+## Independent review and repair — 2026-10-29
+
+The user authorized pushing and merging after a review agent examines the slice.
+The agent found two P2 risks: an empty-owner discovery could be stranded or
+misattributed when a shared client opens a workspace, and read-only job
+admissions incorrectly advertised idempotence. Red-first React tests now cover
+same-owner arrival, foreign in-flight and completed results, and delayed foreign
+admission. Jobs carry the existing owner-scoped identity through admission and
+completion; old foreign state is discarded. Tool-list tests verify read-only but
+non-idempotent annotations for discovery, catalog Open, owned Open and paging.
+The same independent reviewer passed closure with no further findings. The
+[harness lesson](../engineering/harness-lessons-learned.md#2026-10-read-only-background-jobs-still-have-owner-and-retry-semantics)
+captures both reusable boundaries. Previous gates above predate these changes;
+re-run the affected core, native and frontend final gates before integration.
+
+The next core gate failed in two parallel background-recording tests: one
+observed missing recording state and one could not remove a nonempty test root.
+One remaining root belonged to the failing test process. Both helpers used
+only PID and clock nanoseconds, so a same-tick name collision is consistent with
+the symptoms; the exact root chosen by each failed test was not logged. A
+fixed-clock uniqueness test failed first; adding a per-process atomic counter
+to the test-only directory helper makes it and the full focused integration
+suite pass. Original temporary evidence and failed receipt
+`target/cansim/validation/1793281750556647000-27446-0/receipt.tsv` are retained.
+This is test isolation, not a claim about recording behavior or the hardware
+incident. Re-run the core gate on the repaired tree.
+
+Final repair evidence: core PASS in
+`target/cansim/validation/1793281839701284000-27859-0/receipt.tsv`; native
+test/strict lint PASS in
+`target/cansim/validation/1793281682168803000-27224-0/receipt.tsv`; reference
+frontend install/build/full aggregate PASS in
+`target/cansim/validation/1793281661740544000-26396-0/receipt.tsv`. Each reports
+unchanged sampled Git state. Native and frontend preceded the test-only root
+isolation change; their production inputs did not change. The same reviewer
+passed the narrow root-isolation follow-up. Final receipt-only documentation
+receives the Markdown and diff checks, not a repeated full gate.
