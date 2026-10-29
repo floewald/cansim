@@ -61,7 +61,7 @@ The independent review passed protocol semantics, ordering, provenance,
 permission and the stated limitations against the linked specification. A
 subsequent small report change adds explicit network identity, with its own
 red-first application/API assertion and refreshed producer fixture; the same
-reviewer passed that change. Final gates remain.
+reviewer passed that change. Final software-gate evidence is recorded below.
 
 | Acceptance / boundary | Focused evidence and near miss | Still unproven |
 | --- | --- | --- |
@@ -94,4 +94,13 @@ unchanged. The test sink now fails only a later intent after Arm; a red-first
 near miss shows an earlier observation is accepted, and the real audit reader
 asserts the Arm evidence survived before the Target intent failure. Focused
 tests pass, including 20 synthetic repeats; no physical control was attempted.
-Independent review passed the test-only repair; a fresh core gate remains.
+Independent review passed the test-only repair. The focused guarded-background
+group passed all 27 tests. The final core gate passed at `93cda68`, receipt
+`target/cansim/validation/1793315393282342000-33686-0/receipt.tsv`. Native and
+frontend gates passed at `8f65748`, receipts
+`target/cansim/validation/1793315046878604000-29237-0/receipt.tsv` and
+`target/cansim/validation/1793315046878635000-29236-0/receipt.tsv`; the later
+changes affect test infrastructure and documentation only. The separate macOS
+review build succeeded, but the Mac locked before its visual walkthrough. The
+producer-backed component test and native command test pass; they are not a
+claim of native visual rendering or user acceptance.

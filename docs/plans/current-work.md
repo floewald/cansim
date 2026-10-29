@@ -24,9 +24,10 @@ core failures and their verified test repairs. The new independent branch
 schedule with shared desktop/API intent. Feature checkpoint `8f65748` has
 focused tests, independent review and passing native/frontend gates. The core
 gate exposed a synthetic guarded-audit test race; the plan records the failed
-receipt, diagnostic reproduction and test-only repair. Resume with its review
-and a fresh core gate, then integrate if verified. No physical action or
-gateway-worktree access is authorized.
+receipt, diagnostic reproduction, reviewed test-only repair and passing final
+core gate. Integrate the reviewed branch and synchronize main. The separate
+Mac review build exists but native visual inspection is pending because the
+desktop locked. No physical action or gateway-worktree access is authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is
