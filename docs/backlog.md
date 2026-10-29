@@ -11,7 +11,7 @@ API boundaries; the bounded implementation is under final verification. CAN FD
 hardware selection and all physical work remain separately scoped.
 
 **AI bridge reliability follow-up:** investigate intermittent local socket
-request-read errors seen during full-suite attachment tests. Capture bounded,
+request-read and client read-timeout setup errors seen in attachment tests. Capture bounded,
 sanitized OS error kind and timing at the failing boundary before attempting a
 repair; neither the cause nor a connection to separate recording deadlines is
 established. Focused repeats and subsequent full gates passed, but do not prove

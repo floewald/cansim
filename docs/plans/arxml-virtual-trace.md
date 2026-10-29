@@ -194,11 +194,16 @@ checks and timed out in existing background recording tests. A test-only clippy
 style error was then corrected. A subsequent core gate passed those recording
 tests but two existing shared-tool tests reported local bridge read errors on
 attachment. Those six shared-tool tests passed when repeated with one test
-thread and in 30 normal-thread focused runs; the cause is not established. A
-full one-thread and normal-thread core gates passed on repeat. The
+thread and in 117 normal-thread focused runs. The 118th focused run failed
+with a different client response timeout-setup error after 0.08 seconds; a
+further 400 runs with temporary, sanitized OS-error diagnostics passed, so no
+error kind or OS code was captured. The temporary diagnostics were removed.
+Full one-thread and normal-thread core gates passed on repeat. The
 failed runs are retained, not relabelled as passes. Read-only diagnosis located
 the error on the server's request-read path, which collapses the OS error kind;
 the brief failing test run makes a full 500 ms timeout unlikely for those two
-attachment errors. Interrupted I/O is possible but unproved. The earlier
+attachment errors. Interrupted I/O is possible but unproved. The separate
+client error occurred while setting the socket read timeout, before reading;
+the underlying OS cause is unknown. The earlier
 background-recording deadline failure is separate and has no established
 connection to those errors. No HIL was accessed.

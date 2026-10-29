@@ -12,9 +12,11 @@ editors, while hardware/colleague feedback wait. The active independent branch
 decoded against original virtual servo facts, with shared desktop/MCP access.
 The owned example, focused tests, native walkthrough, frontend/native gates and
 independent review are complete. The default core gate reported intermittent
-local bridge read failures; isolated shared-tool tests passed 30 normal-thread
-repeats and both the one-thread and normal-thread full gates passed. The errors'
-underlying OS causes are unknown. Reconcile the recorded failure before
+local bridge read failures; isolated shared-tool tests passed 117 normal-thread
+repeats before a different timeout-setup error, then 400 temporarily instrumented
+repeats passed without capturing its cause. Both one-thread and normal-thread
+full gates passed on repeat. The errors' underlying OS causes are unknown.
+Reconcile the recorded failures before
 integration; then the
 next eligible slice is executable multi-ECU virtual CAN. No physical action or
 gateway-worktree access is authorized.
