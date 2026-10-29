@@ -184,7 +184,6 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-motor-workspace > p, .virtual-motor-workspace > details, .virtual-motor-workspace > div[aria-label="Virtual recording status"] p { margin: 5px 0; }
 .virtual-motor-workspace .virtual-dock-pane p { margin: 5px 0; }
 .virtual-motor-workspace > .filters { margin: 5px 0; }
-.virtual-run-summary strong { font-size: inherit; }
 .virtual-run-controls { margin: 5px 0; }
 .virtual-workspace-setup > .filters { margin: 5px 0; }
 .virtual-document-tools { display: flex; flex-wrap: wrap; align-items: start; gap: 6px 16px; margin: 5px 0; }
