@@ -19,15 +19,19 @@ make the first CAN implementation harder to reason about.
 
 ## Decision
 
+Status update: the [standalone LIN tracer](../plans/virtual-lin-tracer.md) now
+implements one bounded logical LIN schedule and typed header/response facts.
+It does not yet share a session clock with CAN or implement physical LIN.
+
 Use a narrow, shared session-level coordination boundary with separate
 protocol-owned models and ports.
 
-- **CAN is the only implemented protocol family now.** It owns Classic CAN,
+- **CAN is a separate protocol family.** It owns Classic CAN,
   CAN FD, CAN identifiers, frames, arbitration, capabilities, controller
   state, and CAN adapter operations.
-- **LIN remains a future, separate protocol module.** It will own LIN headers,
-  responses, schedules, checksums, capabilities, and LIN adapter operations
-  when a named LIN acceptance slice is approved.
+- **LIN is a separate protocol module.** It owns LIN headers, responses,
+  schedules, checksums, capabilities and adapter operations as each is
+  implemented. The current tracer covers only the bounded logical profile.
 - Shared application/domain services may coordinate session lifecycle, virtual
   clock ownership, event identity/provenance, recording/audit integration, and
   passive trace subscriptions. A shared event envelope may carry only such
@@ -67,8 +71,9 @@ than an implicit generic event bus.
 - Time correlation across physical adapters is not implied by a globally
   ordered recording stream. F2 must define clock domains, uncertainty, and
   deterministic virtual ordering.
-- No LIN crate, placeholder LIN enum variant, generic protocol registry,
-  plugin mechanism, or cross-protocol mapping is introduced by this decision.
+- This decision originally introduced no LIN crate, placeholder LIN enum
+  variant, generic protocol registry, plugin mechanism, or cross-protocol
+  mapping. The later standalone LIN tracer implements typed LIN behavior.
   That avoids delaying the CAN tracer bullet with speculative abstraction.
 - F1 now defines the CAN frame/event vocabulary within this boundary; F3, F5,
   and future LIN work define their own detailed recording, safety, and

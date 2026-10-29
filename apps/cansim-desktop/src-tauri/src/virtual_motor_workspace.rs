@@ -768,6 +768,12 @@ pub(crate) async fn load_virtual_motor_workspace(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+pub(crate) fn run_virtual_lin_demo() -> Result<serde_json::Value, String> {
+    let report = cansim_application::virtual_lin_demo()?;
+    Ok(cansim_automation::virtual_lin_demo_json(&report))
+}
+
+#[tauri::command]
 pub(crate) fn run_virtual_two_motor_demo(
     target_a: u16,
     target_b: u16,
@@ -1023,6 +1029,27 @@ pub(crate) async fn disable_virtual_ai_access(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn isolated_lin_demo_returns_real_report_without_touching_owner() {
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let result = run_virtual_lin_demo().unwrap();
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/virtual-lin-demo-report.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            result, fixture,
+            "component fixture must match the native producer"
+        );
+        assert_eq!(result["ownership"], "isolated_lin_demo");
+        assert_eq!(result["events"].as_array().unwrap().len(), 10);
+        let after = owner.current().unwrap();
+        assert_eq!(before.token, after.token);
+        assert_eq!(before.revision, after.revision);
+        assert_eq!(before.virtual_time_ns, after.virtual_time_ns);
+    }
 
     #[test]
     fn isolated_two_motor_demo_returns_real_report_without_touching_owner() {

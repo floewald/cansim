@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 mod background_virtual_workspace;
 mod virtual_arxml;
 mod virtual_automation;
+mod virtual_lin_demo;
 mod virtual_motor_project;
 mod virtual_project;
 mod virtual_project_probe;
@@ -17,6 +18,7 @@ pub use background_virtual_workspace::{
     BackgroundVirtualWorkspace, VirtualRecordingCatalogEntry, VirtualRecordingSnapshot,
     VirtualWorkspaceJobSnapshot,
 };
+pub use cansim_lin::{LinEvent, LinFact, LinParticipant};
 use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -29,6 +31,7 @@ pub use virtual_automation::{
     SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,
     VirtualAutomationSnapshot, VirtualAutomationWorkspace,
 };
+pub use virtual_lin_demo::{VirtualLinReport, virtual_lin_demo};
 pub use virtual_project::{
     CanProjectConnection, CanProjectNetwork, CanProjectParticipant, CanProjectPort,
     VirtualProjectDefinition, VirtualProjectSpec,

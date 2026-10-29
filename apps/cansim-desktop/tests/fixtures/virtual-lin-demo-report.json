@@ -1,0 +1,131 @@
+{
+  "api_version": 1,
+  "at_ns": "50000000",
+  "events": [
+    {
+      "at_ns": "10000000",
+      "break": "symbolic",
+      "identifier": 16,
+      "kind": "header",
+      "participant": "lin_controller",
+      "protected_identifier": 80,
+      "sequence": "1",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "10000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "header_sequence": "1",
+      "kind": "response",
+      "participant": "lin_responder",
+      "sequence": "2"
+    },
+    {
+      "at_ns": "20000000",
+      "break": "symbolic",
+      "identifier": 16,
+      "kind": "header",
+      "participant": "lin_controller",
+      "protected_identifier": 80,
+      "sequence": "3",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "20000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "header_sequence": "3",
+      "kind": "response",
+      "participant": "lin_responder",
+      "sequence": "4"
+    },
+    {
+      "at_ns": "30000000",
+      "break": "symbolic",
+      "identifier": 16,
+      "kind": "header",
+      "participant": "lin_controller",
+      "protected_identifier": 80,
+      "sequence": "5",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "30000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "header_sequence": "5",
+      "kind": "response",
+      "participant": "lin_responder",
+      "sequence": "6"
+    },
+    {
+      "at_ns": "40000000",
+      "break": "symbolic",
+      "identifier": 16,
+      "kind": "header",
+      "participant": "lin_controller",
+      "protected_identifier": 80,
+      "sequence": "7",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "40000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "header_sequence": "7",
+      "kind": "response",
+      "participant": "lin_responder",
+      "sequence": "8"
+    },
+    {
+      "at_ns": "50000000",
+      "break": "symbolic",
+      "identifier": 16,
+      "kind": "header",
+      "participant": "lin_controller",
+      "protected_identifier": 80,
+      "sequence": "9",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "50000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "header_sequence": "9",
+      "kind": "response",
+      "participant": "lin_responder",
+      "sequence": "10"
+    }
+  ],
+  "evidence": "Logical LIN-only session; same-time ordered events do not model wire duration or a shared CAN clock. No LDF, recording, physical bus or hardware.",
+  "network_id": "lin_demo",
+  "ownership": "isolated_lin_demo",
+  "period_ms": 10,
+  "profile": "lin-unconditional-enhanced-v1"
+}

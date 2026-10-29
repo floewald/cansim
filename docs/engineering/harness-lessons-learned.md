@@ -854,3 +854,14 @@ project revision do not select a codec. Include the behavior profile and fixed
 publication setting in the report itself, and verify the application, API and
 desktop all retain the identity. This does not turn a transient report into a
 recording or prove hardware behavior.
+
+## 2026-10: Inject the intended audit failure, not an unrelated in-flight fact
+
+A synthetic guarded-control test enabled a sink-wide failure after observing
+an Arm grant, while that grant's required audit evidence could still be queued.
+One diagnostic repeat showed the earlier evidence failing and the selection
+guard correctly refusing a queued Target. To test the intended Target-intent
+failure, restrict the test-only injector to the next intent and verify the
+earlier Arm evidence persists. Never weaken the selection guard or retry the
+action to hide an authority transition. The original gate log lacked the entry
+identity, so the diagnostic repeat does not prove its exact cause.

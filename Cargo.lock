@@ -245,6 +245,7 @@ version = "0.1.0"
 dependencies = [
  "cansim-core",
  "cansim-definition",
+ "cansim-lin",
  "cansim-motor-target-v1",
  "cansim-motor-v1",
  "cansim-physical",
@@ -316,6 +317,13 @@ dependencies = [
  "cansim-motor-target-v1",
  "cansim-physical",
  "serialport",
+]
+
+[[package]]
+name = "cansim-lin"
+version = "0.1.0"
+dependencies = [
+ "cansim-core",
 ]
 
 [[package]]

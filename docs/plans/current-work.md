@@ -13,14 +13,21 @@ accepted-socket race has a red-first regression and reviewed fix; controlled
 experiments reproduce a plausible client-error chain but the original error's
 OS code was not captured, so its exact cause remains unknown.
 
-The active independent branch `codex/virtual-multiecu-servo` starts at
-`ac1a985`. Its [deep-lane plan](virtual-multiecu-servo.md) delivers a bounded
+[PR127](https://github.com/floewald/cansim/pull/127) merged at `1f25910` and
+main was synchronized. Its [deep-lane plan](virtual-multiecu-servo.md) delivers a bounded
 shared-clock virtual example using real servo behaviors on separate CAN
 networks, with desktop and API access. Independent review, focused tests, a
 native walkthrough and all relevant gates pass; the plan records two earlier
-core failures and their verified test repairs. Next: integrate this reviewed
-branch, synchronize main and plan the independently scoped virtual LIN tracer.
-No physical action or gateway-worktree access is authorized.
+core failures and their verified test repairs. The new independent branch
+`codex/virtual-lin-tracer` starts at `1f25910`; its
+[plan](virtual-lin-tracer.md) selects a standalone, bounded logical LIN
+schedule with shared desktop/API intent. Feature checkpoint `8f65748` has
+focused tests, independent review and passing native/frontend gates. The core
+gate exposed a synthetic guarded-audit test race; the plan records the failed
+receipt, diagnostic reproduction, reviewed test-only repair and passing final
+core gate. Integrate the reviewed branch and synchronize main. The separate
+Mac review build exists but native visual inspection is pending because the
+desktop locked. No physical action or gateway-worktree access is authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is
