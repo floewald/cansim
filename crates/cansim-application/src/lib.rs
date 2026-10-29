@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 mod background_virtual_workspace;
 mod virtual_automation;
+mod virtual_project;
 pub use background_virtual_workspace::{
     BackgroundVirtualWorkspace, VirtualRecordingCatalogEntry, VirtualRecordingSnapshot,
     VirtualWorkspaceJobSnapshot,
@@ -20,6 +21,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub use virtual_automation::{
     SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,
     VirtualAutomationSnapshot, VirtualAutomationWorkspace,
+};
+pub use virtual_project::{
+    CanProjectConnection, CanProjectNetwork, CanProjectParticipant, CanProjectPort,
+    VirtualProjectDefinition, VirtualProjectSpec,
 };
 
 use cansim_core::{

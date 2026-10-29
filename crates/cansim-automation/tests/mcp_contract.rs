@@ -54,6 +54,7 @@ fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
         [
             "cansim_capabilities",
             "cansim_workspace_validate",
+            "cansim_virtual_project_validate",
             "cansim_session_inspect"
         ]
     );
@@ -226,4 +227,51 @@ fn full_run_returns_bounded_original_rows_receipts_and_explicit_omissions() {
         final_state["result"]["structuredContent"]["omitted_operations"],
         "3"
     );
+}
+
+#[test]
+fn virtual_project_validation_is_read_only_and_rejects_dangling_connections() {
+    let mut server = server(false);
+    initialize(&mut server);
+    let listed = call(&mut server, 2, "tools/list", json!({}));
+    let entry = listed["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "cansim_virtual_project_validate")
+        .unwrap();
+    let project = entry["inputSchema"]["properties"]["document"]["examples"][0]
+        .as_str()
+        .unwrap();
+    assert_eq!(
+        project,
+        include_str!("../../../examples/virtual-project/two-can-networks.json")
+    );
+    let before = tool(&mut server, 3, "cansim_session_inspect", json!({}));
+    let validated = tool(
+        &mut server,
+        4,
+        "cansim_virtual_project_validate",
+        json!({"document":project}),
+    );
+    assert_eq!(validated["result"]["isError"], false);
+    let result = &validated["result"]["structuredContent"];
+    assert_eq!(result["project_id"], "two_networks");
+    assert_eq!(result["network_count"], 2);
+    assert_eq!(result["participant_count"], 4);
+    assert_eq!(result["executable"], false);
+    let bad = project.replacen(
+        "\"network_id\": \"can_a\"",
+        "\"network_id\": \"missing\"",
+        1,
+    );
+    let rejected = tool(
+        &mut server,
+        5,
+        "cansim_virtual_project_validate",
+        json!({"document":bad}),
+    );
+    assert_eq!(rejected["result"]["isError"], true);
+    let after = tool(&mut server, 6, "cansim_session_inspect", json!({}));
+    assert_eq!(before["result"], after["result"]);
 }

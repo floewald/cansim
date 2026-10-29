@@ -2,18 +2,31 @@ use cansim_recording_local::{VirtualCatalogError, scan_virtual_catalog};
 use std::{
     fs,
     path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 fn root() -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "cansim-catalog-{}-{}",
-        std::process::id(),
+    root_at(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+    )
+}
+fn root_at(stamp: u128) -> PathBuf {
+    static NEXT_ROOT: AtomicU64 = AtomicU64::new(0);
+    std::env::temp_dir().join(format!(
+        "cansim-catalog-{}-{}-{}",
+        std::process::id(),
+        stamp,
+        NEXT_ROOT.fetch_add(1, Ordering::Relaxed)
     ))
+}
+
+#[test]
+fn test_roots_do_not_collide_within_one_clock_tick() {
+    assert_ne!(root_at(123), root_at(123));
 }
 
 #[test]

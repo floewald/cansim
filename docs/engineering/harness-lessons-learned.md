@@ -824,3 +824,17 @@ B applies at30. Check coincident deadlines as well as ordinary period spacing.
 One scheduler/phase order remains necessary, but it does not alone prove every
 fixture's sample-and-apply semantics. This is virtual software evidence, not
 wire timing or historical ESP fault diagnosis.
+
+## 2026-10: An AI validation operation needs discoverable input
+
+The virtual-project review found that a validation tool exposed a JSON string
+but not the document shape, leaving a client without repository access unable
+to construct valid input. Publish a bounded complete example or schema through
+the tool itself, then test retrieving that exact example and sending it through
+the actual validation operation. A guide alone is not tool discoverability.
+
+Separate catalog tests also exposed a potential same-clock temporary-root
+collision. Generate test roots with process identity, clock and a per-process
+counter; force an equal-clock pair in the regression. The observed AlreadyExists
+alone does not prove that its cause was a shared clock tick or exclude stale
+paths across process lifetimes.
