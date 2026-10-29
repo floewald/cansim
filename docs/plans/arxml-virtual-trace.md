@@ -204,6 +204,9 @@ the error on the server's request-read path, which collapses the OS error kind;
 the brief failing test run makes a full 500 ms timeout unlikely for those two
 attachment errors. Interrupted I/O is possible but unproved. The separate
 client error occurred while setting the socket read timeout, before reading;
-the underlying OS cause is unknown. The earlier
+the underlying OS cause is unknown. A separate local loopback probe rejected
+an exactly zero timeout with `InvalidInput` and accepted 1 ns, 1 µs and 5 s;
+the observed fast test does not establish that its remaining timeout was zero.
+The earlier
 background-recording deadline failure is separate and has no established
 connection to those errors. No HIL was accessed.
