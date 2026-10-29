@@ -9,8 +9,9 @@ PR114 merged at `a3a8226`; synchronized main is the base for
 its virtual/native/MCP evidence and the unresolved first-gate socket read error.
 The user requested a small editable virtual Bench topology and then a strategy,
 architecture and backlog discussion. The [topology decision checkpoint](virtual-topology-authoring.md)
-records the current implementation constraints and pending user choice. After
-that choice, select a bounded contract and continue delivery on this branch.
+records the current implementation constraints. The user prefers a broader
+architecture for multiple ECUs and CAN/CAN FD/LIN. Discuss the linked draft,
+then select a bounded implementation contract and continue on this branch.
 Preserve the original HIL edits and experiment worktree. No serial, hardware or
 actuator action is authorized.
 

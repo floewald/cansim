@@ -2,10 +2,10 @@
 
 Branch `codex/virtual-topology-authoring`, from synchronized main `a3a8226`
 (PR114 merged). The user requests a small editable virtual Bench topology,
-shared UI/API behavior, and a strategy/backlog discussion afterward. They have
-been asked whether to start with a bounded executable tracer or first design the
-general project/topology model. The answer is pending. Do not silently select a
-foundational storage or simulation contract while this decision is open.
+shared UI/API behavior, and a strategy/backlog discussion afterward. The user prefers investing in a broader architecture for multiple ECUs and
+CAN/CAN FD/LIN networks. The [architecture discussion draft](multi-network-workspace-architecture.md)
+identifies the current foundations, proposed boundaries and open choices. It is
+not an accepted schema or permission to operate hardware.
 
 ## Current facts
 
@@ -42,9 +42,9 @@ access, arbitrary frame sender, or new scheduler follows from this choice.
 
 ## Resume
 
-After the user chooses, reconcile current Git and PR state, write a bounded
-acceptance plan including an AI/API impact check, then use red-first behavior
-and producer/consumer tests. Independent review and the risk-appropriate final
+Discuss the draft and agree the relevant boundaries; then reconcile current Git
+and PR state, write a bounded acceptance plan including an AI/API impact check,
+and use red-first behavior and producer/consumer tests. Independent review and the risk-appropriate final
 software gates precede any integration. Use a Python virtual environment for
 tests. The original checkout's HIL edits and the separate Rust experiment must
 remain untouched. After implementation, discuss strategy, architectural choices
