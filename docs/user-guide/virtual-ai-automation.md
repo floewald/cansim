@@ -393,8 +393,9 @@ allowed CAN FD form, not hardware capability or physical timing. The `revision`
 is a positive u64 represented as a canonical decimal string; it is a document
 label, not yet a server-enforced revision or globally unique identity. Documents
 are limited to 49152 UTF-8 bytes. Unknown fields, duplicate JSON fields, LIN,
-physical mode and unresolved references are rejected. Saving, starting a project,
-behavior models, broader protocol support and UI authoring remain future work.
+physical mode and unresolved references are rejected. General project saving,
+execution, behavior authoring, broader protocol support and UI editing remain
+future work; the isolated two-motor example below is deliberately narrower.
 
 `cansim_virtual_project_probe` uses the same document to run a short, isolated
 virtual-only connectivity probe; it requires explicit virtual-control access.
@@ -412,3 +413,23 @@ without invented observations. At most 32 frames are emitted. These fixed
 frames exercise logical delivery; they do not execute ECU behavior, model wire
 arbitration, prove physical delivery or access hardware. Read-only clients
 cannot invoke the probe; revocation prevents new admissions.
+
+### Run the isolated two-motor demonstration
+
+An authorized virtual-control client can call `cansim_virtual_two_motor_demo`
+with `{"target_a":600,"target_b":0}`. Both target values are integers from
+0 to 1000 fixture ticks. The operation builds the same bundled setup used by
+the desktop Bench action, sends one real Classic CAN target command on each
+network, and advances their shared virtual clock by exactly 100 ms. It returns
+the full frozen topology and behavior bindings, each motor's final position,
+and the original observation sequence, virtual nanoseconds, network, source
+port, identifier and bytes. Each simulated motor uses `motor-target-v1`;
+the expected final positions for the example above are 10 and 0 ticks.
+
+The operation owns a private finite session: it does not change, advance or
+replace the active desktop workspace, and it has no recording. Its result is
+only in the response. Read-only clients cannot call it; revoked access refuses
+new requests. Failure is reported without an automatic retry; repeat an
+intentional demonstration only on a new request. This bundled example does not
+provide general project execution, behavior editing, CAN FD fixture behavior,
+LIN, wire timing or hardware evidence.

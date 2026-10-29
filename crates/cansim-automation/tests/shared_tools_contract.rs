@@ -53,7 +53,9 @@ fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
         .unwrap()
         .iter()
         .filter(|t| {
-            t["annotations"]["readOnlyHint"] == false && t["name"] != "cansim_virtual_project_probe"
+            t["annotations"]["readOnlyHint"] == false
+                && t["name"] != "cansim_virtual_project_probe"
+                && t["name"] != "cansim_virtual_two_motor_demo"
         })
     {
         assert!(
@@ -141,6 +143,61 @@ fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
 }
 
 #[test]
+fn isolated_motor_demo_requires_permission_matches_application_and_respects_revocation() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut reader = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    let mut writer = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
+    init(&mut reader);
+    init(&mut writer);
+    let args = json!({"target_a":600,"target_b":0});
+    assert!(
+        tool(
+            &mut reader,
+            2,
+            "cansim_virtual_two_motor_demo",
+            args.clone()
+        )["error"]
+            .is_object()
+    );
+    let expected = cansim_application::bundled_two_motor_project(600, 0)
+        .unwrap()
+        .run()
+        .unwrap();
+    let response = tool(
+        &mut writer,
+        2,
+        "cansim_virtual_two_motor_demo",
+        args.clone(),
+    );
+    assert_eq!(
+        response["result"]["structuredContent"],
+        cansim_automation::virtual_motor_project_report_json(&expected)
+    );
+    let content = &response["result"]["structuredContent"];
+    assert_eq!(content["ownership"], "isolated_motor_demo");
+    assert_eq!(content["profile"], "motor-target-v1");
+    assert_eq!(content["status_period_ms"], 100);
+    assert_eq!(content["motors"][0]["position_ticks"], 10);
+    assert_eq!(content["motors"][1]["position_ticks"], 0);
+    assert_eq!(content["observations"].as_array().unwrap().len(), 4);
+    assert_eq!(content["observations"][0]["identifier_format"], "standard");
+    assert_eq!(content["observations"][0]["frame_form"], "classic_data");
+    assert_eq!(content["bindings"][0]["target_ticks"], 600);
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    assert!(owner.lock().unwrap().current().is_err());
+    let invalid = tool(
+        &mut writer,
+        3,
+        "cansim_virtual_two_motor_demo",
+        json!({"target_a":1001,"target_b":0}),
+    );
+    assert_eq!(invalid["result"]["isError"], true);
+    bridge.close().unwrap();
+    assert!(tool(&mut writer, 4, "cansim_virtual_two_motor_demo", args)["error"].is_object());
+}
+
+#[test]
 fn shared_read_only_and_revocation_refuse_without_engine_mutation() {
     let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
     let lease = Arc::new(AtomicBool::new(true));
@@ -223,7 +280,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 15 } else { 6 }
+            if writable { 16 } else { 6 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(
