@@ -4,13 +4,15 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
-PR113 merged at `a93cdcc`; synchronized main is the base for
-`codex/saved-recording-signal-analysis`. The user requested saved recording
-trace/signal analysis and a separate small editable virtual Bench topology,
-then a strategy/architecture/backlog discussion. Start with the
-[saved recording plan](saved-recording-signal-analysis.md); integrate before
-branching for topology. Preserve the original HIL edits and experiment worktree.
-No serial, hardware or actuator action is authorized.
+PR114 merged at `a3a8226`; synchronized main is the base for
+`codex/virtual-topology-authoring`. The saved-recording analysis plan records
+its virtual/native/MCP evidence and the unresolved first-gate socket read error.
+The user requested a small editable virtual Bench topology and then a strategy,
+architecture and backlog discussion. The [topology decision checkpoint](virtual-topology-authoring.md)
+records the current implementation constraints and pending user choice. After
+that choice, select a bounded contract and continue delivery on this branch.
+Preserve the original HIL edits and experiment worktree. No serial, hardware or
+actuator action is authorized.
 
 ## Previous recording slice
 
