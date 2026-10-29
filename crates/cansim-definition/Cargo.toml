@@ -6,3 +6,5 @@ rust-version.workspace = true
 
 [dependencies]
 cansim-core = { path = "../cansim-core" }
+
+quick-xml = "0.42"

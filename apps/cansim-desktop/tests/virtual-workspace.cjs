@@ -42,6 +42,7 @@ function harness(preview = false) {
         } },
     };
     if (name === './desktopBridge') return { browserPreview: preview, invoke(command, args) {
+      if (command === 'get_virtual_arxml_selection') return Promise.resolve({revision:'0', digest:null, channelPath:null});
       if (command === 'virtual_graphics_detached') return Promise.resolve(null);
       // Startup/poll races use the real-reconciler companion regression. This
       // manual-lifecycle harness starts with no owner and never advances timers.

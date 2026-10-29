@@ -87,7 +87,8 @@ fn read_message(
     limit: usize,
     timeout: Duration,
 ) -> Result<Vec<u8>, String> {
-    let deadline = Instant::now() + timeout;
+    let started = Instant::now();
+    let deadline = started + timeout;
     let mut bytes = Vec::new();
     let mut buffer = [0; 2048];
     loop {
@@ -96,10 +97,10 @@ fn read_message(
             .ok_or("desktop read deadline exceeded")?;
         stream
             .set_read_timeout(Some(remaining))
-            .map_err(|_| "desktop read setup failed")?;
+            .map_err(|error| format!("desktop read setup failed [kind={:?} os={:?} elapsed_us={} remaining_ns={} received_bytes={}]", error.kind(), error.raw_os_error(), started.elapsed().as_micros(), remaining.as_nanos(), bytes.len()))?;
         let count = stream
             .read(&mut buffer)
-            .map_err(|_| "desktop read failed or timed out")?;
+            .map_err(|error| format!("desktop read failed or timed out [kind={:?} os={:?} elapsed_us={} remaining_ns={} received_bytes={}]", error.kind(), error.raw_os_error(), started.elapsed().as_micros(), remaining.as_nanos(), bytes.len()))?;
         if count == 0 {
             return Err("desktop message incomplete".into());
         }
@@ -256,6 +257,12 @@ fn process(
     lease: &AtomicBool,
 ) -> Reply {
     let result = (|| {
+        // On macOS an accepted socket inherits the listener's nonblocking
+        // mode. Normalize it before applying the bounded read/write deadlines;
+        // otherwise a request that has not arrived yet fails immediately.
+        stream
+            .set_nonblocking(false)
+            .map_err(|_| "desktop request: cannot configure socket")?;
         let bytes = read_message(stream, MAX_MESSAGE_BYTES, IO_TIMEOUT)
             .map_err(|error| format!("desktop request: {error}"))?;
         let request: Request =
@@ -380,6 +387,109 @@ mod tests {
     }
 
     #[test]
+    fn accepted_connection_waits_for_delayed_valid_request_within_deadline() {
+        check_delayed_request(false);
+        check_delayed_request(true);
+    }
+
+    fn check_delayed_request(revoke_before_send: bool) {
+        let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+        let lease = Arc::new(AtomicBool::new(true));
+        let shared_owner: DesktopOwner = owner.clone().into();
+        let worker_owner = shared_owner.clone();
+        let worker_lease = lease.clone();
+        let mut facade = McpServer::shared(owner.clone(), lease.clone(), false).unwrap();
+        let token = "a".repeat(64);
+        let info = BridgeInfo {
+            instance_id: owner.lock().unwrap().instance_id().into(),
+            allow_control: false,
+            recording_jobs: false,
+        };
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let (mut server, _) = loop {
+            match listener.accept() {
+                Ok(connection) => break connection,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    assert!(Instant::now() < deadline, "loopback accept timed out");
+                    std::thread::park_timeout(Duration::from_millis(1));
+                }
+                Err(error) => panic!("loopback accept failed: {error}"),
+            }
+        };
+        // Linux normally returns blocking accepted sockets; make the macOS
+        // inherited state explicit so the regression exercises it everywhere.
+        server.set_nonblocking(true).unwrap();
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (reply_tx, reply_rx) = std::sync::mpsc::channel();
+        let server_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            let mut seen = HashSet::new();
+            started_tx.send(()).unwrap();
+            let reply = process(
+                &mut server,
+                &server_token,
+                &mut seen,
+                &mut facade,
+                &info,
+                &worker_owner,
+                &worker_lease,
+            );
+            write_message(&mut server, &reply, MAX_REPLY_BYTES, IO_TIMEOUT).unwrap();
+            reply_tx.send(reply).unwrap();
+        });
+        started_rx.recv().unwrap();
+        let early = reply_rx.recv_timeout(Duration::from_millis(50));
+        let arrived_too_early = early.is_ok();
+        if early.is_err() {
+            if revoke_before_send {
+                shared_owner.revoke(&lease).unwrap();
+            }
+            let request = Request {
+                version: 1,
+                token,
+                request_id: "delayed-hello".into(),
+                operation: Operation::Hello,
+            };
+            write_message(&mut client, &request, MAX_MESSAGE_BYTES, CLIENT_TIMEOUT).unwrap();
+        }
+        let reply = match early {
+            Ok(reply) => reply,
+            Err(_) => reply_rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+        };
+        worker.join().unwrap();
+        let wire_reply: Option<Reply> = if arrived_too_early {
+            None
+        } else {
+            Some(
+                serde_json::from_slice(
+                    &read_message(&mut client, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap(),
+                )
+                .unwrap(),
+            )
+        };
+        assert!(
+            !arrived_too_early,
+            "an idle request must wait for bytes or deadline"
+        );
+        if revoke_before_send {
+            assert!(matches!(reply, Reply::Error { message } if message.contains("disabled")));
+            assert!(
+                matches!(wire_reply, Some(Reply::Error { message }) if message.contains("disabled"))
+            );
+        } else {
+            assert!(
+                matches!(reply, Reply::Ok { .. }),
+                "a valid request within the deadline must succeed"
+            );
+            assert!(matches!(wire_reply, Some(Reply::Ok { .. })));
+        }
+        assert_eq!(owner.lock().unwrap().revision(), 0);
+    }
+
+    #[test]
     fn replay_failed_request_http_and_old_credentials_never_mutate() {
         let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
         let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
@@ -405,12 +515,27 @@ mod tests {
         .unwrap();
         assert!(matches!(reply, Reply::Error { .. }));
         let mut incomplete = TcpStream::connect(bridge.endpoint()).unwrap();
-        incomplete.write_all(b"{").unwrap();
+        incomplete.write_all(b"{\"token\":\"do-not-report").unwrap();
+        let partial_started = Instant::now();
         let reply: Reply = serde_json::from_slice(
             &read_message(&mut incomplete, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap(),
         )
         .unwrap();
-        assert!(matches!(reply, Reply::Error { .. }));
+        let Reply::Error { message } = reply else {
+            panic!("partial request must be refused");
+        };
+        assert!(
+            message.contains("kind="),
+            "OS error category must remain diagnosable"
+        );
+        assert!(message.contains("elapsed_us="));
+        assert!(message.contains("remaining_ns="));
+        assert!(
+            !message.contains("do-not-report"),
+            "diagnostics must not expose request contents"
+        );
+        assert!(partial_started.elapsed() >= Duration::from_millis(250));
+        assert!(partial_started.elapsed() < Duration::from_secs(2));
         bridge.close().unwrap();
         let mut second = DesktopBridge::start(owner.clone(), true).unwrap();
         assert_ne!(old_token, second.token());

@@ -23,6 +23,7 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
   let current = null, access = disabledAccess;
   const calls = [], deferred = new Map(), responders = new Map(), out = {};
   async function invoke(command, args) {
+    if (command === 'get_virtual_arxml_selection') return {revision:'0', digest:null, channelPath:null};
     calls.push({command, args});
     const pause = deferred.get(command);
     if (pause) {deferred.delete(command); return pause.promise;}

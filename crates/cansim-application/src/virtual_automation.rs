@@ -52,6 +52,8 @@ pub struct SharedVirtualWorkspace {
     session: Option<MotorWorkspaceSession>,
     operations: VecDeque<VirtualAutomationReceipt>,
     total_operations: u64,
+    arxml_revision: u64,
+    arxml_binding: Option<crate::virtual_arxml::ArxmlBinding>,
 }
 
 impl Default for SharedVirtualWorkspace {
@@ -74,11 +76,84 @@ impl Default for SharedVirtualWorkspace {
             session: None,
             operations: VecDeque::new(),
             total_operations: 0,
+            arxml_revision: 0,
+            arxml_binding: None,
         }
     }
 }
 
 impl SharedVirtualWorkspace {
+    /// Metadata describes a binding only while it belongs to this exact run.
+    #[must_use]
+    pub fn arxml_selection(&self) -> crate::ArxmlSelectionInfo {
+        let binding = self
+            .arxml_binding
+            .as_ref()
+            .filter(|item| item.token == self.token);
+        crate::ArxmlSelectionInfo {
+            revision: self.arxml_revision,
+            digest: binding.map(|item| item.definition.digest.clone()),
+            channel_path: binding
+                .map(|item| item.definition.definition.channels()[0].path().to_owned()),
+        }
+    }
+
+    /// Installs prepared inert data only if both run and interpretation still
+    /// match the operator's view. Parsing must happen before acquiring the lock.
+    pub fn install_arxml(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+        expected_arxml_revision: u64,
+        definition: crate::PreparedVirtualArxml,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.selected(token)?;
+        if self.revision != expected_revision || self.arxml_revision != expected_arxml_revision {
+            return Err("stale virtual run or ARXML selection revision".into());
+        }
+        let revision = self
+            .arxml_revision
+            .checked_add(1)
+            .ok_or("ARXML selection revision exhausted")?;
+        self.arxml_binding = Some(crate::virtual_arxml::ArxmlBinding { token, definition });
+        self.arxml_revision = revision;
+        Ok(self.arxml_selection())
+    }
+
+    pub fn clear_arxml(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+        expected_arxml_revision: u64,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.selected(token)?;
+        if self.revision != expected_revision || self.arxml_revision != expected_arxml_revision {
+            return Err("stale virtual run or ARXML selection revision".into());
+        }
+        let revision = self
+            .arxml_revision
+            .checked_add(1)
+            .ok_or("ARXML selection revision exhausted")?;
+        self.arxml_binding = None;
+        self.arxml_revision = revision;
+        Ok(self.arxml_selection())
+    }
+
+    /// Derives values from the copied bounded snapshot without changing it.
+    pub fn project_arxml(&self) -> Result<crate::ArxmlTraceProjection, String> {
+        let snapshot = self.current()?;
+        let binding = self
+            .arxml_binding
+            .as_ref()
+            .filter(|item| item.token == snapshot.token)
+            .ok_or("no ARXML definition is bound to this virtual run")?;
+        Ok(crate::virtual_arxml::project(
+            snapshot,
+            binding,
+            self.arxml_revision,
+        ))
+    }
+
     #[must_use]
     pub fn instance_id(&self) -> &str {
         &self.instance_id
@@ -219,6 +294,9 @@ impl SharedVirtualWorkspace {
         self.session = Some(MotorWorkspaceSession::new(definition));
         self.token = token;
         self.revision = revision;
+        // An interpretation is scoped to one run and must not retain its
+        // imported definition after that run is replaced.
+        self.arxml_binding = None;
         // Replacement starts a new evidence scope; old tokens cannot select it.
         self.operations.clear();
         self.total_operations = 0;
@@ -304,6 +382,37 @@ impl VirtualAutomationWorkspace {
 
     pub fn inspect(&self) -> Result<VirtualAutomationSnapshot, String> {
         self.owner.current()
+    }
+
+    #[must_use]
+    pub fn arxml_selection(&self) -> crate::ArxmlSelectionInfo {
+        self.owner.arxml_selection()
+    }
+
+    pub fn install_arxml(
+        &mut self,
+        token: u64,
+        revision: u64,
+        arxml_revision: u64,
+        definition: crate::PreparedVirtualArxml,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.require_control()?;
+        self.owner
+            .install_arxml(token, revision, arxml_revision, definition)
+    }
+
+    pub fn clear_arxml(
+        &mut self,
+        token: u64,
+        revision: u64,
+        arxml_revision: u64,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.require_control()?;
+        self.owner.clear_arxml(token, revision, arxml_revision)
+    }
+
+    pub fn project_arxml(&self) -> Result<crate::ArxmlTraceProjection, String> {
+        self.owner.project_arxml()
     }
 
     fn require_control(&self) -> Result<(), String> {

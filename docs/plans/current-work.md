@@ -4,18 +4,40 @@ Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
+PR125 merged at `3d00602`; `main` was synchronized. The user selected the
+hardware-independent order ARXML → executable multi-ECU CAN → virtual LIN →
+editors, while hardware/colleague feedback wait. The active independent branch
+`codex/arxml-virtual-trace` starts at `3d00602`. Its
+[deep-lane plan](arxml-virtual-trace.md) implements a bounded ARXML CAN profile
+decoded against original virtual servo facts, with shared desktop/MCP access.
+Draft [PR126](https://github.com/floewald/cansim/pull/126) contains the reviewed
+software outcome and the preserved intermittent bridge investigation.
+The owned example, focused tests, native walkthrough, frontend/native gates and
+independent review are complete. The default core gate reported intermittent
+local bridge read failures; isolated shared-tool tests passed 117 normal-thread
+repeats before a different timeout-setup error, then 400 temporarily instrumented
+repeats passed without capturing its cause. Both one-thread and normal-thread
+full gates passed on repeat. The user selected investigation before merge. A
+macOS nonblocking accepted-socket race was reproduced and a bounded repair plus
+red-first test passed independent transport review. Further controlled loopback
+experiments reproduced a plausible chain from that race to the recorded client
+timeout-setup symptom; its historical OS error remains unknown. Safe diagnostics
+and a real socket response regression are included; independent review and the
+full core gate passed after that change. The next eligible slice after
+integration is executable multi-ECU virtual CAN. No physical action or
+gateway-worktree access is authorized.
+
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is
 supported by evidence. Its independent local branch is
 `codex/virtual-workspace-ax-investigation` at `46e7bf2`, based on `18aeea3`;
 its diagnostics are not merged. The user explicitly selected the demo guide
 while that branch remains open, an exception to the default sequential workflow.
-The independent `codex/mac-virtual-demo-entry` branch starts from synchronized
-`main` `18aeea3` and has no dependency on the parked branch. Its
-[plan](mac-virtual-demo-entry.md) covers a source-run Mac presenter route,
-stale guide corrections and AI/API verification. Integrate this outcome first;
-reconcile the parked branch before returning to it. No physical action is
-authorized.
+The independent `codex/mac-virtual-demo-entry` branch started from synchronized
+`main` `18aeea3`, had no dependency on the parked branch, and merged as PR125.
+Its [plan](mac-virtual-demo-entry.md) covers the source-run Mac presenter route,
+guide corrections and AI/API verification. Reconcile the parked branch before
+returning to it. No physical action is authorized.
 
 PR117 merged at `6410666`; its [virtual servo entry](servo-demo-entry.md) passed
 a native macOS walkthrough. PR119 merged at `2ef494d`: the [status-history slice](virtual-servo-status-history.md)

@@ -16,6 +16,28 @@ const BUNDLED: &[u8] = include_bytes!("../../../../examples/motor-workspace/benc
 const SERVO_EXAMPLE: &[u8] =
     include_bytes!("../../../../examples/motor-workspace/servo.workspace.json");
 
+const ARXML_EXAMPLE: &str = include_str!("../../../../examples/arxml/virtual-servo.arxml");
+const ARXML_LIMIT: usize = 32768;
+
+fn arxml_selection_json(info: cansim_application::ArxmlSelectionInfo) -> serde_json::Value {
+    serde_json::json!({"revision": info.revision.to_string(), "digest": info.digest, "channelPath": info.channel_path})
+}
+
+fn arxml_trace_json(value: cansim_application::ArxmlTraceProjection) -> serde_json::Value {
+    use cansim_application::FrameDecodeOutcome;
+    serde_json::json!({"instanceId":value.instance_id,"token":value.session_token.to_string(),
+        "revision":value.session_revision.to_string(),"selectionRevision":value.selection_revision.to_string(),
+        "digest":value.definition_digest,"channelPath":value.channel_path,"virtualTimeNs":value.virtual_time_ns.to_string(),
+        "omittedObservations":value.omitted_observations.to_string(),"rows":value.rows.into_iter().map(|row| {
+            let decode = match row.decode {
+                FrameDecodeOutcome::NoMatchingMessage => serde_json::json!({"kind":"noMatch"}),
+                FrameDecodeOutcome::Rejected {message_name, reason} => serde_json::json!({"kind":"rejected","messageName":message_name,"reason":format!("{reason:?}")}),
+                FrameDecodeOutcome::Decoded(message) => serde_json::json!({"kind":"decoded","messageName":message.message_name(),"samples":message.samples().iter().map(|sample|serde_json::json!({"name":sample.signal_name(),"rawValue":sample.raw_value().to_string()})).collect::<Vec<_>>()})
+            };
+            serde_json::json!({"sequence":row.source.sequence.to_string(),"atNs":row.source.at_ns.to_string(),"decode":decode})
+        }).collect::<Vec<_>>()})
+}
+
 #[derive(Default, Clone)]
 pub(crate) struct NativeVirtualMotorWorkspace(Arc<Mutex<BackgroundVirtualWorkspace>>);
 
@@ -46,6 +68,29 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    fn arxml_install(
+        &self,
+        token: &str,
+        revision: &str,
+        selection_revision: &str,
+        source: &str,
+    ) -> Result<serde_json::Value, String> {
+        if source.len() > ARXML_LIMIT {
+            return Err("ARXML source exceeds 32768 bytes".into());
+        }
+        let token = decimal(token, false)?;
+        let revision = decimal(revision, true)?;
+        let selection_revision = decimal(selection_revision, true)?;
+        // Parse before taking the owner lock; the owner rechecks all identities after parsing.
+        let prepared = cansim_application::prepare_virtual_arxml(source)?;
+        let info = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .install_arxml(token, revision, selection_revision, prepared)?;
+        Ok(arxml_selection_json(info))
+    }
+
     fn pinned(&self, source: &GraphicsSource) -> Result<Snapshot, String> {
         let snapshot = self.get(&source.token)?;
         if snapshot.instance_id != source.instance_id || snapshot.session_ref != source.session_ref
@@ -248,6 +293,68 @@ impl GraphicsState {
 }
 #[derive(Default)]
 pub(crate) struct NativeGraphics(Mutex<GraphicsState>);
+
+#[tauri::command]
+pub(crate) fn get_virtual_arxml_selection(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+) -> Result<serde_json::Value, String> {
+    Ok(arxml_selection_json(
+        state
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .arxml_selection()?,
+    ))
+}
+
+#[tauri::command]
+pub(crate) fn install_virtual_arxml(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    token: String,
+    revision: String,
+    selection_revision: String,
+    source: Option<String>,
+) -> Result<serde_json::Value, String> {
+    state.arxml_install(
+        &token,
+        &revision,
+        &selection_revision,
+        source.as_deref().unwrap_or(ARXML_EXAMPLE),
+    )
+}
+
+#[tauri::command]
+pub(crate) fn clear_virtual_arxml(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    token: String,
+    revision: String,
+    selection_revision: String,
+) -> Result<serde_json::Value, String> {
+    Ok(arxml_selection_json(
+        state
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .clear_arxml(
+                decimal(&token, false)?,
+                decimal(&revision, true)?,
+                decimal(&selection_revision, true)?,
+            )?,
+    ))
+}
+
+#[tauri::command]
+pub(crate) fn project_virtual_arxml(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+) -> Result<serde_json::Value, String> {
+    Ok(arxml_trace_json(
+        state
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .project_arxml()?,
+    ))
+}
 
 #[tauri::command]
 pub(crate) async fn open_virtual_graphics(
@@ -1522,6 +1629,61 @@ mod tests {
         assert!(native.get(&ready.token).is_err());
         fs::remove_file(path).unwrap();
         fs::remove_dir(temp).unwrap();
+    }
+
+    #[test]
+    fn arxml_desktop_dto_preserves_source_and_rejects_stale_selection() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        let selection = native
+            .arxml_install(&ready.token, &ready.revision, "0", ARXML_EXAMPLE)
+            .unwrap();
+        assert!(selection["digest"].is_string());
+        assert!(
+            native
+                .arxml_install(&ready.token, &ready.revision, "0", ARXML_EXAMPLE)
+                .is_err()
+        );
+        let started = native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        let target = native
+            .control_at(
+                &ready.token,
+                &started.revision,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        let advanced = native
+            .control_at(
+                &ready.token,
+                &target.revision,
+                Control::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let projection = arxml_trace_json(native.0.lock().unwrap().project_arxml().unwrap());
+        assert_eq!(projection["token"], ready.token);
+        assert_eq!(projection["revision"], advanced.revision);
+        assert_eq!(projection["selectionRevision"], selection["revision"]);
+        assert!(
+            projection["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["decode"]["kind"] == "decoded" && row["sequence"].is_string())
+        );
+        assert!(
+            native
+                .arxml_install(&ready.token, &ready.revision, "1", ARXML_EXAMPLE)
+                .is_err()
+        );
+        assert!(
+            native
+                .arxml_install(&ready.token, &advanced.revision, "1", &"x".repeat(32769))
+                .is_err()
+        );
     }
 
     #[test]
