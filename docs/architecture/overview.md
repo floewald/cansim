@@ -8,6 +8,17 @@ it must not own capture, timing, or protocol truth.
 
 ## Current implementation boundary
 
+The virtual Analysis workspace can discover candidates in the host-configured
+`virtual-motor` recording root after restart. A bounded worker scans names and
+returns process-scoped handles; UI and attached read-only MCP use that same
+owner. Listing does not establish profile or finalization: the existing reader
+checks them on explicit Open and returns original facts or an error. Successful
+refresh and root changes invalidate old discovery handles. Existing attempts,
+worker/inspection limits and authority remain separate. The configured local
+root is trusted storage; this is not a defence against concurrent hostile
+filesystem replacement or symlinks inside artifacts. No physical capture,
+arbitrary client path, replay or deletion is added.
+
 The Rust core currently implements immutable Classic CAN/CAN FD frame values,
 a session-wide virtual clock/scheduler, an append-only in-memory CAN journal,
 virtual bus registration, and logical receiver delivery. A separate

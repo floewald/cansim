@@ -9,6 +9,30 @@ const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1
     frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
+  // Analysis must find a previous run even when this process has no workspace.
+  const restart=harness({navigation:true}); await restart.mount();
+  await restart.click('Switch simulated workspace'); await restart.click('Switch simulated workspace');
+  assert.equal(restart.props('SECTION','Virtual recording analysis').hidden,false);
+  const scan=job('scan-1',{kind:'discoverRecordings',recording:null});
+  restart.on('discover_virtual_recordings',()=>scan);
+  restart.on('get_virtual_workspace_job',({jobId})=>jobId==='scan-1'
+    ? job('scan-1',{kind:'discoverRecordings',state:'succeeded',stage:'complete',recording:null,catalog:[{id:'catalog-1',label:'virtual-12-123456-0-1'}]})
+    : job('catalog-open',{kind:'openRecording',state:'succeeded',stage:'complete',recording:null,inspectionId:'inspection-1',page:page() }));
+  const pendingScan=restart.defer('get_virtual_workspace_job');
+  await restart.click('Find saved virtual recordings');
+  assert.equal(restart.props('BUTTON','Refresh virtual recordings').disabled,true,'refresh cannot race an admitted discovery');
+  await restart.settle(pendingScan,job('scan-1',{kind:'discoverRecordings',state:'succeeded',stage:'complete',recording:null,catalog:[{id:'catalog-1',label:'virtual-12-123456-0-1'}]}));
+  assert.match(restart.text(),/virtual-12-123456-0-1/);
+  restart.on('open_virtual_catalog_recording',args=>{assert.equal(args.recordingId,'catalog-1');return job('catalog-open',{kind:'openRecording',recording:null});});
+  await restart.click('Open virtual recording'); await restart.tick();
+  assert.match(restart.text(),/Finalized saved evidence/);
+  assert.ok(!restart.calls.some(c=>c.command==='load_virtual_motor_workspace' || c.command==='control_virtual_motor_workspace'));
+  restart.on('discover_virtual_recordings',()=>job('scan-failed',{kind:'discoverRecordings',recording:null}));
+  restart.on('get_virtual_workspace_job',()=>job('scan-failed',{kind:'discoverRecordings',state:'failed',stage:'failed',error:'too many candidates',recording:null}));
+  await restart.click('Find saved virtual recordings'); await restart.tick();
+  assert.match(restart.text(),/too many candidates/);
+  assert.equal(restart.calls.filter(c=>c.command==='discover_virtual_recordings').length,2,'failed scans are not retried');
+  await restart.unmount();
   // Actual reconciler: the toolbar lives outside the workspace DOM, but uses
   // the same owner and must retain uncertainty and admission guards.
   const top=harness({toolbar:true, navigation:true}); top.setCurrent(snapshot(1,{...require('./virtual-workspace-shared.cjs').fixture.observed, phase:'running', recordingAvailable:true, recording:recording()})); await top.mount();
@@ -55,7 +79,7 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   assert.doesNotMatch(detailsText(h),/creating recording/,'active storage progress is outside collapsed routine details');
   assert.equal(h.props('BUTTON','Start virtual run').disabled,true);
   assert.equal(h.props('BUTTON','Stop virtual run').disabled,true);
-  assert.match(h.text(),/Stop cannot interrupt an OS write/);
+  assert.match(h.text(),/Stop cannot interrupt the storage operation/);
   const pendingCount=h.calls.length;await h.click('Start virtual run');assert.equal(h.calls.length,pendingCount,'pending operation is not queued');
   current=snapshot(3,{phase:'running',recordingAvailable:true,recording:recording()}); h.setCurrent(current);
   jobs.set(start.id,job(start.id,{state:'succeeded',kind:'start',stage:'complete'})); await h.tick();

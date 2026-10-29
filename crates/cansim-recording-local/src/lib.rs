@@ -28,6 +28,7 @@ use cansim_core::{
 mod guarded_audit;
 mod physical_snapshot;
 mod session_v2_archive;
+mod virtual_catalog;
 pub use guarded_audit::{
     GuardedAuditAckV1, GuardedAuditWriterIdV1, GuardedAuditWriterV1, read_guarded_audit_page,
     read_guarded_audit_v1, validate_guarded_audit_entry_v1,
@@ -44,6 +45,7 @@ pub use session_v2_archive::{
     SegmentedTerminalCommitment, read_rx_v2_archive, read_rx_v2_archive_page,
     read_rx_v2_segmented_page, save_rx_v2_archive,
 };
+pub use virtual_catalog::{VirtualCatalogError, scan_virtual_catalog};
 
 const HEADER_NAME: &str = "header.v1";
 const CHUNKS_DIRECTORY: &str = "chunks";

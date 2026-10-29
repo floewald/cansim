@@ -93,6 +93,8 @@ memory-only tools. Read-only attachment exposes7, including these readers:
 | Tool | Arguments / result |
 | --- | --- |
 | `cansim_recordings_list` | No arguments; process-owned attempt handles, state and confirmed/finalized counts. |
+| `cansim_recording_discover` | No arguments; starts a background scan of the host-selected virtual recording folder. Poll its job to get at most128 candidate handles and labels; candidates are not verified recordings. |
+| `cansim_recording_catalog_open` | `recording_id` from the latest successful discovery; starts the same immutable reader job. A later successful discovery or changed root invalidates older catalog handles. |
 | `cansim_job_inspect` | `job_id`; running/succeeded/failed, stage, error and any recording/page result. |
 | `cansim_recording_open` | `recording_id` from the owned list; returns a reader job, then an `inspection_id` and initial page. |
 | `cansim_recording_page` | `inspection_id`, `first_sequence` as a nonzero decimal string, `limit`1..256; returns a reader job for that immutable range. |
@@ -118,7 +120,19 @@ Limits are process-local:8 retained attempts,16 terminal job results and4
 retained reader inspections, with no automatic file deletion/overwrite or
 attempt/inspection eviction. Old terminal job results do expire. A newly
 opened reader consumes an inspection slot; reuse its
-ID for paging. There is no close/forget or restart-discovery/import UI yet.
+ID for paging. There is no close/forget or arbitrary-file import UI yet.
+After restart, enable shared-desktop AI access and call `cansim_recording_discover`
+with `{}`; poll the returned job with `cansim_job_inspect`, then pass an entry's
+`id` to `cansim_recording_catalog_open` and poll that job. Discovery needs no
+open workspace and accepts no path. It scans at most1024 entries and returns at
+most128 candidates, reporting an error rather than a partial list on overflow.
+Names identify candidates, not their profile or finalization. Open verifies the
+existing `motor-target-v1` format and returns finalized evidence, an unclean
+verified prefix or an error. A prefix is not proof that a different process has
+stopped writing. Current-process attempts remain in `cansim_recordings_list`.
+Use a trusted local recording root: this discovery and existing reader are not
+designed to resist another local actor replacing files or nested symlinks during
+inspection. They do not expose an arbitrary path argument to the client.
 Restart loses handles, not the files; closing without Save may leave a verified
 unclean prefix. Maximum virtual duration/input bounds still apply. Save is a
 local durability receipt, not universal power-loss or hardware-capture proof.

@@ -1586,6 +1586,8 @@ fn main() {
             virtual_motor_workspace::virtual_graphics_detached,
             virtual_motor_workspace::control_virtual_motor_workspace,
             virtual_motor_workspace::list_virtual_recordings,
+            virtual_motor_workspace::discover_virtual_recordings,
+            virtual_motor_workspace::open_virtual_catalog_recording,
             virtual_motor_workspace::get_virtual_workspace_job,
             virtual_motor_workspace::open_virtual_recording,
             virtual_motor_workspace::read_virtual_recording,
