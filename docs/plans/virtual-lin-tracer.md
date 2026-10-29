@@ -75,3 +75,23 @@ discoverable to an explicitly authorized virtual-control client. Arbitrary LIN
 configuration, LDF authoring/import, a shared session and recording have no
 UI/API support and remain under L5/M4. No virtual control grants hardware
 authority.
+
+## Core-gate diagnosis — synthetic guarded audit test
+
+At `8f65748`, frontend and native gates passed. The core gate failed in an
+existing synthetic guarded-background test: an admitted action was refused
+because its selection changed before staging. The original receipt is
+`target/cansim/validation/1793315046878606000-29235-0/receipt.tsv`; its log
+does not identify which action or control-state transition occurred.
+
+With temporary test-only diagnostic output and the same simulated peer, a
+repeat reproduced refusal of Target after an injected audit failure changed
+the selection. The rejected sink entry was the earlier Arm `GatewayEvidence`,
+not the intended next Target intent (`/tmp/cansim-lin-guard-entry.log`). This
+demonstrates a possible race in the test's unrestricted fault injection, not
+the exact cause of the original failure. The production selection guard is
+unchanged. The test sink now fails only a later intent after Arm; a red-first
+near miss shows an earlier observation is accepted, and the real audit reader
+asserts the Arm evidence survived before the Target intent failure. Focused
+tests pass, including 20 synthetic repeats; no physical control was attempted.
+Independent review passed the test-only repair; a fresh core gate remains.

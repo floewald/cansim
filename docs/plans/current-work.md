@@ -21,9 +21,12 @@ native walkthrough and all relevant gates pass; the plan records two earlier
 core failures and their verified test repairs. The new independent branch
 `codex/virtual-lin-tracer` starts at `1f25910`; its
 [plan](virtual-lin-tracer.md) selects a standalone, bounded logical LIN
-schedule with shared desktop/API intent. Resume by implementing the typed LIN
-model and its red-first tests. No physical action or gateway-worktree access is
-authorized.
+schedule with shared desktop/API intent. Feature checkpoint `8f65748` has
+focused tests, independent review and passing native/frontend gates. The core
+gate exposed a synthetic guarded-audit test race; the plan records the failed
+receipt, diagnostic reproduction and test-only repair. Resume with its review
+and a fresh core gate, then integrate if verified. No physical action or
+gateway-worktree access is authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is
