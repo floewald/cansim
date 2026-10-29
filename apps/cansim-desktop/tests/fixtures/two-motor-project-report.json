@@ -1,0 +1,193 @@
+{
+  "api_version": 1,
+  "at_ns": "100000000",
+  "bindings": [
+    {
+      "controller_participant": "controller_a",
+      "controller_port": "can",
+      "motor_participant": "motor_a",
+      "motor_port": "can",
+      "target_ticks": 600
+    },
+    {
+      "controller_participant": "controller_b",
+      "controller_port": "can",
+      "motor_participant": "motor_b",
+      "motor_port": "can",
+      "target_ticks": 0
+    }
+  ],
+  "evidence": "Isolated Classic CAN fixture, 100 ms shared virtual time; no recording, physical bus, CAN FD behavior, LIN or wire timing.",
+  "motors": [
+    {
+      "motor_participant": "motor_a",
+      "network_id": "can_a",
+      "position_ticks": 10
+    },
+    {
+      "motor_participant": "motor_b",
+      "network_id": "can_b",
+      "position_ticks": 0
+    }
+  ],
+  "observations": [
+    {
+      "at_ns": "0",
+      "data": [
+        88,
+        2,
+        1
+      ],
+      "frame_form": "classic_data",
+      "identifier": 256,
+      "identifier_format": "standard",
+      "network_id": "can_a",
+      "sequence": "3",
+      "source_participant": "controller_a",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "0",
+      "data": [
+        0,
+        0,
+        1
+      ],
+      "frame_form": "classic_data",
+      "identifier": 256,
+      "identifier_format": "standard",
+      "network_id": "can_b",
+      "sequence": "7",
+      "source_participant": "controller_b",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "100000000",
+      "data": [
+        10,
+        0,
+        88,
+        2,
+        3,
+        0,
+        100,
+        0
+      ],
+      "frame_form": "classic_data",
+      "identifier": 257,
+      "identifier_format": "standard",
+      "network_id": "can_a",
+      "sequence": "11",
+      "source_participant": "motor_a",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "100000000",
+      "data": [
+        0,
+        0,
+        0,
+        0,
+        5,
+        0,
+        100,
+        0
+      ],
+      "frame_form": "classic_data",
+      "identifier": 257,
+      "identifier_format": "standard",
+      "network_id": "can_b",
+      "sequence": "15",
+      "source_participant": "motor_b",
+      "source_port": "can"
+    }
+  ],
+  "ownership": "isolated_motor_demo",
+  "profile": "motor-target-v1",
+  "project": {
+    "connections": [
+      {
+        "network_id": "can_a",
+        "participant_id": "controller_a",
+        "port_id": "can"
+      },
+      {
+        "network_id": "can_a",
+        "participant_id": "motor_a",
+        "port_id": "can"
+      },
+      {
+        "network_id": "can_a",
+        "participant_id": "monitor_a",
+        "port_id": "can"
+      },
+      {
+        "network_id": "can_b",
+        "participant_id": "controller_b",
+        "port_id": "can"
+      },
+      {
+        "network_id": "can_b",
+        "participant_id": "motor_b",
+        "port_id": "can"
+      }
+    ],
+    "name": "Two virtual motor networks",
+    "networks": [
+      {
+        "fd_enabled": false,
+        "id": "can_a"
+      },
+      {
+        "fd_enabled": false,
+        "id": "can_b"
+      }
+    ],
+    "participants": [
+      {
+        "id": "controller_a",
+        "ports": [
+          {
+            "id": "can"
+          }
+        ]
+      },
+      {
+        "id": "motor_a",
+        "ports": [
+          {
+            "id": "can"
+          }
+        ]
+      },
+      {
+        "id": "monitor_a",
+        "ports": [
+          {
+            "id": "can"
+          }
+        ]
+      },
+      {
+        "id": "controller_b",
+        "ports": [
+          {
+            "id": "can"
+          }
+        ]
+      },
+      {
+        "id": "motor_b",
+        "ports": [
+          {
+            "id": "can"
+          }
+        ]
+      }
+    ],
+    "project_id": "two_motor_demo",
+    "revision": "1",
+    "version": 1
+  },
+  "status_period_ms": 100
+}

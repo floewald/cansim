@@ -768,6 +768,17 @@ pub(crate) async fn load_virtual_motor_workspace(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+pub(crate) fn run_virtual_two_motor_demo(
+    target_a: u16,
+    target_b: u16,
+) -> Result<serde_json::Value, String> {
+    let report = cansim_application::bundled_two_motor_project(target_a, target_b)?.run()?;
+    Ok(cansim_automation::virtual_motor_project_report_json(
+        &report,
+    ))
+}
+
+#[tauri::command]
 pub(crate) async fn load_virtual_servo_example(
     app: tauri::AppHandle,
     state: tauri::State<'_, NativeVirtualMotorWorkspace>,
@@ -1012,6 +1023,37 @@ pub(crate) async fn disable_virtual_ai_access(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn isolated_two_motor_demo_returns_real_report_without_touching_owner() {
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let result = run_virtual_two_motor_demo(600, 0).unwrap();
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/two-motor-project-report.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            result, fixture,
+            "component fixture must match the native producer"
+        );
+        assert_eq!(result["ownership"], "isolated_motor_demo");
+        assert_eq!(result["at_ns"], "100000000");
+        assert_eq!(result["motors"][0]["position_ticks"], 10);
+        assert_eq!(result["motors"][1]["position_ticks"], 0);
+        let observations = result["observations"].as_array().unwrap();
+        assert!(observations.iter().any(|row| row["network_id"] == "can_a"
+            && row["source_participant"] == "motor_a"
+            && row["identifier"] == 0x101));
+        assert!(observations.iter().any(|row| row["network_id"] == "can_b"
+            && row["source_participant"] == "motor_b"
+            && row["identifier"] == 0x101));
+        assert!(run_virtual_two_motor_demo(1001, 0).is_err());
+        let after = owner.current().unwrap();
+        assert_eq!(before.token, after.token);
+        assert_eq!(before.revision, after.revision);
+        assert_eq!(before.virtual_time_ns, after.virtual_time_ns);
+    }
 
     #[test]
     fn graphics_source_pins_owner_and_run_without_mutation() {

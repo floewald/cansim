@@ -11,6 +11,30 @@ mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 pub use owner::DesktopOwner;
 
+/// Shared desktop/MCP projection of a bounded isolated motor demonstration.
+#[must_use]
+pub fn virtual_motor_project_report_json(
+    report: &cansim_application::VirtualMotorProjectReport,
+) -> serde_json::Value {
+    let project = &report.project;
+    serde_json::json!({
+        "api_version": 1,
+        "ownership": "isolated_motor_demo",
+        "profile": report.profile,
+        "status_period_ms": report.status_period_ms,
+        "project": {"version": project.version, "project_id": project.project_id,
+            "revision": project.revision.to_string(), "name": project.name,
+            "networks": project.networks.iter().map(|n| serde_json::json!({"id":n.id,"fd_enabled":n.fd_enabled})).collect::<Vec<_>>(),
+            "participants": project.participants.iter().map(|p| serde_json::json!({"id":p.id,"ports":p.ports.iter().map(|port|serde_json::json!({"id":port.id})).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+            "connections": project.connections.iter().map(|c| serde_json::json!({"participant_id":c.participant_id,"port_id":c.port_id,"network_id":c.network_id})).collect::<Vec<_>>()},
+        "bindings": report.bindings.iter().map(|b| serde_json::json!({"controller_participant":b.controller_participant,"controller_port":b.controller_port,"motor_participant":b.motor_participant,"motor_port":b.motor_port,"target_ticks":b.target_ticks})).collect::<Vec<_>>(),
+        "at_ns": report.at_ns.to_string(),
+        "motors": report.motors.iter().map(|m| serde_json::json!({"network_id":m.network_id,"motor_participant":m.motor_participant,"position_ticks":m.position_ticks})).collect::<Vec<_>>(),
+        "observations": report.observations.iter().map(|o| serde_json::json!({"sequence":o.sequence.to_string(),"at_ns":o.at_ns.to_string(),"network_id":o.network_id,"source_participant":o.source_participant,"source_port":o.source_port,"identifier":o.frame.identifier().raw(),"identifier_format":if o.frame.identifier().is_extended() {"extended"} else {"standard"},"frame_form":match o.frame.form() {cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},"data":o.frame.payload()})).collect::<Vec<_>>(),
+        "evidence":"Isolated Classic CAN fixture, 100 ms shared virtual time; no recording, physical bus, CAN FD behavior, LIN or wire timing."
+    })
+}
+
 use cansim_application::{MotorWorkspaceDefinition, VirtualAutomationWorkspace};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};

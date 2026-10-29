@@ -21,6 +21,14 @@ export interface Snapshot {
 }
 type Control = { kind: "start" | "stop" | "newRun" | "saveRecording" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
+interface TwoMotorReport {
+  ownership: string; profile: string; status_period_ms: number;
+  project: { project_id: string; revision: string; name: string };
+  bindings: { controller_participant: string; controller_port: string; motor_participant: string; motor_port: string; target_ticks: number }[];
+  at_ns: string;
+  motors: { network_id: string; motor_participant: string; position_ticks: number }[];
+  observations: { sequence: string; at_ns: string; network_id: string; source_participant: string; source_port: string; identifier: number; identifier_format: string; frame_form: string; data: number[] }[];
+}
 interface AiAccess { enabled: boolean; mode: "readOnly" | "virtualControl"; endpoint: string | null; token: string | null; config: string | null; }
 interface GraphicsDescriptor { instanceId: string; sessionRef: string; token: string; }
 const disabledAccess: AiAccess = { enabled: false, mode: "readOnly", endpoint: null, token: null, config: null };
@@ -113,6 +121,22 @@ function VirtualAiAccess() {
 export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", showAnalysisRecordings = true, onOpenOperate, onOpenRecordings}: {
   toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; showAnalysisRecordings?: boolean; onOpenOperate?: () => void; onOpenRecordings?: () => void;
 } = {}) {
+  const [demoTargetA, setDemoTargetA] = useState("600");
+  const [demoTargetB, setDemoTargetB] = useState("0");
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoResult, setDemoResult] = useState<TwoMotorReport | null>(null);
+  const [demoError, setDemoError] = useState<string | null>(null);
+  const demoPending = useRef(false);
+  const validDemoTarget = (value: string) => /^(0|[1-9][0-9]*)$/.test(value) && Number(value) <= 1000;
+  async function runTwoMotorDemo() {
+    if (demoPending.current || !validDemoTarget(demoTargetA) || !validDemoTarget(demoTargetB)) return;
+    demoPending.current = true; setDemoBusy(true); setDemoResult(null); setDemoError(null);
+    try {
+      const result = await invoke<TwoMotorReport>("run_virtual_two_motor_demo", {targetA: Number(demoTargetA), targetB: Number(demoTargetB)});
+      if (mounted.current) setDemoResult(result);
+    } catch (reason) { if (mounted.current) setDemoError(String(reason)); }
+    finally { demoPending.current = false; if (mounted.current) setDemoBusy(false); }
+  }
   const [path, setPath] = useState("");
   const [report, setReport] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -381,6 +405,24 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
     </div></div>
+    <section aria-label="Two-network virtual demonstration">
+      <h3>Two-network virtual motor demonstration</h3>
+      <p>Runs two simulated motors for 100 ms of virtual time in an isolated session. It does not change the active workspace or create a recording. Model position is not physical servo feedback.</p>
+      <div className="filters">
+        <label>CAN A target (0–1000 ticks)<input type="number" min="0" max="1000" step="1" aria-label="CAN A target" value={demoTargetA} disabled={demoBusy} onChange={event => setDemoTargetA(event.target.value)} /></label>
+        <label>CAN B target (0–1000 ticks)<input type="number" min="0" max="1000" step="1" aria-label="CAN B target" value={demoTargetB} disabled={demoBusy} onChange={event => setDemoTargetB(event.target.value)} /></label>
+        <button onClick={runTwoMotorDemo} disabled={demoBusy || !validDemoTarget(demoTargetA) || !validDemoTarget(demoTargetB)}>Run two-network virtual demo</button>
+      </div>
+      {demoBusy && <p role="status">Running isolated virtual demonstration…</p>}
+      {demoError && <p className="error" role="alert">Virtual demonstration: {demoError}</p>}
+      {demoResult && <div aria-label="Two-network virtual results">
+        <p>{demoResult.project.name} · project {demoResult.project.project_id} · revision {demoResult.project.revision} · {demoResult.profile} · status period {demoResult.status_period_ms} ms · {demoResult.at_ns} ns virtual time</p>
+        <ul>{demoResult.motors.map(motor => { const binding = demoResult.bindings.find(item => item.motor_participant === motor.motor_participant); return <li key={motor.motor_participant}>{motor.network_id} · {motor.motor_participant} · target {binding?.target_ticks ?? "unavailable"} ticks · model position {motor.position_ticks} ticks</li>; })}</ul>
+        <h4>Original virtual observations</h4>
+        <ul>{demoResult.observations.map(item => <li key={item.sequence}>#{item.sequence} · {item.at_ns} ns · {item.network_id} · {item.source_participant}/{item.source_port} · {item.identifier_format} · {item.frame_form} · 0x{item.identifier.toString(16).toUpperCase()} · {item.data.map(byte => byte.toString(16).padStart(2, "0")).join(" ")}</li>)}</ul>
+        <p>Logical virtual CAN only; no physical timing, CAN FD hardware or LIN is demonstrated.</p>
+      </div>}
+    </section>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
     {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input.</p>}
     {report ? <section className="virtual-topology" aria-label="Configured virtual network">

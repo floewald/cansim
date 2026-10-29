@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 mod background_virtual_workspace;
 mod virtual_arxml;
 mod virtual_automation;
+mod virtual_motor_project;
 mod virtual_project;
 mod virtual_project_probe;
 pub use background_virtual_workspace::{
@@ -1570,3 +1571,8 @@ pub use background_duplex::{
     MotorH2Intake,
 };
 pub use live_motor_h2::LiveMotorH2Reader;
+
+pub use virtual_motor_project::{
+    MotorProjectBinding, ProjectMotorResult, VirtualMotorProjectReport, VirtualMotorProjectRun,
+    bundled_two_motor_project,
+};

@@ -838,3 +838,13 @@ collision. Generate test roots with process identity, clock and a per-process
 counter; force an equal-clock pair in the regression. The observed AlreadyExists
 alone does not prove that its cause was a shared clock tick or exclude stale
 paths across process lifetimes.
+
+## 2026-10: Raw fixture evidence needs its interpretation identity
+
+The multi-network motor review found that a report could contain valid raw CAN
+IDs and bytes without identifying the fixture version that gives them meaning.
+The older `motor-v1` and `motor-target-v1` use distinct contracts; topology and
+project revision do not select a codec. Include the behavior profile and fixed
+publication setting in the report itself, and verify the application, API and
+desktop all retain the identity. This does not turn a transient report into a
+recording or prove hardware behavior.
