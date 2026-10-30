@@ -98,5 +98,7 @@ Focused application, attached MCP and native tests cover replacement, discard,
 failed Start/Save, stale identity, Busy and file retention. The frontend suite
 also covers failed Ready, explicit confirmation, stale UI state and write-count
 truth. Independent review passed with closure of a discarded-failure display
-finding. Final core, native and frontend gates and a native visual walkthrough
-are the remaining acceptance steps. No physical operation is authorized.
+finding. The full core, native test/strict-lint and frontend gates passed against
+code commit `8bf15c0` in the Python virtual environment. The Mac was locked, so
+the native visual walkthrough remains pending; build and frontend tests do not
+establish native rendering or accessibility. No physical operation is authorized.

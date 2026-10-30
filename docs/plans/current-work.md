@@ -1,6 +1,6 @@
 # Current work — compact working document
 
-Updated: 2026-10-29. Inspect Git before acting; this is not hardware permission.
+Updated: 2026-10-30. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch
 
@@ -27,9 +27,12 @@ desktop locked.
 The active branch `codex/servo-panel-authoring` starts at `97472d8`.
 Its [plan](servo-panel-authoring.md) selects a bounded saved servo-panel
 template with shared API access. The user approved protecting a stopped unsaved
-run and providing explicit discard, including for failed attempts. Implement
-this at the shared owner boundary with UI/API parity before final verification.
-No physical action or gateway-worktree access is authorized.
+run and providing explicit discard, including for failed attempts. Shared-owner,
+desktop and MCP implementation, independent review and full core/native/frontend
+gates pass at code commit `8bf15c0`. Integrate the verified branch, synchronize
+main, and discuss the next architecture/roadmap choices. Native Mac visual
+inspection remains pending because the screen was locked. No physical action or
+gateway-worktree access is authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is
