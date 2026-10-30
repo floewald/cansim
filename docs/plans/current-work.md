@@ -11,8 +11,11 @@ merged at `d09864a`; the [plan](servo-matrix-explorer.md) records its review
 and software gates. Native visual review is pending while the Mac is locked.
 The next branch `codex/servo-matrix-named-values` starts at synchronized main
 `d09864a`; its [plan](servo-matrix-named-values.md) extends the supported profile
-with searchable named raw values and an owned servo example. No physical action
-or gateway-worktree access is authorized.
+with searchable named raw values and an owned servo example. Independent review
+and core/native/frontend gates passed at `efa08db`; integrate and synchronize
+main. The Mac was locked, so a native UI walkthrough remains pending. Next,
+assess the end-to-end demo visually with the user before broader UI design
+decisions. No physical action or gateway-worktree access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.

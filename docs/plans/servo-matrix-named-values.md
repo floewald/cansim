@@ -70,5 +70,5 @@ and frontend tests pass. The MCP tests exercise an accepted maximum shared
 method plus a conservatively escaped maximum response. The frontend build and
 format/docs checks pass. Independent review passed the reference, rejection,
 size and UI/API parity risks; it did not establish industrial ARXML, XSD or
-native visual/accessibility acceptance. Full final gates remain. No physical
-action was taken.
+native visual/accessibility acceptance. Full core, native test/strict-lint and
+frontend gates passed at code commit `efa08db`. No physical action was taken.
