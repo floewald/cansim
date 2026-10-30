@@ -59,3 +59,8 @@ normalization issue and passed closure after red-first UI, native and actual
 MCP regressions established exact input identity. Full final gates remain.
 The Mac was locked at the availability check; native visual acceptance remains
 pending. No hardware action was taken.
+
+The full core and native gates passed on code commit `4981d8e`. The first
+frontend gate failed in the shell test's custom module loader, which lacked a
+stub for the new component. The shell test and separate real explorer test
+pass after the test-only loader fix; rerun the full frontend gate on that fix.

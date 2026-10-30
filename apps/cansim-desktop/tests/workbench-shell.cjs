@@ -52,6 +52,7 @@ const load = file => {
       if (name === "./RecordingStorageSettings") return recordingSettings;
       if (name === "./FiniteRecordingControls") return finiteRecordings;
       if (name === "./WorkspacePanel") return workspacePanel;
+      if (name === "./MatrixExplorer") return { MatrixExplorer: () => null };
       if (name === "./VirtualWorkspaceRecordings") return virtualRecordings;
       if (name === "./dockLayout") return dockLayout;
       if (name === "./VirtualGraphics") return virtualGraphics;
