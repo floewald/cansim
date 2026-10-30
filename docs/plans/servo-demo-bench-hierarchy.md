@@ -69,3 +69,9 @@ blocking geometry issue was observed. Local images are
 The synthetic preview adds a banner and uses an inline toolbar, not the native
 portal; it is not a Mac visual, keyboard/accessibility audit, real-user test or
 hardware evidence. The full frontend gate and uncoached user review remain open.
+
+The final frontend install, build and aggregate tests passed on clean code
+commit `8fe354f`, with the Python virtual environment on PATH. Local receipt:
+`target/cansim/validation/1793397502317558000-35800-0/receipt.tsv`. Native
+visual, full keyboard/accessibility review and uncoached user acceptance remain
+open; browser synthetic observations do not prove them.

@@ -49,7 +49,9 @@ passive signal watch to the selected run definition and trace. Independent
 review and core/native/frontend gates passed at `de50d53`; [PR139](https://github.com/floewald/cansim/pull/139)
 merged at `c40b457`. Active branch `codex/servo-demo-bench-hierarchy` starts
 from synchronized main; its [plan](servo-demo-bench-hierarchy.md) improves the
-servo-first presentation while preserving state and authority. Native UI review and user feedback remain pending. No physical action or gateway-worktree
+servo-first presentation while preserving state and authority. Independent
+review, synthetic browser rendering, and the frontend gate passed at `8fe354f`;
+integration is next. Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
