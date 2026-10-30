@@ -60,3 +60,9 @@ LIN, native and frontend checks passed; independent review passed timing,
 protocol separation, provenance, bounds, authority and UI/API parity. Full
 software gates remain to be recorded. This is not a general mixed project,
 forwarding rule, recording, physical timing or native visual acceptance.
+
+Final core, native and frontend gates passed on clean code commit `c02d8b8`
+with the Python virtual environment on PATH. Local receipts:
+`target/cansim/validation/1793395799944590000-24076-0/receipt.tsv`,
+`target/cansim/validation/1793395800903930000-24203-0/receipt.tsv`, and
+`target/cansim/validation/1793395826786682000-24316-0/receipt.tsv`.
