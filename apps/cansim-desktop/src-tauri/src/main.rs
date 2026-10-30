@@ -19,6 +19,7 @@ mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
+mod virtual_can_lin;
 mod virtual_fd_arxml;
 mod virtual_motor_project;
 mod virtual_motor_workspace;
@@ -1588,6 +1589,7 @@ fn main() {
             matrix_explorer::inspect_servo_arxml_matrix,
             matrix_explorer::inspect_virtual_fd_example_matrix,
             virtual_fd_arxml::run_virtual_fd_arxml_demo,
+            virtual_can_lin::run_virtual_can_lin_demo,
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
             virtual_motor_workspace::load_virtual_servo_example,

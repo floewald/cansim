@@ -166,6 +166,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
             tool("cansim_virtual_lin_demo", "Run a finite, isolated logical LIN schedule for 50 ms of virtual time. Requires virtual-control permission and does not change the CAN workspace. Returns separate original header and enhanced-checksum response facts; no LDF, shared CAN clock, recording or hardware.", json!({}), &[], false),
             tool("cansim_virtual_fd_arxml_demo", "Run one isolated virtual CAN FD observation and decode it using the owned ARXML example. Requires virtual-control permission; returns original raw identity, flags and bytes plus source-identified interpretation; no current-workspace change, file access, recording, hardware or wire timing.", json!({}), &[], false),
+            tool("cansim_virtual_can_lin_demo", "Run existing CAN motor and LIN slot fixtures on one shared deterministic scheduler for 50 ms. Requires virtual-control permission. Returns ordered typed original facts with protocol-local sequences and source identities; no active-workspace change, forwarding, recording, LDF, hardware or wire timing.", json!({}), &[], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement and an unsaved recording; Save or explicitly discard it first. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
             tool("cansim_virtual_start", "Start this fresh Ready virtual run; never hardware. No wall-clock pacing.", json!({"session_token":token}), &["session_token"], false),
             tool("cansim_virtual_action", "Apply a declared named action. V1/2 sends once; V3 stages latest input for a later native cyclic deadline. Does not advance time.", json!({"session_token":token,"action_id":{"type":"string","minLength":1,"maxLength":64}}), &["session_token","action_id"], false),
@@ -223,6 +224,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             && entry["name"] != "cansim_virtual_two_motor_demo"
             && entry["name"] != "cansim_virtual_lin_demo"
             && entry["name"] != "cansim_virtual_fd_arxml_demo"
+            && entry["name"] != "cansim_virtual_can_lin_demo"
             && entry["name"] != "cansim_arxml_select"
             && entry["name"] != "cansim_arxml_clear"
         {
@@ -731,6 +733,13 @@ impl McpServer {
             let _: Empty = params(Some(raw))?;
             return Ok(match cansim_application::virtual_fd_arxml_demo() {
                 Ok(report) => result(crate::virtual_fd_arxml_report_json(&report)),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_virtual_can_lin_demo" {
+            let _: Empty = params(Some(raw))?;
+            return Ok(match cansim_application::virtual_can_lin_demo() {
+                Ok(report) => result(crate::virtual_can_lin_report_json(&report)),
                 Err(error) => execution_error(error),
             });
         }

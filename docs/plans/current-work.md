@@ -38,8 +38,12 @@ and frontend at `eec79cd`, followed only by a format-only change). [PR136](https
 merged at `7294778`. The active branch `codex/virtual-fd-arxml-trace` starts
 from synchronized main and its [plan](virtual-fd-arxml-trace.md) connects an
 owned 16-byte FD example to bounded ARXML interpretation. Independent review
-and core/native/frontend gates passed at `fbb9e61`; integration is next,
-followed by a bounded shared-clock CAN/LIN example from synchronized main.
+and core/native/frontend gates passed at `fbb9e61`; [PR137](https://github.com/floewald/cansim/pull/137)
+merged at `44a9694`. The active branch `codex/virtual-can-lin-timeline` starts
+from synchronized main; its [plan](virtual-can-lin-timeline.md) coordinates
+CAN and LIN on one bounded virtual timeline. Independent review and
+core/native/frontend gates passed at `c02d8b8`; integrate, synchronize main,
+then connect a passive signal watch to the selected run definition and trace.
 Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 

@@ -11,6 +11,43 @@ mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 pub use owner::DesktopOwner;
 
+/// Protocol-specific original facts projected in actual shared-scheduler order.
+#[must_use]
+pub fn virtual_can_lin_report_json(
+    report: &cansim_application::VirtualCanLinReport,
+) -> serde_json::Value {
+    use cansim_application::{LinFact, LinParticipant, MixedVirtualFact};
+    use cansim_core::{CanCapturePoint, CanObservationProvenance, ErrorStateIndicator};
+    let events = report.events.iter().map(|event| {
+        let mut value = json!({"event_order":event.event_order.to_string(),"dispatch_order":event.dispatch_order.map(|id|id.to_string()),
+            "at_ns":event.at_ns.to_string(),"network_id":event.network_id,"source_participant":event.source_participant,"source_port":event.source_port});
+        match &event.fact {
+            MixedVirtualFact::Can {sequence,observation} => {
+                let frame = observation.frame();
+                value["protocol"] = json!("can"); value["sequence"] = json!(sequence.to_string());
+                value["endpoint"] = json!(observation.endpoint().value().to_string());
+                value["capture_point"] = json!(match observation.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"});
+                value["provenance"] = match observation.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})};
+                value["caused_by_tx"] = json!(observation.caused_by_tx().map(|id|id.value().to_string()));
+                value["frame"] = json!({"identifier":frame.identifier().raw(),"identifier_format":if frame.identifier().is_extended(){"extended"}else{"standard"},
+                    "frame_form":match frame.form(){cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},
+                    "dlc":frame.data_length_code(),"data":frame.payload(),"fd_flags":frame.fd_flags().map(|f|json!({"bit_rate_switch":f.bit_rate_switch(),"error_state_indicator":match f.error_state_indicator(){ErrorStateIndicator::ErrorActive=>"error_active",ErrorStateIndicator::ErrorPassive=>"error_passive"}}))});
+            }
+            MixedVirtualFact::Lin {event} => {
+                value["protocol"] = json!("lin"); value["sequence"] = json!(event.sequence.to_string());
+                match &event.fact {
+                    LinFact::Header {identifier,protected_id} => {value["kind"]=json!("header");value["identifier"]=json!(identifier.value());value["protected_identifier"]=json!(protected_id.byte());value["break"]=json!("symbolic");value["sync_byte"]=json!(85);}
+                    LinFact::Response {header_sequence,responder,payload,checksum} => {value["kind"]=json!("response");value["header_sequence"]=json!(header_sequence.to_string());value["responder"]=json!(match responder {LinParticipant::Responder=>"lin_responder"});value["data"]=json!(payload);value["checksum"]=json!(checksum);}
+                }
+            }
+        }
+        value
+    }).collect::<Vec<_>>();
+    json!({"api_version":1,"ownership":"isolated_can_lin_demo","profiles":{"can":"motor-target-v1","lin":"lin-unconditional-enhanced-v1"},
+        "virtual_time_ns":report.at_ns.to_string(),"motor":{"target_ticks":report.target_ticks,"position_ticks":report.position_ticks},"events":events,
+        "evidence":"One 50 ms logical virtual scheduler, typed CAN observations and LIN header/response events. No forwarding, recording, LDF, physical bus or wire timing."})
+}
+
 /// The same bounded original FD fact and passive interpretation for desktop and MCP.
 #[must_use]
 pub fn virtual_fd_arxml_report_json(

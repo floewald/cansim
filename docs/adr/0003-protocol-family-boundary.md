@@ -21,7 +21,9 @@ make the first CAN implementation harder to reason about.
 
 Status update: the [standalone LIN tracer](../plans/virtual-lin-tracer.md) now
 implements one bounded logical LIN schedule and typed header/response facts.
-It does not yet share a session clock with CAN or implement physical LIN.
+A later [bounded CAN/LIN example](../plans/virtual-can-lin-timeline.md)
+uses one virtual scheduler while retaining distinct protocol facts. This does
+not establish a general multi-protocol runtime or physical LIN.
 
 Use a narrow, shared session-level coordination boundary with separate
 protocol-owned models and ports.
