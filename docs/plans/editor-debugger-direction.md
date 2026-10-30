@@ -83,12 +83,13 @@ an explanation of its cause or evidence that a particular configuration works.
 
 ## Suggested sequence and open decisions
 
-1. Finish the small static editor-help tracer and obtain the user's Mac/UI
-   feedback; keep the virtual servo workflow the demonstration benchmark.
-2. Choose a concrete editor workflow before building an extension: e.g. validate
-   the Cansim-owned definition and navigate its diagnostics without running
-   unfamiliar Python or accessing hardware. Determine how the client securely
-   attaches to the existing owner; the current MCP bridge is not a public HTTP API.
+1. Try the static editor-help tracer and obtain the user's Mac/UI feedback;
+   keep the virtual servo workflow the demonstration benchmark.
+2. Try the bounded [VS Code companion tracer](vscode-workspace-validation.md):
+   it validates a saved virtual motor workspace with the existing CLI. It does
+   not attach to the desktop owner. For later live trace/source navigation,
+   determine secure owner attachment; the current MCP bridge is not a public
+   HTTP API. Do not infer field-level editor diagnostics from CLI text.
 3. Once the probe arrives, separately authorize a scoped standalone debug
    experiment and its power/ownership preflight, matching the actual firmware and
    toolchain. Compare debug-modified conditions with an independently observed

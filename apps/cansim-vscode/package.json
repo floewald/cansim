@@ -1,0 +1,45 @@
+{
+  "name": "cansim-virtual-workspace-validator",
+  "displayName": "Cansim Virtual Workspace Validator",
+  "description": "Explicitly validate a saved local virtual motor workspace with your trusted Cansim CLI.",
+  "version": "0.0.1",
+  "publisher": "cansim-local",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onCommand:cansim.validateSavedWorkspace"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "cansim.validateSavedWorkspace",
+        "title": "Cansim: Validate Saved Virtual Workspace"
+      }
+    ],
+    "configuration": {
+      "title": "Cansim",
+      "properties": {
+        "cansim.cliPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to your trusted cansim-cli executable, configured in user settings."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  }
+}

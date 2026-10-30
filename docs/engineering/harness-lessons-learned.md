@@ -1,5 +1,14 @@
 # Harness lessons learned
 
+## 2026-10: Validate saved editor bytes and bound local file opens
+
+A VS Code companion review found that a clean editor buffer can differ from
+the file a subprocess reads. Compare bounded saved bytes with the buffer before
+and after a deliberate validation and suppress stale requests; state that the
+separate path read cannot rule out an A→B→A race. Open only regular files with
+platform-appropriate nonblocking/no-follow safeguards, and regression-test a
+FIFO so validation cannot hang before its child-process timeout.
+
 ## 2026-10: Cancel delayed navigation when the user selects newer evidence
 
 A passive signal watch can verify a source asynchronously before selecting its
