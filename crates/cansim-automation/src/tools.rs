@@ -108,6 +108,13 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             true,
         ),
         tool(
+            "cansim_virtual_motor_project_validate",
+            "Validate inline version 1 virtual motor project topology and explicit motor-target-v1 port bindings. Read-only; no filesystem, active workspace mutation, time advance, recording or hardware. Only a finite 100 ms isolated Classic CAN fixture run is supported.",
+            json!({"document":{"type":"string","maxLength":49152,"description":"Complete Cansim-owned virtual motor project JSON, not a path; at most 49152 UTF-8 bytes. The encoded MCP request also must fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}),
+            &["document"],
+            true,
+        ),
+        tool(
             "cansim_servo_panel_create",
             "Create validated inert version 2 virtual motor-target-v1 panel JSON with two fixed targets. Read-only: does not save files, select a workspace, start a run, access hardware or execute Python. Text must be nonblank, without control characters, at most 120 UTF-8 bytes.",
             json!({"panel_title":{"type":"string","minLength":1,"maxLength":120},"low_label":{"type":"string","minLength":1,"maxLength":120},"low_target_ticks":{"type":"integer","minimum":0,"maximum":1000},"high_label":{"type":"string","minLength":1,"maxLength":120},"high_target_ticks":{"type":"integer","minimum":0,"maximum":1000}}),
@@ -155,6 +162,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_arxml_select", "Explicitly bind validated inline ARXML to the current virtual run. Requires virtual-control grant and exact run/selection revisions. This interpretation does not configure an ECU, advance time or grant physical authority.", json!({"document":{"type":"string","maxLength":32768,"description":"Bounded UTF-8 ARXML source text, not a path. Existing 65536-byte encoded request limit also applies.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]},"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["document","session_token","expected_revision","expected_selection_revision"], false),
             tool("cansim_arxml_clear", "Explicitly clear the current run's ARXML interpretation with exact run and selection revisions. Does not change the simulation or its evidence.", json!({"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["session_token","expected_revision","expected_selection_revision"], false),
             tool("cansim_virtual_project_probe", "Run a bounded fixed-frame probe in an isolated virtual session made from a validated v1 CAN project. Requires virtual-control permission. Does not start or change the current workspace; no ECU behavior, LIN or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete v1 virtual project JSON, at most 49152 UTF-8 bytes.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}), &["document"], false),
+            tool("cansim_virtual_motor_project_run", "Run an inline validated motor-target-v1 virtual project for exactly 100 ms in a private session. Requires virtual-control permission. Returns the complete frozen topology and bindings with network/source-labelled original observations. One command per motor, one motor per network; no recording, CAN FD behavior, LIN, filesystem or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual motor project JSON, at most 49152 UTF-8 bytes; encoded request must also fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}), &["document"], false),
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
             tool("cansim_virtual_lin_demo", "Run a finite, isolated logical LIN schedule for 50 ms of virtual time. Requires virtual-control permission and does not change the CAN workspace. Returns separate original header and enhanced-checksum response facts; no LDF, shared CAN clock, recording or hardware.", json!({}), &[], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement and an unsaved recording; Save or explicitly discard it first. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
@@ -210,6 +218,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         // guards the isolated probe's input.
         if entry["annotations"]["readOnlyHint"] == false
             && entry["name"] != "cansim_virtual_project_probe"
+            && entry["name"] != "cansim_virtual_motor_project_run"
             && entry["name"] != "cansim_virtual_two_motor_demo"
             && entry["name"] != "cansim_virtual_lin_demo"
             && entry["name"] != "cansim_arxml_select"
@@ -577,7 +586,7 @@ impl McpServer {
                 "session_ownership":if shared {"shared_desktop"} else {"standalone"},
                 "workspace_versions":[1,2,3],"profile":"motor-target-v1","same_engine_as":if shared {"desktop Bench; exact shared application owner"} else {"desktop Bench MotorWorkspaceSession; independent owner"},
                 "tools":allowed_tools.iter().map(|t| t["name"].clone()).collect::<Vec<_>>(),
-                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"arxml_document_bytes":32768,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
+                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"motor_project_document_bytes":49152,"arxml_document_bytes":32768,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
                 "unavailable": if shared { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","real-time pacing","asynchronous tasks"] } else { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","GUI session attachment","real-time pacing","asynchronous tasks"] },
                 "privacy":if shared {"Explicitly enabled authenticated loopback bridge to the desktop; MCP remains stdio. Client may send results to its model provider. No server upload."} else {"Only stdio to the launching client. That client may send results to its provider. No server network listener or upload."},
                 "cancellation":if shared {"Serialized bounded synchronous calls; cancellation cannot preempt or roll back completed work. EOF leaves the desktop run intact. Inspect after lost replies; never automatically retry mutations. Unique request IDs are required."} else {"Serialized bounded synchronous calls; cancellation does not preempt or roll back completed work. EOF drops this in-memory session. No automatic retries; request IDs must be unique within connection."}
@@ -612,6 +621,22 @@ impl McpServer {
                         let spec = project.spec();
                         result(
                             json!({"api_version":1,"valid":true,"executable":false,"mode":"virtual","project_id":spec.project_id,"revision":spec.revision.to_string(),"name":spec.name,"version":spec.version,"network_count":spec.networks.len(),"participant_count":spec.participants.len(),"connection_count":spec.connections.len(),"evidence":"Topology validation only; ECU behavior, session execution, LIN and physical bindings are not implemented by this operation."}),
+                        )
+                    }
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+        if name == "cansim_virtual_motor_project_validate" {
+            let input: Document = params(Some(raw))?;
+            return Ok(
+                match cansim_workspace_local::parse_virtual_motor_project_json(
+                    input.document.as_bytes(),
+                ) {
+                    Ok(project) => {
+                        let spec = project.project().spec();
+                        result(
+                            json!({"api_version":1,"valid":true,"executable":"isolated_virtual_motor_fixture","profile":"motor-target-v1","project_id":spec.project_id,"revision":spec.revision.to_string(),"network_count":spec.networks.len(),"participant_count":spec.participants.len(),"connection_count":spec.connections.len(),"binding_count":project.bindings().len(),"evidence":"Validated inert project only; no run, recording, physical bus, CAN FD behavior or LIN."}),
                         )
                     }
                     Err(error) => execution_error(error),
@@ -676,6 +701,17 @@ impl McpServer {
             let input: TwoMotorDemo = params(Some(raw))?;
             let report =
                 cansim_application::bundled_two_motor_project(input.target_a, input.target_b)
+                    .and_then(cansim_application::VirtualMotorProjectRun::run);
+            return Ok(match report {
+                Ok(report) => result(crate::virtual_motor_project_report_json(&report)),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_virtual_motor_project_run" {
+            let input: Document = params(Some(raw))?;
+            let report =
+                cansim_workspace_local::parse_virtual_motor_project_json(input.document.as_bytes())
+                    .and_then(|project| project.start())
                     .and_then(cansim_application::VirtualMotorProjectRun::run);
             return Ok(match report {
                 Ok(report) => result(crate::virtual_motor_project_report_json(&report)),

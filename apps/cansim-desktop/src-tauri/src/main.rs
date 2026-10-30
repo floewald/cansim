@@ -16,6 +16,7 @@ mod hardware_setup;
 mod hardware_setup_storage;
 mod latest_messages;
 mod matrix_explorer;
+mod virtual_motor_project;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
@@ -1583,6 +1584,10 @@ fn main() {
             virtual_motor_workspace::load_virtual_motor_workspace,
             virtual_motor_workspace::load_virtual_servo_example,
             virtual_motor_workspace::run_virtual_two_motor_demo,
+            virtual_motor_project::inspect_virtual_motor_project,
+            virtual_motor_project::open_virtual_motor_project,
+            virtual_motor_project::save_new_virtual_motor_project,
+            virtual_motor_project::execute_virtual_motor_project,
             virtual_motor_workspace::run_virtual_lin_demo,
             virtual_motor_workspace::preview_servo_panel_draft,
             virtual_motor_workspace::save_new_servo_panel_draft,

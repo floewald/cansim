@@ -62,7 +62,7 @@ pub fn write_new_motor_panel_workspace(
     })
 }
 
-fn write_new_bytes(
+pub(crate) fn write_new_bytes(
     path: &Path,
     bytes: &[u8],
     write: impl FnOnce(&mut File, &[u8]) -> std::io::Result<()>,

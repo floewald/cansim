@@ -6,6 +6,7 @@ import { VirtualWorkspaceRecordings, recordingWriteCount, virtualJobOwner, type 
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
 import { MatrixExplorer } from "./MatrixExplorer";
+import { VirtualMotorProject } from "./VirtualMotorProject";
 
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
@@ -502,6 +503,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
     </div></div>
     <MatrixExplorer />
+    <VirtualMotorProject />
     <section aria-label="Create servo panel draft">
       <h3>Create servo panel</h3>
       <p>Build a separate virtual two-preset panel. Draft changes, preview and saving do not alter the current run. Save any current recording before later opening the saved workspace.</p>

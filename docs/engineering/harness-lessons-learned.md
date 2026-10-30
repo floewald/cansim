@@ -1,5 +1,14 @@
 # Harness lessons learned
 
+## 2026-10: Bind project actions and results to complete identity
+
+A project editor review found that a queued old handler can capture stale
+values after a synchronous edit, and that participant identity alone is not
+unique across ports on different networks. Bind actions to synchronous draft
+and destination versions before admission; preserve the attempted path for
+partial-write errors. Match results using the validated network and participant,
+and exercise the actual producer with one participant on two networks.
+
 ## 2026-10: Negotiate compact private replies with older clients
 
 An independent review found that adding a capability to strict handshake

@@ -64,7 +64,25 @@ fn modern_discovery_and_tools_operate_without_initialize_on_the_same_owner() {
     assert_eq!(listed["result"]["resultType"], "complete");
     assert_eq!(listed["result"]["ttlMs"], 0);
     assert_eq!(listed["result"]["cacheScope"], "private");
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 19);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 21);
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_virtual_motor_project_run")
+    );
+    let project = tool(
+        &mut server,
+        104,
+        "cansim_virtual_motor_project_run",
+        json!({"document":include_str!("../../../examples/virtual-project/two-motor-project.json")}),
+    );
+    assert_eq!(
+        project["result"]["structuredContent"]["motors"][0]["position_ticks"],
+        10
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
     let matrix_tool = listed["result"]["tools"]
         .as_array()
         .unwrap()
