@@ -29,9 +29,14 @@ The user approved continuing toward richer matrix information, a configurable
 virtual rest bus, virtual CAN FD and a combined CAN/LIN example. The active
 branch `codex/arxml-matrix-scaling` starts at synchronized `d6bd43a`; its
 [plan](arxml-matrix-scaling.md) selects bounded units/scaling first. Independent
-review and core/native/frontend gates passed on `4087a97`; integration is next.
-After integration and syncing main, prepare configurable virtual motor project
-bindings as the next software slice. Native UI review and user feedback remain pending. No physical action or gateway-worktree
+review and core/native/frontend gates passed on `4087a97`; [PR135](https://github.com/floewald/cansim/pull/135)
+merged at `3d15ca8`. The next branch `codex/configurable-virtual-motor-project`
+starts at synchronized main. Its [plan](configurable-virtual-motor-project.md)
+adds explicit saved bindings and isolated execution on existing virtual CAN.
+Independent review and core/native/frontend gates passed at `74c30e8` (native
+and frontend at `eec79cd`, followed only by a format-only change). Integrate
+this slice, synchronize main and then prepare the virtual FD matrix-to-trace
+example. Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU

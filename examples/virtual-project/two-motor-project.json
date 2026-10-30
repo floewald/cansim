@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "kind": "virtual-motor-project",
+  "profile": "motor-target-v1",
+  "topology": {
+    "version": 1,
+    "project_id": "two_motor_demo",
+    "revision": "1",
+    "name": "Two virtual motor networks",
+    "mode": "virtual",
+    "networks": [
+      {
+        "id": "can_a",
+        "protocol": "can",
+        "fd_enabled": false
+      },
+      {
+        "id": "can_b",
+        "protocol": "can",
+        "fd_enabled": false
+      }
+    ],
+    "participants": [
+      {
+        "id": "controller_a",
+        "ports": [
+          {
+            "id": "can",
+            "protocol": "can"
+          }
+        ]
+      },
+      {
+        "id": "motor_a",
+        "ports": [
+          {
+            "id": "can",
+            "protocol": "can"
+          }
+        ]
+      },
+      {
+        "id": "monitor_a",
+        "ports": [
+          {
+            "id": "can",
+            "protocol": "can"
+          }
+        ]
+      },
+      {
+        "id": "controller_b",
+        "ports": [
+          {
+            "id": "can",
+            "protocol": "can"
+          }
+        ]
+      },
+      {
+        "id": "motor_b",
+        "ports": [
+          {
+            "id": "can",
+            "protocol": "can"
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "participant_id": "controller_a",
+        "port_id": "can",
+        "network_id": "can_a"
+      },
+      {
+        "participant_id": "motor_a",
+        "port_id": "can",
+        "network_id": "can_a"
+      },
+      {
+        "participant_id": "monitor_a",
+        "port_id": "can",
+        "network_id": "can_a"
+      },
+      {
+        "participant_id": "controller_b",
+        "port_id": "can",
+        "network_id": "can_b"
+      },
+      {
+        "participant_id": "motor_b",
+        "port_id": "can",
+        "network_id": "can_b"
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "controller_participant": "controller_a",
+      "controller_port": "can",
+      "motor_participant": "motor_a",
+      "motor_port": "can",
+      "target_ticks": 600
+    },
+    {
+      "controller_participant": "controller_b",
+      "controller_port": "can",
+      "motor_participant": "motor_b",
+      "motor_port": "can",
+      "target_ticks": 0
+    }
+  ]
+}

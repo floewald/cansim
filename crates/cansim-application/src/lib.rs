@@ -1579,6 +1579,6 @@ pub use background_duplex::{
 pub use live_motor_h2::LiveMotorH2Reader;
 
 pub use virtual_motor_project::{
-    MotorProjectBinding, ProjectMotorResult, VirtualMotorProjectReport, VirtualMotorProjectRun,
-    bundled_two_motor_project,
+    MotorProjectBinding, ProjectMotorResult, VirtualMotorProjectDefinition,
+    VirtualMotorProjectReport, VirtualMotorProjectRun, bundled_two_motor_project,
 };

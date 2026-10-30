@@ -300,6 +300,31 @@ rejected. This is not general industrial ARXML, CAN FD or LIN compatibility.
 Observed values belong to a separate trace. The [AI guide](virtual-ai-automation.md)
 describes the equivalent read-only operation.
 
+### Configure an isolated virtual motor project
+
+In Bench, **Configure virtual motor project** opens a separate finite virtual
+simulation. Choose **Load two-motor project example** to populate two CAN
+networks, their participants and ports, and explicit motor fixture bindings.
+You can edit those fields and target ticks, add or remove networks, participants,
+ports or fixtures, then choose **Validate project**. Each fixture needs two
+distinct connected ports on the same network, one for its controller and one
+for its motor; only one fixture may use each network. Valid targets are whole
+model ticks from 0 to 1000. Validation reports unsupported or incomplete setups;
+it does not run them.
+
+After validation, use **Run validated project** to send one simulated command
+per fixture and advance 100 ms. The result includes the frozen setup, model
+positions and original observations with network and source identities. For
+the bundled targets 600 and 0, the positions are 10 and 0 ticks. To retain a
+setup, enter an absolute new file path and choose **Save new project**; an
+existing file is not replaced. Later, use **Open saved project** with its path.
+Changes after validation require validation again. The result describes a
+separate, unrecorded run and does not alter the active servo workspace. The
+fixture emits Classic CAN frames even when a topology permits CAN FD; it does
+not simulate LIN or describe a physical motor. Its behavior is configured
+explicitly rather than derived from imported ARXML. See the
+[AI guide](virtual-ai-automation.md) for inline validation and execution.
+
 ## Supported definition reference
 
 The generated JSON is the Cansim-owned execution input. It can also be written

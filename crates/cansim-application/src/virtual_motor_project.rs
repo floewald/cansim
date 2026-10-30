@@ -59,6 +59,83 @@ struct Motor {
     command: TargetCommand,
 }
 
+// One pure binding check serves inert preview and actual runtime admission.
+fn resolve_bindings(
+    project: &VirtualProjectDefinition,
+    bindings: &[MotorProjectBinding],
+) -> Result<Vec<(usize, usize, TargetCommand)>, String> {
+    if !(1..=8).contains(&bindings.len()) {
+        return Err("motor bindings: expected 1..8".into());
+    }
+    let mut used_ports = BTreeSet::new();
+    let mut used_networks = BTreeSet::new();
+    let mut resolved = Vec::new();
+    for binding in bindings {
+        let find = |participant: &str, port: &str| {
+            project
+                .spec()
+                .connections
+                .iter()
+                .position(|c| c.participant_id == participant && c.port_id == port)
+                .ok_or_else(|| "motor binding: unknown port".to_string())
+        };
+        let controller = find(&binding.controller_participant, &binding.controller_port)?;
+        let motor = find(&binding.motor_participant, &binding.motor_port)?;
+        let controller_connection = &project.spec().connections[controller];
+        let motor_connection = &project.spec().connections[motor];
+        if controller == motor || controller_connection.network_id != motor_connection.network_id {
+            return Err(
+                "motor binding: distinct controller and motor ports must share a network".into(),
+            );
+        }
+        if !used_ports.insert(controller)
+            || !used_ports.insert(motor)
+            || !used_networks.insert(motor_connection.network_id.clone())
+        {
+            return Err("motor binding: ports and fixture networks must be unique".into());
+        }
+        let command = TargetCommand::move_to(binding.target_ticks).map_err(|e| e.to_string())?;
+        resolved.push((controller, motor, command));
+    }
+    Ok(resolved)
+}
+
+/// Validated, inert motor behavior bindings over a virtual CAN topology.
+/// Validation does not construct a session, transmit frames, or open devices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VirtualMotorProjectDefinition {
+    project: VirtualProjectDefinition,
+    bindings: Vec<MotorProjectBinding>,
+}
+
+impl VirtualMotorProjectDefinition {
+    /// Check all behavior bindings before creating any simulation session.
+    pub fn validate(
+        project: VirtualProjectDefinition,
+        bindings: Vec<MotorProjectBinding>,
+    ) -> Result<Self, String> {
+        resolve_bindings(&project, &bindings)?;
+        Ok(Self { project, bindings })
+    }
+
+    /// Returns the frozen, validated virtual topology.
+    #[must_use]
+    pub const fn project(&self) -> &VirtualProjectDefinition {
+        &self.project
+    }
+
+    /// Returns the frozen motor fixture bindings and targets.
+    #[must_use]
+    pub fn bindings(&self) -> &[MotorProjectBinding] {
+        &self.bindings
+    }
+
+    /// Start a fresh isolated finite run; this does not affect another owner.
+    pub fn start(&self) -> Result<VirtualMotorProjectRun, String> {
+        VirtualMotorProjectRun::start(&self.project, &self.bindings)
+    }
+}
+
 /// Frozen setup and private session; it never attaches to the desktop owner.
 pub struct VirtualMotorProjectRun {
     project: VirtualProjectDefinition,
@@ -74,43 +151,7 @@ impl VirtualMotorProjectRun {
         project: &VirtualProjectDefinition,
         bindings: &[MotorProjectBinding],
     ) -> Result<Self, String> {
-        if !(1..=8).contains(&bindings.len()) {
-            return Err("motor bindings: expected 1..8".into());
-        }
-        let mut used_ports = BTreeSet::new();
-        let mut used_networks = BTreeSet::new();
-        let mut resolved = Vec::new();
-        for binding in bindings {
-            let find = |participant: &str, port: &str| {
-                project
-                    .spec()
-                    .connections
-                    .iter()
-                    .position(|c| c.participant_id == participant && c.port_id == port)
-                    .ok_or_else(|| "motor binding: unknown port".to_string())
-            };
-            let controller = find(&binding.controller_participant, &binding.controller_port)?;
-            let motor = find(&binding.motor_participant, &binding.motor_port)?;
-            let controller_connection = &project.spec().connections[controller];
-            let motor_connection = &project.spec().connections[motor];
-            if controller == motor
-                || controller_connection.network_id != motor_connection.network_id
-            {
-                return Err(
-                    "motor binding: distinct controller and motor ports must share a network"
-                        .into(),
-                );
-            }
-            if !used_ports.insert(controller)
-                || !used_ports.insert(motor)
-                || !used_networks.insert(motor_connection.network_id.clone())
-            {
-                return Err("motor binding: ports and fixture networks must be unique".into());
-            }
-            let command =
-                TargetCommand::move_to(binding.target_ticks).map_err(|e| e.to_string())?;
-            resolved.push((controller, motor, command));
-        }
+        let resolved = resolve_bindings(project, bindings)?;
         let mut session = VirtualCanSession::new();
         for (index, _) in project.spec().networks.iter().enumerate() {
             session

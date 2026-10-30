@@ -323,6 +323,7 @@ Default tools:
 | `cansim_capabilities` | Reports API version1, launch policy, tools, limits and unavailable features. |
 | `cansim_workspace_validate` | Checks inline generated JSON; no file access, Python execution or session replacement. |
 | `cansim_virtual_project_validate` | Checks an inert virtual project without starting it. |
+| `cansim_virtual_motor_project_validate` | Checks an inline virtual motor topology and behavior bindings without starting it. |
 | `cansim_servo_panel_create` | Creates validated inert JSON for a two-preset virtual servo panel, without opening or saving it. |
 | `cansim_arxml_matrix_inspect` | Inspects bounded inline ARXML definitions independently of any run; see below. |
 | `cansim_session_inspect` | Returns the current Ready/running/stopped state, declared actions, raw-linked status and at most64 raw observations. Reading never advances time. |
@@ -484,9 +485,10 @@ allowed CAN FD form, not hardware capability or physical timing. The `revision`
 is a positive u64 represented as a canonical decimal string; it is a document
 label, not yet a server-enforced revision or globally unique identity. Documents
 are limited to 49152 UTF-8 bytes. Unknown fields, duplicate JSON fields, LIN,
-physical mode and unresolved references are rejected. General project saving,
-execution, behavior authoring, broader protocol support and UI editing remain
-future work; the isolated two-motor example below is deliberately narrower.
+physical mode and unresolved references are rejected. The configurable
+motor-project format below adds a bounded executable fixture around this
+topology; general project execution, arbitrary behavior and broader protocol
+support remain future work.
 
 `cansim_virtual_project_probe` uses the same document to run a short, isolated
 virtual-only connectivity probe; it requires explicit virtual-control access.
@@ -524,6 +526,29 @@ new requests. Failure is reported without an automatic retry; repeat an
 intentional demonstration only on a new request. This bundled example does not
 provide general project execution, behavior editing, CAN FD fixture behavior,
 LIN, wire timing or hardware evidence.
+
+### Validate and run a configurable motor project
+
+`cansim_virtual_motor_project_validate` accepts a complete inline `document`
+and is available to read-only clients. Its schema includes the
+[two-motor example](../../examples/virtual-project/two-motor-project.json).
+The version 1 Cansim-owned wrapper contains the existing `topology` definition
+and one to eight explicit controller-port-to-motor-port `bindings` with target
+ticks. Each binding must reference two distinct connected ports on the same
+network, no bound ports may be reused, and there can be only one fixture on a
+network. A target is an integer from 0 to 1000. The complete wrapper is limited
+to 49152 UTF-8 bytes and the encoded MCP request must fit 65536 bytes. The
+topology's authored revision is a label, not a content identity.
+
+An authorized virtual-control client may call `cansim_virtual_motor_project_run`
+with the same inline document. It sends one command per motor and advances a
+private shared virtual clock by exactly 100 ms. The response contains the
+frozen topology, bindings, motor positions and original observations with
+network and source-port provenance, just like the bundled demonstration. It
+does not modify the active workspace or create a recording. Neither operation
+opens or saves files, imports ARXML behavior, controls hardware or implements
+general ECU behavior, CAN FD fixture traffic or LIN. Unsupported, duplicated
+or invalid fields are rejected before execution.
 
 ### Run the isolated LIN demonstration
 

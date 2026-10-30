@@ -50,8 +50,10 @@ executable multi-ECU CAN project, a virtual LIN tracer and editor work driven by
 those workflows. SPI and debugging need a concrete later use case. The first
 [ARXML plan](plans/arxml-virtual-trace.md) names the merged input profile,
 evidence and API boundaries. The bounded [two-motor tracer](plans/virtual-multiecu-servo.md)
-demonstrates real behaviors on separate virtual CAN networks; general editable
-project execution remains open. CAN FD hardware selection and all physical
+demonstrates real behaviors on separate virtual CAN networks; the
+[configurable motor project](plans/configurable-virtual-motor-project.md) adds
+explicit editable bindings and a reusable saved virtual setup. General project
+execution remains open. CAN FD hardware selection and all physical
 work remain separately scoped.
 
 **AI bridge reliability follow-up:** a macOS server request-read race was
@@ -719,7 +721,7 @@ See [the workbench-foundation plan](plans/workbench-foundation.md).
 | M2 | Recording/replay with explicit recorder health and failures. | T2, M1 |
 | M2a | Long-running recording until operator stop or an explicit resource/failure limit: bounded working memory and queues, chunk rotation/indexing, time-range reopen, visible recorder health and exact/unknown loss semantics. Disk budget/full/slow-write and interruption recovery need selected policies and deterministic tests; representative sustained/burst and long-soak evidence follow T2/D3. Do not silently overwrite history or equate a finite finalized chunk with complete bus capture. This is a separate [R2L milestone](plans/mvp-milestone-roadmap.md#long-running-recording-milestone-r2l), not merely raising the current 4096-fact bound or scrolling the chart. | M2/H2d, F3, T2, D3 |
 | M3 | DBC workspace views with clear unsupported-feature diagnostics. | T3, M1 |
-| M4 | Versioned declarative network/ECU definitions. The [multi-network checkpoint](plans/multi-network-workspace-architecture.md#selected-delivery--2026-10-29) validates a bounded virtual CAN topology; the [isolated probe](plans/virtual-project-probe.md) exercises bus delivery. The [two-motor tracer](plans/virtual-multiecu-servo.md) composes real behaviors on a shared clock in a finite bundled example. Exposing editable behavior bindings and general project execution/persistence through both desktop and API remains open, as do LIN and physical bindings. | F4, T1 |
+| M4 | Versioned declarative network/ECU definitions. The [multi-network checkpoint](plans/multi-network-workspace-architecture.md#selected-delivery--2026-10-29) validates a bounded virtual CAN topology; the [isolated probe](plans/virtual-project-probe.md) exercises bus delivery. The [two-motor tracer](plans/virtual-multiecu-servo.md) composes real behaviors on a shared clock in a finite bundled example. The [configurable motor project](plans/configurable-virtual-motor-project.md) adds saved virtual topology and explicit fixture bindings, with inline AI validation and isolated execution. General project execution, generic behavior authoring, LIN and physical bindings remain open. | F4, T1 |
 | M5 | Versioned automation API for the virtual MVP workflows. | T5, M1–M4 |
 | M6 | Deterministic virtual fault scenarios across plant, ECU, receiver/logical transport, and controller-state layers, with explicit provenance and deterministic re-run behavior. | M1, M2, M4 |
 
