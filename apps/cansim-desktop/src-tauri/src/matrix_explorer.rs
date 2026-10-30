@@ -15,6 +15,12 @@ fn inspect_source(source: Option<&str>) -> Result<serde_json::Value, String> {
                 "signals": message.signals.into_iter().map(|signal| serde_json::json!({
                     "name": signal.name, "startBit": signal.start_bit, "bitLength": signal.bit_length,
                     "encoding": signal.encoding, "rawMinimum": signal.raw_minimum, "rawMaximum": signal.raw_maximum,
+                    "conversion": signal.conversion.map(|conversion| serde_json::json!({
+                        "offsetNumerator": conversion.offset_numerator.to_string(),
+                        "factorNumerator": conversion.factor_numerator.to_string(),
+                        "denominator": conversion.denominator.to_string(),
+                        "unit": conversion.unit
+                    })),
                     "namedValues": signal.named_values.into_iter().map(|value| serde_json::json!({
                         "rawValue": value.raw_value, "label": value.label
                     })).collect::<Vec<_>>()

@@ -36,6 +36,7 @@ const file = text => ({name:`${text}.arxml`, size:text.length, arrayBuffer:async
   await React.act(async () => {props(button('CommandFlags')).onClick();});
   assert.ok(host.root.textContent.includes('0: Disabled command'));
   assert.ok(host.root.textContent.includes('Unlisted raw values are not automatically invalid'));
+  assert.ok(host.root.textContent.includes('No linear conversion is defined'), 'signals without scaling remain distinct');
   await React.act(async () => {props(button('Clear search')).onClick();});
   await React.act(async () => {props(input('Search named raw values')).onChange({target:{value:'1'}});});
   assert.ok(host.root.textContent.includes('CommandFlags'));
@@ -58,6 +59,8 @@ const file = text => ({name:`${text}.arxml`, size:text.length, arrayBuffer:async
   assert.ok(host.root.textContent.includes('not an imported valid range'));
   assert.ok(host.root.textContent.includes('65535'));
   assert.ok(host.root.textContent.includes('No named value table is defined for this signal'));
+  assert.ok(host.root.textContent.includes('(0 + 1 × raw) / 10'), 'show exact conversion supplied by the native producer');
+  assert.ok(host.root.textContent.includes('Unit%'), 'show the unit supplied by the native producer');
   await React.act(async () => {props(input('Search names, labels and CAN IDs')).onChange({target:{value:'256'}});});
   assert.ok(host.root.textContent.includes('ServoCommand'));
   await React.act(async () => {props(input('Search names, labels and CAN IDs')).onChange({target:{value:'crossbyte'}});});

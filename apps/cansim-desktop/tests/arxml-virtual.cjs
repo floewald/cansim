@@ -1,5 +1,6 @@
 // Real component with controlled owner replies: late results must not cross runs.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const nativeValues = JSON.parse(fs.readFileSync(require('node:path').join(__dirname, 'fixtures/arxml-trace-values.json'), 'utf8'));
 const ts = require('typescript'), React = require('react');
 const host = require('./react-host.cjs').install();
 const {createRoot} = require('react-dom/client');
@@ -11,7 +12,7 @@ let currentSelection = {revision:'1', digest:'abc', channelPath:'/channel'};
 let installedSource;
 let resolveTrace;
 const trace = new Promise(resolve => { resolveTrace = resolve; });
-const projection = () => ({instanceId:'owner', token:'1', revision:'1', selectionRevision:currentSelection.revision, digest:currentSelection.digest, omittedObservations:'0', rows:[{sequence:'1',decode:{kind:'decoded',messageName:'Status',samples:[{name:'position',rawValue: currentSelection.revision,enumLabel:currentSelection.revision === '1' ? 'First label' : 'Other label'},{name:'unlisted',rawValue:'9',enumLabel:null}]}}]});
+const projection = () => ({instanceId:'owner', token:'1', revision:'1', selectionRevision:currentSelection.revision, digest:currentSelection.digest, omittedObservations:'0', rows:[{sequence:'1',decode:{kind:'decoded',messageName:'Status',samples:[{name:'position',rawValue: currentSelection.revision,enumLabel:currentSelection.revision === '1' ? 'First label' : 'Other label',physicalValue:currentSelection.revision === '1' ? {numerator:'1', denominator:'3', display:'1/3', unit:'%'} : {numerator:'1', denominator:'5', display:'0.2', unit:null}},{name:'unlisted',rawValue:'9',enumLabel:null,physicalValue:null}, ...(currentSelection.revision === '1' ? [nativeValues.modelPosition, nativeValues.commandFlags] : [])]}}]});
 const out = {};
 vm.runInNewContext(compiled, {exports:out, window, TextDecoder, require(name) {
   if (name === './desktopBridge') return {invoke: (command, args) => {
@@ -46,6 +47,9 @@ const report = revision => ({instanceId:'owner', token:'1', revision});
   await React.act(async () => {root2.render(React.createElement(out.VirtualArxml, {report:report('1'), blocked:false, selectedRaw:null, onSelect(sequence){selectedFrame = sequence;}})); await flush();});
   assert.ok(host.root.textContent.includes('position: 1 (First label)'), 'mapped value retains the numeric raw value and shows the label');
   assert.ok(host.root.textContent.includes('unlisted: 9'), 'unmapped values stay numeric');
+  assert.ok(host.root.textContent.includes('1/3 %'), 'display exact shared producer interpretation, not a floating-point approximation');
+  assert.ok(host.root.textContent.includes('ModelPosition: 10 → 1 %'), 'render the real native producer conversion with its raw value');
+  assert.ok(host.root.textContent.includes('CommandFlags: 1 (Enable command)'), 'unscaled native named value remains visible');
   assert.ok(host.root.textContent.includes('Labels come from the selected ARXML definition.'));
   await React.act(async () => props(button('#1')).onClick());
   assert.equal(selectedFrame, '1', 'the labelled interpretation still links to the original frame');
@@ -53,8 +57,11 @@ const report = revision => ({instanceId:'owner', token:'1', revision});
   await React.act(async () => {poll(); await flush();});
   assert.ok(!host.root.textContent.includes('position: 1'), 'external selection invalidates old projection');
   assert.ok(!host.root.textContent.includes('First label'), 'external selection removes the old definition label');
+  assert.ok(!host.root.textContent.includes('1/3 %'), 'external selection removes the old converted value');
   await React.act(async () => {props(button('Refresh ARXML')).onClick(); await flush();});
   assert.ok(host.root.textContent.includes('position: 2 (Other label)'), 'same-run refresh uses the newly selected definition label');
+  assert.ok(host.root.textContent.includes('0.2'), 'refresh displays the new interpretation without inventing a unit');
+  assert.ok(!host.root.textContent.includes('1/3 %'));
   const input = host.all().find(node => node.tagName === 'INPUT');
   await React.act(async () => {props(input).onChange({currentTarget:{files:[{size:4, arrayBuffer:async () => new Uint8Array([98,97,100,33]).buffer}], value:'x'}}); await flush();});
   assert.ok(host.root.textContent.includes('invalid ARXML'));

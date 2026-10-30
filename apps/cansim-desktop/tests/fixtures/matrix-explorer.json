@@ -8,6 +8,7 @@
         "signals": [
           {
             "bitLength": 16,
+            "conversion": null,
             "encoding": "unsigned-little-endian",
             "name": "CommandTarget",
             "namedValues": [],
@@ -17,6 +18,7 @@
           },
           {
             "bitLength": 8,
+            "conversion": null,
             "encoding": "unsigned-little-endian",
             "name": "CommandFlags",
             "namedValues": [
@@ -42,6 +44,12 @@
         "signals": [
           {
             "bitLength": 16,
+            "conversion": {
+              "denominator": "10",
+              "factorNumerator": "1",
+              "offsetNumerator": "0",
+              "unit": "%"
+            },
             "encoding": "unsigned-little-endian",
             "name": "ModelPosition",
             "namedValues": [],
@@ -51,6 +59,7 @@
           },
           {
             "bitLength": 16,
+            "conversion": null,
             "encoding": "unsigned-little-endian",
             "name": "ReportedTarget",
             "namedValues": [],
@@ -60,6 +69,7 @@
           },
           {
             "bitLength": 8,
+            "conversion": null,
             "encoding": "unsigned-little-endian",
             "name": "StatusFlags",
             "namedValues": [],
@@ -69,6 +79,7 @@
           },
           {
             "bitLength": 8,
+            "conversion": null,
             "encoding": "unsigned-little-endian",
             "name": "Counter",
             "namedValues": [],
@@ -78,6 +89,7 @@
           },
           {
             "bitLength": 8,
+            "conversion": null,
             "encoding": "unsigned-little-endian",
             "name": "MovementRateTicksPerSecond",
             "namedValues": [],
@@ -94,6 +106,7 @@
         "signals": [
           {
             "bitLength": 9,
+            "conversion": null,
             "encoding": "unsigned-little-endian",
             "name": "CrossByteValue",
             "namedValues": [],
@@ -108,5 +121,5 @@
     "path": "/Clusters/VirtualServo/VirtualCAN"
   },
   "profile": "cansim-arxml-can-v1",
-  "sourceDigest": "97b286c371d06fe124e405d35eba27431a7cecb29a8921f47d66269602f41f02"
+  "sourceDigest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854"
 }

@@ -17,7 +17,7 @@ Ordered demo-oriented additions, within existing anchors:
    signal definitions, identifiers and available defined values without a run;
    clearly distinguish missing definitions and unsupported ARXML semantics.
    Start with the owned servo example and a bounded named-value table; later
-   extend real matrix compatibility, conversions, broader value tables,
+   extend real matrix compatibility, declared ranges, broader value tables,
    cross-file references and representative size.
 2. **W3/L3a — Connected engineering workflow:** the
    [virtual trace label slice](plans/virtual-trace-named-values.md) links the
@@ -39,8 +39,10 @@ Ordered demo-oriented additions, within existing anchors:
 
 The [matrix explorer slice](plans/servo-matrix-explorer.md) is the first
 software step; its [named-value follow-up](plans/servo-matrix-named-values.md)
-adds a bounded text-table example and search. AI/API access shares application semantics; no real ECU,
-CAN FD/LIN interface or physical bench operation is authorized here.
+adds a bounded text-table example and search. The [linear conversion slice](plans/arxml-matrix-scaling.md)
+adds exact scaling and optional units to the supported profile. AI/API access
+shares application semantics; no real ECU, CAN FD/LIN interface or physical
+bench operation is authorized here.
 
 **User-selected software order:** while colleague feedback and hardware are
 unavailable, deliver a bounded ARXML CAN import/virtual trace, then an

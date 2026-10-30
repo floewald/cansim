@@ -290,9 +290,12 @@ active run, change a workspace, send traffic or save it as configuration.
 
 The displayed raw range is what the bit encoding can represent, not a declared
 valid operating range. The profile supports a limited `TEXTTABLE` of named
-raw values; unlisted codes are not automatically invalid. Units, scaling and
-ECU ownership remain unsupported. It is limited to one Classic CAN channel,
-16 messages, 16 signals and a 32,768-byte source; unsupported content is
+raw values; unlisted codes are not automatically invalid. A bounded linear
+conversion and optional unit can also be shown. For the bundled `ModelPosition`,
+raw model ticks divided by 10 give percent of simulated model stroke; this is
+not a physical shaft measurement or a declared valid range. Other conversion
+forms, declared ranges and ECU ownership remain unsupported. It is limited to
+one Classic CAN channel, 16 messages, 16 signals and a 32,768-byte source; unsupported content is
 rejected. This is not general industrial ARXML, CAN FD or LIN compatibility.
 Observed values belong to a separate trace. The [AI guide](virtual-ai-automation.md)
 describes the equivalent read-only operation.

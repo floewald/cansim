@@ -1,5 +1,8 @@
 # ARXML CAN definition → virtual trace
 
+Status note: the later [linear conversion slice](arxml-matrix-scaling.md)
+extends this historical profile with bounded exact scaling and optional units.
+
 Status note: the later [named-value extension](servo-matrix-named-values.md)
 adds one bounded `TEXTTABLE` subset. The first-profile description below
 records the original scope and evidence, not the newer extension.

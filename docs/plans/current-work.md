@@ -23,9 +23,14 @@ trace values. Independent review and full core/native/frontend gates passed at
 `0659294`. The user asked for another useful software improvement; branch
 `codex/virtual-trace-id-filter` starts at that synchronized main. Its
 [plan](virtual-trace-id-filter.md) adds a bounded passive raw-trace filter.
-Independent review and the full frontend gate passed at `c803dd4`; integrate
-and synchronize main. Native UI review and user feedback remain pending. No
-physical action or gateway-worktree access is authorized.
+Independent review and the full frontend gate passed at `c803dd4`;
+[PR134](https://github.com/floewald/cansim/pull/134) merged at `d6bd43a`.
+The user approved continuing toward richer matrix information, a configurable
+virtual rest bus, virtual CAN FD and a combined CAN/LIN example. The active
+branch `codex/arxml-matrix-scaling` starts at synchronized `d6bd43a`; its
+[plan](arxml-matrix-scaling.md) selects bounded units/scaling first. Native UI
+review and user feedback remain pending. No physical action or gateway-worktree
+access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.

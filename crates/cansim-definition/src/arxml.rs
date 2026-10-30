@@ -1,5 +1,7 @@
 //! Bounded, passive importer for the documented Cansim AUTOSAR 4 profile.
-use crate::{DefinitionBundle, FrameDecodeOutcome, MessageDefinition, SignalDefinition};
+use crate::{
+    DefinitionBundle, FrameDecodeOutcome, LinearConversion, MessageDefinition, SignalDefinition,
+};
 use cansim_core::CanFrame;
 use quick_xml::{Reader, events::Event};
 use std::collections::{BTreeMap, BTreeSet};
@@ -110,6 +112,7 @@ fn allowed(parent: &str, child: &str) -> bool {
                 | "SYSTEM-SIGNAL"
                 | "SW-BASE-TYPE"
                 | "COMPU-METHOD"
+                | "UNIT"
         ),
         "CAN-CLUSTER" => matches!(child, "SHORT-NAME" | "CAN-CLUSTER-VARIANTS"),
         "CAN-CLUSTER-VARIANTS" => child == "CAN-CLUSTER-CONDITIONAL",
@@ -145,10 +148,19 @@ fn allowed(parent: &str, child: &str) -> bool {
         "SW-DATA-DEF-PROPS-CONDITIONAL" => matches!(child, "BASE-TYPE-REF" | "COMPU-METHOD-REF"),
         "SYSTEM-SIGNAL" => matches!(child, "SHORT-NAME" | "PHYSICAL-PROPS"),
         "PHYSICAL-PROPS" => child == "SW-DATA-DEF-PROPS-VARIANTS",
-        "COMPU-METHOD" => matches!(child, "SHORT-NAME" | "CATEGORY" | "COMPU-INTERNAL-TO-PHYS"),
+        "COMPU-METHOD" => matches!(
+            child,
+            "SHORT-NAME" | "CATEGORY" | "UNIT-REF" | "COMPU-INTERNAL-TO-PHYS"
+        ),
         "COMPU-INTERNAL-TO-PHYS" => child == "COMPU-SCALES",
         "COMPU-SCALES" => child == "COMPU-SCALE",
-        "COMPU-SCALE" => matches!(child, "LOWER-LIMIT" | "UPPER-LIMIT" | "COMPU-CONST"),
+        "COMPU-SCALE" => matches!(
+            child,
+            "LOWER-LIMIT" | "UPPER-LIMIT" | "COMPU-CONST" | "COMPU-RATIONAL-COEFFS"
+        ),
+        "COMPU-RATIONAL-COEFFS" => matches!(child, "COMPU-NUMERATOR" | "COMPU-DENOMINATOR"),
+        "COMPU-NUMERATOR" | "COMPU-DENOMINATOR" => child == "V",
+        "UNIT" => matches!(child, "SHORT-NAME" | "DISPLAY-NAME"),
         "COMPU-CONST" => child == "VT",
         "SW-BASE-TYPE" => matches!(
             child,
@@ -427,6 +439,9 @@ fn only(node: &Node, required: &[&str], repeated: &[&str]) -> Result<(), ArxmlIm
             | "LOWER-LIMIT"
             | "UPPER-LIMIT"
             | "VT"
+            | "V"
+            | "UNIT-REF"
+            | "DISPLAY-NAME"
     );
     if !node.text.trim().is_empty() && !leaf {
         return err(format!("mixed content in {}", node.tag));
@@ -456,6 +471,7 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
                 "SYSTEM-SIGNAL",
                 "SW-BASE-TYPE",
                 "COMPU-METHOD",
+                "UNIT",
             ],
         ),
         "CAN-CLUSTER" => (&["SHORT-NAME", "CAN-CLUSTER-VARIANTS"], &[]),
@@ -512,10 +528,24 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
         "SW-DATA-DEF-PROPS-CONDITIONAL" => (&[], &["BASE-TYPE-REF", "COMPU-METHOD-REF"]),
         "SYSTEM-SIGNAL" => (&["SHORT-NAME"], &["PHYSICAL-PROPS"]),
         "PHYSICAL-PROPS" => (&["SW-DATA-DEF-PROPS-VARIANTS"], &[]),
-        "COMPU-METHOD" => (&["SHORT-NAME", "CATEGORY", "COMPU-INTERNAL-TO-PHYS"], &[]),
+        "COMPU-METHOD" => (
+            &["SHORT-NAME", "CATEGORY", "COMPU-INTERNAL-TO-PHYS"],
+            &["UNIT-REF"],
+        ),
         "COMPU-INTERNAL-TO-PHYS" => (&["COMPU-SCALES"], &[]),
         "COMPU-SCALES" => (&[], &["COMPU-SCALE"]),
-        "COMPU-SCALE" => (&["LOWER-LIMIT", "UPPER-LIMIT", "COMPU-CONST"], &[]),
+        "COMPU-SCALE" => (
+            &[],
+            &[
+                "LOWER-LIMIT",
+                "UPPER-LIMIT",
+                "COMPU-CONST",
+                "COMPU-RATIONAL-COEFFS",
+            ],
+        ),
+        "COMPU-RATIONAL-COEFFS" => (&["COMPU-NUMERATOR", "COMPU-DENOMINATOR"], &[]),
+        "COMPU-NUMERATOR" | "COMPU-DENOMINATOR" => (&[], &["V"]),
+        "UNIT" => (&["SHORT-NAME", "DISPLAY-NAME"], &[]),
         "COMPU-CONST" => (&["VT"], &[]),
         "SW-BASE-TYPE" => (
             &[
@@ -531,6 +561,9 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
     only(n, required, repeated)?;
     if n.tag == "SW-DATA-DEF-PROPS-CONDITIONAL" && n.children.len() != 1 {
         return err("conditional properties require exactly one supported reference");
+    }
+    if n.tag == "COMPU-METHOD" && n.children.iter().filter(|c| c.tag == "UNIT-REF").count() > 1 {
+        return err("duplicate UNIT-REF");
     }
     if n.tag == "SYSTEM-SIGNAL"
         && n.children
@@ -556,6 +589,20 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
         validate(c)?;
     }
     Ok(())
+}
+fn coefficient(text: &str) -> Result<i64, ArxmlImportError> {
+    let text = text.trim();
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return err("linear coefficient must be a decimal integer");
+    }
+    let n: i64 = text.parse().map_err(|_| ArxmlImportError {
+        reason: "invalid linear coefficient".into(),
+    })?;
+    if !(-1_000_000..=1_000_000).contains(&n) {
+        return err("linear coefficient exceeds bounds");
+    }
+    Ok(n)
 }
 fn byte_order(n: &Node) -> Result<(), ArxmlImportError> {
     if n.value("PACKING-BYTE-ORDER")? != "MOST-SIGNIFICANT-BYTE-LAST" {
@@ -596,6 +643,23 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
                     resolve(n, "BASE-TYPE-REF", "SW-BASE-TYPE", objects)?;
                 } else {
                     resolve(n, "COMPU-METHOD-REF", "COMPU-METHOD", objects)?;
+                }
+            }
+            "COMPU-METHOD" => {
+                if n.children.iter().any(|c| c.tag == "UNIT-REF") {
+                    resolve(n, "UNIT-REF", "UNIT", objects)?;
+                }
+            }
+            "UNIT" => {
+                let name = &n.one("DISPLAY-NAME")?.text;
+                if name.is_empty()
+                    || name.len() > 32
+                    || name.trim() != name
+                    || name.chars().any(char::is_control)
+                {
+                    return err(
+                        "unit display name must be 1..=32 bytes without controls or surrounding whitespace",
+                    );
                 }
             }
             "SW-BASE-TYPE" => {
@@ -710,7 +774,7 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
             }
             let system = resolve(signal, "SYSTEM-SIGNAL-REF", "SYSTEM-SIGNAL", &objects)?;
             used.insert(std::ptr::from_ref(system));
-            let labels = if let Some(physical) =
+            let (labels, conversion) = if let Some(physical) =
                 system.children.iter().find(|n| n.tag == "PHYSICAL-PROPS")
             {
                 let conditional = physical
@@ -718,45 +782,91 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
                     .one("SW-DATA-DEF-PROPS-CONDITIONAL")?;
                 let method = resolve(conditional, "COMPU-METHOD-REF", "COMPU-METHOD", &objects)?;
                 used.insert(std::ptr::from_ref(method));
-                if method.value("CATEGORY")? != "TEXTTABLE" {
-                    return err("only TEXTTABLE compu methods supported");
-                }
+                let category = method.value("CATEGORY")?;
                 let scales = &method
                     .one("COMPU-INTERNAL-TO-PHYS")?
                     .one("COMPU-SCALES")?
                     .children;
-                if scales.is_empty() || scales.len() > 8 {
-                    return err("text table must contain 1..=8 entries");
-                }
-                let mut labels = BTreeMap::new();
-                for scale in scales {
-                    let low = scale.number("LOWER-LIMIT")?;
-                    let high = scale.number("UPPER-LIMIT")?;
-                    if low != high || low >= (1usize << bits) {
-                        return err("text table point is not representable or is a range");
+                if category == "LINEAR" {
+                    if scales.len() != 1 {
+                        return err("linear method requires exactly one scale");
                     }
-                    let label = &scale.one("COMPU-CONST")?.one("VT")?.text;
-                    if label.is_empty()
-                        || label.len() > 64
-                        || label.trim() != label
-                        || label.chars().any(char::is_control)
-                    {
+                    let scale = &scales[0];
+                    if scale.children.len() != 1 {
+                        return err("linear scale must contain only rational coefficients");
+                    }
+                    let rational = scale.one("COMPU-RATIONAL-COEFFS")?;
+                    let numerator = &rational.one("COMPU-NUMERATOR")?.children;
+                    let denominator = &rational.one("COMPU-DENOMINATOR")?.children;
+                    if numerator.len() != 2 || denominator.len() != 1 {
                         return err(
-                            "text table label must be 1..=64 bytes without controls or surrounding whitespace",
+                            "linear method requires two numerator coefficients and one denominator",
                         );
                     }
-                    if labels.insert(low as u64, label.clone()).is_some() {
-                        return err("duplicate text table value");
+                    let offset = coefficient(&numerator[0].text)?;
+                    let factor = coefficient(&numerator[1].text)?;
+                    let divisor = coefficient(&denominator[0].text)?;
+                    if divisor <= 0 {
+                        return err("linear denominator must be positive");
                     }
-                    projected_entry_count += 1;
-                    projected_label_bytes += label.len();
-                    if projected_entry_count > 64 || projected_label_bytes > 2048 {
-                        return err("projected text table size exceeds profile limits");
+                    let unit = if method.children.iter().any(|c| c.tag == "UNIT-REF") {
+                        let unit = resolve(method, "UNIT-REF", "UNIT", &objects)?;
+                        used.insert(std::ptr::from_ref(unit));
+                        Some(unit.one("DISPLAY-NAME")?.text.clone())
+                    } else {
+                        None
+                    };
+                    (
+                        BTreeMap::new(),
+                        Some(LinearConversion {
+                            offset_numerator: offset,
+                            factor_numerator: factor,
+                            denominator: divisor as u64,
+                            unit,
+                        }),
+                    )
+                } else if category == "TEXTTABLE" {
+                    if method.children.iter().any(|c| c.tag == "UNIT-REF") {
+                        return err("unit on TEXTTABLE is unsupported");
                     }
+                    if scales.is_empty() || scales.len() > 8 {
+                        return err("text table must contain 1..=8 entries");
+                    }
+                    let mut labels = BTreeMap::new();
+                    for scale in scales {
+                        if scale.children.len() != 3 {
+                            return err("text table scale requires closed points and constant");
+                        }
+                        let low = scale.number("LOWER-LIMIT")?;
+                        let high = scale.number("UPPER-LIMIT")?;
+                        if low != high || low >= (1usize << bits) {
+                            return err("text table point is not representable or is a range");
+                        }
+                        let label = &scale.one("COMPU-CONST")?.one("VT")?.text;
+                        if label.is_empty()
+                            || label.len() > 64
+                            || label.trim() != label
+                            || label.chars().any(char::is_control)
+                        {
+                            return err(
+                                "text table label must be 1..=64 bytes without controls or surrounding whitespace",
+                            );
+                        }
+                        if labels.insert(low as u64, label.clone()).is_some() {
+                            return err("duplicate text table value");
+                        }
+                        projected_entry_count += 1;
+                        projected_label_bytes += label.len();
+                        if projected_entry_count > 64 || projected_label_bytes > 2048 {
+                            return err("projected text table size exceeds profile limits");
+                        }
+                    }
+                    (labels, None)
+                } else {
+                    return err("unsupported compu method category");
                 }
-                labels
             } else {
-                BTreeMap::new()
+                (BTreeMap::new(), None)
             };
             let props = signal
                 .one("NETWORK-REPRESENTATION-PROPS")?
@@ -778,6 +888,7 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
                 declared_maximum: (1u64 << bits) - 1,
                 unit: String::new(),
                 labels,
+                conversion,
             };
             if signals.iter().any(|other| crate::fields_overlap(other, &s)) {
                 return err("overlapping signals");
@@ -805,6 +916,7 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
                 | "SYSTEM-SIGNAL"
                 | "SW-BASE-TYPE"
                 | "COMPU-METHOD"
+                | "UNIT"
         ) && !used.contains(&std::ptr::from_ref(*object))
         {
             return err(format!("unreferenced {} is unsupported", object.tag));

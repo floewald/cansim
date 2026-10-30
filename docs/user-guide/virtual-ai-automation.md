@@ -180,8 +180,8 @@ AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
 frames and explicit unsigned little-endian signals. The profile accepts the
 restricted `TEXTTABLE` labels described below for matrix exploration, but this
 trace displays raw values and, when the selected definition supplies one for
-the observed raw value, its named-value label. It does not display scaled
-engineering values.
+the observed raw value, its named-value label or supported exact LINEAR
+conversion and unit.
 Unsupported content fails rather than being interpreted approximately. The
 selected channel is an interpretation bound to the fixed virtual motor bus,
 not independent evidence of a channel. The source is limited to 32768 UTF-8
@@ -207,7 +207,12 @@ result. Each sample's zero-based `signal_index` refers to that response's
 imported label also has a zero-based `label_index` into that response's
 `label_catalog` array. The index is local to this response and its selected
 source; a sample without `label_index` has no label for that raw value and is
-not automatically invalid. Labels interpret the original frame; they are not
+not automatically invalid. If the signal has a supported linear conversion,
+`physical_value` supplies a reduced signed `numerator`, positive `denominator`
+and exact `display`, all decimal strings except that `display` can be a reduced
+fraction. Its nullable `unit_index` selects `unit_catalog` for this response;
+the unit describes the converted value, not the raw bits. Neither the value nor
+unit implies a declared valid range. Labels and conversions interpret the original frame; they are not
 raw evidence, observed motor movement, or stored recording facts. Match those
 identities before associating it with another snapshot;
 omitted retained rows are not evidence of bus loss. Selection and decoding
@@ -262,16 +267,23 @@ desktop does. For example, the bundled `CommandFlags` definition maps raw 0
 to `Disabled command` and 1 to `Enable command`; neither entry is a live
 observation or a claim that the motor moved.
 
+Each signal's `conversion` is null or contains decimal-string
+`offset_numerator`, `factor_numerator`, and positive `denominator`, and a
+nullable imported `unit`. The interpretation is
+`(offset_numerator + factor_numerator * raw) / denominator`. The bundled
+`ModelPosition` uses `raw / 10` and `%` of the simulated modeled stroke;
+this does not claim a physical shaft position or declare valid values.
+
 This uses the same restricted profile described above: at most 32768 UTF-8
 source bytes, one channel, 16 messages and 16 signals total. Named values are
 limited to in-document `TEXTTABLE` methods with at most 8 explicit equal-bound
 unsigned points each, at most 64 projected entries and 2048 label bytes across
 the matrix, and plain labels of 1–64 UTF-8 bytes. The complete
 encoded request must also fit the 65536-byte MCP limit. Unsupported constructs
-(including units, scaling, other value-table categories or ranges, declared
+(including unsupported units/conversions, other value-table categories or ranges, declared
 valid ranges, ECU ownership, CAN FD, LIN and cross-file references) are rejected; they are not silently
 reported as absent from arbitrary ARXML files. Errors are returned without
-altering a run, and no physical-value search or live sample is provided.
+altering a run. Matrix inspection returns definitions, not live samples.
 
 ## Standalone mode: start read-only
 

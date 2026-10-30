@@ -60,6 +60,17 @@ pub struct ArxmlMatrixSignal {
     pub raw_maximum: u64,
     /// Explicit labels supplied for individual raw points, not a validity list.
     pub named_values: Vec<ArxmlMatrixNamedValue>,
+    /// The exact supported linear conversion, if present; not a validity range.
+    pub conversion: Option<ArxmlMatrixConversion>,
+}
+
+/// Integer coefficients for `(offset + factor * raw) / denominator`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlMatrixConversion {
+    pub offset_numerator: i64,
+    pub factor_numerator: i64,
+    pub denominator: u64,
+    pub unit: Option<String>,
 }
 
 /// One imported label for an explicit raw value.
@@ -105,6 +116,12 @@ pub fn inspect_arxml_matrix(source: &str) -> Result<ArxmlMatrix, String> {
                                     label: label.clone(),
                                 })
                                 .collect(),
+                            conversion: signal.conversion().map(|value| ArxmlMatrixConversion {
+                                offset_numerator: value.offset_numerator(),
+                                factor_numerator: value.factor_numerator(),
+                                denominator: value.denominator(),
+                                unit: value.unit().map(str::to_owned),
+                            }),
                         })
                         .collect(),
                 })
