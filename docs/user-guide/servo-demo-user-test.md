@@ -78,8 +78,10 @@ could you find the information without knowing where it was beforehand?
 The **Matrix explorer** and **ARXML interpretation** are separate: inspecting
 the matrix did not bind it to the run. To try trace decoding, find **ARXML
 interpretation** in the raw trace area, choose **Select bundled ARXML example**
-and inspect signal names and numeric raw samples linked to frames. If needed, choose **Refresh
-ARXML**. Selection does not send traffic or change the original frame.
+and inspect signal names and numeric raw samples linked to frames. For the
+command frame, `CommandFlags` raw value `1` should also show its imported label
+`Enable command`. The raw value and frame remain visible. If needed, choose
+**Refresh ARXML**. Selection does not send traffic or change the original frame.
 
 ## 3. Save and inspect the recording
 

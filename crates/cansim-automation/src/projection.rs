@@ -42,16 +42,37 @@ pub(crate) fn arxml_trace(value: &ArxmlTraceProjection) -> Value {
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
+    // Labels are catalogued once because a retained observation window can
+    // contain the same named value hundreds of times. The indices are local to
+    // this projection and do not identify signals across source revisions.
+    let labels: Vec<_> = value
+        .rows
+        .iter()
+        .filter_map(|row| match &row.decode {
+            FrameDecodeOutcome::Decoded(message) => Some(message.samples()),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|sample| sample.enum_label())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
     json!({"api_version":1,"instance_id":value.instance_id,"session_token":format!("{}:{}", value.instance_id,value.session_token),
         "session_revision":value.session_revision.to_string(),"selection_revision":value.selection_revision.to_string(),
         "definition_digest":value.definition_digest,"channel_path":value.channel_path,
         "virtual_time_ns":value.virtual_time_ns.to_string(),"omitted_observations":value.omitted_observations.to_string(),
-        "binding":"Selected ARXML channel interpreted on the fixed virtual motor bus; not an observed channel identity.","signal_names":names,
+        "binding":"Selected ARXML channel interpreted on the fixed virtual motor bus; not an observed channel identity.","signal_names":names,"label_catalog":labels,
         "rows":value.rows.iter().map(|row| {
             let decode = match &row.decode {
                 FrameDecodeOutcome::NoMatchingMessage => json!({"kind":"no_match"}),
                 FrameDecodeOutcome::Rejected {message_name,reason} => json!({"kind":"rejected","message_name":message_name,"reason":format!("{reason:?}")}),
-                FrameDecodeOutcome::Decoded(message) => json!({"kind":"decoded","message_name":message.message_name(),"samples":message.samples().iter().map(|sample|json!({"signal_index":names.binary_search(&sample.signal_name()).expect("catalog contains every sample"),"raw_value":sample.raw_value().to_string()})).collect::<Vec<_>>()})
+                FrameDecodeOutcome::Decoded(message) => json!({"kind":"decoded","message_name":message.message_name(),"samples":message.samples().iter().map(|sample| {
+                    let mut output = json!({"signal_index":names.binary_search(&sample.signal_name()).expect("catalog contains every sample"),"raw_value":sample.raw_value().to_string()});
+                    if let Some(label) = sample.enum_label() {
+                        output["label_index"] = json!(labels.binary_search(&label).expect("catalog contains every label"));
+                    }
+                    output
+                }).collect::<Vec<_>>()})
             };
             let observed = &row.source.observation;
             json!({"sequence":row.source.sequence.to_string(),"at_ns":row.source.at_ns.to_string(),

@@ -19,9 +19,12 @@ Ordered demo-oriented additions, within existing anchors:
    Start with the owned servo example and a bounded named-value table; later
    extend real matrix compatibility, conversions, broader value tables,
    cross-file references and representative size.
-2. **W3/L3a — Connected engineering workflow:** select the same definitions in
-   trace, panel and setup, preserving raw evidence and definition provenance;
-   derive usable interactions from an observed servo walkthrough.
+2. **W3/L3a — Connected engineering workflow:** the
+   [virtual trace label slice](plans/virtual-trace-named-values.md) links the
+   selected ARXML's supported named raw values to original virtual frames.
+   Extend to shared selection in panels and setup, preserving raw evidence and
+   definition provenance; derive usable interactions from an observed servo
+   walkthrough.
 3. **M4/M5 — Rest-bus setup:** reuse definitions to configure participants,
    directions and schedules; project-specific simulated behavior must be
    supplied or configured separately and is never invented from a matrix.

@@ -13,9 +13,14 @@ The next branch `codex/servo-matrix-named-values` starts at synchronized main
 `d09864a`; its [plan](servo-matrix-named-values.md) extends the supported profile
 with searchable named raw values and an owned servo example. Independent review
 and core/native/frontend gates passed at `efa08db`; [PR131](https://github.com/floewald/cansim/pull/131)
-merged at `cbc1cf6`. Branch `codex/servo-demo-user-test` documents the user's
-requested [test walkthrough](../user-guide/servo-demo-user-test.md). The Mac
-was locked, so a native UI walkthrough remains pending. No physical action or
+merged at `cbc1cf6`. [PR132](https://github.com/floewald/cansim/pull/132)
+merged at `49305ed` and provides the user's requested
+[test walkthrough](../user-guide/servo-demo-user-test.md). The next branch
+`codex/virtual-trace-named-values` starts at `49305ed`; its
+[plan](virtual-trace-named-values.md) connects known matrix labels to virtual
+trace values. Independent review and full core/native/frontend gates pass at
+`417bcd0`; integrate and synchronize main. The Mac was locked, so native UI
+review and user feedback on the guide remain pending. No physical action or
 gateway-worktree access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU

@@ -143,7 +143,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ),
         tool(
             "cansim_arxml_decode",
-            "Passively decode the current selected ARXML definition against the shared run's retained original virtual observations. Each sample's zero-based signal_index refers to this result's signal_names array; raw_value is an unsigned decimal string. Results identify the exact session/revisions, raw rows, channel interpretation and omissions. Busy during a storage job; no replay, transmission or physical access.",
+            "Passively decode the current selected ARXML definition against the shared run's retained original virtual observations. Each sample's zero-based signal_index refers to this result's signal_names array; raw_value is an unsigned decimal string. Optional label_index refers to label_catalog in this result and identifies the selected definition's named raw value; absence does not imply invalidity. Results identify the exact session/revisions, raw rows, channel interpretation and omissions. Busy during a storage job; no replay, transmission or physical access.",
             json!({}),
             &[],
             true,
