@@ -23,8 +23,9 @@ trace values. Independent review and full core/native/frontend gates passed at
 `0659294`. The user asked for another useful software improvement; branch
 `codex/virtual-trace-id-filter` starts at that synchronized main. Its
 [plan](virtual-trace-id-filter.md) adds a bounded passive raw-trace filter.
-Native UI review and user feedback remain pending. No physical action or
-gateway-worktree access is authorized.
+Independent review and the full frontend gate passed at `c803dd4`; integrate
+and synchronize main. Native UI review and user feedback remain pending. No
+physical action or gateway-worktree access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.

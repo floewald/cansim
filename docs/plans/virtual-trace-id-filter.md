@@ -37,5 +37,5 @@ counts, retained selection, actual window eviction and newer snapshots,
 unchanged evidence, and no mutating native calls. Independent review identified
 an ambiguous filter scope and passed closure after the raw-only label, adjacent
 placement, explicit unaffected-view notice and ARXML interaction test were
-added. Focused virtual-workspace tests and frontend build pass. The full
-frontend gate and native visual review remain; no physical work was performed.
+added. Focused tests and the full reference frontend install/build/test gate
+passed at `c803dd4`. Native visual review remains; no physical work was performed.
