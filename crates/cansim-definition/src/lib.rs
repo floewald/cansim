@@ -144,6 +144,12 @@ impl SignalDefinition {
         self.bit_length
     }
 
+    /// Returns named raw values; unlisted values are not necessarily invalid.
+    #[must_use]
+    pub fn labels(&self) -> &BTreeMap<u64, String> {
+        &self.labels
+    }
+
     /// Returns the imported engineering unit, if the profile supplied one.
     #[must_use]
     pub fn unit(&self) -> &str {

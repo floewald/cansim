@@ -1,5 +1,9 @@
 # Servo matrix explorer
 
+Status note: the later [named-value extension](servo-matrix-named-values.md)
+extends this initial profile and search. The scope below records this slice's
+original behavior rather than describing that later extension.
+
 Branch `codex/servo-matrix-explorer` from synchronized `main` `a1527ae`.
 The user wants an intuitive servo demonstration and a searchable matrix viewer
 that can later inform panels and rest-bus setup, before considering the larger

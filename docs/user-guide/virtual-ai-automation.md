@@ -177,7 +177,10 @@ for parser verification; the servo model does not emit it.
 
 This is a deliberately restricted first importer, not general K-matrix or
 AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
-frames and explicit unsigned little-endian signals without physical conversion.
+frames and explicit unsigned little-endian signals. The profile accepts the
+restricted `TEXTTABLE` labels described below for matrix exploration, but this
+trace displays raw values only; it does not display labels or scaled engineering
+values.
 Unsupported content fails rather than being interpreted approximately. The
 selected channel is an interpretation bound to the fixed virtual motor bus,
 not independent evidence of a channel. The source is limited to 32768 UTF-8
@@ -241,17 +244,26 @@ PY
 The result contains `profile`, the SHA-256 `source_digest`, and one `channel`
 with `name`, `path`, and `messages`. Each message has `name`, decimal CAN
 `identifier`, byte `payload_length`, and `signals`; each signal reports `name`,
-absolute frame `start_bit`, `bit_length`, `encoding`, `raw_minimum` and
-`raw_maximum`. These are the *representable encoding range*, not an imported
-valid range or an observed value. The digest identifies exact source bytes;
+absolute frame `start_bit`, `bit_length`, `encoding`, `raw_minimum`,
+`raw_maximum` and `named_values`. Each named-value entry has an unsigned
+`raw_value` and its explicit text `label`; an empty list means the supported
+source supplied none for that signal. Unlisted raw values are not automatically
+invalid. The minimum and maximum are the *representable encoding range*, not an
+imported valid range or an observed value. The digest identifies exact source bytes;
 it is not a durable cross-source signal binding. Clients can search the complete
-result locally by names and CAN ID, as the desktop does.
+result locally by names, named-value labels, raw values and CAN ID, as the
+desktop does. For example, the bundled `CommandFlags` definition maps raw 0
+to `Disabled command` and 1 to `Enable command`; neither entry is a live
+observation or a claim that the motor moved.
 
 This uses the same restricted profile described above: at most 32768 UTF-8
-source bytes, one channel, 16 messages and 16 signals total. The complete
+source bytes, one channel, 16 messages and 16 signals total. Named values are
+limited to in-document `TEXTTABLE` methods with at most 8 explicit equal-bound
+unsigned points each, at most 64 projected entries and 2048 label bytes across
+the matrix, and plain labels of 1–64 UTF-8 bytes. The complete
 encoded request must also fit the 65536-byte MCP limit. Unsupported constructs
-(including units, scaling, enumerated values, declared ranges, ECU ownership,
-CAN FD, LIN and cross-file references) are rejected; they are not silently
+(including units, scaling, other value-table categories or ranges, declared
+valid ranges, ECU ownership, CAN FD, LIN and cross-file references) are rejected; they are not silently
 reported as absent from arbitrary ARXML files. Errors are returned without
 altering a run, and no physical-value search or live sample is provided.
 

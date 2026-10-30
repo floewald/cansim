@@ -109,6 +109,7 @@ fn allowed(parent: &str, child: &str) -> bool {
                 | "I-SIGNAL"
                 | "SYSTEM-SIGNAL"
                 | "SW-BASE-TYPE"
+                | "COMPU-METHOD"
         ),
         "CAN-CLUSTER" => matches!(child, "SHORT-NAME" | "CAN-CLUSTER-VARIANTS"),
         "CAN-CLUSTER-VARIANTS" => child == "CAN-CLUSTER-CONDITIONAL",
@@ -141,8 +142,14 @@ fn allowed(parent: &str, child: &str) -> bool {
         ),
         "NETWORK-REPRESENTATION-PROPS" => child == "SW-DATA-DEF-PROPS-VARIANTS",
         "SW-DATA-DEF-PROPS-VARIANTS" => child == "SW-DATA-DEF-PROPS-CONDITIONAL",
-        "SW-DATA-DEF-PROPS-CONDITIONAL" => child == "BASE-TYPE-REF",
-        "SYSTEM-SIGNAL" => child == "SHORT-NAME",
+        "SW-DATA-DEF-PROPS-CONDITIONAL" => matches!(child, "BASE-TYPE-REF" | "COMPU-METHOD-REF"),
+        "SYSTEM-SIGNAL" => matches!(child, "SHORT-NAME" | "PHYSICAL-PROPS"),
+        "PHYSICAL-PROPS" => child == "SW-DATA-DEF-PROPS-VARIANTS",
+        "COMPU-METHOD" => matches!(child, "SHORT-NAME" | "CATEGORY" | "COMPU-INTERNAL-TO-PHYS"),
+        "COMPU-INTERNAL-TO-PHYS" => child == "COMPU-SCALES",
+        "COMPU-SCALES" => child == "COMPU-SCALE",
+        "COMPU-SCALE" => matches!(child, "LOWER-LIMIT" | "UPPER-LIMIT" | "COMPU-CONST"),
+        "COMPU-CONST" => child == "VT",
         "SW-BASE-TYPE" => matches!(
             child,
             "SHORT-NAME" | "CATEGORY" | "BASE-TYPE-SIZE" | "BASE-TYPE-ENCODING"
@@ -258,6 +265,12 @@ fn parse(source: &str) -> Result<Node, ArxmlImportError> {
                             != Some("http://autosar.org/schema/r4.0 AUTOSAR_00046.xsd")
                     {
                         return err("unsupported namespace or schema metadata");
+                    }
+                } else if matches!(node.tag.as_str(), "LOWER-LIMIT" | "UPPER-LIMIT") {
+                    if node.attrs.len() != 1
+                        || node.attrs.get("INTERVAL-TYPE").map(String::as_str) != Some("CLOSED")
+                    {
+                        return err("limits require explicit CLOSED interval");
                     }
                 } else if node.tag.ends_with("-REF") {
                     if node.attrs.len() != 1 || !node.attrs.contains_key("DEST") {
@@ -410,6 +423,10 @@ fn only(node: &Node, required: &[&str], repeated: &[&str]) -> Result<(), ArxmlIm
             | "CATEGORY"
             | "BASE-TYPE-SIZE"
             | "BASE-TYPE-ENCODING"
+            | "COMPU-METHOD-REF"
+            | "LOWER-LIMIT"
+            | "UPPER-LIMIT"
+            | "VT"
     );
     if !node.text.trim().is_empty() && !leaf {
         return err(format!("mixed content in {}", node.tag));
@@ -438,6 +455,7 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
                 "I-SIGNAL",
                 "SYSTEM-SIGNAL",
                 "SW-BASE-TYPE",
+                "COMPU-METHOD",
             ],
         ),
         "CAN-CLUSTER" => (&["SHORT-NAME", "CAN-CLUSTER-VARIANTS"], &[]),
@@ -491,8 +509,14 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
         ),
         "NETWORK-REPRESENTATION-PROPS" => (&["SW-DATA-DEF-PROPS-VARIANTS"], &[]),
         "SW-DATA-DEF-PROPS-VARIANTS" => (&["SW-DATA-DEF-PROPS-CONDITIONAL"], &[]),
-        "SW-DATA-DEF-PROPS-CONDITIONAL" => (&["BASE-TYPE-REF"], &[]),
-        "SYSTEM-SIGNAL" => (&["SHORT-NAME"], &[]),
+        "SW-DATA-DEF-PROPS-CONDITIONAL" => (&[], &["BASE-TYPE-REF", "COMPU-METHOD-REF"]),
+        "SYSTEM-SIGNAL" => (&["SHORT-NAME"], &["PHYSICAL-PROPS"]),
+        "PHYSICAL-PROPS" => (&["SW-DATA-DEF-PROPS-VARIANTS"], &[]),
+        "COMPU-METHOD" => (&["SHORT-NAME", "CATEGORY", "COMPU-INTERNAL-TO-PHYS"], &[]),
+        "COMPU-INTERNAL-TO-PHYS" => (&["COMPU-SCALES"], &[]),
+        "COMPU-SCALES" => (&[], &["COMPU-SCALE"]),
+        "COMPU-SCALE" => (&["LOWER-LIMIT", "UPPER-LIMIT", "COMPU-CONST"], &[]),
+        "COMPU-CONST" => (&["VT"], &[]),
         "SW-BASE-TYPE" => (
             &[
                 "SHORT-NAME",
@@ -505,6 +529,18 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
         _ => (&[], &[]),
     };
     only(n, required, repeated)?;
+    if n.tag == "SW-DATA-DEF-PROPS-CONDITIONAL" && n.children.len() != 1 {
+        return err("conditional properties require exactly one supported reference");
+    }
+    if n.tag == "SYSTEM-SIGNAL"
+        && n.children
+            .iter()
+            .filter(|c| c.tag == "PHYSICAL-PROPS")
+            .count()
+            > 1
+    {
+        return err("duplicate physical properties");
+    }
     if n.tag == "AR-PACKAGE" {
         for tag in ["ELEMENTS", "AR-PACKAGES"] {
             if n.children.iter().filter(|c| c.tag == tag).count() > 1 {
@@ -556,7 +592,11 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
                 resolve(n, "SYSTEM-SIGNAL-REF", "SYSTEM-SIGNAL", objects)?;
             }
             "SW-DATA-DEF-PROPS-CONDITIONAL" => {
-                resolve(n, "BASE-TYPE-REF", "SW-BASE-TYPE", objects)?;
+                if n.children[0].tag == "BASE-TYPE-REF" {
+                    resolve(n, "BASE-TYPE-REF", "SW-BASE-TYPE", objects)?;
+                } else {
+                    resolve(n, "COMPU-METHOD-REF", "COMPU-METHOD", objects)?;
+                }
             }
             "SW-BASE-TYPE" => {
                 if n.value("CATEGORY")? != "FIXED_LENGTH"
@@ -601,6 +641,8 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
     let mut ids = BTreeSet::new();
     let mut names = BTreeSet::new();
     let mut signal_count = 0;
+    let mut projected_entry_count = 0usize;
+    let mut projected_label_bytes = 0usize;
     let mut used = BTreeSet::new();
     let triggers = &channel.one("FRAME-TRIGGERINGS")?.children;
     if triggers.is_empty() || triggers.len() > 16 {
@@ -668,6 +710,54 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
             }
             let system = resolve(signal, "SYSTEM-SIGNAL-REF", "SYSTEM-SIGNAL", &objects)?;
             used.insert(std::ptr::from_ref(system));
+            let labels = if let Some(physical) =
+                system.children.iter().find(|n| n.tag == "PHYSICAL-PROPS")
+            {
+                let conditional = physical
+                    .one("SW-DATA-DEF-PROPS-VARIANTS")?
+                    .one("SW-DATA-DEF-PROPS-CONDITIONAL")?;
+                let method = resolve(conditional, "COMPU-METHOD-REF", "COMPU-METHOD", &objects)?;
+                used.insert(std::ptr::from_ref(method));
+                if method.value("CATEGORY")? != "TEXTTABLE" {
+                    return err("only TEXTTABLE compu methods supported");
+                }
+                let scales = &method
+                    .one("COMPU-INTERNAL-TO-PHYS")?
+                    .one("COMPU-SCALES")?
+                    .children;
+                if scales.is_empty() || scales.len() > 8 {
+                    return err("text table must contain 1..=8 entries");
+                }
+                let mut labels = BTreeMap::new();
+                for scale in scales {
+                    let low = scale.number("LOWER-LIMIT")?;
+                    let high = scale.number("UPPER-LIMIT")?;
+                    if low != high || low >= (1usize << bits) {
+                        return err("text table point is not representable or is a range");
+                    }
+                    let label = &scale.one("COMPU-CONST")?.one("VT")?.text;
+                    if label.is_empty()
+                        || label.len() > 64
+                        || label.trim() != label
+                        || label.chars().any(char::is_control)
+                    {
+                        return err(
+                            "text table label must be 1..=64 bytes without controls or surrounding whitespace",
+                        );
+                    }
+                    if labels.insert(low as u64, label.clone()).is_some() {
+                        return err("duplicate text table value");
+                    }
+                    projected_entry_count += 1;
+                    projected_label_bytes += label.len();
+                    if projected_entry_count > 64 || projected_label_bytes > 2048 {
+                        return err("projected text table size exceeds profile limits");
+                    }
+                }
+                labels
+            } else {
+                BTreeMap::new()
+            };
             let props = signal
                 .one("NETWORK-REPRESENTATION-PROPS")?
                 .one("SW-DATA-DEF-PROPS-VARIANTS")?
@@ -687,7 +777,7 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
                 declared_minimum: 0,
                 declared_maximum: (1u64 << bits) - 1,
                 unit: String::new(),
-                labels: BTreeMap::new(),
+                labels,
             };
             if signals.iter().any(|other| crate::fields_overlap(other, &s)) {
                 return err("overlapping signals");
@@ -709,7 +799,12 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
     for object in objects.values() {
         if matches!(
             object.tag.as_str(),
-            "CAN-FRAME" | "I-SIGNAL-I-PDU" | "I-SIGNAL" | "SYSTEM-SIGNAL" | "SW-BASE-TYPE"
+            "CAN-FRAME"
+                | "I-SIGNAL-I-PDU"
+                | "I-SIGNAL"
+                | "SYSTEM-SIGNAL"
+                | "SW-BASE-TYPE"
+                | "COMPU-METHOD"
         ) && !used.contains(&std::ptr::from_ref(*object))
         {
             return err(format!("unreferenced {} is unsupported", object.tag));

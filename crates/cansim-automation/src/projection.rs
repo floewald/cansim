@@ -16,7 +16,8 @@ pub(crate) fn arxml_matrix(value: &ArxmlMatrix) -> Value {
                 "name":message.name,"identifier":message.identifier,"payload_length":message.payload_length,
                 "signals":message.signals.iter().map(|signal|json!({
                     "name":signal.name,"start_bit":signal.start_bit,"bit_length":signal.bit_length,
-                    "encoding":signal.encoding,"raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum
+                    "encoding":signal.encoding,"raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum,
+                    "named_values":signal.named_values.iter().map(|value|json!({"raw_value":value.raw_value,"label":value.label})).collect::<Vec<_>>()
                 })).collect::<Vec<_>>()
             })).collect::<Vec<_>>()
         }

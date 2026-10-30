@@ -14,7 +14,7 @@ fn inspects_real_profile_without_a_run_and_keeps_source_identity() {
     assert_eq!(matrix.profile, "cansim-arxml-can-v1");
     assert_eq!(
         matrix.source_digest,
-        "ab14e541034e3c2e54dc8c513a52fb265f17df12b78d9f37326ea1e930c6e5ce"
+        "97b286c371d06fe124e405d35eba27431a7cecb29a8921f47d66269602f41f02"
     );
     assert_eq!(matrix.channel.name, "VirtualCAN");
     assert_eq!(matrix.channel.path, "/Clusters/VirtualServo/VirtualCAN");
@@ -34,6 +34,20 @@ fn inspects_real_profile_without_a_run_and_keeps_source_identity() {
     assert_eq!((target.start_bit, target.bit_length), (0, 16));
     assert_eq!(target.encoding, "unsigned-little-endian");
     assert_eq!((target.raw_minimum, target.raw_maximum), (0, 65535));
+    assert!(target.named_values.is_empty());
+    let flags = command
+        .signals
+        .iter()
+        .find(|s| s.name == "CommandFlags")
+        .unwrap();
+    assert_eq!(
+        flags
+            .named_values
+            .iter()
+            .map(|value| (value.raw_value, value.label.as_str()))
+            .collect::<Vec<_>>(),
+        [(0, "Disabled command"), (1, "Enable command")]
+    );
     let probe = matrix
         .channel
         .messages

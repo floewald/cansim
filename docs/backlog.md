@@ -16,8 +16,9 @@ Ordered demo-oriented additions, within existing anchors:
 1. **L2/F7/W3 — Matrix explorer:** browse and search supported message and
    signal definitions, identifiers and available defined values without a run;
    clearly distinguish missing definitions and unsupported ARXML semantics.
-   Start with the owned servo example; later extend real matrix compatibility,
-   conversions, value tables, cross-file references and representative size.
+   Start with the owned servo example and a bounded named-value table; later
+   extend real matrix compatibility, conversions, broader value tables,
+   cross-file references and representative size.
 2. **W3/L3a — Connected engineering workflow:** select the same definitions in
    trace, panel and setup, preserving raw evidence and definition provenance;
    derive usable interactions from an observed servo walkthrough.
@@ -32,7 +33,8 @@ Ordered demo-oriented additions, within existing anchors:
    observed actual servo movement. Review the result with the colleague.
 
 The [matrix explorer slice](plans/servo-matrix-explorer.md) is the first
-software step. AI/API access shares application semantics; no real ECU,
+software step; its [named-value follow-up](plans/servo-matrix-named-values.md)
+adds a bounded text-table example and search. AI/API access shares application semantics; no real ECU,
 CAN FD/LIN interface or physical bench operation is authorized here.
 
 **User-selected software order:** while colleague feedback and hardware are

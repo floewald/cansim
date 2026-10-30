@@ -264,6 +264,7 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .matrix-results h4 small { display: block; color: var(--wb-muted); font-weight: normal; }
 .matrix-results ul { margin: 4px 0 14px; padding: 0; list-style: none; }
 .matrix-results li button { width: 100%; text-align: left; }
+.matrix-named-values { display: block; padding: 3px 8px 8px; color: var(--wb-muted); overflow-wrap: anywhere; }
 .matrix-results button[aria-pressed="true"] { border-color: var(--wb-focus); outline: 1px solid var(--wb-focus); }
 .matrix-detail h4 { margin: 4px 0 12px; }
 .matrix-detail dl div { margin-bottom: 10px; }
