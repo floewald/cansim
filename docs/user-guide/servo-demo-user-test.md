@@ -74,6 +74,12 @@ could you find the information without knowing where it was beforehand?
    fixed number.
 5. Optionally choose **Advance 100 ms** again and check that another status
    point appears. Virtual time moves only when explicitly advanced.
+6. In **Raw trace**, try **Filter loaded raw table by CAN ID** with `0x100` to
+   find commands, then `0x101` to find status frames. The count tells you how
+   many of the currently loaded observations match. Choose **Clear CAN ID
+   filter** to show them all again. This only filters the loaded raw table;
+   ARXML interpretation and the chart remain unfiltered. It does not change
+   capture or search older or saved recordings.
 
 The **Matrix explorer** and **ARXML interpretation** are separate: inspecting
 the matrix did not bind it to the run. To try trace decoding, find **ARXML

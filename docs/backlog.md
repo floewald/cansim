@@ -28,9 +28,11 @@ Ordered demo-oriented additions, within existing anchors:
 3. **M4/M5 — Rest-bus setup:** reuse definitions to configure participants,
    directions and schedules; project-specific simulated behavior must be
    supplied or configured separately and is never invented from a matrix.
-4. **W3/M1/M2 — Trace completion:** improve filtering, signal inspection,
-   recording and representative-volume behavior with honest loss/limits; UI
-   design and core capability both require acceptance.
+4. **W3/M1/M2 — Trace completion:** the
+   [virtual CAN ID filter](plans/virtual-trace-id-filter.md) narrows the loaded
+   raw window without changing evidence. Improve signal inspection, historical
+   filtering, recording and representative-volume behavior with honest
+   loss/limits; UI design and core capability both require acceptance.
 5. **H2b/H2c — Physical demonstration:** only after fresh user permission,
    bench ownership and preflight, link the panel and trace to separately
    observed actual servo movement. Review the result with the colleague.

@@ -895,3 +895,12 @@ The later trace-label review found the same default decoder in a second local
 file entry point. Matching workflows must preserve bytes consistently at each
 entry point, not only in the first viewer; its real component file-input test
 now covers the marker too.
+
+## 2026-10: Name the scope of a filter beside linked views
+
+The virtual trace filter review found that a control above both interpreted
+and raw tables could imply both were filtered although only the raw table was.
+Place and label the filter at its actual table, explicitly name unaffected linked
+views, and test both at once. A selected row hidden by a filter is different
+from a row that has left the loaded window; test both transitions without
+changing the underlying selection or evidence.

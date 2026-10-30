@@ -208,6 +208,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [uncertain, setUncertain] = useState(false);
   const [discardConfirmation, setDiscardConfirmation] = useState<Snapshot | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
+  const [traceIdFilter, setTraceIdFilter] = useState("");
   const [trackedJob, setTrackedJob] = useState<VirtualWorkspaceJob | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const [readerSubmitting, setReaderSubmitting] = useState(false);
@@ -388,6 +389,12 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const mayAdvance = !blocked && !uncertain && running && ms(report.virtualTimeNs) <= 59_900;
   const terminal = report && ["stopped", "completed", "faulted"].includes(report.phase);
   const selectedObservation = report?.observations.find(raw => raw.sequence === selectedRaw);
+  const traceIdText = traceIdFilter.trim();
+  const parsedTraceId = /^(?:0[xX][0-9a-fA-F]+|[0-9]+)$/.test(traceIdText) ? Number(traceIdText) : NaN;
+  const invalidTraceId = traceIdText !== "" && (!Number.isInteger(parsedTraceId) || parsedTraceId > 0x7ff);
+  // This only filters the bounded display snapshot; it never changes acquisition or evidence.
+  const visibleObservations = report?.observations.filter(raw => !traceIdText || (!invalidTraceId && raw.identifier === parsedTraceId)) ?? [];
+  const selectedHiddenByFilter = !!selectedObservation && !visibleObservations.some(raw => raw.sequence === selectedRaw);
   // Status is a projection of one raw fact. Never label the current/latest
   // status as belonging to a different selected frame.
   const selectedStatus = report && selectedRaw
@@ -604,14 +611,18 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
         {currentDetached && <p>Graphics is detached. Close its window or choose Re-dock to return it here.</p>}
         {detached && !currentDetached && <p>Graphics window remains pinned to {detached.sessionRef}. Close it before detaching this run.</p>}
         <div aria-label="Inline virtual graphics" hidden={currentDetached}><VirtualGraphics report={report} selectedRaw={selectedRaw} onSelect={setSelectedRaw} /></div>
-        {selectedRaw && <p>Selected raw #{selectedRaw}{report.observations.some(raw => raw.sequence === selectedRaw) ? ' in the loaded raw trace.' : ' is outside this display window.'}</p>}
+        {selectedRaw && <p>Selected raw #{selectedRaw}{selectedHiddenByFilter ? ' is hidden by the CAN ID filter in the loaded raw trace.' : selectedObservation ? ' in the loaded raw trace.' : ' is outside this display window.'}</p>}
       </section><section className="virtual-dock-pane" aria-label="Raw trace pane" hidden={focusedPane !== 'all' && focusedPane !== 'trace'} style={{order: layout.order.indexOf('trace'), flexBasis: layout.sizes.trace}}>{paneHeader('trace', 'Raw trace')}
       <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted {report.cyclicCommand ? 'input actions' : 'commands'}.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
-      <p>Original virtual trace · {report.observations.length} loaded observations</p>
       <VirtualArxml report={report} blocked={!!blocked || uncertain} selectedRaw={selectedRaw} onSelect={setSelectedRaw} />
+      <div className="filters"><label>Filter loaded raw table by CAN ID<input type="text" aria-label="Filter loaded raw table by CAN ID" placeholder="e.g. 0x100 or 256" value={traceIdFilter} onChange={event => setTraceIdFilter(event.target.value)} aria-invalid={invalidTraceId}/></label><button onClick={() => setTraceIdFilter("")} disabled={!traceIdFilter}>Clear CAN ID filter</button></div>
+      {invalidTraceId && <p className="error" role="alert">Enter a standard CAN ID from 0 to 2047, as decimal or 0x hexadecimal.</p>}
+      <p>Original virtual trace · {visibleObservations.length} of {report.observations.length} loaded observations shown in the raw table. This only filters the raw table in the loaded window; the ARXML interpretation and chart remain unfiltered. Capture and saved recordings are unchanged.</p>
+      {selectedHiddenByFilter && <p>Selected raw #{selectedRaw} is hidden by the CAN ID filter; its original frame remains in the inspector.</p>}
+      {traceIdText && !invalidTraceId && visibleObservations.length === 0 && <p>No loaded observations match this CAN ID.</p>}
       <div className="table-wrap"><table><caption>Original logical observations · standard Classic CAN · motor-target-v1</caption><thead><tr><th>Raw sequence</th><th>Virtual time</th><th>CAN ID</th><th>Data (hex)</th></tr></thead><tbody>
-        {report.observations.map(raw => <tr key={raw.sequence} className={selectedRaw === raw.sequence ? "selected-row" : undefined}><td><button className="trace-select" aria-label={`Inspect virtual raw frame ${raw.sequence}`} aria-pressed={selectedRaw === raw.sequence} onClick={() => setSelectedRaw(raw.sequence)}>#{raw.sequence}</button></td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
+        {visibleObservations.map(raw => <tr key={raw.sequence} className={selectedRaw === raw.sequence ? "selected-row" : undefined}><td><button className="trace-select" aria-label={`Inspect virtual raw frame ${raw.sequence}`} aria-pressed={selectedRaw === raw.sequence} onClick={() => setSelectedRaw(raw.sequence)}>#{raw.sequence}</button></td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
       </tbody></table></div></section></div>
       <aside className="virtual-frame-inspector" aria-label="Virtual selected frame">
         <header><h3>Inspector</h3><span>Selected frame</span></header>
