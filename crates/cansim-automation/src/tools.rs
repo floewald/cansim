@@ -122,7 +122,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ),
         tool(
             "cansim_arxml_matrix_inspect",
-            "Inspect definitions in bounded inline ARXML independently of any run. Returns the source digest, one channel, message IDs, raw signal encodings and supported TEXTTABLE labels. Raw ranges are representable encoding ranges, not declared valid values or live samples; unlisted values are not automatically invalid. The restricted Classic CAN profile rejects unsupported semantics including scaling, CAN FD and LIN. No filesystem access, source storage or control.",
+            "Inspect definitions in bounded inline ARXML independently of any run. Returns the source digest, one channel, message IDs, raw signal encodings, supported TEXTTABLE labels and exact LINEAR coefficients and optional unit. Raw ranges are representable encoding ranges, not declared valid values or live samples; unlisted values are not automatically invalid. The restricted Classic CAN profile rejects unsupported semantics including general conversions, CAN FD and LIN. No filesystem access, source storage or control.",
             json!({"document":{"type":"string","maxLength":32768,"description":"Complete ARXML text, not a path; maximum 32768 UTF-8 bytes. The encoded MCP request also must fit 65536 bytes.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]}}),
             &["document"],
             true,
@@ -143,7 +143,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ),
         tool(
             "cansim_arxml_decode",
-            "Passively decode the current selected ARXML definition against the shared run's retained original virtual observations. Each sample's zero-based signal_index refers to this result's signal_names array; raw_value is an unsigned decimal string. Optional label_index refers to label_catalog in this result and identifies the selected definition's named raw value; absence does not imply invalidity. Results identify the exact session/revisions, raw rows, channel interpretation and omissions. Busy during a storage job; no replay, transmission or physical access.",
+            "Passively decode the current selected ARXML definition against the shared run's retained original virtual observations. Each sample's zero-based signal_index refers to signal_names; raw_value is an unsigned decimal string. Optional label_index refers to label_catalog and absence does not imply invalidity. Optional physical_value has reduced exact numerator and positive denominator decimal strings, an exact display string, and a nullable zero-based unit_index into unit_catalog. Results identify exact session/revisions, raw rows, channel interpretation and omissions. Busy during a storage job; no replay, transmission or physical access.",
             json!({}),
             &[],
             true,

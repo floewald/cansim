@@ -1,5 +1,8 @@
 # Searchable named values in the servo matrix
 
+Status note: the later [linear conversion slice](arxml-matrix-scaling.md)
+extends this historical profile with bounded exact scaling and optional units.
+
 Branch `codex/servo-matrix-named-values` from synchronized main `d09864a`
 ([PR130](https://github.com/floewald/cansim/pull/130)). The user specifically
 wants to find values in the matrix, so extend the existing strict ARXML profile

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { invoke } from './desktopBridge';
 
 type NamedValue = { rawValue: number; label: string };
-type Signal = { name: string; startBit: number; bitLength: number; encoding: string; rawMinimum: number; rawMaximum: number; namedValues: NamedValue[] };
+type Conversion = { offsetNumerator: string; factorNumerator: string; denominator: string; unit: string | null };
+type Signal = { name: string; startBit: number; bitLength: number; encoding: string; rawMinimum: number; rawMaximum: number; namedValues: NamedValue[]; conversion: Conversion | null };
 type Message = { name: string; identifier: number; payloadLength: number; signals: Signal[] };
 type Matrix = { profile: string; sourceDigest: string; channel: { name: string; path: string; messages: Message[] } };
 type Selected = { message: number; signal: number };
@@ -71,7 +72,7 @@ export function MatrixExplorer() {
     {pending && <p role="status">Inspecting matrix… The previous successful definition remains visible.</p>}
     {error && <p role="alert" className="error">Could not inspect this matrix: {error}. The previous successful definition remains available.</p>}
     {!matrix && <p>Choose the bundled example or a supported local file to explore it.</p>}
-    <details><summary>Supported ARXML profile</summary><p>One Classic CAN channel, up to 16 messages and 16 signals in a file up to 32,768 bytes. The importer supports bounded named raw values from in-document text tables. It rejects unsupported content, including CAN FD, LIN, units, scaling, declared ranges, ECU ownership and cross-file references. Rejection does not mean the source has no such information.</p></details>
+    <details><summary>Supported ARXML profile</summary><p>One Classic CAN channel, up to 16 messages and 16 signals in a file up to 32,768 bytes. The importer supports bounded named raw values from in-document text tables. It supports a bounded linear conversion and optional unit. It rejects unsupported content, including CAN FD, LIN, other conversions, declared ranges, ECU ownership and cross-file references. Rejection does not mean the source has no such information.</p></details>
     {matrix && <>
       <p className="matrix-source"><strong>{sourceLabel}</strong> · {matrix.channel.name} <small>{matrix.channel.path}</small></p>
       <p className="signal-source">{matrix.profile} · source digest <code>{matrix.sourceDigest}</code> · not saved or connected to the active run</p>
@@ -93,8 +94,10 @@ export function MatrixExplorer() {
             <div><dt>Frame bit position / length</dt><dd>{signal.startBit} / {signal.bitLength} bits</dd></div>
             <div><dt>Encoding</dt><dd>{signal.encoding === 'unsigned-little-endian' ? 'Unsigned, little-endian' : signal.encoding}</dd></div>
             <div><dt>Representable raw range</dt><dd>{signal.rawMinimum}–{signal.rawMaximum} <small>(encoding limits, not an imported valid range)</small></dd></div>
+            <div><dt>Linear conversion</dt><dd>{signal.conversion ? `(${signal.conversion.offsetNumerator} + ${signal.conversion.factorNumerator} × raw) / ${signal.conversion.denominator}` : 'No linear conversion is defined for this signal in the supported source.'}</dd></div>
+            {signal.conversion && <div><dt>Unit</dt><dd>{signal.conversion.unit ?? 'Not defined'}</dd></div>}
           </dl><h5>Named raw values</h5>{signal.namedValues.length ? <><ul>{signal.namedValues.map(value => <li key={value.rawValue}>{value.rawValue}: {value.label}</li>)}</ul><p>Unlisted raw values are not automatically invalid.</p></> : <p>No named value table is defined for this signal in the supported source.</p>}
-          <p>Unit, scaling, valid range and ECU ownership are unavailable in this profile. Named raw values describe definitions, not observed values.</p></> : <p>Select a signal to inspect its definition.</p>}
+          <p>Declared valid range and ECU ownership are unavailable in this profile. Named raw values and conversions describe definitions, not observed values.</p></> : <p>Select a signal to inspect its definition.</p>}
         </aside>
       </div>
     </>}

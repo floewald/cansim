@@ -2,10 +2,9 @@
 
 //! A deliberately narrow, pure CAN-definition decoder.
 //!
-//! This crate implements only the checked-in DBC profile documented in
-//! `docs/plans/t3a-minimal-dbc-decode.md`. It is a tracer bullet for deriving
-//! signal samples from immutable raw frames; it is not a general DBC parser or
-//! an ECU command validator.
+//! This crate implements the bounded DBC and ARXML profiles documented in
+//! the engineering plans. It derives interpretations from immutable raw frames;
+//! it is not a general database parser or an ECU command validator.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -113,7 +112,120 @@ impl MessageDefinition {
     }
 }
 
-/// One unsigned Intel/little-endian, identity-scaled signal definition.
+/// An exact linear interpretation, imported separately from raw encoding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinearConversion {
+    offset_numerator: i64,
+    factor_numerator: i64,
+    denominator: u64,
+    unit: Option<String>,
+}
+
+impl LinearConversion {
+    /// Constant numerator coefficient in `(offset + factor * raw) / denominator`.
+    #[must_use]
+    pub const fn offset_numerator(&self) -> i64 {
+        self.offset_numerator
+    }
+    /// Linear numerator coefficient.
+    #[must_use]
+    pub const fn factor_numerator(&self) -> i64 {
+        self.factor_numerator
+    }
+    /// Strictly positive denominator coefficient.
+    #[must_use]
+    pub const fn denominator(&self) -> u64 {
+        self.denominator
+    }
+    /// Optional unit for the converted interpretation, not the raw value.
+    #[must_use]
+    pub fn unit(&self) -> Option<&str> {
+        self.unit.as_deref()
+    }
+
+    fn apply(&self, raw: u64) -> ExactPhysicalValue {
+        // Only the bounded ARXML profile constructs conversions: raw fits u16
+        // and coefficients fit ±1,000,000, making this calculation fit i64.
+        let raw = i64::try_from(raw).expect("bounded conversion raw value");
+        let numerator = self.offset_numerator + self.factor_numerator * raw;
+        let mut a = numerator.unsigned_abs();
+        let mut b = self.denominator;
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        let divisor = a;
+        let numerator = numerator / i64::try_from(divisor).expect("bounded divisor");
+        let denominator = self.denominator / divisor;
+        let mut residue = denominator;
+        while residue.is_multiple_of(2) {
+            residue /= 2;
+        }
+        while residue.is_multiple_of(5) {
+            residue /= 5;
+        }
+        let display = if residue != 1 {
+            format!("{numerator}/{denominator}")
+        } else {
+            let absolute = numerator.unsigned_abs();
+            let mut value = format!(
+                "{}{}",
+                if numerator < 0 { "-" } else { "" },
+                absolute / denominator
+            );
+            let mut remainder = absolute % denominator;
+            if remainder != 0 {
+                value.push('.');
+                while remainder != 0 {
+                    remainder *= 10;
+                    value.push(char::from(
+                        b'0' + u8::try_from(remainder / denominator).expect("decimal digit"),
+                    ));
+                    remainder %= denominator;
+                }
+            }
+            value
+        };
+        ExactPhysicalValue {
+            numerator,
+            denominator,
+            display,
+            unit: self.unit.clone(),
+        }
+    }
+}
+
+/// Exact reduced conversion result; the original raw sample remains separate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExactPhysicalValue {
+    numerator: i64,
+    denominator: u64,
+    display: String,
+    unit: Option<String>,
+}
+impl ExactPhysicalValue {
+    /// Signed numerator of the reduced rational value.
+    #[must_use]
+    pub const fn numerator(&self) -> i64 {
+        self.numerator
+    }
+    /// Positive denominator of the reduced rational value.
+    #[must_use]
+    pub const fn denominator(&self) -> u64 {
+        self.denominator
+    }
+    /// Exact finite decimal where possible, otherwise a reduced fraction.
+    #[must_use]
+    pub fn display(&self) -> &str {
+        &self.display
+    }
+    /// Unit belonging to this converted interpretation, if supplied.
+    #[must_use]
+    pub fn unit(&self) -> Option<&str> {
+        self.unit.as_deref()
+    }
+}
+
+/// One unsigned Intel/little-endian signal definition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignalDefinition {
     name: String,
@@ -123,6 +235,7 @@ pub struct SignalDefinition {
     declared_maximum: u64,
     unit: String,
     labels: BTreeMap<u64, String>,
+    conversion: Option<LinearConversion>,
 }
 
 impl SignalDefinition {
@@ -150,10 +263,16 @@ impl SignalDefinition {
         &self.labels
     }
 
-    /// Returns the imported engineering unit, if the profile supplied one.
+    /// Returns the legacy DBC unit; ARXML conversion units belong to `conversion`.
     #[must_use]
     pub fn unit(&self) -> &str {
         &self.unit
+    }
+
+    /// Returns the optional imported exact conversion to an engineering value.
+    #[must_use]
+    pub fn conversion(&self) -> Option<&LinearConversion> {
+        self.conversion.as_ref()
     }
 
     fn decode(&self, payload: &[u8]) -> DecodedSignalSample {
@@ -173,6 +292,7 @@ impl SignalDefinition {
             raw_value,
             enum_label: self.labels.get(&raw_value).cloned(),
             unit: self.unit.clone(),
+            physical_value: self.conversion.as_ref().map(|c| c.apply(raw_value)),
             warnings,
         }
     }
@@ -257,6 +377,7 @@ pub struct DecodedSignalSample {
     raw_value: u64,
     enum_label: Option<String>,
     unit: String,
+    physical_value: Option<ExactPhysicalValue>,
     warnings: Vec<SignalValidationWarning>,
 }
 
@@ -279,10 +400,16 @@ impl DecodedSignalSample {
         self.enum_label.as_deref()
     }
 
-    /// Returns the imported engineering unit, if the profile supplied one.
+    /// Returns the legacy DBC unit; ARXML conversion units belong to `physical_value`.
     #[must_use]
     pub fn unit(&self) -> &str {
         &self.unit
+    }
+
+    /// Returns an exact converted interpretation when a conversion is defined.
+    #[must_use]
+    pub fn physical_value(&self) -> Option<&ExactPhysicalValue> {
+        self.physical_value.as_ref()
     }
 
     /// Returns visible display/validation warnings. Warnings do not prevent
@@ -536,6 +663,7 @@ fn parse_signal(record: &str, payload_length: u8) -> Result<SignalDefinition, St
         declared_maximum,
         unit: unit.to_owned(),
         labels: BTreeMap::new(),
+        conversion: None,
     })
 }
 

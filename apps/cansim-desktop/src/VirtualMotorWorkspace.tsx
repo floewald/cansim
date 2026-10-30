@@ -649,7 +649,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
 }
 
 type Selection = { revision: string; digest: string | null; channelPath: string | null };
-type Decode = { kind: "noMatch" | "rejected" | "decoded"; messageName?: string; reason?: string; samples?: { name: string; rawValue: string; enumLabel: string | null }[] };
+type Decode = { kind: "noMatch" | "rejected" | "decoded"; messageName?: string; reason?: string; samples?: { name: string; rawValue: string; enumLabel: string | null; physicalValue: { numerator: string; denominator: string; display: string; unit: string | null } | null }[] };
 type Projection = { instanceId: string; token: string; revision: string; selectionRevision: string; digest: string; channelPath: string; virtualTimeNs: string; omittedObservations: string; rows: { sequence: string; atNs: string; decode: Decode }[] };
 
 export function VirtualArxml({ report, blocked, selectedRaw, onSelect }: { report: Snapshot; blocked: boolean; selectedRaw: string | null; onSelect(value: string): void }) {
@@ -736,9 +736,9 @@ export function VirtualArxml({ report, blocked, selectedRaw, onSelect }: { repor
     {error && <p role="alert">{error}</p>}
     {selection?.digest && <p>Definition {selection.digest} · channel {selection.channelPath} · selection revision {selection.revision}</p>}
     {projection && <><p>Snapshot of virtual run #{projection.token}, revision {projection.revision}, ARXML selection {projection.selectionRevision}. Another client can change the selection between checks.</p>
-      <p>{projection.omittedObservations} earlier observations omitted from the retained window; this is not CAN loss. Values are unsigned raw values, not engineering units. Labels come from the selected ARXML definition.</p>
-      <table><caption>Named values linked to original virtual frames</caption><thead><tr><th>Raw frame</th><th>Message</th><th>Interpretation</th></tr></thead><tbody>
-        {projection.rows.filter(row => row.decode.kind !== "noMatch").map(row => <tr key={row.sequence}><td><button aria-pressed={selectedRaw === row.sequence} onClick={() => onSelect(row.sequence)}>#{row.sequence}</button></td><td>{row.decode.messageName}</td><td>{row.decode.kind === "rejected" ? `Rejected: ${row.decode.reason}` : row.decode.samples?.map(sample => `${sample.name}: ${sample.rawValue}${sample.enumLabel != null ? ` (${sample.enumLabel})` : ""}`).join(", ")}</td></tr>)}
+      <p>{projection.omittedObservations} earlier observations omitted from the retained window; this is not CAN loss. Raw values are unsigned. Labels come from the selected ARXML definition. Converted values are exact interpretations of that definition, not physical measurements or validated ranges.</p>
+      <table><caption>Interpreted values linked to original virtual frames</caption><thead><tr><th>Raw frame</th><th>Message</th><th>Interpretation</th></tr></thead><tbody>
+        {projection.rows.filter(row => row.decode.kind !== "noMatch").map(row => <tr key={row.sequence}><td><button aria-pressed={selectedRaw === row.sequence} onClick={() => onSelect(row.sequence)}>#{row.sequence}</button></td><td>{row.decode.messageName}</td><td>{row.decode.kind === "rejected" ? `Rejected: ${row.decode.reason}` : row.decode.samples?.map(sample => `${sample.name}: ${sample.rawValue}${sample.enumLabel != null ? ` (${sample.enumLabel})` : ""}${sample.physicalValue != null ? ` → ${sample.physicalValue.display}${sample.physicalValue.unit != null ? ` ${sample.physicalValue.unit}` : ""}` : ""}`).join(", ")}</td></tr>)}
       </tbody></table></>}
   </section>;
 }

@@ -32,7 +32,8 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
                 "signals":message.signals.iter().map(|signal|json!({"name":signal.name,
                     "start_bit":signal.start_bit,"bit_length":signal.bit_length,"encoding":signal.encoding,
                     "raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum,
-                    "named_values":signal.named_values.iter().map(|value|json!({"raw_value":value.raw_value,"label":value.label})).collect::<Vec<_>>()
+                    "named_values":signal.named_values.iter().map(|value|json!({"raw_value":value.raw_value,"label":value.label})).collect::<Vec<_>>(),
+                    "conversion":signal.conversion.as_ref().map(|c|json!({"offset_numerator":c.offset_numerator.to_string(),"factor_numerator":c.factor_numerator.to_string(),"denominator":c.denominator.to_string(),"unit":c.unit}))
                 })).collect::<Vec<_>>()
             })).collect::<Vec<_>>()}});
     assert_eq!(*result, expected);
@@ -57,6 +58,17 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
     );
     assert_eq!(bom_reply["structuredContent"]["channel"], result["channel"]);
     assert_eq!(result["profile"], "cansim-arxml-can-v1");
+    let position = result["channel"]["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|message| message["signals"].as_array().unwrap())
+        .find(|signal| signal["name"] == "ModelPosition")
+        .unwrap();
+    assert_eq!(
+        position["conversion"],
+        json!({"offset_numerator":"0","factor_numerator":"1","denominator":"10","unit":"%"})
+    );
     let flags = result["channel"]["messages"]
         .as_array()
         .unwrap()
@@ -189,6 +201,23 @@ fn maximum_named_value_projection_fits_private_bridge_envelope() {
 #[test]
 fn maximum_accepted_named_values_cross_the_real_read_only_bridge() {
     let mut document = include_str!("../../../examples/arxml/virtual-servo.arxml").to_owned();
+    let position = document
+        .find("<SHORT-NAME>ModelPosition</SHORT-NAME>\n          <PHYSICAL-PROPS>")
+        .unwrap();
+    let props_start = position + document[position..].find("<PHYSICAL-PROPS>").unwrap();
+    let props_end = props_start
+        + document[props_start..].find("</PHYSICAL-PROPS>").unwrap()
+        + "</PHYSICAL-PROPS>".len();
+    document.replace_range(props_start..props_end, "");
+    for name in ["LinearMethods", "Units"] {
+        let start = document
+            .find(&format!(
+                "<AR-PACKAGE>\n      <SHORT-NAME>{name}</SHORT-NAME>"
+            ))
+            .unwrap();
+        let end = start + document[start..].find("</AR-PACKAGE>").unwrap() + "</AR-PACKAGE>".len();
+        document.replace_range(start..end, "");
+    }
     let method_ref = "<PHYSICAL-PROPS><SW-DATA-DEF-PROPS-VARIANTS><SW-DATA-DEF-PROPS-CONDITIONAL><COMPU-METHOD-REF DEST=\"COMPU-METHOD\">/CompuMethods/CommandState</COMPU-METHOD-REF></SW-DATA-DEF-PROPS-CONDITIONAL></SW-DATA-DEF-PROPS-VARIANTS></PHYSICAL-PROPS>";
     for name in [
         "CommandTarget",

@@ -17,7 +17,8 @@ pub(crate) fn arxml_matrix(value: &ArxmlMatrix) -> Value {
                 "signals":message.signals.iter().map(|signal|json!({
                     "name":signal.name,"start_bit":signal.start_bit,"bit_length":signal.bit_length,
                     "encoding":signal.encoding,"raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum,
-                    "named_values":signal.named_values.iter().map(|value|json!({"raw_value":value.raw_value,"label":value.label})).collect::<Vec<_>>()
+                    "named_values":signal.named_values.iter().map(|value|json!({"raw_value":value.raw_value,"label":value.label})).collect::<Vec<_>>(),
+                    "conversion":signal.conversion.as_ref().map(|c|json!({"offset_numerator":c.offset_numerator.to_string(),"factor_numerator":c.factor_numerator.to_string(),"denominator":c.denominator.to_string(),"unit":c.unit}))
                 })).collect::<Vec<_>>()
             })).collect::<Vec<_>>()
         }
@@ -57,11 +58,25 @@ pub(crate) fn arxml_trace(value: &ArxmlTraceProjection) -> Value {
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
+    // Units are bounded imported definition text; catalogue them once so a
+    // recurring signal does not repeat its potentially escaped unit per row.
+    let units: Vec<_> = value
+        .rows
+        .iter()
+        .filter_map(|row| match &row.decode {
+            FrameDecodeOutcome::Decoded(message) => Some(message.samples()),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|sample| sample.physical_value().and_then(|physical| physical.unit()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
     json!({"api_version":1,"instance_id":value.instance_id,"session_token":format!("{}:{}", value.instance_id,value.session_token),
         "session_revision":value.session_revision.to_string(),"selection_revision":value.selection_revision.to_string(),
         "definition_digest":value.definition_digest,"channel_path":value.channel_path,
         "virtual_time_ns":value.virtual_time_ns.to_string(),"omitted_observations":value.omitted_observations.to_string(),
-        "binding":"Selected ARXML channel interpreted on the fixed virtual motor bus; not an observed channel identity.","signal_names":names,"label_catalog":labels,
+        "binding":"Selected ARXML channel interpreted on the fixed virtual motor bus; not an observed channel identity.","signal_names":names,"label_catalog":labels,"unit_catalog":units,
         "rows":value.rows.iter().map(|row| {
             let decode = match &row.decode {
                 FrameDecodeOutcome::NoMatchingMessage => json!({"kind":"no_match"}),
@@ -70,6 +85,10 @@ pub(crate) fn arxml_trace(value: &ArxmlTraceProjection) -> Value {
                     let mut output = json!({"signal_index":names.binary_search(&sample.signal_name()).expect("catalog contains every sample"),"raw_value":sample.raw_value().to_string()});
                     if let Some(label) = sample.enum_label() {
                         output["label_index"] = json!(labels.binary_search(&label).expect("catalog contains every label"));
+                    }
+                    if let Some(physical) = sample.physical_value() {
+                        let unit_index = physical.unit().map(|unit| units.binary_search(&unit).expect("catalog contains every unit"));
+                        output["physical_value"] = json!({"numerator":physical.numerator().to_string(),"denominator":physical.denominator().to_string(),"display":physical.display(),"unit_index":unit_index});
                     }
                     output
                 }).collect::<Vec<_>>()})

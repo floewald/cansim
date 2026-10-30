@@ -1,5 +1,8 @@
 # Servo matrix explorer
 
+Status note: the later [linear conversion slice](arxml-matrix-scaling.md)
+extends this historical profile with bounded exact scaling and optional units.
+
 Status note: the later [named-value extension](servo-matrix-named-values.md)
 extends this initial profile and search. The scope below records this slice's
 original behavior rather than describing that later extension.

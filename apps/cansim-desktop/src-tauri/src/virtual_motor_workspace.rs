@@ -32,7 +32,7 @@ fn arxml_trace_json(value: cansim_application::ArxmlTraceProjection) -> serde_js
             let decode = match row.decode {
                 FrameDecodeOutcome::NoMatchingMessage => serde_json::json!({"kind":"noMatch"}),
                 FrameDecodeOutcome::Rejected {message_name, reason} => serde_json::json!({"kind":"rejected","messageName":message_name,"reason":format!("{reason:?}")}),
-                FrameDecodeOutcome::Decoded(message) => serde_json::json!({"kind":"decoded","messageName":message.message_name(),"samples":message.samples().iter().map(|sample|serde_json::json!({"name":sample.signal_name(),"rawValue":sample.raw_value().to_string(),"enumLabel":sample.enum_label()})).collect::<Vec<_>>()})
+                FrameDecodeOutcome::Decoded(message) => serde_json::json!({"kind":"decoded","messageName":message.message_name(),"samples":message.samples().iter().map(|sample|serde_json::json!({"name":sample.signal_name(),"rawValue":sample.raw_value().to_string(),"enumLabel":sample.enum_label(),"physicalValue":sample.physical_value().map(|physical|serde_json::json!({"numerator":physical.numerator().to_string(),"denominator":physical.denominator().to_string(),"display":physical.display(),"unit":physical.unit()}))})).collect::<Vec<_>>()})
             };
             serde_json::json!({"sequence":row.source.sequence.to_string(),"atNs":row.source.at_ns.to_string(),"decode":decode})
         }).collect::<Vec<_>>()})
@@ -2025,6 +2025,16 @@ mod tests {
                     && sample["rawValue"] == "1"
                     && sample["enumLabel"] == "Enable command")
         );
+        // This projection is consumed by the React component test. The native producer,
+        // not a second hand-written decoder, defines both scaled and unscaled shapes.
+        let fixture = serde_json::json!({
+            "modelPosition": decoded_samples.iter().find(|sample| sample["name"] == "ModelPosition" && sample["rawValue"] == "10").unwrap(),
+            "commandFlags": decoded_samples.iter().find(|sample| sample["name"] == "CommandFlags" && sample["rawValue"] == "1").unwrap()
+        });
+        let expected: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/arxml-trace-values.json"))
+                .unwrap();
+        assert_eq!(fixture, expected);
         let command_row = projection["rows"]
             .as_array()
             .unwrap()

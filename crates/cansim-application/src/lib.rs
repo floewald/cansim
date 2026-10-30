@@ -24,9 +24,9 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 pub use virtual_arxml::{
-    ArxmlMatrix, ArxmlMatrixChannel, ArxmlMatrixMessage, ArxmlMatrixNamedValue, ArxmlMatrixSignal,
-    ArxmlSelectionInfo, ArxmlTraceProjection, ArxmlTraceRow, PreparedVirtualArxml,
-    inspect_arxml_matrix, prepare_virtual_arxml,
+    ArxmlMatrix, ArxmlMatrixChannel, ArxmlMatrixConversion, ArxmlMatrixMessage,
+    ArxmlMatrixNamedValue, ArxmlMatrixSignal, ArxmlSelectionInfo, ArxmlTraceProjection,
+    ArxmlTraceRow, PreparedVirtualArxml, inspect_arxml_matrix, prepare_virtual_arxml,
 };
 pub use virtual_automation::{
     SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,

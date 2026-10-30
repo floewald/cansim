@@ -269,6 +269,13 @@
         </SYSTEM-SIGNAL>
         <SYSTEM-SIGNAL>
           <SHORT-NAME>ModelPosition</SHORT-NAME>
+          <PHYSICAL-PROPS>
+            <SW-DATA-DEF-PROPS-VARIANTS>
+              <SW-DATA-DEF-PROPS-CONDITIONAL>
+                <COMPU-METHOD-REF DEST="COMPU-METHOD">/LinearMethods/ModelStrokePercent</COMPU-METHOD-REF>
+              </SW-DATA-DEF-PROPS-CONDITIONAL>
+            </SW-DATA-DEF-PROPS-VARIANTS>
+          </PHYSICAL-PROPS>
         </SYSTEM-SIGNAL>
         <SYSTEM-SIGNAL>
           <SHORT-NAME>ReportedTarget</SHORT-NAME>
@@ -326,6 +333,26 @@
           </COMPU-INTERNAL-TO-PHYS>
         </COMPU-METHOD>
       </ELEMENTS>
+    </AR-PACKAGE>
+    <AR-PACKAGE>
+      <SHORT-NAME>LinearMethods</SHORT-NAME>
+      <ELEMENTS>
+        <COMPU-METHOD>
+          <SHORT-NAME>ModelStrokePercent</SHORT-NAME>
+          <CATEGORY>LINEAR</CATEGORY>
+          <UNIT-REF DEST="UNIT">/Units/Percent</UNIT-REF>
+          <COMPU-INTERNAL-TO-PHYS><COMPU-SCALES><COMPU-SCALE>
+            <COMPU-RATIONAL-COEFFS>
+              <COMPU-NUMERATOR><V>0</V><V>1</V></COMPU-NUMERATOR>
+              <COMPU-DENOMINATOR><V>10</V></COMPU-DENOMINATOR>
+            </COMPU-RATIONAL-COEFFS>
+          </COMPU-SCALE></COMPU-SCALES></COMPU-INTERNAL-TO-PHYS>
+        </COMPU-METHOD>
+      </ELEMENTS>
+    </AR-PACKAGE>
+    <AR-PACKAGE>
+      <SHORT-NAME>Units</SHORT-NAME>
+      <ELEMENTS><UNIT><SHORT-NAME>Percent</SHORT-NAME><DISPLAY-NAME>%</DISPLAY-NAME></UNIT></ELEMENTS>
     </AR-PACKAGE>
   </AR-PACKAGES>
 </AUTOSAR>

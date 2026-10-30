@@ -1,5 +1,15 @@
 # Harness lessons learned
 
+## 2026-10: Negotiate compact private replies with older clients
+
+An independent review found that adding a capability to strict handshake
+metadata breaks older clients, and larger additive projections can exceed
+their existing reply limit. Preserve the old handshake and wire variants;
+probe optional capabilities separately, test both version directions, and
+return an explicit bounded error when a legacy reply cannot fit. Also freeze
+the working tree before a validation receipt: concurrent edits invalidate the
+receipt even when its individual checks pass.
+
 ## 2026-10: Parallel test roots need more than a wall-clock timestamp
 
 Two parallel recording tests failed with symptoms consistent with sharing one

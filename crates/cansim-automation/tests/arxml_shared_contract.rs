@@ -120,6 +120,22 @@ fn attached_client_selects_and_reads_the_same_original_virtual_observations() {
                     && s["raw_value"] == "600"
             )
     );
+    let position = row["decode"]["samples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| {
+            api["signal_names"][s["signal_index"].as_u64().unwrap() as usize] == "ModelPosition"
+        })
+        .unwrap();
+    assert_eq!(position["raw_value"], "10");
+    assert_eq!(position["physical_value"]["numerator"], "1");
+    assert_eq!(position["physical_value"]["denominator"], "1");
+    assert_eq!(position["physical_value"]["display"], "1");
+    assert_eq!(
+        api["unit_catalog"][position["physical_value"]["unit_index"].as_u64().unwrap() as usize],
+        "%"
+    );
     assert_eq!(
         owner.lock().unwrap().current().unwrap().revision,
         after.revision
@@ -262,6 +278,7 @@ fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
         // these 16 non-overlapping signals in this fixture are four-bit.
         sample["raw_value"] = json!("65535");
         sample["label_index"] = json!(63);
+        sample["physical_value"] = json!({"numerator":"-65536000000","denominator":"1000000","display":"9".repeat(40),"unit_index":15});
     }
     let mut bounded = reply.clone();
     // Conservative envelope: 64 distinct labels with maximum total escaped
@@ -271,6 +288,8 @@ fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
             .map(|i| format!("{i:02}{}", "\"".repeat(30)))
             .collect::<Vec<_>>()
     );
+    bounded["structuredContent"]["unit_catalog"] =
+        json!((0..16).map(|_| "\"".repeat(32)).collect::<Vec<_>>());
     bounded["structuredContent"]["rows"] = json!(vec![worst; 64]);
     bounded["structuredContent"]["channel_path"] = json!("P".repeat(512));
     for field in [
@@ -281,11 +300,91 @@ fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
     ] {
         bounded["structuredContent"][field] = json!(u64::MAX.to_string());
     }
-    bounded["content"][0]["text"] = json!(bounded["structuredContent"].to_string());
-    let framed = json!({"kind":"Ok", "value":bounded});
-    // Bridge adds a newline; 65536 bytes is the inbound MCP request limit,
-    // whereas this conservative response must fit the 262144-byte reply limit.
-    assert!(serde_json::to_vec(&framed).unwrap().len() < 262_144);
+    let framed = json!({"kind":"OkCompact", "value":bounded["structuredContent"]});
+    // Deliberately overcount: all 64 rows contain 16 converted AND labelled
+    // samples, maximum escaped catalogue sizes, maximum row identities, a
+    // 40-character display (longer than this profile can produce), and the
+    // bridge newline. The private compact wire transmits this object once;
+    // DesktopClient reconstructs the normal duplicated public MCP result.
+    let conservative_bytes = serde_json::to_vec(&framed).unwrap().len() + 1;
+    assert!(
+        conservative_bytes <= 262_144,
+        "conservative reply was {conservative_bytes} bytes"
+    );
+    bridge.close().unwrap();
+
+    // Turn the same maximum 16-signal layout into an accepted LINEAR source.
+    // A 32-byte quote unit stresses both private and public JSON escaping.
+    let linear_scales = "<COMPU-SCALE><COMPU-RATIONAL-COEFFS><COMPU-NUMERATOR><V>-1000000</V><V>1000000</V></COMPU-NUMERATOR><COMPU-DENOMINATOR><V>524288</V></COMPU-DENOMINATOR></COMPU-RATIONAL-COEFFS></COMPU-SCALE>";
+    let linear_xml = xml.replace("<CATEGORY>TEXTTABLE</CATEGORY>", "<CATEGORY>LINEAR</CATEGORY><UNIT-REF DEST=\"UNIT\">/Units/U</UNIT-REF>")
+        .replace(&scales, linear_scales)
+        .replace("</AR-PACKAGES>", &format!("<AR-PACKAGE><SHORT-NAME>Units</SHORT-NAME><ELEMENTS><UNIT><SHORT-NAME>U</SHORT-NAME><DISPLAY-NAME>{}</DISPLAY-NAME></UNIT></ELEMENTS></AR-PACKAGE></AR-PACKAGES>", "&quot;".repeat(32)));
+    let prepared = cansim_application::prepare_virtual_arxml(&linear_xml).unwrap();
+    let definition =
+        cansim_workspace_local::parse_motor_workspace_json(workspace.as_bytes()).unwrap();
+    let mut runtime = BackgroundVirtualWorkspace::default();
+    let ready = runtime.open(definition, Some(0)).unwrap();
+    runtime
+        .install_arxml(ready.token, ready.revision, 0, prepared)
+        .unwrap();
+    let started = runtime
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    runtime
+        .control(
+            ready.token,
+            Some(started.revision),
+            VirtualAutomationOperation::Advance { delta_ms: 910 },
+        )
+        .unwrap();
+    let owner = Arc::new(Mutex::new(runtime));
+    let mut bridge = DesktopBridge::start(owner, false).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let reply = client
+        .call_tool("cansim_arxml_decode", &raw(json!({})))
+        .unwrap();
+    assert_eq!(reply["isError"], false, "{reply}");
+    let content = &reply["structuredContent"];
+    assert_eq!(content["rows"].as_array().unwrap().len(), 64);
+    assert_eq!(content["unit_catalog"], json!(["\"".repeat(32)]));
+    let converted = content["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|row| row["decode"]["samples"].as_array().into_iter().flatten())
+        .filter(|sample| sample.get("physical_value").is_some())
+        .count();
+    assert!(converted >= 1000, "only {converted} converted samples");
+    assert_eq!(
+        serde_json::from_str::<Value>(reply["content"][0]["text"].as_str().unwrap()).unwrap(),
+        *content
+    );
+    let wire_bytes = serde_json::to_vec(&json!({"kind":"OkCompact","value":content}))
+        .unwrap()
+        .len()
+        + 1;
+    eprintln!(
+        "conservative compact reply: {conservative_bytes} bytes; accepted fixture compact reply: {wire_bytes} bytes"
+    );
+    assert!(
+        wire_bytes <= 262_144,
+        "compact fixture was {wire_bytes} bytes"
+    );
+    let mut mcp = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    let request = |server: &mut McpServer, value: Value| {
+        server.handle_line(&serde_json::to_vec(&value).unwrap())
+    };
+    request(&mut mcp, json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"max-scaling","version":"1"}}})).unwrap();
+    request(
+        &mut mcp,
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+    );
+    let through_mcp = request(&mut mcp, json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_arxml_decode","arguments":{}}})).unwrap();
+    assert_eq!(through_mcp["result"], reply);
     bridge.close().unwrap();
 }
 
@@ -477,6 +576,109 @@ fn read_only_trace_exposes_only_selected_definition_labels_for_original_frames()
     assert_eq!(
         owner.lock().unwrap().current().unwrap().revision,
         action.revision
+    );
+    bridge.close().unwrap();
+}
+
+#[test]
+fn read_only_bridge_exposes_exact_fraction_without_inventing_a_unit() {
+    let mut xml = include_str!("../../../examples/arxml/virtual-servo.arxml")
+        .replace(
+            "<COMPU-DENOMINATOR><V>10</V></COMPU-DENOMINATOR>",
+            "<COMPU-DENOMINATOR><V>3</V></COMPU-DENOMINATOR>",
+        )
+        .replace("<UNIT-REF DEST=\"UNIT\">/Units/Percent</UNIT-REF>", "");
+    let start = xml
+        .find("<AR-PACKAGE>\n      <SHORT-NAME>Units</SHORT-NAME>")
+        .unwrap();
+    let end = start + xml[start..].find("</AR-PACKAGE>").unwrap() + "</AR-PACKAGE>".len();
+    xml.replace_range(start..end, "");
+    let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+        "../../../examples/motor-workspace/servo.workspace.json"
+    ))
+    .unwrap();
+    let mut runtime = BackgroundVirtualWorkspace::default();
+    let ready = runtime.open(definition, Some(0)).unwrap();
+    let selected = runtime
+        .install_arxml(
+            ready.token,
+            ready.revision,
+            0,
+            cansim_application::prepare_virtual_arxml(&xml).unwrap(),
+        )
+        .unwrap();
+    let started = runtime
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    let action = runtime
+        .control(
+            ready.token,
+            Some(started.revision),
+            VirtualAutomationOperation::Action {
+                action_id: "high".into(),
+            },
+        )
+        .unwrap();
+    let after = runtime
+        .control(
+            ready.token,
+            Some(action.revision),
+            VirtualAutomationOperation::Advance { delta_ms: 100 },
+        )
+        .unwrap();
+    let sequence = after
+        .state
+        .latest_status
+        .as_ref()
+        .unwrap()
+        .raw_sequence
+        .to_string();
+    let owner = Arc::new(Mutex::new(runtime));
+    let mut bridge = DesktopBridge::start(owner.clone(), false).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let response = call(&mut client, "cansim_arxml_decode", json!({}));
+    assert_eq!(response["definition_digest"], selected.digest.unwrap());
+    assert_eq!(response["unit_catalog"], json!([]));
+    let row = response["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["sequence"] == sequence)
+        .unwrap();
+    let position = row["decode"]["samples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|sample| {
+            response["signal_names"][sample["signal_index"].as_u64().unwrap() as usize]
+                == "ModelPosition"
+        })
+        .unwrap();
+    assert_eq!(position["raw_value"], "10");
+    assert_eq!(
+        position["physical_value"],
+        json!({"numerator":"10","denominator":"3","display":"10/3","unit_index":null})
+    );
+    let matrix = call(
+        &mut client,
+        "cansim_arxml_matrix_inspect",
+        json!({"document":xml}),
+    );
+    let conversion = matrix["channel"]["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|m| m["signals"].as_array().unwrap())
+        .find(|s| s["name"] == "ModelPosition")
+        .unwrap();
+    assert_eq!(conversion["conversion"]["unit"], Value::Null);
+    assert_eq!(
+        owner.lock().unwrap().current().unwrap().revision,
+        after.revision
     );
     bridge.close().unwrap();
 }

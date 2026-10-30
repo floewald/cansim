@@ -14,7 +14,7 @@ fn inspects_real_profile_without_a_run_and_keeps_source_identity() {
     assert_eq!(matrix.profile, "cansim-arxml-can-v1");
     assert_eq!(
         matrix.source_digest,
-        "97b286c371d06fe124e405d35eba27431a7cecb29a8921f47d66269602f41f02"
+        "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854"
     );
     assert_eq!(matrix.channel.name, "VirtualCAN");
     assert_eq!(matrix.channel.path, "/Clusters/VirtualServo/VirtualCAN");
@@ -35,6 +35,26 @@ fn inspects_real_profile_without_a_run_and_keeps_source_identity() {
     assert_eq!(target.encoding, "unsigned-little-endian");
     assert_eq!((target.raw_minimum, target.raw_maximum), (0, 65535));
     assert!(target.named_values.is_empty());
+    let position = matrix
+        .channel
+        .messages
+        .iter()
+        .flat_map(|message| &message.signals)
+        .find(|signal| signal.name == "ModelPosition")
+        .unwrap();
+    let conversion = position
+        .conversion
+        .as_ref()
+        .expect("imported linear conversion");
+    assert_eq!(
+        (
+            conversion.offset_numerator,
+            conversion.factor_numerator,
+            conversion.denominator
+        ),
+        (0, 1, 10)
+    );
+    assert_eq!(conversion.unit.as_deref(), Some("%"));
     let flags = command
         .signals
         .iter()
@@ -61,6 +81,7 @@ fn inspects_real_profile_without_a_run_and_keeps_source_identity() {
         .unwrap();
     assert_eq!((crossing.start_bit, crossing.bit_length), (13, 9));
     assert_eq!((crossing.raw_minimum, crossing.raw_maximum), (0, 511));
+    assert!(crossing.conversion.is_none());
     assert!(owner.current().is_err());
     assert_eq!(owner.arxml_selection(), before);
     let modified = format!("{EXAMPLE}\n");

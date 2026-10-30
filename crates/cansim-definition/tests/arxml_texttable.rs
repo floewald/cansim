@@ -14,6 +14,23 @@ fn modified(from: &str, to: &str) -> String {
 /// Eight signals reuse one eight-entry method: 64 entries and 2048 label bytes.
 fn maximum_projection() -> String {
     let mut doc = SOURCE.to_owned();
+    // This test deliberately assigns every signal to the same TEXTTABLE.
+    // Remove the fixture's independent LINEAR graph before rebinding it.
+    let start = doc.find("          <PHYSICAL-PROPS>\n            <SW-DATA-DEF-PROPS-VARIANTS>\n              <SW-DATA-DEF-PROPS-CONDITIONAL>\n                <COMPU-METHOD-REF DEST=\"COMPU-METHOD\">/LinearMethods/ModelStrokePercent").unwrap();
+    let end = start
+        + doc[start..].find("          </PHYSICAL-PROPS>\n").unwrap()
+        + "          </PHYSICAL-PROPS>\n".len();
+    doc.replace_range(start..end, "");
+    for package in ["LinearMethods", "Units"] {
+        let start = doc
+            .find(&format!(
+                "    <AR-PACKAGE>\n      <SHORT-NAME>{package}</SHORT-NAME>"
+            ))
+            .unwrap();
+        let end =
+            start + doc[start..].find("    </AR-PACKAGE>\n").unwrap() + "    </AR-PACKAGE>\n".len();
+        doc.replace_range(start..end, "");
+    }
     let method_ref = "<PHYSICAL-PROPS><SW-DATA-DEF-PROPS-VARIANTS><SW-DATA-DEF-PROPS-CONDITIONAL><COMPU-METHOD-REF DEST=\"COMPU-METHOD\">/CompuMethods/CommandState</COMPU-METHOD-REF></SW-DATA-DEF-PROPS-CONDITIONAL></SW-DATA-DEF-PROPS-VARIANTS></PHYSICAL-PROPS>";
     for name in [
         "CommandTarget",

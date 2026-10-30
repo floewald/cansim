@@ -12,8 +12,8 @@ their native visual usability has not yet been checked in this version.
 
 ## Start the app
 
-Use the up-to-date Cansim checkout containing the matrix explorer and
-named-value search (main at or after `cbc1cf6`). On this Mac, the synchronized
+Use an up-to-date Cansim checkout containing the matrix explorer, named-value
+search and bounded linear conversions. On this Mac, the synchronized
 worktree used to prepare the test is `cansim-workspace-ui.UlbzIc` under
 `Documents/01_git_projects`. Its launch commands are:
 
@@ -44,7 +44,8 @@ read the message and check the recording setting before proceeding.
    matrix**. No run needs to be open or started.
 2. In **Find a message, signal, label or CAN ID**, enter `0x101`. Select
    **ModelPosition**. You should see `ServoStatus`, eight bytes, frame bit
-   position `0`, length `16`, and unsigned little-endian encoding.
+   position `0`, length `16`, unsigned little-endian encoding and a linear
+   conversion of raw ticks divided by 10 to `%` of simulated model stroke.
 3. Choose **Clear search**, then search for `Enable command`. Select
    **CommandFlags**. Its message is `ServoCommand`, ID `0x100`; its named raw
    values are `0: Disabled command` and `1: Enable command`.
@@ -86,7 +87,10 @@ the matrix did not bind it to the run. To try trace decoding, find **ARXML
 interpretation** in the raw trace area, choose **Select bundled ARXML example**
 and inspect signal names and numeric raw samples linked to frames. For the
 command frame, `CommandFlags` raw value `1` should also show its imported label
-`Enable command`. The raw value and frame remain visible. If needed, choose
+`Enable command`. For the `100 ms` status frame, `ModelPosition` raw `10`
+should also show `1 %` of the simulated model stroke. The raw value and frame
+remain visible. This percentage is not a physical measurement or a declared
+valid range. If needed, choose
 **Refresh ARXML**. Selection does not send traffic or change the original frame.
 
 ## 3. Save and inspect the recording
