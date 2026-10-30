@@ -18,8 +18,10 @@ merged at `49305ed` and provides the user's requested
 [test walkthrough](../user-guide/servo-demo-user-test.md). The next branch
 `codex/virtual-trace-named-values` starts at `49305ed`; its
 [plan](virtual-trace-named-values.md) connects known matrix labels to virtual
-trace values. The Mac was locked, so native UI review remains pending. No
-physical action or gateway-worktree access is authorized.
+trace values. Independent review and full core/native/frontend gates pass at
+`417bcd0`; integrate and synchronize main. The Mac was locked, so native UI
+review and user feedback on the guide remain pending. No physical action or
+gateway-worktree access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.

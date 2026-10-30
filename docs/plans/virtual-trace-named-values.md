@@ -50,5 +50,6 @@ application, bridge, native DTO and frontend tests pass, including unlisted
 values, no table, stale selection and a maximum escaped bridge envelope.
 Independent review passed after a red-first fix made the trace's local UTF-8
 loader preserve a BOM like the matrix viewer; otherwise the same file could
-have had different source digests. Full final gates remain; no native visual
-or physical acceptance is claimed.
+have had different source digests. Full core, native tests/strict lint and
+frontend gates passed at code commit `417bcd0`. No native visual or physical
+acceptance is claimed.
