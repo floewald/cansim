@@ -1,0 +1,596 @@
+{
+  "empty": {
+    "api_version": 1,
+    "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+    "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+    "instance_id": "owner",
+    "items": [
+      {
+        "frame_form": "classic_data",
+        "identifier": 256,
+        "later_rejection": null,
+        "message_name": "ServoCommand",
+        "sample": null,
+        "signal_name": "CommandTarget"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 256,
+        "later_rejection": null,
+        "message_name": "ServoCommand",
+        "sample": null,
+        "signal_name": "CommandFlags"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": null,
+        "signal_name": "ModelPosition"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": null,
+        "signal_name": "ReportedTarget"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": null,
+        "signal_name": "StatusFlags"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": null,
+        "signal_name": "Counter"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": null,
+        "signal_name": "MovementRateTicksPerSecond"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 259,
+        "later_rejection": null,
+        "message_name": "OffsetProbe",
+        "sample": null,
+        "signal_name": "CrossByteValue"
+      }
+    ],
+    "omitted_observations": "0",
+    "scope": "Most recent successfully decoded sample within retained observations; later rejected frames are separate and do not update the value. No declared validity, freshness or physical claim.",
+    "selection_revision": "1",
+    "session_revision": "1",
+    "session_token": "owner:1",
+    "virtual_time_ns": "0"
+  },
+  "position": {
+    "api_version": 1,
+    "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+    "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+    "instance_id": "owner",
+    "items": [
+      {
+        "frame_form": "classic_data",
+        "identifier": 256,
+        "later_rejection": null,
+        "message_name": "ServoCommand",
+        "sample": {
+          "at_ns": "100000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "2",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              88,
+              2,
+              1
+            ],
+            "dlc": 3,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 256
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "3",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "600",
+          "sequence": "7"
+        },
+        "signal_name": "CommandTarget"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 256,
+        "later_rejection": null,
+        "message_name": "ServoCommand",
+        "sample": {
+          "at_ns": "100000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "2",
+          "endpoint": "2",
+          "enum_label": "Enable command",
+          "frame": {
+            "data": [
+              88,
+              2,
+              1
+            ],
+            "dlc": 3,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 256
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "3",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "1",
+          "sequence": "7"
+        },
+        "signal_name": "CommandFlags"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "200000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "3",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              10,
+              0,
+              88,
+              2,
+              3,
+              1,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": {
+            "denominator": "1",
+            "display": "1",
+            "numerator": "1",
+            "unit": "%"
+          },
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "10",
+          "sequence": "11"
+        },
+        "signal_name": "ModelPosition"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "200000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "3",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              10,
+              0,
+              88,
+              2,
+              3,
+              1,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "600",
+          "sequence": "11"
+        },
+        "signal_name": "ReportedTarget"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "200000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "3",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              10,
+              0,
+              88,
+              2,
+              3,
+              1,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "3",
+          "sequence": "11"
+        },
+        "signal_name": "StatusFlags"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "200000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "3",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              10,
+              0,
+              88,
+              2,
+              3,
+              1,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "1",
+          "sequence": "11"
+        },
+        "signal_name": "Counter"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "200000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "3",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              10,
+              0,
+              88,
+              2,
+              3,
+              1,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "100",
+          "sequence": "11"
+        },
+        "signal_name": "MovementRateTicksPerSecond"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 259,
+        "later_rejection": null,
+        "message_name": "OffsetProbe",
+        "sample": null,
+        "signal_name": "CrossByteValue"
+      }
+    ],
+    "omitted_observations": "0",
+    "scope": "Most recent successfully decoded sample within retained observations; later rejected frames are separate and do not update the value. No declared validity, freshness or physical claim.",
+    "selection_revision": "1",
+    "session_revision": "3",
+    "session_token": "owner:1",
+    "virtual_time_ns": "200000000"
+  },
+  "zero": {
+    "api_version": 1,
+    "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+    "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+    "instance_id": "owner",
+    "items": [
+      {
+        "frame_form": "classic_data",
+        "identifier": 256,
+        "later_rejection": null,
+        "message_name": "ServoCommand",
+        "sample": null,
+        "signal_name": "CommandTarget"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 256,
+        "later_rejection": null,
+        "message_name": "ServoCommand",
+        "sample": null,
+        "signal_name": "CommandFlags"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "100000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "1",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              4,
+              0,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": {
+            "denominator": "1",
+            "display": "0",
+            "numerator": "0",
+            "unit": "%"
+          },
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "0",
+          "sequence": "3"
+        },
+        "signal_name": "ModelPosition"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "100000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "1",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              4,
+              0,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "0",
+          "sequence": "3"
+        },
+        "signal_name": "ReportedTarget"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "100000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "1",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              4,
+              0,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "4",
+          "sequence": "3"
+        },
+        "signal_name": "StatusFlags"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "100000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "1",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              4,
+              0,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "0",
+          "sequence": "3"
+        },
+        "signal_name": "Counter"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "later_rejection": null,
+        "message_name": "ServoStatus",
+        "sample": {
+          "at_ns": "100000000",
+          "capture_point": "virtual_bus_monitor",
+          "caused_by_tx": "1",
+          "endpoint": "2",
+          "enum_label": null,
+          "frame": {
+            "data": [
+              0,
+              0,
+              0,
+              0,
+              4,
+              0,
+              100,
+              0
+            ],
+            "dlc": 8,
+            "extended": false,
+            "fd_flags": null,
+            "frame_form": "classic_data",
+            "identifier": 257
+          },
+          "physical_value": null,
+          "provenance": {
+            "id": "4",
+            "kind": "virtual_actor"
+          },
+          "raw_value": "100",
+          "sequence": "3"
+        },
+        "signal_name": "MovementRateTicksPerSecond"
+      },
+      {
+        "frame_form": "classic_data",
+        "identifier": 259,
+        "later_rejection": null,
+        "message_name": "OffsetProbe",
+        "sample": null,
+        "signal_name": "CrossByteValue"
+      }
+    ],
+    "omitted_observations": "0",
+    "scope": "Most recent successfully decoded sample within retained observations; later rejected frames are separate and do not update the value. No declared validity, freshness or physical claim.",
+    "selection_revision": "1",
+    "session_revision": "2",
+    "session_token": "owner:1",
+    "virtual_time_ns": "100000000"
+  }
+}

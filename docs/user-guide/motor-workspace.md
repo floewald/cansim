@@ -301,6 +301,24 @@ content is rejected. This is not general industrial ARXML, CAN FD or LIN compati
 Observed values belong to a separate trace. The [AI guide](virtual-ai-automation.md)
 describes the equivalent read-only operation.
 
+### Watch an interpreted signal near the servo panel
+
+Select an ARXML interpretation in the virtual run's raw trace, then in
+**Panel**, use **Watch a signal** and **Signal to watch** to choose a signal
+from that run-bound definition. The watch shows the latest successfully decoded
+matching observation in the retained window, including the raw value, any
+supported label or exact conversion, and the original frame's sequence, time,
+source and bytes. **Inspect watched frame** selects that original frame; if the
+raw table's CAN ID filter hides it, the filter stays in place and the selection
+is identified as hidden. **Refresh signal watch** checks the current selection.
+
+No matching retained observation is shown as absent, not as zero. A later
+rejected frame is reported separately rather than replacing a successful value;
+earlier omitted observations are not a CAN loss count. This temporary watch is
+not a saved panel widget, a command or physical shaft feedback. The separate
+matrix explorer does not by itself bind a definition to the running workspace.
+See the [AI guide](virtual-ai-automation.md) for the read-only operation.
+
 ### Try the virtual CAN FD matrix and trace
 
 In **Matrix explorer**, choose **Open bundled CAN FD matrix** and select

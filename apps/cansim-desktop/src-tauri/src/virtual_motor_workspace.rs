@@ -69,6 +69,25 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    fn arxml_watch(
+        &self,
+        instance_id: &str,
+        token: &str,
+        revision: &str,
+        selection_revision: &str,
+    ) -> Result<serde_json::Value, String> {
+        let watch = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .watch_arxml(
+                instance_id,
+                decimal(token, false)?,
+                decimal(revision, true)?,
+                decimal(selection_revision, true)?,
+            )?;
+        Ok(cansim_automation::virtual_arxml_watch_json(&watch))
+    }
     fn arxml_install(
         &self,
         token: &str,
@@ -363,6 +382,22 @@ pub(crate) fn project_virtual_arxml(
             .map_err(|_| "virtual workspace lock unavailable")?
             .project_arxml()?,
     ))
+}
+
+#[tauri::command]
+pub(crate) async fn project_virtual_arxml_watch(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    instance_id: String,
+    token: String,
+    revision: String,
+    selection_revision: String,
+) -> Result<serde_json::Value, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        state.arxml_watch(&instance_id, &token, &revision, &selection_revision)
+    })
+    .await
+    .map_err(|error| format!("Watch worker failed: {error}"))?
 }
 
 #[tauri::command]
@@ -1971,6 +2006,92 @@ mod tests {
         assert!(native.get(&ready.token).is_err());
         fs::remove_file(path).unwrap();
         fs::remove_dir(temp).unwrap();
+    }
+
+    #[test]
+    fn arxml_watch_frontend_fixture_uses_native_owner_and_shared_projection() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        let selected = native
+            .arxml_install(&ready.token, &ready.revision, "0", ARXML_EXAMPLE)
+            .unwrap();
+        let selection_revision = selected["revision"].as_str().unwrap();
+        let make_watch = |revision: &str| {
+            native
+                .arxml_watch(
+                    &ready.instance_id,
+                    &ready.token,
+                    revision,
+                    selection_revision,
+                )
+                .unwrap()
+        };
+        let mut empty = make_watch(&ready.revision);
+        assert_eq!(empty["session_token"], ready.session_ref);
+        assert!(
+            native
+                .arxml_watch(
+                    "wrong-instance",
+                    &ready.token,
+                    &ready.revision,
+                    selection_revision
+                )
+                .is_err()
+        );
+        let started = native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        let at_zero = native
+            .control_at(
+                &ready.token,
+                &started.revision,
+                Control::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let mut zero = make_watch(&at_zero.revision);
+        let action = native
+            .control_at(
+                &ready.token,
+                &at_zero.revision,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        let advanced = native
+            .control_at(
+                &ready.token,
+                &action.revision,
+                Control::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let mut position = make_watch(&advanced.revision);
+        assert!(
+            native
+                .arxml_watch(
+                    &ready.instance_id,
+                    &ready.token,
+                    &at_zero.revision,
+                    selection_revision
+                )
+                .is_err()
+        );
+        // Runtime owner identity/revisions vary; retain producer values/facts while
+        // normalizing those identities for deterministic frontend lifecycle tests.
+        for (index, value) in [&mut empty, &mut zero, &mut position]
+            .into_iter()
+            .enumerate()
+        {
+            value["instance_id"] = serde_json::json!("owner");
+            value["session_token"] = serde_json::json!("owner:1");
+            value["session_revision"] = serde_json::json!((index + 1).to_string());
+        }
+        let actual = serde_json::json!({"empty":empty,"zero":zero,"position":position});
+        let expected: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/virtual-arxml-watch.json"
+        ))
+        .unwrap();
+        assert_eq!(actual, expected);
     }
 
     #[test]

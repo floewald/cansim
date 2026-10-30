@@ -60,7 +60,8 @@ fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
             "cansim_arxml_matrix_inspect",
             "cansim_session_inspect",
             "cansim_arxml_inspect",
-            "cansim_arxml_decode"
+            "cansim_arxml_decode",
+            "cansim_arxml_watch"
         ]
     );
     let initial = tool(&mut s, 3, "cansim_session_inspect", json!({}));

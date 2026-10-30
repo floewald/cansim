@@ -11,6 +11,42 @@ mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 pub use owner::DesktopOwner;
 
+fn watch_source_json(source: &cansim_application::MotorWorkspaceObservation) -> serde_json::Value {
+    use cansim_core::{CanCapturePoint, CanObservationProvenance};
+    let observed = &source.observation;
+    json!({"sequence":source.sequence.to_string(),"at_ns":source.at_ns.to_string(),
+        "endpoint":observed.endpoint().value().to_string(),"frame":projection::frame(observed.frame()),
+        "capture_point":match observed.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"},
+        "provenance":match observed.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})},
+        "caused_by_tx":observed.caused_by_tx().map(|id|id.value().to_string())})
+}
+
+/// Shared desktop/MCP view of one revision-guarded passive signal catalogue.
+#[must_use]
+pub fn virtual_arxml_watch_json(
+    value: &cansim_application::ArxmlWatchProjection,
+) -> serde_json::Value {
+    json!({"api_version":1,"instance_id":value.instance_id,"session_token":format!("{}:{}",value.instance_id,value.session_token),
+        "session_revision":value.session_revision.to_string(),"selection_revision":value.selection_revision.to_string(),
+        "definition_digest":value.definition_digest,"channel_path":value.channel_path,"virtual_time_ns":value.virtual_time_ns.to_string(),"omitted_observations":value.omitted_observations.to_string(),
+        "items":value.items.iter().map(|item| {
+            let sample=item.sample.as_ref().map(|sample| {
+                let mut data=watch_source_json(&sample.source);
+                data["raw_value"]=json!(sample.sample.raw_value().to_string());
+                data["enum_label"]=json!(sample.sample.enum_label());
+                data["physical_value"]=json!(sample.sample.physical_value().map(|v|json!({"numerator":v.numerator().to_string(),"denominator":v.denominator().to_string(),"display":v.display(),"unit":v.unit()})));
+                data
+            });
+            let rejected=item.later_rejection.as_ref().map(|rejection| {
+                let mut data=watch_source_json(&rejection.source);
+                data["reason"]=json!(format!("{:?}",rejection.reason));
+                data
+            });
+            json!({"identifier":item.identifier,"frame_form":projection::form(item.frame_form),"message_name":item.message_name,"signal_name":item.signal_name,"sample":sample,"later_rejection":rejected})
+        }).collect::<Vec<_>>(),
+        "scope":"Most recent successfully decoded sample within retained observations; later rejected frames are separate and do not update the value. No declared validity, freshness or physical claim."})
+}
+
 /// Protocol-specific original facts projected in actual shared-scheduler order.
 #[must_use]
 pub fn virtual_can_lin_report_json(

@@ -24,6 +24,7 @@ function harness(preview = false) {
     // Stateful recording ownership is exercised with real React in its
     // companion test; this older manual-hook harness checks motor projections.
     if (name === './VirtualWorkspaceRecordings') return {VirtualWorkspaceRecordings:()=>null};
+    if (name === './VirtualArxmlWatch') return {VirtualArxmlWatch:()=>null};
     if (name === './VirtualCanLinDemo') return {VirtualCanLinDemo:()=>null};
     if (name === './VirtualFdArxmlDemo') return {VirtualFdArxmlDemo:()=>null};
     if (name === './VirtualMotorProject') return {VirtualMotorProject:()=>null};

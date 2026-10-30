@@ -42,6 +42,13 @@ struct ArxmlClear {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ArxmlWatch {
+    session_token: String,
+    expected_revision: String,
+    expected_selection_revision: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Open {
     document: String,
     expected_revision: Option<String>,
@@ -153,6 +160,17 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             "Passively decode the current selected ARXML definition against the shared run's retained original virtual observations. Each sample's zero-based signal_index refers to signal_names; raw_value is an unsigned decimal string. Optional label_index refers to label_catalog and absence does not imply invalidity. Optional physical_value has reduced exact numerator and positive denominator decimal strings, an exact display string, and a nullable zero-based unit_index into unit_catalog. Results identify exact session/revisions, raw rows, channel interpretation and omissions. Busy during a storage job; no replay, transmission or physical access.",
             json!({}),
             &[],
+            true,
+        ),
+        tool(
+            "cansim_arxml_watch",
+            "Read the current bound ARXML signal catalogue and latest successfully decoded sample per signal within the retained observation window. Requires the exact current session token, run revision and ARXML selection revision; stale identities refuse. Returns complete definition identity, omissions, original frame/source and later rejections without inferring validity or freshness. No selection, time advance, file, control or hardware operation.",
+            json!({"session_token":{"type":"string","maxLength":128},"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}),
+            &[
+                "session_token",
+                "expected_revision",
+                "expected_selection_revision",
+            ],
             true,
         ),
     ];
@@ -518,6 +536,35 @@ impl McpServer {
             };
             return Ok(match report {
                 Ok(report) => result(projection::arxml_trace(&report)),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_arxml_watch" {
+            let input: ArxmlWatch = params(Some(raw))?;
+            let token = self.token(&input.session_token)?;
+            let revision = self
+                .revision(Some(input.expected_revision))?
+                .expect("supplied revision");
+            let selection = input.expected_selection_revision.parse::<u64>().map_err(
+                |_| "expected_selection_revision must be a canonical decimal u64 string",
+            )?;
+            if selection.to_string() != input.expected_selection_revision {
+                return Err(
+                    "expected_selection_revision must be a canonical decimal u64 string".into(),
+                );
+            }
+            let instance = self.instance.clone();
+            let report = match &mut self.backend {
+                Backend::Standalone(owner) => {
+                    owner.watch_arxml(&instance, token, revision, selection)
+                }
+                Backend::Shared { owner, lease } => owner.access(lease, |guard| {
+                    guard.watch_arxml(&instance, token, revision, selection)
+                }),
+                Backend::Desktop(_) => unreachable!("desktop calls are forwarded"),
+            };
+            return Ok(match report {
+                Ok(report) => result(crate::virtual_arxml_watch_json(&report)),
                 Err(error) => execution_error(error),
             });
         }

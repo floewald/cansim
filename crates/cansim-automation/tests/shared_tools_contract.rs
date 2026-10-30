@@ -293,7 +293,7 @@ fn shared_read_only_and_revocation_refuse_without_engine_mutation() {
             .as_array()
             .unwrap()
             .len(),
-        9
+        10
     );
     assert!(
         tool(
@@ -365,7 +365,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 23 } else { 9 }
+            if writable { 24 } else { 10 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(

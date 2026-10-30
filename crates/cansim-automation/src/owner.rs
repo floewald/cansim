@@ -1,8 +1,8 @@
 //! Host-selected ownership; client metadata never changes this boundary.
 use cansim_application::{
-    ArxmlSelectionInfo, ArxmlTraceProjection, BackgroundVirtualWorkspace, MotorWorkspaceDefinition,
-    PreparedVirtualArxml, SharedVirtualWorkspace, VirtualAutomationOperation,
-    VirtualAutomationSnapshot,
+    ArxmlSelectionInfo, ArxmlTraceProjection, ArxmlWatchProjection, BackgroundVirtualWorkspace,
+    MotorWorkspaceDefinition, PreparedVirtualArxml, SharedVirtualWorkspace,
+    VirtualAutomationOperation, VirtualAutomationSnapshot,
 };
 use std::sync::{
     Arc, Mutex,
@@ -114,6 +114,22 @@ impl Guard<'_> {
         match self {
             Self::Synchronous(owner) => owner.project_arxml(),
             Self::Background(owner) => owner.project_arxml(),
+        }
+    }
+    pub(crate) fn watch_arxml(
+        &mut self,
+        instance_id: &str,
+        token: u64,
+        revision: u64,
+        selection_revision: u64,
+    ) -> Result<ArxmlWatchProjection, String> {
+        match self {
+            Self::Synchronous(owner) => {
+                owner.watch_arxml(instance_id, token, revision, selection_revision)
+            }
+            Self::Background(owner) => {
+                owner.watch_arxml(instance_id, token, revision, selection_revision)
+            }
         }
     }
     pub(crate) fn instance_id(&self) -> &str {

@@ -1606,6 +1606,7 @@ fn main() {
             virtual_motor_workspace::install_virtual_arxml,
             virtual_motor_workspace::clear_virtual_arxml,
             virtual_motor_workspace::project_virtual_arxml,
+            virtual_motor_workspace::project_virtual_arxml_watch,
             virtual_motor_workspace::open_virtual_graphics,
             virtual_motor_workspace::get_detached_virtual_graphics,
             virtual_motor_workspace::redock_virtual_graphics,

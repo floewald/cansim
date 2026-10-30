@@ -154,6 +154,31 @@ impl SharedVirtualWorkspace {
         ))
     }
 
+    /// Passive snapshot for an exact run and interpretation revision. A
+    /// changed owner/run/selection must be re-inspected, never silently rebound.
+    pub fn watch_arxml(
+        &self,
+        instance_id: &str,
+        token: u64,
+        revision: u64,
+        selection_revision: u64,
+    ) -> Result<crate::ArxmlWatchProjection, String> {
+        if instance_id != self.instance_id
+            || token != self.token
+            || revision != self.revision
+            || selection_revision != self.arxml_revision
+        {
+            return Err("stale virtual run or ARXML selection identity".into());
+        }
+        let projection = self.project_arxml()?;
+        let binding = self
+            .arxml_binding
+            .as_ref()
+            .filter(|binding| binding.token == token)
+            .ok_or("no ARXML definition is bound to this virtual run")?;
+        Ok(crate::virtual_arxml::watch(projection, binding))
+    }
+
     #[must_use]
     pub fn instance_id(&self) -> &str {
         &self.instance_id
@@ -439,6 +464,17 @@ impl VirtualAutomationWorkspace {
 
     pub fn project_arxml(&self) -> Result<crate::ArxmlTraceProjection, String> {
         self.owner.project_arxml()
+    }
+
+    pub fn watch_arxml(
+        &self,
+        instance_id: &str,
+        token: u64,
+        revision: u64,
+        selection_revision: u64,
+    ) -> Result<crate::ArxmlWatchProjection, String> {
+        self.owner
+            .watch_arxml(instance_id, token, revision, selection_revision)
     }
 
     fn require_control(&self) -> Result<(), String> {

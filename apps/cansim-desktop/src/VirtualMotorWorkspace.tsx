@@ -9,6 +9,7 @@ import { MatrixExplorer } from "./MatrixExplorer";
 import { VirtualMotorProject } from "./VirtualMotorProject";
 import { VirtualFdArxmlDemo } from "./VirtualFdArxmlDemo";
 import { VirtualCanLinDemo } from "./VirtualCanLinDemo";
+import { VirtualArxmlWatch, type WatchFocusIdentity } from "./VirtualArxmlWatch";
 
 interface Action { id: string; targetTicks: number; }
 interface Status { rawSequence: string; atNs: string; targetTicks: number; actualTicks: number; moving: boolean; }
@@ -211,6 +212,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [uncertain, setUncertain] = useState(false);
   const [discardConfirmation, setDiscardConfirmation] = useState<Snapshot | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
+  const [watchFocusError, setWatchFocusError] = useState<string | null>(null);
+  const watchFocusRequest = useRef(0);
   const [traceIdFilter, setTraceIdFilter] = useState("");
   const [trackedJob, setTrackedJob] = useState<VirtualWorkspaceJob | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
@@ -391,6 +394,24 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const mayTarget = !blocked && !uncertain && running && report.admittedCommands < 256;
   const mayAdvance = !blocked && !uncertain && running && ms(report.virtualTimeNs) <= 59_900;
   const terminal = report && ["stopped", "completed", "faulted"].includes(report.phase);
+  function selectRaw(sequence: string) {
+    watchFocusRequest.current++; setWatchFocusError(null); setSelectedRaw(sequence);
+  }
+  const watchFocusEpoch = generation.current;
+  async function inspectWatchedFrame(sequence: string, identity: WatchFocusIdentity) {
+    const sameRun = () => generation.current === watchFocusEpoch && latest.current === report && !!report && report.instanceId === identity.instanceId && report.sessionRef === identity.sessionRef && report.revision === identity.revision;
+    if (!sameRun()) return;
+    const request = ++watchFocusRequest.current;
+    const validRun = () => watchFocusRequest.current === request && sameRun();
+    try {
+      const selected = await invoke<Selection>("get_virtual_arxml_selection", {});
+      if (!validRun()) return;
+      if (selected.revision !== identity.selectionRevision || selected.digest !== identity.digest || selected.channelPath !== identity.channelPath) {
+        setWatchFocusError("ARXML selection changed; select the signal again before inspecting its frame."); return;
+      }
+      setWatchFocusError(null); setSelectedRaw(sequence); setFocusedPane("all");
+    } catch (reason) { if (validRun()) setWatchFocusError(`Could not verify the ARXML selection: ${String(reason)}`); }
+  }
   const selectedObservation = report?.observations.find(raw => raw.sequence === selectedRaw);
   const traceIdText = traceIdFilter.trim();
   const parsedTraceId = /^(?:0[xX][0-9a-fA-F]+|[0-9]+)$/.test(traceIdText) ? Number(traceIdText) : NaN;
@@ -609,6 +630,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
         <dt>Reported target</dt><dd>{report.latestStatus ? `${report.latestStatus.targetTicks} ticks` : "No status received yet"}</dd>
         <dt>Reported actual</dt><dd>{report.latestStatus ? `${report.latestStatus.actualTicks} ticks` : "No status received yet"}</dd>
       </dl>}
+      <VirtualArxmlWatch report={report} blocked={!!blocked || uncertain} onChoiceChange={() => {watchFocusRequest.current++;setWatchFocusError(null);}} onInspect={inspectWatchedFrame} />
+      {watchFocusError && <p role="alert">{watchFocusError}</p>}
       <p className="subtitle">Reported values are historical simulated status, not live health or measured shaft position. Units are fixture ticks (0–1000), not degrees.</p>
       {report.latestStatus && <p>Simulated status at {ms(report.latestStatus.atNs)} ms · raw #{report.latestStatus.rawSequence} · {report.latestStatus.moving ? "moving" : "not moving"}.</p>}
       </section><section className="virtual-dock-pane" aria-label="Graphics pane" hidden={focusedPane !== 'all' && focusedPane !== 'graphics'} style={{order: layout.order.indexOf('graphics'), flexBasis: layout.sizes.graphics}}>{paneHeader('graphics', 'Graphics')}
@@ -616,19 +639,19 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
         {detachError && <p className="error" role="alert">Graphics: {detachError}</p>}
         {currentDetached && <p>Graphics is detached. Close its window or choose Re-dock to return it here.</p>}
         {detached && !currentDetached && <p>Graphics window remains pinned to {detached.sessionRef}. Close it before detaching this run.</p>}
-        <div aria-label="Inline virtual graphics" hidden={currentDetached}><VirtualGraphics report={report} selectedRaw={selectedRaw} onSelect={setSelectedRaw} /></div>
+        <div aria-label="Inline virtual graphics" hidden={currentDetached}><VirtualGraphics report={report} selectedRaw={selectedRaw} onSelect={selectRaw} /></div>
         {selectedRaw && <p>Selected raw #{selectedRaw}{selectedHiddenByFilter ? ' is hidden by the CAN ID filter in the loaded raw trace.' : selectedObservation ? ' in the loaded raw trace.' : ' is outside this display window.'}</p>}
       </section><section className="virtual-dock-pane" aria-label="Raw trace pane" hidden={focusedPane !== 'all' && focusedPane !== 'trace'} style={{order: layout.order.indexOf('trace'), flexBasis: layout.sizes.trace}}>{paneHeader('trace', 'Raw trace')}
       <p>{report.totalObservations} original virtual observations · {report.admittedCommands} admitted {report.cyclicCommand ? 'input actions' : 'commands'}.</p>
       <p>{report.omittedObservations} earlier observations omitted from this display (last64 only); not CAN loss. A status raw reference may be outside this window.</p>
-      <VirtualArxml report={report} blocked={!!blocked || uncertain} selectedRaw={selectedRaw} onSelect={setSelectedRaw} />
+      <VirtualArxml report={report} blocked={!!blocked || uncertain} selectedRaw={selectedRaw} onSelect={selectRaw} />
       <div className="filters"><label>Filter loaded raw table by CAN ID<input type="text" aria-label="Filter loaded raw table by CAN ID" placeholder="e.g. 0x100 or 256" value={traceIdFilter} onChange={event => setTraceIdFilter(event.target.value)} aria-invalid={invalidTraceId}/></label><button onClick={() => setTraceIdFilter("")} disabled={!traceIdFilter}>Clear CAN ID filter</button></div>
       {invalidTraceId && <p className="error" role="alert">Enter a standard CAN ID from 0 to 2047, as decimal or 0x hexadecimal.</p>}
       <p>Original virtual trace · {visibleObservations.length} of {report.observations.length} loaded observations shown in the raw table. This only filters the raw table in the loaded window; the ARXML interpretation and chart remain unfiltered. Capture and saved recordings are unchanged.</p>
       {selectedHiddenByFilter && <p>Selected raw #{selectedRaw} is hidden by the CAN ID filter; its original frame remains in the inspector.</p>}
       {traceIdText && !invalidTraceId && visibleObservations.length === 0 && <p>No loaded observations match this CAN ID.</p>}
       <div className="table-wrap"><table><caption>Original logical observations · standard Classic CAN · motor-target-v1</caption><thead><tr><th>Raw sequence</th><th>Virtual time</th><th>CAN ID</th><th>Data (hex)</th></tr></thead><tbody>
-        {visibleObservations.map(raw => <tr key={raw.sequence} className={selectedRaw === raw.sequence ? "selected-row" : undefined}><td><button className="trace-select" aria-label={`Inspect virtual raw frame ${raw.sequence}`} aria-pressed={selectedRaw === raw.sequence} onClick={() => setSelectedRaw(raw.sequence)}>#{raw.sequence}</button></td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
+        {visibleObservations.map(raw => <tr key={raw.sequence} className={selectedRaw === raw.sequence ? "selected-row" : undefined}><td><button className="trace-select" aria-label={`Inspect virtual raw frame ${raw.sequence}`} aria-pressed={selectedRaw === raw.sequence} onClick={() => selectRaw(raw.sequence)}>#{raw.sequence}</button></td><td>{ms(raw.atNs)} ms</td><td>0x{raw.identifier.toString(16).padStart(3, "0")}</td><td><code>{raw.data.map(value => value.toString(16).padStart(2, "0")).join(" ")}</code></td></tr>)}
       </tbody></table></div></section></div>
       <aside className="virtual-frame-inspector" aria-label="Virtual selected frame">
         <header><h3>Inspector</h3><span>Selected frame</span></header>

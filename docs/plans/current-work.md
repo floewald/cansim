@@ -42,8 +42,10 @@ and core/native/frontend gates passed at `fbb9e61`; [PR137](https://github.com/f
 merged at `44a9694`. The active branch `codex/virtual-can-lin-timeline` starts
 from synchronized main; its [plan](virtual-can-lin-timeline.md) coordinates
 CAN and LIN on one bounded virtual timeline. Independent review and
-core/native/frontend gates passed at `c02d8b8`; integrate, synchronize main,
-then connect a passive signal watch to the selected run definition and trace.
+core/native/frontend gates passed at `c02d8b8`; [PR138](https://github.com/floewald/cansim/pull/138)
+merged at `6aaa883`. Active branch `codex/virtual-arxml-signal-watch` starts
+from synchronized main; its [plan](virtual-arxml-signal-watch.md) connects a
+passive signal watch to the selected run definition and trace.
 Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 

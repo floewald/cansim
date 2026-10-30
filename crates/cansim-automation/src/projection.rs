@@ -205,11 +205,11 @@ fn decoded_status(fact: &RecordedCanJournalFact, profile: Option<&str>) -> Optio
     )?;
     Some(status(&sample))
 }
-fn frame(value: &CanFrame) -> Value {
+pub(crate) fn frame(value: &CanFrame) -> Value {
     json!({"identifier":value.identifier().raw(),"extended":value.identifier().is_extended(),"frame_form":form(value.form()),"dlc":value.data_length_code(),"data":value.payload(),"fd_flags":value.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))})
 }
 
-fn form(value: CanFrameForm) -> &'static str {
+pub(crate) fn form(value: CanFrameForm) -> &'static str {
     match value {
         CanFrameForm::ClassicData => "classic_data",
         CanFrameForm::ClassicRemote => "classic_remote",

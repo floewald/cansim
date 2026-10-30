@@ -4,7 +4,7 @@
 //! its name is a definition identity, not independently observed bus evidence.
 
 use cansim_definition::{
-    FrameDecodeOutcome,
+    DecodedSignalSample, FrameDecodeOutcome, StructuralRejection,
     arxml::{ArxmlDefinition, import_arxml},
 };
 use sha2::{Digest, Sha256};
@@ -174,6 +174,113 @@ pub struct ArxmlTraceProjection {
     pub rows: Vec<ArxmlTraceRow>,
 }
 
+/// A latest successfully decoded value linked to its original retained frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlWatchSample {
+    pub source: MotorWorkspaceObservation,
+    pub sample: DecodedSignalSample,
+}
+
+/// A later matching-ID frame that could not be decoded; never a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlWatchRejection {
+    pub source: MotorWorkspaceObservation,
+    pub reason: StructuralRejection,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlWatchItem {
+    pub identifier: u32,
+    pub frame_form: cansim_core::CanFrameForm,
+    pub message_name: String,
+    pub signal_name: String,
+    pub sample: Option<ArxmlWatchSample>,
+    pub later_rejection: Option<ArxmlWatchRejection>,
+}
+
+/// A bounded passive catalogue over one exact run and ARXML selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlWatchProjection {
+    pub instance_id: String,
+    pub session_token: u64,
+    pub session_revision: u64,
+    pub selection_revision: u64,
+    pub definition_digest: String,
+    pub channel_path: String,
+    pub virtual_time_ns: u64,
+    pub omitted_observations: usize,
+    pub items: Vec<ArxmlWatchItem>,
+}
+
+pub(crate) fn watch(
+    projection: ArxmlTraceProjection,
+    binding: &ArxmlBinding,
+) -> ArxmlWatchProjection {
+    let channel = &binding.definition.definition.channels()[0];
+    let mut items = Vec::new();
+    for message in channel.messages() {
+        for signal in message.signals() {
+            let mut sample = None;
+            let mut later_rejection = None;
+            for row in &projection.rows {
+                let frame = row.source.observation.frame();
+                if frame.identifier().is_extended()
+                    || frame.identifier().raw() != message.identifier()
+                {
+                    continue;
+                }
+                match &row.decode {
+                    FrameDecodeOutcome::Decoded(decoded)
+                        if frame.form() == message.frame_form()
+                            && decoded.message_name() == message.name() =>
+                    {
+                        if let Some(value) = decoded
+                            .samples()
+                            .iter()
+                            .find(|value| value.signal_name() == signal.name())
+                        {
+                            sample = Some(ArxmlWatchSample {
+                                source: row.source.clone(),
+                                sample: value.clone(),
+                            });
+                            later_rejection = None;
+                        }
+                    }
+                    FrameDecodeOutcome::Rejected {
+                        message_name,
+                        reason,
+                    } if message_name == message.name() => {
+                        later_rejection = Some(ArxmlWatchRejection {
+                            source: row.source.clone(),
+                            reason: reason.clone(),
+                        });
+                    }
+                    _ => (),
+                }
+            }
+            items.push(ArxmlWatchItem {
+                identifier: message.identifier(),
+                frame_form: message.frame_form(),
+                message_name: message.name().into(),
+                signal_name: signal.name().into(),
+                sample,
+                later_rejection,
+            });
+        }
+    }
+    ArxmlWatchProjection {
+        instance_id: projection.instance_id,
+        session_token: projection.session_token,
+        session_revision: projection.session_revision,
+        selection_revision: projection.selection_revision,
+        definition_digest: projection.definition_digest,
+        channel_path: projection.channel_path,
+        virtual_time_ns: projection.virtual_time_ns,
+        omitted_observations: projection.omitted_observations,
+        items,
+    }
+}
+
 pub(crate) fn project(
     snapshot: VirtualAutomationSnapshot,
     binding: &ArxmlBinding,
@@ -201,5 +308,173 @@ pub(crate) fn project(
         virtual_time_ns: snapshot.state.virtual_time_ns,
         omitted_observations: snapshot.state.omitted_observations,
         rows,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        MotorWorkspaceAction, MotorWorkspaceDefinition, MotorWorkspaceSpec, SharedVirtualWorkspace,
+        VirtualAutomationOperation,
+    };
+    use cansim_core::{
+        CanCapturePoint, CanEndpointId, CanFrame, CanFrameObserved, CanIdentifier,
+        CanObservationProvenance, VirtualActorId,
+    };
+
+    #[test]
+    fn later_rejection_is_separate_and_extended_near_miss_cannot_replace_a_value() {
+        let definition =
+            prepare_virtual_arxml(include_str!("../../../examples/arxml/virtual-servo.arxml"))
+                .unwrap();
+        let mut owner = SharedVirtualWorkspace::default();
+        let workspace = MotorWorkspaceDefinition::validate(MotorWorkspaceSpec {
+            version: 1,
+            profile: "motor-target-v1".into(),
+            mode: "virtual".into(),
+            name: "Servo".into(),
+            status_period_ms: 100,
+            actions: vec![
+                MotorWorkspaceAction {
+                    id: "low".into(),
+                    target_ticks: 400,
+                },
+                MotorWorkspaceAction {
+                    id: "high".into(),
+                    target_ticks: 600,
+                },
+            ],
+            panel: None,
+            cyclic_command: None,
+        })
+        .unwrap();
+        let ready = owner.open(workspace, Some(0)).unwrap();
+        owner
+            .install_arxml(ready.token, ready.revision, 0, definition.clone())
+            .unwrap();
+        let started = owner
+            .control(
+                ready.token,
+                Some(ready.revision),
+                VirtualAutomationOperation::Start,
+            )
+            .unwrap();
+        let advanced = owner
+            .control(
+                ready.token,
+                Some(started.revision),
+                VirtualAutomationOperation::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let binding = ArxmlBinding {
+            token: ready.token,
+            definition,
+        };
+        let mut projection = owner.project_arxml().unwrap();
+        let original_seq = advanced.state.latest_status.unwrap().raw_sequence;
+        let make_row = |frame: CanFrame, seq: u64| ArxmlTraceRow {
+            decode: binding.definition.definition.decode(&frame),
+            source: MotorWorkspaceObservation {
+                sequence: seq,
+                at_ns: 200_000_000 + seq,
+                observation: CanFrameObserved::new(
+                    CanEndpointId::new(2),
+                    frame,
+                    CanCapturePoint::VirtualBusMonitor,
+                    CanObservationProvenance::VirtualActor(VirtualActorId::new(4)),
+                    None,
+                ),
+            },
+        };
+        projection.rows.push(make_row(
+            CanFrame::classic_data(CanIdentifier::standard(0x101).unwrap(), &[0; 7]).unwrap(),
+            original_seq + 1,
+        ));
+        let result = watch(projection.clone(), &binding);
+        let item = result
+            .items
+            .iter()
+            .find(|item| item.signal_name == "ModelPosition")
+            .unwrap();
+        assert_eq!(item.sample.as_ref().unwrap().source.sequence, original_seq);
+        let rejection = item.later_rejection.as_ref().unwrap();
+        assert_eq!(rejection.source.sequence, original_seq + 1);
+        assert!(matches!(
+            rejection.reason,
+            StructuralRejection::WrongPayloadLength {
+                expected: 8,
+                actual: 7
+            }
+        ));
+        let mut only_rejected = projection.clone();
+        only_rejected
+            .rows
+            .retain(|row| row.source.sequence != original_seq);
+        let result = watch(only_rejected, &binding);
+        let item = result
+            .items
+            .iter()
+            .find(|item| item.signal_name == "ModelPosition")
+            .unwrap();
+        assert!(item.sample.is_none());
+        assert_eq!(
+            item.later_rejection.as_ref().unwrap().source.sequence,
+            original_seq + 1
+        );
+        let mut wrong_form = projection.clone();
+        let flags =
+            cansim_core::CanFdFlags::new(false, cansim_core::ErrorStateIndicator::ErrorActive);
+        wrong_form.rows.push(make_row(
+            CanFrame::fd_data(CanIdentifier::standard(0x101).unwrap(), &[0; 8], flags).unwrap(),
+            original_seq + 2,
+        ));
+        let result = watch(wrong_form, &binding);
+        let item = result
+            .items
+            .iter()
+            .find(|item| item.signal_name == "ModelPosition")
+            .unwrap();
+        assert_eq!(item.sample.as_ref().unwrap().source.sequence, original_seq);
+        assert!(matches!(
+            item.later_rejection.as_ref().unwrap().reason,
+            StructuralRejection::WrongFrameForm {
+                expected: cansim_core::CanFrameForm::ClassicData,
+                actual: cansim_core::CanFrameForm::FdData
+            }
+        ));
+        // Numerically identical extended IDs do not match the standard-ID definition.
+        projection.rows.push(make_row(
+            CanFrame::classic_data(CanIdentifier::extended(0x101).unwrap(), &[99; 8]).unwrap(),
+            original_seq + 2,
+        ));
+        let result = watch(projection.clone(), &binding);
+        let item = result
+            .items
+            .iter()
+            .find(|item| item.signal_name == "ModelPosition")
+            .unwrap();
+        assert_eq!(item.sample.as_ref().unwrap().source.sequence, original_seq);
+        assert_eq!(
+            item.later_rejection.as_ref().unwrap().source.sequence,
+            original_seq + 1
+        );
+        // A later correctly decoded observation supersedes the earlier rejection.
+        projection.rows.push(make_row(
+            CanFrame::classic_data(
+                CanIdentifier::standard(0x101).unwrap(),
+                &[20, 0, 0, 0, 0, 0, 0, 0],
+            )
+            .unwrap(),
+            original_seq + 3,
+        ));
+        let result = watch(projection, &binding);
+        let item = result
+            .items
+            .iter()
+            .find(|item| item.signal_name == "ModelPosition")
+            .unwrap();
+        assert_eq!(item.sample.as_ref().unwrap().sample.raw_value(), 20);
+        assert!(item.later_rejection.is_none());
     }
 }
