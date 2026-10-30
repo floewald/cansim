@@ -177,7 +177,9 @@ for parser verification; the servo model does not emit it.
 
 This is a deliberately restricted first importer, not general K-matrix or
 AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
-frames and explicit unsigned little-endian signals. The profile accepts the
+frames and explicitly tagged 16-byte CAN FD data frames, with unsigned
+little-endian signals. The servo workspace itself emits Classic frames only.
+The profile accepts the
 restricted `TEXTTABLE` labels described below for matrix exploration, but this
 trace displays raw values and, when the selected definition supplies one for
 the observed raw value, its named-value label or supported exact LINEAR
@@ -186,8 +188,9 @@ Unsupported content fails rather than being interpreted approximately. The
 selected channel is an interpretation bound to the fixed virtual motor bus,
 not independent evidence of a channel. The source is limited to 32768 UTF-8
 bytes; full structural restrictions and the independent-check limitation are
-in the [slice plan](../plans/arxml-virtual-trace.md). No schema validation,
-CAN FD, LIN, hardware operation or saved-recording decode is implied.
+in the [slice plan](../plans/arxml-virtual-trace.md) and the separate
+[FD tracer](../plans/virtual-fd-arxml-trace.md). No schema validation,
+general FD compatibility, LIN, hardware operation or saved-recording decode is implied.
 
 The same in-memory selection is visible to an attached AI client. Read-only
 access permits `cansim_arxml_inspect` and `cansim_arxml_decode`; selecting or
@@ -254,7 +257,7 @@ PY
 
 The result contains `profile`, the SHA-256 `source_digest`, and one `channel`
 with `name`, `path`, and `messages`. Each message has `name`, decimal CAN
-`identifier`, byte `payload_length`, and `signals`; each signal reports `name`,
+`identifier`, expected `frame_form`, byte `payload_length`, and `signals`; each signal reports `name`,
 absolute frame `start_bit`, `bit_length`, `encoding`, `raw_minimum`,
 `raw_maximum` and `named_values`. Each named-value entry has an unsigned
 `raw_value` and its explicit text `label`; an empty list means the supported
@@ -281,7 +284,8 @@ unsigned points each, at most 64 projected entries and 2048 label bytes across
 the matrix, and plain labels of 1–64 UTF-8 bytes. The complete
 encoded request must also fit the 65536-byte MCP limit. Unsupported constructs
 (including unsupported units/conversions, other value-table categories or ranges, declared
-valid ranges, ECU ownership, CAN FD, LIN and cross-file references) are rejected; they are not silently
+valid ranges, ECU ownership, FD formats other than the explicit 16-byte profile,
+LIN and cross-file references) are rejected; they are not silently
 reported as absent from arbitrary ARXML files. Errors are returned without
 altering a run. Matrix inspection returns definitions, not live samples.
 
@@ -549,6 +553,22 @@ does not modify the active workspace or create a recording. Neither operation
 opens or saves files, imports ARXML behavior, controls hardware or implements
 general ECU behavior, CAN FD fixture traffic or LIN. Unsupported, duplicated
 or invalid fields are rejected before execution.
+
+### Run the isolated CAN FD ARXML demonstration
+
+An authorized virtual-control client can call `cansim_virtual_fd_arxml_demo`
+with `{}`. It generates one actual 16-byte FD frame in a private virtual CAN
+session and decodes the original observation with the owned
+[ARXML example](../../examples/arxml/virtual-fd-probe.arxml). The returned
+frame includes standard ID `0x321`, DLC 10, all bytes, BRS and error-state
+indicator, network/source provenance, original sequence and virtual time. The
+separate interpretation includes the source digest and channel path. Its
+`ProbeValue` at bit 80 reads raw `677`, or exactly `67.7 probe units`.
+
+This is a synthetic, isolated and unrecorded example; it does not change the
+active servo workspace, access files or physical devices, or establish wire
+timing, general AUTOSAR compatibility or support for a real ECU. Read-only or
+revoked clients cannot run it. The adjacent matrix inspection remains read-only.
 
 ### Run the isolated LIN demonstration
 

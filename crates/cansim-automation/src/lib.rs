@@ -11,6 +11,45 @@ mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 pub use owner::DesktopOwner;
 
+/// The same bounded original FD fact and passive interpretation for desktop and MCP.
+#[must_use]
+pub fn virtual_fd_arxml_report_json(
+    report: &cansim_application::VirtualFdArxmlReport,
+) -> serde_json::Value {
+    use cansim_application::FrameDecodeOutcome;
+    use cansim_core::{CanCapturePoint, CanObservationProvenance, ErrorStateIndicator};
+    let observation = &report.observation;
+    let frame = observation.frame();
+    let flags = frame.fd_flags();
+    let decode = match &report.decode {
+        FrameDecodeOutcome::NoMatchingMessage => json!({"kind":"no_match"}),
+        FrameDecodeOutcome::Rejected {
+            message_name,
+            reason,
+        } => json!({"kind":"rejected","message_name":message_name,"reason":format!("{reason:?}")}),
+        FrameDecodeOutcome::Decoded(message) => {
+            json!({"kind":"decoded","message_name":message.message_name(),"samples":message.samples().iter().map(|sample|json!({
+            "signal_name":sample.signal_name(),"raw_value":sample.raw_value().to_string(),"label":sample.enum_label(),
+            "physical_value":sample.physical_value().map(|value|json!({"numerator":value.numerator().to_string(),"denominator":value.denominator().to_string(),"display":value.display(),"unit":value.unit()}))
+        })).collect::<Vec<_>>()})
+        }
+    };
+    json!({"api_version":1,"ownership":"isolated_fd_arxml_demo","network_id":report.network_id,
+        "source_participant":report.source_participant,"source_port":report.source_port,
+        "definition_digest":report.definition_digest,"channel_path":report.channel_path,
+        "sequence":report.sequence.to_string(),"at_ns":report.at_ns.to_string(),
+        "endpoint":observation.endpoint().value().to_string(),
+        "capture_point":match observation.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"},
+        "provenance":match observation.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})},
+        "caused_by_tx":observation.caused_by_tx().map(|id|id.value().to_string()),
+        "frame":{"identifier":frame.identifier().raw(),"identifier_format":if frame.identifier().is_extended(){"extended"}else{"standard"},
+            "frame_form":match frame.form(){cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},
+            "dlc":frame.data_length_code(),"data":frame.payload(),"bit_rate_switch":flags.map(|v|v.bit_rate_switch()),
+            "error_state_indicator":flags.map(|v|match v.error_state_indicator(){ErrorStateIndicator::ErrorActive=>"error_active",ErrorStateIndicator::ErrorPassive=>"error_passive"})},
+        "decode":decode,
+        "evidence":"One isolated, unrecorded virtual CAN FD observation and a separate owned ARXML interpretation. No physical bus, ECU, wire timing or generic FD support."})
+}
+
 /// Shared desktop/MCP projection of typed, standalone virtual LIN facts.
 #[must_use]
 pub fn virtual_lin_demo_json(report: &cansim_application::VirtualLinReport) -> serde_json::Value {

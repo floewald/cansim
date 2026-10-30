@@ -28,7 +28,7 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
     let expected = json!({"profile":matrix.profile,"source_digest":matrix.source_digest,
         "channel":{"name":matrix.channel.name,"path":matrix.channel.path,
             "messages":matrix.channel.messages.iter().map(|message|json!({
-                "name":message.name,"identifier":message.identifier,"payload_length":message.payload_length,
+                "name":message.name,"identifier":message.identifier,"payload_length":message.payload_length,"frame_form":message.frame_form,
                 "signals":message.signals.iter().map(|signal|json!({"name":signal.name,
                     "start_bit":signal.start_bit,"bit_length":signal.bit_length,"encoding":signal.encoding,
                     "raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum,

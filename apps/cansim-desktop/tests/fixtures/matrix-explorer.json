@@ -2,6 +2,7 @@
   "channel": {
     "messages": [
       {
+        "frameForm": "classic_data",
         "identifier": 256,
         "name": "ServoCommand",
         "payloadLength": 3,
@@ -38,6 +39,7 @@
         ]
       },
       {
+        "frameForm": "classic_data",
         "identifier": 257,
         "name": "ServoStatus",
         "payloadLength": 8,
@@ -100,6 +102,7 @@
         ]
       },
       {
+        "frameForm": "classic_data",
         "identifier": 259,
         "name": "OffsetProbe",
         "payloadLength": 3,

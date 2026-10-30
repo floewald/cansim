@@ -52,6 +52,7 @@ const load = file => {
       if (name === "./RecordingStorageSettings") return recordingSettings;
       if (name === "./FiniteRecordingControls") return finiteRecordings;
       if (name === "./WorkspacePanel") return workspacePanel;
+      if (name === "./VirtualFdArxmlDemo") return { VirtualFdArxmlDemo: () => null };
       if (name === "./VirtualMotorProject") return { VirtualMotorProject: () => null };
       if (name === "./MatrixExplorer") return { MatrixExplorer: () => null };
       if (name === "./VirtualWorkspaceRecordings") return virtualRecordings;

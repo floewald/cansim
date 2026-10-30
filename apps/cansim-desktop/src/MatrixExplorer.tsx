@@ -4,11 +4,12 @@ import { invoke } from './desktopBridge';
 type NamedValue = { rawValue: number; label: string };
 type Conversion = { offsetNumerator: string; factorNumerator: string; denominator: string; unit: string | null };
 type Signal = { name: string; startBit: number; bitLength: number; encoding: string; rawMinimum: number; rawMaximum: number; namedValues: NamedValue[]; conversion: Conversion | null };
-type Message = { name: string; identifier: number; payloadLength: number; signals: Signal[] };
+type Message = { name: string; identifier: number; payloadLength: number; frameForm: string; signals: Signal[] };
 type Matrix = { profile: string; sourceDigest: string; channel: { name: string; path: string; messages: Message[] } };
 type Selected = { message: number; signal: number };
 
 const hex = (number: number) => `0x${number.toString(16).toUpperCase()}`;
+const frameForm = (value: string) => value === 'fd_data' ? 'CAN FD data' : value === 'classic_data' ? 'Classic CAN data' : value;
 
 /** Passive definition browsing has its own lifetime: it never changes the active run. */
 export function MatrixExplorer() {
@@ -22,7 +23,7 @@ export function MatrixExplorer() {
   const epoch = useRef(0);
   useEffect(() => () => { epoch.current++; }, []);
 
-  async function load(file?: File) {
+  async function load(file?: File, fdExample = false) {
     // A later user selection wins even if an earlier file read or parse resolves last.
     const current = ++epoch.current;
     setPending(true); setError(null);
@@ -34,9 +35,9 @@ export function MatrixExplorer() {
         source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
       }
       if (current !== epoch.current) return;
-      const next = await invoke<Matrix>('inspect_servo_arxml_matrix', { source });
+      const next = await invoke<Matrix>(fdExample ? 'inspect_virtual_fd_example_matrix' : 'inspect_servo_arxml_matrix', fdExample ? {} : { source });
       if (current !== epoch.current) return;
-      setMatrix(next); setSourceLabel(file ? file.name : 'Bundled servo example');
+      setMatrix(next); setSourceLabel(file ? file.name : fdExample ? 'Bundled CAN FD example' : 'Bundled servo example');
       setSelected(null); setQuery(''); setRawQuery('');
     } catch (reason) {
       if (current === epoch.current) setError(String(reason));
@@ -65,6 +66,7 @@ export function MatrixExplorer() {
     <header><h3>Matrix explorer</h3><p>Inspect message and signal definitions without starting a run. These are definitions, not observed trace values.</p></header>
     <div className="matrix-actions">
       <button onClick={() => void load()}>Open bundled servo matrix</button>
+      <button onClick={() => void load(undefined, true)}>Open bundled CAN FD matrix</button>
       <label>Choose local .arxml <input aria-label="Choose local ARXML matrix" type="file" accept=".arxml" onChange={event => {
         const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void load(file);
       }}/></label>
@@ -72,7 +74,7 @@ export function MatrixExplorer() {
     {pending && <p role="status">Inspecting matrix… The previous successful definition remains visible.</p>}
     {error && <p role="alert" className="error">Could not inspect this matrix: {error}. The previous successful definition remains available.</p>}
     {!matrix && <p>Choose the bundled example or a supported local file to explore it.</p>}
-    <details><summary>Supported ARXML profile</summary><p>One Classic CAN channel, up to 16 messages and 16 signals in a file up to 32,768 bytes. The importer supports bounded named raw values from in-document text tables. It supports a bounded linear conversion and optional unit. It rejects unsupported content, including CAN FD, LIN, other conversions, declared ranges, ECU ownership and cross-file references. Rejection does not mean the source has no such information.</p></details>
+    <details><summary>Supported ARXML profile</summary><p>One CAN channel with Classic data frames or explicitly identified 16-byte CAN FD data frames, up to 16 messages and 16 signals in a file up to 32,768 bytes. The importer supports bounded named raw values from in-document text tables. It supports a bounded linear conversion and optional unit. It rejects unsupported content, including other CAN FD payload lengths, LIN, other conversions, declared ranges, ECU ownership and cross-file references. Rejection does not mean the source has no such information.</p></details>
     {matrix && <>
       <p className="matrix-source"><strong>{sourceLabel}</strong> · {matrix.channel.name} <small>{matrix.channel.path}</small></p>
       <p className="signal-source">{matrix.profile} · source digest <code>{matrix.sourceDigest}</code> · not saved or connected to the active run</p>
@@ -83,13 +85,13 @@ export function MatrixExplorer() {
       <div className="matrix-content">
         <div className="matrix-results" aria-label="Matrix search results">
           {results.length === 0 ? <p>No matching messages or signals.</p> : results.map(({message, messageIndex, signals}) => <section key={`${message.identifier}:${message.name}`}>
-            <h4>{message.name} <small>{hex(message.identifier)} · {message.identifier} · {message.payloadLength} bytes</small></h4>
+            <h4>{message.name} <small>{hex(message.identifier)} · {message.identifier} · {frameForm(message.frameForm)} · {message.payloadLength} bytes</small></h4>
             <ul>{signals.map(({signal, signalIndex}) => <li key={signal.name}><button aria-pressed={selected?.message === messageIndex && selected.signal === signalIndex} onClick={() => setSelected({message:messageIndex, signal:signalIndex})}>{signal.name}</button>{signal.namedValues.length > 0 && <small className="matrix-named-values">{signal.namedValues.map(value => `${value.rawValue}: ${value.label}`).join(' · ')}</small>}</li>)}</ul>
           </section>)}
         </div>
         <aside className="matrix-detail" aria-label="Selected signal definition">
           {signal && message ? <><h4>{signal.name}</h4><dl>
-            <div><dt>Message</dt><dd>{message.name} · {hex(message.identifier)} ({message.identifier}) · {message.payloadLength} bytes</dd></div>
+            <div><dt>Message</dt><dd>{message.name} · {hex(message.identifier)} ({message.identifier}) · {frameForm(message.frameForm)} · {message.payloadLength} bytes</dd></div>
             <div><dt>Channel</dt><dd>{matrix.channel.path}</dd></div>
             <div><dt>Frame bit position / length</dt><dd>{signal.startBit} / {signal.bitLength} bits</dd></div>
             <div><dt>Encoding</dt><dd>{signal.encoding === 'unsigned-little-endian' ? 'Unsigned, little-endian' : signal.encoding}</dd></div>

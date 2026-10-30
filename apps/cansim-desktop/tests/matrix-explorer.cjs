@@ -4,6 +4,7 @@ const ts = require('typescript'), React = require('react');
 const host = require('./react-host.cjs').install();
 const {createRoot} = require('react-dom/client');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/matrix-explorer.json'), 'utf8'));
+const fdFixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/fd-matrix-explorer.json'), 'utf8'));
 const source = fs.readFileSync(path.join(__dirname, '../src/MatrixExplorer.tsx'), 'utf8');
 const compiled = ts.transpileModule(source, {compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 let resolveLate, rejectLate; const late = new Promise(resolve => { resolveLate = resolve; });
@@ -11,7 +12,7 @@ const lateFailure = new Promise((resolve, reject) => { rejectLate = reject; });
 let calls = [];
 const out = {};
 vm.runInNewContext(compiled, {exports:out, TextDecoder, require(name) {
-  if (name === './desktopBridge') return {invoke: (command, args) => { calls.push([command, args]); if (args.source === 'slow') return late; if (args.source === 'slowFailure') return lateFailure; if (args.source === 'invalid') return Promise.reject(Error('unsupported scaling')); return Promise.resolve(fixture); }};
+  if (name === './desktopBridge') return {invoke: (command, args) => { calls.push([command, args]); if (command === 'inspect_virtual_fd_example_matrix') return Promise.resolve(fdFixture); if (args.source === 'slow') return late; if (args.source === 'slowFailure') return lateFailure; if (args.source === 'invalid') return Promise.reject(Error('unsupported scaling')); return Promise.resolve(fixture); }};
   return require(name);
 }});
 const root = createRoot(host.root);
@@ -58,6 +59,7 @@ const file = text => ({name:`${text}.arxml`, size:text.length, arrayBuffer:async
   assert.ok(host.root.textContent.includes('Representable raw range'));
   assert.ok(host.root.textContent.includes('not an imported valid range'));
   assert.ok(host.root.textContent.includes('65535'));
+  assert.ok(host.root.textContent.includes('Classic CAN data'), 'classic source shows expected frame form');
   assert.ok(host.root.textContent.includes('No named value table is defined for this signal'));
   assert.ok(host.root.textContent.includes('(0 + 1 × raw) / 10'), 'show exact conversion supplied by the native producer');
   assert.ok(host.root.textContent.includes('Unit%'), 'show the unit supplied by the native producer');
@@ -70,6 +72,12 @@ const file = text => ({name:`${text}.arxml`, size:text.length, arrayBuffer:async
   assert.ok(host.root.textContent.includes('No matching messages or signals'));
   await React.act(async () => {props(button('Clear search')).onClick();});
   assert.ok(host.root.textContent.includes('OffsetProbe'));
+  await React.act(async () => {props(button('Open bundled CAN FD matrix')).onClick(); await flush();});
+  assert.ok(host.root.textContent.includes('ProbeFrame'));
+  await React.act(async () => {props(button('ProbeValue')).onClick();});
+  assert.ok(host.root.textContent.includes('CAN FD data'));
+  assert.ok(host.root.textContent.includes('80 / 16 bits'));
+  await React.act(async () => {props(button('Open bundled servo matrix')).onClick(); await flush();});
   const picker = input('Choose local ARXML matrix');
   await React.act(async () => {props(picker).onChange({currentTarget:{files:[file('invalid')], value:'x'}}); await flush();});
   assert.ok(host.root.textContent.includes('unsupported scaling'));
@@ -92,7 +100,7 @@ const file = text => ({name:`${text}.arxml`, size:text.length, arrayBuffer:async
   // The source digest must describe the original selected bytes, including a BOM.
   await React.act(async () => {props(picker).onChange({currentTarget:{files:[file('\uFEFFvalid')], value:'x'}}); await flush();});
   assert.equal(calls.at(-1)[1].source, '\uFEFFvalid', 'file loading must not silently strip a UTF-8 BOM');
-  assert.ok(calls.every(([name]) => name === 'inspect_servo_arxml_matrix'), 'inspection never invokes run controls');
+  assert.ok(calls.every(([name]) => name === 'inspect_servo_arxml_matrix' || name === 'inspect_virtual_fd_example_matrix'), 'inspection never invokes run controls');
   await React.act(async () => root.unmount());
   console.log('Matrix explorer definition, search, selection and stale-load behavior passed');
 })().catch(error => {console.error(error); process.exitCode=1;});

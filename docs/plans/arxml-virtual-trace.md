@@ -1,5 +1,8 @@
 # ARXML CAN definition → virtual trace
 
+Status note: the later [virtual FD tracer](virtual-fd-arxml-trace.md) extends
+the historical Classic-only profile with one explicitly declared 16-byte form.
+
 Status note: the later [linear conversion slice](arxml-matrix-scaling.md)
 extends this historical profile with bounded exact scaling and optional units.
 

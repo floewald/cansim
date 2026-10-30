@@ -42,10 +42,11 @@ impl DefinitionBundle {
             return FrameDecodeOutcome::NoMatchingMessage;
         };
 
-        if frame.form() != CanFrameForm::ClassicData {
+        if frame.form() != message.frame_form {
             return FrameDecodeOutcome::Rejected {
                 message_name: message.name.clone(),
                 reason: StructuralRejection::WrongFrameForm {
+                    expected: message.frame_form,
                     actual: frame.form(),
                 },
             };
@@ -53,7 +54,7 @@ impl DefinitionBundle {
 
         let payload = frame
             .payload()
-            .expect("Classic data frames always expose a payload");
+            .expect("supported Classic and FD data frames expose a payload");
         if payload.len() != usize::from(message.payload_length) {
             return FrameDecodeOutcome::Rejected {
                 message_name: message.name.clone(),
@@ -77,12 +78,13 @@ impl DefinitionBundle {
     }
 }
 
-/// One standard Classic-CAN message in the locked profile.
+/// One standard CAN message in the locked profile.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageDefinition {
     identifier: u32,
     name: String,
     payload_length: u8,
+    frame_form: CanFrameForm,
     signals: Vec<SignalDefinition>,
 }
 
@@ -99,7 +101,13 @@ impl MessageDefinition {
         &self.name
     }
 
-    /// Returns the exact required Classic-CAN payload length.
+    /// Returns the exact required frame form.
+    #[must_use]
+    pub const fn frame_form(&self) -> CanFrameForm {
+        self.frame_form
+    }
+
+    /// Returns the exact required CAN payload length.
     #[must_use]
     pub const fn payload_length(&self) -> u8 {
         self.payload_length
@@ -337,6 +345,8 @@ pub enum StructuralRejection {
     /// The definition expects Classic CAN data but another valid frame form
     /// with the same standard numeric identifier was observed.
     WrongFrameForm {
+        /// The supported message form required by the imported definition.
+        expected: CanFrameForm,
         /// The raw frame form actually observed.
         actual: CanFrameForm,
     },
@@ -604,6 +614,7 @@ fn parse_message(record: &str) -> Result<MessageDefinition, String> {
         identifier,
         name: name.to_owned(),
         payload_length,
+        frame_form: CanFrameForm::ClassicData,
         signals: Vec::new(),
     })
 }

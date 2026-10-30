@@ -52,8 +52,10 @@ those workflows. SPI and debugging need a concrete later use case. The first
 evidence and API boundaries. The bounded [two-motor tracer](plans/virtual-multiecu-servo.md)
 demonstrates real behaviors on separate virtual CAN networks; the
 [configurable motor project](plans/configurable-virtual-motor-project.md) adds
-explicit editable bindings and a reusable saved virtual setup. General project
-execution remains open. CAN FD hardware selection and all physical
+explicit editable bindings and a reusable saved virtual setup. The bounded
+[virtual FD ARXML tracer](plans/virtual-fd-arxml-trace.md) connects an owned
+16-byte frame to its definition. General project execution and broader FD
+compatibility remain open. CAN FD hardware selection and all physical
 work remain separately scoped.
 
 **AI bridge reliability follow-up:** a macOS server request-read race was
