@@ -216,6 +216,14 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-bench-heading p { color: var(--wb-muted); }
 .virtual-workspace-setup { margin: 14px 0; }
 .virtual-workspace-setup .filters { align-items: start; }
+.virtual-bench-tools { margin-top: 20px; }
+.virtual-bench-tools > p { color: var(--wb-muted); }
+.virtual-bench-tools > details { border: 1px solid var(--wb-border); background: var(--wb-surface); margin: 8px 0; }
+.virtual-bench-tools > details > summary { cursor: pointer; padding: 12px; background: var(--wb-heading); font-weight: 600; overflow-wrap: anywhere; }
+.virtual-bench-tools > details > summary:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
+.virtual-bench-tools > details > summary span { display: block; color: var(--wb-muted); font-size: 12px; font-weight: normal; }
+.virtual-bench-tools > details > section { margin: 12px; padding: 12px; border: 1px solid var(--wb-border); min-width: 0; }
+.virtual-bench-tools > details > .matrix-explorer { margin: 12px; }
 .virtual-topology { border: 1px solid var(--wb-border); background: var(--wb-surface); }
 .virtual-topology header { display: flex; justify-content: space-between; gap: 12px; padding: 12px; background: var(--wb-heading); }
 .virtual-topology header h3, .virtual-topology header p { margin: 0; }

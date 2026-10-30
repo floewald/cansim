@@ -16,7 +16,7 @@ const snapshot = (revision, additions = {}) => ({...fixture.ready, ...additions,
   sessionRef:additions.token ? `desktop-instance:${additions.token}` : 'desktop-instance:1', revision:String(revision)});
 const disabledAccess = {enabled:false, mode:'readOnly', endpoint:null, token:null, config:null};
 const flush = async () => {await Promise.resolve(); await Promise.resolve();};
-function harness({preview = false, toolbar = false, navigation = false, sourceSelection = false, signalWatch = false} = {}) {
+function harness({preview = false, toolbar = false, navigation = false, sourceSelection = false, signalWatch = false, benchTools = false} = {}) {
   const toolbarTarget = toolbar ? document.createElement("div") : null;
   if (toolbarTarget) document.appendChild(toolbarTarget);
   const nodes = () => [...host.all(), ...(toolbarTarget ? (function visit(node) {return [node, ...node.children.flatMap(visit)];})(toolbarTarget) : [])];
@@ -57,10 +57,38 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
         return require(child);
       }}); return module;
     }
-    if (name === './VirtualCanLinDemo') return {VirtualCanLinDemo:()=>null};
-    if (name === './VirtualFdArxmlDemo') return {VirtualFdArxmlDemo:()=>null};
-    if (name === './VirtualMotorProject') return {VirtualMotorProject:()=>null};
-    if (name === './MatrixExplorer') return {MatrixExplorer:()=>null}; // Its asynchronous ownership is tested separately.
+    if (name === './VirtualCanLinDemo') {
+      if (!benchTools) return {VirtualCanLinDemo:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualCanLinDemo.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
+    if (name === './VirtualFdArxmlDemo') {
+      if (!benchTools) return {VirtualFdArxmlDemo:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualFdArxmlDemo.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
+    if (name === './VirtualMotorProject') {
+      if (!benchTools) return {VirtualMotorProject:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualMotorProject.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
+    if (name === './MatrixExplorer') {
+      if (!benchTools) return {MatrixExplorer:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('MatrixExplorer.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
     if (name === './dockLayout' || name === './VirtualGraphics') {
       const module = {};
       vm.runInNewContext(compile(name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), {exports:module, require(child) {

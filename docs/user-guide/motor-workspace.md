@@ -261,7 +261,8 @@ runtime state or old authority.
 
 ### Create a servo panel in Bench
 
-Under **Create servo panel**, enter a title, two button labels and their target
+In Bench, expand **Project and panel authoring**. Under **Create servo panel**,
+enter a title, two button labels and their target
 ticks (0–1000), then choose **Preview servo panel**. The preview is inactive.
 Enter an absolute path to a new JSON file and choose **Save new servo workspace**.
 The file contains a virtual `motor-target-v1` workspace, and an existing file
@@ -278,7 +279,7 @@ the same run and revision checks.
 
 ### Explore the servo matrix
 
-In Bench, **Matrix explorer** can inspect the bundled servo definition before
+In Bench, expand **Matrix explorer** to inspect the bundled servo definition before
 any run is opened or started. Choose **Open bundled servo matrix**, search for
 a message, signal or CAN ID such as `0x101`, and select a signal to inspect
 its frame, bit layout and supported named values. Search for a name such as
@@ -321,10 +322,11 @@ See the [AI guide](virtual-ai-automation.md) for the read-only operation.
 
 ### Try the virtual CAN FD matrix and trace
 
-In **Matrix explorer**, choose **Open bundled CAN FD matrix** and select
+In Bench, expand **Matrix explorer**, choose **Open bundled CAN FD matrix** and select
 `ProbeValue` in message `ProbeFrame` (`0x321`). Its definition uses a 16-byte
-FD frame and places the unsigned signal at bit 80. In Bench, **Virtual CAN FD
-ARXML example** runs a separate virtual frame and interprets its original
+FD frame and places the unsigned signal at bit 80. In Bench, expand **Isolated
+protocol examples**. **Virtual CAN FD ARXML example** runs a separate virtual
+frame and interprets its original
 observation with this matrix. It shows the bytes, DLC and FD flags, plus raw
 `677` and exact converted value `67.7` probe units. The digest identifies the
 source definition. This synthetic probe is not the servo, an ECU measurement,
@@ -333,7 +335,8 @@ for the corresponding operation.
 
 ### Try the shared CAN and LIN timeline
 
-In Bench, choose **Run virtual CAN and LIN example**. The separate virtual run
+In Bench, expand **Isolated protocol examples** and choose **Run virtual CAN
+and LIN example**. The separate virtual run
 commands the model toward 600 ticks and advances one shared clock to 50 ms;
 the model position is 5 ticks. Its timeline shows the original Classic CAN
 command and status observations alongside five LIN headers and responses.
@@ -349,7 +352,7 @@ same example for permitted automation.
 
 ### Configure an isolated virtual motor project
 
-In Bench, **Configure virtual motor project** opens a separate finite virtual
+In Bench, expand **Project and panel authoring**. **Configure virtual motor project** opens a separate finite virtual
 simulation. Choose **Load two-motor project example** to populate two CAN
 networks, their participants and ports, and explicit motor fixture bindings.
 You can edit those fields and target ticks, add or remove networks, participants,

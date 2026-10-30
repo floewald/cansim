@@ -10,10 +10,11 @@ type Report = {profiles: {can: string; lin: string}; virtual_time_ns: string; mo
 const hex = (value: number) => `0x${value.toString(16).toUpperCase().padStart(2,'0')}`;
 const bytes = (value: number[]) => value.map(byte => byte.toString(16).padStart(2,'0')).join(' ');
 
-export function VirtualCanLinDemo() {
+export function VirtualCanLinDemo({onStatusChange}: {onStatusChange?: (status: string | null) => void}) {
   const [result,setResult] = useState<Report | null>(null), [busy,setBusy] = useState(false), [error,setError] = useState<string | null>(null);
   const pending = useRef(false), mounted = useRef(false);
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
+  useEffect(() => {onStatusChange?.(busy ? 'CAN and LIN example: running' : error ? `CAN and LIN example: ${error}` : null);}, [busy, error, onStatusChange]);
   async function run() {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError(null); setResult(null);

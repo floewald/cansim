@@ -211,6 +211,10 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [error, setError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [discardConfirmation, setDiscardConfirmation] = useState<Snapshot | null>(null);
+  const [matrixStatus, setMatrixStatus] = useState<string | null>(null);
+  const [projectStatus, setProjectStatus] = useState<string | null>(null);
+  const [fdStatus, setFdStatus] = useState<string | null>(null);
+  const [mixedStatus, setMixedStatus] = useState<string | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
   const [watchFocusError, setWatchFocusError] = useState<string | null>(null);
   const watchFocusRequest = useRef(0);
@@ -525,10 +529,24 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
     </div></div>
-    <MatrixExplorer />
-    <VirtualMotorProject />
-    <VirtualFdArxmlDemo />
-    <VirtualCanLinDemo />
+    {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
+    {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input.</p>}
+    {report ? <section className="virtual-topology" aria-label="Configured virtual network">
+      <header><div><h3>{report.name}</h3><p>Configured virtual motor workspace · motor-target-v1</p></div><span>Virtual</span></header>
+      <ol className="virtual-topology-flow">
+        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="1"/><path d="M12 17v4M8 21h8"/></svg><div><strong>Cansim host</strong><small>Virtual controller</small></div></li>
+        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 12h20M7 12V7m10 5v5"/><circle cx="7" cy="5" r="2"/><circle cx="17" cy="19" r="2"/></svg><div><strong>Virtual CAN</strong><small>Simulated network</small></div></li>
+        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><div><strong>Simulated motor ECU</strong><small>Virtual participant</small></div></li>
+      </ol><p className="signal-source">Configuration view of the fixed virtual model. No physical connection or ECU presence is inferred.</p>
+    </section> : <p className="virtual-topology-empty">Open a virtual workspace to see its network setup.</p>}
+    <p className="signal-source">This active servo topology is fixed. The separate project and protocol examples below have their own virtual-only setup.</p>
+    <div className="virtual-bench-tools" aria-label="More virtual setup tools">
+      <p>Explore definitions or prepare separate virtual examples. These tools do not change the active run.</p>
+      <details aria-label="Matrix explorer"><summary>Matrix explorer <span role="status">{matrixStatus}</span></summary>
+        <MatrixExplorer onStatusChange={setMatrixStatus} />
+      </details>
+      <details aria-label="Project and panel authoring"><summary>Project and panel authoring <span role="status">{[projectStatus, draftBusy ? "Servo panel: running" : draftError ? `Servo panel: ${draftError}` : null].filter(Boolean).join(" · ")}</span></summary>
+        <VirtualMotorProject onStatusChange={setProjectStatus} />
     <section aria-label="Create servo panel draft">
       <h3>Create servo panel</h3>
       <p>Build a separate virtual two-preset panel. Draft changes, preview and saving do not alter the current run. Save any current recording before later opening the saved workspace.</p>
@@ -551,6 +569,10 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       </div>}
       {draftSavedPath && <p role="status">{draftSavedPath.earlier ? `Saved earlier draft: ${draftSavedPath.path}; current draft or destination has changed.` : `Saved new workspace: ${draftSavedPath.path}`}</p>}
     </section>
+      </details>
+      <details aria-label="Isolated protocol examples"><summary>Isolated protocol examples <span role="status">{[fdStatus, mixedStatus, linBusy ? "LIN example: running" : linError ? `LIN example: ${linError}` : null, demoBusy ? "Two-motor example: running" : demoError ? `Two-motor example: ${demoError}` : null].filter(Boolean).join(" · ")}</span></summary>
+        <VirtualFdArxmlDemo onStatusChange={setFdStatus} />
+        <VirtualCanLinDemo onStatusChange={setMixedStatus} />
     <section aria-label="Virtual LIN demonstration">
       <h3>Virtual LIN schedule</h3>
       <p>Runs an isolated, finite LIN-only schedule. Headers and responses are logical facts at virtual times; break and sync do not model wire duration. This does not connect hardware, synchronize with CAN, change the active workspace or create a recording.</p>
@@ -582,17 +604,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
         <p>Logical virtual CAN only; no physical timing, CAN FD hardware or LIN is demonstrated.</p>
       </div>}
     </section>
-    {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
-    {uncertain && <p className="warning">Snapshot may be stale. Refresh before further input.</p>}
-    {report ? <section className="virtual-topology" aria-label="Configured virtual network">
-      <header><div><h3>{report.name}</h3><p>Configured virtual motor workspace · motor-target-v1</p></div><span>Virtual</span></header>
-      <ol className="virtual-topology-flow">
-        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="14" rx="1"/><path d="M12 17v4M8 21h8"/></svg><div><strong>Cansim host</strong><small>Virtual controller</small></div></li>
-        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 12h20M7 12V7m10 5v5"/><circle cx="7" cy="5" r="2"/><circle cx="17" cy="19" r="2"/></svg><div><strong>Virtual CAN</strong><small>Simulated network</small></div></li>
-        <li><svg className="topology-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg><div><strong>Simulated motor ECU</strong><small>Virtual participant</small></div></li>
-      </ol><p className="signal-source">Configuration view of the fixed virtual model. No physical connection or ECU presence is inferred.</p>
-    </section> : <p className="virtual-topology-empty">Open a virtual workspace to see its network setup.</p>}
-    <p className="signal-source">Network editing and additional communication protocols are not available in this view yet.</p>
+      </details>
+    </div>
     </section><section className="virtual-workspace-document" aria-label="Virtual operation" hidden={area !== "operate"}>
     <p className="subtitle" aria-label="Suggested next step">Virtual only · manual stepping · no hardware. Next step: {nextVirtualStep(report, {uncertain, busy, jobRunning, readerSubmitting, jobError})}</p>
     {error && <p className="error" role="alert">Virtual workspace: {error}</p>}
