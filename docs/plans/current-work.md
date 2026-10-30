@@ -51,7 +51,11 @@ merged at `c40b457`. Active branch `codex/servo-demo-bench-hierarchy` starts
 from synchronized main; its [plan](servo-demo-bench-hierarchy.md) improves the
 servo-first presentation while preserving state and authority. Independent
 review, synthetic browser rendering, and the frontend gate passed at `8fe354f`;
-integration is next. Native UI review and user feedback remain pending. No physical action or gateway-worktree
+[PR140](https://github.com/floewald/cansim/pull/140) merged at `5643b8b`.
+The user is reviewing UI over the weekend. Active branch
+`codex/python-authoring-editor-support` starts at synchronized main; its
+[plan](python-authoring-editor-support.md) covers static authoring help and a
+separate debug/editor roadmap. Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU

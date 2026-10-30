@@ -1,4 +1,5 @@
 """Authoring contracts; run with python3 -m unittest discover in this folder."""
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -10,6 +11,21 @@ from generate import generate
 
 
 class PanelDefinitions(unittest.TestCase):
+    def test_editor_hints_leave_servo_and_cyclic_output_byte_identical(self):
+        # Golden SHA-256 values are from the two examples before editor hints.
+        expected = {
+            "servo": "f3ebfe27c98fad38d41bfe6ad6775a14317b155c3801dd2b826fdaaa4544f09b",
+            "cyclic": "a982f741f711d9d4d319eb26270b16095a342583da8e472bfeb210e52db2b64f",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            for name, digest in expected.items():
+                output = Path(directory) / f"{name}.json"
+                generate(Path(__file__).parent / name, output)
+                self.assertEqual(hashlib.sha256(output.read_bytes()).hexdigest(), digest)
+                with self.assertRaises(FileExistsError):
+                    generate(Path(__file__).parent / name, output)
+                self.assertEqual(hashlib.sha256(output.read_bytes()).hexdigest(), digest)
+
     def test_cyclic_entrypoints_and_type_identity_near_misses(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "cyclic.json"

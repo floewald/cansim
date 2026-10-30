@@ -1,0 +1,6 @@
+{
+  "include": ["servo/config/workspace.py", "servo/panels/main.py", "cyclic/config/workspace.py", "cyclic/panels/main.py"],
+  "extraPaths": ["."],
+  "typeCheckingMode": "basic",
+  "reportMissingModuleSource": false
+}
