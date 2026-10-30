@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
-import { VirtualWorkspaceRecordings, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
+import { VirtualWorkspaceRecordings, recordingWriteCount, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
 
@@ -19,7 +19,7 @@ export interface Snapshot {
   recordingAvailable?: boolean; recording?: VirtualRecording; job?: VirtualWorkspaceJob;
   cyclicCommand?: { name: string; signalName: string; periodMs: number; transmittedCommands: string; statusSamples: Status[]; };
 }
-type Control = { kind: "start" | "stop" | "newRun" | "saveRecording" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
+type Control = { kind: "start" | "stop" | "newRun" | "saveRecording" | "discardRecording" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
 interface TwoMotorReport {
   ownership: string; profile: string; status_period_ms: number;
@@ -50,6 +50,7 @@ export function nextVirtualStep(report: Snapshot | null, state: {
   if (!report) return "Choose Open virtual servo demo, Open example, or open a generated workspace. Opening does not start it.";
   if (report.fault || report.phase === "faulted") return "Inspect the run fault below; this run cannot continue normally.";
   if (report.recording?.state === "failed") return "Inspect the failed recording below; it is not finalized saved evidence.";
+  if (report.recording?.state === "discarded") return "The recording was discarded. Choose New virtual run or open another workspace.";
   if (report.phase === "ready") return "Choose Start virtual run. Time moves only when you choose Advance.";
   if (report.phase === "running") {
     if (report.admittedCommands >= 256 || BigInt(report.virtualTimeNs) > 59_900_000_000n)
@@ -204,6 +205,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
+  const [discardConfirmation, setDiscardConfirmation] = useState<Snapshot | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
   const [trackedJob, setTrackedJob] = useState<VirtualWorkspaceJob | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
@@ -376,8 +378,11 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const blocked = busy || jobRunning || readerSubmitting;
   // The writer snapshot can say saved before the admitted Save job settles.
   const saving = (trackedJob?.kind === "save" && trackedJob.state === "running") || (report?.job?.kind === "save" && report.job.state === "running");
-  const mayOpen = !blocked && !running && !uncertain;
-  const mayStart = !blocked && !uncertain && report?.phase === "ready";
+  const protectedRecording = !!report?.recording && !["saved", "discarded"].includes(report.recording.state);
+  const mayOpen = !blocked && !running && !uncertain && !protectedRecording;
+  // A failed Start can leave the engine Ready but with an existing attempt.
+  // Start must never retry or reuse that attempt, even after discard.
+  const mayStart = !blocked && !uncertain && report?.phase === "ready" && !report.recording;
   const mayTarget = !blocked && !uncertain && running && report.admittedCommands < 256;
   const mayAdvance = !blocked && !uncertain && running && ms(report.virtualTimeNs) <= 59_900;
   const terminal = report && ["stopped", "completed", "faulted"].includes(report.phase);
@@ -387,8 +392,10 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const selectedStatus = report && selectedRaw
     ? retainedStatusSamples(report).find(status => status.rawSequence === selectedRaw)
     : undefined;
-  const mayReset = !blocked && !uncertain && terminal;
-  const maySave = !blocked && !uncertain && !!report?.recording && ["stopped", "completed"].includes(report.phase) && !["saved", "failed"].includes(report.recording.state);
+  const mayReset = !blocked && !uncertain && (!!terminal || (report?.phase === "ready" && !!report.recording)) && !protectedRecording;
+  const maySave = !blocked && !uncertain && !!report?.recording && ["stopped", "completed"].includes(report.phase) && !["saved", "failed", "discarded"].includes(report.recording.state);
+  const mayDiscard = !blocked && !uncertain && !!report && !running && protectedRecording;
+  const confirmationCurrent = !!discardConfirmation && !!report && discardConfirmation.instanceId === report.instanceId && discardConfirmation.sessionRef === report.sessionRef && discardConfirmation.revision === report.revision;
   const open = (generated: boolean) => {
     if (!mayOpen || (generated && !path.trim())) return;
     return request("load_virtual_motor_workspace", { path: generated ? path.trim() : null, expectedRevision: latest.current?.revision ?? "0" });
@@ -401,9 +408,22 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     if (action.kind === "stop" && !running) return;
     if (action.kind === "newRun" && !mayReset) return;
     if (action.kind === "saveRecording" && !maySave) return;
+    if (action.kind === "discardRecording") return;
     if (action.kind === "stop" && uncertain) return stopUncertain(report);
     return request("control_virtual_motor_workspace", { token: report.token, action, expectedRevision: report.revision }, report, action.kind === "newRun");
   };
+  function beginDiscard() {
+    if (!mayDiscard || !report || latest.current !== report) return;
+    setDiscardConfirmation(report);
+  }
+  function confirmDiscard() {
+    const expected = discardConfirmation;
+    setDiscardConfirmation(null);
+    // A confirmation grants authority only for the exact snapshot displayed;
+    // a poll or another client changing the owner invalidates that choice.
+    if (!mayDiscard || !confirmationCurrent || !expected || latest.current !== report || readerPending.current) return;
+    return request("control_virtual_motor_workspace", {token: expected.token, expectedRevision: expected.revision, action: {kind: "discardRecording"}}, expected);
+  }
   async function stopUncertain(expected: Snapshot) {
     if (pending.current || jobRunning || !mounted.current || browserPreview) return;
     pending.current = true; setBusy(true);
@@ -432,7 +452,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
 
   // The portal moves presentation, not ownership: guards and handlers remain in
   // this component even while Bench or Settings are hidden by the shell.
-  const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!active && !running && !uncertain && !jobRunning && !jobError && !report?.fault && report?.phase !== "faulted" && report?.recording?.state !== "failed"}>
+  const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!active && !running && !uncertain && !jobRunning && !jobError && !report?.fault && report?.phase !== "faulted" && !protectedRecording}>
     <div className="virtual-command-row"><strong>Virtual workspace</strong>
       {report ? <><span className="virtual-command-source">Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time{report.recording ? ` · recording: ${saving ? "saving" : report.recording.state === "recording" ? "active" : report.recording.state}` : report.recordingAvailable ? " · recording on Start" : " · memory only"}</span>
         <div className="virtual-run-controls" aria-label="Host virtual run controls">
@@ -452,6 +472,12 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     {jobError && <p className="error" role="alert">Virtual job inspection: {jobError}. No operation was retried.</p>}
     {(report?.fault || report?.phase === "faulted") && <p className="error" role="alert">Virtual run fault: {report.fault || "details unavailable"}</p>}
     {report?.recording?.state === "failed" && <p className="error" role="alert">Virtual recording failed{report.recording.failure ? `: ${report.recording.failure}` : "."}</p>}
+    {!running && protectedRecording && <div className="warning">
+      <p>This run has an unsaved recording. Save it or explicitly discard it before opening another workspace or starting a new run.</p>
+      <button onClick={beginDiscard} disabled={!mayDiscard}>Discard unsaved recording</button>
+      {confirmationCurrent && <div role="alert"><p>Discard the recording for run #{discardConfirmation.token}? You cannot cleanly save it afterward. Failed recordings cannot be cleanly saved. Attempt files are not deleted; they may only contain recoverable partial evidence.</p>
+        <button onClick={confirmDiscard} disabled={!mayDiscard}>Confirm discard recording</button><button onClick={() => setDiscardConfirmation(null)}>Cancel discard</button></div>}
+    </div>}
   </section>;
   if (browserPreview) return <section className="card" hidden={area !== "bench" && area !== "operate"}><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
   return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace" hidden={area !== "bench" && area !== "operate" && (area !== "analysis" || !showAnalysisRecordings)}>
@@ -546,7 +572,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <div className="virtual-document-tools">
       <details aria-label="Virtual workspace details"><summary>Workspace details</summary>
       <p>{report.name} · status every {report.statusPeriodMs} ms.</p>
-      {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
+      {report.recording && <p>Current recording · {report.recording.state} · {recordingWriteCount(report.recording)}{report.recording.state === "saved" && report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
       <details><summary>Session identity</summary><p className="subtitle">Shared UI/MCP session: {report.sessionRef} · revision {report.revision}. External actions refresh here; only explicit Advance changes virtual time.</p></details>
       <details><summary>Recording information</summary><p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p></details>
       {trackedJob?.state === "succeeded" && <p>Last successful job · {trackedJob.kind}: {trackedJob.stage} · {trackedJob.completedFactWrites} completed fact writes · succeeded.</p>}

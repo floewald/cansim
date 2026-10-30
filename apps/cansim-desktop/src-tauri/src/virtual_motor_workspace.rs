@@ -57,6 +57,7 @@ pub(crate) enum Control {
     Target { action_id: String },
     NewRun {},
     SaveRecording {},
+    DiscardRecording {},
 }
 
 fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
@@ -230,10 +231,15 @@ impl NativeVirtualMotorWorkspace {
             .lock()
             .map_err(|_| "virtual workspace lock unavailable")?;
         let token = decimal(token, false)?;
-        let expected = Some(decimal(expected_revision, true)?);
+        let expected = decimal(expected_revision, true)?;
         if matches!(action, Control::SaveRecording {}) {
             return Ok(Snapshot::from_application(
-                owner.save_recording(token, expected)?,
+                owner.save_recording(token, Some(expected))?,
+            ));
+        }
+        if matches!(action, Control::DiscardRecording {}) {
+            return Ok(Snapshot::from_application(
+                owner.discard_recording(token, expected)?,
             ));
         }
         let operation = match action {
@@ -243,10 +249,13 @@ impl NativeVirtualMotorWorkspace {
             Control::Target { action_id } => VirtualAutomationOperation::Action { action_id },
             Control::NewRun {} => VirtualAutomationOperation::NewRun,
             Control::SaveRecording {} => unreachable!(),
+            Control::DiscardRecording {} => unreachable!(),
         };
-        Ok(Snapshot::from_application(
-            owner.control(token, expected, operation)?,
-        ))
+        Ok(Snapshot::from_application(owner.control(
+            token,
+            Some(expected),
+            operation,
+        )?))
     }
     // Old single-client fixture sequences remain concise while all externally
     // reachable mutations require the caller's explicit expected revision.
@@ -1449,6 +1458,111 @@ mod tests {
             "inspection never advances or reruns engine"
         );
         assert!(native.open_recording("/not/an/owned/recording").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn native_discard_guards_unsaved_recording_and_targets_exact_snapshot() {
+        use std::{
+            fs,
+            time::{Duration, Instant},
+        };
+        let root = std::env::temp_dir().join(format!(
+            "cansim-native-discard-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&root).unwrap();
+        let native = NativeVirtualMotorWorkspace::default();
+        native.bind_storage(root.clone()).unwrap();
+        let ready = native.load_at(None, "0").unwrap();
+        native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let started = loop {
+            let current = native.current().unwrap();
+            if current
+                .job
+                .as_ref()
+                .is_none_or(|job| job.state != "running")
+            {
+                break current;
+            }
+            assert!(Instant::now() < deadline, "recording start did not settle");
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        assert_eq!(started.phase, "running");
+        assert!(
+            native
+                .control_at(
+                    &started.token,
+                    &started.revision,
+                    Control::DiscardRecording {}
+                )
+                .is_err()
+        );
+        let stopped = native
+            .control_at(&started.token, &started.revision, Control::Stop {})
+            .unwrap();
+        assert!(native.load_at(None, &stopped.revision).is_err());
+        assert!(
+            native
+                .control_at(&stopped.token, &stopped.revision, Control::NewRun {})
+                .is_err()
+        );
+        assert!(
+            native
+                .control_at(
+                    &stopped.token,
+                    &started.revision,
+                    Control::DiscardRecording {}
+                )
+                .is_err()
+        );
+        assert!(
+            native
+                .control_at("999", &stopped.revision, Control::DiscardRecording {})
+                .is_err()
+        );
+        let discarded = native
+            .control_at(
+                &stopped.token,
+                &stopped.revision,
+                Control::DiscardRecording {},
+            )
+            .unwrap();
+        assert_eq!(discarded.recording.as_ref().unwrap().state, "discarded");
+        assert_eq!(discarded.token, stopped.token);
+        assert!(
+            native
+                .control_at(
+                    &discarded.token,
+                    &discarded.revision,
+                    Control::DiscardRecording {}
+                )
+                .is_err()
+        );
+        assert!(
+            native
+                .control_at(
+                    &discarded.token,
+                    &discarded.revision,
+                    Control::SaveRecording {}
+                )
+                .is_err()
+        );
+        let fresh = native
+            .control_at(&discarded.token, &discarded.revision, Control::NewRun {})
+            .unwrap();
+        assert_ne!(fresh.token, stopped.token);
+        assert!(
+            fs::read_dir(&root).unwrap().next().is_some(),
+            "discard does not delete attempt files"
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

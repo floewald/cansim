@@ -95,6 +95,14 @@ the UI shows the stage and confirmed fact writes, a lower bound after failure.
    the model or transmits anything. Review does not replace an existing reader
    selection automatically.
 
+A stopped or failed recording protects its run from replacement until Save
+finishes or you explicitly discard the recording. Discard gives up the current
+run's clean Save opportunity; it does not delete the existing files or attempt
+metadata. Existing files may be incomplete, and an inspectable verified prefix
+is not a clean saved recording. Failed recordings cannot be cleanly saved, so
+discard them deliberately before replacing their run. A running session or busy
+storage job must finish first. Discard does not itself open or start a new run.
+
 Desktop attachment includes the following recording tools. Availability depends
 on the desktop grant; use `tools/list` for the current complete inventory:
 
@@ -107,8 +115,9 @@ on the desktop grant; use `tools/list` for the current complete inventory:
 | `cansim_recording_open` | `recording_id` from the owned list; returns a reader job, then an `inspection_id` and initial page. |
 | `cansim_recording_page` | `inspection_id`, `first_sequence` as a nonzero decimal string, `limit`1..256; returns a reader job for that immutable range. |
 | `cansim_recording_save` | Virtual-control only: exact `session_token` and `expected_revision`; stopped/completed healthy recording required. |
+| `cansim_recording_discard` | Virtual-control only: exact current `session_token` and `expected_revision`; explicitly gives up clean Save for the current unsaved or failed attempt without deleting its files or replacing the run. Inspect the returned revision before later replacement. |
 
-After any admitted mutation, use `cansim_job_inspect` until terminal, then
+After any admitted background mutation, use `cansim_job_inspect` until terminal, then
 `cansim_session_inspect` for the latest revision. Use unique request IDs on
 every poll. `cansim_recording_page` is admitted once, then inspect its job;
 do not repeatedly open/read to poll. Example Save arguments:

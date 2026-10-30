@@ -29,6 +29,16 @@ fate is decided; inspect the existing owner before selecting a guard. No new
 physical operation, arbitrary widget model, generic network editor, LIN panel,
 drag/drop designer or Python round-trip is claimed.
 
+## Evidence matrix
+
+| Claim | Focused evidence and near miss | Still unproven |
+| --- | --- | --- |
+| Draft uses real virtual servo bindings | Application contract runs both target buttons and links status to raw evidence; invalid text/target rejected. | Physical servo behavior. |
+| Save creates a separate valid workspace | Adapter round-trip and real run; existing destination, symlink, relative path and partial-write failure are preserved/reported. | Resistance to hostile concurrent pathname changes. |
+| Desktop and API use shared draft rules | Native producer fixture and actual MCP composition, including read-only access and invalid arguments. | General-purpose panel editing. |
+| Replacement preserves unsaved evidence opportunity | Shared-owner tests for Open/New Run, failed/healthy, saved/memory-only, stale identity and busy cases; desktop/API composition tests for explicit discard. | Recovery of every failed attempt, filesystem deletion or durable audit. |
+| Preview/save apply the intended values | Red-first queued and delayed handler tests plus named review closure. | Native visual accessibility and behavior on other desktop platforms. |
+
 ## Acceptance and AI/API impact
 
 Deep lane for configuration ownership and file safety. Red-first application
@@ -49,11 +59,12 @@ depends on desktop availability and does not prove physical operation.
 ## Checkpoint
 
 Read-only review found that current Open and New Run can replace a stopped
-unsaved run, removing its clean-Save path. The old attempt/files remain for
-possible verified-prefix inspection but recovery of all evidence is not
-guaranteed; failed attempts cannot cleanly Save. The user has been asked to
-choose how intentional abandonment should work. Until that decision, create
-and validate inert drafts independently and do not change run replacement.
+unsaved run, removing its clean-Save path. Attempt files may remain for
+verified-prefix inspection, but recovery of all evidence is not guaranteed;
+failed attempts cannot cleanly Save. The user approved protecting unsaved runs
+and allowing explicit discard, including failed attempts. Implement that
+choice at the shared owner with matching desktop and API behavior; discarded
+does not mean the underlying attempt files have been deleted.
 
 The independent draft implementation builds and validates the existing v2
 servo template, previews it in Bench, and saves to a new absolute-path JSON
@@ -74,7 +85,18 @@ passed, including queued stale Preview, Save and destination handlers and
 delayed replies. The full automation suite passed after updating
 its tool-count expectation; its first run exposed an outdated expectation.
 
-Resume by honoring the user's editor preference, choosing the recording
-replacement behavior with the user, implementing it at the shared owner boundary
-with desktop/API parity, then complete review and final gates before proposing
-integration. No physical operation is authorized.
+The approved replacement guard is implemented in the recording-owning
+application facade. Open/New Run refuse a current unsaved attempt; explicit
+discard requires the exact run token and revision, no active job and a
+non-running session. It records an in-memory receipt, leaves attempt files and
+metadata intact and prevents clean Save. Failed Start can leave Ready; it too
+requires discard and replacement before Start. No attempt, saved attempt and
+discarded attempt remain valid replacement cases. Desktop confirmation and the
+virtual-control-only MCP operation use this same application policy.
+
+Focused application, attached MCP and native tests cover replacement, discard,
+failed Start/Save, stale identity, Busy and file retention. The frontend suite
+also covers failed Ready, explicit confirmation, stale UI state and write-count
+truth. Independent review passed with closure of a discarded-failure display
+finding. Final core, native and frontend gates and a native visual walkthrough
+are the remaining acceptance steps. No physical operation is authorized.

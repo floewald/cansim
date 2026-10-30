@@ -11,6 +11,72 @@ const page = (start='1',more=true,atNs='100000000') => ({recordingId:'1',profile
     frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],statusSamples:[{rawSequence:start,atNs,targetTicks:600,actualTicks:8,enabled:true,moving:true,rollingCounter:100}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
+  // A discarded failed attempt retains its lower-bound accounting; discarded
+  // healthy attempts are unfinalized writes, not saved or verified facts.
+  const discardedFailed=harness({navigation:true});
+  discardedFailed.setCurrent(snapshot(5,{phase:'stopped',recordingAvailable:true,recording:{...recording('discarded'),failure:'writer failed'}}));
+  await discardedFailed.mount();
+  assert.match(detailsText(discardedFailed),/discarded.*at least 25 confirmed fact writes/);
+  assert.match(discardedFailed.text(),/Run #1 · discarded · at least 25 confirmed fact writes/);
+  assert.doesNotMatch(discardedFailed.text(),/Run #1 · discarded · 25 facts/);
+  await discardedFailed.unmount();
+  const discardedHealthy=harness({navigation:true});
+  discardedHealthy.setCurrent(snapshot(5,{phase:'stopped',recordingAvailable:true,recording:recording('discarded')}));
+  await discardedHealthy.mount();
+  assert.match(detailsText(discardedHealthy),/discarded.*25 completed fact writes/);
+  assert.match(discardedHealthy.text(),/Run #1 · discarded · 25 completed fact writes/);
+  assert.doesNotMatch(discardedHealthy.text(),/Run #1 · discarded · 25 facts/);
+  await discardedHealthy.unmount();
+  // A failed background Start can leave the engine Ready with an attempt;
+  // it must not be started again or strand the failed recording.
+  const failedReady=harness();failedReady.setCurrent(snapshot(4,{phase:'ready',recordingAvailable:true,recording:recording('failed')}));await failedReady.mount();
+  assert.equal(failedReady.props('BUTTON','Start virtual run').disabled,true);
+  assert.equal(failedReady.props('BUTTON','New virtual run').disabled,true);
+  assert.equal(failedReady.props('BUTTON','Open virtual servo demo').disabled,true);
+  await failedReady.click('Discard unsaved recording');
+  failedReady.on('control_virtual_motor_workspace',args=>{
+    assert.equal(args.action.kind,'discardRecording');assert.equal(args.expectedRevision,'4');
+    const next=snapshot(5,{phase:'ready',recordingAvailable:true,recording:recording('discarded')});failedReady.setCurrent(next);return next;
+  });
+  await failedReady.click('Confirm discard recording');
+  assert.equal(failedReady.props('BUTTON','Start virtual run').disabled,true);
+  assert.equal(failedReady.props('BUTTON','New virtual run').disabled,false);
+  assert.equal(failedReady.props('BUTTON','Open virtual servo demo').disabled,false);
+  await failedReady.unmount();
+  const benchProtection=harness({toolbar:true,navigation:true});benchProtection.setCurrent(snapshot(8,{phase:'stopped',recordingAvailable:true,recording:recording('stopped')}));await benchProtection.mount();
+  await benchProtection.click('Switch simulated workspace');
+  assert.equal(benchProtection.props('SECTION','Virtual workspace command area').hidden,false,'Bench must explain why Open is disabled');
+  assert.match(benchProtection.toolbarText(),/save.*discard/i);
+  await benchProtection.unmount();
+  // Discard is a separate, deliberate decision tied to the exact observed run.
+  const protection=harness(); protection.setCurrent(snapshot(6,{phase:'stopped',recordingAvailable:true,recording:recording('stopped')})); await protection.mount();
+  assert.equal(protection.props('BUTTON','New virtual run').disabled,true);
+  assert.equal(protection.props('BUTTON','Open virtual servo demo').disabled,true);
+  assert.equal(protection.props('BUTTON','Save virtual recording').disabled,false);
+  assert.match(protection.text(),/save.*discard/i);
+  await protection.click('Discard unsaved recording');
+  assert.match(protection.text(),/cannot.*save/i);
+  assert.match(protection.text(),/files.*not deleted/i);
+  await protection.click('Cancel discard');
+  assert.ok(!protection.calls.some(c=>c.command==='control_virtual_motor_workspace'));
+  await protection.click('Discard unsaved recording');
+  protection.on('control_virtual_motor_workspace', args=>{
+    assert.equal(args.token,'1');assert.equal(args.expectedRevision,'6');assert.equal(args.action.kind,'discardRecording');
+    const discarded=snapshot(7,{phase:'stopped',recordingAvailable:true,recording:recording('discarded')}); protection.setCurrent(discarded); return discarded;
+  });
+  await protection.click('Confirm discard recording');
+  assert.equal(protection.props('BUTTON','Save virtual recording').disabled,true);
+  assert.equal(protection.props('BUTTON','New virtual run').disabled,false);
+  assert.equal(protection.props('BUTTON','Open virtual servo demo').disabled,false);
+  assert.match(protection.text(),/discarded/i);
+  await protection.unmount();
+  const stale=harness();stale.setCurrent(snapshot(6,{phase:'stopped',recordingAvailable:true,recording:recording('failed')}));await stale.mount();
+  await stale.click('Discard unsaved recording');
+  stale.setCurrent(snapshot(7,{phase:'stopped',token:'2',recordingAvailable:true,recording:{...recording('failed'),id:'recording-2',sessionToken:'2'}}));await stale.tick();
+  assert.doesNotMatch(stale.text(),/Confirm discard recording/,'confirmation expires when the observed run changes');
+  assert.ok(!stale.calls.some(c=>c.command==='control_virtual_motor_workspace'));
+  assert.equal(stale.props('BUTTON','New virtual run').disabled,true);
+  await stale.unmount();
   // A shared client can open a workspace while a reader job admitted from an
   // empty desktop owner is in flight. It is still the same job/owner.
   const sharedArrival=harness({navigation:true}); await sharedArrival.mount();

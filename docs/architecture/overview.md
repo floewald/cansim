@@ -1102,6 +1102,14 @@ progress is only a lower bound. Files survive process-local handles, but restart
 discovery/forget and universal crash guarantees are not implemented. This finite
 virtual store does not adopt physical growing-segment Settings size policies.
 
+For the current managed virtual attempt, the shared application facade refuses
+workspace replacement until an unsaved recording is saved or explicitly
+discarded. Discard targets the exact run and revision, retains attempt files,
+and abandons clean Save without claiming the attempt is finalized or fully
+recoverable. UI and permitted automation share that decision; a failed Start
+cannot silently create another attempt on the same run. This policy does not
+change physical recording or grant hardware authority.
+
 The first [dockable virtual workbench](../plans/dockable-workbench.md) keeps the
 controller and recording reader mounted while CSS presentation order/widths
 change. A native-adapter registry admits one fixed graphics window and pins it

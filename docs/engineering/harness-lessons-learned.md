@@ -865,3 +865,21 @@ failure, restrict the test-only injector to the next intent and verify the
 earlier Arm evidence persists. Never weaken the selection guard or retry the
 action to hide an authority transition. The original gate log lacked the entry
 identity, so the diagnostic repeat does not prove its exact cause.
+
+## 2026-10: Queued UI handlers can outlive the values they captured
+
+Panel authoring review found that an edit and an older Preview or Save handler
+can be queued before React rerenders. A handler that reads a current generation
+but closes over old input can label stale values as current. Bind preview to its
+rendered input generation, check it synchronously at admission, and bind Save
+to the validated preview and current destination. Regression tests invoke old
+handlers after queued edits and cover delayed results. Disk writes also run off
+the UI thread and report partial creation without overwriting or deleting it.
+
+## 2026-10: Discard does not make failed evidence exact
+
+Recording replacement review found that changing an attempt's state from
+`failed` to `discarded` could erase the UI's lower-bound wording even though
+the failure remains. Derive write-count certainty from retained failure as well
+as lifecycle state, and show finalized fact counts only for saved recordings.
+Tests cover failed and healthy discarded attempts separately.

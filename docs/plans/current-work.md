@@ -26,11 +26,10 @@ desktop locked.
 
 The active branch `codex/servo-panel-authoring` starts at `97472d8`.
 Its [plan](servo-panel-authoring.md) selects a bounded saved servo-panel
-template with shared API access. User preference and recording-replacement
-questions are pending; honor later steering. The existing Open/New Run may
-lose a stopped unsaved run's clean-Save path. Work on inert draft/validation
-independently while awaiting the product decision; do not change replacement
-semantics yet. No physical action or gateway-worktree access is authorized.
+template with shared API access. The user approved protecting a stopped unsaved
+run and providing explicit discard, including for failed attempts. Implement
+this at the shared owner boundary with UI/API parity before final verification.
+No physical action or gateway-worktree access is authorized.
 
 The user chose a first colleague presentation on their Mac and approved parking
 the unfinished computer-use accessibility investigation unless an easy fix is
