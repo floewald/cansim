@@ -132,6 +132,18 @@ impl SignalDefinition {
         &self.name
     }
 
+    /// Returns the bit offset in the full CAN frame, not within a PDU.
+    #[must_use]
+    pub const fn start_bit(&self) -> u8 {
+        self.start_bit
+    }
+
+    /// Returns the number of encoded bits.
+    #[must_use]
+    pub const fn bit_length(&self) -> u8 {
+        self.bit_length
+    }
+
     /// Returns the imported engineering unit, if the profile supplied one.
     #[must_use]
     pub fn unit(&self) -> &str {

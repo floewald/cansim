@@ -15,6 +15,7 @@ mod h1_recordings;
 mod hardware_setup;
 mod hardware_setup_storage;
 mod latest_messages;
+mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
@@ -1577,6 +1578,7 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            matrix_explorer::inspect_servo_arxml_matrix,
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
             virtual_motor_workspace::load_virtual_servo_example,

@@ -121,6 +121,13 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             true,
         ),
         tool(
+            "cansim_arxml_matrix_inspect",
+            "Inspect definitions in bounded inline ARXML independently of any run. Returns the source digest, one channel, message IDs and raw signal encodings; raw ranges are representable encoding ranges, not declared valid values or live samples. The restricted Classic CAN profile rejects unsupported semantics including scaling, named values, CAN FD and LIN. No filesystem access, source storage or control.",
+            json!({"document":{"type":"string","maxLength":32768,"description":"Complete ARXML text, not a path; maximum 32768 UTF-8 bytes. The encoded MCP request also must fit 65536 bytes.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]}}),
+            &["document"],
+            true,
+        ),
+        tool(
             "cansim_session_inspect",
             "Passive current-run recovery and bounded raw-linked status/trace. Empty shared owners report has_workspace:false and revision0. No Start or clock advancement; historical status may reference an evicted raw row.",
             json!({}),
@@ -607,6 +614,15 @@ impl McpServer {
                             json!({"api_version":1,"valid":true,"executable":false,"mode":"virtual","project_id":spec.project_id,"revision":spec.revision.to_string(),"name":spec.name,"version":spec.version,"network_count":spec.networks.len(),"participant_count":spec.participants.len(),"connection_count":spec.connections.len(),"evidence":"Topology validation only; ECU behavior, session execution, LIN and physical bindings are not implemented by this operation."}),
                         )
                     }
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+        if name == "cansim_arxml_matrix_inspect" {
+            let input: Document = params(Some(raw))?;
+            return Ok(
+                match cansim_application::inspect_arxml_matrix(&input.document) {
+                    Ok(matrix) => result(projection::arxml_matrix(&matrix)),
                     Err(error) => execution_error(error),
                 },
             );

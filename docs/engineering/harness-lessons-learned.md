@@ -883,3 +883,11 @@ Recording replacement review found that changing an attempt's state from
 the failure remains. Derive write-count certainty from retained failure as well
 as lifecycle state, and show finalized fact counts only for saved recordings.
 Tests cover failed and healthy discarded attempts separately.
+
+## 2026-10: Preserve input bytes when a digest identifies a source
+
+The matrix explorer review found that the browser's default UTF-8 decoder
+strips a leading BOM, so a desktop-selected file and the same inline MCP
+document could produce different source digests. Preserve the marker when
+decoding and test the actual native and MCP paths against the same bytes.
+The digest identifies those source bytes, not schema validity or trust.

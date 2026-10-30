@@ -205,6 +205,56 @@ omitted retained rows are not evidence of bus loss. Selection and decoding
 refuse while a desktop background job owns the run. On stale or uncertain
 results, inspect again and decide deliberately; do not automatically retry.
 
+## Inspect an ARXML matrix without a run
+
+`cansim_arxml_matrix_inspect` accepts `{"document": "..."}` with the complete
+inline source. It is available to read-only standalone and attached clients.
+It does not select an interpretation, start or alter a run, read a path,
+persist the source or grant control. For example, from the repository root,
+after building the standalone server, this sends the bundled example:
+
+```sh
+python - <<'PY'
+import json
+import subprocess
+from pathlib import Path
+
+source = Path('examples/arxml/virtual-servo.arxml').read_text(encoding='utf-8')
+requests = [
+    {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+        'protocolVersion': '2025-11-25', 'capabilities': {},
+        'clientInfo': {'name': 'matrix-example', 'version': '1'}}},
+    {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+    {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {
+        'name': 'cansim_arxml_matrix_inspect', 'arguments': {'document': source}}},
+]
+server = subprocess.run(['target/debug/cansim-automation'],
+                        input=''.join(json.dumps(item) + '\n' for item in requests),
+                        text=True, capture_output=True, check=True)
+reply = json.loads(server.stdout.splitlines()[-1])['result']
+if reply['isError']:
+    raise RuntimeError(reply['content'][0]['text'])
+print(json.dumps(reply['structuredContent'], indent=2))
+PY
+```
+
+The result contains `profile`, the SHA-256 `source_digest`, and one `channel`
+with `name`, `path`, and `messages`. Each message has `name`, decimal CAN
+`identifier`, byte `payload_length`, and `signals`; each signal reports `name`,
+absolute frame `start_bit`, `bit_length`, `encoding`, `raw_minimum` and
+`raw_maximum`. These are the *representable encoding range*, not an imported
+valid range or an observed value. The digest identifies exact source bytes;
+it is not a durable cross-source signal binding. Clients can search the complete
+result locally by names and CAN ID, as the desktop does.
+
+This uses the same restricted profile described above: at most 32768 UTF-8
+source bytes, one channel, 16 messages and 16 signals total. The complete
+encoded request must also fit the 65536-byte MCP limit. Unsupported constructs
+(including units, scaling, enumerated values, declared ranges, ECU ownership,
+CAN FD, LIN and cross-file references) are rejected; they are not silently
+reported as absent from arbitrary ARXML files. Errors are returned without
+altering a run, and no physical-value search or live sample is provided.
+
 ## Standalone mode: start read-only
 
 Build once from the repository root:
@@ -244,6 +294,7 @@ Default tools:
 | `cansim_workspace_validate` | Checks inline generated JSON; no file access, Python execution or session replacement. |
 | `cansim_virtual_project_validate` | Checks an inert virtual project without starting it. |
 | `cansim_servo_panel_create` | Creates validated inert JSON for a two-preset virtual servo panel, without opening or saving it. |
+| `cansim_arxml_matrix_inspect` | Inspects bounded inline ARXML definitions independently of any run; see below. |
 | `cansim_session_inspect` | Returns the current Ready/running/stopped state, declared actions, raw-linked status and at most64 raw observations. Reading never advances time. |
 | `cansim_arxml_inspect`, `cansim_arxml_decode` | Inspect the selected interpretation and decode the current run's retained observations; see below. |
 

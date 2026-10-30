@@ -49,6 +49,7 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
   }
   vm.runInNewContext(compile('VirtualMotorWorkspace.tsx'), {exports:out, window, navigator, require(name) {
     if (name === './desktopBridge') return {browserPreview:preview, invoke};
+    if (name === './MatrixExplorer') return {MatrixExplorer:()=>null}; // Its asynchronous ownership is tested separately.
     if (name === './dockLayout' || name === './VirtualGraphics') {
       const module = {};
       vm.runInNewContext(compile(name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), {exports:module, require(child) {
