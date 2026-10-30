@@ -68,3 +68,14 @@ identify results by validated network and participant; a real native producer
 fixture exercises the shared-participant case. The reviewer passed the fixes.
 The UI explicitly describes the isolated, finite, unrecorded and Classic-only
 behavior; visual acceptance on the Mac and all physical operation remain open.
+
+The first core gate at `eec79cd` failed only on Rust module ordering in the
+formatter, receipt `target/cansim/validation/1793394291997799000-8023-0/receipt.tsv`.
+After the format-only `74c30e8`, core passed with the virtual environment on
+PATH: `target/cansim/validation/1793394364404732000-9511-0/receipt.tsv`.
+Native and frontend passed on clean `eec79cd` and remain applicable to that
+format-only change: `target/cansim/validation/1793394291997802000-8022-0/receipt.tsv`
+and `target/cansim/validation/1793394296412673000-8257-0/receipt.tsv`.
+A concurrent frontend launcher initially could not execute the Cargo helper;
+no frontend checks started in that attempt. The successful receipt above is
+from the subsequent launch.
