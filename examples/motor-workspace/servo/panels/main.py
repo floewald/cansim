@@ -1,3 +1,10 @@
+# Editor-only names: the generator supplies the live bindings.
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from definitions import Panel, motor
+    from editor_types import actions
+
 # Only presentation: no lifecycle commands, callbacks or hardware selection.
 panel = Panel(title="Servo controls")
 panel.button("Low preset", action=actions.low)

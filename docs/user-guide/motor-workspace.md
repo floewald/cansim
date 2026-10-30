@@ -75,7 +75,7 @@ time 0 and applies at the next strictly future 10 ms plant tick. Plant state
 advances before status at a shared instant. No physical wall-clock delay or
 measured shaft position is implied.
 
-## Define your own panel without imports
+## Define your own panel with injected definitions
 
 The example authoring workspace now separates behavior and layout:
 
@@ -87,13 +87,39 @@ examples/motor-workspace/servo/
 
 The generator supplies `MotorWorkspace`/`TargetAction` to the config file, and
 `Panel`/`actions`/`motor` to the panel file. These are two separate namespaces;
-neither file needs boilerplate imports. `config/workspace.py` must export
+the names used at generation time still come from the generator.
+The examples also import `TYPE_CHECKING` and put editor-only imports behind
+that guard; those imports do not replace the injected runtime objects.
+`config/workspace.py` must export
 `workspace`; `panels/main.py` must export `panel`. Exactly these entrypoints run,
 not every Python file in those folders. Normal Python helpers/imports remain
 possible during **explicit trusted generation**, never in the running engine.
 Run the generator, not `python3 config/workspace.py` or `python3 panels/main.py`
-directly. Ordinary editor checks may flag the supplied names as undefined;
-completion/stubs and the editor extension remain later authoring work.
+directly. The examples include a small static typing setup, not a Cansim editor
+extension or a replacement validator.
+
+To try this in VS Code, open `examples/motor-workspace` as the workspace folder
+and use Python support with Pylance; its `pyrightconfig.json` identifies these
+four bundled files and their editor-only definitions. Check that the editor
+recognizes `Panel`, `MotorWorkspace`, and `motor` members. Interactive Pylance
+completion has not yet been verified on the Mac; the same source was checked
+with Pyright 1.1.407. If the whole repository is the workspace, configure the
+editor to find this nested project or open it as a separate workspace folder.
+See the [Pylance configuration guide](https://github.com/microsoft/pylance-release/blob/main/docs/howto/settings-troubleshooting.md).
+
+The bundled stub describes only the examples' `actions.low` and `actions.high`;
+it cannot infer action names from an arbitrary edited configuration. For other
+IDs, use `actions["my-preset"]` or update a project-specific static stub, then
+run the generator to validate the actual action references. Static checking
+cannot enforce every runtime constraint or prove an output is safe. Opening a
+file or running Pyright does not generate the JSON; generating executes the
+trusted Python explicitly, and native JSON validation is authoritative.
+
+To repeat the static contract with an installed Pyright, from the repository
+root run `pyright --project examples/motor-workspace/pyrightconfig.json` and
+`python examples/motor-workspace/check_editor_typing.py /path/to/pyright`. The
+latter checks copied examples, deliberate misspellings and a non-execution
+sentinel. The checker is optional developer tooling, not a runtime dependency.
 
 For example, `panels/main.py` contains:
 
