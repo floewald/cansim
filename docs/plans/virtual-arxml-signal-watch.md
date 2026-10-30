@@ -61,3 +61,11 @@ the reviewer passed closure. Focused native/frontend tests and affected-package
 strict lint passed. An initial test fixture lacked a required second action and
 was corrected; it was not a production failure. Full gates, native visual
 acceptance and physical evidence remain open.
+
+Final core, native and frontend gates passed on clean code commit `de50d53`
+with the Python virtual environment on PATH. Local receipts:
+`target/cansim/validation/1793396766026127000-30808-0/receipt.tsv`,
+`target/cansim/validation/1793396767049373000-30885-0/receipt.tsv`, and
+`target/cansim/validation/1793396787730701000-30969-0/receipt.tsv`. The actual
+read-only MCP watch also asserts the `CommandFlags` raw-1 label and original
+command bytes. Native visual and physical acceptance are not established.
