@@ -34,8 +34,12 @@ proof.
 
 The separate [standalone LIN tracer](../plans/virtual-lin-tracer.md) now owns
 one bounded logical LIN schedule and virtual clock, with typed header and
-response evidence and enhanced checksum. It is independent of the existing CAN
-session: mixed CAN/LIN execution and a shared scheduler are not implemented.
+response evidence and enhanced checksum. It retains its standalone clock and
+API. A separate bounded
+[CAN/LIN timeline example](../plans/virtual-can-lin-timeline.md) drives the
+clock-free LIN behavior and a CAN motor fixture from the existing CAN session
+scheduler. This transitional composition is not yet a general protocol-neutral
+project runtime, cross-protocol gateway or mixed recording.
 
 ## Target contract
 

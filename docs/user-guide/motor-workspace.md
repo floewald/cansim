@@ -313,6 +313,22 @@ source definition. This synthetic probe is not the servo, an ECU measurement,
 a recording or physical CAN FD evidence. See the [AI guide](virtual-ai-automation.md)
 for the corresponding operation.
 
+### Try the shared CAN and LIN timeline
+
+In Bench, choose **Run virtual CAN and LIN example**. The separate virtual run
+commands the model toward 600 ticks and advances one shared clock to 50 ms;
+the model position is 5 ticks. Its timeline shows the original Classic CAN
+command and status observations alongside five LIN headers and responses.
+At each 10 ms boundary, the CAN status appears before the LIN header and
+response in this example's scheduler order. LIN response entries link to their
+header sequence. CAN and LIN sequence numbers remain local to each protocol;
+the report order is only the order of this example, not a mixed recording.
+
+This does not connect or forward traffic between the protocols, use a physical
+interface, or demonstrate physical timing. It is an owned virtual fixture, not
+an imported ECU setup. The [AI guide](virtual-ai-automation.md) describes the
+same example for permitted automation.
+
 ### Configure an isolated virtual motor project
 
 In Bench, **Configure virtual motor project** opens a separate finite virtual

@@ -588,6 +588,31 @@ import LDF, record, route between networks or control hardware. Read-only or
 revoked clients cannot invoke it. It is a bounded example, not general LIN
 compatibility; a failed call is not automatically retried.
 
+### Run the shared virtual CAN and LIN timeline
+
+An authorized virtual-control client can call `cansim_virtual_can_lin_demo`
+with `{}`. A private virtual session sends one motor-target-v1 Classic CAN
+command at time zero and advances one deterministic scheduler to 50 ms. The
+same scheduler runs the motor and a separate LIN unconditional slot every
+10 ms. No LIN frame is sent or derived from a CAN frame: the example shows
+coexistence on a common virtual timeline, not a gateway or forwarding rule.
+
+The result contains 16 ordered original events: six CAN observations and five
+LIN header/response pairs. Each event has a report-local `event_order`, a
+nullable scheduler `dispatch_order`, its virtual timestamp, network and source,
+and a `protocol` tag. CAN `sequence` is the original CAN journal sequence;
+LIN `sequence` is the original LIN-local sequence, with `header_sequence`
+linking each response. These sequences have separate scopes. The initial CAN
+command has no scheduler dispatch; each LIN pair shares one dispatch. At equal
+times the registered motor publishes first, then the LIN header and response.
+Report order is not a persistent mixed-protocol journal or recording.
+
+This isolated example leaves the active workspace untouched and requires a
+virtual-control grant. It makes no claims about physical timing, hardware,
+CAN FD fixture traffic, imported definitions, LDF, synchronized physical
+clocks, general mixed-project execution or recording. Read-only and revoked
+clients cannot run it.
+
 ### Create a virtual servo panel definition
 
 `cansim_servo_panel_create` is available to read-only clients. Give it

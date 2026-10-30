@@ -5,7 +5,7 @@
 //! A header represents a break, sync byte 0x55 and protected identifier. The
 //! break and sync are logical components, not simulated electrical transitions
 //! or wire durations. A response is a separate fact linked to its header. This
-//! module provides neither hardware operations nor synchronization with CAN.
+//! module provides neither hardware operations nor cross-protocol session coordination.
 
 use cansim_core::VirtualClock;
 use cansim_core::VirtualInstant;
@@ -105,26 +105,96 @@ pub struct LinEvent {
     pub fact: LinFact,
 }
 
+/// Clock-free LIN-owned unconditional behavior for the finite five-slot profile.
+///
+/// A session coordinator supplies the actual due instant and routes only this
+/// behavior's own wake-ups. No CAN session, shared journal or wall clock is
+/// owned here. Returned sequence numbers are local to this LIN behavior.
+#[derive(Debug)]
+pub struct LinUnconditionalBehavior {
+    identifier: LinIdentifier,
+    payload: Vec<u8>,
+    checksum: u8,
+    dispatched_slots: u8,
+}
+impl LinUnconditionalBehavior {
+    /// Validate one repeating response without scheduling or advancing time.
+    pub fn new(identifier: LinIdentifier, payload: &[u8]) -> Result<Self, LinError> {
+        let checksum = enhanced_checksum(identifier.protected(), payload)?;
+        Ok(Self {
+            identifier,
+            payload: payload.to_vec(),
+            checksum,
+            dispatched_slots: 0,
+        })
+    }
+
+    /// Cansim-owned ID 0x10, payload 4a 55 93 e5, enhanced checksum 0x96.
+    #[must_use]
+    pub fn bundled_demo() -> Self {
+        Self::new(
+            LinIdentifier::new(0x10).expect("fixed ID"),
+            &[0x4a, 0x55, 0x93, 0xe5],
+        )
+        .expect("fixed payload")
+    }
+
+    /// Next exact profile deadline, or none once all five slots were emitted.
+    #[must_use]
+    pub fn next_due(&self) -> Option<VirtualInstant> {
+        (self.dispatched_slots < 5)
+            .then(|| VirtualInstant::from_nanos(u64::from(self.dispatched_slots + 1) * SLOT_NANOS))
+    }
+
+    /// Emit one ordered logical header/response pair at the exact next deadline.
+    /// Incorrect, repeated, skipped or exhausted deadlines fail before mutation.
+    pub fn dispatch_due(&mut self, at: VirtualInstant) -> Result<[LinEvent; 2], LinError> {
+        let expected = self.next_due();
+        if expected != Some(at) {
+            return Err(LinError::UnexpectedSlot {
+                expected,
+                actual: at,
+            });
+        }
+        let sequence = u64::from(self.dispatched_slots) * 2 + 1;
+        let pair = [
+            LinEvent {
+                sequence,
+                at,
+                fact: LinFact::Header {
+                    identifier: self.identifier,
+                    protected_id: self.identifier.protected(),
+                },
+            },
+            LinEvent {
+                sequence: sequence + 1,
+                at,
+                fact: LinFact::Response {
+                    header_sequence: sequence,
+                    responder: LinParticipant::Responder,
+                    payload: self.payload.clone(),
+                    checksum: self.checksum,
+                },
+            },
+        ];
+        self.dispatched_slots += 1;
+        Ok(pair)
+    }
+}
+
 /// One standalone virtual clock and finite five-slot schedule, not a CAN session.
 #[derive(Debug)]
 pub struct LinSession {
     clock: VirtualClock,
-    identifier: LinIdentifier,
-    payload: Vec<u8>,
-    checksum: u8,
-    next_slot_ns: u64,
+    behavior: LinUnconditionalBehavior,
     events: Vec<LinEvent>,
 }
 impl LinSession {
     /// Construct one repeating signal-frame response without starting time.
     pub fn new(identifier: LinIdentifier, payload: &[u8]) -> Result<Self, LinError> {
-        let checksum = enhanced_checksum(identifier.protected(), payload)?;
         Ok(Self {
             clock: VirtualClock::new(),
-            identifier,
-            payload: payload.to_vec(),
-            checksum,
-            next_slot_ns: SLOT_NANOS,
+            behavior: LinUnconditionalBehavior::new(identifier, payload)?,
             events: Vec::new(),
         })
     }
@@ -155,32 +225,11 @@ impl LinSession {
         if target.as_nanos() > END_NANOS {
             return Err(LinError::TimeLimit);
         }
-        while self.next_slot_ns <= target.as_nanos() {
-            let at = VirtualInstant::from_nanos(self.next_slot_ns);
+        while let Some(at) = self.behavior.next_due().filter(|at| *at <= target) {
             self.clock
                 .advance_to(at)
                 .map_err(|_| LinError::BackwardTime)?;
-            let sequence = self.events.len() as u64 + 1;
-            self.events.push(LinEvent {
-                sequence,
-                at,
-                fact: LinFact::Header {
-                    identifier: self.identifier,
-                    protected_id: self.identifier.protected(),
-                },
-            });
-            self.events.push(LinEvent {
-                sequence: sequence + 1,
-                at,
-                fact: LinFact::Response {
-                    header_sequence: sequence,
-                    responder: LinParticipant::Responder,
-                    payload: self.payload.clone(),
-                    checksum: self.checksum,
-                },
-            });
-            // Bound of five slots guarantees the addition cannot overflow.
-            self.next_slot_ns += SLOT_NANOS;
+            self.events.extend(self.behavior.dispatch_due(at)?);
         }
         self.clock
             .advance_to(target)
@@ -196,6 +245,13 @@ pub enum LinError {
     InvalidPayloadLength(usize),
     BackwardTime,
     TimeLimit,
+    /// The coordinator routed an incorrect, repeated, skipped or exhausted slot.
+    UnexpectedSlot {
+        /// Next expected due instant; none means the schedule is complete.
+        expected: Option<VirtualInstant>,
+        /// The incorrect instant supplied by the coordinator.
+        actual: VirtualInstant,
+    },
 }
 impl fmt::Display for LinError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -211,6 +267,12 @@ impl fmt::Display for LinError {
             }
             Self::BackwardTime => write!(f, "LIN virtual time cannot move backwards"),
             Self::TimeLimit => write!(f, "LIN virtual run cannot exceed 50 ms"),
+            Self::UnexpectedSlot { expected, actual } => write!(
+                f,
+                "unexpected LIN slot at {} ns; expected {:?}",
+                actual.as_nanos(),
+                expected.map(VirtualInstant::as_nanos)
+            ),
         }
     }
 }

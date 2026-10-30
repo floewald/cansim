@@ -54,9 +54,10 @@ demonstrates real behaviors on separate virtual CAN networks; the
 [configurable motor project](plans/configurable-virtual-motor-project.md) adds
 explicit editable bindings and a reusable saved virtual setup. The bounded
 [virtual FD ARXML tracer](plans/virtual-fd-arxml-trace.md) connects an owned
-16-byte frame to its definition. General project execution and broader FD
-compatibility remain open. CAN FD hardware selection and all physical
-work remain separately scoped.
+16-byte frame to its definition. The bounded [CAN/LIN timeline](plans/virtual-can-lin-timeline.md)
+coordinates distinct protocol facts on one virtual scheduler. General project
+execution, broader FD compatibility and CAN/LIN gateway behavior remain open.
+CAN FD hardware selection and all physical work remain separately scoped.
 
 **AI bridge reliability follow-up:** a macOS server request-read race was
 reproduced and repaired. Controlled loopback experiments show how that race

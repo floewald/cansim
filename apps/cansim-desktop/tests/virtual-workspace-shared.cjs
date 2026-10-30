@@ -49,6 +49,7 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
   }
   vm.runInNewContext(compile('VirtualMotorWorkspace.tsx'), {exports:out, window, navigator, require(name) {
     if (name === './desktopBridge') return {browserPreview:preview, invoke};
+    if (name === './VirtualCanLinDemo') return {VirtualCanLinDemo:()=>null};
     if (name === './VirtualFdArxmlDemo') return {VirtualFdArxmlDemo:()=>null};
     if (name === './VirtualMotorProject') return {VirtualMotorProject:()=>null};
     if (name === './MatrixExplorer') return {MatrixExplorer:()=>null}; // Its asynchronous ownership is tested separately.

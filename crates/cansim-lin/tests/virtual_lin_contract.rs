@@ -92,3 +92,73 @@ fn invalid_time_requests_do_not_mutate_clock_or_facts() {
         assert_eq!(run.events(), before);
     }
 }
+
+#[test]
+fn clock_free_slots_match_the_standalone_session_exactly() {
+    use cansim_lin::LinUnconditionalBehavior;
+    let mut behavior = LinUnconditionalBehavior::bundled_demo();
+    let mut events = Vec::new();
+    for ms in [10_u64, 20, 30, 40, 50] {
+        let expected = VirtualInstant::from_nanos(ms * 1_000_000);
+        assert_eq!(behavior.next_due(), Some(expected));
+        events.extend(behavior.dispatch_due(expected).unwrap());
+    }
+    assert_eq!(behavior.next_due(), None);
+    let mut standalone = LinSession::bundled_demo();
+    standalone
+        .advance_to(VirtualInstant::from_nanos(50_000_000))
+        .unwrap();
+    assert_eq!(events, standalone.events());
+}
+
+#[test]
+fn clock_free_slots_reject_early_late_duplicate_skipped_and_exhausted_work_without_mutation() {
+    use cansim_lin::LinUnconditionalBehavior;
+    let mut behavior = LinUnconditionalBehavior::bundled_demo();
+    let t10 = VirtualInstant::from_nanos(10_000_000);
+    let t20 = VirtualInstant::from_nanos(20_000_000);
+    for wrong in [
+        VirtualInstant::ZERO,
+        VirtualInstant::from_nanos(9_999_999),
+        t20,
+    ] {
+        assert!(behavior.dispatch_due(wrong).is_err());
+        assert_eq!(behavior.next_due(), Some(t10));
+    }
+    let [header, response] = behavior.dispatch_due(t10).unwrap();
+    assert_eq!((header.sequence, response.sequence), (1, 2));
+    assert!(behavior.dispatch_due(t10).is_err());
+    assert_eq!(behavior.next_due(), Some(t20));
+    for ms in [20_u64, 30, 40, 50] {
+        behavior
+            .dispatch_due(VirtualInstant::from_nanos(ms * 1_000_000))
+            .unwrap();
+    }
+    assert!(
+        behavior
+            .dispatch_due(VirtualInstant::from_nanos(60_000_000))
+            .is_err()
+    );
+    assert_eq!(behavior.next_due(), None);
+    assert!(LinUnconditionalBehavior::new(LinIdentifier::new(0x10).unwrap(), &[]).is_err());
+    assert!(LinUnconditionalBehavior::new(LinIdentifier::new(0x10).unwrap(), &[0; 9]).is_err());
+}
+
+#[test]
+fn extracted_slots_preserve_nondefault_standalone_frame() {
+    use cansim_lin::LinUnconditionalBehavior;
+    let id = LinIdentifier::new(0x11).unwrap();
+    let mut behavior = LinUnconditionalBehavior::new(id, &[1, 2, 3]).unwrap();
+    let mut separate = Vec::new();
+    while let Some(due) = behavior.next_due() {
+        separate.extend(behavior.dispatch_due(due).unwrap());
+    }
+    let mut standalone = LinSession::new(id, &[1, 2, 3]).unwrap();
+    standalone
+        .advance_to(VirtualInstant::from_nanos(50_000_000))
+        .unwrap();
+    assert_eq!(separate, standalone.events());
+    assert!(
+        matches!(&separate[1].fact, LinFact::Response { payload, .. } if payload == &[1, 2, 3])
+    );
+}

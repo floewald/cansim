@@ -18,8 +18,11 @@ operations use the same application validation and probe.
 
 The [virtual LIN tracer](../plans/virtual-lin-tracer.md) uses its own typed
 header/response semantics and standalone virtual clock. Its bounded example
-is exposed through one application report to the desktop and MCP; it does not
-attach to the existing CAN run, prove shared timing or access hardware.
+is exposed through one application report to the desktop and MCP. A separate
+[CAN/LIN timeline example](../plans/virtual-can-lin-timeline.md) drives both
+fixtures using the CAN session scheduler as a transitional coordinator, while
+retaining typed protocol facts and independent local sequences. It is not a
+general mixed project, recording, gateway or physical time correlation.
 
 The virtual Analysis workspace can discover candidates in the host-configured
 `virtual-motor` recording root after restart. A bounded worker scans names and

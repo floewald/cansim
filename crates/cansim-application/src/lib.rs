@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 mod background_virtual_workspace;
 mod virtual_arxml;
 mod virtual_automation;
+mod virtual_can_lin;
 mod virtual_fd_arxml;
 mod virtual_lin_demo;
 mod virtual_motor_project;
@@ -32,6 +33,9 @@ pub use virtual_arxml::{
 pub use virtual_automation::{
     SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,
     VirtualAutomationSnapshot, VirtualAutomationWorkspace,
+};
+pub use virtual_can_lin::{
+    MixedVirtualEvent, MixedVirtualFact, VirtualCanLinReport, virtual_can_lin_demo,
 };
 pub use virtual_fd_arxml::{VirtualFdArxmlReport, virtual_fd_arxml_demo};
 pub use virtual_lin_demo::{VirtualLinReport, virtual_lin_demo};
