@@ -58,6 +58,12 @@ The user is reviewing UI over the weekend. Active branch
 separate debug/editor roadmap. Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
+The Python editor-support and debugger-direction slice [PR141](https://github.com/floewald/cansim/pull/141)
+merged at `85994b1`. Branch `codex/vscode-workspace-validation` starts at that
+synchronized main; its [plan](vscode-workspace-validation.md) tests a deliberate
+saved virtual-workspace validation command as an optional VS Code companion.
+No debugger connection or physical action is authorized.
+
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.
 [PR126](https://github.com/floewald/cansim/pull/126) merged at `ac1a985`, and
