@@ -9,7 +9,11 @@ matrix explorer, with physical movement as a later separately authorized
 outcome and CAN FD/LIN after colleague approval. `codex/servo-matrix-explorer`
 starts from synchronized main `a1527ae`; the [plan](servo-matrix-explorer.md)
 records the bounded first explorer and the backlog captures the larger demo
-workflow. No physical action or gateway-worktree access is authorized.
+workflow. Review, full core/native gates at `4981d8e` and full frontend gate at
+`96f2bf9` passed; integrate the branch and synchronize main. Native visual
+review is pending while the Mac is locked. Next consider the explicitly
+requested searchable named-value subset of ARXML, with an owned example and
+independent reference. No physical action or gateway-worktree access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.
