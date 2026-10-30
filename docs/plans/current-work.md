@@ -34,9 +34,10 @@ merged at `3d15ca8`. The next branch `codex/configurable-virtual-motor-project`
 starts at synchronized main. Its [plan](configurable-virtual-motor-project.md)
 adds explicit saved bindings and isolated execution on existing virtual CAN.
 Independent review and core/native/frontend gates passed at `74c30e8` (native
-and frontend at `eec79cd`, followed only by a format-only change). Integrate
-this slice, synchronize main and then prepare the virtual FD matrix-to-trace
-example. Native UI review and user feedback remain pending. No physical action or gateway-worktree
+and frontend at `eec79cd`, followed only by a format-only change). [PR136](https://github.com/floewald/cansim/pull/136)
+merged at `7294778`. The active branch `codex/virtual-fd-arxml-trace` starts
+from synchronized main and its [plan](virtual-fd-arxml-trace.md) connects an
+owned 16-byte FD example to bounded ARXML interpretation. Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU

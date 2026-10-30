@@ -103,12 +103,14 @@ fn same_standard_identifier_with_wrong_form_or_length_is_structurally_rejected()
     assert_eq!(
         definition.decode(&remote).structural_rejection(),
         Some(&StructuralRejection::WrongFrameForm {
+            expected: CanFrameForm::ClassicData,
             actual: CanFrameForm::ClassicRemote,
         })
     );
     assert_eq!(
         definition.decode(&fd).structural_rejection(),
         Some(&StructuralRejection::WrongFrameForm {
+            expected: CanFrameForm::ClassicData,
             actual: CanFrameForm::FdData,
         })
     );

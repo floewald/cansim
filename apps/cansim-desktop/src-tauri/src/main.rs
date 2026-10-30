@@ -19,6 +19,7 @@ mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
+mod virtual_fd_arxml;
 mod virtual_motor_project;
 mod virtual_motor_workspace;
 mod workspace_panel;
@@ -999,8 +1000,13 @@ fn desktop_definition_decode(observation: &MotorDbcTraceObservation) -> DesktopD
 
 fn structural_rejection_text(reason: &StructuralRejection) -> String {
     match reason {
-        StructuralRejection::WrongFrameForm { actual } => {
-            format!("requires Classic CAN data, observed {actual:?}")
+        StructuralRejection::WrongFrameForm { expected, actual } => {
+            let expected = match expected {
+                cansim_core::CanFrameForm::ClassicData => "Classic CAN data",
+                cansim_core::CanFrameForm::ClassicRemote => "Classic CAN remote",
+                cansim_core::CanFrameForm::FdData => "CAN FD data",
+            };
+            format!("requires {expected}, observed {actual:?}")
         }
         StructuralRejection::WrongPayloadLength { expected, actual } => {
             format!("requires DLC {expected}, observed payload length {actual}")
@@ -1580,6 +1586,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             matrix_explorer::inspect_servo_arxml_matrix,
+            matrix_explorer::inspect_virtual_fd_example_matrix,
+            virtual_fd_arxml::run_virtual_fd_arxml_demo,
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
             virtual_motor_workspace::load_virtual_servo_example,
@@ -1671,6 +1679,25 @@ fn development_recording_fixture_path() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn wrong_frame_form_reports_the_expected_form() {
+        use super::StructuralRejection;
+        use cansim_core::CanFrameForm;
+        assert_eq!(
+            super::structural_rejection_text(&StructuralRejection::WrongFrameForm {
+                expected: CanFrameForm::FdData,
+                actual: CanFrameForm::ClassicData,
+            }),
+            "requires CAN FD data, observed ClassicData"
+        );
+        assert_eq!(
+            super::structural_rejection_text(&StructuralRejection::WrongFrameForm {
+                expected: CanFrameForm::ClassicData,
+                actual: CanFrameForm::FdData,
+            }),
+            "requires Classic CAN data, observed FdData"
+        );
+    }
     use super::*;
     use cansim_core::CanTxId;
     use cansim_physical::{

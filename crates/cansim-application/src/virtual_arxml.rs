@@ -46,6 +46,8 @@ pub struct ArxmlMatrixMessage {
     pub name: String,
     pub identifier: u32,
     pub payload_length: u8,
+    /// Expected frame form from the imported triggering, independent of length.
+    pub frame_form: String,
     pub signals: Vec<ArxmlMatrixSignal>,
 }
 
@@ -98,6 +100,14 @@ pub fn inspect_arxml_matrix(source: &str) -> Result<ArxmlMatrix, String> {
                     name: message.name().into(),
                     identifier: message.identifier(),
                     payload_length: message.payload_length(),
+                    frame_form: match message.frame_form() {
+                        cansim_core::CanFrameForm::ClassicData => "classic_data",
+                        cansim_core::CanFrameForm::FdData => "fd_data",
+                        cansim_core::CanFrameForm::ClassicRemote => {
+                            unreachable!("ARXML data profile excludes remote frames")
+                        }
+                    }
+                    .into(),
                     signals: message
                         .signals()
                         .iter()

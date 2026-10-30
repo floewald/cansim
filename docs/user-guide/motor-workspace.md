@@ -295,10 +295,23 @@ conversion and optional unit can also be shown. For the bundled `ModelPosition`,
 raw model ticks divided by 10 give percent of simulated model stroke; this is
 not a physical shaft measurement or a declared valid range. Other conversion
 forms, declared ranges and ECU ownership remain unsupported. It is limited to
-one Classic CAN channel, 16 messages, 16 signals and a 32,768-byte source; unsupported content is
-rejected. This is not general industrial ARXML, CAN FD or LIN compatibility.
+one CAN channel, 16 messages, 16 signals and a 32,768-byte source. It accepts
+Classic data frames and an explicitly declared 16-byte FD subset; unsupported
+content is rejected. This is not general industrial ARXML, CAN FD or LIN compatibility.
 Observed values belong to a separate trace. The [AI guide](virtual-ai-automation.md)
 describes the equivalent read-only operation.
+
+### Try the virtual CAN FD matrix and trace
+
+In **Matrix explorer**, choose **Open bundled CAN FD matrix** and select
+`ProbeValue` in message `ProbeFrame` (`0x321`). Its definition uses a 16-byte
+FD frame and places the unsigned signal at bit 80. In Bench, **Virtual CAN FD
+ARXML example** runs a separate virtual frame and interprets its original
+observation with this matrix. It shows the bytes, DLC and FD flags, plus raw
+`677` and exact converted value `67.7` probe units. The digest identifies the
+source definition. This synthetic probe is not the servo, an ECU measurement,
+a recording or physical CAN FD evidence. See the [AI guide](virtual-ai-automation.md)
+for the corresponding operation.
 
 ### Configure an isolated virtual motor project
 

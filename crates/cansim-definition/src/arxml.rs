@@ -2,7 +2,7 @@
 use crate::{
     DefinitionBundle, FrameDecodeOutcome, LinearConversion, MessageDefinition, SignalDefinition,
 };
-use cansim_core::CanFrame;
+use cansim_core::{CanFrame, CanFrameForm};
 use quick_xml::{Reader, events::Event};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -122,7 +122,12 @@ fn allowed(parent: &str, child: &str) -> bool {
         "FRAME-TRIGGERINGS" => child == "CAN-FRAME-TRIGGERING",
         "CAN-FRAME-TRIGGERING" => matches!(
             child,
-            "SHORT-NAME" | "FRAME-REF" | "CAN-ADDRESSING-MODE" | "IDENTIFIER"
+            "SHORT-NAME"
+                | "FRAME-REF"
+                | "CAN-ADDRESSING-MODE"
+                | "CAN-FRAME-RX-BEHAVIOR"
+                | "CAN-FRAME-TX-BEHAVIOR"
+                | "IDENTIFIER"
         ),
         "CAN-FRAME" => matches!(
             child,
@@ -423,6 +428,8 @@ fn only(node: &Node, required: &[&str], repeated: &[&str]) -> Result<(), ArxmlIm
         "SHORT-NAME"
             | "FRAME-REF"
             | "CAN-ADDRESSING-MODE"
+            | "CAN-FRAME-RX-BEHAVIOR"
+            | "CAN-FRAME-TX-BEHAVIOR"
             | "IDENTIFIER"
             | "FRAME-LENGTH"
             | "PACKING-BYTE-ORDER"
@@ -487,7 +494,7 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
                 "CAN-ADDRESSING-MODE",
                 "IDENTIFIER",
             ],
-            &[],
+            &["CAN-FRAME-RX-BEHAVIOR", "CAN-FRAME-TX-BEHAVIOR"],
         ),
         "CAN-FRAME" => (
             &["SHORT-NAME", "FRAME-LENGTH", "PDU-TO-FRAME-MAPPINGS"],
@@ -589,6 +596,27 @@ fn validate(n: &Node) -> Result<(), ArxmlImportError> {
         validate(c)?;
     }
     Ok(())
+}
+// Classic is the existing implicit profile. FD requires both explicit tags;
+// conflicting, partial or unknown behavior is never guessed from payload size.
+fn trigger_form(trigger: &Node) -> Result<CanFrameForm, ArxmlImportError> {
+    let rx: Vec<_> = trigger
+        .children
+        .iter()
+        .filter(|n| n.tag == "CAN-FRAME-RX-BEHAVIOR")
+        .collect();
+    let tx: Vec<_> = trigger
+        .children
+        .iter()
+        .filter(|n| n.tag == "CAN-FRAME-TX-BEHAVIOR")
+        .collect();
+    match (rx.as_slice(), tx.as_slice()) {
+        ([], []) => Ok(CanFrameForm::ClassicData),
+        ([rx], [tx]) if rx.text.trim() == "CAN-FD" && tx.text.trim() == "CAN-FD" => {
+            Ok(CanFrameForm::FdData)
+        }
+        _ => err("FD requires exactly one CAN-FD RX behavior and TX behavior"),
+    }
 }
 fn coefficient(text: &str) -> Result<i64, ArxmlImportError> {
     let text = text.trim();
@@ -730,9 +758,12 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
         if !names.insert(name.clone()) {
             return err("duplicate message name");
         }
+        let form = trigger_form(trigger)?;
         let length = frame.number("FRAME-LENGTH")?;
-        if length > 8 {
-            return err("invalid frame length");
+        if (form == CanFrameForm::ClassicData && length > 8)
+            || (form == CanFrameForm::FdData && length != 16)
+        {
+            return err("invalid frame length for supported form");
         }
         let mapping = frame
             .one("PDU-TO-FRAME-MAPPINGS")?
@@ -740,13 +771,13 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
         mapping.name()?;
         byte_order(mapping)?;
         let pdu_start = mapping.number("START-POSITION")?;
-        if pdu_start % 8 != 0 || pdu_start > 64 {
+        if pdu_start % 8 != 0 || pdu_start > length * 8 {
             return err("invalid PDU start");
         }
         let pdu = resolve(mapping, "PDU-REF", "I-SIGNAL-I-PDU", &objects)?;
         used.insert(std::ptr::from_ref(pdu));
         let pdu_length = pdu.number("LENGTH")?;
-        if pdu_length > 8 || pdu_start + pdu_length * 8 > length * 8 {
+        if pdu_length > length || pdu_start + pdu_length * 8 > length * 8 {
             return err("PDU exceeds frame");
         }
         let mut signals: Vec<SignalDefinition> = Vec::new();
@@ -769,7 +800,8 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
             }
             let bits = signal.number("LENGTH")?;
             let start = m.number("START-POSITION")?;
-            if !(1..=16).contains(&bits) || start > 64 || start + bits > pdu_length * 8 {
+            if !(1..=16).contains(&bits) || start > pdu_length * 8 || start + bits > pdu_length * 8
+            {
                 return err("signal exceeds PDU or unsupported length");
             }
             let system = resolve(signal, "SYSTEM-SIGNAL-REF", "SYSTEM-SIGNAL", &objects)?;
@@ -902,6 +934,7 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
             identifier: id as u32,
             name,
             payload_length: length as u8,
+            frame_form: form,
             signals,
         });
     }

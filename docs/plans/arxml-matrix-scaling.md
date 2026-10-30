@@ -1,5 +1,8 @@
 # Bounded ARXML scaling and units
 
+Status note: the later [virtual FD tracer](virtual-fd-arxml-trace.md) extends
+this historical Classic-only scope with one explicitly declared 16-byte form.
+
 Branch `codex/arxml-matrix-scaling` from synchronized main `d6bd43a`.
 The user authorized a software batch toward the colleague's workflow: richer
 matrix information, a configurable virtual rest bus, virtual CAN FD and an

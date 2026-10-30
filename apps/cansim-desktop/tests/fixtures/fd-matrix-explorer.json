@@ -1,0 +1,33 @@
+{
+  "channel": {
+    "messages": [
+      {
+        "frameForm": "fd_data",
+        "identifier": 801,
+        "name": "ProbeFrame",
+        "payloadLength": 16,
+        "signals": [
+          {
+            "bitLength": 16,
+            "conversion": {
+              "denominator": "10",
+              "factorNumerator": "1",
+              "offsetNumerator": "0",
+              "unit": "probe units"
+            },
+            "encoding": "unsigned-little-endian",
+            "name": "ProbeValue",
+            "namedValues": [],
+            "rawMaximum": 65535,
+            "rawMinimum": 0,
+            "startBit": 80
+          }
+        ]
+      }
+    ],
+    "name": "VirtualFD",
+    "path": "/Clusters/VirtualFdProbe/VirtualFD"
+  },
+  "profile": "cansim-arxml-can-v1",
+  "sourceDigest": "ce4c6c6bf070ca0c44bd7a24565c15448be024ee4133d4b8ddaa2c34aded4332"
+}
