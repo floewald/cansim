@@ -19,7 +19,7 @@
     "test:shell": "node tests/workbench-shell.cjs",
     "test:settings": "node tests/recording-storage-settings.cjs",
     "test:finite-recordings": "node tests/finite-recordings.cjs",
-    "test:virtual-workspace": "node tests/dock-layout.cjs && node tests/detached-entry.cjs && node tests/virtual-workspace.cjs && node tests/virtual-workspace-shared.cjs && node tests/virtual-workspace-recording.cjs && node tests/arxml-virtual.cjs && node tests/matrix-explorer.cjs",
+    "test:virtual-workspace": "node tests/dock-layout.cjs && node tests/detached-entry.cjs && node tests/virtual-workspace.cjs && node tests/virtual-workspace-shared.cjs && node tests/virtual-trace-filter.cjs && node tests/virtual-workspace-recording.cjs && node tests/arxml-virtual.cjs && node tests/matrix-explorer.cjs",
     "test:hardware": "node tests/hardware-device-list.cjs && node tests/can-hardware-setup.cjs",
     "test:chart": "node tests/engineering-chart.cjs",
     "test:chart-viewport": "node tests/chart-viewport.cjs",
