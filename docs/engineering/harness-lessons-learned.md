@@ -891,3 +891,7 @@ strips a leading BOM, so a desktop-selected file and the same inline MCP
 document could produce different source digests. Preserve the marker when
 decoding and test the actual native and MCP paths against the same bytes.
 The digest identifies those source bytes, not schema validity or trust.
+The later trace-label review found the same default decoder in a second local
+file entry point. Matching workflows must preserve bytes consistently at each
+entry point, not only in the first viewer; its real component file-input test
+now covers the marker too.

@@ -179,8 +179,9 @@ This is a deliberately restricted first importer, not general K-matrix or
 AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
 frames and explicit unsigned little-endian signals. The profile accepts the
 restricted `TEXTTABLE` labels described below for matrix exploration, but this
-trace displays raw values only; it does not display labels or scaled engineering
-values.
+trace displays raw values and, when the selected definition supplies one for
+the observed raw value, its named-value label. It does not display scaled
+engineering values.
 Unsupported content fails rather than being interpreted approximately. The
 selected channel is an interpretation bound to the fixed virtual motor bus,
 not independent evidence of a channel. The source is limited to 32768 UTF-8
@@ -202,8 +203,13 @@ make an otherwise acceptable document too large for a request.
 The decode response identifies the run, selection revision, SHA-256 digest,
 virtual time and omitted observations, and includes original frames with each
 result. Each sample's zero-based `signal_index` refers to that response's
-`signal_names` array; `raw_value` is a decimal string. Match those identities
-before associating it with another snapshot;
+`signal_names` array; `raw_value` is a decimal string. A sample with an
+imported label also has a zero-based `label_index` into that response's
+`label_catalog` array. The index is local to this response and its selected
+source; a sample without `label_index` has no label for that raw value and is
+not automatically invalid. Labels interpret the original frame; they are not
+raw evidence, observed motor movement, or stored recording facts. Match those
+identities before associating it with another snapshot;
 omitted retained rows are not evidence of bus loss. Selection and decoding
 refuse while a desktop background job owns the run. On stale or uncertain
 results, inspect again and decide deliberately; do not automatically retry.

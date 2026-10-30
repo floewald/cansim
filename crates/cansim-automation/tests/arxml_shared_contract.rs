@@ -184,9 +184,12 @@ fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
         mappings.push_str(&format!("<I-SIGNAL-TO-I-PDU-MAPPING><SHORT-NAME>M{bit}</SHORT-NAME><I-SIGNAL-REF DEST=\"I-SIGNAL\">/Signals/{name}</I-SIGNAL-REF><PACKING-BYTE-ORDER>MOST-SIGNIFICANT-BYTE-LAST</PACKING-BYTE-ORDER><START-POSITION>{start}</START-POSITION></I-SIGNAL-TO-I-PDU-MAPPING>"));
         signals.push_str(&format!("<I-SIGNAL><SHORT-NAME>{name}</SHORT-NAME><LENGTH>4</LENGTH><NETWORK-REPRESENTATION-PROPS><SW-DATA-DEF-PROPS-VARIANTS><SW-DATA-DEF-PROPS-CONDITIONAL><BASE-TYPE-REF DEST=\"SW-BASE-TYPE\">/Types/U8</BASE-TYPE-REF></SW-DATA-DEF-PROPS-CONDITIONAL></SW-DATA-DEF-PROPS-VARIANTS></NETWORK-REPRESENTATION-PROPS><SYSTEM-SIGNAL-REF DEST=\"SYSTEM-SIGNAL\">/SystemSignals/{name}</SYSTEM-SIGNAL-REF></I-SIGNAL>"));
         systems.push_str(&format!(
-            "<SYSTEM-SIGNAL><SHORT-NAME>{name}</SHORT-NAME></SYSTEM-SIGNAL>"
+            "<SYSTEM-SIGNAL><SHORT-NAME>{name}</SHORT-NAME><PHYSICAL-PROPS><SW-DATA-DEF-PROPS-VARIANTS><SW-DATA-DEF-PROPS-CONDITIONAL><COMPU-METHOD-REF DEST=\"COMPU-METHOD\">/Methods/Table</COMPU-METHOD-REF></SW-DATA-DEF-PROPS-CONDITIONAL></SW-DATA-DEF-PROPS-VARIANTS></PHYSICAL-PROPS></SYSTEM-SIGNAL>"
         ));
     }
+    // Four 32-byte labels reused by 16 signals reach the parser's limits of
+    // 64 projected entries and 2048 label bytes. Quotes stress nested JSON.
+    let scales = (0..4).map(|i| format!("<COMPU-SCALE><LOWER-LIMIT INTERVAL-TYPE=\"CLOSED\">{i}</LOWER-LIMIT><UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">{i}</UPPER-LIMIT><COMPU-CONST><VT>{i}{}</VT></COMPU-CONST></COMPU-SCALE>", "\"".repeat(31))).collect::<String>();
     let xml = format!(
         r#"<AUTOSAR xmlns="http://autosar.org/schema/r4.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00046.xsd"><AR-PACKAGES>
     <AR-PACKAGE><SHORT-NAME>Clusters</SHORT-NAME><ELEMENTS><CAN-CLUSTER><SHORT-NAME>C</SHORT-NAME><CAN-CLUSTER-VARIANTS><CAN-CLUSTER-CONDITIONAL><PHYSICAL-CHANNELS><CAN-PHYSICAL-CHANNEL><SHORT-NAME>Bus</SHORT-NAME><FRAME-TRIGGERINGS><CAN-FRAME-TRIGGERING><SHORT-NAME>T</SHORT-NAME><FRAME-REF DEST="CAN-FRAME">/Frames/Status</FRAME-REF><CAN-ADDRESSING-MODE>STANDARD</CAN-ADDRESSING-MODE><IDENTIFIER>257</IDENTIFIER></CAN-FRAME-TRIGGERING></FRAME-TRIGGERINGS></CAN-PHYSICAL-CHANNEL></PHYSICAL-CHANNELS></CAN-CLUSTER-CONDITIONAL></CAN-CLUSTER-VARIANTS></CAN-CLUSTER></ELEMENTS></AR-PACKAGE>
@@ -194,7 +197,7 @@ fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
     <AR-PACKAGE><SHORT-NAME>Pdus</SHORT-NAME><ELEMENTS><I-SIGNAL-I-PDU><SHORT-NAME>P</SHORT-NAME><LENGTH>8</LENGTH><I-SIGNAL-TO-PDU-MAPPINGS>{mappings}</I-SIGNAL-TO-PDU-MAPPINGS></I-SIGNAL-I-PDU></ELEMENTS></AR-PACKAGE>
     <AR-PACKAGE><SHORT-NAME>Signals</SHORT-NAME><ELEMENTS>{signals}</ELEMENTS></AR-PACKAGE>
     <AR-PACKAGE><SHORT-NAME>SystemSignals</SHORT-NAME><ELEMENTS>{systems}</ELEMENTS></AR-PACKAGE>
-    <AR-PACKAGE><SHORT-NAME>Types</SHORT-NAME><ELEMENTS><SW-BASE-TYPE><SHORT-NAME>U8</SHORT-NAME><CATEGORY>FIXED_LENGTH</CATEGORY><BASE-TYPE-SIZE>8</BASE-TYPE-SIZE><BASE-TYPE-ENCODING>NONE</BASE-TYPE-ENCODING></SW-BASE-TYPE></ELEMENTS></AR-PACKAGE></AR-PACKAGES></AUTOSAR>"#
+    <AR-PACKAGE><SHORT-NAME>Types</SHORT-NAME><ELEMENTS><SW-BASE-TYPE><SHORT-NAME>U8</SHORT-NAME><CATEGORY>FIXED_LENGTH</CATEGORY><BASE-TYPE-SIZE>8</BASE-TYPE-SIZE><BASE-TYPE-ENCODING>NONE</BASE-TYPE-ENCODING></SW-BASE-TYPE></ELEMENTS></AR-PACKAGE><AR-PACKAGE><SHORT-NAME>Methods</SHORT-NAME><ELEMENTS><COMPU-METHOD><SHORT-NAME>Table</SHORT-NAME><CATEGORY>TEXTTABLE</CATEGORY><COMPU-INTERNAL-TO-PHYS><COMPU-SCALES>{scales}</COMPU-SCALES></COMPU-INTERNAL-TO-PHYS></COMPU-METHOD></ELEMENTS></AR-PACKAGE></AR-PACKAGES></AUTOSAR>"#
     );
     let xml = xml.replace("Status", &"S".repeat(64));
     let prepared = cansim_application::prepare_virtual_arxml(&xml).unwrap();
@@ -230,6 +233,15 @@ fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
     assert_eq!(reply["isError"], false);
     let rows = reply["structuredContent"]["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 64);
+    let actual_catalog = reply["structuredContent"]["label_catalog"]
+        .as_array()
+        .unwrap();
+    assert!(!actual_catalog.is_empty());
+    assert!(
+        actual_catalog
+            .iter()
+            .all(|item| item.as_str().unwrap().len() == 32)
+    );
     let decoded = rows
         .iter()
         .find(|row| {
@@ -246,12 +258,225 @@ fn maximum_retained_trace_with_maximum_signal_names_fits_bridge_reply() {
     }
     worst["provenance"]["id"] = json!(u64::MAX.to_string());
     for sample in worst["decode"]["samples"].as_array_mut().unwrap() {
-        sample["raw_value"] = json!("15");
+        // 16-bit is the largest value in the profile; use it even though
+        // these 16 non-overlapping signals in this fixture are four-bit.
+        sample["raw_value"] = json!("65535");
+        sample["label_index"] = json!(63);
     }
     let mut bounded = reply.clone();
+    // Conservative envelope: 64 distinct labels with maximum total escaped
+    // bytes, all samples labelled, maximum indices and maximum row identities.
+    bounded["structuredContent"]["label_catalog"] = json!(
+        (0..64)
+            .map(|i| format!("{i:02}{}", "\"".repeat(30)))
+            .collect::<Vec<_>>()
+    );
     bounded["structuredContent"]["rows"] = json!(vec![worst; 64]);
+    bounded["structuredContent"]["channel_path"] = json!("P".repeat(512));
+    for field in [
+        "session_revision",
+        "selection_revision",
+        "virtual_time_ns",
+        "omitted_observations",
+    ] {
+        bounded["structuredContent"][field] = json!(u64::MAX.to_string());
+    }
     bounded["content"][0]["text"] = json!(bounded["structuredContent"].to_string());
     let framed = json!({"kind":"Ok", "value":bounded});
+    // Bridge adds a newline; 65536 bytes is the inbound MCP request limit,
+    // whereas this conservative response must fit the 262144-byte reply limit.
     assert!(serde_json::to_vec(&framed).unwrap().len() < 262_144);
+    bridge.close().unwrap();
+}
+
+#[test]
+fn read_only_trace_exposes_only_selected_definition_labels_for_original_frames() {
+    let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+        "../../../examples/motor-workspace/servo.workspace.json"
+    ))
+    .unwrap();
+    let xml = include_str!("../../../examples/arxml/virtual-servo.arxml");
+    let mut runtime = BackgroundVirtualWorkspace::default();
+    let ready = runtime.open(definition, Some(0)).unwrap();
+    let selection = runtime
+        .install_arxml(
+            ready.token,
+            ready.revision,
+            0,
+            cansim_application::prepare_virtual_arxml(xml).unwrap(),
+        )
+        .unwrap();
+    let started = runtime
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    let action = runtime
+        .control(
+            ready.token,
+            Some(started.revision),
+            VirtualAutomationOperation::Action {
+                action_id: "high".into(),
+            },
+        )
+        .unwrap();
+    let original = runtime.project_arxml().unwrap();
+    let owner = Arc::new(Mutex::new(runtime));
+    let mut bridge = DesktopBridge::start(owner.clone(), false).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let response = call(&mut client, "cansim_arxml_decode", json!({}));
+    assert_eq!(
+        response["definition_digest"],
+        selection.digest.as_deref().unwrap()
+    );
+    assert_eq!(response["selection_revision"], "1");
+    let row = response["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| {
+            row["decode"]["samples"].as_array().is_some_and(|samples| {
+                samples.iter().any(|sample| {
+                    response["signal_names"][sample["signal_index"].as_u64().unwrap() as usize]
+                        == "CommandFlags"
+                })
+            })
+        })
+        .expect("real command frame");
+    let flag = row["decode"]["samples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|sample| {
+            response["signal_names"][sample["signal_index"].as_u64().unwrap() as usize]
+                == "CommandFlags"
+        })
+        .unwrap();
+    assert_eq!(flag["raw_value"], "1");
+    let label = flag["label_index"].as_u64().expect("label index") as usize;
+    assert_eq!(response["label_catalog"][label], "Enable command");
+    let sequence = row["sequence"].as_str().unwrap().parse::<u64>().unwrap();
+    let source = original
+        .rows
+        .iter()
+        .find(|item| item.source.sequence == sequence)
+        .unwrap();
+    assert_eq!(row["capture_point"], "virtual_bus_monitor");
+    assert_eq!(row["provenance"]["kind"], "virtual_actor");
+    assert_eq!(
+        row["frame"]["data"],
+        json!(source.source.observation.frame().payload().unwrap())
+    );
+
+    // Same raw observation under a different selected source: point 1 is unlisted.
+    let unlisted = xml
+        .replace(
+            "<LOWER-LIMIT INTERVAL-TYPE=\"CLOSED\">1</LOWER-LIMIT>",
+            "<LOWER-LIMIT INTERVAL-TYPE=\"CLOSED\">2</LOWER-LIMIT>",
+        )
+        .replace(
+            "<UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">1</UPPER-LIMIT>",
+            "<UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">2</UPPER-LIMIT>",
+        );
+    let selected = owner
+        .lock()
+        .unwrap()
+        .install_arxml(
+            ready.token,
+            action.revision,
+            1,
+            cansim_application::prepare_virtual_arxml(&unlisted).unwrap(),
+        )
+        .unwrap();
+    let changed = call(&mut client, "cansim_arxml_decode", json!({}));
+    assert_ne!(changed["definition_digest"], response["definition_digest"]);
+    assert_eq!(
+        changed["definition_digest"],
+        selected.digest.as_deref().unwrap()
+    );
+    let changed_row = changed["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["sequence"] == row["sequence"])
+        .unwrap();
+    assert_eq!(changed_row["frame"], row["frame"]);
+    let flag = changed_row["decode"]["samples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|sample| {
+            changed["signal_names"][sample["signal_index"].as_u64().unwrap() as usize]
+                == "CommandFlags"
+        })
+        .unwrap();
+    assert_eq!(flag["raw_value"], "1");
+    assert!(flag.get("label_index").is_none());
+    assert!(
+        !changed["label_catalog"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "Enable command")
+    );
+
+    // Removing both the reference and method is a valid source without a table.
+    let mut untabled = xml.to_owned();
+    let system_name = untabled
+        .find("<SHORT-NAME>CommandFlags</SHORT-NAME>\n          <PHYSICAL-PROPS>")
+        .unwrap();
+    let props_start = untabled[system_name..].find("<PHYSICAL-PROPS>").unwrap() + system_name;
+    let props_end = untabled[props_start..].find("</PHYSICAL-PROPS>").unwrap()
+        + props_start
+        + "</PHYSICAL-PROPS>".len();
+    untabled.replace_range(props_start..props_end, "");
+    let package_start = untabled
+        .find("<AR-PACKAGE>\n      <SHORT-NAME>CompuMethods</SHORT-NAME>")
+        .unwrap();
+    let package_end = untabled[package_start..].find("</AR-PACKAGE>").unwrap()
+        + package_start
+        + "</AR-PACKAGE>".len();
+    untabled.replace_range(package_start..package_end, "");
+    owner
+        .lock()
+        .unwrap()
+        .install_arxml(
+            ready.token,
+            action.revision,
+            2,
+            cansim_application::prepare_virtual_arxml(&untabled).unwrap(),
+        )
+        .unwrap();
+    let without_table = call(&mut client, "cansim_arxml_decode", json!({}));
+    assert_eq!(without_table["label_catalog"], json!([]));
+    let untabled_row = without_table["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["sequence"] == row["sequence"])
+        .unwrap();
+    assert_eq!(untabled_row["frame"], row["frame"]);
+    assert!(
+        untabled_row["decode"]["samples"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|sample| sample.get("label_index").is_none())
+    );
+    owner
+        .lock()
+        .unwrap()
+        .clear_arxml(ready.token, action.revision, 3)
+        .unwrap();
+    let cleared = client
+        .call_tool("cansim_arxml_decode", &raw(json!({})))
+        .unwrap();
+    assert_eq!(cleared["isError"], true);
+    assert_eq!(
+        owner.lock().unwrap().current().unwrap().revision,
+        action.revision
+    );
     bridge.close().unwrap();
 }

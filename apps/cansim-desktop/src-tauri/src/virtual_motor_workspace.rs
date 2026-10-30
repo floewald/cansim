@@ -32,7 +32,7 @@ fn arxml_trace_json(value: cansim_application::ArxmlTraceProjection) -> serde_js
             let decode = match row.decode {
                 FrameDecodeOutcome::NoMatchingMessage => serde_json::json!({"kind":"noMatch"}),
                 FrameDecodeOutcome::Rejected {message_name, reason} => serde_json::json!({"kind":"rejected","messageName":message_name,"reason":format!("{reason:?}")}),
-                FrameDecodeOutcome::Decoded(message) => serde_json::json!({"kind":"decoded","messageName":message.message_name(),"samples":message.samples().iter().map(|sample|serde_json::json!({"name":sample.signal_name(),"rawValue":sample.raw_value().to_string()})).collect::<Vec<_>>()})
+                FrameDecodeOutcome::Decoded(message) => serde_json::json!({"kind":"decoded","messageName":message.message_name(),"samples":message.samples().iter().map(|sample|serde_json::json!({"name":sample.signal_name(),"rawValue":sample.raw_value().to_string(),"enumLabel":sample.enum_label()})).collect::<Vec<_>>()})
             };
             serde_json::json!({"sequence":row.source.sequence.to_string(),"atNs":row.source.at_ns.to_string(),"decode":decode})
         }).collect::<Vec<_>>()})
@@ -2006,9 +2006,53 @@ mod tests {
             )
             .unwrap();
         let projection = arxml_trace_json(native.0.lock().unwrap().project_arxml().unwrap());
+        let raw_before =
+            serde_json::to_value(&native.get(&ready.token).unwrap().observations).unwrap();
         assert_eq!(projection["token"], ready.token);
         assert_eq!(projection["revision"], advanced.revision);
         assert_eq!(projection["selectionRevision"], selection["revision"]);
+        let decoded_samples: Vec<_> = projection["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["decode"]["samples"].as_array())
+            .flatten()
+            .collect();
+        assert!(
+            decoded_samples
+                .iter()
+                .any(|sample| sample["name"] == "CommandFlags"
+                    && sample["rawValue"] == "1"
+                    && sample["enumLabel"] == "Enable command")
+        );
+        let command_row = projection["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| {
+                row["decode"]["samples"].as_array().is_some_and(|samples| {
+                    samples.iter().any(|sample| {
+                        sample["name"] == "CommandFlags" && sample["enumLabel"] == "Enable command"
+                    })
+                })
+            })
+            .unwrap();
+        assert!(
+            raw_before
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|raw| raw["sequence"] == command_row["sequence"]
+                    && raw["identifier"] == 0x100
+                    && raw["data"] == serde_json::json!([0x58, 0x02, 0x01]))
+        );
+        assert!(
+            decoded_samples
+                .iter()
+                .any(|sample| sample["name"] == "ModelPosition"
+                    && sample["rawValue"] == "10"
+                    && sample.get("enumLabel").is_some_and(|label| label.is_null()))
+        );
         assert!(
             projection["rows"]
                 .as_array()
@@ -2025,6 +2069,36 @@ mod tests {
             native
                 .arxml_install(&ready.token, &advanced.revision, "1", &"x".repeat(32769))
                 .is_err()
+        );
+        let second_source = ARXML_EXAMPLE.replace(
+            "<COMPU-SCALE>\n                <LOWER-LIMIT INTERVAL-TYPE=\"CLOSED\">1</LOWER-LIMIT>\n                <UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">1</UPPER-LIMIT>\n                <COMPU-CONST><VT>Enable command</VT></COMPU-CONST>\n              </COMPU-SCALE>",
+            "",
+        );
+        assert_ne!(second_source, ARXML_EXAMPLE);
+        let replacement = native
+            .arxml_install(&ready.token, &advanced.revision, "1", &second_source)
+            .unwrap();
+        assert_ne!(replacement["digest"], selection["digest"]);
+        let next = arxml_trace_json(native.0.lock().unwrap().project_arxml().unwrap());
+        assert_eq!(next["selectionRevision"], replacement["revision"]);
+        let command = next["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row["decode"]["samples"].as_array().into_iter().flatten())
+            .find(|sample| sample["name"] == "CommandFlags" && sample["rawValue"] == "1")
+            .unwrap();
+        assert!(
+            command
+                .get("enumLabel")
+                .is_some_and(|label| label.is_null()),
+            "unlisted raw value must not acquire a label"
+        );
+        let after_selection = native.get(&ready.token).unwrap();
+        assert_eq!(after_selection.revision, advanced.revision);
+        assert_eq!(
+            serde_json::to_value(&after_selection.observations).unwrap(),
+            raw_before
         );
     }
 
