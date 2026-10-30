@@ -16,10 +16,10 @@ mod hardware_setup;
 mod hardware_setup_storage;
 mod latest_messages;
 mod matrix_explorer;
-mod virtual_motor_project;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
+mod virtual_motor_project;
 mod virtual_motor_workspace;
 mod workspace_panel;
 
