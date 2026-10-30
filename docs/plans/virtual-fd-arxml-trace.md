@@ -66,3 +66,10 @@ UI/API equivalence and documentation. A broader application/automation suite
 was stopped before completion to avoid competing with the final core gate; it
 is not counted as a pass. The final software gates remain to be recorded. Native visual,
 industrial-matrix and physical evidence remain open.
+
+Final core, native and frontend gates passed at clean code commit `fbb9e61`
+with the Python virtual environment on PATH. Local receipts:
+`target/cansim/validation/1793395113213102000-16661-0/receipt.tsv`,
+`target/cansim/validation/1793395114188398000-16782-0/receipt.tsv`, and
+`target/cansim/validation/1793395138031514000-16903-0/receipt.tsv`. The Mac was
+locked during a native visual attempt; no visual acceptance is claimed.

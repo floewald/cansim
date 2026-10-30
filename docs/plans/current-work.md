@@ -37,7 +37,10 @@ Independent review and core/native/frontend gates passed at `74c30e8` (native
 and frontend at `eec79cd`, followed only by a format-only change). [PR136](https://github.com/floewald/cansim/pull/136)
 merged at `7294778`. The active branch `codex/virtual-fd-arxml-trace` starts
 from synchronized main and its [plan](virtual-fd-arxml-trace.md) connects an
-owned 16-byte FD example to bounded ARXML interpretation. Native UI review and user feedback remain pending. No physical action or gateway-worktree
+owned 16-byte FD example to bounded ARXML interpretation. Independent review
+and core/native/frontend gates passed at `fbb9e61`; integration is next,
+followed by a bounded shared-clock CAN/LIN example from synchronized main.
+Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
