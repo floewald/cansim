@@ -12,10 +12,11 @@ and software gates. Native visual review is pending while the Mac is locked.
 The next branch `codex/servo-matrix-named-values` starts at synchronized main
 `d09864a`; its [plan](servo-matrix-named-values.md) extends the supported profile
 with searchable named raw values and an owned servo example. Independent review
-and core/native/frontend gates passed at `efa08db`; integrate and synchronize
-main. The Mac was locked, so a native UI walkthrough remains pending. Next,
-assess the end-to-end demo visually with the user before broader UI design
-decisions. No physical action or gateway-worktree access is authorized.
+and core/native/frontend gates passed at `efa08db`; [PR131](https://github.com/floewald/cansim/pull/131)
+merged at `cbc1cf6`. Branch `codex/servo-demo-user-test` documents the user's
+requested [test walkthrough](../user-guide/servo-demo-user-test.md). The Mac
+was locked, so a native UI walkthrough remains pending. No physical action or
+gateway-worktree access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.
