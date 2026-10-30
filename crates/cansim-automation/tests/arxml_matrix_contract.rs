@@ -31,7 +31,9 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
                 "name":message.name,"identifier":message.identifier,"payload_length":message.payload_length,
                 "signals":message.signals.iter().map(|signal|json!({"name":signal.name,
                     "start_bit":signal.start_bit,"bit_length":signal.bit_length,"encoding":signal.encoding,
-                    "raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum})).collect::<Vec<_>>()
+                    "raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum,
+                    "named_values":signal.named_values.iter().map(|value|json!({"raw_value":value.raw_value,"label":value.label})).collect::<Vec<_>>()
+                })).collect::<Vec<_>>()
             })).collect::<Vec<_>>()}});
     assert_eq!(*result, expected);
     // A UTF-8 BOM is part of the inspected source identity, even when XML
@@ -55,6 +57,20 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
     );
     assert_eq!(bom_reply["structuredContent"]["channel"], result["channel"]);
     assert_eq!(result["profile"], "cansim-arxml-can-v1");
+    let flags = result["channel"]["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|message| message["signals"].as_array().unwrap())
+        .find(|signal| signal["name"] == "CommandFlags")
+        .unwrap();
+    assert_eq!(
+        flags["named_values"],
+        json!([
+            {"raw_value":0,"label":"Disabled command"},
+            {"raw_value":1,"label":"Enable command"}
+        ])
+    );
     assert_eq!(
         result["channel"]["path"],
         "/Clusters/VirtualServo/VirtualCAN"
@@ -83,6 +99,18 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
         )
         .unwrap();
     assert_eq!(unsupported["isError"], true);
+    let unsupported_interval = xml.replacen(
+        "<UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">0</UPPER-LIMIT>",
+        "<UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">2</UPPER-LIMIT>",
+        1,
+    );
+    let interval = client
+        .call_tool(
+            "cansim_arxml_matrix_inspect",
+            &raw(json!({"document":unsupported_interval})),
+        )
+        .unwrap();
+    assert_eq!(interval["isError"], true);
     let too_large = client
         .call_tool(
             "cansim_arxml_matrix_inspect",
@@ -130,4 +158,87 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
             .call_tool("cansim_arxml_matrix_inspect", &raw(json!({"document":xml})))
             .is_err()
     );
+}
+
+#[test]
+fn maximum_named_value_projection_fits_private_bridge_envelope() {
+    // Conservatively maximize message and signal names, channel path, numeric
+    // fields, and the total entry/label limits. Quote characters maximize
+    // JSON escaping in both structured content and its nested text fallback.
+    let signals = (0..16)
+        .map(|_| json!({"name":"S".repeat(64),"start_bit":63,"bit_length":16,
+            "encoding":"unsigned-little-endian","raw_minimum":0,"raw_maximum":65535,
+            "named_values":(0..4).map(|n|json!({"raw_value":65535-n,"label":"\"".repeat(32)})).collect::<Vec<_>>()
+        }))
+        .collect::<Vec<_>>();
+    let messages = signals
+        .into_iter()
+        .map(|signal| {
+            json!({"name":"M".repeat(64),
+        "identifier":2047,"payload_length":8,"signals":[signal]})
+        })
+        .collect::<Vec<_>>();
+    let content = json!({"profile":"cansim-arxml-can-v1","source_digest":"f".repeat(64),
+        "channel":{"name":"C".repeat(64),"path":"P".repeat(512),"messages":messages}});
+    let reply = json!({"content":[{"type":"text","text":content.to_string()}],
+        "structuredContent":content,"isError":false});
+    let framed = json!({"kind":"Ok","value":reply});
+    assert!(serde_json::to_vec(&framed).unwrap().len() < 262_144);
+}
+
+#[test]
+fn maximum_accepted_named_values_cross_the_real_read_only_bridge() {
+    let mut document = include_str!("../../../examples/arxml/virtual-servo.arxml").to_owned();
+    let method_ref = "<PHYSICAL-PROPS><SW-DATA-DEF-PROPS-VARIANTS><SW-DATA-DEF-PROPS-CONDITIONAL><COMPU-METHOD-REF DEST=\"COMPU-METHOD\">/CompuMethods/CommandState</COMPU-METHOD-REF></SW-DATA-DEF-PROPS-CONDITIONAL></SW-DATA-DEF-PROPS-VARIANTS></PHYSICAL-PROPS>";
+    for name in [
+        "CommandTarget",
+        "ModelPosition",
+        "ReportedTarget",
+        "StatusFlags",
+        "Counter",
+        "MovementRateTicksPerSecond",
+        "CrossByteValue",
+    ] {
+        let anchor = format!("<SYSTEM-SIGNAL>\n          <SHORT-NAME>{name}</SHORT-NAME>");
+        assert!(document.contains(&anchor));
+        document = document.replacen(&anchor, &format!("{anchor}{method_ref}"), 1);
+    }
+    let scales = (0..8).map(|i|format!("<COMPU-SCALE><LOWER-LIMIT INTERVAL-TYPE=\"CLOSED\">{i}</LOWER-LIMIT><UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">{i}</UPPER-LIMIT><COMPU-CONST><VT>{i}{}</VT></COMPU-CONST></COMPU-SCALE>", "x".repeat(31))).collect::<String>();
+    let start = document.find("<COMPU-SCALES>").unwrap() + "<COMPU-SCALES>".len();
+    let end = document.find("</COMPU-SCALES>").unwrap();
+    document.replace_range(start..end, &scales);
+
+    let owner = Arc::new(Mutex::new(BackgroundVirtualWorkspace::default()));
+    let mut bridge = DesktopBridge::start(owner.clone(), false).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let reply = client
+        .call_tool(
+            "cansim_arxml_matrix_inspect",
+            &raw(json!({"document":document})),
+        )
+        .unwrap();
+    assert_eq!(reply["isError"], false, "{reply}");
+    let entries = reply["structuredContent"]["channel"]["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|message| message["signals"].as_array().unwrap())
+        .flat_map(|signal| signal["named_values"].as_array().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(entries.len(), 64);
+    assert_eq!(
+        entries
+            .iter()
+            .map(|entry| entry["label"].as_str().unwrap().len())
+            .sum::<usize>(),
+        2048
+    );
+    assert!(
+        serde_json::to_vec(&json!({"kind":"Ok","value":reply}))
+            .unwrap()
+            .len()
+            < 262_144
+    );
+    assert!(owner.lock().unwrap().current().is_err());
+    bridge.close().unwrap();
 }

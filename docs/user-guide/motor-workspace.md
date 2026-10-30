@@ -281,14 +281,17 @@ the same run and revision checks.
 In Bench, **Matrix explorer** can inspect the bundled servo definition before
 any run is opened or started. Choose **Open bundled servo matrix**, search for
 a message, signal or CAN ID such as `0x101`, and select a signal to inspect
-its frame and bit layout. You can choose a local `.arxml` file within the
+its frame, bit layout and supported named values. Search for a name such as
+`Enable command`, or use the separate raw-value field to find an exact value
+such as `1`. These are definitions, not observed traffic. You can choose a local `.arxml` file within the
 supported profile. A rejected file leaves the last successful definition
 visible. The source is only inspected in memory: this does not bind it to the
 active run, change a workspace, send traffic or save it as configuration.
 
 The displayed raw range is what the bit encoding can represent, not a declared
-valid operating range. Units, scaling, named values and ECU ownership are not
-available in the current profile. It is limited to one Classic CAN channel,
+valid operating range. The profile supports a limited `TEXTTABLE` of named
+raw values; unlisted codes are not automatically invalid. Units, scaling and
+ECU ownership remain unsupported. It is limited to one Classic CAN channel,
 16 messages, 16 signals and a 32,768-byte source; unsupported content is
 rejected. This is not general industrial ARXML, CAN FD or LIN compatibility.
 Observed values belong to a separate trace. The [AI guide](virtual-ai-automation.md)

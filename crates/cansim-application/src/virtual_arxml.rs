@@ -58,6 +58,15 @@ pub struct ArxmlMatrixSignal {
     pub encoding: String,
     pub raw_minimum: u64,
     pub raw_maximum: u64,
+    /// Explicit labels supplied for individual raw points, not a validity list.
+    pub named_values: Vec<ArxmlMatrixNamedValue>,
+}
+
+/// One imported label for an explicit raw value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlMatrixNamedValue {
+    pub raw_value: u64,
+    pub label: String,
 }
 
 /// Parses and inspects the existing strict ARXML profile without a workspace.
@@ -88,6 +97,14 @@ pub fn inspect_arxml_matrix(source: &str) -> Result<ArxmlMatrix, String> {
                             encoding: "unsigned-little-endian".into(),
                             raw_minimum: 0,
                             raw_maximum: (1_u64 << signal.bit_length()) - 1,
+                            named_values: signal
+                                .labels()
+                                .iter()
+                                .map(|(raw_value, label)| ArxmlMatrixNamedValue {
+                                    raw_value: *raw_value,
+                                    label: label.clone(),
+                                })
+                                .collect(),
                         })
                         .collect(),
                 })

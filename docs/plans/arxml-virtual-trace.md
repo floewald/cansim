@@ -1,5 +1,9 @@
 # ARXML CAN definition → virtual trace
 
+Status note: the later [named-value extension](servo-matrix-named-values.md)
+adds one bounded `TEXTTABLE` subset. The first-profile description below
+records the original scope and evidence, not the newer extension.
+
 ## Outcome and boundaries
 
 Base: synchronized `main` `3d00602`, branch `codex/arxml-virtual-trace`.
