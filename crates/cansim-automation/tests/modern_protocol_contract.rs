@@ -64,7 +64,26 @@ fn modern_discovery_and_tools_operate_without_initialize_on_the_same_owner() {
     assert_eq!(listed["result"]["resultType"], "complete");
     assert_eq!(listed["result"]["ttlMs"], 0);
     assert_eq!(listed["result"]["cacheScope"], "private");
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 18);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 19);
+    let matrix_tool = listed["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["name"] == "cansim_arxml_matrix_inspect")
+        .unwrap();
+    assert_eq!(matrix_tool["annotations"]["readOnlyHint"], true);
+    let matrix = tool(
+        &mut server,
+        103,
+        "cansim_arxml_matrix_inspect",
+        json!({"document":include_str!("../../../examples/arxml/virtual-servo.arxml")}),
+    );
+    assert_eq!(matrix["result"]["resultType"], "complete");
+    assert_eq!(
+        matrix["result"]["structuredContent"]["profile"],
+        "cansim-arxml-can-v1"
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
     assert!(
         listed["result"]["tools"]
             .as_array()

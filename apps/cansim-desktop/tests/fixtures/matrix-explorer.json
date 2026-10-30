@@ -1,0 +1,95 @@
+{
+  "channel": {
+    "messages": [
+      {
+        "identifier": 256,
+        "name": "ServoCommand",
+        "payloadLength": 3,
+        "signals": [
+          {
+            "bitLength": 16,
+            "encoding": "unsigned-little-endian",
+            "name": "CommandTarget",
+            "rawMaximum": 65535,
+            "rawMinimum": 0,
+            "startBit": 0
+          },
+          {
+            "bitLength": 8,
+            "encoding": "unsigned-little-endian",
+            "name": "CommandFlags",
+            "rawMaximum": 255,
+            "rawMinimum": 0,
+            "startBit": 16
+          }
+        ]
+      },
+      {
+        "identifier": 257,
+        "name": "ServoStatus",
+        "payloadLength": 8,
+        "signals": [
+          {
+            "bitLength": 16,
+            "encoding": "unsigned-little-endian",
+            "name": "ModelPosition",
+            "rawMaximum": 65535,
+            "rawMinimum": 0,
+            "startBit": 0
+          },
+          {
+            "bitLength": 16,
+            "encoding": "unsigned-little-endian",
+            "name": "ReportedTarget",
+            "rawMaximum": 65535,
+            "rawMinimum": 0,
+            "startBit": 16
+          },
+          {
+            "bitLength": 8,
+            "encoding": "unsigned-little-endian",
+            "name": "StatusFlags",
+            "rawMaximum": 255,
+            "rawMinimum": 0,
+            "startBit": 32
+          },
+          {
+            "bitLength": 8,
+            "encoding": "unsigned-little-endian",
+            "name": "Counter",
+            "rawMaximum": 255,
+            "rawMinimum": 0,
+            "startBit": 40
+          },
+          {
+            "bitLength": 8,
+            "encoding": "unsigned-little-endian",
+            "name": "MovementRateTicksPerSecond",
+            "rawMaximum": 255,
+            "rawMinimum": 0,
+            "startBit": 48
+          }
+        ]
+      },
+      {
+        "identifier": 259,
+        "name": "OffsetProbe",
+        "payloadLength": 3,
+        "signals": [
+          {
+            "bitLength": 9,
+            "encoding": "unsigned-little-endian",
+            "name": "CrossByteValue",
+            "rawMaximum": 511,
+            "rawMinimum": 0,
+            "startBit": 13
+          }
+        ]
+      }
+    ],
+    "name": "VirtualCAN",
+    "path": "/Clusters/VirtualServo/VirtualCAN"
+  },
+  "profile": "cansim-arxml-can-v1",
+  "sourceDigest": "ab14e541034e3c2e54dc8c513a52fb265f17df12b78d9f37326ea1e930c6e5ce"
+}

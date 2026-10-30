@@ -2,6 +2,39 @@
 
 ## Current ordering — 2026-10-29
 
+**Demo success priority — 2026-10-30:** the user wants a convincing and
+intuitive end-to-end servo engineering workflow that a colleague might actually
+use: inspect definitions, understand the setup, command the servo, correlate
+reported status with original traffic, and save/review the evidence. Physical
+movement is an essential later demonstration outcome, not proven by the virtual
+model. CAN FD, LIN and the colleague's industrial ECU follow a successful demo;
+no claim of their readiness follows from it. Spend deliberate effort on usable
+workbench design and actual colleague feedback, rather than feature count.
+
+Ordered demo-oriented additions, within existing anchors:
+
+1. **L2/F7/W3 — Matrix explorer:** browse and search supported message and
+   signal definitions, identifiers and available defined values without a run;
+   clearly distinguish missing definitions and unsupported ARXML semantics.
+   Start with the owned servo example; later extend real matrix compatibility,
+   conversions, value tables, cross-file references and representative size.
+2. **W3/L3a — Connected engineering workflow:** select the same definitions in
+   trace, panel and setup, preserving raw evidence and definition provenance;
+   derive usable interactions from an observed servo walkthrough.
+3. **M4/M5 — Rest-bus setup:** reuse definitions to configure participants,
+   directions and schedules; project-specific simulated behavior must be
+   supplied or configured separately and is never invented from a matrix.
+4. **W3/M1/M2 — Trace completion:** improve filtering, signal inspection,
+   recording and representative-volume behavior with honest loss/limits; UI
+   design and core capability both require acceptance.
+5. **H2b/H2c — Physical demonstration:** only after fresh user permission,
+   bench ownership and preflight, link the panel and trace to separately
+   observed actual servo movement. Review the result with the colleague.
+
+The [matrix explorer slice](plans/servo-matrix-explorer.md) is the first
+software step. AI/API access shares application semantics; no real ECU,
+CAN FD/LIN interface or physical bench operation is authorized here.
+
 **User-selected software order:** while colleague feedback and hardware are
 unavailable, deliver a bounded ARXML CAN import/virtual trace, then an
 executable multi-ECU CAN project, a virtual LIN tracer and editor work driven by

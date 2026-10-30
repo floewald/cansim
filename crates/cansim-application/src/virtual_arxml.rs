@@ -25,6 +25,77 @@ pub fn prepare_virtual_arxml(source: &str) -> Result<PreparedVirtualArxml, Strin
     Ok(PreparedVirtualArxml { definition, digest })
 }
 
+/// Read-only interpretation of one bounded source, independent of any run.
+/// The digest identifies the exact input bytes; it is not a durable binding ID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlMatrix {
+    pub profile: String,
+    pub source_digest: String,
+    pub channel: ArxmlMatrixChannel,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlMatrixChannel {
+    pub name: String,
+    pub path: String,
+    pub messages: Vec<ArxmlMatrixMessage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlMatrixMessage {
+    pub name: String,
+    pub identifier: u32,
+    pub payload_length: u8,
+    pub signals: Vec<ArxmlMatrixSignal>,
+}
+
+/// Layout and representable encoding range, not an imported validity range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArxmlMatrixSignal {
+    pub name: String,
+    pub start_bit: u8,
+    pub bit_length: u8,
+    pub encoding: String,
+    pub raw_minimum: u64,
+    pub raw_maximum: u64,
+}
+
+/// Parses and inspects the existing strict ARXML profile without a workspace.
+pub fn inspect_arxml_matrix(source: &str) -> Result<ArxmlMatrix, String> {
+    let prepared = prepare_virtual_arxml(source)?;
+    // The strict parser accepts exactly one CAN channel.
+    let channel = &prepared.definition.channels()[0];
+    Ok(ArxmlMatrix {
+        profile: "cansim-arxml-can-v1".into(),
+        source_digest: prepared.digest,
+        channel: ArxmlMatrixChannel {
+            name: channel.name().into(),
+            path: channel.path().into(),
+            messages: channel
+                .messages()
+                .iter()
+                .map(|message| ArxmlMatrixMessage {
+                    name: message.name().into(),
+                    identifier: message.identifier(),
+                    payload_length: message.payload_length(),
+                    signals: message
+                        .signals()
+                        .iter()
+                        .map(|signal| ArxmlMatrixSignal {
+                            name: signal.name().into(),
+                            start_bit: signal.start_bit(),
+                            bit_length: signal.bit_length(),
+                            encoding: "unsigned-little-endian".into(),
+                            raw_minimum: 0,
+                            raw_maximum: (1_u64 << signal.bit_length()) - 1,
+                        })
+                        .collect(),
+                })
+                .collect(),
+        },
+    })
+}
+
 /// Selection revision is independent of virtual run revision; neither one
 /// silently advances the other. An empty digest means no current-run binding.
 #[derive(Debug, Clone, PartialEq, Eq)]

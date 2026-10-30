@@ -89,6 +89,26 @@ impl Drop for Peer {
 }
 
 #[test]
+fn matrix_inspection_works_in_read_only_standalone_stdio() {
+    let mut peer = Peer::new(&[]);
+    peer.init();
+    let before = peer.tool("cansim_session_inspect", json!({}));
+    let xml = include_str!("../../../examples/arxml/virtual-servo.arxml");
+    let matrix = peer.tool("cansim_arxml_matrix_inspect", json!({"document":xml}));
+    assert_eq!(matrix["isError"], false);
+    assert_eq!(
+        matrix["structuredContent"]["profile"],
+        "cansim-arxml-can-v1"
+    );
+    assert_eq!(
+        matrix["structuredContent"]["channel"]["path"],
+        "/Clusters/VirtualServo/VirtualCAN"
+    );
+    assert_eq!(peer.tool("cansim_session_inspect", json!({})), before);
+    peer.finish();
+}
+
+#[test]
 fn arxml_example_is_selectable_and_decodable_through_real_stdio() {
     let mut peer = Peer::new(&["--allow-virtual-control"]);
     peer.init();
@@ -225,7 +245,7 @@ fn launch_selected_file_is_read_only_and_no_client_file_tool_exists() {
     let mut peer = Peer::new(&["--workspace", workspace.to_str().unwrap()]);
     peer.init();
     let listed = peer.request("tools/list", json!({}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 8);
     let inspected = peer.tool("cansim_session_inspect", json!({}));
     assert_eq!(inspected["structuredContent"]["phase"], "ready");
     assert_eq!(inspected["structuredContent"]["total_observations"], "0");

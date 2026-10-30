@@ -1,13 +1,27 @@
 use cansim_application::{
-    ArxmlSelectionInfo, ArxmlTraceProjection, FrameDecodeOutcome, LocalRecordingAnalysisPage,
-    MotorWorkspacePhase, MotorWorkspaceStatus, VirtualAutomationSnapshot, VirtualRecordingSnapshot,
-    VirtualWorkspaceJobSnapshot,
+    ArxmlMatrix, ArxmlSelectionInfo, ArxmlTraceProjection, FrameDecodeOutcome,
+    LocalRecordingAnalysisPage, MotorWorkspacePhase, MotorWorkspaceStatus,
+    VirtualAutomationSnapshot, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
 };
 use cansim_core::{
     CanCapturePoint, CanFrame, CanFrameForm, CanJournalPayload, CanObservationProvenance,
     CanTransmitOrigin, CanTxRejectReason, RecordedCanJournalFact, RecordingWriteFailure,
 };
 use serde_json::{Value, json};
+
+pub(crate) fn arxml_matrix(value: &ArxmlMatrix) -> Value {
+    json!({"profile":value.profile,"source_digest":value.source_digest,
+        "channel":{"name":value.channel.name,"path":value.channel.path,
+            "messages":value.channel.messages.iter().map(|message|json!({
+                "name":message.name,"identifier":message.identifier,"payload_length":message.payload_length,
+                "signals":message.signals.iter().map(|signal|json!({
+                    "name":signal.name,"start_bit":signal.start_bit,"bit_length":signal.bit_length,
+                    "encoding":signal.encoding,"raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum
+                })).collect::<Vec<_>>()
+            })).collect::<Vec<_>>()
+        }
+    })
+}
 
 pub(crate) fn arxml_selection(info: &ArxmlSelectionInfo) -> Value {
     json!({"selection_revision":info.revision.to_string(),"digest":info.digest,"channel_path":info.channel_path,
