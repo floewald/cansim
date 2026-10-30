@@ -239,6 +239,22 @@ impl BackgroundVirtualWorkspace {
             .project_arxml()
     }
 
+    pub fn watch_arxml(
+        &mut self,
+        instance_id: &str,
+        token: u64,
+        revision: u64,
+        selection_revision: u64,
+    ) -> Result<crate::ArxmlWatchProjection, String> {
+        self.available()?;
+        self.owner.as_ref().expect("available owner").watch_arxml(
+            instance_id,
+            token,
+            revision,
+            selection_revision,
+        )
+    }
+
     pub fn bind_recording_directory(&mut self, directory: PathBuf) -> Result<(), String> {
         if self.directory.as_ref() == Some(&directory) {
             return Ok(());

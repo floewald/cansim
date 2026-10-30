@@ -93,6 +93,14 @@ remain visible. This percentage is not a physical measurement or a declared
 valid range. If needed, choose
 **Refresh ARXML**. Selection does not send traffic or change the original frame.
 
+To connect the interpretation to the panel, return to **Panel**, find **Watch
+a signal**, and choose `ServoStatus · 0x101 · classic_data · ModelPosition`.
+The watch should show the latest retained raw value and its exact percentage;
+if you advanced only once, this is raw `10` → `1 %`. Choose **Inspect watched
+frame** to select its original frame. The percentage is a simulated model
+interpretation, not physical shaft feedback. The watch is temporary and does
+not change the panel controls.
+
 ## 3. Save and inspect the recording
 
 1. Choose **Stop**; this freezes the run but does not save it.

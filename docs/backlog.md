@@ -22,9 +22,10 @@ Ordered demo-oriented additions, within existing anchors:
 2. **W3/L3a — Connected engineering workflow:** the
    [virtual trace label slice](plans/virtual-trace-named-values.md) links the
    selected ARXML's supported named raw values to original virtual frames.
-   Extend to shared selection in panels and setup, preserving raw evidence and
-   definition provenance; derive usable interactions from an observed servo
-   walkthrough.
+   A [passive panel signal watch](plans/virtual-arxml-signal-watch.md) links
+   the run-bound definition to retained raw evidence. Extend to durable panel
+   bindings and setup while preserving provenance; derive usable interactions
+   from an observed servo walkthrough.
 3. **M4/M5 — Rest-bus setup:** reuse definitions to configure participants,
    directions and schedules; project-specific simulated behavior must be
    supplied or configured separately and is never invented from a matrix.

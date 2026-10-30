@@ -16,7 +16,7 @@ const snapshot = (revision, additions = {}) => ({...fixture.ready, ...additions,
   sessionRef:additions.token ? `desktop-instance:${additions.token}` : 'desktop-instance:1', revision:String(revision)});
 const disabledAccess = {enabled:false, mode:'readOnly', endpoint:null, token:null, config:null};
 const flush = async () => {await Promise.resolve(); await Promise.resolve();};
-function harness({preview = false, toolbar = false, navigation = false, sourceSelection = false} = {}) {
+function harness({preview = false, toolbar = false, navigation = false, sourceSelection = false, signalWatch = false} = {}) {
   const toolbarTarget = toolbar ? document.createElement("div") : null;
   if (toolbarTarget) document.appendChild(toolbarTarget);
   const nodes = () => [...host.all(), ...(toolbarTarget ? (function visit(node) {return [node, ...node.children.flatMap(visit)];})(toolbarTarget) : [])];
@@ -49,6 +49,14 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
   }
   vm.runInNewContext(compile('VirtualMotorWorkspace.tsx'), {exports:out, window, navigator, require(name) {
     if (name === './desktopBridge') return {browserPreview:preview, invoke};
+    if (name === './VirtualArxmlWatch') {
+      if (!signalWatch) return {VirtualArxmlWatch:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualArxmlWatch.tsx'), {exports:module, window, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
     if (name === './VirtualCanLinDemo') return {VirtualCanLinDemo:()=>null};
     if (name === './VirtualFdArxmlDemo') return {VirtualFdArxmlDemo:()=>null};
     if (name === './VirtualMotorProject') return {VirtualMotorProject:()=>null};

@@ -1,5 +1,14 @@
 # Harness lessons learned
 
+## 2026-10: Cancel delayed navigation when the user selects newer evidence
+
+A passive signal watch can verify a source asynchronously before selecting its
+raw frame. Review found that an older verification could still overwrite a
+newer watch, chart, raw-row or ARXML selection. Guard both the exact owner and
+selection identity and a synchronous navigation generation; invalidate it on
+all competing selection paths. Test deferred replies in the real workspace and
+keep active trace filters visible rather than silently changing them.
+
 ## 2026-10: Bind project actions and results to complete identity
 
 A project editor review found that a queued old handler can capture stale

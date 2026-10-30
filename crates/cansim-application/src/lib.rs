@@ -28,7 +28,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub use virtual_arxml::{
     ArxmlMatrix, ArxmlMatrixChannel, ArxmlMatrixConversion, ArxmlMatrixMessage,
     ArxmlMatrixNamedValue, ArxmlMatrixSignal, ArxmlSelectionInfo, ArxmlTraceProjection,
-    ArxmlTraceRow, PreparedVirtualArxml, inspect_arxml_matrix, prepare_virtual_arxml,
+    ArxmlTraceRow, ArxmlWatchItem, ArxmlWatchProjection, ArxmlWatchRejection, ArxmlWatchSample,
+    PreparedVirtualArxml, inspect_arxml_matrix, prepare_virtual_arxml,
 };
 pub use virtual_automation::{
     SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,

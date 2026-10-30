@@ -222,6 +222,32 @@ omitted retained rows are not evidence of bus loss. Selection and decoding
 refuse while a desktop background job owns the run. On stale or uncertain
 results, inspect again and decide deliberately; do not automatically retry.
 
+### Watch signals in the retained virtual trace
+
+`cansim_arxml_watch` is read-only. Pass the current composite `session_token`,
+`expected_revision` and `expected_selection_revision` obtained from the
+session and ARXML-selection inspections. A stale owner, run or selection is
+refused; inspect again deliberately rather than assuming an old selection
+belongs to a replacement. The response lists every signal in the currently
+bound definition, including signals that have not been observed. Its identity
+is the returned definition digest and channel path plus each item's standard
+identifier, `frame_form`, `message_name` and `signal_name`.
+
+Each item's `sample` is null when there is no successfully decoded matching
+observation in the retained window; a non-null raw value `"0"` is an actual
+observation. A sample includes its original sequence, virtual time, endpoint,
+capture point, actor provenance, frame and bytes, plus any defined label or
+exact conversion. A separate `later_rejection`, when present, identifies a
+newer matching-ID frame the decoder rejected: the sample remains the last
+successfully decoded value, not proof of the current value. The response also
+reports the number of omitted older observations. It does not establish
+freshness, declared validity, physical feedback, or a saved panel binding.
+
+This operation returns the whole bounded catalogue (up to 16 signals) so a
+client can choose an item using its complete identity; it does not persist a
+client's choice or alter the selected definition. The independent matrix
+explorer is not automatically bound to a run.
+
 ## Inspect an ARXML matrix without a run
 
 `cansim_arxml_matrix_inspect` accepts `{"document": "..."}` with the complete
@@ -332,6 +358,7 @@ Default tools:
 | `cansim_arxml_matrix_inspect` | Inspects bounded inline ARXML definitions independently of any run; see below. |
 | `cansim_session_inspect` | Returns the current Ready/running/stopped state, declared actions, raw-linked status and at most64 raw observations. Reading never advances time. |
 | `cansim_arxml_inspect`, `cansim_arxml_decode` | Inspect the selected interpretation and decode the current run's retained observations; see below. |
+| `cansim_arxml_watch` | Read the selected definition's signal catalogue and latest decoded retained samples under exact run and selection revisions. |
 
 The bundled workspace is installed as Ready, not started. To inspect your own
 generated JSON instead, the **operator** can add launch arguments:

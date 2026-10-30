@@ -1,0 +1,56 @@
+// Real workspace + real watch: linked navigation must retain original scope/filter.
+const assert=require('node:assert/strict'), React=require('react');
+const {harness,snapshot,fixture}=require('./virtual-workspace-shared.cjs');
+const produced=require('./fixtures/virtual-arxml-watch.json').position;
+(async()=>{
+ const h=harness({signalWatch:true});
+ let delayedFocus=false, focusCount=0, getterCalls=0, resolveFocus;
+ let source={revision:produced.selection_revision,digest:produced.definition_digest,channelPath:produced.channel_path};
+ const watch={...produced,instance_id:'desktop-instance',session_token:'desktop-instance:1',session_revision:'4',items:produced.items.map(item=>item.signal_name==='ModelPosition'?{...item,sample:{...item.sample,sequence:'23'}}:item.signal_name==='CommandTarget'?{...item,sample:{...item.sample,sequence:'19'}}:item)};
+ h.on('get_virtual_arxml_selection',()=>{getterCalls++;if(delayedFocus && focusCount++===0)return new Promise(resolve=>{resolveFocus=resolve;});return source;});
+ h.on('project_virtual_arxml_watch',()=>watch);
+ h.on('project_virtual_arxml',()=>({instanceId:'desktop-instance',token:'1',revision:'4',selectionRevision:source.revision,digest:source.digest,channelPath:source.channelPath,omittedObservations:'0',rows:[]}));
+ h.setCurrent(snapshot(4,fixture.observed));await h.mount();
+ const option=h.node('SELECT','Signal to watch').options.find(o=>o.textContent.includes('ServoStatus') && o.textContent.includes('ModelPosition'));
+ await h.change('SELECT','Signal to watch',h.props('OPTION',option.textContent).value);
+ await h.change('INPUT','Filter loaded raw table by CAN ID','0x100');
+ await h.click('Inspect watched frame');
+ assert.match(h.text(),/Selected raw #23.*hidden by.*filter/i,'watch navigation retains the CAN ID filter');
+ assert.match(h.text(),/Selected frame #23/,'original frame remains selected in inspector');
+ const queuedOld=h.props('BUTTON','Inspect watched frame').onClick;
+ const queuedOption=h.node('SELECT','Signal to watch').options.find(o=>o.textContent.includes('ServoCommand') && o.textContent.includes('CommandTarget'));
+ let before=getterCalls;
+ await React.act(async()=>{h.props('SELECT','Signal to watch').onChange({target:{value:h.props('OPTION',queuedOption.textContent).value}});queuedOld();await Promise.resolve();});
+ assert.equal(getterCalls,before,'queued old Inspect must not submit after choosing another signal');
+ await h.change('SELECT','Signal to watch',h.props('OPTION',option.textContent).value);
+ delayedFocus=true;
+ const firstInspect=h.props('BUTTON','Inspect watched frame').onClick;
+ await React.act(async()=>{firstInspect();await Promise.resolve();});
+ const commandOption=h.node('SELECT','Signal to watch').options.find(o=>o.textContent.includes('ServoCommand') && o.textContent.includes('CommandTarget'));
+ await h.change('SELECT','Signal to watch',h.props('OPTION',commandOption.textContent).value);
+ await h.click('Inspect watched frame');
+ assert.match(h.text(),/Selected frame #19/);
+ await React.act(async()=>{resolveFocus(source);await Promise.resolve();await Promise.resolve();});
+ assert.match(h.text(),/Selected frame #19/,'a late earlier focus must not override the newer signal');
+ delayedFocus=false;
+ await h.change('SELECT','Signal to watch',h.props('OPTION',option.textContent).value);
+ delayedFocus=true;focusCount=0;
+ await React.act(async()=>{h.props('BUTTON','Inspect watched frame').onClick();await Promise.resolve();});
+ await h.click('Inspect virtual raw frame 19');
+ await React.act(async()=>{resolveFocus(source);await Promise.resolve();await Promise.resolve();});
+ assert.match(h.text(),/Selected frame #19/,'later direct raw selection must win over pending watch focus');
+ delayedFocus=false;
+ const stale=h.props('BUTTON','Inspect watched frame').onClick;
+ await h.click('Inspect virtual raw frame 19');
+ const originalSource=source; source={...source,revision:'2',digest:'different'};
+ await React.act(async()=>{await stale();await Promise.resolve();});
+ assert.match(h.text(),/ARXML selection changed; select the signal again/);
+ assert.match(h.text(),/Selected frame #19/,'changed source cannot focus old watched evidence');
+ source=originalSource;
+ // Commit a replacement owner snapshot and invoke the old handler before React
+ // gets to run effect cleanup; the same numeric sequence belongs to another run.
+ const pending=h.defer('get_virtual_motor_workspace');await h.startTick();
+ await React.act(async()=>{pending.resolve(snapshot(5,{...fixture.observed,token:'2'}));for(let i=0;i<8;i++)await Promise.resolve();stale();for(let i=0;i<4;i++)await Promise.resolve();});
+ assert.doesNotMatch(h.text(),/Selected frame #23/, 'stale watch click cannot select a frame from the replacement run');
+ await h.unmount();console.log('ARXML watch navigation scope and filter passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});
