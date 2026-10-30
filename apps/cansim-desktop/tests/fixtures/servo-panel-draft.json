@@ -1,0 +1,52 @@
+{
+  "actions": [
+    {
+      "id": "low",
+      "target_ticks": 400
+    },
+    {
+      "id": "high",
+      "target_ticks": 600
+    }
+  ],
+  "mode": "virtual",
+  "name": "Custom servo panel",
+  "panel": {
+    "title": "Servo controls",
+    "widgets": [
+      {
+        "action_id": "low",
+        "kind": "button",
+        "label": "Low preset"
+      },
+      {
+        "action_id": "high",
+        "kind": "button",
+        "label": "High preset"
+      },
+      {
+        "kind": "value",
+        "label": "Requested target",
+        "source": "motor.requested_target_ticks"
+      },
+      {
+        "kind": "value",
+        "label": "Reported target",
+        "source": "motor.reported_target_ticks"
+      },
+      {
+        "kind": "value",
+        "label": "ECU-reported model position",
+        "source": "motor.reported_actual_ticks"
+      },
+      {
+        "kind": "indicator",
+        "label": "Status received",
+        "source": "motor.status_available"
+      }
+    ]
+  },
+  "profile": "motor-target-v1",
+  "status_period_ms": 100,
+  "version": 2
+}

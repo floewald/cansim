@@ -64,7 +64,26 @@ fn modern_discovery_and_tools_operate_without_initialize_on_the_same_owner() {
     assert_eq!(listed["result"]["resultType"], "complete");
     assert_eq!(listed["result"]["ttlMs"], 0);
     assert_eq!(listed["result"]["cacheScope"], "private");
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 17);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 18);
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_servo_panel_create")
+    );
+    let panel = tool(
+        &mut server,
+        102,
+        "cansim_servo_panel_create",
+        json!({"panel_title":"Demo","low_label":"Low","low_target_ticks":400,"high_label":"High","high_target_ticks":600}),
+    );
+    assert_eq!(panel["result"]["resultType"], "complete");
+    assert_eq!(
+        panel["result"]["structuredContent"]["ownership"],
+        "inert_draft"
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
     assert!(
         listed["result"]["tools"]
             .as_array()

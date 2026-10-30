@@ -3,7 +3,9 @@
 //! Local adapter for Cansim-owned workspace files, shared by CLI and desktop.
 //! Imported DBC material remains separate in `cansim-definition`.
 
+mod panel_authoring;
 mod virtual_project;
+pub use panel_authoring::{serialize_motor_panel_workspace_json, write_new_motor_panel_workspace};
 pub use virtual_project::{parse_virtual_project_json, serialize_virtual_project_json};
 
 use cansim_application::{

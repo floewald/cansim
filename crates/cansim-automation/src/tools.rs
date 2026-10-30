@@ -12,6 +12,15 @@ struct Document {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ServoPanelDraft {
+    panel_title: String,
+    low_label: String,
+    low_target_ticks: u16,
+    high_label: String,
+    high_target_ticks: u16,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct TwoMotorDemo {
     target_a: u16,
     target_b: u16,
@@ -99,6 +108,19 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             true,
         ),
         tool(
+            "cansim_servo_panel_create",
+            "Create validated inert version 2 virtual motor-target-v1 panel JSON with two fixed targets. Read-only: does not save files, select a workspace, start a run, access hardware or execute Python. Text must be nonblank, without control characters, at most 120 UTF-8 bytes.",
+            json!({"panel_title":{"type":"string","minLength":1,"maxLength":120},"low_label":{"type":"string","minLength":1,"maxLength":120},"low_target_ticks":{"type":"integer","minimum":0,"maximum":1000},"high_label":{"type":"string","minLength":1,"maxLength":120},"high_target_ticks":{"type":"integer","minimum":0,"maximum":1000}}),
+            &[
+                "panel_title",
+                "low_label",
+                "low_target_ticks",
+                "high_label",
+                "high_target_ticks",
+            ],
+            true,
+        ),
+        tool(
             "cansim_session_inspect",
             "Passive current-run recovery and bounded raw-linked status/trace. Empty shared owners report has_workspace:false and revision0. No Start or clock advancement; historical status may reference an evicted raw row.",
             json!({}),
@@ -128,12 +150,12 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_virtual_project_probe", "Run a bounded fixed-frame probe in an isolated virtual session made from a validated v1 CAN project. Requires virtual-control permission. Does not start or change the current workspace; no ECU behavior, LIN or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete v1 virtual project JSON, at most 49152 UTF-8 bytes.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}), &["document"], false),
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
             tool("cansim_virtual_lin_demo", "Run a finite, isolated logical LIN schedule for 50 ms of virtual time. Requires virtual-control permission and does not change the CAN workspace. Returns separate original header and enhanced-checksum response facts; no LDF, shared CAN clock, recording or hardware.", json!({}), &[], false),
-            tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
+            tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement and an unsaved recording; Save or explicitly discard it first. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
             tool("cansim_virtual_start", "Start this fresh Ready virtual run; never hardware. No wall-clock pacing.", json!({"session_token":token}), &["session_token"], false),
             tool("cansim_virtual_action", "Apply a declared named action. V1/2 sends once; V3 stages latest input for a later native cyclic deadline. Does not advance time.", json!({"session_token":token,"action_id":{"type":"string","minLength":1,"maxLength":64}}), &["session_token","action_id"], false),
             tool("cansim_virtual_advance", "Explicitly advance1..1000 virtual milliseconds in the Running session, up to60000ms total. No wall-clock timing claim.", json!({"session_token":token,"delta_ms":{"type":"integer","minimum":1,"maximum":1000}}), &["session_token","delta_ms"], false),
             tool("cansim_virtual_stop", "Freeze the virtual run and retain bounded evidence. Not a CAN stop command, saved recording, or physical actuator stop.", json!({"session_token":token}), &["session_token"], false),
-            tool("cansim_virtual_new_run", "Create a fresh Ready run from the current definition when not Running. Invalidates old tokens and replaces the previous in-memory run; no saved recording.", json!({"session_token":token}), &["session_token"], false),
+            tool("cansim_virtual_new_run", "Create a fresh Ready run from the current definition when not Running. Refuses an unsaved recording until Save or explicit discard. Invalidates old tokens and replaces the previous in-memory run.", json!({"session_token":token}), &["session_token"], false),
         ]);
     }
     if recording_jobs {
@@ -148,6 +170,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ]);
         if control {
             list.push(tool("cansim_recording_save","Admit explicit background finalization of a healthy stopped/completed recording. Admission is not saved completion; poll job. Busy refuses; Stop cannot preempt an OS write. No implicit retry.",json!({"session_token":{"type":"string","maxLength":128}}),&["session_token"],false));
+            list.push(tool("cansim_recording_discard","Explicitly give up the current stopped or failed virtual recording's clean Save opportunity so the run can later be replaced. Requires the exact session token and current revision. Retains attempt metadata and existing files; they may be incomplete and are not a clean saved recording. Does not replace the run, delete files, or retry.",json!({"session_token":{"type":"string","maxLength":128}}),&["session_token"],false));
         }
     }
     for entry in &mut list {
@@ -343,6 +366,7 @@ impl McpServer {
             Open(String),
             Page(String, u64, usize),
             Save(u64, Option<u64>),
+            Discard(u64, u64),
         }
         let bounded = |id: String| {
             if id.is_empty() || id.len() > 128 {
@@ -391,6 +415,17 @@ impl McpServer {
                     self.revision(input.expected_revision)?,
                 )
             }
+            "cansim_recording_discard" => {
+                let input: Token = params(Some(raw))?;
+                if input.session_token.len() > 128 {
+                    return Err("session_token exceeds128bytes".into());
+                }
+                Query::Discard(
+                    self.token(&input.session_token)?,
+                    self.revision(input.expected_revision)?
+                        .ok_or("expected_revision is required for discard")?,
+                )
+            }
             _ => return Err("unknown recording operation".into()),
         };
         let Backend::Shared { owner, lease } = &self.backend else {
@@ -406,6 +441,7 @@ impl McpServer {
                 Query::Open(id)=>projection::job(&self.instance,&runtime.open_recording(&id)?),
                 Query::Page(id,first,limit)=>projection::job(&self.instance,&runtime.read_recording(&id,first,limit)?),
                 Query::Save(token,revision)=>projection::snapshot(&self.instance,runtime.save_recording(token,revision)?),
+                Query::Discard(token,revision)=>projection::snapshot(&self.instance,runtime.discard_recording(token,revision)?),
             })
         }) {Ok(value)=>result(value),Err(error)=>execution_error(error)})
     }
@@ -574,6 +610,27 @@ impl McpServer {
                     Err(error) => execution_error(error),
                 },
             );
+        }
+        if name == "cansim_servo_panel_create" {
+            let input: ServoPanelDraft = params(Some(raw))?;
+            let draft = cansim_application::ServoPanelDraft {
+                panel_title: input.panel_title,
+                low_label: input.low_label,
+                low_target_ticks: input.low_target_ticks,
+                high_label: input.high_label,
+                high_target_ticks: input.high_target_ticks,
+            };
+            let document = cansim_application::build_servo_panel(&draft)
+                .and_then(|definition| {
+                    cansim_workspace_local::serialize_motor_panel_workspace_json(&definition)
+                })
+                .and_then(|bytes| String::from_utf8(bytes).map_err(|error| error.to_string()));
+            return Ok(match document {
+                Ok(document) => result(
+                    json!({"api_version":1,"ownership":"inert_draft","profile":"motor-target-v1","document":document}),
+                ),
+                Err(error) => execution_error(error),
+            });
         }
         if name == "cansim_virtual_project_probe" {
             let input: Document = params(Some(raw))?;

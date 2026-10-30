@@ -309,6 +309,12 @@ impl BackgroundVirtualWorkspace {
         expected: Option<u64>,
     ) -> Result<VirtualAutomationSnapshot, String> {
         self.available()?;
+        if expected.is_some_and(|revision| revision != self.owner.as_ref().unwrap().revision()) {
+            return Err("stale virtual workspace revision".into());
+        }
+        if self.owner.as_ref().unwrap().revision() != 0 {
+            Self::require_replacement_safe(&self.snapshot_now()?)?;
+        }
         self.owner
             .as_mut()
             .expect("available owner")
@@ -326,6 +332,14 @@ impl BackgroundVirtualWorkspace {
         let snapshot = self.get(token)?;
         if expected.is_some_and(|expected| expected != snapshot.revision) {
             return Err("stale virtual workspace revision".into());
+        }
+        if matches!(operation, VirtualAutomationOperation::NewRun) {
+            Self::require_replacement_safe(&snapshot)?;
+        }
+        // A failed Start can leave the engine Ready. Starting again on that
+        // token would hide the failed attempt behind a new current attempt.
+        if matches!(operation, VirtualAutomationOperation::Start) && snapshot.recording.is_some() {
+            return Err("replace the run before starting another recording attempt".into());
         }
         if matches!(operation, VirtualAutomationOperation::Start) && self.directory.is_some() {
             self.check_job_capacity()?;
@@ -420,6 +434,9 @@ impl BackgroundVirtualWorkspace {
         self.check_job_capacity()?;
         let snapshot = self.get(token)?;
         if let Some(recording) = &snapshot.recording {
+            if recording.state == "discarded" {
+                return Err("recording was discarded; clean Save refused".into());
+            }
             if recording.state == "saved" {
                 return Err("recording is already saved".into());
             }
@@ -448,6 +465,54 @@ impl BackgroundVirtualWorkspace {
             .map(|attempt| attempt.snapshot.id.clone());
         let admitted = self.start_job("save", recording, progress, Operation::Save { token })?;
         self.admission_snapshot(admitted)
+    }
+
+    fn require_replacement_safe(snapshot: &VirtualAutomationSnapshot) -> Result<(), String> {
+        if snapshot
+            .recording
+            .as_ref()
+            .is_some_and(|recording| !matches!(recording.state, "saved" | "discarded"))
+        {
+            return Err(
+                "save or explicitly discard the current recording before replacement".into(),
+            );
+        }
+        Ok(())
+    }
+
+    /// Abandon the clean-Save path for this exact attempt. Artifact files and
+    /// their inspection handles remain intact; discard is not file deletion.
+    pub fn discard_recording(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+    ) -> Result<VirtualAutomationSnapshot, String> {
+        self.available()?;
+        let snapshot = self.get(token)?;
+        if snapshot.revision != expected_revision {
+            return Err("stale virtual workspace revision".into());
+        }
+        if snapshot.state.phase == MotorWorkspacePhase::Running {
+            return Err("Stop the Running virtual session before discarding its recording".into());
+        }
+        let recording = snapshot
+            .recording
+            .as_ref()
+            .ok_or("this run has no recording")?;
+        if matches!(recording.state, "saved" | "discarded") {
+            return Err("recording is already saved or discarded".into());
+        }
+        let index = self
+            .attempts
+            .iter()
+            .position(|attempt| attempt.snapshot.id == recording.id)
+            .ok_or("current recording attempt is unavailable")?;
+        self.owner
+            .as_mut()
+            .expect("available owner")
+            .record_discard(token, expected_revision)?;
+        self.attempts[index].snapshot.state = "discarded";
+        self.current()
     }
 
     pub fn recordings(&mut self) -> Result<Vec<VirtualRecordingSnapshot>, String> {
@@ -902,7 +967,9 @@ impl BackgroundVirtualWorkspace {
             }
             attempt.snapshot.finalized_fact_count = finalized;
             attempt.snapshot.completed_fact_writes = attempt.progress.load(Ordering::Acquire);
-            attempt.snapshot.state = if attempt.snapshot.failure.is_some() {
+            attempt.snapshot.state = if attempt.snapshot.state == "discarded" {
+                "discarded"
+            } else if attempt.snapshot.failure.is_some() {
                 "failed"
             } else if finalized.is_some() {
                 "saved"
@@ -1190,6 +1257,12 @@ mod tests {
                     .contains("Busy")
             );
             assert!(facade.open(definition(), Some(snapshot.revision)).is_err());
+            assert!(
+                facade
+                    .discard_recording(snapshot.token, snapshot.revision)
+                    .unwrap_err()
+                    .contains("Busy")
+            );
             assert!(facade.arxml_selection().unwrap_err().contains("Busy"));
             assert!(facade.project_arxml().unwrap_err().contains("Busy"));
             assert!(

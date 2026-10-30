@@ -95,6 +95,14 @@ the UI shows the stage and confirmed fact writes, a lower bound after failure.
    the model or transmits anything. Review does not replace an existing reader
    selection automatically.
 
+A stopped or failed recording protects its run from replacement until Save
+finishes or you explicitly discard the recording. Discard gives up the current
+run's clean Save opportunity; it does not delete the existing files or attempt
+metadata. Existing files may be incomplete, and an inspectable verified prefix
+is not a clean saved recording. Failed recordings cannot be cleanly saved, so
+discard them deliberately before replacing their run. A running session or busy
+storage job must finish first. Discard does not itself open or start a new run.
+
 Desktop attachment includes the following recording tools. Availability depends
 on the desktop grant; use `tools/list` for the current complete inventory:
 
@@ -107,8 +115,9 @@ on the desktop grant; use `tools/list` for the current complete inventory:
 | `cansim_recording_open` | `recording_id` from the owned list; returns a reader job, then an `inspection_id` and initial page. |
 | `cansim_recording_page` | `inspection_id`, `first_sequence` as a nonzero decimal string, `limit`1..256; returns a reader job for that immutable range. |
 | `cansim_recording_save` | Virtual-control only: exact `session_token` and `expected_revision`; stopped/completed healthy recording required. |
+| `cansim_recording_discard` | Virtual-control only: exact current `session_token` and `expected_revision`; explicitly gives up clean Save for the current unsaved or failed attempt without deleting its files or replacing the run. Inspect the returned revision before later replacement. |
 
-After any admitted mutation, use `cansim_job_inspect` until terminal, then
+After any admitted background mutation, use `cansim_job_inspect` until terminal, then
 `cansim_session_inspect` for the latest revision. Use unique request IDs on
 every poll. `cansim_recording_page` is admitted once, then inspect its job;
 do not repeatedly open/read to poll. Example Save arguments:
@@ -234,6 +243,7 @@ Default tools:
 | `cansim_capabilities` | Reports API version1, launch policy, tools, limits and unavailable features. |
 | `cansim_workspace_validate` | Checks inline generated JSON; no file access, Python execution or session replacement. |
 | `cansim_virtual_project_validate` | Checks an inert virtual project without starting it. |
+| `cansim_servo_panel_create` | Creates validated inert JSON for a two-preset virtual servo panel, without opening or saving it. |
 | `cansim_session_inspect` | Returns the current Ready/running/stopped state, declared actions, raw-linked status and at most64 raw observations. Reading never advances time. |
 | `cansim_arxml_inspect`, `cansim_arxml_decode` | Inspect the selected interpretation and decode the current run's retained observations; see below. |
 
@@ -451,3 +461,21 @@ bitrate, duration, physical delivery or timing is simulated. It does not
 import LDF, record, route between networks or control hardware. Read-only or
 revoked clients cannot invoke it. It is a bounded example, not general LIN
 compatibility; a failed call is not automatically retried.
+
+### Create a virtual servo panel definition
+
+`cansim_servo_panel_create` is available to read-only clients. Give it
+`panel_title`, `low_label`, `high_label`, `low_target_ticks` and
+`high_target_ticks`. Targets are integer model ticks from 0 through 1000;
+each text field is nonblank plain text, at most 120 UTF-8 bytes, without
+control characters. It returns a complete validated v2 `motor-target-v1`
+workspace as the `document` string. The operation changes no session, does not
+write a file or run Python, and grants no physical permission. The same
+application template and JSON adapter power the desktop draft.
+
+Clients can retain the returned document in their own approved storage, check
+it with `cansim_workspace_validate`, then explicitly open it with the existing
+virtual-control operation. Before replacing a stopped run, finish saving any
+recording you need: replacement currently removes that run's clean-Save path.
+The first template fixes the action IDs and status sources; it is not a general
+panel designer or an editor for arbitrary existing or imported files.

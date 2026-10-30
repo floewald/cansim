@@ -3,8 +3,15 @@ import { browserPreview, invoke } from "./desktopBridge";
 import { EngineeringChart } from "./EngineeringChart";
 
 export interface VirtualRecording {
-  id: string; sessionToken: string; profile: string; state: "recording" | "stopped" | "saved" | "failed";
+  id: string; sessionToken: string; profile: string; state: "recording" | "stopped" | "saved" | "failed" | "discarded";
   completedFactWrites: string; finalizedFactCount: string | null; failure: string | null;
+}
+// Discard changes the disposition, but it does not make a failed write count
+// complete or turn an unfinalized attempt into verified saved facts.
+export function recordingWriteCount(recording: VirtualRecording): string {
+  return recording.state === "failed" || recording.failure != null
+    ? `at least ${recording.completedFactWrites} confirmed fact writes`
+    : `${recording.completedFactWrites} completed fact writes`;
 }
 interface RecordingFact {
   sequence: string; atNanos: string; factType: string; detail: string; health: boolean;
@@ -186,7 +193,7 @@ export function VirtualWorkspaceRecordings({ownerInstance, recording, job, block
         if (inFlight.current || blocked) return;
         generation.current++; pending.current = null;
         setSelectedId(event.target.value || null); setPage(null); setInspectionId(null); setOffset("1"); setHistory([]); setError(null); setUncertainRead(false);
-      }}><option value="">Select a recording</option>{attempts.map(item => <option key={item.id} value={item.id} title={item.id}>Run #{item.sessionToken} · {item.state} · {item.state === "failed" ? `≥${item.completedFactWrites} writes` : `${item.finalizedFactCount ?? item.completedFactWrites} facts`}</option>)}{catalog.map(item => <option key={item.id} value={item.id}>Found · {item.label} · not yet verified</option>)}</select></label>
+      }}><option value="">Select a recording</option>{attempts.map(item => <option key={item.id} value={item.id} title={item.id}>Run #{item.sessionToken} · {item.state} · {item.state === "saved" && item.finalizedFactCount !== null ? `${item.finalizedFactCount} facts` : recordingWriteCount(item)}</option>)}{catalog.map(item => <option key={item.id} value={item.id}>Found · {item.label} · not yet verified</option>)}</select></label>
       <button onClick={() => load(null, [])} disabled={!mayRead}>Open virtual recording</button>
       <button onClick={discover} disabled={busy || blocked || browserPreview || uncertainRead}>Find saved virtual recordings</button>
       <button onClick={refresh} disabled={busy || blocked || browserPreview}>Refresh virtual recordings</button>

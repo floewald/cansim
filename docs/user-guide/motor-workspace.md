@@ -259,6 +259,23 @@ see the [recording workflow](virtual-ai-automation.md#record-and-inspect-the-des
 Standalone MCP remains memory-only. Loading a workspace does not restore
 runtime state or old authority.
 
+### Create a servo panel in Bench
+
+Under **Create servo panel**, enter a title, two button labels and their target
+ticks (0–1000), then choose **Preview servo panel**. The preview is inactive.
+Enter an absolute path to a new JSON file and choose **Save new servo workspace**.
+The file contains a virtual `motor-target-v1` workspace, and an existing file
+is never overwritten. This creates a separate definition; it does not open or
+start a run. Open the saved file explicitly when ready. The first editor is a
+two-preset template, not a general widget or topology designer.
+
+A stopped run with an unsaved recording must be saved or explicitly discarded
+before another workspace or run can replace it. A failed recording cannot be
+cleanly saved; discard abandons the clean-Save opportunity, but does not delete
+attempt files or guarantee recovery of their contents. Running or busy work
+must first settle. The desktop and [AI client](virtual-ai-automation.md) use
+the same run and revision checks.
+
 ## Supported definition reference
 
 The generated JSON is the Cansim-owned execution input. It can also be written

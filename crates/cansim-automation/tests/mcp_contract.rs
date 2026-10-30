@@ -55,6 +55,7 @@ fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
             "cansim_capabilities",
             "cansim_workspace_validate",
             "cansim_virtual_project_validate",
+            "cansim_servo_panel_create",
             "cansim_session_inspect",
             "cansim_arxml_inspect",
             "cansim_arxml_decode"

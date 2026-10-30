@@ -196,6 +196,32 @@ impl SharedVirtualWorkspace {
         Ok(())
     }
 
+    pub(crate) fn record_discard(&mut self, token: u64, expected: u64) -> Result<(), String> {
+        let revision = self.next_revision(Some(expected))?;
+        let session = self.selected(token)?;
+        let at_ns = session
+            .snapshot()
+            .map_err(|error| error.to_string())?
+            .virtual_time_ns;
+        let sequence = self
+            .total_operations
+            .checked_add(1)
+            .ok_or("operation counter exhausted")?;
+        if self.operations.len() == 64 {
+            self.operations.pop_front();
+        }
+        self.operations.push_back(VirtualAutomationReceipt {
+            sequence,
+            token,
+            operation: "discard_recording",
+            succeeded: true,
+            at_ns,
+        });
+        self.total_operations = sequence;
+        self.revision = revision;
+        Ok(())
+    }
+
     pub(crate) fn recording_progress(&self) -> Option<std::sync::Arc<AtomicU64>> {
         self.session
             .as_ref()

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { browserPreview, invoke } from "./desktopBridge";
 import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
-import { VirtualWorkspaceRecordings, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
+import { VirtualWorkspaceRecordings, recordingWriteCount, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
 
@@ -19,7 +19,7 @@ export interface Snapshot {
   recordingAvailable?: boolean; recording?: VirtualRecording; job?: VirtualWorkspaceJob;
   cyclicCommand?: { name: string; signalName: string; periodMs: number; transmittedCommands: string; statusSamples: Status[]; };
 }
-type Control = { kind: "start" | "stop" | "newRun" | "saveRecording" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
+type Control = { kind: "start" | "stop" | "newRun" | "saveRecording" | "discardRecording" } | { kind: "target"; actionId: string } | { kind: "advance"; deltaMs: number };
 const ms = (ns: string) => Number(BigInt(ns)) / 1_000_000;
 interface TwoMotorReport {
   ownership: string; profile: string; status_period_ms: number;
@@ -50,6 +50,7 @@ export function nextVirtualStep(report: Snapshot | null, state: {
   if (!report) return "Choose Open virtual servo demo, Open example, or open a generated workspace. Opening does not start it.";
   if (report.fault || report.phase === "faulted") return "Inspect the run fault below; this run cannot continue normally.";
   if (report.recording?.state === "failed") return "Inspect the failed recording below; it is not finalized saved evidence.";
+  if (report.recording?.state === "discarded") return "The recording was discarded. Choose New virtual run or open another workspace.";
   if (report.phase === "ready") return "Choose Start virtual run. Time moves only when you choose Advance.";
   if (report.phase === "running") {
     if (report.admittedCommands >= 256 || BigInt(report.virtualTimeNs) > 59_900_000_000n)
@@ -126,6 +127,50 @@ function VirtualAiAccess() {
 export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area = "operate", showAnalysisRecordings = true, onOpenOperate, onOpenRecordings}: {
   toolbarTarget?: HTMLElement | null; active?: boolean; area?: "hardware" | "bench" | "operate" | "analysis"; showAnalysisRecordings?: boolean; onOpenOperate?: () => void; onOpenRecordings?: () => void;
 } = {}) {
+  const [draftTitle, setDraftTitle] = useState("Servo controls");
+  const [draftLowLabel, setDraftLowLabel] = useState("Low preset");
+  const [draftLowTicks, setDraftLowTicks] = useState("400");
+  const [draftHighLabel, setDraftHighLabel] = useState("High preset");
+  const [draftHighTicks, setDraftHighTicks] = useState("600");
+  const [draftPath, setDraftPath] = useState("");
+  const [draftPreview, setDraftPreview] = useState<ProjectedWorkspacePanel | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftSavedPath, setDraftSavedPath] = useState<{path: string; earlier: boolean} | null>(null);
+  const [previewedDraft, setPreviewedDraft] = useState<ReturnType<typeof draftArguments> | null>(null);
+  const draftGeneration = useRef(0);
+  const draftVersion = useRef(0);
+  const draftPathCurrent = useRef("");
+  const previewVersion = useRef<number | null>(null);
+  const renderedDraftVersion = draftVersion.current;
+  const draftPending = useRef(false);
+  const validDraftTarget = (value: string) => /^(0|[1-9][0-9]*)$/.test(value) && Number(value) <= 1000;
+  const draftInputsValid = validDraftTarget(draftLowTicks) && validDraftTarget(draftHighTicks);
+  const draftArguments = () => ({panelTitle: draftTitle, lowLabel: draftLowLabel, lowTargetTicks: Number(draftLowTicks), highLabel: draftHighLabel, highTargetTicks: Number(draftHighTicks)});
+  function draftChanged(update: () => void) { draftGeneration.current++; draftVersion.current++; update(); setDraftPreview(null); setPreviewedDraft(null); setDraftSavedPath(null); setDraftError(null); }
+  async function previewServoDraft() {
+    if (draftPending.current || renderedDraftVersion !== draftVersion.current || !draftInputsValid) return;
+    draftPending.current = true; setDraftBusy(true); setDraftError(null); setDraftPreview(null); setPreviewedDraft(null); setDraftSavedPath(null);
+    const epoch = draftGeneration.current; const version = draftVersion.current; const draft = draftArguments();
+    try {
+      const document = JSON.parse(await invoke<string>("preview_servo_panel_draft", {draft}));
+      const widgets = document.panel.widgets.map((widget: {kind: string; label: string; action_id?: string; source?: string}) => widget.kind === "button"
+        ? {kind: "button", label: widget.label, actionId: widget.action_id}
+        : {kind: widget.kind, label: widget.label, source: widget.source, value: widget.kind === "indicator" ? false : null});
+      if (mounted.current && epoch === draftGeneration.current) { setDraftPreview({title: document.panel.title, widgets} as ProjectedWorkspacePanel); setPreviewedDraft(draft); previewVersion.current = version; }
+    } catch (reason) { if (mounted.current && epoch === draftGeneration.current) setDraftError(String(reason)); }
+    finally { draftPending.current = false; if (mounted.current) setDraftBusy(false); }
+  }
+  async function saveServoDraft() {
+    if (draftPending.current || !draftPreview || !previewedDraft || previewVersion.current !== draftVersion.current || draftPath !== draftPathCurrent.current || !draftInputsValid || !draftPath.trim()) return;
+    draftPending.current = true; setDraftBusy(true); setDraftError(null); setDraftSavedPath(null);
+    const epoch = draftGeneration.current; const path = draftPath;
+    try {
+      const saved = await invoke<string>("save_new_servo_panel_draft", {draft: previewedDraft, path});
+      if (mounted.current) setDraftSavedPath({path: saved, earlier: epoch !== draftGeneration.current});
+    } catch (reason) { if (mounted.current) setDraftError(`Save to ${path}: ${String(reason)}`); }
+    finally { draftPending.current = false; if (mounted.current) setDraftBusy(false); }
+  }
   const [linResult, setLinResult] = useState<LinReport | null>(null);
   const [linBusy, setLinBusy] = useState(false);
   const [linError, setLinError] = useState<string | null>(null);
@@ -160,6 +205,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
+  const [discardConfirmation, setDiscardConfirmation] = useState<Snapshot | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
   const [trackedJob, setTrackedJob] = useState<VirtualWorkspaceJob | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
@@ -332,8 +378,11 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const blocked = busy || jobRunning || readerSubmitting;
   // The writer snapshot can say saved before the admitted Save job settles.
   const saving = (trackedJob?.kind === "save" && trackedJob.state === "running") || (report?.job?.kind === "save" && report.job.state === "running");
-  const mayOpen = !blocked && !running && !uncertain;
-  const mayStart = !blocked && !uncertain && report?.phase === "ready";
+  const protectedRecording = !!report?.recording && !["saved", "discarded"].includes(report.recording.state);
+  const mayOpen = !blocked && !running && !uncertain && !protectedRecording;
+  // A failed Start can leave the engine Ready but with an existing attempt.
+  // Start must never retry or reuse that attempt, even after discard.
+  const mayStart = !blocked && !uncertain && report?.phase === "ready" && !report.recording;
   const mayTarget = !blocked && !uncertain && running && report.admittedCommands < 256;
   const mayAdvance = !blocked && !uncertain && running && ms(report.virtualTimeNs) <= 59_900;
   const terminal = report && ["stopped", "completed", "faulted"].includes(report.phase);
@@ -343,8 +392,10 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const selectedStatus = report && selectedRaw
     ? retainedStatusSamples(report).find(status => status.rawSequence === selectedRaw)
     : undefined;
-  const mayReset = !blocked && !uncertain && terminal;
-  const maySave = !blocked && !uncertain && !!report?.recording && ["stopped", "completed"].includes(report.phase) && !["saved", "failed"].includes(report.recording.state);
+  const mayReset = !blocked && !uncertain && (!!terminal || (report?.phase === "ready" && !!report.recording)) && !protectedRecording;
+  const maySave = !blocked && !uncertain && !!report?.recording && ["stopped", "completed"].includes(report.phase) && !["saved", "failed", "discarded"].includes(report.recording.state);
+  const mayDiscard = !blocked && !uncertain && !!report && !running && protectedRecording;
+  const confirmationCurrent = !!discardConfirmation && !!report && discardConfirmation.instanceId === report.instanceId && discardConfirmation.sessionRef === report.sessionRef && discardConfirmation.revision === report.revision;
   const open = (generated: boolean) => {
     if (!mayOpen || (generated && !path.trim())) return;
     return request("load_virtual_motor_workspace", { path: generated ? path.trim() : null, expectedRevision: latest.current?.revision ?? "0" });
@@ -357,9 +408,22 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     if (action.kind === "stop" && !running) return;
     if (action.kind === "newRun" && !mayReset) return;
     if (action.kind === "saveRecording" && !maySave) return;
+    if (action.kind === "discardRecording") return;
     if (action.kind === "stop" && uncertain) return stopUncertain(report);
     return request("control_virtual_motor_workspace", { token: report.token, action, expectedRevision: report.revision }, report, action.kind === "newRun");
   };
+  function beginDiscard() {
+    if (!mayDiscard || !report || latest.current !== report) return;
+    setDiscardConfirmation(report);
+  }
+  function confirmDiscard() {
+    const expected = discardConfirmation;
+    setDiscardConfirmation(null);
+    // A confirmation grants authority only for the exact snapshot displayed;
+    // a poll or another client changing the owner invalidates that choice.
+    if (!mayDiscard || !confirmationCurrent || !expected || latest.current !== report || readerPending.current) return;
+    return request("control_virtual_motor_workspace", {token: expected.token, expectedRevision: expected.revision, action: {kind: "discardRecording"}}, expected);
+  }
   async function stopUncertain(expected: Snapshot) {
     if (pending.current || jobRunning || !mounted.current || browserPreview) return;
     pending.current = true; setBusy(true);
@@ -388,7 +452,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
 
   // The portal moves presentation, not ownership: guards and handlers remain in
   // this component even while Bench or Settings are hidden by the shell.
-  const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!active && !running && !uncertain && !jobRunning && !jobError && !report?.fault && report?.phase !== "faulted" && report?.recording?.state !== "failed"}>
+  const virtualCommands = <section className="virtual-command-area" aria-label="Virtual workspace command area" hidden={!active && !running && !uncertain && !jobRunning && !jobError && !report?.fault && report?.phase !== "faulted" && !protectedRecording}>
     <div className="virtual-command-row"><strong>Virtual workspace</strong>
       {report ? <><span className="virtual-command-source">Run #{report.token} · {report.phase} · {ms(report.virtualTimeNs)} ms virtual time{report.recording ? ` · recording: ${saving ? "saving" : report.recording.state === "recording" ? "active" : report.recording.state}` : report.recordingAvailable ? " · recording on Start" : " · memory only"}</span>
         <div className="virtual-run-controls" aria-label="Host virtual run controls">
@@ -408,6 +472,12 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     {jobError && <p className="error" role="alert">Virtual job inspection: {jobError}. No operation was retried.</p>}
     {(report?.fault || report?.phase === "faulted") && <p className="error" role="alert">Virtual run fault: {report.fault || "details unavailable"}</p>}
     {report?.recording?.state === "failed" && <p className="error" role="alert">Virtual recording failed{report.recording.failure ? `: ${report.recording.failure}` : "."}</p>}
+    {!running && protectedRecording && <div className="warning">
+      <p>This run has an unsaved recording. Save it or explicitly discard it before opening another workspace or starting a new run.</p>
+      <button onClick={beginDiscard} disabled={!mayDiscard}>Discard unsaved recording</button>
+      {confirmationCurrent && <div role="alert"><p>Discard the recording for run #{discardConfirmation.token}? You cannot cleanly save it afterward. Failed recordings cannot be cleanly saved. Attempt files are not deleted; they may only contain recoverable partial evidence.</p>
+        <button onClick={confirmDiscard} disabled={!mayDiscard}>Confirm discard recording</button><button onClick={() => setDiscardConfirmation(null)}>Cancel discard</button></div>}
+    </div>}
   </section>;
   if (browserPreview) return <section className="card" hidden={area !== "bench" && area !== "operate"}><h2>Virtual motor workspace</h2><p>Interactive workspaces are unavailable in browser preview. Open the native desktop app.</p></section>;
   return <section className="card virtual-motor-workspace" aria-label="Virtual motor workspace" hidden={area !== "bench" && area !== "operate" && (area !== "analysis" || !showAnalysisRecordings)}>
@@ -423,6 +493,28 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <details><summary>Open generated workspace</summary><label>Generated workspace path<input aria-label="Generated workspace path" value={path} disabled={!mayOpen} placeholder="Absolute path to bench.json" onChange={event => setPath(event.target.value)} /></label>
       <button onClick={() => open(true)} disabled={!mayOpen || !path.trim()}>Open generated workspace</button></details>
     </div></div>
+    <section aria-label="Create servo panel draft">
+      <h3>Create servo panel</h3>
+      <p>Build a separate virtual two-preset panel. Draft changes, preview and saving do not alter the current run. Save any current recording before later opening the saved workspace.</p>
+      <div className="filters">
+        <label>Panel title<input aria-label="Panel title" value={draftTitle} disabled={draftBusy} onChange={event => draftChanged(() => setDraftTitle(event.target.value))} /></label>
+        <label>Low button label<input aria-label="Low button label" value={draftLowLabel} disabled={draftBusy} onChange={event => draftChanged(() => setDraftLowLabel(event.target.value))} /></label>
+        <label>Low target ticks<input aria-label="Low target ticks" type="number" min="0" max="1000" step="1" value={draftLowTicks} disabled={draftBusy} onChange={event => draftChanged(() => setDraftLowTicks(event.target.value))} /></label>
+        <label>High button label<input aria-label="High button label" value={draftHighLabel} disabled={draftBusy} onChange={event => draftChanged(() => setDraftHighLabel(event.target.value))} /></label>
+        <label>High target ticks<input aria-label="High target ticks" type="number" min="0" max="1000" step="1" value={draftHighTicks} disabled={draftBusy} onChange={event => draftChanged(() => setDraftHighTicks(event.target.value))} /></label>
+        <button onClick={previewServoDraft} disabled={draftBusy || !draftInputsValid}>Preview servo panel</button>
+      </div>
+      {!draftInputsValid && <p className="error">Targets must be whole ticks from 0 to 1000.</p>}
+      {draftBusy && <p role="status">Processing servo panel draft…</p>}
+      {draftError && <p role="alert" className="error">Servo panel draft: {draftError}</p>}
+      {draftPreview && <div aria-label="Servo panel draft preview"><h4>Draft preview · controls are inactive</h4><WorkspacePanel panel={draftPreview} targetEnabled={false} onAction={() => {}} />
+        <p>Low: {draftLowTicks} ticks · High: {draftHighTicks} ticks</p>
+        <label>New workspace file path<input aria-label="New workspace file path" value={draftPath} disabled={draftBusy} placeholder="Absolute path to a new JSON file" onChange={event => {draftGeneration.current++; draftPathCurrent.current = event.target.value; setDraftPath(event.target.value); setDraftSavedPath(null);}} /></label>
+        <button onClick={saveServoDraft} disabled={draftBusy || !draftPath.trim()}>Save new servo workspace</button>
+        <p>Choose an absolute path for a new file. Existing files are never overwritten. Save creates inert JSON; it does not open or start a run.</p>
+      </div>}
+      {draftSavedPath && <p role="status">{draftSavedPath.earlier ? `Saved earlier draft: ${draftSavedPath.path}; current draft or destination has changed.` : `Saved new workspace: ${draftSavedPath.path}`}</p>}
+    </section>
     <section aria-label="Virtual LIN demonstration">
       <h3>Virtual LIN schedule</h3>
       <p>Runs an isolated, finite LIN-only schedule. Headers and responses are logical facts at virtual times; break and sync do not model wire duration. This does not connect hardware, synchronize with CAN, change the active workspace or create a recording.</p>
@@ -480,7 +572,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       <div className="virtual-document-tools">
       <details aria-label="Virtual workspace details"><summary>Workspace details</summary>
       <p>{report.name} · status every {report.statusPeriodMs} ms.</p>
-      {report.recording && <p>Current recording · {report.recording.state} · {report.recording.state === "failed" ? `at least ${report.recording.completedFactWrites} confirmed fact writes` : `${report.recording.completedFactWrites} completed fact writes`}{report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
+      {report.recording && <p>Current recording · {report.recording.state} · {recordingWriteCount(report.recording)}{report.recording.state === "saved" && report.recording.finalizedFactCount !== null ? ` · ${report.recording.finalizedFactCount} finalized facts` : ""}.</p>}
       <details><summary>Session identity</summary><p className="subtitle">Shared UI/MCP session: {report.sessionRef} · revision {report.revision}. External actions refresh here; only explicit Advance changes virtual time.</p></details>
       <details><summary>Recording information</summary><p>{report.recordingAvailable ? "Virtual runs are recorded by default. Stop freezes the run; Save finalizes the original evidence." : "Memory-only run; managed recording storage is not configured."}</p></details>
       {trackedJob?.state === "succeeded" && <p>Last successful job · {trackedJob.kind}: {trackedJob.stage} · {trackedJob.completedFactWrites} completed fact writes · succeeded.</p>}
