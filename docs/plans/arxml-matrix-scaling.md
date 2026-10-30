@@ -78,3 +78,11 @@ legacy reply issues; both were repaired and reviewed again. The frontend build
 and tests passed in an initial run, but concurrent edits invalidated its receipt,
 so the final gates must run against a frozen tree. Native visual review and
 user acceptance remain pending. No hardware was accessed.
+
+Final core, native and frontend gates passed on clean code commit `4087a97`
+with the reference Python virtual environment on PATH. Their local receipts are
+`target/cansim/validation/1793393514434082000-1178-0/receipt.tsv`,
+`target/cansim/validation/1793393514434078000-1177-0/receipt.tsv`, and
+`target/cansim/validation/1793393514434078000-1179-0/receipt.tsv`, respectively.
+The latter replaces the earlier invalidated frontend receipt. Native visual
+review, general AUTOSAR compatibility and hardware evidence remain unproven.

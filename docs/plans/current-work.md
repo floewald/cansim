@@ -28,8 +28,10 @@ Independent review and the full frontend gate passed at `c803dd4`;
 The user approved continuing toward richer matrix information, a configurable
 virtual rest bus, virtual CAN FD and a combined CAN/LIN example. The active
 branch `codex/arxml-matrix-scaling` starts at synchronized `d6bd43a`; its
-[plan](arxml-matrix-scaling.md) selects bounded units/scaling first. Native UI
-review and user feedback remain pending. No physical action or gateway-worktree
+[plan](arxml-matrix-scaling.md) selects bounded units/scaling first. Independent
+review and core/native/frontend gates passed on `4087a97`; integration is next.
+After integration and syncing main, prepare configurable virtual motor project
+bindings as the next software slice. Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU
