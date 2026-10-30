@@ -12,7 +12,7 @@ const hex = (number: number) => `0x${number.toString(16).toUpperCase()}`;
 const frameForm = (value: string) => value === 'fd_data' ? 'CAN FD data' : value === 'classic_data' ? 'Classic CAN data' : value;
 
 /** Passive definition browsing has its own lifetime: it never changes the active run. */
-export function MatrixExplorer() {
+export function MatrixExplorer({onStatusChange}: {onStatusChange?: (status: string | null) => void}) {
   const [matrix, setMatrix] = useState<Matrix | null>(null);
   const [sourceLabel, setSourceLabel] = useState('');
   const [query, setQuery] = useState('');
@@ -22,6 +22,7 @@ export function MatrixExplorer() {
   const [error, setError] = useState<string | null>(null);
   const epoch = useRef(0);
   useEffect(() => () => { epoch.current++; }, []);
+  useEffect(() => {onStatusChange?.(pending ? 'Matrix inspection: running' : error ? `Matrix inspection: ${error}` : null);}, [pending, error, onStatusChange]);
 
   async function load(file?: File, fdExample = false) {
     // A later user selection wins even if an earlier file read or parse resolves last.

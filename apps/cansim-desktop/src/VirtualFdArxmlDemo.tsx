@@ -7,10 +7,11 @@ type Report = {
   decode: {kind: string; message_name: string; reason?: string; samples: {signal_name: string; raw_value: string; physical_value: {numerator: string; denominator: string; display: string; unit: string | null} | null}[]};
 };
 
-export function VirtualFdArxmlDemo() {
+export function VirtualFdArxmlDemo({onStatusChange}: {onStatusChange?: (status: string | null) => void}) {
   const [result, setResult] = useState<Report | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   const pending = useRef(false), mounted = useRef(false);
   useEffect(() => {mounted.current = true; return () => {mounted.current = false;};}, []);
+  useEffect(() => {onStatusChange?.(busy ? 'CAN FD example: running' : error ? `CAN FD example: ${error}` : null);}, [busy, error, onStatusChange]);
   async function run() {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError(null); setResult(null);

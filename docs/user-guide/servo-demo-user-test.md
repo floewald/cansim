@@ -40,7 +40,7 @@ read the message and check the recording setting before proceeding.
 
 ## 1. Find a message, signal and named value
 
-1. In **Bench**, scroll to **Matrix explorer** and choose **Open bundled servo
+1. In **Bench**, expand **Matrix explorer** and choose **Open bundled servo
    matrix**. No run needs to be open or started.
 2. In **Find a message, signal, label or CAN ID**, enter `0x101`. Select
    **ModelPosition**. You should see `ServoStatus`, eight bytes, frame bit
@@ -119,7 +119,8 @@ explicit discard is available if you deliberately give up clean Save.
 
 ## 4. Optional: create a panel
 
-In **Bench**, find **Create servo panel**. Change the title, button labels or
+In **Bench**, expand **Project and panel authoring** and find **Create servo
+panel**. Change the title, button labels or
 target ticks, then choose **Preview servo panel**. The preview controls are
 inactive. Enter an absolute path to a **new** JSON file and choose **Save new
 servo workspace**. Existing files are not overwritten. Saving creates a

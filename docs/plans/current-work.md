@@ -46,8 +46,10 @@ core/native/frontend gates passed at `c02d8b8`; [PR138](https://github.com/floew
 merged at `6aaa883`. Active branch `codex/virtual-arxml-signal-watch` starts
 from synchronized main; its [plan](virtual-arxml-signal-watch.md) connects a
 passive signal watch to the selected run definition and trace. Independent
-review and core/native/frontend gates passed at `de50d53`; integrate and sync
-main, then improve the Bench hierarchy for the servo demo. Native UI review and user feedback remain pending. No physical action or gateway-worktree
+review and core/native/frontend gates passed at `de50d53`; [PR139](https://github.com/floewald/cansim/pull/139)
+merged at `c40b457`. Active branch `codex/servo-demo-bench-hierarchy` starts
+from synchronized main; its [plan](servo-demo-bench-hierarchy.md) improves the
+servo-first presentation while preserving state and authority. Native UI review and user feedback remain pending. No physical action or gateway-worktree
 access is authorized.
 
 The user selected the hardware-independent order ARXML → executable multi-ECU

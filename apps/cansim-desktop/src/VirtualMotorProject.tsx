@@ -10,7 +10,7 @@ type Project = { version: number; kind: string; profile: string; topology: {vers
 type Report = { project: {name: string; project_id: string; revision: string; networks: {id: string; fd_enabled: boolean}[]; participants: {id: string; ports: {id: string}[]}[]; connections: Connection[]}; profile: string; status_period_ms: number; at_ns: string; bindings: Binding[]; motors: {network_id: string; motor_participant: string; position_ticks: number}[]; observations: {sequence: string; at_ns: string; network_id: string; source_participant: string; source_port: string; identifier: number; identifier_format: string; frame_form: string; data: number[]}[] };
 const portKey = (participant: string, port: string) => JSON.stringify([participant, port]);
 
-export function VirtualMotorProject() {
+export function VirtualMotorProject({onStatusChange}: {onStatusChange?: (status: string | null) => void}) {
   const [draft, setDraft] = useState<Project | null>(null);
   const [validated, setValidated] = useState<string | null>(null);
   const [savePath, setSavePath] = useState('');
@@ -23,6 +23,7 @@ export function VirtualMotorProject() {
   // Handlers belong to one rendered draft and destination; queued older handlers cannot submit them.
   const renderGeneration = generation.current, renderSaveGeneration = saveGeneration.current, renderOpenGeneration = openGeneration.current;
   useEffect(() => { mounted.current = true; return () => {mounted.current = false; generation.current++;}; }, []);
+  useEffect(() => {onStatusChange?.(busy ? 'Virtual project: running' : error ? `Virtual project: ${error}` : null);}, [busy, error, onStatusChange]);
 
   function edit(update: (value: Project) => void) {
     generation.current++; setValidated(null); setError(null); setNotice(null);
