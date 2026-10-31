@@ -4,6 +4,16 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+The gateway starts its 500k normal-mode CAN controller at firmware startup,
+before a capture session; desktop connection does not itself call CAN start.
+Its BUS_ERROR alert policy latches Source even when the bus might recover.
+The [offline phase checkpoint](gateway-en-can-phase-analysis.md) found no
+D4/D3 low samples during the selected EN-low interval in 221 new-probe runs;
+the nearest preceding/subsequent ECU-TX lows were 261/672.5 us away. These
+are digital samples, not complete-frame or analog proof. Current buffered
+analyser readiness cannot support claimed live phase targeting. Physical
+experimentation and policy changes remain separate, unproven work.
+
 With D4 moved to ECU6 D21/CTX, a manual gateway-EN startup capture cleared D7
 and showed D6 heartbeat for the remaining ~49.47 s; it did not reproduce the
 fault. Then one pilot, 20 openings and 200 follow-up openings all passed

@@ -29,13 +29,15 @@ def measure_prefix(raw, *, start, min_low):
             'left_censored': begin == 0 or en[begin - 1] == 0}
 
 
-def measure_capture(path, *, rate=2_000_000, samples=30_000_000, prefix=7_000_000,
-                    start=2_000_000, min_low=20):
+def read_prefix(path, *, rate=2_000_000, samples=30_000_000, prefix=7_000_000,
+                require_ecu_tx=False):
     with zipfile.ZipFile(path) as archive:
         metadata = archive.read('metadata').decode('ascii')
         if not all(item in metadata for item in ('samplerate=2 MHz\n', 'unitsize=1\n',
                 'total probes=8\n', 'probe4=D3\n', 'probe6=D5\n')) or rate != 2_000_000:
             raise ValueError('unexpected samplerate or channel metadata')
+        if require_ecu_tx and 'probe5=D4\n' not in metadata:
+            raise ValueError('unexpected ECU TX channel metadata')
         names = sorted((n for n in archive.namelist() if re.fullmatch(r'logic-1-\d+', n)),
                        key=lambda n: int(n.rsplit('-', 1)[1]))
         if (not names or names != [f'logic-1-{i}' for i in range(1, len(names) + 1)]
@@ -50,9 +52,15 @@ def measure_capture(path, *, rate=2_000_000, samples=30_000_000, prefix=7_000_00
                 break
         if len(data) != prefix:
             raise ValueError('capture prefix incomplete')
+    return bytes(data)
+
+
+def measure_capture(path, *, rate=2_000_000, samples=30_000_000, prefix=7_000_000,
+                    start=2_000_000, min_low=20):
+    data = read_prefix(path, rate=rate, samples=samples, prefix=prefix)
     return {'capture_validation': 'metadata-and-prefix-only',
             'sample_rate_hz': rate, 'search_start_sample': start,
-            'minimum_low_samples': min_low, **measure_prefix(bytes(data), start=start, min_low=min_low)}
+            'minimum_low_samples': min_low, **measure_prefix(data, start=start, min_low=min_low)}
 
 
 def main():
