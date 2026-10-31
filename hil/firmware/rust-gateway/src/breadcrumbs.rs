@@ -7,6 +7,11 @@ const MAGIC: u32 = 0x43535235;
 const COMMIT: u32 = 0x42435235;
 pub type Store = (usize, u32);
 
+/// Failure-only experiments intentionally retain no routine last-progress stage.
+pub fn should_publish_progress(failure_only: bool, phase: ProgressPhase) -> bool {
+    !failure_only || phase == ProgressPhase::Failed
+}
+
 pub fn invalidate(words: &mut [u32; JOURNAL_WORDS]) {
     words[0] = 0;
 }

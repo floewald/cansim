@@ -1,6 +1,51 @@
 use cansim_physical::gateway_restart_payload_v2::*;
 use cansim_rust_gateway_experiment::breadcrumbs::*;
 
+#[test]
+fn failure_only_policy_keeps_failures_but_skips_routine_progress() {
+    for phase in [ProgressPhase::Entered, ProgressPhase::Completed] {
+        assert!(should_publish_progress(false, phase));
+        assert!(!should_publish_progress(true, phase));
+    }
+    assert!(should_publish_progress(false, ProgressPhase::Failed));
+    assert!(should_publish_progress(true, ProgressPhase::Failed));
+}
+
+#[test]
+fn failure_only_journal_retains_boot_then_first_handled_failure() {
+    let mut tracker = Tracker::new(7);
+    let mut words = [0; JOURNAL_WORDS];
+    let boot = tracker
+        .advance(1, ProgressPhase::Entered, Some(1), 0, 0)
+        .unwrap();
+    initialize(&mut words, boot).unwrap();
+    for phase in [ProgressPhase::Entered, ProgressPhase::Completed] {
+        if should_publish_progress(true, phase) {
+            let b = tracker.advance(10, phase, Some(2), 0, 0).unwrap();
+            apply(
+                &mut words,
+                &update(((b.sequence - 1) % 2) as usize, b).unwrap(),
+            );
+        }
+    }
+    assert_eq!(recover(5, &words).previous, Some(boot));
+    assert!(should_publish_progress(true, ProgressPhase::Failed));
+    let failed = tracker
+        .advance(80, ProgressPhase::Failed, Some(3), -1, 0)
+        .unwrap();
+    apply(
+        &mut words,
+        &update(((failed.sequence - 1) % 2) as usize, failed).unwrap(),
+    );
+    assert_eq!(recover(5, &words).previous, Some(failed));
+    assert!(
+        tracker
+            .advance(80, ProgressPhase::Failed, Some(4), -2, 0)
+            .is_none()
+    );
+    assert_eq!(recover(5, &words).previous, Some(failed));
+}
+
 fn entry(sequence: u32) -> Breadcrumb {
     Breadcrumb {
         boot: 7,

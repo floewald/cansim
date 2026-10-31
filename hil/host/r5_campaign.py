@@ -171,22 +171,24 @@ def check_identity(path, digest):
 
 
 def validate_manifest_profile(manifest, profile):
-    if (profile not in ('r5', 'r6', 'r6-panic') or manifest.get('profile') != 'rust-physical-guarded'
+    if (profile not in ('r5', 'r6', 'r6-panic', 'r6-panic-failure-only') or manifest.get('profile') != 'rust-physical-guarded'
             or manifest.get('source_bound') is not True
             or manifest.get('diagnostic_breadcrumbs', {}).get('enabled') is not True
             or manifest['diagnostic_breadcrumbs'].get('failure_gpio') != 32
             or manifest['diagnostic_breadcrumbs'].get('driver_interval_gpio') != 33):
         raise ValueError('not a source-bound guarded diagnostic manifest')
-    if manifest['diagnostic_breadcrumbs'].get('raw_substages', False) is not (profile in ('r6', 'r6-panic')):
+    if manifest['diagnostic_breadcrumbs'].get('raw_substages', False) is not (profile != 'r5'):
         raise ValueError('manifest diagnostic profile does not match selected schema')
-    if manifest.get('panic_uart', False) is not (profile == 'r6-panic'):
+    if manifest.get('panic_uart', False) is not (profile in ('r6-panic', 'r6-panic-failure-only')):
         raise ValueError('manifest panic UART profile does not match selection')
+    if manifest['diagnostic_breadcrumbs'].get('failure_only', False) is not (profile == 'r6-panic-failure-only'):
+        raise ValueError('manifest RTC publication policy does not match selection')
 
 
 def requires_uart_scan(profile):
-    if profile not in ('r5', 'r6', 'r6-panic'):
+    if profile not in ('r5', 'r6', 'r6-panic', 'r6-panic-failure-only'):
         raise ValueError('unsupported diagnostic profile')
-    return profile in ('r6', 'r6-panic')
+    return profile != 'r5'
 
 
 def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5'):
@@ -202,7 +204,7 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
                        '--channels', 'D0,D1,D2,D3,D4,D5,D6,D7',
                        '--output-file', str(waveform), '--loglevel', '5']
     scan_uart = requires_uart_scan(profile)
-    host_profile = 'r6' if profile == 'r6-panic' else profile
+    host_profile = 'r6' if profile in ('r6-panic', 'r6-panic-failure-only') else profile
     host_command = [str(observer), '--port', '/dev/cu.usbserial-0001', f'--rust-{host_profile}',
                     '--isolated-bench', '--servo-power-off', '--seconds', '3',
                     '--out', str(root / 'host')]
@@ -305,7 +307,7 @@ def main():
     parser.add_argument('--firmware-manifest', type=Path, required=True,
                         help='source-bound R5 bundle manifest; deployed identity remains operator evidence')
     parser.add_argument('--analyser-connection', required=True, help='explicit observed fx2lafw bus.address')
-    parser.add_argument('--profile', choices=('r5', 'r6', 'r6-panic'), default='r5', help='explicit firmware diagnostic schema/profile')
+    parser.add_argument('--profile', choices=('r5', 'r6', 'r6-panic', 'r6-panic-failure-only'), default='r5', help='explicit firmware diagnostic schema/profile')
     parser.add_argument('--seconds', type=int, default=3600)
     parser.add_argument('--max-attempts', type=int, default=200)
     args = parser.parse_args()

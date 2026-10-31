@@ -117,6 +117,14 @@ may reject saved R6-only stages after rollback; do not rely on such a downgrade
 to preserve evidence. The R6 GPIO33 marker drops between the two calls, unlike
 R5's one outer interval. These extra markers and RTC writes can perturb timing.
 
+For the separate RTC-overhead comparison, `--failure-only` is accepted only
+with the guarded `--breadcrumbs --raw-substages --panic-uart` build. It skips
+routine RTC progress publications, but still publishes boot and handled failure
+entries and retains the external markers. A watchdog without a handled failure
+may leave the boot entry as the newest record: it is not the last executed
+stage. Select `r6-panic-failure-only` in the campaign; manifest mismatch is an
+error, not an implicit fallback. Building does not authorize a physical run.
+
 Schema3 is separate and never silently falls back. The R6 build, JSON and
 campaign support are diagnostic instrumentation, not a demonstrated fix,
 watchdog proof, GPIO timing guarantee, or permission to flash/query. A healthy

@@ -10,6 +10,13 @@ spec.loader.exec_module(module)
 
 
 class BuildInputs(unittest.TestCase):
+    def test_failure_only_requires_explicit_panic_raw_profile(self):
+        module.validate_diagnostic_options('physical-guarded', True, True, True, True)
+        for args in [('physical-guarded', True, True, False, True),
+                     ('physical-guarded', True, False, True, True),
+                     ('physical-rx', True, True, True, True)]:
+            with self.assertRaises(ValueError): module.validate_diagnostic_options(*args)
+
     def test_panic_defaults_are_in_source_hashes(self):
         name = 'hil/firmware/rust-gateway/sdkconfig.panic-uart.defaults'
         hashes = module.source_hashes()

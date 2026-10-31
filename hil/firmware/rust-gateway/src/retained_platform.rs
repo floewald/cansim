@@ -76,6 +76,9 @@ pub fn raw_reset_reasons() -> (u8, u8) {
     (read(0), read(1))
 }
 pub fn progress(stage: u8, phase: ProgressPhase, code: i32, alerts: u32) {
+    if !should_publish_progress(cfg!(feature = "diagnostic-failure-only"), phase) {
+        return;
+    }
     // SAFETY: this module is called only from the sole gateway main task.
     let mut tracker = unsafe { std::ptr::read(std::ptr::addr_of!(TRACKER)) };
     if let Some(entry) = tracker.advance(stage, phase, clock(), code, alerts) {

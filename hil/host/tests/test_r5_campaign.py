@@ -21,6 +21,7 @@ class EvidenceTests(unittest.TestCase):
     def test_both_r6_profiles_require_identical_tx_scan(self):
         self.assertTrue(campaign.requires_uart_scan('r6'))
         self.assertTrue(campaign.requires_uart_scan('r6-panic'))
+        self.assertTrue(campaign.requires_uart_scan('r6-panic-failure-only'))
         self.assertFalse(campaign.requires_uart_scan('r5'))
         with self.assertRaises(ValueError): campaign.requires_uart_scan('unknown')
 
@@ -40,7 +41,7 @@ class EvidenceTests(unittest.TestCase):
             returncode, stderr = 0, b''
             stdout = ''.join(f'{i*20}-{i*20+19} uart-1: {b:02X}\n'
                              for i, b in enumerate(b'rst:0x8')).encode()
-        for profile in ('r6', 'r6-panic'):
+        for profile in ('r6', 'r6-panic', 'r6-panic-failure-only'):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
                 with patch.object(campaign, 'require_free_ports'), patch.object(campaign, 'check_identity'), \
@@ -79,6 +80,11 @@ class EvidenceTests(unittest.TestCase):
         base['panic_uart'] = True
         with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6')
         campaign.validate_manifest_profile(base, 'r6-panic')
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic-failure-only')
+        base['diagnostic_breadcrumbs']['failure_only'] = True
+        campaign.validate_manifest_profile(base, 'r6-panic-failure-only')
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic')
+        base['diagnostic_breadcrumbs']['failure_only'] = False
         base['panic_uart'] = False
         with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic')
     def test_full_capture_requires_heartbeat_and_no_failure_marker(self):

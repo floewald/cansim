@@ -15,6 +15,7 @@ physical-rx = ["esp"]
 physical-guarded = ["esp"]
 diagnostic-breadcrumbs = []
 diagnostic-raw-substages = ["diagnostic-breadcrumbs"]
+diagnostic-failure-only = ["diagnostic-raw-substages"]
 
 [dependencies]
 cansim-core = { path = "../../../crates/cansim-core" }

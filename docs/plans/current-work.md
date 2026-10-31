@@ -2,7 +2,28 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## RTC progress-write comparison — 2026-10-31
+
+User requested restoring the panic console and removing a different diagnostic
+layer. [Comparison plan](gateway-failure-only-comparison.md) selects routine
+RTC progress writes while retaining handled-failure writes and external pins.
+Offline focused tests, targeted review, development cross-build, sdkconfig
+comparison, standalone tests/clippy and core `cargo xtask check` pass; the
+source-bound build and HIL preflight remain separate. The gateway still has the console-off image
+until a separately approved flash; no live bench readiness is implied.
+
 ## Console A/B preparation — 2026-10-31
+
+Under fresh user authorization, the preserved console-off `35cb8f4` image was
+flashed to gateway0001 with all three flash hashes verified. One receive-only
+pilot passed, then the comparison reached 200/200 passes in 3382.71 s,
+with 7333 observed frames and no recognized UART reset signature or failure
+marker. Both profiles used the same host UART scan (`a0bdf53`). Servo power
+was confirmed OFF; no motor command or ECU port access. Receipt and limits:
+`hil/artifacts/console-off-ab-a0bdf53-20261031/run.md`. The console-off image
+remains installed; no restoration or cleanup was performed. Neither 200-pass
+run proves the fault is fixed or excludes instrumentation/timing effects;
+capture has gaps. A new experiment requires its own preflight and authority.
 
 User requested stepwise diagnostic removal, starting with only the UART panic
 console. [Comparison plan](gateway-console-comparison.md): retain R6
