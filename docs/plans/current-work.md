@@ -4,6 +4,17 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+The authorized 20-opening launch-delay pilot passed 20/20 (737 frames); no
+fault or selected D4/D3-low overlap was observed. Requested 0–97 ms delays
+yielded 147.709–228.929 ms from delay-start event to post-Popen event, which
+includes checks/scheduling and is not port-open time or a phase measurement.
+Nearest D4-low samples were 8.4505 ms before and 6.8775 ms after selected EN
+intervals (different attempts). This pilot does not demonstrate phase targeting
+or frame absence and did not test the suspected exposure. No flash, ECU serial
+access or motor command. [Plan](gateway-en-can-phase-analysis.md); local receipt
+`hil/artifacts/ecu-txd-timing-pilot-20261031/run.md`. Next needs an improved
+timing/clock-anchor design and discussion; do not claim a root cause.
+
 The [timing-variation pilot](gateway-en-can-phase-analysis.md#timing-variation-pilot--authorized-preparation)
 adds a reviewed deterministic launch-delay schedule, keeping original readiness,
 ownership and first-fault stops. Host tests pass; this varies host timing only,

@@ -111,3 +111,11 @@ capture exit and occupied port. No physical timing claim follows from the tests.
 Review additionally found that log inspection could itself cross the deadline;
 post-inspection clock/liveness checks and a fake-clock regression close it.
 All 61 host tests and documentation checks passed; pilot HIL remains separate.
+
+HIL pilot result: 20/20 passed, 737 frames; all 20 selected EN-low intervals
+had zero D4 and D3 low samples. Minimum prior/next D4-low separations were
+8.4505/6.8775 ms in different attempts. Delay-start to post-Popen event took
+147.709–228.929 ms for requested 0–97 ms; that span includes readiness,
+ownership, scheduling and process creation, not measured serial-open time.
+No target-phase success, full-frame non-overlap or causal conclusion follows.
+Local receipt `hil/artifacts/ecu-txd-timing-pilot-20261031/run.md`.
