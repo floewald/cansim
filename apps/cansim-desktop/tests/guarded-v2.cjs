@@ -35,6 +35,10 @@ const click=(h,label)=>h.node("button",label).props.onClick();
 const deadline=setTimeout(()=>{console.error("Guarded component test did not settle");process.exit(1);},10000);
 (async()=>{
   const h=harness(); h.render(); assert.equal(h.calls.length,0,"mount cannot open or enumerate");
+  assert.match(h.html(), /Servo disconnected and unpowered/,
+    "the default policy must not suggest that connected-but-unpowered is supported");
+  assert.match(h.html(), /Connected but unpowered is not supported/,
+    "show the unsupported physical setup before the start confirmation");
   assert.match(h.node("button","Start measurement").props.className, /wb-command-primary/);
   assert.equal(h.node("button","Start measurement").props.disabled,true,"missing endpoint cannot open");
   const diagnostics=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-v2-diagnostics.json"),"utf8"));
@@ -97,6 +101,8 @@ const deadline=setTimeout(()=>{console.error("Guarded component test did not set
   const servo=harness();servo.render();
   assert.equal(servo.node("select","Actuator policy").props.value,"disconnected");
   servo.node("select","Actuator policy").props.onChange({target:{value:"servoDemo"}});
+  assert.doesNotMatch(servo.html(), /Connected but unpowered is not supported/,
+    "the disconnected-policy explanation must not be shown for the powered preflight");
   servo.node("input","Gateway endpoint").props.onChange({target:{value:"fake-endpoint"}});
   servo.node("input","Servo ECU PWM GPIO").props.onChange({target:{value:"25"}});
   servo.node("input","Servo ECU image SHA256").props.onChange({target:{value:servoDto.preflight.ecuImageSha256}});

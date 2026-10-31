@@ -298,8 +298,9 @@ export function GuardedV2Monitor() {
         </div>
         <label>Demo actuator setup <select aria-label="Actuator policy" value={actuatorPolicy} disabled={frozenDraft}
           onChange={e => {setActuatorPolicy(e.target.value);setServoVerified(emptyServoChecks());setServoGpio("");setServoImage("");}}>
-          <option value="disconnected">No powered actuator</option><option value="servoDemo">Powered servo demo — explicit preflight</option>
+          <option value="disconnected">Servo disconnected and unpowered</option><option value="servoDemo">Powered servo demo — explicit preflight</option>
         </select></label>
+        {!poweredDraft && <p className="signal-source">Connected but unpowered is not supported by this policy. Disconnect the servo signal and power before starting, or use the powered-servo preflight when appropriate.</p>}
         {poweredDraft && <fieldset disabled={frozenDraft}><legend>Powered SM-S2309S preflight · operator declarations</legend>
           <p>External regulated 5 V supply, never ESP power. Check the actual connector, free ECU GPIO, common ground, clear horn and independent power-off. No automatic deployment or movement.</p>
           <label>ECU PWM GPIO <input aria-label="Servo ECU PWM GPIO" inputMode="numeric" value={servoGpio} onChange={e => setServoGpio(e.target.value)} /></label>

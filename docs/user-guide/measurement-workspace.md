@@ -26,6 +26,10 @@ No generic Active simulation mode is introduced here. Powered servo operation
 still requires the separate complete preflight in Connection / demo setup,
 fresh matching GPIO/image declarations, neutral-first operation and independent
 physical power-off. Stop/Disarm/link loss is not actuator-stop or power-off proof.
+The disconnected policy requires the servo to be physically disconnected and
+unpowered; a connected-but-unpowered servo is not a supported policy. A future
+monitor-only policy for that setup must enforce its control restrictions in the
+native owner, not merely hide buttons.
 
 ## Charts, recordings and diagnostics
 
