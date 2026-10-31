@@ -72,6 +72,17 @@ adds an explicit saved virtual-motor workspace validation command using the
 existing CLI. JTAG may alter watchdog behavior and is not permission to touch
 the paused bench.
 
+**Intermittent-fault investigation direction — 2026-10-31:** the user wants
+long-running bus and ECU-variable evidence and, where feasible, replay into a
+simulation. The [record/replay direction](plans/ecu-record-and-replay-direction.md)
+links existing R2L/M2a/T2 and D8/L10 rather than replacing them. Distinguish
+reopening recorded observations, feeding selected inputs to a compatible model,
+and deterministic re-execution; selected samples alone cannot promise the
+last. Trigger windows, source/clock provenance, loss and resource limits need
+explicit contracts. The servo demo and user UI review remain the priority.
+The user prefers an optional VS Code companion now and may revisit a Cansim
+integrated editor later.
+
 **AI bridge reliability follow-up:** a macOS server request-read race was
 reproduced and repaired. Controlled loopback experiments show how that race
 can lead to the observed client timeout-setup symptom; the historical client
