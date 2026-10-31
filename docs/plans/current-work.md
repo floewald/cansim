@@ -4,6 +4,18 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+With D4 moved to ECU6 D21/CTX, a manual gateway-EN startup capture cleared D7
+and showed D6 heartbeat for the remaining ~49.47 s; it did not reproduce the
+fault. Then one pilot, 20 openings and 200 follow-up openings all passed
+(221 total, 8104 reported frames). For every capture, the overlap tool's first
+qualifying EN-low interval had zero CAN-RX-low samples. Thus this series has
+no exposure to the specific selected overlap in the old failed capture; it is
+not a controlled causal test or a fix. A clean 0x101 reference supports the
+expected ECU-TX/gateway-ACK sequence, within 2 MHz fixed-phase limitations.
+Local receipt: `hil/artifacts/ecu-txd-followup-20261031/run.md`. Next, design
+a predeclared phase comparison with exposed/unexposed cases; a physical run
+needs separately scoped preflight/authorization, not an automatic retry.
+
 After operator power-off move of D4 to ECU6 D21/CTX, a 2-second passive
 capture had 1,036 D4 edges, while D7 failure marker and D6 heartbeat were
 continuously high under the declared mapping. One authorized schema3 first-fault
