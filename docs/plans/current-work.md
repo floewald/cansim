@@ -2,13 +2,36 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## CAN-alert and watchdog investigation — 2026-10-31
+
+User requests separate, evidence-led CAN policy and watchdog investigation.
+See [diagnosis](gateway-can-watchdog-diagnosis.md). In the saved attempt54,
+GPIO32 asserted 73.195 ms before the first decoded host UART request byte;
+the port-open/control-line timing remains unknown. Current firmware latches
+BUS_ERROR and stops normal CAN capture/dispatch, but its diagnostic UART can
+respond. A transient bus error does not prove bus-off; controller counters were
+unavailable. Review policy and offline captures before proposing any further
+physical experiment. No firmware policy change or hardware action in this slice.
+
 ## GPIO33 marker comparison — 2026-10-31
+
+Authorized gateway-only source-bound `3af2457` flash verified all image hashes;
+esptool warned about its 41.01 MHz UART-derived crystal estimate (normalized
+40 MHz). One pilot passed, then campaign attempt54 stopped after 53 passes.
+Same-owner first fault is CAN alert 0x204 (BUS_ERROR | RX_DATA), Alerts stage;
+the firmware deliberately latches this and disables GPIO26. Offline D3 CAN RX
+decode finds an invalid ACK delimiter near an EN digital dip, followed about
+5 ms later by GPIO32 failure high; causality and analog voltages unknown. No
+recognized UART watchdog text was decoded. Original evidence and precise
+limits: `hil/artifacts/no-driver-marker-ab-3af2457-20261031/run.md`. This is a
+concrete CAN-alert failure, not proof of the earlier watchdog's cause. Stop:
+no additional serial opening, reset, flash or retry from this receipt.
 
 User requests another single-variable diagnostic comparison and tracking
 timing statistics. [Plan](gateway-driver-marker-comparison.md): restore full
 RTC progress and disable GPIO33 driver-call toggles while preserving UART,
-GPIO26 and GPIO32 checks. Offline preparation in progress; a source-bound
-build and explicitly scoped HIL preflight remain separate. Focused host and
+GPIO26 and GPIO32 checks. Offline preparation, a source-bound build and
+explicitly scoped HIL preflight were completed. Focused host and
 firmware tests, standalone clippy, development cross-build and sdkconfig
 comparison and core check pass; targeted D4-high refusal finding was closed.
 Latest completed
@@ -21,7 +44,8 @@ flashed to gateway0001 (expected MAC; three hashes verified). One receive-only
 pilot passed; then the campaign reached 200/200 passes in 3381.90 s with 7304
 observed frames and no detected marker or recognized reset signature. Servo
 power was OFF; no motor command, ECU port access, cleanup or restoration.
-The failure-only image remains installed. Receipt and timing-count differences:
+The failure-only image remained installed until the later GPIO33 comparison.
+Receipt and timing-count differences:
 `hil/artifacts/failure-only-ab-92c97ee-20261031/run.md`. Both this and the
 earlier console-on/full RTC 200-pass run do not establish root cause or a fix;
 captures have gaps and missing routine RTC stages are intentional. A new HIL
@@ -44,7 +68,8 @@ with 7333 observed frames and no recognized UART reset signature or failure
 marker. Both profiles used the same host UART scan (`a0bdf53`). Servo power
 was confirmed OFF; no motor command or ECU port access. Receipt and limits:
 `hil/artifacts/console-off-ab-a0bdf53-20261031/run.md`. The console-off image
-remains installed; no restoration or cleanup was performed. Neither 200-pass
+remained installed until the later GPIO33 comparison; no restoration or cleanup
+was performed at that checkpoint. Neither 200-pass
 run proves the fault is fixed or excludes instrumentation/timing effects;
 capture has gaps. A new experiment requires its own preflight and authority.
 
