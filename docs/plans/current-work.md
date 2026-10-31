@@ -4,6 +4,29 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+Offline screening of attempts1–54 using `hil/host/analyser_overlap.py` found
+D3 high during the first sustained D5 EN-low interval in all 53 accepted
+attempts and D3 low during 154 of 198 EN-low samples in failed attempt54.
+This retrospective same-bench observation is not a causal or independent
+probability claim; see [diagnosis](gateway-can-watchdog-diagnosis.md).
+
+Independent offline decode of attempt54 identifies the affected frame as ID
+0x101/DLC8 and a recessive ACK slot immediately followed by a dominant bit,
+consistent with a sender's ACK-error flag; gateway TX follows one bit later.
+ECU transmission and cause of missing ACK remain unproven: ECU TX was not
+captured and decoder did not independently establish CRC validity. ESP32 v1.0
+has documented RX errata; the saved sdkconfig enables relevant workarounds,
+but the observed ACK anomaly does not establish their trigger. Next candidate:
+separately preflight measuring ECU TX together with gateway TX/RX/EN; this
+requires a powered-down analyser lead move and explicit HIL procedure.
+
+The [ECU TXD capture plan](gateway-ecu-txd-capture.md) and host harness support
+an explicitly selected D4 ECU-TXD role, with edge checks, role-labelled results
+and unchanged default GPIO33 mapping. The mapping and overlap checks have
+targeted review and focused tests; they do not prove physical probe identity.
+Lead movement and a new opening require a powered-down wiring procedure and
+fresh scoped HIL preflight; the current failed evidence remains preserved.
+
 Read-only reanalysis of saved attempt54 found D2 (gateway GPIO21 TX) went low
 one nominal 500 kbit/s bit after the decoded invalid D3 RX ACK delimiter, for
 six nominal bit times. This is consistent with an active controller error
@@ -40,8 +63,7 @@ GPIO26 and GPIO32 checks. Offline preparation, a source-bound build and
 explicitly scoped HIL preflight were completed. Focused host and
 firmware tests, standalone clippy, development cross-build and sdkconfig
 comparison and core check pass; targeted D4-high refusal finding was closed.
-Latest completed
-physical result and installed image are recorded immediately below.
+The latest physical result and installed image are recorded immediately above.
 
 ## RTC progress-write comparison — 2026-10-31
 

@@ -38,6 +38,38 @@ run receipt. The earlier watchdog evidence is a different capture described in
   interpretation, what caused the bad frame, or the direction of the EN/CAN
   relationship. Probe mapping and low-level transceiver behavior remain
   assumptions; the analyser measures logic pins, not analog CAN-H/CAN-L.
+- A second offline decode identifies the affected frame as standard ID 0x101,
+  DLC 8; this matches the configured motor status ID, but does not prove which
+  node transmitted this instance. At samples 4492115–4492118 the decoder
+  reports an unacknowledged (recessive) ACK slot. It then sees dominant at the
+  ACK delimiter; gateway TX goes dominant one nominal bit afterward for six
+  bit times. One hypothesis is that the original sender detected no ACK and
+  began an error flag, followed by the gateway. The capture does not establish
+  full physical-frame validity, identify that sender, or explain the missing ACK. ECU TX was
+  not captured. EN's digital-low interval ended about 80 us before this ACK
+  slot, while the EN transition itself occurred during the same frame.
+- An independent offline CRC-15 calculation on D3 beginning at sample 4491675
+  yields `0x0a42`, equal to the recorded CRC, at each of three fixed sampling
+  phases. `hil/host/can_crc_probe.py` reproduces it; tests include the CRC-15/CAN
+  check vector and a deliberately corrupted CRC. This supports integrity of the
+  sampled bits through the CRC, not the transmitter identity or complete frame:
+  the probe has no bit resynchronization, does not check the final possible
+  stuff bit, CRC delimiter, ACK or EOF, and cannot assess analog CAN. Four
+  samples per bit and declared channel identity remain limitations. The sigrok
+  CAN decoder's CRC validation is a placeholder, so its annotations alone do
+  not independently establish CRC validity.
+- The labelled receive-only campaign means no application CAN commands: the
+  pinned HAL defaults to normal CAN mode, so the controller can electrically
+  acknowledge and emit error flags. Listen-only would change the experiment,
+  and must not be silently substituted.
+- The flashed gateway is ESP32 revision v1.0. Espressif's TWAI invalid-RX
+  erratum lists this revision and concerns a data/CRC-field bit or stuff error;
+  the observed ACK-delimiter warning alone does not meet or prove that trigger.
+  The saved sdkconfig enables `CONFIG_TWAI_ERRATA_FIX_RX_FRAME_INVALID` and
+  `CONFIG_TWAI_ERRATA_FIX_RX_FIFO_CORRUPT`. Their configured workaround can
+  reset the peripheral and lose traffic; no such reset was established here.
+  Treat subsequent frame integrity and loss reporting as requirements before
+  relaxing the current latch, not as evidence that this erratum occurred.
 - Opening the port and these events occurred in the same bounded attempt. The
   event precedes the first decoded protocol request, so that request cannot
   explain the earlier marker under the observed channel mapping. Whether the
@@ -55,6 +87,19 @@ run receipt. The earlier watchdog evidence is a different capture described in
   so that observation alone is insufficient to predict the CAN failure. These
   durations are not analog voltage measurements, and two successful cases do
   not rule out EN as a contributor.
+- Reproducible digital-level overlap screening of campaign attempts 1–54 uses
+  `hil/host/analyser_overlap.py`, 2 MHz samples, the first EN-low interval
+  of at least 20 samples after the first second, and its first contiguous low
+  span within the first 3.5 s. In the 53 accepted attempts D3 stayed high
+  throughout that span; in failed attempt54 it was low for 154 of the 198
+  EN-low samples. This is a retrospective, sequential, same-bench set with one
+  failure, not a controlled probability estimate or proof of causality. RX low
+  is logic activity, not by itself proof of a valid frame; a separate CAN
+  decode reports the frame overlap. Earlier glitches, excluded pulses, physical
+  thresholds, channel mapping and analogue voltage remain limitations. The
+  overlap tool checks metadata, declared chunk lengths and the selected prefix;
+  it does not decompress/CRC-verify the remainder. It reports whether the
+  selected start is left-censored; none of these 54 selections were censored.
 
 ## Policy to investigate, not yet implemented
 
@@ -105,6 +150,7 @@ stall in some other scenario. Do not equate a stopped witness with a watchdog.
 
 References: [ESP-IDF v5.5 ESP32 TWAI guide](https://docs.espressif.com/projects/esp-idf/en/release-v5.5/esp32/api-reference/peripherals/twai.html),
 [ESP-IDF v5.5 ESP32 watchdog guide](https://docs.espressif.com/projects/esp-idf/en/release-v5.5/esp32/api-reference/system/wdts.html).
+[ESP32 TWAI invalid-RX erratum](https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/03-errata-description/esp32/twai-invalid-received-data-frame.html).
 AI/API impact: diagnosis/documentation only; no product capability or physical
 permission is changed. Next policy implementation must expose structured
 health/loss evidence through the shared API as well as the UI.

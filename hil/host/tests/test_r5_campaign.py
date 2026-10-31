@@ -110,6 +110,71 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(result['driver_marker_high_samples'], 100)
             self.assertFalse(result['failure_marker_high'])
 
+    def test_ecu_txd_role_requires_activity_and_marker_off_profile(self):
+        campaign.verify_d4_policy('r6-panic-no-driver-marker', 'ecu-txd', {'d4_edges': 1})
+        for result in ({}, {'d4_edges': 0}, {'d4_edges': -1}, {'d4_edges': True}):
+            with self.subTest(result=result), self.assertRaises(ValueError):
+                campaign.verify_d4_policy('r6-panic-no-driver-marker', 'ecu-txd', result)
+        with self.assertRaises(ValueError):
+            campaign.verify_d4_policy('r6-panic', 'ecu-txd', {'d4_edges': 10})
+        self.assertEqual(campaign.d4_scope_label('gateway-gpio33'), 'GPIO33')
+        self.assertEqual(campaign.d4_scope_label('ecu-txd'), 'ECU CAN TXD')
+        with self.assertRaises(ValueError): campaign.d4_scope_label('unknown')
+        self.assertEqual(campaign.capture_mapping('ecu-txd'), {
+            'D0': 'gateway UART TX', 'D1': 'gateway UART RX',
+            'D2': 'gateway CAN TXD', 'D3': 'gateway CAN RXD', 'D4': 'ECU CAN TXD',
+            'D5': 'EN', 'D6': 'GPIO26', 'D7': 'GPIO32'})
+        self.assertEqual(campaign.capture_mapping('gateway-gpio33')['D4'], 'GPIO33')
+
+    def test_d4_edges_include_chunk_boundary_without_double_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'wave.sr'
+            with zipfile.ZipFile(p, 'x') as z:
+                z.writestr('metadata', '[device 1]\nsamplerate=100 Hz\nunitsize=1\ntotal probes=8\n' +
+                           ''.join(f'probe{i+1}=D{i}\n' for i in range(8)))
+                z.writestr('logic-1-1', bytes([0] * 5 + [64] * 5))
+                z.writestr('logic-1-2', bytes([16] * 5 + [16 | 64] * 5))
+            result = campaign.verify_waveform(p, 20, 100, max_gap_seconds=0.2)
+            self.assertEqual(result['d4_edges'], 1)
+            self.assertEqual(result['d4_high_samples'], 10)
+
+    def test_ecu_txd_attempt_returns_role_neutral_evidence(self):
+        class Capture:
+            pid, returncode = 1, None
+            def poll(self): return self.returncode
+            def wait(self, timeout=None):
+                self.returncode = 0
+                return 0
+        class Helper:
+            pid = 2
+            def wait(self, timeout=None): return 0
+        class Decision:
+            state, reason = 'ready', 'test'
+        class Decoded:
+            returncode, stderr, stdout = 0, b'', b'0-19 uart-1: 02\n'
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'host').mkdir()
+            (root / 'host/observation.json').write_text('{"frames":"37"}')
+            (root / 'host/serial.diag').write_text('synthetic')
+            wave = {'samples': 30000000, 'sample_rate_hz': 2000000,
+                    'heartbeat_edges': 2, 'failure_marker_high': False,
+                    'd4_edges': 7, 'd4_high_samples': 9, 'driver_marker_high_samples': 9}
+            with patch.object(campaign, 'require_free_ports'), patch.object(campaign, 'check_identity'), \
+                 patch.object(campaign.shutil, 'disk_usage', return_value=type('Disk', (), {'free': 10**9})()), \
+                 patch.object(campaign, 'assess', return_value=Decision()), \
+                 patch.object(campaign, 'assess_source', return_value=Decision()), \
+                 patch.object(campaign, 'verify_waveform', return_value=wave), \
+                 patch.object(campaign, 'verify_observation'), \
+                 patch.object(campaign.subprocess, 'Popen', side_effect=[Capture(), Helper()]), \
+                 patch.object(campaign.subprocess, 'run', return_value=Decoded()):
+                result = campaign.physical_attempt(root, 1, sigrok=Path('/fake/sigrok'),
+                    observer=Path('/fake/observer'), connection='1.4', sigrok_hash='a' * 64,
+                    observer_hash='b' * 64, profile='r6-panic-no-driver-marker', d4_role='ecu-txd')
+            self.assertEqual(result['d4_role'], 'ecu-txd')
+            self.assertEqual(result['d4_edges'], 7)
+            self.assertNotIn('driver_marker_high_samples', result)
+
     def test_no_driver_marker_profile_rejects_static_or_pulsed_high(self):
         campaign.verify_driver_marker_policy('r6-panic-no-driver-marker', {'driver_marker_high_samples': 0})
         for high_samples in (1, 200):

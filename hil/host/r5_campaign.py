@@ -44,8 +44,9 @@ def verify_waveform(path, expected_samples, rate, *, max_gap_seconds=1.0):
     """Reject partial samples, lost witness, or asserted failure, including end gaps."""
     if expected_samples <= 0 or rate <= 0 or max_gap_seconds <= 0:
         raise ValueError('invalid waveform bounds')
-    samples = edges = longest = run = driver_marker_high = 0
+    samples = edges = longest = run = driver_marker_high = d4_edges = 0
     last = None
+    last_d4 = None
     with zipfile.ZipFile(path) as z:
         metadata = z.read('metadata').decode('ascii')
         match = re.search(r'^samplerate=(\d+)\s*(Hz|kHz|MHz)$', metadata, re.M)
@@ -62,7 +63,12 @@ def verify_waveform(path, expected_samples, rate, *, max_gap_seconds=1.0):
             with z.open(name) as stream:
                 while raw := stream.read(1048576):
                     samples += len(raw)
-                    driver_marker_high += raw.translate(DRIVER_MARKER).count(1)
+                    d4 = raw.translate(DRIVER_MARKER)
+                    driver_marker_high += d4.count(1)
+                    d4_edges += d4.count(b'\x00\x01') + d4.count(b'\x01\x00')
+                    if last_d4 is not None and d4[0] != last_d4:
+                        d4_edges += 1
+                    last_d4 = d4[-1]
                     if samples > expected_samples or raw.translate(FAILURE).count(1):
                         raise ValueError('excess samples or failure marker high')
                     for value, group in itertools.groupby(raw.translate(HEARTBEAT)):
@@ -82,7 +88,8 @@ def verify_waveform(path, expected_samples, rate, *, max_gap_seconds=1.0):
         raise ValueError('heartbeat missing or stalled')
     return {'samples': samples, 'sample_rate_hz': rate, 'heartbeat_edges': edges,
             'longest_heartbeat_level_samples': longest, 'failure_marker_high': False,
-            'driver_marker_high_samples': driver_marker_high}
+            'driver_marker_high_samples': driver_marker_high,
+            'd4_high_samples': driver_marker_high, 'd4_edges': d4_edges}
 
 
 def verify_observation(summary, raw):
@@ -203,7 +210,36 @@ def verify_driver_marker_policy(profile, result):
         raise ValueError('GPIO33 high or unmeasured in marker-off capture')
 
 
-def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5'):
+def validate_d4_role(profile, role):
+    if role not in ('gateway-gpio33', 'ecu-txd'):
+        raise ValueError('unsupported D4 role')
+    if role == 'ecu-txd' and profile != 'r6-panic-no-driver-marker':
+        raise ValueError('ECU TXD mapping requires marker-off firmware profile')
+
+
+def d4_scope_label(role):
+    if role == 'gateway-gpio33':
+        return 'GPIO33'  # Preserve the historical scope.json mapping.
+    if role == 'ecu-txd':
+        return 'ECU CAN TXD'
+    raise ValueError('unsupported D4 role')
+
+
+def capture_mapping(role):
+    return {'D0': 'gateway UART TX', 'D1': 'gateway UART RX',
+            'D2': 'gateway CAN TXD', 'D3': 'gateway CAN RXD',
+            'D4': d4_scope_label(role), 'D5': 'EN', 'D6': 'GPIO26', 'D7': 'GPIO32'}
+
+
+def verify_d4_policy(profile, role, result):
+    validate_d4_role(profile, role)
+    if role == 'gateway-gpio33':
+        verify_driver_marker_policy(profile, result)
+    elif type(result.get('d4_edges')) is not int or result['d4_edges'] < 1:
+        raise ValueError('ECU TXD absent or unmeasured; probe identity unproven')
+
+
+def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5', d4_role='gateway-gpio33'):
     """One bounded attempt; no child that may own serial is forcibly terminated."""
     require_free_ports()
     check_identity(sigrok, sigrok_hash)
@@ -289,7 +325,11 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
     if assess_source((root / 'analyser.log').read_text(errors='strict')).state != 'ready':
         raise ValueError('analyser transfer evidence incomplete')
     result = verify_waveform(waveform, 30000000, 2000000)
-    verify_driver_marker_policy(profile, result)
+    verify_d4_policy(profile, d4_role, result)
+    result['d4_role'] = d4_role
+    if d4_role == 'ecu-txd':
+        # The legacy field name describes GPIO33, not a generic D4 probe.
+        result.pop('driver_marker_high_samples', None)
     if scan_uart:
         # Include the period after the serial owner closes, which serial.diag
         # cannot observe. Known signatures are a stop signal, not a complete
@@ -321,9 +361,11 @@ def main():
                         help='source-bound R5 bundle manifest; deployed identity remains operator evidence')
     parser.add_argument('--analyser-connection', required=True, help='explicit observed fx2lafw bus.address')
     parser.add_argument('--profile', choices=('r5', 'r6', 'r6-panic', 'r6-panic-failure-only', 'r6-panic-no-driver-marker'), default='r5', help='explicit firmware diagnostic schema/profile')
+    parser.add_argument('--d4-role', choices=('gateway-gpio33', 'ecu-txd'), default='gateway-gpio33', help='explicit analyser D4 probe role; no wiring or hardware permission implied')
     parser.add_argument('--seconds', type=int, default=3600)
     parser.add_argument('--max-attempts', type=int, default=200)
     args = parser.parse_args()
+    validate_d4_role(args.profile, args.d4_role)
     if not re.fullmatch(r'\d+\.\d+', args.analyser_connection):
         raise ValueError('explicit analyser bus.address required')
     repo = Path(__file__).resolve().parents[2]
@@ -353,7 +395,9 @@ def main():
     with (root / 'scope.json').open('x') as f:
         json.dump({'gateway': '0001', 'ecu': '6', 'profile': f'rust-{args.profile}', 'servo_power': 'off',
                    'analyser': args.analyser_connection, 'rate_hz': 2000000, 'samples': 30000000,
-                   'mapping': {'D4': 'GPIO33', 'D5': 'EN', 'D6': 'GPIO26', 'D7': 'GPIO32'},
+                   'mapping': capture_mapping(args.d4_role),
+                   'd4_role': args.d4_role,
+                   'mapping_basis': 'operator-declared; channel activity does not prove wiring identity',
                    'sigrok_sha256': args.sigrok_sha256, 'observer_sha256': args.observer_sha256,
                    'firmware_manifest_sha256': hashlib.sha256(manifest_bytes).hexdigest(),
                    'firmware_source_revision': manifest.get('source_revision'),
@@ -364,7 +408,7 @@ def main():
     result = run_campaign(root, lambda p, n: physical_attempt(p, n, sigrok=args.sigrok,
                           observer=args.observer, connection=args.analyser_connection,
                           sigrok_hash=args.sigrok_sha256, observer_hash=args.observer_sha256,
-                          profile=args.profile),
+                          profile=args.profile, d4_role=args.d4_role),
                           seconds=args.seconds, max_attempts=args.max_attempts, admission_margin=60)
     print(json.dumps(result))
     if result['status'] == 'stopped_on_failure':
