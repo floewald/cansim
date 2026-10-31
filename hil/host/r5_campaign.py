@@ -183,6 +183,12 @@ def validate_manifest_profile(manifest, profile):
         raise ValueError('manifest panic UART profile does not match selection')
 
 
+def requires_uart_scan(profile):
+    if profile not in ('r5', 'r6', 'r6-panic'):
+        raise ValueError('unsupported diagnostic profile')
+    return profile in ('r6', 'r6-panic')
+
+
 def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5'):
     """One bounded attempt; no child that may own serial is forcibly terminated."""
     require_free_ports()
@@ -195,8 +201,7 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
                        '--config', 'samplerate=2m', '--samples', '30000000',
                        '--channels', 'D0,D1,D2,D3,D4,D5,D6,D7',
                        '--output-file', str(waveform), '--loglevel', '5']
-    if profile not in ('r5', 'r6', 'r6-panic'):
-        raise ValueError('unsupported diagnostic profile')
+    scan_uart = requires_uart_scan(profile)
     host_profile = 'r6' if profile == 'r6-panic' else profile
     host_command = [str(observer), '--port', '/dev/cu.usbserial-0001', f'--rust-{host_profile}',
                     '--isolated-bench', '--servo-power-off', '--seconds', '3',
@@ -270,7 +275,7 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
     if assess_source((root / 'analyser.log').read_text(errors='strict')).state != 'ready':
         raise ValueError('analyser transfer evidence incomplete')
     result = verify_waveform(waveform, 30000000, 2000000)
-    if profile == 'r6-panic':
+    if scan_uart:
         # Include the period after the serial owner closes, which serial.diag
         # cannot observe. Known signatures are a stop signal, not a complete
         # detector for all resets or panics.

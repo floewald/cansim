@@ -2,7 +2,29 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## Console A/B preparation — 2026-10-31
+
+User requested stepwise diagnostic removal, starting with only the UART panic
+console. [Comparison plan](gateway-console-comparison.md): retain R6
+GPIO/RTC diagnostics and watchdog settings; apply the same UART signature
+scanner to both profiles. Offline host tests and targeted review passed; see
+the plan and current Git for final gate and physical-run status. Image
+`35cb8f4` is the preserved console-off candidate; `d86dacf` is the console-on
+image with the 200-attempt prior run. No changes to either image or hardware
+are authorized merely by the prepared plan. Obtain fresh bench confirmation
+before any flash/open/capture and stop on detected failure.
+
 ## Panic-UART diagnostic preparation — 2026-10-31
+
+The user authorized and confirmed the physical setup. Gateway0001 was flashed
+with source-bound `d86dacf`, verified MAC and all flash hashes. One pilot
+passed; the bounded receive-only campaign then reached its 200-attempt limit
+with 200 passes over 3382.28 s (56 min 22 s), 7360 observed frames, complete
+analyser segments and no recognized reset/panic signature. Servo supply was
+confirmed off. No motor command or ECU port access. Original local receipt:
+`hil/artifacts/panic-uart-hour-d86dacf-20261031/run.md`. Coverage is segmented;
+unknown/unprinted panic, inter-segment failures, timing changes and historical
+root cause remain unproven. No cleanup or post-campaign opening was performed.
 
 User requested a non-JTAG crash-reporting profile followed by a bounded
 one-hour campaign. [Preparation and limits](gateway-panic-uart-diagnostic.md):

@@ -18,6 +18,44 @@ def waveform(path, data, rate=100):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_both_r6_profiles_require_identical_tx_scan(self):
+        self.assertTrue(campaign.requires_uart_scan('r6'))
+        self.assertTrue(campaign.requires_uart_scan('r6-panic'))
+        self.assertFalse(campaign.requires_uart_scan('r5'))
+        with self.assertRaises(ValueError): campaign.requires_uart_scan('unknown')
+
+    def test_r6_attempts_both_refuse_a_decoded_reset(self):
+        class Capture:
+            pid, returncode = 1, None
+            def poll(self): return self.returncode
+            def wait(self, timeout=None):
+                self.returncode = 0
+                return 0
+        class Helper:
+            pid = 2
+            def wait(self, timeout=None): return 0
+        class Decision:
+            state, reason = 'ready', 'test'
+        class Decoded:
+            returncode, stderr = 0, b''
+            stdout = ''.join(f'{i*20}-{i*20+19} uart-1: {b:02X}\n'
+                             for i, b in enumerate(b'rst:0x8')).encode()
+        for profile in ('r6', 'r6-panic'):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                with patch.object(campaign, 'require_free_ports'), patch.object(campaign, 'check_identity'), \
+                     patch.object(campaign.shutil, 'disk_usage', return_value=type('Disk', (), {'free': 10**9})()), \
+                     patch.object(campaign, 'assess', return_value=Decision()), \
+                     patch.object(campaign, 'assess_source', return_value=Decision()), \
+                     patch.object(campaign, 'verify_waveform', return_value={}), \
+                     patch.object(campaign.subprocess, 'Popen', side_effect=[Capture(), Helper()]), \
+                     patch.object(campaign.subprocess, 'run', return_value=Decoded()) as decode:
+                    with self.assertRaisesRegex(ValueError, 'panic or reset'):
+                        campaign.physical_attempt(root, 1, sigrok=Path('/fake/sigrok'),
+                            observer=Path('/fake/observer'), connection='1.4',
+                            sigrok_hash='a' * 64, observer_hash='b' * 64, profile=profile)
+                    self.assertEqual(decode.call_count, 1)
+
     def test_uart_scan_refuses_panic_reset_text_and_invalid_annotations(self):
         def annotations(data):
             return ''.join(f'{i*20}-{i*20+19} uart-1: {b:02X}\n' for i, b in enumerate(data))
