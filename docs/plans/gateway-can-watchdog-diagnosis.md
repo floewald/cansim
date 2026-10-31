@@ -29,6 +29,15 @@ run receipt. The earlier watchdog evidence is a different capture described in
   capture, not proof of the host API call or control-line timing. At only four
   samples per CAN bit the decoder output is an interpretation, not a physical
   diagnosis or independent proof of the receiver's exact error category.
+- Subsequent offline inspection of the same 2 MHz raw samples found D3 RX
+  first low at sample 4492119, where the decoder labels the invalid ACK
+  delimiter; D2 (configured gateway TX GPIO21) went low at sample 4492123 and
+  remained low for 24 samples = 12 us, six nominal 500 kbit/s bit times. With
+  the stated channel mapping this is consistent with a controller-generated
+  active error flag following the RX anomaly. It is not proof of the flag's
+  interpretation, what caused the bad frame, or the direction of the EN/CAN
+  relationship. Probe mapping and low-level transceiver behavior remain
+  assumptions; the analyser measures logic pins, not analog CAN-H/CAN-L.
 - Opening the port and these events occurred in the same bounded attempt. The
   event precedes the first decoded protocol request, so that request cannot
   explain the earlier marker under the observed channel mapping. Whether the

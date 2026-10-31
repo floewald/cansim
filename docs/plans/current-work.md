@@ -4,6 +4,12 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+Read-only reanalysis of saved attempt54 found D2 (gateway GPIO21 TX) went low
+one nominal 500 kbit/s bit after the decoded invalid D3 RX ACK delimiter, for
+six nominal bit times. This is consistent with an active controller error
+flag, not proof of the physical disturbance or EN causality. No firmware or
+hardware changes were needed; exact samples and limits are in the diagnosis.
+
 User requests separate, evidence-led CAN policy and watchdog investigation.
 See [diagnosis](gateway-can-watchdog-diagnosis.md). In the saved attempt54,
 GPIO32 asserted 73.195 ms before the first decoded host UART request byte;
