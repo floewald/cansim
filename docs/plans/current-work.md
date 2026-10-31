@@ -2,6 +2,42 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## Panic-UART diagnostic preparation — 2026-10-31
+
+User requested a non-JTAG crash-reporting profile followed by a bounded
+one-hour campaign. [Preparation and limits](gateway-panic-uart-diagnostic.md):
+separate UART0 panic-console build; source-bound validation and a fresh
+single-shot pilot precede any hour-long run. A successful build is not HIL
+acceptance. Fresh gateway/ECU roles, isolated CAN/shared ground/termination,
+servo power OFF, analyser mapping and port ownership must be confirmed before
+any physical operation. No historical evidence grants flash or run permission.
+
+In the previous pilot the first EN low began at 2.176839 s and TG1 watchdog
+boot text began at 3.0763595 s, about 899.5 ms later. This is consistent with,
+but does not prove, the configured 300 ms + 600 ms interrupt-watchdog stages;
+last watchdog feed and exact reset instant were not measured. GPIO32 and GPIO33
+went high together immediately before the boot text, so neither level alone
+proves a deliberate firmware failure marker. OpenOCD may suppress watchdogs
+when halted; debugger runs cannot be substituted for normal watchdog evidence.
+
+## Fault-latch image pilot — 2026-10-29
+
+Explicitly approved one-shot gateway flash and receive-only analyser pilot used
+source-bound `35cb8f4` on gateway MAC `08:3a:f2:b5:81:68`. The opening failed
+with zero frames and no same-owner fault reply. Original paired UART evidence
+contains two boot messages: `TG1WDT_SYS_RESET`, followed about 7.76 s later
+by `RTCWDT_RTC_RESET`; GPIO26 resumed toggling later in the capture. Omitting
+the optional CAN status call did not make the fault query succeed. Root cause
+and the relationship to earlier incidents remain unknown. The full ignored
+receipt is `hil/artifacts/fault-latch-pilot-35cb8f4-20261029/run.md`.
+One separately approved schema3 query then returned current reset reason 7,
+raw CPU0 16/CPU1 14, no current first fault, and a Valid retained breadcrumb
+stage60 Entered, sequence40339, software time21797149 us. Stage60 precedes a
+FreeRTOS delay; retained data can predate the immediately previous boot and
+does not prove where either watchdog originated. No paired capture accompanied
+the query; opening can itself disturb the target. No further query or reset is
+authorized by these records.
+
 ## R6 fault and offline reporting repair — 2026-10-29
 
 The source-bound R6 image was flashed under explicit approval. Its subsequent
@@ -9,8 +45,9 @@ one-shot receive-only attempt failed with no gateway frames or fault reply.
 GPIO33 stopped high before GPIO32 asserted; both stayed high in later passive
 captures. EN had a short digital-level dip, which does not establish cause.
 Original evidence: `hil/artifacts/r6-rx-pilot-1793254244814/attempt-0001/`.
-The device was last left in that failed state; don't reset, re-open or flash
-without new physical preflight and authorization. Servo power was OFF.
+That failed state was later replaced by the authorized pilot above; don't reset,
+re-open or flash without new physical preflight and authorization. Servo power
+was OFF.
 
 [Fault-latch repair](gateway-fault-latch-before-status.md) is an offline
 checkpoint: avoid optional CAN status sampling on the handled-failure path,

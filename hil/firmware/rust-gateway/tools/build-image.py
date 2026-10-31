@@ -24,6 +24,20 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def sdk_python(cache, compiler):
+    matches = [line.split('=', 1)[1] for line in cache.splitlines()
+               if line.startswith('PYTHON:UNINITIALIZED=')]
+    if len(matches) != 1:
+        raise ValueError('missing or ambiguous SDK Python in CMake cache')
+    path = Path(matches[0])
+    env_root = compiler / 'espressif/python_env'
+    if (not path.is_absolute() or not path.is_relative_to(env_root)
+            or '..' in path.parts or path.name != 'python' or path.parent.name != 'bin'
+            or not path.parent.parent.name.startswith('idf5.5_') or not path.is_file()):
+        raise ValueError('SDK Python is outside the selected compiler environment')
+    return path
+
+
 def source_hashes():
     names = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others",
         "--exclude-standard", "--", "hil/firmware/rust-gateway", "crates/cansim-core",
@@ -42,10 +56,10 @@ def validate_flash(value):
         raise ValueError("unexpected flash layout/settings; do not guess image offsets")
 
 
-def validate_config(text):
+def validate_config(text, panic_uart=False):
     lines = set(text.splitlines())
     for item in ['CONFIG_IDF_TARGET="esp32"', "CONFIG_FREERTOS_HZ=1000",
-                 "CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384", "CONFIG_ESP_CONSOLE_NONE=y",
+                 "CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384",
                  "CONFIG_LOG_DEFAULT_LEVEL=0", "CONFIG_BOOTLOADER_LOG_LEVEL=0",
                  "CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ=160", "CONFIG_BOOTLOADER_WDT_ENABLE=y",
                  "CONFIG_BOOTLOADER_WDT_TIME_MS=9000", "CONFIG_ESP_INT_WDT=y",
@@ -55,6 +69,15 @@ def validate_config(text):
                  "CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=y", "# CONFIG_ESP_TASK_WDT_PANIC is not set"]:
         if item not in lines:
             raise ValueError(f"generated sdkconfig mismatch: {item}")
+    console = (["CONFIG_ESP_CONSOLE_UART_DEFAULT=y", "CONFIG_ESP_CONSOLE_UART_NUM=0",
+                "CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200", "CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y",
+                "CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y"]
+               if panic_uart else ["CONFIG_ESP_CONSOLE_NONE=y"])
+    for item in console:
+        if item not in lines:
+            raise ValueError(f"generated sdkconfig mismatch: {item}")
+    if panic_uart and "CONFIG_ESP_CONSOLE_NONE=y" in lines:
+        raise ValueError('contradictory panic UART console configuration')
 
 
 def validate_symbols(names, profile):
@@ -78,11 +101,13 @@ def validate_rtc_section(headers, symbols):
         raise ValueError("100-byte RTC journal not located in no-init section")
 
 
-def validate_diagnostic_options(profile, breadcrumbs, raw_substages):
+def validate_diagnostic_options(profile, breadcrumbs, raw_substages, panic_uart=False):
     if breadcrumbs and profile != 'physical-guarded':
         raise ValueError('breadcrumbs require physical-guarded')
     if raw_substages and (not breadcrumbs or profile != 'physical-guarded'):
         raise ValueError('raw substages require explicit guarded breadcrumbs')
+    if panic_uart and (profile != 'physical-guarded' or not breadcrumbs or not raw_substages):
+        raise ValueError('panic UART requires guarded raw-substage breadcrumbs')
 
 
 def main(argv=None):
@@ -94,8 +119,9 @@ def main(argv=None):
     parser.add_argument("--development", action="store_true", help="dirty-source compile only; never source-bound")
     parser.add_argument("--breadcrumbs", action="store_true", help="explicit guarded-only R5 RTC/GPIO32/33 diagnostics; no hardware permission")
     parser.add_argument("--raw-substages", action="store_true", help="explicit R6 raw reset and split UART diagnostics; requires --breadcrumbs")
+    parser.add_argument("--panic-uart", action="store_true", help="explicit diagnostic panic text on binary UART0; requires guarded raw substages")
     args = parser.parse_args(argv)
-    validate_diagnostic_options(args.profile, args.breadcrumbs, args.raw_substages)
+    validate_diagnostic_options(args.profile, args.breadcrumbs, args.raw_substages, args.panic_uart)
     sdk, compiler, destination = args.sdk.resolve(), args.compiler_root.resolve(), args.output.absolute()
     if destination.exists():
         raise ValueError("output already exists; choose a new directory")
@@ -120,6 +146,10 @@ def main(argv=None):
     for name in ("ESP_IDF_VERSION", "ESP_IDF_SDKCONFIG", "ESP_IDF_SDKCONFIG_DEFAULTS", "CARGO_TARGET_DIR",
                  "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_TARGET"):
         env.pop(name, None)  # Never silently use inherited alternate build inputs.
+    if args.panic_uart:
+        # Isolate generated sdkconfig and SDK artifacts from the binary-only baseline.
+        env['CARGO_TARGET_DIR'] = str(PROJECT / 'target' / 'panic-uart')
+        env['ESP_IDF_SDKCONFIG_DEFAULTS'] = str(PROJECT / 'sdkconfig.panic-uart.defaults')
     features = "esp" if args.profile == "safe" else args.profile
     if args.breadcrumbs:
         features += ",diagnostic-breadcrumbs"
@@ -151,7 +181,7 @@ def main(argv=None):
         raise ValueError("actual SDK/target mismatch")
     validate_flash(json.loads((sdk_build / "flasher_args.json").read_text()))
     config = Path(description["config_file"])
-    validate_config(config.read_text())
+    validate_config(config.read_text(), panic_uart=args.panic_uart)
     symbols = run([description["c_compiler"].removesuffix("gcc") + "nm", "--defined-only", str(elf)])
     names = {line.split()[-1] for line in symbols.splitlines() if line.split()}
     validate_symbols(names, args.profile)
@@ -162,12 +192,10 @@ def main(argv=None):
         validate_rtc_section(run([objdump, "-h", str(elf)]), run([objdump, "-t", str(elf)]))
     shutil.copyfile(elf, destination / "gateway.elf")
     shutil.copyfile(config, destination / "sdkconfig")
-    python = list((compiler / "espressif/python_env").glob("idf5.5*_env/bin/python"))
-    if len(python) != 1:
-        raise ValueError("expected one isolated SDK Python environment")
+    python = sdk_python((sdk_build / 'CMakeCache.txt').read_text(), compiler)
     # The SDK's libespidf.bin is a link-helper app, NOT the Rust gateway.
     # Convert the actual Cargo-produced final ELF instead of packaging that stub.
-    subprocess.run([str(python[0]), str(sdk / "components/esptool_py/esptool/esptool.py"),
+    subprocess.run([str(python), str(sdk / "components/esptool_py/esptool/esptool.py"),
         "--chip", "esp32", "elf2image", "--flash_mode", "dio", "--flash_freq", "40m",
         "--flash_size", "2MB", "--output", str(destination / "gateway.bin"), str(elf)], check=True)
     images = [{"offset": "0x10000", "file": "gateway.bin", "sha256": digest(destination / "gateway.bin")}]
@@ -177,7 +205,7 @@ def main(argv=None):
         shutil.copyfile(source, destination / name)
         images.append({"offset": offset, "file": name, "sha256": digest(destination / name)})
     # CMake checks its link-helper app, not the larger final Rust application.
-    subprocess.run([str(python[0]), str(sdk / "components/partition_table/check_sizes.py"),
+    subprocess.run([str(python), str(sdk / "components/partition_table/check_sizes.py"),
         "--offset", "0x8000", "partition", "--type", "app",
         str(destination / "partition-table.bin"), str(destination / "gateway.bin")], check=True)
     if before != source_hashes():
@@ -185,6 +213,7 @@ def main(argv=None):
     manifest = {"format": 1, "role": "gateway", "profile": f"rust-{args.profile}",
         "source_revision": run(["git", "rev-parse", "HEAD"], cwd=REPO),
         "source_bound": not args.development and not dirty, "hardware_authorized": False,
+        "panic_uart": args.panic_uart,
         "source_sha256": before, "idf_revision": SDK_REVISION, "rustc": version,
         "sdkconfig_sha256": digest(config), "elf_sha256": digest(destination / "gateway.elf"),
         "application_can_tx": args.profile == "physical-guarded", "images": images,

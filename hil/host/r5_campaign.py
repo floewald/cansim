@@ -15,6 +15,28 @@ from analyser_readiness import assess, assess_source
 
 HEARTBEAT = bytes(bool(n & 64) for n in range(256))
 FAILURE = bytes(bool(n & 128) for n in range(256))
+UART_FAULT_MARKERS = (b'Guru Meditation Error', b'Backtrace:', b'Core  0 register dump:',
+                      b'Core  1 register dump:', b'abort() was called', b'assert failed:', b'rst:0x')
+
+
+def verify_uart_annotations(text, expected_samples):
+    """Check decoded TX0 across the entire segment; not proof every fault emits text."""
+    if not text or len(text) > 12_000_000:
+        raise ValueError('missing or excessive TX UART annotations')
+    data = bytearray()
+    last_end = -1
+    for line in text.splitlines():
+        match = re.fullmatch(r'(\d+)-(\d+) uart-1: ([0-9A-Fa-f]{2})', line)
+        if not match:
+            raise ValueError('TX UART decoder warning or malformed annotation')
+        start, end = int(match[1]), int(match[2])
+        if not (last_end < start <= end < expected_samples):
+            raise ValueError('TX UART annotations out of order or outside capture')
+        last_end = end
+        data.append(int(match[3], 16))
+    if any(marker in data for marker in UART_FAULT_MARKERS):
+        raise ValueError('TX UART contains panic or reset signature')
+    return {'decoded_tx_bytes': len(data), 'known_panic_or_reset_signature': False}
 
 
 def verify_waveform(path, expected_samples, rate, *, max_gap_seconds=1.0):
@@ -149,14 +171,16 @@ def check_identity(path, digest):
 
 
 def validate_manifest_profile(manifest, profile):
-    if (profile not in ('r5', 'r6') or manifest.get('profile') != 'rust-physical-guarded'
+    if (profile not in ('r5', 'r6', 'r6-panic') or manifest.get('profile') != 'rust-physical-guarded'
             or manifest.get('source_bound') is not True
             or manifest.get('diagnostic_breadcrumbs', {}).get('enabled') is not True
             or manifest['diagnostic_breadcrumbs'].get('failure_gpio') != 32
             or manifest['diagnostic_breadcrumbs'].get('driver_interval_gpio') != 33):
         raise ValueError('not a source-bound guarded diagnostic manifest')
-    if manifest['diagnostic_breadcrumbs'].get('raw_substages', False) is not (profile == 'r6'):
+    if manifest['diagnostic_breadcrumbs'].get('raw_substages', False) is not (profile in ('r6', 'r6-panic')):
         raise ValueError('manifest diagnostic profile does not match selected schema')
+    if manifest.get('panic_uart', False) is not (profile == 'r6-panic'):
+        raise ValueError('manifest panic UART profile does not match selection')
 
 
 def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5'):
@@ -171,9 +195,10 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
                        '--config', 'samplerate=2m', '--samples', '30000000',
                        '--channels', 'D0,D1,D2,D3,D4,D5,D6,D7',
                        '--output-file', str(waveform), '--loglevel', '5']
-    if profile not in ('r5', 'r6'):
+    if profile not in ('r5', 'r6', 'r6-panic'):
         raise ValueError('unsupported diagnostic profile')
-    host_command = [str(observer), '--port', '/dev/cu.usbserial-0001', f'--rust-{profile}',
+    host_profile = 'r6' if profile == 'r6-panic' else profile
+    host_command = [str(observer), '--port', '/dev/cu.usbserial-0001', f'--rust-{host_profile}',
                     '--isolated-bench', '--servo-power-off', '--seconds', '3',
                     '--out', str(root / 'host')]
     with (root / 'process.jsonl').open('x') as events, \
@@ -245,6 +270,19 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
     if assess_source((root / 'analyser.log').read_text(errors='strict')).state != 'ready':
         raise ValueError('analyser transfer evidence incomplete')
     result = verify_waveform(waveform, 30000000, 2000000)
+    if profile == 'r6-panic':
+        # Include the period after the serial owner closes, which serial.diag
+        # cannot observe. Known signatures are a stop signal, not a complete
+        # detector for all resets or panics.
+        decoded = subprocess.run([str(sigrok), '--dont-scan', '-i', str(waveform), '-P',
+            'uart:rx=D0:baudrate=115200:data_bits=8:parity=none:stop_bits=1',
+            '-A', 'uart=rx-data:rx-warning', '--protocol-decoder-samplenum'],
+            capture_output=True, timeout=45)
+        (root / 'tx-uart-annotations.txt').write_bytes(decoded.stdout)
+        (root / 'tx-uart-decoder.stderr').write_bytes(decoded.stderr)
+        if decoded.returncode != 0 or decoded.stderr:
+            raise ValueError('TX UART decoder failed or emitted warnings')
+        result['tx_uart'] = verify_uart_annotations(decoded.stdout.decode('ascii'), 30000000)
     observation = json.loads((root / 'host/observation.json').read_text())
     verify_observation(observation, (root / 'host/serial.diag').read_text())
     result['frames'] = observation['frames']
@@ -262,7 +300,7 @@ def main():
     parser.add_argument('--firmware-manifest', type=Path, required=True,
                         help='source-bound R5 bundle manifest; deployed identity remains operator evidence')
     parser.add_argument('--analyser-connection', required=True, help='explicit observed fx2lafw bus.address')
-    parser.add_argument('--profile', choices=('r5', 'r6'), default='r5', help='explicit firmware diagnostic schema')
+    parser.add_argument('--profile', choices=('r5', 'r6', 'r6-panic'), default='r5', help='explicit firmware diagnostic schema/profile')
     parser.add_argument('--seconds', type=int, default=3600)
     parser.add_argument('--max-attempts', type=int, default=200)
     args = parser.parse_args()

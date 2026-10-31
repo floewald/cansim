@@ -863,3 +863,12 @@ any nonzero status error. An internal sentinel therefore collides in principle
 with older or foreign producers. Keep the raw value, label the interpretation
 as ambiguous without producer identity, and test that near miss. Do not treat
 an optional status query as safe to run before preserving the original fault.
+
+## 2026-10: Successful bootstrap does not exclude a panic on a shared UART
+
+The panic-console review found that the receive parser can tolerate bootstrap
+framing errors and a rapid reboot can evade a coarse heartbeat threshold.
+Consequently a normal session receipt alone is not a panic-free proof. Preserve
+the full analyser segment, check decoded UART for named panic/reset signatures,
+and stop on decoder uncertainty. Unknown or unprinted faults and segment gaps
+remain outside that check; never claim detection of every reset.

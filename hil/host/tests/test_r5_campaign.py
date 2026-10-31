@@ -18,6 +18,17 @@ def waveform(path, data, rate=100):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_uart_scan_refuses_panic_reset_text_and_invalid_annotations(self):
+        def annotations(data):
+            return ''.join(f'{i*20}-{i*20+19} uart-1: {b:02X}\n' for i, b in enumerate(data))
+        campaign.verify_uart_annotations(annotations(b'\x02\x01\x00'), 30000000)
+        for data in (b'\x02Guru Meditation Error\x00', b'rst:0x8 (TG1WDT_SYS_RESET)',
+                     b'Backtrace: 0x40000000', b'Core  0 register dump:'):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                campaign.verify_uart_annotations(annotations(data), 30000000)
+        for text in ('unexpected annotation\n', '30000000-30000001 uart-1: 01\n', ''):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                campaign.verify_uart_annotations(text, 30000000)
     def test_manifest_profile_mismatch_refuses_before_hardware(self):
         base = {'profile': 'rust-physical-guarded', 'source_bound': True,
                 'diagnostic_breadcrumbs': {'enabled': True, 'failure_gpio': 32,
@@ -27,6 +38,11 @@ class EvidenceTests(unittest.TestCase):
         base['diagnostic_breadcrumbs']['raw_substages'] = True
         campaign.validate_manifest_profile(base, 'r6')
         with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r5')
+        base['panic_uart'] = True
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6')
+        campaign.validate_manifest_profile(base, 'r6-panic')
+        base['panic_uart'] = False
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic')
     def test_full_capture_requires_heartbeat_and_no_failure_marker(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'wave.sr'

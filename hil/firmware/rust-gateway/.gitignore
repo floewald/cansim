@@ -3,3 +3,4 @@
 __pycache__/
 /sdkconfig*
 !/sdkconfig.defaults
+!/sdkconfig.panic-uart.defaults
