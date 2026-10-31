@@ -872,3 +872,11 @@ Consequently a normal session receipt alone is not a panic-free proof. Preserve
 the full analyser segment, check decoded UART for named panic/reset signatures,
 and stop on decoder uncertainty. Unknown or unprinted faults and segment gaps
 remain outside that check; never claim detection of every reset.
+
+## 2026-10: Recheck deadlines after potentially slow readiness inspection
+
+A pre-launch gate can expire while reading or parsing its readiness evidence,
+even if it was still valid immediately before inspection. Recheck the monotonic
+deadline and source liveness after inspection and directly before launch; test
+with an injected clock that advances inside the inspection. A launch timestamp
+still does not establish when a later serial open occurred.

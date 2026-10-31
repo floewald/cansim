@@ -4,6 +4,12 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+The [timing-variation pilot](gateway-en-can-phase-analysis.md#timing-variation-pilot--authorized-preparation)
+adds a reviewed deterministic launch-delay schedule, keeping original readiness,
+ownership and first-fault stops. Host tests pass; this varies host timing only,
+not measured ECU phase. Up to 20 HIL attempts were requested with the same
+wiring/firmware and servo off; actual waveform evidence remains to be recorded.
+
 The gateway starts its 500k normal-mode CAN controller at firmware startup,
 before a capture session; desktop connection does not itself call CAN start.
 Its BUS_ERROR alert policy latches Source even when the bus might recover.

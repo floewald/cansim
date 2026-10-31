@@ -239,7 +239,26 @@ def verify_d4_policy(profile, role, result):
         raise ValueError('ECU TXD absent or unmeasured; probe identity unproven')
 
 
-def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5', d4_role='gateway-gpio33'):
+def pilot_delay_ms(number):
+    if type(number) is not int or not 1 <= number <= 20:
+        raise ValueError('pilot attempt outside declared schedule')
+    return ((number - 1) * 37) % 101
+
+
+def wait_launch_delay(delay, *, start, monotonic=time.monotonic, sleep=time.sleep, inspect):
+    if not 0 <= delay <= 0.1:
+        raise ValueError('invalid pilot delay')
+    target = monotonic() + delay
+    while True:
+        now = monotonic()
+        if now - start > 5 or inspect(now - start) != 'ready' or monotonic() - start > 5:
+            raise ValueError('analyser readiness lost during launch delay')
+        if now >= target:
+            return
+        sleep(min(0.01, target - now))
+
+
+def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5', d4_role='gateway-gpio33', launch_delay_ms=0):
     """One bounded attempt; no child that may own serial is forcibly terminated."""
     require_free_ports()
     check_identity(sigrok, sigrok_hash)
@@ -274,11 +293,17 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
                 if decision.state == 'refuse':
                     raise ValueError('analyser not ready: ' + decision.reason)
                 if decision.state == 'ready':
+                    event('launch_delay_started', requested_delay_ms=launch_delay_ms)
+                    def inspect(elapsed):
+                        current = (root / 'analyser.log').read_text(errors='strict')
+                        return assess(current, elapsed, capture.poll() is not None).state
+                    wait_launch_delay(launch_delay_ms / 1000, start=start, inspect=inspect)
                     require_free_ports()
-                    if capture.poll() is not None or time.monotonic() - start > 5:
-                        raise ValueError('analyser exited or opening window expired')
+                    if (inspect(time.monotonic() - start) != 'ready'
+                            or time.monotonic() - start > 5 or capture.poll() is not None):
+                        raise ValueError('analyser not ready immediately before opening')
                     helper = subprocess.Popen(host_command, stdout=host_out, stderr=err)
-                    event('observer_started', pid=helper.pid)
+                    event('observer_started', pid=helper.pid, requested_delay_ms=launch_delay_ms)
                     break
                 time.sleep(0.05)
             deadline = time.monotonic() + 20
@@ -364,8 +389,12 @@ def main():
     parser.add_argument('--d4-role', choices=('gateway-gpio33', 'ecu-txd'), default='gateway-gpio33', help='explicit analyser D4 probe role; no wiring or hardware permission implied')
     parser.add_argument('--seconds', type=int, default=3600)
     parser.add_argument('--max-attempts', type=int, default=200)
+    parser.add_argument('--timing-variation-pilot', action='store_true',
+                        help='up to 20 attempts with deterministic 0–100ms launch-delay variation')
     args = parser.parse_args()
     validate_d4_role(args.profile, args.d4_role)
+    if args.timing_variation_pilot and (args.max_attempts > 20 or args.d4_role != 'ecu-txd'):
+        raise ValueError('timing pilot requires ECU TXD and at most 20 attempts')
     if not re.fullmatch(r'\d+\.\d+', args.analyser_connection):
         raise ValueError('explicit analyser bus.address required')
     repo = Path(__file__).resolve().parents[2]
@@ -397,6 +426,9 @@ def main():
                    'analyser': args.analyser_connection, 'rate_hz': 2000000, 'samples': 30000000,
                    'mapping': capture_mapping(args.d4_role),
                    'd4_role': args.d4_role,
+                   'timing_variation_pilot': args.timing_variation_pilot,
+                   'requested_launch_delays_ms': ([pilot_delay_ms(i) for i in range(1, args.max_attempts + 1)]
+                                                  if args.timing_variation_pilot else None),
                    'mapping_basis': 'operator-declared; channel activity does not prove wiring identity',
                    'sigrok_sha256': args.sigrok_sha256, 'observer_sha256': args.observer_sha256,
                    'firmware_manifest_sha256': hashlib.sha256(manifest_bytes).hexdigest(),
@@ -408,7 +440,8 @@ def main():
     result = run_campaign(root, lambda p, n: physical_attempt(p, n, sigrok=args.sigrok,
                           observer=args.observer, connection=args.analyser_connection,
                           sigrok_hash=args.sigrok_sha256, observer_hash=args.observer_sha256,
-                          profile=args.profile, d4_role=args.d4_role),
+                          profile=args.profile, d4_role=args.d4_role,
+                          launch_delay_ms=pilot_delay_ms(n) if args.timing_variation_pilot else 0),
                           seconds=args.seconds, max_attempts=args.max_attempts, admission_margin=60)
     print(json.dumps(result))
     if result['status'] == 'stopped_on_failure':

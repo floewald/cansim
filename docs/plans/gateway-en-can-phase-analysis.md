@@ -73,3 +73,41 @@ and retain the no-retry and physical authority rules. A randomized host delay
 is phase variation, not phase targeting; a live predictor would need separately
 validated buffering/clock-error bounds. No firmware/control policy change or
 new hardware action follows from these offline results.
+
+## Timing-variation pilot — authorized preparation
+
+User authorizes a bounded pilot with HIL unchanged and servo power off. Keep
+the same firmware, ECU and wiring; no motor commands, arm, flashing, ECU serial
+opening, deliberate CAN fault or altered controller mode. At most 20 receive-only
+openings, each captured; stop on the first fault or uncertain evidence. Vary
+host launch delay deterministically over 0–100 ms independent of the ECU signal.
+This is *not* a phase target or an independently randomized controlled trial.
+Record requested delay and host monotonic timing, classify actual digital
+exposure offline from the saved shared-clock waveform. Missing/censored data
+are unknown; low-sample overlap is not complete-frame exposure. If no actual
+overlap is observed, report that explicitly and do not extend automatically.
+
+| Acceptance | Evidence and near miss | Still unproven |
+| --- | --- | --- |
+| Delay remains within original readiness/ownership gate | Fake-clock tests for readiness loss, expiration, capture exit, serial owner and normal delay | physical latency and exact open instant |
+| Schedule and raw result are retained, fail-stop unchanged | Composition tests and one bounded pilot | true controlled phase, analog levels, root cause |
+
+Review risk: a source failure or incomplete readiness log during added wait
+must never be ignored; reassess continuously and immediately before launch.
+AI/API impact: diagnostic CLI only; no product API or authority change.
+
+Implementation: `--timing-variation-pilot` requires D4 ECU TXD and at most 20
+attempts. Delay for attempt n is `((n - 1) * 37) % 101` milliseconds after
+readiness; it is an intended host delay, not a measured ECU phase or port-open
+time. The original readiness deadline remains in force. Readiness and capture
+liveness are reassessed during delay and after checking serial ownership;
+failure or partial logs refuse launch. `scope.json` records the full schedule;
+`process.jsonl` records the delay start and observer process-launch event on the
+host clock, not the port-open instant. Each saved capture is classified offline;
+an absent or incomplete capture is unknown, not unexposed. The existing campaign
+loop stops on first fault and preserves the raw capture and same-owner report.
+Synthetic fake-clock and fake-process tests cover gate loss, incomplete log,
+capture exit and occupied port. No physical timing claim follows from the tests.
+Review additionally found that log inspection could itself cross the deadline;
+post-inspection clock/liveness checks and a fake-clock regression close it.
+All 61 host tests and documentation checks passed; pilot HIL remains separate.

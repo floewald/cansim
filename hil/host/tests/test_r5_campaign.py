@@ -18,6 +18,78 @@ def waveform(path, data, rate=100):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_launch_delay_gate_rechecks_and_uses_bounded_schedule(self):
+        self.assertEqual([campaign.pilot_delay_ms(n) for n in (1, 2, 3)], [0, 37, 74])
+        for invalid in (0, 21, True):
+            with self.assertRaises(ValueError): campaign.pilot_delay_ms(invalid)
+        class Clock:
+            now = 2.0
+            def read(self): return self.now
+            def sleep(self, amount): self.now += amount
+        clock = Clock()
+        checks = []
+        campaign.wait_launch_delay(0.074, start=0, monotonic=clock.read,
+            sleep=clock.sleep, inspect=lambda elapsed: checks.append(elapsed) or 'ready')
+        self.assertGreaterEqual(clock.now, 2.074)
+        self.assertGreaterEqual(len(checks), 3)
+
+    def test_launch_delay_refuses_source_failure_or_stale_gate(self):
+        class Clock:
+            now = 2.0
+            def read(self): return self.now
+            def sleep(self, amount): self.now += amount
+        for state in ('refuse', 'wait'):
+            clock = Clock()
+            calls = []
+            def inspect(elapsed):
+                calls.append(elapsed)
+                return 'ready' if len(calls) == 1 else state
+            with self.subTest(state=state), self.assertRaises(ValueError):
+                campaign.wait_launch_delay(0.05, start=0, monotonic=clock.read,
+                                           sleep=clock.sleep, inspect=inspect)
+        clock = Clock()
+        clock.now = 4.99
+        with self.assertRaises(ValueError):
+            campaign.wait_launch_delay(0.1, start=0, monotonic=clock.read,
+                                       sleep=clock.sleep, inspect=lambda _: 'ready')
+        clock.now = 4.99
+        def slow_inspect(_):
+            clock.now += 0.02
+            return 'ready'
+        with self.assertRaises(ValueError):
+            campaign.wait_launch_delay(0, start=0, monotonic=clock.read,
+                                       sleep=clock.sleep, inspect=slow_inspect)
+
+    def test_physical_attempt_never_launches_after_gate_or_ownership_loss(self):
+        class Capture:
+            pid, returncode = 1, None
+            def poll(self): return self.returncode
+            def wait(self, timeout=None):
+                self.returncode = 0
+                return 0
+        class Decision:
+            def __init__(self, state): self.state, self.reason = state, 'synthetic'
+        for failure in ('source_refused', 'partial_log', 'capture_exit', 'owner'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as d:
+                states = [Decision('ready'), Decision('refuse' if failure in ('source_refused', 'capture_exit') else
+                                                     'wait' if failure == 'partial_log' else 'ready')]
+                capture = Capture()
+                if failure == 'capture_exit':
+                    capture.poll = unittest.mock.Mock(side_effect=[None, 0, 0])
+                owners = [None, ValueError('occupied')] if failure == 'owner' else [None]
+                with patch.object(campaign, 'require_free_ports', side_effect=owners), \
+                     patch.object(campaign, 'check_identity'), \
+                     patch.object(campaign.shutil, 'disk_usage', return_value=type('Disk', (), {'free': 10**9})()), \
+                     patch.object(campaign, 'assess', side_effect=states) as assessment, \
+                     patch.object(campaign.subprocess, 'Popen', return_value=capture) as popen:
+                    with self.assertRaises(ValueError):
+                        campaign.physical_attempt(Path(d), 1, sigrok=Path('/fake/sigrok'),
+                            observer=Path('/fake/observer'), connection='1.4', sigrok_hash='a'*64,
+                            observer_hash='b'*64, launch_delay_ms=0)
+                    self.assertEqual(popen.call_count, 1)  # Capture only: no serial owner.
+                    if failure == 'capture_exit':
+                        self.assertTrue(assessment.call_args.args[2])
+
     def test_both_r6_profiles_require_identical_tx_scan(self):
         self.assertTrue(campaign.requires_uart_scan('r6'))
         self.assertTrue(campaign.requires_uart_scan('r6-panic'))
