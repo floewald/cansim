@@ -1,5 +1,29 @@
 # Harness lessons learned
 
+## 2026-10: First-fault preservation must not keep an uncertain writer open
+
+The Rust guarded gateway review found that preserving an initial Source fault
+also preserved an enabled diagnostic lane after a later SDK write error. That
+could retry the same uncertain Failed report. The SDK-error regression failed
+before `write_failed` permanently closed the lane; the existing short-count
+test alone did not cover this path. Preserve the first reason and the retained
+packet, but separately latch every output lane closed on uncertain writes.
+Repeated source notifications must not re-enable it. This software finding is
+not a demonstrated cause of the historical watchdog/silence incident.
+
+## 2026-10: Compare clock monotonicity at every sample, not only emitted edges
+
+The experimental Rust GPIO26 witness checked time against its last emitted
+edge, missing a regression between edges (`0→90000→80000→100000us`). Its
+targeted review found that it could emit an apparently valid edge afterward.
+The red-first `witness_latches_backwards_time_even_between_edges` regression
+now requires permanent disable. Separate last-sample and last-edge timestamps
+preserve both monotonicity checking and the100ms emission gate.
+Reusable rule: an output cadence is not the clock-observation horizon; test
+backwards steps within a period as well as across output boundaries. Safe Rust
+does not eliminate these timing-logic defects. No historical gateway cause or
+physical timing claim follows from this software repair.
+
 ## 2026-10: Validate saved editor bytes and bound local file opens
 
 A VS Code companion review found that a clean editor buffer can differ from
@@ -831,6 +855,34 @@ prefix it was meant to report. A real delayed-overflow regression reproduced
 this. Join cleanup, retain the original failure, and obtain the independent
 passive snapshot; do not equate cleanup failure with missing source evidence.
 Success-only or mutated-report tests cannot prove this failure-reporting path.
+The same-open diagnostic harness additionally exposed an overall JSON success
+flag that ignored required raw/archive export failures while the process exited
+nonzero. Its regression now distinguishes source success from overall evidence
+export success. Structured status and exit semantics must agree for AI/CLI
+consumers; diagnostic success must never replace the original source failure.
+
+## 2026-10: Reserve evidence for the request's actual effects
+
+The late-Disarm review found that a wrong token reserved both cancellation and
+reply space despite being unable to cancel the pending target. With one slot
+free, that caused a Capacity fault and revoked an unrelated retained grant.
+A red-first Rust gateway regression now preserves that grant/intent and emits
+only the rejection; the matching-token near miss still reserves both outcomes
+before mutation and fails closed if they cannot fit. Validate the identity
+used by capacity preflight as well as the identity used by mutation. True
+evidence exhaustion remains a source fault, not permission to drop evidence.
+
+## 2026-10: First cause and diagnostic-output safety are different latches
+
+The Rust first-fault review found that reducer failures could latch before the
+platform handler, preventing passive diagnostics from being enabled. A second
+gap let a later successful clock read mask the failed clock that caused the
+fault. Red-first real reducer/query and clock-availability regressions now
+retain the cause while allowing passive non-write diagnostics; a separate
+permanent uncertain-output fence prevents later calls from reopening a failed
+write. Label handler time and post-detection counters honestly, rather than
+claiming electrical-event timestamps. This improves observability, not fault
+recovery or proof of the historical physical trigger.
 
 ## 2026-10: File validation must not open a device before rejecting its type
 
@@ -861,6 +913,39 @@ B applies at30. Check coincident deadlines as well as ordinary period spacing.
 One scheduler/phase order remains necessary, but it does not alone prove every
 fixture's sample-and-apply semantics. This is virtual software evidence, not
 wire timing or historical ESP fault diagnosis.
+
+## 2026-10: Do not infer a disposition from an unversioned error alone
+
+The fault-latch review found that an unchanged diagnostic wire schema allows
+any nonzero status error. An internal sentinel therefore collides in principle
+with older or foreign producers. Keep the raw value, label the interpretation
+as ambiguous without producer identity, and test that near miss. Do not treat
+an optional status query as safe to run before preserving the original fault.
+
+## 2026-10: Successful bootstrap does not exclude a panic on a shared UART
+
+The panic-console review found that the receive parser can tolerate bootstrap
+framing errors and a rapid reboot can evade a coarse heartbeat threshold.
+Consequently a normal session receipt alone is not a panic-free proof. Preserve
+the full analyser segment, check decoded UART for named panic/reset signatures,
+and stop on decoder uncertainty. Unknown or unprinted faults and segment gaps
+remain outside that check; never claim detection of every reset.
+
+## 2026-10: Recheck deadlines after potentially slow readiness inspection
+
+A pre-launch gate can expire while reading or parsing its readiness evidence,
+even if it was still valid immediately before inspection. Recheck the monotonic
+deadline and source liveness after inspection and directly before launch; test
+with an injected clock that advances inside the inspection. A launch timestamp
+still does not establish when a later serial open occurred.
+
+## 2026-10: A stream reader is not a supervised live acquisition
+
+An analyser stdin reader can preserve a bounded prefix and read-completion
+timestamps without controlling its upstream process, storage stalls or device
+cleanup. Keep that as an offline-only checkpoint until child ownership and
+cleanup have separate tests. Exact delivered bytes do not prove upstream
+integrity, sample freshness or host/device clock alignment.
 
 ## 2026-10: An AI validation operation needs discoverable input
 

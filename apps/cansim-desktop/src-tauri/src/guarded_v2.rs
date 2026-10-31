@@ -32,6 +32,9 @@ impl RxSessionV2Port for NativePort {
     fn write_frame(&mut self, b: &[u8]) -> Result<(), String> {
         self.0.write_frame(b)
     }
+    fn inspect_first_fault(&mut self, original: &RxSessionV2Receipt) {
+        self.0.inspect_first_fault(original)
+    }
 }
 type Clock = Box<dyn FnMut() -> u64 + Send>;
 const REQUIRED_AUDIT_BYTES: usize = 64 * 1024 * 1024;
@@ -53,6 +56,8 @@ struct PreparedSession {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NativeGuardedRequest {
+    #[serde(skip)]
+    rust_first_fault: Option<cansim_esp32_serial::FirstFaultCapture>,
     port: String,
     #[serde(skip)]
     configured_network: Option<String>,
@@ -68,6 +73,9 @@ pub struct NativeGuardedRequest {
 }
 impl NativeGuardedRequest {
     fn validate(&self) -> Result<(), String> {
+        if self.rust_first_fault.is_some() && !self.serial_diagnostics {
+            return Err("Rust first-fault collection requires bounded serial diagnostics".into());
+        }
         if self.profile != "session-v2-guarded"
             || !self.isolated_bench
             || self.port.is_empty()
@@ -611,7 +619,10 @@ impl From<String> for SetupFailure {
     }
 }
 fn failed(rx: RxSessionV2Owner<NativePort, Clock>, message: String) -> SetupFailure {
-    let receipt = rx.close();
+    // This explicit STARTUP failure path alone opts into the adapter hook.
+    // Ordinary close/background shutdown/Drop/panic remain no-query paths.
+    let (receipt, ()) =
+        rx.close_with_diagnostics(|port, original| port.inspect_first_fault(original));
     SetupFailure {
         message: receipt
             .first_fault
@@ -698,7 +709,10 @@ fn setup(
     // Keep this handle outside consuming owner/worker constructors so every
     // setup error can export after those constructors have released the source.
     if request.serial_diagnostics {
-        *diagnostics = Some(Arc::new(NativeDiagnostics::create(destination)?));
+        *diagnostics = Some(Arc::new(NativeDiagnostics::create_with_first_fault(
+            destination,
+            request.rust_first_fault.clone(),
+        )?));
     }
     let source = RxSessionV2ArchiveSource {
         origin: RxSessionV2ArchiveOrigin::LiveEsp32Gateway,
@@ -1419,6 +1433,7 @@ fn configured_request(
         return Err("no operational binding for this CAN provider".into());
     }
     let resolved = NativeGuardedRequest {
+        rust_first_fault: None,
         port: binding.endpoint().into(),
         profile: "session-v2-guarded".into(),
         configured_network: Some(binding.network().into()),
@@ -1446,25 +1461,59 @@ pub async fn start_configured_guarded_v2_monitor(
 #[tauri::command]
 pub async fn start_guarded_v2_monitor(
     app: tauri::AppHandle,
-    request: NativeGuardedRequest,
+    mut request: NativeGuardedRequest,
 ) -> Result<NativeGuardedSnapshot, String> {
     tauri::async_runtime::spawn_blocking(move || {
         request.validate()?;
+        request.rust_first_fault =
+            native_first_fault_selection(std::env::var("CANSIM_RUST_FIRST_FAULT").ok().as_deref())?;
+        request.validate()?;
         let settings = crate::recording_settings::resolve_for_start(&app)?;
         let port = request.port.clone();
+        let fault_probe = request.rust_first_fault.clone();
         app.state::<NativeGuardedV2>().start_observed(
             &app.state::<crate::DesktopState>().gateway_leases,
             &settings,
             request,
             |capture| {
-                cansim_esp32_serial::open_session_v2_guarded_explicit(&port)
-                    .map(|p| observed_port(p, capture))
+                cansim_esp32_serial::open_session_v2_guarded_explicit(&port).map(|p| {
+                    observed_port(
+                        match fault_probe {
+                            Some(probe) => p.with_first_fault_diagnostics(probe),
+                            None => p,
+                        },
+                        capture,
+                    )
+                })
             },
             nonce(),
         )
     })
     .await
     .map_err(|e| format!("native guarded setup unavailable: {e}"))?
+}
+fn native_first_fault_selection(
+    value: Option<&str>,
+) -> Result<Option<cansim_esp32_serial::FirstFaultCapture>, String> {
+    match value {
+        None | Some("0") => Ok(None),
+        Some("1" | "2") => {
+            let probe = cansim_esp32_serial::FirstFaultCapture::new(
+                cansim_physical::GatewayRequestId::new(
+                    u32::from_le_bytes(nonce()[..4].try_into().unwrap()) | 0x8000_0000,
+                ),
+            )?;
+            Ok(Some(if value == Some("2") {
+                probe.with_restart()
+            } else {
+                probe
+            }))
+        }
+        _ => Err(
+            "CANSIM_RUST_FIRST_FAULT must be unset,0,1(R4) or2(R5); firmware selection is explicit"
+                .into(),
+        ),
+    }
 }
 #[tauri::command]
 pub fn list_guarded_v2_monitors(
@@ -1608,6 +1657,8 @@ mod tests {
         closed: bool,
         incoming: VecDeque<u8>,
         fail_read: bool,
+        fault_queries: usize,
+        fault_reply: Vec<u8>,
         silent: bool,
         allow_control: bool,
         repeat_control: bool,
@@ -1660,6 +1711,14 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             let packet =
                 GatewayPacketV2Codec::decode_framed(&std::mem::take(&mut self.output)).unwrap();
+            if packet.packet_type()
+                == cansim_physical::gateway_packet_v2::GatewayPacketV2Type::FaultQuery
+            {
+                let mut peer = self.peer.lock().unwrap();
+                peer.fault_queries += 1;
+                self.queued.extend(peer.fault_reply.iter().copied());
+                return Ok(());
+            }
             use cansim_physical::gateway_tx_payload_v2::{TxControlV2, TxRequestPayloadV2};
             let text = include_str!("../../../../hil/fixtures/gateway-guarded-runtime-v2.hex");
             if let Ok(request) = TxRequestPayloadV2::decode(&packet) {
@@ -1792,6 +1851,7 @@ mod tests {
     }
     fn request() -> NativeGuardedRequest {
         NativeGuardedRequest {
+            rust_first_fault: None,
             port: "fake-endpoint".into(),
             configured_network: None,
             profile: "session-v2-guarded".into(),
@@ -4315,6 +4375,342 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    #[test]
+    fn guarded_v2_rust_option_skips_healthy_and_inhibits_unusable_runtime_reader() {
+        for runtime_failure in [false, true] {
+            let state = NativeGuardedV2::default();
+            let leases = GatewayLeases::default();
+            let (_dir, settings) = fixture();
+            let peer = Arc::new(Mutex::new(Peer::default()));
+            let probe = cansim_esp32_serial::FirstFaultCapture::new(
+                cansim_physical::GatewayRequestId::new(1001),
+            )
+            .unwrap();
+            let mut req = request();
+            req.serial_diagnostics = true;
+            req.rust_first_fault = Some(probe.clone());
+            let live = state
+                .start_observed(
+                    &leases,
+                    &settings,
+                    req,
+                    |capture| {
+                        Ok(observed_port(
+                            SessionV2GuardedSerial::new(Wire {
+                                peer: peer.clone(),
+                                queued: VecDeque::new(),
+                                output: vec![],
+                            })
+                            .with_first_fault_diagnostics(probe.clone()),
+                            capture,
+                        ))
+                    },
+                    [0x11; 16],
+                )
+                .unwrap();
+            assert!(live.connected);
+            if runtime_failure {
+                peer.lock().unwrap().fail_read = true;
+                wait_view(&state, &live.attempt_id, |s| !s.connected);
+            } else {
+                // The recorded Stop fixture expects the preceding RX frame.
+                // Without it the fixture itself produces a StopBoundary fault.
+                peer.lock().unwrap().incoming.extend(vector(
+                    include_str!("../../../../hil/fixtures/session-v2-rx-cli.hex"),
+                    "read.2",
+                ));
+                wait_view(&state, &live.attempt_id, |s| !s.observations.is_empty());
+                state.stop(&live.attempt_id).unwrap();
+                wait_view(&state, &live.attempt_id, |s| !s.connected);
+            }
+            state.close(&live.attempt_id).unwrap();
+            assert_eq!(
+                probe.snapshot().status,
+                if runtime_failure {
+                    "unavailable"
+                } else {
+                    "notRequested"
+                }
+            );
+            assert_eq!(peer.lock().unwrap().fault_queries, 0);
+            assert!(peer.lock().unwrap().closed);
+        }
+        let mut invalid = request();
+        invalid.rust_first_fault = native_first_fault_selection(Some("1")).unwrap();
+        assert!(
+            invalid.validate().is_err(),
+            "must require original raw diagnostics"
+        );
+    }
+    #[test]
+    fn runtime_fault_retrieval_uses_original_adapter_and_preserves_native_failed_receipt() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (_dir, settings) = fixture();
+        let peer = Arc::new(Mutex::new(Peer::default()));
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../hil/fixtures/rust-first-fault-synthetic.json"
+        ))
+        .unwrap();
+        peer.lock().unwrap().fault_reply = fixture["fault"]
+            .as_str()
+            .unwrap()
+            .as_bytes()
+            .chunks_exact(2)
+            .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap())
+            .collect();
+        let probe = cansim_esp32_serial::FirstFaultCapture::new(
+            cansim_physical::GatewayRequestId::new(1001),
+        )
+        .unwrap();
+        let mut req = request();
+        req.serial_diagnostics = true;
+        req.rust_first_fault = Some(probe.clone());
+        let live = state
+            .start_observed(
+                &leases,
+                &settings,
+                req,
+                |capture| {
+                    Ok(observed_port(
+                        SessionV2GuardedSerial::new(Wire {
+                            peer: peer.clone(),
+                            queued: VecDeque::new(),
+                            output: vec![],
+                        })
+                        .with_first_fault_diagnostics(probe.clone()),
+                        capture,
+                    ))
+                },
+                [0x11; 16],
+            )
+            .unwrap();
+        // The original reader is usable, but receives a damaged envelope after
+        // Ready. The query must use this exact stream, not a fresh opener.
+        peer.lock().unwrap().incoming.extend([1, 0]);
+        wait_view(&state, &live.attempt_id, |s| !s.connected);
+        let closed = state.close(&live.attempt_id).unwrap();
+        assert_eq!(closed.source_state.as_deref(), Some("Failed"));
+        assert!(closed.error.is_some() && !closed.can_arm && !closed.can_target);
+        assert_eq!(probe.snapshot().status, "report");
+        assert!(peer.lock().unwrap().closed);
+        assert_eq!(peer.lock().unwrap().fault_queries, 1);
+        assert!(leases.claim("after query/drop").is_ok());
+        let saved: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(Path::new(&closed.destination).join("first-fault.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(saved["report"]["firstFault"]["reason"], "CanAlert");
+        state.status(&live.attempt_id).unwrap();
+        assert_eq!(peer.lock().unwrap().fault_queries, 1);
+    }
+    struct RustFaultWire {
+        queued: VecDeque<u8>,
+        writes: Arc<Mutex<Vec<cansim_physical::gateway_packet_v2::GatewayPacketV2Type>>>,
+        closed: Arc<std::sync::atomic::AtomicBool>,
+        registry: ConnectionReservationRegistry,
+        start_timeout: bool,
+        no_report: bool,
+        state: Arc<NativeGuardedV2>,
+    }
+    impl Write for RustFaultWire {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            use cansim_physical::gateway_packet_v2::GatewayPacketV2Type as Kind;
+            let p = GatewayPacketV2Codec::decode_framed(bytes).unwrap();
+            let kind = p.packet_type();
+            self.writes.lock().unwrap().push(kind);
+            assert!(
+                self.registry
+                    .claim(
+                        ConnectionReservationTarget::ExclusiveFallback,
+                        "competing opener"
+                    )
+                    .is_err()
+            );
+            assert!(
+                self.state.0.try_lock().is_ok(),
+                "no native workspace lock across query I/O"
+            );
+            let key = match kind {
+                Kind::Discover => {
+                    if self.start_timeout {
+                        "idle"
+                    } else {
+                        "failed"
+                    }
+                }
+                Kind::Start => {
+                    // Synthetic incomplete old envelope exercises the production
+                    // query parser's tail rule without altering producer fixtures.
+                    if self.start_timeout {
+                        self.queued.extend([3, 2, 3]);
+                    }
+                    return Ok(bytes.len());
+                }
+                Kind::FaultQuery => {
+                    assert_eq!(p.request_id(), cansim_physical::GatewayRequestId::new(1001));
+                    let rows = self.state.lock().unwrap();
+                    let dir = &rows.values().next().unwrap().destination;
+                    assert_eq!(
+                        std::fs::metadata(dir.join("first-fault.json"))
+                            .unwrap()
+                            .len(),
+                        0,
+                        "no disk export before real source drop"
+                    );
+                    if self.no_report {
+                        return Ok(bytes.len());
+                    }
+                    if self.start_timeout {
+                        self.queued.push_back(0);
+                    }
+                    "fault"
+                }
+                _ => panic!("no control/Stop/recovery expected"),
+            };
+            let fixture: serde_json::Value = serde_json::from_str(include_str!(
+                "../../../../hil/fixtures/rust-first-fault-synthetic.json"
+            ))
+            .unwrap();
+            let hex = fixture[key].as_str().unwrap();
+            self.queued.extend(
+                hex.as_bytes()
+                    .chunks_exact(2)
+                    .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap()),
+            );
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    impl Read for RustFaultWire {
+        fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+            if self.queued.is_empty() {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            let n = b.len().min(7).min(self.queued.len());
+            for b in &mut b[..n] {
+                *b = self.queued.pop_front().unwrap()
+            }
+            Ok(n)
+        }
+    }
+    impl Drop for RustFaultWire {
+        fn drop(&mut self) {
+            assert!(
+                self.registry
+                    .claim(
+                        ConnectionReservationTarget::ExclusiveFallback,
+                        "drop competitor"
+                    )
+                    .is_err()
+            );
+            self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    #[test]
+    fn guarded_v2_rust_first_fault_native_startup_preserves_original_error_and_exports_after_drop()
+    {
+        use cansim_physical::gateway_packet_v2::GatewayPacketV2Type as Kind;
+        for (start_timeout, no_report) in [(false, false), (true, false), (false, true)] {
+            let state = Arc::new(NativeGuardedV2::default());
+            let leases = GatewayLeases::default();
+            let (_dir, settings) = fixture();
+            let probe = cansim_esp32_serial::FirstFaultCapture::new(
+                cansim_physical::GatewayRequestId::new(1001),
+            )
+            .unwrap();
+            let writes = Arc::new(Mutex::new(vec![]));
+            let closed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let mut req = request();
+            req.serial_diagnostics = true;
+            req.rust_first_fault = Some(probe.clone());
+            let failed = state
+                .start_observed(
+                    &leases,
+                    &settings,
+                    req,
+                    |capture| {
+                        Ok(observed_port(
+                            SessionV2GuardedSerial::new(RustFaultWire {
+                                queued: VecDeque::new(),
+                                writes: writes.clone(),
+                                closed: closed.clone(),
+                                registry: leases.registry(),
+                                start_timeout,
+                                no_report,
+                                state: state.clone(),
+                            })
+                            .with_first_fault_diagnostics(probe),
+                            capture,
+                        ))
+                    },
+                    [1; 16],
+                )
+                .unwrap();
+            assert!(closed.load(std::sync::atomic::Ordering::SeqCst));
+            assert!(leases.claim("after real close").is_ok());
+            assert!(failed.joined && !failed.connected && !failed.can_arm && !failed.can_target);
+            assert_eq!(failed.source_state.as_deref(), Some("Failed"));
+            assert!(failed.error.as_deref().unwrap().contains(if start_timeout {
+                "deadline"
+            } else {
+                "gateway reports Failed"
+            }));
+            let writes = writes.lock().unwrap();
+            assert_eq!(writes.iter().filter(|k| **k == Kind::FaultQuery).count(), 1);
+            assert!(!writes.contains(&Kind::TxRequest));
+            assert!(!writes.contains(&Kind::Stop));
+            if start_timeout {
+                assert_eq!(
+                    writes.iter().filter(|k| **k == Kind::Start).count(),
+                    3,
+                    "native retry policy unchanged"
+                );
+            }
+            let json = serde_json::to_value(&failed).unwrap();
+            let mut first = json["serialDiagnostics"]["firstFault"].clone();
+            assert_eq!(
+                first["status"],
+                if no_report { "unavailable" } else { "report" }
+            );
+            assert_eq!(first["exportStatus"], "exported");
+            let saved: serde_json::Value = serde_json::from_slice(
+                &std::fs::read(Path::new(&failed.destination).join("first-fault.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(saved["report"], first["report"]);
+            if !no_report {
+                first["path"] = serde_json::json!("<private-attempt>/first-fault.json");
+                assert_eq!(
+                    first,
+                    serde_json::from_str::<serde_json::Value>(include_str!(
+                        "../../tests/fixtures/guarded-first-fault.json"
+                    ))
+                    .unwrap()
+                );
+            }
+            let raw = std::fs::read_to_string(Path::new(&failed.destination).join("serial.diag"))
+                .unwrap();
+            assert!(raw.contains("write ok:17"));
+            let count = writes.len();
+            drop(writes);
+            state.status(&failed.attempt_id).unwrap();
+            state.list().unwrap();
+            assert_eq!(
+                state.status(&failed.attempt_id).unwrap().error,
+                failed.error
+            );
+            // Passive DTO polling cannot query again, clear failure or grant TX.
+            assert_eq!(state.status(&failed.attempt_id).unwrap().commands.len(), 0);
+            assert!(count >= 2);
+        }
+        assert!(native_first_fault_selection(None).unwrap().is_none());
+        assert!(native_first_fault_selection(Some("0")).unwrap().is_none());
+        assert!(native_first_fault_selection(Some("1")).unwrap().is_some());
+        assert!(native_first_fault_selection(Some("true")).is_err());
+    }
     #[test]
     fn guarded_v2_audit_setup_failure_preserves_unfinalized_original_trace_prefix() {
         let state = NativeGuardedV2::default();

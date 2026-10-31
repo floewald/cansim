@@ -41,8 +41,24 @@ struct Port {
     actions: Receiver<Action>,
     idle: SyncSender<()>,
     path: PathBuf,
+    inspections: Arc<AtomicU64>,
+    registry: ConnectionReservationRegistry,
 }
 impl RxSessionV2Port for Port {
+    fn inspect_first_fault(&mut self, original: &RxSessionV2Receipt) {
+        assert_eq!(original.state, RxSessionV2State::Failed);
+        assert!(original.first_fault.is_some());
+        assert!(!self.closed.load(Ordering::SeqCst));
+        assert!(
+            self.registry
+                .claim(
+                    ConnectionReservationTarget::ExclusiveFallback,
+                    "inspection competitor"
+                )
+                .is_err()
+        );
+        self.inspections.fetch_add(1, Ordering::SeqCst);
+    }
     fn write_frame(&mut self, bytes: &[u8]) -> Result<(), String> {
         let p = GatewayPacketV2Codec::decode_framed(bytes).unwrap();
         let g = vectors(include_str!(
@@ -66,6 +82,19 @@ impl RxSessionV2Port for Port {
                         .clone()
                 }
                 SessionPayloadV2::Start(_) => g["mixed.0"].clone(),
+                SessionPayloadV2::Stop(identity) if self.writes.load(Ordering::SeqCst) == 0 => {
+                    GatewayPacketV2Codec::encode(
+                        &SessionPayloadV2::Stopped {
+                            identity,
+                            next_sequence: 0,
+                            device_time_us: 120,
+                            disposition:
+                                cansim_physical::gateway_session_payload_v2::TxDispositionV2::None,
+                        }
+                        .to_packet(p.request_id())
+                        .unwrap(),
+                    )
+                }
                 SessionPayloadV2::Stop(_) => g["mixed.7"].clone(),
                 _ => panic!(),
             }
@@ -113,6 +142,7 @@ struct Bench {
     path: PathBuf,
     clock_panic: Arc<AtomicBool>,
     audit_fail: Arc<AtomicBool>,
+    inspections: Arc<AtomicU64>,
 }
 struct Sink {
     inner: GuardedAuditRecordingV1,
@@ -210,6 +240,7 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
     let (idle, observed) = mpsc::sync_channel(1);
     let writes = Arc::new(AtomicU64::new(0));
     let closed = Arc::new(AtomicBool::new(false));
+    let inspections = Arc::new(AtomicU64::new(0));
     let clock_panic = Arc::new(AtomicBool::new(false));
     let clock_flag = clock_panic.clone();
     let port = Port {
@@ -219,6 +250,8 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
         actions: input,
         idle,
         path: path.clone(),
+        inspections: inspections.clone(),
+        registry: registry.clone(),
     };
     let mut rx = RxSessionV2Owner::open_guarded_observer(
         &registry,
@@ -277,6 +310,65 @@ fn setup_blocked(block: Option<(SyncSender<()>, Receiver<()>)>) -> Bench {
         path,
         clock_panic,
         audit_fail,
+        inspections,
+    }
+}
+#[test]
+fn runtime_failure_inspects_once_before_drop_but_stop_shutdown_and_panic_do_not() {
+    for mode in [
+        "failure",
+        "stop",
+        "shutdown",
+        "panic",
+        "shutdown_races_failure",
+    ] {
+        let mut b = setup();
+        let mut bg = Background::start(b.source.take().unwrap(), 8).unwrap();
+        let h = bg.handle();
+        b.idle.recv_timeout(Duration::from_secs(5)).unwrap();
+        match mode {
+            "failure" | "shutdown_races_failure" => {
+                let (entered, seen) = mpsc::sync_channel(1);
+                let (release, resume) = mpsc::channel();
+                b.actions
+                    .send(Action::Block(entered, resume, true))
+                    .unwrap();
+                seen.recv_timeout(Duration::from_secs(5)).unwrap();
+                if mode == "shutdown_races_failure" {
+                    h.request_shutdown();
+                }
+                release.send(()).unwrap();
+            }
+            "stop" => h.request_capture_stop(),
+            "shutdown" => h.request_shutdown(),
+            "panic" => b.actions.send(Action::Panic).unwrap(),
+            _ => unreachable!(),
+        }
+        wait_state(&h, |s| s.closed);
+        if mode == "panic" {
+            assert!(bg.close().is_err());
+        } else {
+            bg.close().unwrap();
+        }
+        assert_eq!(
+            b.inspections.load(Ordering::SeqCst),
+            u64::from(mode == "failure" || mode == "shutdown_races_failure"),
+            "{mode}"
+        );
+        assert!(b.closed.load(Ordering::SeqCst));
+        assert!(
+            b.registry
+                .claim(
+                    ConnectionReservationTarget::ExclusiveFallback,
+                    "after close"
+                )
+                .is_ok()
+        );
+        bg.close().ok();
+        assert_eq!(
+            b.inspections.load(Ordering::SeqCst),
+            u64::from(mode == "failure" || mode == "shutdown_races_failure")
+        );
     }
 }
 fn wait_state(

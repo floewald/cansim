@@ -10,6 +10,11 @@
 - [Malformed startup prefix](startup-2026-10-10-prefix.md): four original-derived
   host bytes for offline codec/adapter/worker lockout regressions, not a repair
   or a complete hardware trace.
+- [Synthetic Rust first-fault bytes](rust-first-fault-synthetic.json): actual
+  Rust guarded-runtime output checked by its `native_startup_fixture_is_actual_rust_producer_output`
+  regression and consumed by the desktop startup-failure composition test.
+  Synthetic boot7/configuration1, Failed source/CAN-alert sample; no physical
+  topology, wire timing, hardware capture or incident reproduction is claimed.
 
 Store small, non-confidential HIL scenarios and expected results here once the
 wire protocol is defined. Fixtures should state bitrate, topology, gateway/ECU

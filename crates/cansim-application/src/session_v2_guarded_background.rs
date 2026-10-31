@@ -369,7 +369,7 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
             // A taken request's sender disconnects: outcome is uncertain, not
             // a fabricated refusal that could make the caller retry it.
             let mut inputs = inputs;
-            let mut failure = match catch_unwind(AssertUnwindSafe(|| {
+            let (mut failure, inspect_source_failure) = match catch_unwind(AssertUnwindSafe(|| {
                 run(
                     inputs.owner.as_mut().expect("worker owns source"),
                     &worker,
@@ -377,16 +377,20 @@ impl<P: RxSessionV2Port + Send + 'static, C: FnMut() -> u64 + Send + 'static>
                     &mut inputs.producer,
                 )
             })) {
-                Ok(Ok(())) => None,
-                Ok(Err(e)) => Some(e),
-                Err(_) => Some("guarded v2 worker panicked; command completion uncertain".into()),
+                Ok(Ok(source_failed)) => (None, source_failed),
+                Ok(Err(e)) => (Some(e), false),
+                Err(_) => (
+                    Some("guarded v2 worker panicked; command completion uncertain".into()),
+                    false,
+                ),
             };
             let receipt = match catch_unwind(AssertUnwindSafe(|| {
-                inputs
-                    .owner
-                    .as_mut()
-                    .expect("worker owns source")
-                    .close_source()
+                let owner = inputs.owner.as_mut().expect("worker owns source");
+                if inspect_source_failure {
+                    owner.close_failed_source_with_diagnostics()
+                } else {
+                    owner.close_source()
+                }
             })) {
                 Ok(receipt) => receipt,
                 Err(_) => {
@@ -673,7 +677,7 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
     shared: &Shared,
     recording: &mut Option<RxSessionV2RecorderWorker>,
     producer: &mut Option<SegmentedRecordProducer>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     loop {
         if shared.shutdown.load(Ordering::Acquire) {
             break;
@@ -683,6 +687,11 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
         }
         owner.poll();
         publish(owner, shared, recording.as_mut(), producer)?;
+        // A completed failing poll wins over concurrent ordinary shutdown.
+        // Earlier shutdown, publish errors and panic never enter this lane.
+        if owner.snapshot().source_state == Some(RxSessionV2State::Failed) {
+            return Ok(true);
+        }
         if shared.shutdown.load(Ordering::Acquire)
             || matches!(
                 owner.snapshot().source_state,
@@ -727,7 +736,7 @@ fn run<P: RxSessionV2Port, C: FnMut() -> u64>(
         }
         thread::park_timeout(Duration::from_millis(1));
     }
-    Ok(())
+    Ok(false)
 }
 
 #[cfg(test)]

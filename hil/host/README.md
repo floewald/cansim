@@ -4,6 +4,50 @@ This directory will contain opt-in host-side HIL runners, serial protocol
 contract tests, and measurement helpers. It must never be part of the default
 unit-test path or require connected hardware.
 
+## R5 receive-only campaign preparation
+
+`r5_campaign.py` prepares bounded repeated single-owner gateway observations;
+import, `--help`, and its offline tests do not contact hardware. It is not a
+substitute for fresh preflight or permission. Build the selected
+`same-open-diagnostics` example from this source before any independently
+approved pilot; record and pin its SHA256 and the selected sigrok executable's
+SHA256. `--firmware-manifest` identifies the source-bound R5 image and its
+application hash; actual deployed identity remains a separate flash receipt,
+not a device readback. The CLI requires explicit `--approved-r5-rx-campaign`,
+output, executable paths/hashes, firmware manifest, and analyser bus.address.
+The flag is not permission and does not authorize physical work by itself.
+For the explicit R6 diagnostic build select `--profile r6` and an R6 manifest;
+the same owner uses schema3 on an eligible failure. The default `r5` refuses
+an R6 manifest and vice versa. This checks the bundle, not device readback.
+
+Each attempt is a separate 15s/2MHz eight-channel capture paired with one R5
+receive-only observer. D4/blue GPIO33, D5/green EN, D6/grey GPIO26 and
+D7/purple GPIO32. Require transfer receipts, the complete 30M sample archive,
+channel order, GPIO26 activity, no GPIO32 high, valid serial export, a clean
+Stop, nonzero frames, and an admitted frame within 1s host time of Stop.
+Stop immediately on first failed or uncertain attempt; preserve the originals.
+The host freshness check depends on periodic ECU traffic; it is not suitable for
+an otherwise quiet bus. It is not a wire-clock, watchdog, root-cause, or
+actuator-safety claim. Gap checks cannot exclude narrow missed events or bad
+probe contact; analyser segments have gaps and are not continuous coverage.
+
+One hour is a planned admission window, not a hard bound on OS calls, export,
+or final evidence analysis. At most200 attempts, 30M samples each, and initial
+8GB free space are required; each attempt rechecks500MB remaining. Outputs are
+create-new children of ignored `hil/artifacts`. Observed GPIO-only failures
+are evaluated after the observer closes: no same-open diagnostic query is
+possible for those observations, and the script never reopens to manufacture
+one. An analyser exit during an in-flight observer is recorded but does not
+cancel that serial owner, which may still issue its normal Stop. No next
+attempt starts. A serial timeout leaves its owner alone and stops the campaign. Read
+`campaign.jsonl`, per-attempt `process.jsonl`, source logs, serial diagnostics
+and raw waveform rather than assuming a successful exit proves health.
+The one-hour campaign requires a separately approved short HIL pilot first;
+the capture during the preceding flash was incomplete despite exit zero.
+
+Offline checks: `python3 -m unittest discover -s hil/host/tests -p 'test_r5_campaign.py'`
+and `cargo test --offline --manifest-path hil/firmware/rust-gateway/Cargo.toml --example same-open-diagnostics --test same_open_observer`.
+
 The software-only `analyser-tools` helper checks executable locations or opens
 the inspected PulseView version with global scan/session restoration disabled.
 It prefers `target/cansim/sigrok-prefix/bin/` automatically, then PATH; explicit

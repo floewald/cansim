@@ -30,6 +30,10 @@ pub enum GatewayPacketV2Type {
     Stopped = 0x23,
     /// Correlated operation refusal; body validation remains separate.
     Refused = 0x24,
+    /// Optional read-only first-fault query; never capture or transmit authority.
+    FaultQuery = 0x30,
+    /// Correlated historical diagnostic snapshot, not canonical CAN evidence.
+    FaultReport = 0x31,
 }
 impl GatewayPacketV2Type {
     fn from_value(value: u8) -> Option<Self> {
@@ -44,6 +48,8 @@ impl GatewayPacketV2Type {
             0x22 => Self::Stop,
             0x23 => Self::Stopped,
             0x24 => Self::Refused,
+            0x30 => Self::FaultQuery,
+            0x31 => Self::FaultReport,
             _ => return None,
         })
     }

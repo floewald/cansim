@@ -195,6 +195,12 @@ impl<P: RxSessionV2Port> RxSessionV2Port for TrackedPort<P> {
     fn write_frame(&mut self, b: &[u8]) -> Result<(), String> {
         self.port.as_mut().expect("owned until drop").write_frame(b)
     }
+    fn inspect_first_fault(&mut self, original: &cansim_application::RxSessionV2Receipt) {
+        self.port
+            .as_mut()
+            .expect("owned until drop")
+            .inspect_first_fault(original)
+    }
 }
 impl<P> Drop for TrackedPort<P> {
     fn drop(&mut self) {

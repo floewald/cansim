@@ -2,6 +2,9 @@
 use crate::connection_diagnostics::{ConnectionLifecycle, TrackedPort};
 use cansim_esp32_serial::{CaptureLimits, CaptureSnapshot, DiagnosticCapture};
 use serde::Serialize;
+#[path = "guarded_first_fault.rs"]
+mod first_fault;
+use first_fault::{FirstFaultAttachment, FirstFaultView};
 use std::{
     fs::{File, OpenOptions},
     path::Path,
@@ -14,6 +17,8 @@ use std::{
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DiagnosticReport {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_fault: Option<FirstFaultView>,
     path: String,
     pub(crate) status: &'static str,
     max_events: usize,
@@ -35,6 +40,10 @@ struct ConnectionReport {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DiagnosticSummary {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_fault_status: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_fault_export_status: Option<&'static str>,
     status: &'static str,
     max_events: usize,
     max_bytes: usize,
@@ -49,6 +58,8 @@ pub(crate) struct DiagnosticSummary {
 impl DiagnosticReport {
     pub(crate) fn support_summary(&self) -> DiagnosticSummary {
         DiagnosticSummary {
+            first_fault_status: self.first_fault.as_ref().map(|f| f.status),
+            first_fault_export_status: self.first_fault.as_ref().map(|f| f.export_status),
             status: self.status,
             max_events: self.max_events,
             max_bytes: self.max_bytes,
@@ -63,6 +74,7 @@ impl DiagnosticReport {
     }
 }
 pub(crate) struct NativeDiagnostics {
+    first_fault: Option<FirstFaultAttachment>,
     capture: DiagnosticCapture,
     file: Mutex<Option<File>>,
     attempted: AtomicBool,
@@ -73,7 +85,14 @@ pub(crate) struct NativeDiagnostics {
     connection_path: String,
 }
 impl NativeDiagnostics {
+    #[cfg(test)]
     pub(crate) fn create(directory: &Path) -> Result<Self, String> {
+        Self::create_with_first_fault(directory, None)
+    }
+    pub(crate) fn create_with_first_fault(
+        directory: &Path,
+        probe: Option<cansim_esp32_serial::FirstFaultCapture>,
+    ) -> Result<Self, String> {
         let path = directory.join("serial.diag");
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
@@ -92,6 +111,9 @@ impl NativeDiagnostics {
         let connection_path = connection_path.to_string_lossy().into_owned();
         let path = path.to_string_lossy().into_owned();
         Ok(Self {
+            first_fault: probe
+                .map(|p| FirstFaultAttachment::create(directory, p))
+                .transpose()?,
             capture: DiagnosticCapture::new(
                 CaptureLimits::new(4096, 65536, 30_000_000).expect("fixed diagnostic bounds"),
             ),
@@ -106,6 +128,7 @@ impl NativeDiagnostics {
     }
     fn report(path: &str, connection_path: &str, status: &'static str) -> DiagnosticReport {
         DiagnosticReport {
+            first_fault: None,
             path: path.into(),
             status,
             max_events: 4096,
@@ -136,11 +159,13 @@ impl NativeDiagnostics {
     }
     // Poll only the small receipt, never copy the original prefix while live.
     pub(crate) fn view(&self) -> DiagnosticReport {
-        self.report.lock().map(|r| r.clone()).unwrap_or_else(|_| {
+        let mut report = self.report.lock().map(|r| r.clone()).unwrap_or_else(|_| {
             let mut r = Self::report(&self.path, &self.connection_path, "unavailable");
             r.error = Some("diagnostic report unavailable; no completeness claim".into());
             r
-        })
+        });
+        report.first_fault = self.first_fault.as_ref().map(|f| f.view());
+        report
     }
     pub(crate) fn finish(&self) {
         self.finish_with(|snapshot, mut file| {
@@ -189,6 +214,9 @@ impl NativeDiagnostics {
             serde_json::to_writer_pretty(&mut file, snapshot)?;
             file.sync_all()
         });
+        if let Some(fault) = &self.first_fault {
+            fault.finish();
+        }
     }
     fn finish_connection_with(
         &self,

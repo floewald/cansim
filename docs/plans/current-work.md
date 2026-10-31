@@ -1,5 +1,578 @@
 # Current work — compact working document
 
+## Current integration — Rust gateway diagnostics, 2026-10-31
+
+The user chose to pause the unresolved intermittent CAN-alert/watchdog
+investigation, retain diagnostics, and integrate the experimental Rust
+gateway work after review and current-main verification. Neither the physical
+root cause nor reliable reproduction has been established; keep the existing
+fault latch and do not claim production readiness. The latest local native
+failure, a later healthy gateway startup, and an analyser disconnect are
+recorded in ignored HIL artifacts. Both ESPs were last reported powered and
+the servo disconnected and unpowered. Fresh HIL preflight and authority remain
+mandatory; this handoff authorizes no hardware action.
+
+The sections below preserve concurrent software and hardware checkpoints;
+their old active-branch, device-state and permission statements are historical,
+not the current integration decision. Consult Git for the actual merged state.
+
+Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
+
+## CAN-alert and watchdog investigation — 2026-10-31
+
+[Offline stream feasibility](gateway-live-stream-feasibility.md) now includes
+a bounded stdin receipt reader and successful real sigrok file replay. This is
+not live timing or phase targeting. Live use is blocked until the analyser
+process is explicitly supervised and bounded cleanup is verified. Desktop and
+diagnostic harness share the serial opener, but differ in retry, capture
+duration and desktop recording/audit lifecycles; no observed difference proves
+the reported failure's cause. User now says they use the same UI flow that the
+agent opens. A native UI receive-only opening with analyser is a candidate to
+compare with the harness; fresh bench/ownership and Mac-unlock confirmation are
+pending. No live timing or physical action is authorized by this checkpoint.
+
+The authorized 20-opening launch-delay pilot passed 20/20 (737 frames); no
+fault or selected D4/D3-low overlap was observed. Requested 0–97 ms delays
+yielded 147.709–228.929 ms from delay-start event to post-Popen event, which
+includes checks/scheduling and is not port-open time or a phase measurement.
+Nearest D4-low samples were 8.4505 ms before and 6.8775 ms after selected EN
+intervals (different attempts). This pilot does not demonstrate phase targeting
+or frame absence and did not test the suspected exposure. No flash, ECU serial
+access or motor command. [Plan](gateway-en-can-phase-analysis.md); local receipt
+`hil/artifacts/ecu-txd-timing-pilot-20261031/run.md`. Next needs an improved
+timing/clock-anchor design and discussion; do not claim a root cause.
+
+The [timing-variation pilot](gateway-en-can-phase-analysis.md#timing-variation-pilot--authorized-preparation)
+adds a reviewed deterministic launch-delay schedule, keeping original readiness,
+ownership and first-fault stops. Host tests pass; this varies host timing only,
+not measured ECU phase. Up to 20 HIL attempts were requested with the same
+wiring/firmware and servo off; actual waveform evidence remains to be recorded.
+
+The gateway starts its 500k normal-mode CAN controller at firmware startup,
+before a capture session; desktop connection does not itself call CAN start.
+Its BUS_ERROR alert policy latches Source even when the bus might recover.
+The [offline phase checkpoint](gateway-en-can-phase-analysis.md) found no
+D4/D3 low samples during the selected EN-low interval in 221 new-probe runs;
+the nearest preceding/subsequent ECU-TX lows were 261/672.5 us away. These
+are digital samples, not complete-frame or analog proof. Current buffered
+analyser readiness cannot support claimed live phase targeting. Physical
+experimentation and policy changes remain separate, unproven work.
+
+With D4 moved to ECU6 D21/CTX, a manual gateway-EN startup capture cleared D7
+and showed D6 heartbeat for the remaining ~49.47 s; it did not reproduce the
+fault. Then one pilot, 20 openings and 200 follow-up openings all passed
+(221 total, 8104 reported frames). For every capture, the overlap tool's first
+qualifying EN-low interval had zero CAN-RX-low samples. Thus this series has
+no exposure to the specific selected overlap in the old failed capture; it is
+not a controlled causal test or a fix. A clean 0x101 reference supports the
+expected ECU-TX/gateway-ACK sequence, within 2 MHz fixed-phase limitations.
+Local receipt: `hil/artifacts/ecu-txd-followup-20261031/run.md`. Next, design
+a predeclared phase comparison with exposed/unexposed cases; a physical run
+needs separately scoped preflight/authorization, not an automatic retry.
+
+After operator power-off move of D4 to ECU6 D21/CTX, a 2-second passive
+capture had 1,036 D4 edges, while D7 failure marker and D6 heartbeat were
+continuously high under the declared mapping. One authorized schema3 first-fault
+query returned CanAlert/Alerts `0x200`, device time 5,044,875 us, capture
+epoch 0 and unavailable CAN status. This fault was recorded before a capture
+session on the reported boot, not necessarily before physical USB port opening:
+the opening might reset the board and the intended concurrent analyser trace
+did not capture UART activity, so boot continuity is unknown. No watchdog
+reset is established. Local raw evidence and limits:
+`hil/artifacts/ecu-txd-passive-20261031/run.md`. No reflash or retry followed.
+
+Offline screening of attempts1–54 using `hil/host/analyser_overlap.py` found
+D3 high during the first sustained D5 EN-low interval in all 53 accepted
+attempts and D3 low during 154 of 198 EN-low samples in failed attempt54.
+This retrospective same-bench observation is not a causal or independent
+probability claim; see [diagnosis](gateway-can-watchdog-diagnosis.md).
+
+Independent offline decode of attempt54 identifies the affected frame as ID
+0x101/DLC8 and a recessive ACK slot immediately followed by a dominant bit,
+consistent with a sender's ACK-error flag; gateway TX follows one bit later.
+ECU transmission and cause of missing ACK remain unproven: ECU TX was not
+captured and decoder did not independently establish CRC validity. ESP32 v1.0
+has documented RX errata; the saved sdkconfig enables relevant workarounds,
+but the observed ACK anomaly does not establish their trigger. Next candidate:
+separately preflight measuring ECU TX together with gateway TX/RX/EN; this
+requires a powered-down analyser lead move and explicit HIL procedure.
+
+The [ECU TXD capture plan](gateway-ecu-txd-capture.md) and host harness support
+an explicitly selected D4 ECU-TXD role, with edge checks, role-labelled results
+and unchanged default GPIO33 mapping. The mapping and overlap checks have
+targeted review and focused tests; they do not prove physical probe identity.
+Lead movement and a new opening require a powered-down wiring procedure and
+fresh scoped HIL preflight; the current failed evidence remains preserved.
+
+Read-only reanalysis of saved attempt54 found D2 (gateway GPIO21 TX) went low
+one nominal 500 kbit/s bit after the decoded invalid D3 RX ACK delimiter, for
+six nominal bit times. This is consistent with an active controller error
+flag, not proof of the physical disturbance or EN causality. No firmware or
+hardware changes were needed; exact samples and limits are in the diagnosis.
+
+User requests separate, evidence-led CAN policy and watchdog investigation.
+See [diagnosis](gateway-can-watchdog-diagnosis.md). In the saved attempt54,
+GPIO32 asserted 73.195 ms before the first decoded host UART request byte;
+the port-open/control-line timing remains unknown. Current firmware latches
+BUS_ERROR and stops normal CAN capture/dispatch, but its diagnostic UART can
+respond. A transient bus error does not prove bus-off; controller counters were
+unavailable. Review policy and offline captures before proposing any further
+physical experiment. No firmware policy change or hardware action in this slice.
+
+## GPIO33 marker comparison — 2026-10-31
+
+Authorized gateway-only source-bound `3af2457` flash verified all image hashes;
+esptool warned about its 41.01 MHz UART-derived crystal estimate (normalized
+40 MHz). One pilot passed, then campaign attempt54 stopped after 53 passes.
+Same-owner first fault is CAN alert 0x204 (BUS_ERROR | RX_DATA), Alerts stage;
+the firmware deliberately latches this and disables GPIO26. Offline D3 CAN RX
+decode finds an invalid ACK delimiter near an EN digital dip, followed about
+5 ms later by GPIO32 failure high; causality and analog voltages unknown. No
+recognized UART watchdog text was decoded. Original evidence and precise
+limits: `hil/artifacts/no-driver-marker-ab-3af2457-20261031/run.md`. This is a
+concrete CAN-alert failure, not proof of the earlier watchdog's cause. Stop:
+no additional serial opening, reset, flash or retry from this receipt.
+
+User requests another single-variable diagnostic comparison and tracking
+timing statistics. [Plan](gateway-driver-marker-comparison.md): restore full
+RTC progress and disable GPIO33 driver-call toggles while preserving UART,
+GPIO26 and GPIO32 checks. Offline preparation, a source-bound build and
+explicitly scoped HIL preflight were completed. Focused host and
+firmware tests, standalone clippy, development cross-build and sdkconfig
+comparison and core check pass; targeted D4-high refusal finding was closed.
+The latest physical result and installed image are recorded immediately above.
+
+## RTC progress-write comparison — 2026-10-31
+
+After fresh user confirmation and approval, source-bound `92c97ee` was
+flashed to gateway0001 (expected MAC; three hashes verified). One receive-only
+pilot passed; then the campaign reached 200/200 passes in 3381.90 s with 7304
+observed frames and no detected marker or recognized reset signature. Servo
+power was OFF; no motor command, ECU port access, cleanup or restoration.
+The failure-only image remained installed until the later GPIO33 comparison.
+Receipt and timing-count differences:
+`hil/artifacts/failure-only-ab-92c97ee-20261031/run.md`. Both this and the
+earlier console-on/full RTC 200-pass run do not establish root cause or a fix;
+captures have gaps and missing routine RTC stages are intentional. A new HIL
+experiment needs fresh preflight and authority.
+
+User requested restoring the panic console and removing a different diagnostic
+layer. [Comparison plan](gateway-failure-only-comparison.md) selects routine
+RTC progress writes while retaining handled-failure writes and external pins.
+Offline focused tests, targeted review, development cross-build, sdkconfig
+comparison, standalone tests/clippy and core `cargo xtask check` pass. The
+source-bound build and approved HIL run are recorded above; no historical
+receipt implies current bench readiness.
+
+## Console A/B preparation — 2026-10-31
+
+Under fresh user authorization, the preserved console-off `35cb8f4` image was
+flashed to gateway0001 with all three flash hashes verified. One receive-only
+pilot passed, then the comparison reached 200/200 passes in 3382.71 s,
+with 7333 observed frames and no recognized UART reset signature or failure
+marker. Both profiles used the same host UART scan (`a0bdf53`). Servo power
+was confirmed OFF; no motor command or ECU port access. Receipt and limits:
+`hil/artifacts/console-off-ab-a0bdf53-20261031/run.md`. The console-off image
+remained installed until the later GPIO33 comparison; no restoration or cleanup
+was performed at that checkpoint. Neither 200-pass
+run proves the fault is fixed or excludes instrumentation/timing effects;
+capture has gaps. A new experiment requires its own preflight and authority.
+
+User requested stepwise diagnostic removal, starting with only the UART panic
+console. [Comparison plan](gateway-console-comparison.md): retain R6
+GPIO/RTC diagnostics and watchdog settings; apply the same UART signature
+scanner to both profiles. Offline host tests and targeted review passed; see
+the plan and current Git for final gate and physical-run status. Image
+`35cb8f4` is the preserved console-off candidate; `d86dacf` is the console-on
+image with the 200-attempt prior run. No changes to either image or hardware
+are authorized merely by the prepared plan. Obtain fresh bench confirmation
+before any flash/open/capture and stop on detected failure.
+
+## Panic-UART diagnostic preparation — 2026-10-31
+
+The user authorized and confirmed the physical setup. Gateway0001 was flashed
+with source-bound `d86dacf`, verified MAC and all flash hashes. One pilot
+passed; the bounded receive-only campaign then reached its 200-attempt limit
+with 200 passes over 3382.28 s (56 min 22 s), 7360 observed frames, complete
+analyser segments and no recognized reset/panic signature. Servo supply was
+confirmed off. No motor command or ECU port access. Original local receipt:
+`hil/artifacts/panic-uart-hour-d86dacf-20261031/run.md`. Coverage is segmented;
+unknown/unprinted panic, inter-segment failures, timing changes and historical
+root cause remain unproven. No cleanup or post-campaign opening was performed.
+
+User requested a non-JTAG crash-reporting profile followed by a bounded
+one-hour campaign. [Preparation and limits](gateway-panic-uart-diagnostic.md):
+separate UART0 panic-console build; source-bound validation and a fresh
+single-shot pilot precede any hour-long run. A successful build is not HIL
+acceptance. Fresh gateway/ECU roles, isolated CAN/shared ground/termination,
+servo power OFF, analyser mapping and port ownership must be confirmed before
+any physical operation. No historical evidence grants flash or run permission.
+
+In the previous pilot the first EN low began at 2.176839 s and TG1 watchdog
+boot text began at 3.0763595 s, about 899.5 ms later. This is consistent with,
+but does not prove, the configured 300 ms + 600 ms interrupt-watchdog stages;
+last watchdog feed and exact reset instant were not measured. GPIO32 and GPIO33
+went high together immediately before the boot text, so neither level alone
+proves a deliberate firmware failure marker. OpenOCD may suppress watchdogs
+when halted; debugger runs cannot be substituted for normal watchdog evidence.
+
+## Fault-latch image pilot — 2026-10-29
+
+Explicitly approved one-shot gateway flash and receive-only analyser pilot used
+source-bound `35cb8f4` on gateway MAC `08:3a:f2:b5:81:68`. The opening failed
+with zero frames and no same-owner fault reply. Original paired UART evidence
+contains two boot messages: `TG1WDT_SYS_RESET`, followed about 7.76 s later
+by `RTCWDT_RTC_RESET`; GPIO26 resumed toggling later in the capture. Omitting
+the optional CAN status call did not make the fault query succeed. Root cause
+and the relationship to earlier incidents remain unknown. The full ignored
+receipt is `hil/artifacts/fault-latch-pilot-35cb8f4-20261029/run.md`.
+One separately approved schema3 query then returned current reset reason 7,
+raw CPU0 16/CPU1 14, no current first fault, and a Valid retained breadcrumb
+stage60 Entered, sequence40339, software time21797149 us. Stage60 precedes a
+FreeRTOS delay; retained data can predate the immediately previous boot and
+does not prove where either watchdog originated. No paired capture accompanied
+the query; opening can itself disturb the target. No further query or reset is
+authorized by these records.
+
+## R6 fault and offline reporting repair — 2026-10-29
+
+The source-bound R6 image was flashed under explicit approval. Its subsequent
+one-shot receive-only attempt failed with no gateway frames or fault reply.
+GPIO33 stopped high before GPIO32 asserted; both stayed high in later passive
+captures. EN had a short digital-level dip, which does not establish cause.
+Original evidence: `hil/artifacts/r6-rx-pilot-1793254244814/attempt-0001/`.
+That failed state was later replaced by the authorized pilot above; don't reset,
+re-open or flash without new physical preflight and authorization. Servo power
+was OFF.
+
+[Fault-latch repair](gateway-fault-latch-before-status.md) is an offline
+checkpoint: avoid optional CAN status sampling on the handled-failure path,
+which could otherwise prevent the first report from being latched. This does
+not establish that status sampling caused the incident. Review, build and HIL
+acceptance are separate; refer to the plan and current Git for completion.
+
+## R6 diagnostic preparation — 2026-10-29
+
+Campaign attempt74 stopped after73 passes. One approved R5 query returned
+ESP_RST_WDT=7 with valid last instrumented boot matching attempt73, stage10
+Entered; raw watchdog source and causal mechanism unknown. Complete waveform
+shows GPIO33 HIGH about12.8s until capture end, and recovery in a later passive
+capture. Evidence remains ignored in `hil/artifacts/r5-fault74-query-20261029-XZufdi/`.
+The [R6 diagnostics](gateway-r6-uart-reset-diagnostics.md) add raw ROM reset
+reasons and UART nonblocking/wait substage distinction. The offline feature,
+schema3, CLI, campaign support, compatibility tests, review and source-bound
+build completed before the explicitly approved pilot described above. Old R5
+may reject new retained substage records after rollback.
+
+## R5 first deployment and marker check — 2026-10-28
+
+One initial flash attempt failed at download-mode sync. A later user-approved
+gateway EN recovery produced a resumed GPIO26 heartbeat. One further explicitly
+requested flash succeeded on gateway MAC `08:3a:f2:b5:81:68`; all three written
+image hashes verified. The concurrent analyser capture ended early (13.23M of
+90M samples). A subsequent five-second passive capture shows GPIO26 toggling,
+GPIO33 activity on D4/blue, and GPIO32 low on D7/purple. The operator corrected
+the previously reversed GPIO32/33 mapping. This does not test the GPIO32 fault
+assertion, validate long captures or explain the failed flash/historical fault.
+Servo supply OFF; ECU not accessed. Detailed local receipt and waveforms:
+`hil/artifacts/r5-pin-check-20261028-qY2i9b/run.md` (ignored). The
+[campaign preparation](gateway-r5-campaign.md) adds the R5 observer and bounded
+segmented supervisor with offline composition, loss/heartbeat/first-failure
+checks and targeted review. No campaign has run; a short separately approved
+HIL pilot is needed before the hour-long run. GPIO-only failures found after
+port closure cannot obtain a same-open diagnostic report.
+
+## R5 diagnostics — offline verified 2026-10-28
+
+User authorizes expanded diagnostics/offline tests after the paired opening.
+Resume existing branch; [R5 scope and evidence](gateway-r5-diagnostic-breadcrumbs.md).
+Same-owner runtime-failure retrieval, validated RTC retained breadcrumbs/reset
+reason and opt-in GPIO32/33 markers are implemented and offline tested.
+Core801, native112 plus JSON test, standalone52, frontend, review and guarded
+diagnostic development cross-build pass. Hardware behavior and silence timeout
+remain unproven. Source-bound build follows the verified commit; inspect its
+local receipt. No flash/reset/opening,
+campaign, control or HIL change. Installed R4 unchanged; ESPs/analyser remain
+powered,servo OFF,ports released,owned app/server closed; user1420 server intact.
+Latest paired run:40M/2MHz samples,48frames/cleanStop,UART112write/4422read bytes
+exact-match; EN digital LOW39us without heartbeat interruption. Not a fault
+reproducer or proof of cause. Ignored receipt:
+`hil/artifacts/r4c-paired-opening-20261028-WcZF57/run.md`.
+
+## Main reintegration and HIL setup — latest 2026-10-28
+
+User explicitly requests latest main merged into this investigation before
+resuming analyser/ESP setup. Fetch finds origin/main d4b88b0 (PR111); primary
+main remains96e1ac5 with preserved user HIL edits. Merge into existing branch
+from cd05e07,not a merge of this investigation into main. Only current-work
+conflicts; retain both HIL and UI tracks. Incoming source is UI-only; Rust/
+native/firmware/diagnostic source unchanged. Reference frontend clean install,
+build/full aggregate and293 Markdown checks PASS. Exact source comparisons
+confirm unchanged Rust/native/firmware and unaltered incoming UI. Reuse the
+applicable798 core/111 native evidence; no new hardware proof or firmware build.
+
+User freshly confirms at bench,servo OFF,both ESPs/analyser UNPLUGGED. Keep
+power off while verifying ground/probe labels after the previous allHIGH
+capture. No serial opening,flash/reset/control or acquisition authorized by
+this handoff alone. Separate UI worktree server on1420 is user-owned; leave
+it untouched and do not accidentally use its main-only frontend for HIL.
+
+## Earlier HIL power-down checkpoint — 2026-10-28
+
+User wires analyser while at bench and requests test. One analyser-only3s/2MHz
+capture completes with6000000samples; all8channels steadyHIGH,zero transitions,
+including intended GPIO26 (D6) and EN (D5). No heartbeat on another channel.
+Contact/mapping versus firmware state remains UNKNOWN; do not call wiring
+qualified or this a captured watchdog/CAN fault. No ESP serial opening,flash,
+reset,Start/Arm/target or proposed opening campaign occurs. Local originals:
+`hil/artifacts/rust-r4c-probe-check-20261028-FVO99S/run.md`.
+
+User then confirms both ESPs and analyser UNPLUGGED and postpones HIL until
+home. Servo supply OFF; app/server closed,no hardware owner. Prior boot/RAM
+fault continuity ends with power removal. Resume only after fresh operator
+preflight and passive probe/heartbeat qualification. No remote hardware run
+authorized while absent. Earlier healthy native observations below are history.
+
+Keep this HIL investigation on codex/rust-gateway-experiment. User proposes
+independent UI work in another chat: use a separate worktree/branch from current
+main,not this unmerged investigation. No fault fix/merge or UI change here.
+
+## Latest controlled ECU restart observation — 2026-10-28
+
+User confirms one ECU6 EN press/release,servo OFF,gateway untouched. One native
+opening at unchanged host c3bbe0f remains healthy:74frames,6.196688s device-
+software capture (nominal2s plus UI overhead),confirmedStop,zero faults/omissions/
+commands. Same gateway boot6799747377836211139,epoch4→5. First ECU status target/
+position0/0 is consistent with restart,not shaft feedback. Raw584events/6824bytes,
+no truncation,exact Discover1/Start99/Stop100 only; no FaultQuery on healthy path.
+Application reader reopens Finalized596records,Stopped summary. Local receipt:
+`hil/artifacts/rust-r4c-ecu-restart-20261028-45JSMB/run.md`.
+
+App/server closed,ports released,both ESPs powered,servo OFF; no extra reset,
+flash,ECU serial access,Arm/target,retry or wiring/analyser change. Previous
+neutral/PWM assumptions invalid after ECU reset. This single negative result
+does not explain the intermittent fault. EN reset differs from ECU USB power
+removal/reconnection,the earlier trigger context. Proposed next discriminating
+test: one ECU-only USB power cycle,then one native opening,with gateway power
+unchanged and servo OFF. Needs fresh approval; do not run from this handoff.
+
+## Earlier R4c native baseline — 2026-10-28
+
+User confirms Mac unlocked, unchanged HIL/servo OFF and preserving installed
+firmware/boot. One original native opening at host c3bbe0f PASS:40 CAN frames,
+3.318132s device-software capture,confirmedStop,zero command cycles/faults/
+omissions. Same reported R4 boot6799747377836211139,epoch3→4. Original raw prefix
+336events/3834bytes,no truncation; exact Discover1/Start99/Stop100 only. Healthy
+startup correctly sends NO FaultQuery; first-fault.json is notRequested/exported,
+not an answered fault query. Native historical display observed; application
+reader reopens Finalized343records with originalStopped summary. Local receipt:
+`hil/artifacts/rust-r4c-native-20261028-nQL5aA/run.md`.
+
+App/server closed,ports released,both ESPs powered,servo OFF; no flash/reset/
+ECU access/Arm/target/retry or wiring/analyser change. Hardware fault retrieval
+and historical cause remain UNPROVEN. Do not repeat healthy openings as closure.
+Then-proposed discriminating test: one operator-controlled ECU restart while
+gateway stays powered,then one native opening/failure-query. This tests whether
+an already-latched CAN alert is revealed,not caused,by the USB opening. Needs
+new explicit approval/current preflight; no further physical action authorized.
+
+## Active R4 override — 2026-10-27
+
+### R4c — original desktop startup-failure attachment, offline
+
+User approves local integration of current main96e1ac5 into the existing
+`codex/rust-gateway-experiment` branch; merge6415c7e preserves both tracks.
+Main and user HIL edits remain untouched. No push/merge-to-main authorized here.
+
+Implemented explicit `CANSIM_RUST_FIRST_FAULT=1` startup-only collection through
+the current desktop's original owned connection. Default behavior unchanged;
+requires bounded serial diagnostics. Discovery/Start failure can query once
+before port/lease release, then exports private first-fault.json and passive
+DTO/UI state. Original failure/blocked controls remain unchanged; uncertain I/O,
+malformed/wrong-ID/foreign-boot replies cannot be rescued by a later reply.
+Healthy Stop, runtime close, Drop and panic paths do NOT query. Runtime
+collection is deliberately deferred after review, not silently implemented.
+
+Offline acceptance: production adapter6 tests; native111 tests; actual Rust
+producer fixture and standalone47 tests; strict standalone/native lint/format;
+reference frontend build/aggregate PASS. Targeted review findings closed.
+Merged root final gate PASS:798 tests and289 Markdown checks; logs
+`/tmp/cansim-r4c-*.log`. Verified slice committed locally after these gates;
+inspect Git for its exact head. No push or integration to main in this slice.
+Contract/usage: [R4c plan](rust-gateway-experiment.md#r4c--current-desktop-same-open-first-fault-attachment-offline)
+and [native option](../../hil/firmware/rust-gateway/README.md#native-startup-diagnostics-opt-in).
+
+No physical opening/flash/reset/control, app launch or wiring change in this
+slice. Installed R4 image unchanged; both boards last powered, servo OFF,
+analyser absent, app/server closed. Native rendering, hardware fault retrieval,
+reproducer and root cause remain unproven. Next smallest step is one separately
+agreed bounded original native opening with the option, servo OFF; no repeated
+clean runs as root-cause closure. This handoff is not permission to run it.
+
+### R4b — same-open receive harness, healthy HIL path verified
+
+**Subsequent authorized HIL check PASS:** One2s receive-only harness invocation
+on unchanged gateway0001/ECU6/servo OFF exits0:26frames,confirmedStop,272records,
+zero reported fault/omissions; raw266events/2594bytes,no truncation. Healthy
+completion correctly sends NO fault query. Exactly Discover/Start/Stop writes,
+same R4 boot,device duration2.059016s. Independent offline archive reopen:
+Finalized272records,sourceStopped. Local receipt:
+`hil/artifacts/rust-r4b-receive-20261027-PV41yH/run.md`.
+Port released,both boards powered,servo OFF,analyser absent,app/server closed.
+No retries,reset/reflash,ECU access,control or wiring change. Hardware fault-path
+retrieval and original native reproducer remain UNPROVEN. No further run is
+authorized by this receipt; do not repeat clean trials as root-cause closure.
+
+User approves host diagnostic tooling after a healthy post-neutral query; the
+historical reproducer is still UNKNOWN. Existing experiment branch, no hardware
+opening/flash/reset/control/wiring change. Implemented experimental
+`same-open-diagnostics`: one receive-only Start/Stop attempt; on failure, one
+fault query on the SAME owned port before drop/reservation release. Preserve
+original failure independently of diagnostic/export results; uncertain I/O
+inhibits querying. Default native/C/MCP paths unchanged; no new firmware image.
+See [R4b scope/evidence](rust-gateway-experiment.md#r4b--same-open-receive-diagnostic-harness-authorized-offline).
+Acceptance PASS:46 standalone all-target tests,2 focused application ownership/
+retry/unwind tests,strict standalone lint/format,and full root gate692 tests
+plus264 Markdown checks. One targeted review closes reservation/retry risks
+and a red-first overall-export-status regression. Logs `/tmp/cansim-r4b-*.log`.
+No native UI/MCP integration,HIL retrieval or confirmed reproducer. Next is one
+separately authorized bounded receive-only harness trial, not more neutral or
+movement tests. No firmware rebuild/flash needed. Leave servo supply OFF and
+analyser disconnected; if UART proves unusable, consider scoped instrumentation.
+
+### R4 deployed — healthy diagnostic query and command path verified
+
+**Latest check:** After the successful neutral cycle, user approves one
+read-only query with unchanged HIL/servo OFF. Query3864431832 exits0, same
+boot6799747377836211139/configuration1/epoch2, first_fault=null.7 I/O events/
+59bytes, no truncation; offline decode exactly matches saved JSON. No Start,
+Arm/target, reset/reflash/retry, ECU access or wiring/analyser change. Ports
+released, both ESPs powered, servo OFF, app/server closed. Local receipt:
+`hil/artifacts/rust-r4-post-neutral-query-20261027-hEZ9Q7/run.md`.
+Historical intermittent failure remains unreproduced/unresolved. Proposed next
+scope: host same-owner fault retrieval on Failed/Start/runtime failure before
+closing serial, tested offline; not yet implemented or authorized by this note.
+No further physical run is authorized by this receipt.
+
+**Latest authority/result:** User subsequently authorizes exact gateway0001
+flash and, separately, one read-only query with servo OFF. Both PASS. Three
+written hashes verified; expected MAC08:3a:f2:b5:81:68. Installed R4 source9d2d7f6,
+app4521d274. Query4276211264 reports boot6799747377836211139/configuration1/
+epoch0/first_fault=null.7 original I/O events/59bytes,no truncation; independent
+offline decode matches saved JSON exactly. Local originals:
+`hil/artifacts/rust-r4-flash-20261027-jprxdc/`. No capture Start, Arm/CAN target,
+retry, ECU access or wiring/analyser change. Both ESPs stay connected, servo
+OFF, ports released, app/server closed. Next requires a separately authorized
+bounded receive capture; do not infer control/movement or root-cause closure.
+This is healthy diagnostic retrieval only, not on-device fault-path acceptance.
+Earlier offline-only/build paragraphs below are historical, not current limits.
+
+**Subsequent receive acceptance:** Fresh unchanged-HIL/servo-OFF confirmation
+and Mac unlock permit one native capture. PASS:146 CAN frames,confirmedStop,
+zero reported fault/omissions,zero command cycles; audit/traffic finalized.
+Saved native reader reopens1166 verified records with originalStopped summary.
+Nominal5s wait plus UI overhead gave12.132894s capture on gateway software time;
+do not call it exact5s. Same boot as diagnostic query. Original native directory
+guarded-v2-972d78e39d9b536cfd678bceff66df43; detailed local receipt:
+`hil/artifacts/rust-r4-flash-20261027-jprxdc/receive-acceptance.md`.
+App/server closed,ports released,both ESPs connected,servo OFF. No reset/reflash,
+Arm/target or ECU access. Next physical action needs a bounded agreement;
+servo/control/fault-path/soak and incident closure remain unproven.
+
+**Subsequent single neutral command-path acceptance:** User approves one cycle
+with servo external supply OFF. Native Start→Arm10→neutral500/ControllerSuccess11
+→confirmedDisarm12→confirmedStop PASS. Received fixture target/position reaches
+500 (not measured shaft/PWM). Same R4 boot; no reset/reflash/retry or ECU access.
+237 frames,1857 verified saved records,zero reported fault/omissions; audit and
+traffic finalized and native saved-reader reopen PASS. Original serial prefix
+1818events/21737bytes,truncationNone; source-defined offline envelope/CRC32C
+checks verify exactly one Discover/Start/Arm/target/Disarm/Stop sequence.
+Detailed ignored receipt: `hil/artifacts/rust-r4-flash-20261027-jprxdc/neutral-acceptance.md`.
+App/server closed,ports released,both ESPs connected,servo OFF. Keep supply OFF:
+Disarm/Stop does not disable ECU PWM. Powered movement/PWM,first-fault-path,
+soak and historical cause remain open; next physical step needs fresh agreement.
+
+After R3 acceptance, user reconnects ECU6 and authorizes powered reduced range.
+The sole opening instead receives same-boot/epoch1 Failed before Arm: no target
+sent. Operator confirms servo supply OFF; both ESPs remain connected, app/server
+closed and ports released. No reset/retry. Original failure diagnostics stay in
+native directory guarded-v2-ea8684e2dae209db8e0c87c45d32a29b; details in main's
+ignored target/cansim/servo-deployment-preparation-20261027.md. Exact trigger is
+unknown: the old DiscoveryReport has no cause payload. Not proof of watchdog.
+
+User authorizes R4 first-fault implementation/OFFLINE tests, no serial opening,
+flash/reset or HIL change. Existing experiment branch, no unrelated main edits.
+See the [R4 scope](rust-gateway-experiment.md#r4--first-fault-usb-diagnostics-offline-authorization2026-10-27)
+and [wire/output contract](../architecture/gateway-first-fault-v2.md). New pure
+codec, immutable platform snapshot, passive guarded query and explicit CLI/raw/
+JSON reader are implemented.39 experimental tests and690 root-gate tests,
+strict lint/format,3 packaging contracts and264 Markdown checks PASS.
+One targeted review's non-write-lane and clock-provenance findings had failing
+regressions then repairs; closure PASS. Source9d2d7f6 clean guarded build PASS:
+`hil/artifacts/rust-r4-20261027-f0AiSx/guarded-image/`, app4521d274/422576bytes.
+72 source hashes/3 images/ELF/config independently match; source_bound=true,
+hardware_authorized=false. No serial/hardware action or push/merge. Software
+slice is complete; next is explicit gateway-only flash permission and one
+read-only query with servo OFF, not movement. Flash loses the old RAM fault.
+Native/MCP auto-query and default C support are explicit gaps. Installed board
+was R3 at that software checkpoint; the approved R4 deployment is recorded above.
+
+### Prior R3 checkpoint
+
+The [R3 repair/acceptance](rust-gateway-experiment.md#r3--delayed-disarm-revocation-repair-2026-10-27)
+is complete in this existing Rust experiment branch. Main remains separately
+at96e1ac5 with user HIL edits unchanged. Earlier powered neutral produced
+motion/quiet settling; expired Disarm prompted red-first reducer/actual-host
+regressions, bounded repair and one targeted capacity-finding closure PASS.
+29 package tests, strict lint/format,3 packaging contracts and263 Markdown
+checks PASS. Source buildd2ec915/app07a75eb2 was explicitly flashed once to
+gateway0001,3 written hashes verified. Bundle:
+`hil/artifacts/rust-r3-20261027-tQIBQy/guarded-image/`; later receipt commits do
+not replace its build identity. No push/merge.
+
+Separately authorized gateway-only/current-main native check PASSes: Arm then
+Disarm55.817456s later (30s lease), confirmed Disarm and Arm available on the
+same connection, no target/controller enqueue. Normal Stop/join, audit/trace
+finalization and independent native reopen PASS:43 records,frames0,omissions0/0,
+no first fault. Local receipt:
+`hil/artifacts/rust-r3-expired-disarm-20261027-gVzIQe/run.md`.
+
+Owned app/server closed, port released; gateway stays powered on R3, ECU6
+unplugged, servo OFF, wiring/analyser unchanged. Next gate: user HIL change
+to reconnect ECU and prepare a freshly authorized bounded400/600 servo test.
+Do not repeat the completed no-target check. Powered repeated cycles, default
+C expiry behavior, incident86 and startup/PWM latch causes remain open;
+Disarm is never actuator-stop proof.
+
+## Historical R1/R2 checkpoint — superseded by R3 above
+
+User approves a separate Rust-on-ESP-IDF receive-only gateway experiment,
+then a later guarded-TX replacement. See the
+[bounded experiment plan](rust-gateway-experiment.md). Branch
+`codex/rust-gateway-experiment` is an independent worktree from synchronized
+main`0ef2118`, not stacked on the unmerged servo-demo branch`e879147`.
+That original worktree and its HIL/PulseView edits remain untouched. R1 software
+and clean source-bound safe/RX bundles passed at`1615a70`. On fresh operator
+confirmation one Rust RX flash and one20s opening pass:240 frames, confirmed
+Stopped, no reported fault/omissions,1718 original I/O events/21430 bytes with
+no truncation. Local originals:`hil/artifacts/rust-rx-first-20261026-bpB9Zy/`.
+Gateway0001 is left on Rust RX; ECU6 untouched, servo disconnected, analyser
+removed, scope off, serial ports released. No TX, restoration, push or merge.
+This behavior-only result does not close incident#86 or establish reset/EN
+timing. R2 is now software/HIL verified at`c8f849a`:24 native tests, strict
+lint/format, actual audited-host composition,3 packaging tests, clean three-
+profile bundles and targeted review closure. One authorized guarded flash,
+5s RX (60 frames) and one audited500-tick cycle all pass first attempt.
+ControllerSuccess, Disarm and clean Stop;3 CAN frames,74 source records;
+audit11/11 and trace74/74 finalize and independently reopen. No reported
+fault/omissions. Local originals:`hil/artifacts/rust-guarded-first-20261026-fuKajn/`.
+Gateway0001 now has Rust guarded app`e03f5bd5`; ECU6 unchanged, servo disconnected,
+analyser removed, scope off, ports released. No extra resets/control retries,
+actuator power, ECU access or restoration. No more hardware work scheduled.
+Incident#86 remains open; this is not soak/motion/native-UI/reset-timing proof.
+Next: discuss integration and a separately bounded longer comparison/servo-demo
+acceptance. Push/merge and any new physical run need their own authorization.
+Older records below remain historical, not live readiness.
 Updated: 2026-10-30. Inspect Git before acting; this is not hardware permission.
 
 ## Active software batch

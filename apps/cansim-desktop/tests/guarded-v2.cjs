@@ -402,5 +402,13 @@ const deadline=setTimeout(()=>{console.error("Guarded component test did not set
   assert.equal(received.node("button","High preset").props.disabled,true);
   const beforeRead=received.calls.length;received.render();received.render();received.unmount();assert.equal(received.calls.length,beforeRead);
   custom.unmount();
+  const faultDto=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/guarded-first-fault.json"),"utf8"));
+  faultDto.report.restart={resetReason:5,retention:"Valid",provenance:"current reset reason only; retained record may predate an uninstrumented cold or brownout reset",previous:{boot:"18446744073709551615",sequence:"42",stage:40,phase:"Entered",deviceTimeUs:"123",errorCode:0,alerts:0}};
+  const faultUi=harness();faultUi.render();const faultRestore=click(faultUi,"Refresh owned attempts");
+  faultUi.pending.shift().resolve([{...fixture,connected:false,joined:true,canArm:false,canTarget:false,error:"original gateway reports Failed",serialDiagnostics:{...diagnostics.exported,firstFault:faultDto}}]);await faultRestore;
+  await click(faultUi,"Diagnostics");
+  assert.match(faultUi.html(),/Rust first-fault/);assert.match(faultUi.html(),/CanAlert/);assert.match(faultUi.html(),/Alerts/);assert.match(faultUi.html(),/512/);assert.match(faultUi.html(),/original gateway reports Failed/);
+  assert.match(faultUi.html(),/Current reset reason: 5/);assert.match(faultUi.html(),/Retained boot 18446744073709551615/);assert.match(faultUi.html(),/stage 40 \/ Entered/);
+  const faultCalls=faultUi.calls.length;faultUi.render();faultUi.render();faultUi.unmount();assert.equal(faultUi.calls.length,faultCalls,"reading historical diagnostics cannot query/reconnect");
   console.log("Guarded-v2 monitor: explicit connection, native DTO, passive bounded polls, stale replies and separate closure/audit.");
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>clearTimeout(deadline));
