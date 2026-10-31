@@ -4,6 +4,17 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+[Offline stream feasibility](gateway-live-stream-feasibility.md) now includes
+a bounded stdin receipt reader and successful real sigrok file replay. This is
+not live timing or phase targeting. Live use is blocked until the analyser
+process is explicitly supervised and bounded cleanup is verified. Desktop and
+diagnostic harness share the serial opener, but differ in retry, capture
+duration and desktop recording/audit lifecycles; no observed difference proves
+the reported failure's cause. User now says they use the same UI flow that the
+agent opens. A native UI receive-only opening with analyser is a candidate to
+compare with the harness; fresh bench/ownership and Mac-unlock confirmation are
+pending. No live timing or physical action is authorized by this checkpoint.
+
 The authorized 20-opening launch-delay pilot passed 20/20 (737 frames); no
 fault or selected D4/D3-low overlap was observed. Requested 0–97 ms delays
 yielded 147.709–228.929 ms from delay-start event to post-Popen event, which

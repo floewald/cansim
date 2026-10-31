@@ -880,3 +880,11 @@ even if it was still valid immediately before inspection. Recheck the monotonic
 deadline and source liveness after inspection and directly before launch; test
 with an injected clock that advances inside the inspection. A launch timestamp
 still does not establish when a later serial open occurred.
+
+## 2026-10: A stream reader is not a supervised live acquisition
+
+An analyser stdin reader can preserve a bounded prefix and read-completion
+timestamps without controlling its upstream process, storage stalls or device
+cleanup. Keep that as an offline-only checkpoint until child ownership and
+cleanup have separate tests. Exact delivered bytes do not prove upstream
+integrity, sample freshness or host/device clock alignment.
