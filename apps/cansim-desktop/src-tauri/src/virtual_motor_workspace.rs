@@ -13,6 +13,30 @@ use std::{
 };
 
 const BUNDLED: &[u8] = include_bytes!("../../../../examples/motor-workspace/bench.workspace.json");
+const SERVO_EXAMPLE: &[u8] =
+    include_bytes!("../../../../examples/motor-workspace/servo.workspace.json");
+
+const ARXML_EXAMPLE: &str = include_str!("../../../../examples/arxml/virtual-servo.arxml");
+const ARXML_LIMIT: usize = 32768;
+
+fn arxml_selection_json(info: cansim_application::ArxmlSelectionInfo) -> serde_json::Value {
+    serde_json::json!({"revision": info.revision.to_string(), "digest": info.digest, "channelPath": info.channel_path})
+}
+
+fn arxml_trace_json(value: cansim_application::ArxmlTraceProjection) -> serde_json::Value {
+    use cansim_application::FrameDecodeOutcome;
+    serde_json::json!({"instanceId":value.instance_id,"token":value.session_token.to_string(),
+        "revision":value.session_revision.to_string(),"selectionRevision":value.selection_revision.to_string(),
+        "digest":value.definition_digest,"channelPath":value.channel_path,"virtualTimeNs":value.virtual_time_ns.to_string(),
+        "omittedObservations":value.omitted_observations.to_string(),"rows":value.rows.into_iter().map(|row| {
+            let decode = match row.decode {
+                FrameDecodeOutcome::NoMatchingMessage => serde_json::json!({"kind":"noMatch"}),
+                FrameDecodeOutcome::Rejected {message_name, reason} => serde_json::json!({"kind":"rejected","messageName":message_name,"reason":format!("{reason:?}")}),
+                FrameDecodeOutcome::Decoded(message) => serde_json::json!({"kind":"decoded","messageName":message.message_name(),"samples":message.samples().iter().map(|sample|serde_json::json!({"name":sample.signal_name(),"rawValue":sample.raw_value().to_string(),"enumLabel":sample.enum_label(),"physicalValue":sample.physical_value().map(|physical|serde_json::json!({"numerator":physical.numerator().to_string(),"denominator":physical.denominator().to_string(),"display":physical.display(),"unit":physical.unit()}))})).collect::<Vec<_>>()})
+            };
+            serde_json::json!({"sequence":row.source.sequence.to_string(),"atNs":row.source.at_ns.to_string(),"decode":decode})
+        }).collect::<Vec<_>>()})
+}
 
 #[derive(Default, Clone)]
 pub(crate) struct NativeVirtualMotorWorkspace(Arc<Mutex<BackgroundVirtualWorkspace>>);
@@ -33,6 +57,7 @@ pub(crate) enum Control {
     Target { action_id: String },
     NewRun {},
     SaveRecording {},
+    DiscardRecording {},
 }
 
 fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
@@ -44,6 +69,48 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    fn arxml_watch(
+        &self,
+        instance_id: &str,
+        token: &str,
+        revision: &str,
+        selection_revision: &str,
+    ) -> Result<serde_json::Value, String> {
+        let watch = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .watch_arxml(
+                instance_id,
+                decimal(token, false)?,
+                decimal(revision, true)?,
+                decimal(selection_revision, true)?,
+            )?;
+        Ok(cansim_automation::virtual_arxml_watch_json(&watch))
+    }
+    fn arxml_install(
+        &self,
+        token: &str,
+        revision: &str,
+        selection_revision: &str,
+        source: &str,
+    ) -> Result<serde_json::Value, String> {
+        if source.len() > ARXML_LIMIT {
+            return Err("ARXML source exceeds 32768 bytes".into());
+        }
+        let token = decimal(token, false)?;
+        let revision = decimal(revision, true)?;
+        let selection_revision = decimal(selection_revision, true)?;
+        // Parse before taking the owner lock; the owner rechecks all identities after parsing.
+        let prepared = cansim_application::prepare_virtual_arxml(source)?;
+        let info = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .install_arxml(token, revision, selection_revision, prepared)?;
+        Ok(arxml_selection_json(info))
+    }
+
     fn pinned(&self, source: &GraphicsSource) -> Result<Snapshot, String> {
         let snapshot = self.get(&source.token)?;
         if snapshot.instance_id != source.instance_id || snapshot.session_ref != source.session_ref
@@ -68,6 +135,24 @@ impl NativeVirtualMotorWorkspace {
             .into_iter()
             .map(Recording::from_application)
             .collect())
+    }
+
+    fn discover_recordings(&self) -> Result<Job, String> {
+        Ok(Job::from_application(
+            self.0
+                .lock()
+                .map_err(|_| "virtual workspace lock unavailable")?
+                .discover_recordings()?,
+        ))
+    }
+
+    fn open_catalog_recording(&self, id: &str) -> Result<Job, String> {
+        Ok(Job::from_application(
+            self.0
+                .lock()
+                .map_err(|_| "virtual workspace lock unavailable")?
+                .open_catalog_recording(id)?,
+        ))
     }
 
     fn job(&self, id: &str) -> Result<Job, String> {
@@ -121,6 +206,19 @@ impl NativeVirtualMotorWorkspace {
         Ok(Snapshot::from_application(snapshot))
     }
 
+    fn load_servo_at(&self, expected_revision: &str) -> Result<Snapshot, String> {
+        let expected = decimal(expected_revision, true)?;
+        // The bundled file is inert and still goes through the same validator
+        // and revision-checked owner as a user-provided document.
+        let definition = cansim_workspace_local::parse_motor_workspace_json(SERVO_EXAMPLE)?;
+        let snapshot = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .open(definition, Some(expected))?;
+        Ok(Snapshot::from_application(snapshot))
+    }
+
     fn get(&self, token: &str) -> Result<Snapshot, String> {
         let snapshot = self
             .0
@@ -152,10 +250,15 @@ impl NativeVirtualMotorWorkspace {
             .lock()
             .map_err(|_| "virtual workspace lock unavailable")?;
         let token = decimal(token, false)?;
-        let expected = Some(decimal(expected_revision, true)?);
+        let expected = decimal(expected_revision, true)?;
         if matches!(action, Control::SaveRecording {}) {
             return Ok(Snapshot::from_application(
-                owner.save_recording(token, expected)?,
+                owner.save_recording(token, Some(expected))?,
+            ));
+        }
+        if matches!(action, Control::DiscardRecording {}) {
+            return Ok(Snapshot::from_application(
+                owner.discard_recording(token, expected)?,
             ));
         }
         let operation = match action {
@@ -165,10 +268,13 @@ impl NativeVirtualMotorWorkspace {
             Control::Target { action_id } => VirtualAutomationOperation::Action { action_id },
             Control::NewRun {} => VirtualAutomationOperation::NewRun,
             Control::SaveRecording {} => unreachable!(),
+            Control::DiscardRecording {} => unreachable!(),
         };
-        Ok(Snapshot::from_application(
-            owner.control(token, expected, operation)?,
-        ))
+        Ok(Snapshot::from_application(owner.control(
+            token,
+            Some(expected),
+            operation,
+        )?))
     }
     // Old single-client fixture sequences remain concise while all externally
     // reachable mutations require the caller's explicit expected revision.
@@ -215,6 +321,84 @@ impl GraphicsState {
 }
 #[derive(Default)]
 pub(crate) struct NativeGraphics(Mutex<GraphicsState>);
+
+#[tauri::command]
+pub(crate) fn get_virtual_arxml_selection(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+) -> Result<serde_json::Value, String> {
+    Ok(arxml_selection_json(
+        state
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .arxml_selection()?,
+    ))
+}
+
+#[tauri::command]
+pub(crate) fn install_virtual_arxml(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    token: String,
+    revision: String,
+    selection_revision: String,
+    source: Option<String>,
+) -> Result<serde_json::Value, String> {
+    state.arxml_install(
+        &token,
+        &revision,
+        &selection_revision,
+        source.as_deref().unwrap_or(ARXML_EXAMPLE),
+    )
+}
+
+#[tauri::command]
+pub(crate) fn clear_virtual_arxml(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    token: String,
+    revision: String,
+    selection_revision: String,
+) -> Result<serde_json::Value, String> {
+    Ok(arxml_selection_json(
+        state
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .clear_arxml(
+                decimal(&token, false)?,
+                decimal(&revision, true)?,
+                decimal(&selection_revision, true)?,
+            )?,
+    ))
+}
+
+#[tauri::command]
+pub(crate) fn project_virtual_arxml(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+) -> Result<serde_json::Value, String> {
+    Ok(arxml_trace_json(
+        state
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .project_arxml()?,
+    ))
+}
+
+#[tauri::command]
+pub(crate) async fn project_virtual_arxml_watch(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    instance_id: String,
+    token: String,
+    revision: String,
+    selection_revision: String,
+) -> Result<serde_json::Value, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        state.arxml_watch(&instance_id, &token, &revision, &selection_revision)
+    })
+    .await
+    .map_err(|error| format!("Watch worker failed: {error}"))?
+}
 
 #[tauri::command]
 pub(crate) async fn open_virtual_graphics(
@@ -334,6 +518,7 @@ pub(crate) struct Snapshot {
     panel: Option<ProjectedWorkspacePanel>,
     requested_target_ticks: Option<u16>,
     latest_status: Option<Status>,
+    status_samples: Vec<Status>,
     observations: Vec<Observation>,
     total_observations: String,
     omitted_observations: String,
@@ -388,6 +573,14 @@ pub(crate) struct Job {
     recording: Option<Recording>,
     inspection_id: Option<String>,
     page: Option<RecordingPage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    catalog: Option<Vec<CatalogEntry>>,
+}
+
+#[derive(Debug, Serialize)]
+struct CatalogEntry {
+    id: String,
+    label: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -397,6 +590,18 @@ struct RecordingPage {
     page: crate::DesktopRecordingPage,
     profile: &'static str,
     next_sequence: Option<String>,
+    status_samples: Vec<RecordingStatus>,
+}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordingStatus {
+    raw_sequence: String,
+    at_ns: String,
+    target_ticks: u16,
+    actual_ticks: u16,
+    enabled: bool,
+    moving: bool,
+    rolling_counter: u8,
 }
 impl Job {
     fn from_application(value: VirtualWorkspaceJobSnapshot) -> Self {
@@ -410,6 +615,25 @@ impl Job {
             recording: value.recording.map(Recording::from_application),
             inspection_id: value.inspection_id,
             page: value.page.map(|page| RecordingPage {
+                status_samples: page
+                    .facts()
+                    .iter()
+                    .filter_map(|fact| {
+                        cansim_application::recording_motor_status(
+                            fact,
+                            cansim_application::VirtualCaptureProfile::MotorTargetV1,
+                        )
+                    })
+                    .map(|sample| RecordingStatus {
+                        raw_sequence: sample.raw_sequence.to_string(),
+                        at_ns: sample.at_ns.to_string(),
+                        target_ticks: sample.target_ticks,
+                        actual_ticks: sample.actual_ticks,
+                        enabled: sample.enabled,
+                        moving: sample.moving,
+                        rolling_counter: sample.rolling_counter,
+                    })
+                    .collect(),
                 next_sequence: if page.has_more() {
                     page.facts()
                         .last()
@@ -420,6 +644,15 @@ impl Job {
                 },
                 page: crate::desktop_recording_page(&page),
                 profile: "motor-target-v1",
+            }),
+            catalog: value.catalog.map(|entries| {
+                entries
+                    .into_iter()
+                    .map(|entry| CatalogEntry {
+                        id: entry.id,
+                        label: entry.label,
+                    })
+                    .collect()
             }),
         }
     }
@@ -439,7 +672,7 @@ struct CyclicCommand {
     transmitted_commands: String,
     status_samples: Vec<Status>,
 }
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Status {
     raw_sequence: String,
@@ -467,6 +700,19 @@ impl Snapshot {
             MotorWorkspacePhase::Completed => "completed",
             MotorWorkspacePhase::Faulted => "faulted",
         };
+        // The application bounds these samples to the same raw observation
+        // window for both one-shot and cyclic workspaces.
+        let status_samples: Vec<Status> = report
+            .status_samples
+            .iter()
+            .map(|status| Status {
+                raw_sequence: status.raw_sequence.to_string(),
+                at_ns: status.at_ns.to_string(),
+                target_ticks: status.target_ticks,
+                actual_ticks: status.actual_ticks,
+                moving: status.moving,
+            })
+            .collect();
         Self {
             session_ref: format!("{}:{}", snapshot.instance_id, snapshot.token),
             instance_id: snapshot.instance_id,
@@ -500,17 +746,9 @@ impl Snapshot {
                 signal_name: command.signal.name,
                 period_ms: command.period_ms,
                 transmitted_commands: report.transmitted_commands.to_string(),
-                status_samples: report
-                    .status_samples
-                    .into_iter()
-                    .map(|status| Status {
-                        raw_sequence: status.raw_sequence.to_string(),
-                        at_ns: status.at_ns.to_string(),
-                        target_ticks: status.target_ticks,
-                        actual_ticks: status.actual_ticks,
-                        moving: status.moving,
-                    })
-                    .collect(),
+                // Preserve the existing cyclic DTO while exposing the same
+                // samples at the common workspace level.
+                status_samples: status_samples.clone(),
             }),
             actions: report
                 .actions
@@ -528,6 +766,7 @@ impl Snapshot {
                 actual_ticks: status.actual_ticks,
                 moving: status.moving,
             }),
+            status_samples,
             observations: report
                 .observations
                 .into_iter()
@@ -572,6 +811,96 @@ pub(crate) async fn load_virtual_motor_workspace(
     .await
     .map_err(|e| e.to_string())?
 }
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ServoPanelDraftInput {
+    panel_title: String,
+    low_label: String,
+    low_target_ticks: u16,
+    high_label: String,
+    high_target_ticks: u16,
+}
+
+impl From<ServoPanelDraftInput> for cansim_application::ServoPanelDraft {
+    fn from(input: ServoPanelDraftInput) -> Self {
+        Self {
+            panel_title: input.panel_title,
+            low_label: input.low_label,
+            low_target_ticks: input.low_target_ticks,
+            high_label: input.high_label,
+            high_target_ticks: input.high_target_ticks,
+        }
+    }
+}
+
+#[tauri::command]
+pub(crate) fn preview_servo_panel_draft(draft: ServoPanelDraftInput) -> Result<String, String> {
+    let definition = cansim_application::build_servo_panel(&draft.into())?;
+    let bytes = cansim_workspace_local::serialize_motor_panel_workspace_json(&definition)?;
+    String::from_utf8(bytes).map_err(|error| format!("workspace JSON is not UTF-8: {error}"))
+}
+
+async fn save_servo_panel_with(
+    draft: ServoPanelDraftInput,
+    path: String,
+    write: impl FnOnce(&Path, &cansim_application::MotorWorkspaceDefinition) -> Result<(), String>
+    + Send
+    + 'static,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let definition = cansim_application::build_servo_panel(&draft.into())?;
+        write(Path::new(&path), &definition)?;
+        Ok(path)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn save_new_servo_panel_draft(
+    draft: ServoPanelDraftInput,
+    path: String,
+) -> Result<String, String> {
+    save_servo_panel_with(
+        draft,
+        path,
+        cansim_workspace_local::write_new_motor_panel_workspace,
+    )
+    .await
+}
+
+#[tauri::command]
+pub(crate) fn run_virtual_lin_demo() -> Result<serde_json::Value, String> {
+    let report = cansim_application::virtual_lin_demo()?;
+    Ok(cansim_automation::virtual_lin_demo_json(&report))
+}
+
+#[tauri::command]
+pub(crate) fn run_virtual_two_motor_demo(
+    target_a: u16,
+    target_b: u16,
+) -> Result<serde_json::Value, String> {
+    let report = cansim_application::bundled_two_motor_project(target_a, target_b)?.run()?;
+    Ok(cansim_automation::virtual_motor_project_report_json(
+        &report,
+    ))
+}
+
+#[tauri::command]
+pub(crate) async fn load_virtual_servo_example(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    expected_revision: String,
+) -> Result<Snapshot, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.load_servo_at(&expected_revision)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[tauri::command]
 pub(crate) fn get_virtual_motor_workspace(
     state: tauri::State<'_, NativeVirtualMotorWorkspace>,
@@ -597,6 +926,27 @@ pub(crate) fn list_virtual_recordings(
     state: tauri::State<'_, NativeVirtualMotorWorkspace>,
 ) -> Result<Vec<Recording>, String> {
     state.recordings()
+}
+#[tauri::command]
+pub(crate) async fn discover_virtual_recordings(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+) -> Result<Job, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.discover_recordings()
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+#[tauri::command]
+pub(crate) fn open_virtual_catalog_recording(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    recording_id: String,
+) -> Result<Job, String> {
+    state.open_catalog_recording(&recording_id)
 }
 #[tauri::command]
 pub(crate) fn get_virtual_workspace_job(
@@ -783,6 +1133,159 @@ mod tests {
     use super::*;
 
     #[test]
+    fn servo_panel_draft_preview_and_create_new_preserve_active_owner() {
+        let draft = ServoPanelDraftInput {
+            panel_title: "Servo controls".into(),
+            low_label: "Low preset".into(),
+            low_target_ticks: 400,
+            high_label: "High preset".into(),
+            high_target_ticks: 600,
+        };
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let preview = preview_servo_panel_draft(draft.clone()).unwrap();
+        assert_eq!(
+            preview,
+            include_str!("../../tests/fixtures/servo-panel-draft.json")
+        );
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "cansim-servo-draft-{}-{unique}.json",
+            std::process::id()
+        ));
+        let path_string = path.to_str().unwrap().to_owned();
+        assert_eq!(
+            tauri::async_runtime::block_on(save_new_servo_panel_draft(
+                draft.clone(),
+                path_string.clone()
+            ))
+            .unwrap(),
+            path_string
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), preview.as_bytes());
+        let reopened = cansim_workspace_local::read_motor_workspace(&path).unwrap();
+        assert_eq!(
+            reopened.spec().panel.as_ref().unwrap().title,
+            "Servo controls"
+        );
+        assert!(
+            tauri::async_runtime::block_on(save_new_servo_panel_draft(
+                draft.clone(),
+                "relative.json".into()
+            ))
+            .is_err()
+        );
+        assert!(
+            tauri::async_runtime::block_on(save_new_servo_panel_draft(draft.clone(), path_string))
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), preview.as_bytes());
+        let mut invalid = draft;
+        invalid.low_target_ticks = 1001;
+        assert!(preview_servo_panel_draft(invalid.clone()).is_err());
+        invalid.low_target_ticks = 400;
+        invalid.panel_title.clear();
+        assert!(preview_servo_panel_draft(invalid).is_err());
+        let after = owner.current().unwrap();
+        assert_eq!(before.token, after.token);
+        assert_eq!(before.revision, after.revision);
+        assert_eq!(before.virtual_time_ns, after.virtual_time_ns);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn blocked_draft_writer_does_not_hold_workspace_owner() {
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let draft = ServoPanelDraftInput {
+            panel_title: "Servo controls".into(),
+            low_label: "Low preset".into(),
+            low_target_ticks: 400,
+            high_label: "High preset".into(),
+            high_target_ticks: 600,
+        };
+        let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let task = tauri::async_runtime::spawn(save_servo_panel_with(
+            draft,
+            "/unused".into(),
+            move |_, _| {
+                entered_tx.send(()).unwrap();
+                release_rx
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .map_err(|e| e.to_string())?;
+                Ok(())
+            },
+        ));
+        entered_rx
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
+        let current = owner.current().unwrap();
+        assert_eq!(current.revision, before.revision);
+        assert_eq!(current.token, before.token);
+        release_tx.send(()).unwrap();
+        assert_eq!(
+            tauri::async_runtime::block_on(task).unwrap().unwrap(),
+            "/unused"
+        );
+    }
+
+    #[test]
+    fn isolated_lin_demo_returns_real_report_without_touching_owner() {
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let result = run_virtual_lin_demo().unwrap();
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/virtual-lin-demo-report.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            result, fixture,
+            "component fixture must match the native producer"
+        );
+        assert_eq!(result["ownership"], "isolated_lin_demo");
+        assert_eq!(result["events"].as_array().unwrap().len(), 10);
+        let after = owner.current().unwrap();
+        assert_eq!(before.token, after.token);
+        assert_eq!(before.revision, after.revision);
+        assert_eq!(before.virtual_time_ns, after.virtual_time_ns);
+    }
+
+    #[test]
+    fn isolated_two_motor_demo_returns_real_report_without_touching_owner() {
+        let owner = NativeVirtualMotorWorkspace::default();
+        let before = owner.load(None).unwrap();
+        let result = run_virtual_two_motor_demo(600, 0).unwrap();
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/two-motor-project-report.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            result, fixture,
+            "component fixture must match the native producer"
+        );
+        assert_eq!(result["ownership"], "isolated_motor_demo");
+        assert_eq!(result["at_ns"], "100000000");
+        assert_eq!(result["motors"][0]["position_ticks"], 10);
+        assert_eq!(result["motors"][1]["position_ticks"], 0);
+        let observations = result["observations"].as_array().unwrap();
+        assert!(observations.iter().any(|row| row["network_id"] == "can_a"
+            && row["source_participant"] == "motor_a"
+            && row["identifier"] == 0x101));
+        assert!(observations.iter().any(|row| row["network_id"] == "can_b"
+            && row["source_participant"] == "motor_b"
+            && row["identifier"] == 0x101));
+        assert!(run_virtual_two_motor_demo(1001, 0).is_err());
+        let after = owner.current().unwrap();
+        assert_eq!(before.token, after.token);
+        assert_eq!(before.revision, after.revision);
+        assert_eq!(before.virtual_time_ns, after.virtual_time_ns);
+    }
+
+    #[test]
     fn graphics_source_pins_owner_and_run_without_mutation() {
         let owner = NativeVirtualMotorWorkspace::default();
         let first = owner.load(None).unwrap();
@@ -928,6 +1431,17 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         };
         assert_eq!(read.state, "succeeded");
+        let samples = &read.page.as_ref().unwrap().status_samples;
+        assert_eq!(samples.len(), 1);
+        assert_eq!(
+            (
+                samples[0].raw_sequence.as_str(),
+                samples[0].at_ns.as_str(),
+                samples[0].target_ticks,
+                samples[0].actual_ticks
+            ),
+            ("8", "100000000", 750, 10)
+        );
         let mut produced = serde_json::json!({"ready":&ready,"admitted":&admitted,"started":&started,"observed":&observed,"stopped":&stopped,"saved":&saved,"opening":&opening,"opened":&read,"recordings":[&recording]});
         fn normalize_identity(value: &mut serde_json::Value, instance: &str) {
             match value {
@@ -979,6 +1493,111 @@ mod tests {
             "inspection never advances or reruns engine"
         );
         assert!(native.open_recording("/not/an/owned/recording").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn native_discard_guards_unsaved_recording_and_targets_exact_snapshot() {
+        use std::{
+            fs,
+            time::{Duration, Instant},
+        };
+        let root = std::env::temp_dir().join(format!(
+            "cansim-native-discard-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&root).unwrap();
+        let native = NativeVirtualMotorWorkspace::default();
+        native.bind_storage(root.clone()).unwrap();
+        let ready = native.load_at(None, "0").unwrap();
+        native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let started = loop {
+            let current = native.current().unwrap();
+            if current
+                .job
+                .as_ref()
+                .is_none_or(|job| job.state != "running")
+            {
+                break current;
+            }
+            assert!(Instant::now() < deadline, "recording start did not settle");
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        assert_eq!(started.phase, "running");
+        assert!(
+            native
+                .control_at(
+                    &started.token,
+                    &started.revision,
+                    Control::DiscardRecording {}
+                )
+                .is_err()
+        );
+        let stopped = native
+            .control_at(&started.token, &started.revision, Control::Stop {})
+            .unwrap();
+        assert!(native.load_at(None, &stopped.revision).is_err());
+        assert!(
+            native
+                .control_at(&stopped.token, &stopped.revision, Control::NewRun {})
+                .is_err()
+        );
+        assert!(
+            native
+                .control_at(
+                    &stopped.token,
+                    &started.revision,
+                    Control::DiscardRecording {}
+                )
+                .is_err()
+        );
+        assert!(
+            native
+                .control_at("999", &stopped.revision, Control::DiscardRecording {})
+                .is_err()
+        );
+        let discarded = native
+            .control_at(
+                &stopped.token,
+                &stopped.revision,
+                Control::DiscardRecording {},
+            )
+            .unwrap();
+        assert_eq!(discarded.recording.as_ref().unwrap().state, "discarded");
+        assert_eq!(discarded.token, stopped.token);
+        assert!(
+            native
+                .control_at(
+                    &discarded.token,
+                    &discarded.revision,
+                    Control::DiscardRecording {}
+                )
+                .is_err()
+        );
+        assert!(
+            native
+                .control_at(
+                    &discarded.token,
+                    &discarded.revision,
+                    Control::SaveRecording {}
+                )
+                .is_err()
+        );
+        let fresh = native
+            .control_at(&discarded.token, &discarded.revision, Control::NewRun {})
+            .unwrap();
+        assert_ne!(fresh.token, stopped.token);
+        assert!(
+            fs::read_dir(&root).unwrap().next().is_some(),
+            "discard does not delete attempt files"
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -1105,6 +1724,42 @@ mod tests {
         serve(&mut mcp, std::io::Cursor::new(input), &mut output).unwrap();
         let recovered: serde_json::Value = serde_json::from_slice(&output).unwrap();
         assert_eq!(recovered["result"]["structuredContent"]["phase"], "stopped");
+        bridge.close().unwrap();
+    }
+
+    #[test]
+    fn bundled_servo_document_opens_through_shared_mcp_owner() {
+        use cansim_automation::{McpServer, serve};
+        use serde_json::json;
+
+        let native = NativeVirtualMotorWorkspace::default();
+        let mut bridge = DesktopBridge::start(native.0.clone(), true).unwrap();
+        let mut mcp = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
+        let document = std::str::from_utf8(SERVO_EXAMPLE).unwrap();
+        let messages = [
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"servo-example","version":"1"}}}),
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_workspace_open","arguments":{"document":document,"expected_revision":"0"}}}),
+        ];
+        let input = messages
+            .iter()
+            .map(|message| format!("{message}\n"))
+            .collect::<String>();
+        let mut output = Vec::new();
+        serve(&mut mcp, std::io::Cursor::new(input), &mut output).unwrap();
+        let replies: Vec<serde_json::Value> = String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let api = &replies[1]["result"]["structuredContent"];
+        let current = native.current().unwrap();
+        assert_eq!(current.name, "Servo panel bench");
+        assert_eq!(current.phase, "ready");
+        assert_eq!(current.virtual_time_ns, "0");
+        assert!(current.panel.is_some());
+        assert_eq!(api["session_token"], current.session_ref);
+        assert_eq!(api["revision"], current.revision);
         bridge.close().unwrap();
     }
 
@@ -1241,6 +1896,11 @@ mod tests {
             "{}",
             String::from_utf8_lossy(&generated.stderr)
         );
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            SERVO_EXAMPLE,
+            "the bundled servo demo must match the actual Python generator"
+        );
         let native = NativeVirtualMotorWorkspace::default();
         let ready = native.load(Some(path.to_str().unwrap())).unwrap();
         assert_eq!(ready.phase, "ready");
@@ -1285,6 +1945,10 @@ mod tests {
         }
         let evicted = serde_json::to_value(native.get(&ready.token).unwrap()).unwrap();
         assert_eq!(evicted["omittedObservations"], "8");
+        assert!(
+            evicted["statusSamples"].as_array().unwrap().is_empty(),
+            "evicted status is retained as latest but is not invented inside the raw window"
+        );
         assert_eq!(evicted["panel"]["widgets"][2]["value"], 400);
         assert_eq!(evicted["panel"]["widgets"][3]["value"], 600);
         assert_eq!(evicted["panel"]["widgets"][4]["value"], 10);
@@ -1342,6 +2006,231 @@ mod tests {
         assert!(native.get(&ready.token).is_err());
         fs::remove_file(path).unwrap();
         fs::remove_dir(temp).unwrap();
+    }
+
+    #[test]
+    fn arxml_watch_frontend_fixture_uses_native_owner_and_shared_projection() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        let selected = native
+            .arxml_install(&ready.token, &ready.revision, "0", ARXML_EXAMPLE)
+            .unwrap();
+        let selection_revision = selected["revision"].as_str().unwrap();
+        let make_watch = |revision: &str| {
+            native
+                .arxml_watch(
+                    &ready.instance_id,
+                    &ready.token,
+                    revision,
+                    selection_revision,
+                )
+                .unwrap()
+        };
+        let mut empty = make_watch(&ready.revision);
+        assert_eq!(empty["session_token"], ready.session_ref);
+        assert!(
+            native
+                .arxml_watch(
+                    "wrong-instance",
+                    &ready.token,
+                    &ready.revision,
+                    selection_revision
+                )
+                .is_err()
+        );
+        let started = native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        let at_zero = native
+            .control_at(
+                &ready.token,
+                &started.revision,
+                Control::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let mut zero = make_watch(&at_zero.revision);
+        let action = native
+            .control_at(
+                &ready.token,
+                &at_zero.revision,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        let advanced = native
+            .control_at(
+                &ready.token,
+                &action.revision,
+                Control::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let mut position = make_watch(&advanced.revision);
+        assert!(
+            native
+                .arxml_watch(
+                    &ready.instance_id,
+                    &ready.token,
+                    &at_zero.revision,
+                    selection_revision
+                )
+                .is_err()
+        );
+        // Runtime owner identity/revisions vary; retain producer values/facts while
+        // normalizing those identities for deterministic frontend lifecycle tests.
+        for (index, value) in [&mut empty, &mut zero, &mut position]
+            .into_iter()
+            .enumerate()
+        {
+            value["instance_id"] = serde_json::json!("owner");
+            value["session_token"] = serde_json::json!("owner:1");
+            value["session_revision"] = serde_json::json!((index + 1).to_string());
+        }
+        let actual = serde_json::json!({"empty":empty,"zero":zero,"position":position});
+        let expected: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/virtual-arxml-watch.json"
+        ))
+        .unwrap();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn arxml_desktop_dto_preserves_source_and_rejects_stale_selection() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        let selection = native
+            .arxml_install(&ready.token, &ready.revision, "0", ARXML_EXAMPLE)
+            .unwrap();
+        assert!(selection["digest"].is_string());
+        assert!(
+            native
+                .arxml_install(&ready.token, &ready.revision, "0", ARXML_EXAMPLE)
+                .is_err()
+        );
+        let started = native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        let target = native
+            .control_at(
+                &ready.token,
+                &started.revision,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        let advanced = native
+            .control_at(
+                &ready.token,
+                &target.revision,
+                Control::Advance { delta_ms: 100 },
+            )
+            .unwrap();
+        let projection = arxml_trace_json(native.0.lock().unwrap().project_arxml().unwrap());
+        let raw_before =
+            serde_json::to_value(&native.get(&ready.token).unwrap().observations).unwrap();
+        assert_eq!(projection["token"], ready.token);
+        assert_eq!(projection["revision"], advanced.revision);
+        assert_eq!(projection["selectionRevision"], selection["revision"]);
+        let decoded_samples: Vec<_> = projection["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["decode"]["samples"].as_array())
+            .flatten()
+            .collect();
+        assert!(
+            decoded_samples
+                .iter()
+                .any(|sample| sample["name"] == "CommandFlags"
+                    && sample["rawValue"] == "1"
+                    && sample["enumLabel"] == "Enable command")
+        );
+        // This projection is consumed by the React component test. The native producer,
+        // not a second hand-written decoder, defines both scaled and unscaled shapes.
+        let fixture = serde_json::json!({
+            "modelPosition": decoded_samples.iter().find(|sample| sample["name"] == "ModelPosition" && sample["rawValue"] == "10").unwrap(),
+            "commandFlags": decoded_samples.iter().find(|sample| sample["name"] == "CommandFlags" && sample["rawValue"] == "1").unwrap()
+        });
+        let expected: serde_json::Value =
+            serde_json::from_str(include_str!("../../tests/fixtures/arxml-trace-values.json"))
+                .unwrap();
+        assert_eq!(fixture, expected);
+        let command_row = projection["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| {
+                row["decode"]["samples"].as_array().is_some_and(|samples| {
+                    samples.iter().any(|sample| {
+                        sample["name"] == "CommandFlags" && sample["enumLabel"] == "Enable command"
+                    })
+                })
+            })
+            .unwrap();
+        assert!(
+            raw_before
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|raw| raw["sequence"] == command_row["sequence"]
+                    && raw["identifier"] == 0x100
+                    && raw["data"] == serde_json::json!([0x58, 0x02, 0x01]))
+        );
+        assert!(
+            decoded_samples
+                .iter()
+                .any(|sample| sample["name"] == "ModelPosition"
+                    && sample["rawValue"] == "10"
+                    && sample.get("enumLabel").is_some_and(|label| label.is_null()))
+        );
+        assert!(
+            projection["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["decode"]["kind"] == "decoded" && row["sequence"].is_string())
+        );
+        assert!(
+            native
+                .arxml_install(&ready.token, &ready.revision, "1", ARXML_EXAMPLE)
+                .is_err()
+        );
+        assert!(
+            native
+                .arxml_install(&ready.token, &advanced.revision, "1", &"x".repeat(32769))
+                .is_err()
+        );
+        let second_source = ARXML_EXAMPLE.replace(
+            "<COMPU-SCALE>\n                <LOWER-LIMIT INTERVAL-TYPE=\"CLOSED\">1</LOWER-LIMIT>\n                <UPPER-LIMIT INTERVAL-TYPE=\"CLOSED\">1</UPPER-LIMIT>\n                <COMPU-CONST><VT>Enable command</VT></COMPU-CONST>\n              </COMPU-SCALE>",
+            "",
+        );
+        assert_ne!(second_source, ARXML_EXAMPLE);
+        let replacement = native
+            .arxml_install(&ready.token, &advanced.revision, "1", &second_source)
+            .unwrap();
+        assert_ne!(replacement["digest"], selection["digest"]);
+        let next = arxml_trace_json(native.0.lock().unwrap().project_arxml().unwrap());
+        assert_eq!(next["selectionRevision"], replacement["revision"]);
+        let command = next["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row["decode"]["samples"].as_array().into_iter().flatten())
+            .find(|sample| sample["name"] == "CommandFlags" && sample["rawValue"] == "1")
+            .unwrap();
+        assert!(
+            command
+                .get("enumLabel")
+                .is_some_and(|label| label.is_null()),
+            "unlisted raw value must not acquire a label"
+        );
+        let after_selection = native.get(&ready.token).unwrap();
+        assert_eq!(after_selection.revision, advanced.revision);
+        assert_eq!(
+            serde_json::to_value(&after_selection.observations).unwrap(),
+            raw_before
+        );
     }
 
     #[test]
@@ -1425,6 +2314,116 @@ mod tests {
         assert_eq!(recovered.token, fresh.token);
         assert_eq!(recovered.virtual_time_ns, "0");
         assert_eq!(recovered.phase, "ready");
+    }
+
+    #[test]
+    fn bundled_servo_example_opens_ready_and_respects_owner_guards() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        assert_eq!(ready.name, "Servo panel bench");
+        assert_eq!(ready.phase, "ready");
+        assert_eq!(ready.virtual_time_ns, "0");
+        assert!(ready.panel.is_some());
+        assert!(ready.latest_status.is_none());
+        assert!(
+            native.load_servo_at("0").is_err(),
+            "stale revision cannot replace owner"
+        );
+        let running = native
+            .control_at(&ready.token, &ready.revision, Control::Start {})
+            .unwrap();
+        assert!(
+            native.load_servo_at(&running.revision).is_err(),
+            "running owner cannot be replaced"
+        );
+        assert_eq!(native.current().unwrap().token, ready.token);
+    }
+
+    #[test]
+    fn one_shot_servo_history_is_raw_linked_in_the_native_snapshot() {
+        use cansim_automation::{McpServer, serve};
+        use serde_json::json;
+        let native = NativeVirtualMotorWorkspace::default();
+        let ready = native.load_servo_at("0").unwrap();
+        native.control(&ready.token, Control::Start {}).unwrap();
+        native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let observed = native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let serialized = serde_json::to_value(&observed).unwrap();
+        let samples = serialized["statusSamples"]
+            .as_array()
+            .expect("all workspaces expose bounded status samples");
+        assert_eq!(samples.len(), 2);
+        assert_eq!(samples[0]["actualTicks"], 10);
+        assert_eq!(samples[1]["actualTicks"], 20);
+        assert_eq!(samples[0]["atNs"], "100000000");
+        assert_eq!(samples[1]["atNs"], "200000000");
+        for sample in samples {
+            assert!(serialized["observations"].as_array().unwrap().iter().any(
+                |raw| raw["sequence"] == sample["rawSequence"]
+                    && raw["atNs"] == sample["atNs"]
+                    && raw["identifier"] == 0x101
+            ));
+        }
+        let mut bridge = DesktopBridge::start(native.0.clone(), false).unwrap();
+        let mut mcp = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+        let messages = [
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"servo-history","version":"1"}}}),
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_session_inspect","arguments":{}}}),
+        ];
+        let input = messages
+            .iter()
+            .map(|message| format!("{message}\n"))
+            .collect::<String>();
+        let mut output = Vec::new();
+        serve(&mut mcp, std::io::Cursor::new(input), &mut output).unwrap();
+        let replies: Vec<serde_json::Value> = String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let api = &replies[1]["result"]["structuredContent"];
+        assert_eq!(api["session_token"], observed.session_ref);
+        for (desktop, api_sample) in samples
+            .iter()
+            .zip(api["status_samples"].as_array().unwrap())
+        {
+            assert_eq!(desktop["rawSequence"], api_sample["raw_sequence"]);
+            assert_eq!(desktop["atNs"], api_sample["at_ns"]);
+            assert_eq!(desktop["actualTicks"], api_sample["actual_ticks"]);
+            assert_eq!(desktop["targetTicks"], api_sample["target_ticks"]);
+            assert_eq!(desktop["moving"], api_sample["moving"]);
+        }
+        assert_eq!(
+            samples.len(),
+            api["status_samples"].as_array().unwrap().len()
+        );
+        bridge.close().unwrap();
+
+        // The real DTO is also consumed by the frontend test, so the chart
+        // assertion cannot accidentally agree with an independently hand-built fake.
+        let produced = fixture(&observed);
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../target/cansim/servo-history-native-produced.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, serde_json::to_vec_pretty(&produced).unwrap()).unwrap();
+        let golden: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/servo-history-native.json"
+        ))
+        .unwrap();
+        assert_eq!(produced, golden);
     }
 
     #[test]

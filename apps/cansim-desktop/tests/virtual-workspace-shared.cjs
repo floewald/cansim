@@ -16,13 +16,14 @@ const snapshot = (revision, additions = {}) => ({...fixture.ready, ...additions,
   sessionRef:additions.token ? `desktop-instance:${additions.token}` : 'desktop-instance:1', revision:String(revision)});
 const disabledAccess = {enabled:false, mode:'readOnly', endpoint:null, token:null, config:null};
 const flush = async () => {await Promise.resolve(); await Promise.resolve();};
-function harness({preview = false, toolbar = false, navigation = false} = {}) {
+function harness({preview = false, toolbar = false, navigation = false, sourceSelection = false, signalWatch = false, benchTools = false} = {}) {
   const toolbarTarget = toolbar ? document.createElement("div") : null;
   if (toolbarTarget) document.appendChild(toolbarTarget);
   const nodes = () => [...host.all(), ...(toolbarTarget ? (function visit(node) {return [node, ...node.children.flatMap(visit)];})(toolbarTarget) : [])];
   let current = null, access = disabledAccess;
   const calls = [], deferred = new Map(), responders = new Map(), out = {};
   async function invoke(command, args) {
+    if (command === 'get_virtual_arxml_selection') return responders.has(command) ? responders.get(command)(args) : {revision:'0', digest:null, channelPath:null};
     calls.push({command, args});
     const pause = deferred.get(command);
     if (pause) {deferred.delete(command); return pause.promise;}
@@ -48,6 +49,46 @@ function harness({preview = false, toolbar = false, navigation = false} = {}) {
   }
   vm.runInNewContext(compile('VirtualMotorWorkspace.tsx'), {exports:out, window, navigator, require(name) {
     if (name === './desktopBridge') return {browserPreview:preview, invoke};
+    if (name === './VirtualArxmlWatch') {
+      if (!signalWatch) return {VirtualArxmlWatch:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualArxmlWatch.tsx'), {exports:module, window, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
+    if (name === './VirtualCanLinDemo') {
+      if (!benchTools) return {VirtualCanLinDemo:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualCanLinDemo.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
+    if (name === './VirtualFdArxmlDemo') {
+      if (!benchTools) return {VirtualFdArxmlDemo:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualFdArxmlDemo.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
+    if (name === './VirtualMotorProject') {
+      if (!benchTools) return {VirtualMotorProject:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('VirtualMotorProject.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
+    if (name === './MatrixExplorer') {
+      if (!benchTools) return {MatrixExplorer:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('MatrixExplorer.tsx'), {exports:module, window, TextDecoder, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        return require(child);
+      }}); return module;
+    }
     if (name === './dockLayout' || name === './VirtualGraphics') {
       const module = {};
       vm.runInNewContext(compile(name === './dockLayout' ? 'dockLayout.ts' : 'VirtualGraphics.tsx'), {exports:module, require(child) {
@@ -59,7 +100,12 @@ function harness({preview = false, toolbar = false, navigation = false} = {}) {
     if (name === './WorkspacePanel' || name === './VirtualWorkspaceRecordings') {
       const panel = {};
       vm.runInNewContext(compile(name === './WorkspacePanel' ? 'WorkspacePanel.tsx' : 'VirtualWorkspaceRecordings.tsx'), {exports:panel, window, require(module) {
-        if (module === './desktopBridge') return {browserPreview:preview,invoke}; return require(module);
+        if (module === './desktopBridge') return {browserPreview:preview,invoke};
+        if (module === './EngineeringChart') return {EngineeringChart: props => React.createElement('div', null,
+          React.createElement('span', null, props.legendLabel, ' · ', props.sampleTimeContext),
+          props.series[0].samples.map(sample => React.createElement('span', {key:sample.rawSequence}, `raw #${sample.rawSequence} at ${sample.timeMs} ms; `)),
+          React.createElement('button', {onClick:() => props.onSelect(props.series[0].samples[0].rawSequence)}, 'Select saved chart point'))};
+        return require(module);
       }});
       return panel;
     }
@@ -67,10 +113,12 @@ function harness({preview = false, toolbar = false, navigation = false} = {}) {
   }});
   function TestWorkspace() {
     const [area, setArea] = React.useState('operate');
+    const [showAnalysisRecordings, setShowAnalysisRecordings] = React.useState(true);
     const active = area === 'operate';
     return React.createElement(React.Fragment, null,
       navigation && React.createElement('button', {onClick: () => setArea(current => current === 'operate' ? 'bench' : current === 'bench' ? 'analysis' : 'operate')}, 'Switch simulated workspace'),
-      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area}));
+      sourceSelection && React.createElement('button', {onClick: () => setShowAnalysisRecordings(value => !value)}, 'Switch analysis source'),
+      React.createElement(out.VirtualMotorWorkspace, {toolbarTarget, active, area, showAnalysisRecordings, onOpenRecordings:() => {setShowAnalysisRecordings(true); setArea('analysis');}}));
   }
   const root = createRoot(host.root);
   const props = node => node[Object.keys(node).find(k => k.startsWith('__reactProps'))];
@@ -82,6 +130,7 @@ function harness({preview = false, toolbar = false, navigation = false} = {}) {
     toolbarText:() => toolbarTarget?.textContent ?? "",
     on(command, handler) {responders.set(command,handler);},
     props: (tag, label) => props(element(tag, label)),
+    node: (tag, label) => element(tag, label),
     async mount() {await React.act(async () => {root.render(React.createElement(TestWorkspace)); await flush();});},
     async click(label) {await React.act(async () => {await props(element('BUTTON', label)).onClick(); await flush();});},
     async change(tag, label, value) {await React.act(async () => props(element(tag, label)).onChange({target:{value}}));},

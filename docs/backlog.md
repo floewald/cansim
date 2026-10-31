@@ -1,14 +1,111 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-27
+## Current ordering — 2026-10-29
+
+**Demo success priority — 2026-10-30:** the user wants a convincing and
+intuitive end-to-end servo engineering workflow that a colleague might actually
+use: inspect definitions, understand the setup, command the servo, correlate
+reported status with original traffic, and save/review the evidence. Physical
+movement is an essential later demonstration outcome, not proven by the virtual
+model. CAN FD, LIN and the colleague's industrial ECU follow a successful demo;
+no claim of their readiness follows from it. Spend deliberate effort on usable
+workbench design and actual colleague feedback, rather than feature count.
+
+Ordered demo-oriented additions, within existing anchors:
+
+1. **L2/F7/W3 — Matrix explorer:** browse and search supported message and
+   signal definitions, identifiers and available defined values without a run;
+   clearly distinguish missing definitions and unsupported ARXML semantics.
+   Start with the owned servo example and a bounded named-value table; later
+   extend real matrix compatibility, declared ranges, broader value tables,
+   cross-file references and representative size.
+2. **W3/L3a — Connected engineering workflow:** the
+   [virtual trace label slice](plans/virtual-trace-named-values.md) links the
+   selected ARXML's supported named raw values to original virtual frames.
+   A [passive panel signal watch](plans/virtual-arxml-signal-watch.md) links
+   the run-bound definition to retained raw evidence. Extend to durable panel
+   bindings and setup while preserving provenance; derive usable interactions
+   from an observed servo walkthrough.
+3. **M4/M5 — Rest-bus setup:** reuse definitions to configure participants,
+   directions and schedules; project-specific simulated behavior must be
+   supplied or configured separately and is never invented from a matrix.
+4. **W3/M1/M2 — Trace completion:** the
+   [virtual CAN ID filter](plans/virtual-trace-id-filter.md) narrows the loaded
+   raw window without changing evidence. Improve signal inspection, historical
+   filtering, recording and representative-volume behavior with honest
+   loss/limits; UI design and core capability both require acceptance.
+5. **H2b/H2c — Physical demonstration:** only after fresh user permission,
+   bench ownership and preflight, link the panel and trace to separately
+   observed actual servo movement. Review the result with the colleague.
+
+The [matrix explorer slice](plans/servo-matrix-explorer.md) is the first
+software step; its [named-value follow-up](plans/servo-matrix-named-values.md)
+adds a bounded text-table example and search. The [linear conversion slice](plans/arxml-matrix-scaling.md)
+adds exact scaling and optional units to the supported profile. AI/API access
+shares application semantics; no real ECU, CAN FD/LIN interface or physical
+bench operation is authorized here.
+
+**User-selected software order:** while colleague feedback and hardware are
+unavailable, deliver a bounded ARXML CAN import/virtual trace, then an
+executable multi-ECU CAN project, a virtual LIN tracer and editor work driven by
+those workflows. SPI and debugging need a concrete later use case. The first
+[ARXML plan](plans/arxml-virtual-trace.md) names the merged input profile,
+evidence and API boundaries. The bounded [two-motor tracer](plans/virtual-multiecu-servo.md)
+demonstrates real behaviors on separate virtual CAN networks; the
+[configurable motor project](plans/configurable-virtual-motor-project.md) adds
+explicit editable bindings and a reusable saved virtual setup. The bounded
+[virtual FD ARXML tracer](plans/virtual-fd-arxml-trace.md) connects an owned
+16-byte frame to its definition. The bounded [CAN/LIN timeline](plans/virtual-can-lin-timeline.md)
+coordinates distinct protocol facts on one virtual scheduler. General project
+execution, broader FD compatibility and CAN/LIN gateway behavior remain open.
+CAN FD hardware selection and all physical work remain separately scoped.
+
+**Editor and debugger direction — 2026-10-30:** the user wants to explore
+VS Code assistance, optional Cansim editors and ESP-Prog debugging while the
+servo UI is reviewed. The [editor/debugger direction](plans/editor-debugger-direction.md)
+separates WT5 authoring assistance, a possible optional companion, and D8/L10
+debugger work. Start with existing Espressif tools for any later separately
+authorized hardware experiment; do not make an IDE fork or debugger a servo
+demo prerequisite. The [static Python authoring slice](plans/python-authoring-editor-support.md)
+adds static hints. The [VS Code companion tracer](plans/vscode-workspace-validation.md)
+adds an explicit saved virtual-motor workspace validation command using the
+existing CLI. JTAG may alter watchdog behavior and is not permission to touch
+the paused bench.
+
+**Intermittent-fault investigation direction — 2026-10-31:** the user wants
+long-running bus and ECU-variable evidence and, where feasible, replay into a
+simulation. The [record/replay direction](plans/ecu-record-and-replay-direction.md)
+links existing R2L/M2a/T2 and D8/L10 rather than replacing them. Distinguish
+reopening recorded observations, feeding selected inputs to a compatible model,
+and deterministic re-execution; selected samples alone cannot promise the
+last. Trigger windows, source/clock provenance, loss and resource limits need
+explicit contracts. The servo demo and user UI review remain the priority.
+The user prefers an optional VS Code companion now and may revisit a Cansim
+integrated editor later.
+
+**AI bridge reliability follow-up:** a macOS server request-read race was
+reproduced and repaired. Controlled loopback experiments show how that race
+can lead to the observed client timeout-setup symptom; the historical client
+error's OS code was not captured, so its exact cause remains unproved. Bounded,
+sanitized OS error and timing details are available if it recurs. A connection
+to separate recording deadlines is not established. See the
+[ARXML verification evidence](plans/arxml-virtual-trace.md#implementation-evidence-and-current-status).
+
+**Demo priority, 2026-10-29:** present the software-only virtual servo on the
+user's Mac first. The [Mac demo entry](plans/mac-virtual-demo-entry.md) brings
+the launch, Bench → Operate → Analysis and shared AI route together. A clean
+colleague-machine install, colleague acceptance and distribution remain open.
+The user chose to park the unresolved computer-use accessibility snapshot
+investigation on `codex/virtual-workspace-ax-investigation` at `46e7bf2` unless
+an easy evidence-supported fix appears. Its omission is not established as a
+VoiceOver defect; preserve equivalent shared-owner API/MCP access.
 
 **User-selected integration/order, 2026-10-27:** software workspace milestone
-[PR107](https://github.com/floewald/cansim/pull/107) is merged. Next is **W2a**
+[PR107](https://github.com/floewald/cansim/pull/107) was followed by **W2a**
 dockable/source-aware workbench views and UI improvement, beginning with the
-[virtual pane/graphics tracer](plans/dockable-workbench.md). Then use the
-Python-defined configuration/panel as a real servo workspace demonstration,
-with separate physical preflight and acceptance. The earlier servo-demo-before-
-main hold is superseded; incident86 remains unresolved, not closed by the merge.
+[virtual pane/graphics tracer](plans/dockable-workbench.md). The current next
+step is the Mac virtual demo entry above. The real servo demonstration requires
+separate physical preflight and acceptance; incident86 remains unresolved.
 
 W2a's first virtual pane/Graphics-window implementation is merged in
 [PR108](https://github.com/floewald/cansim/pull/108), with software gates and a
@@ -24,10 +121,15 @@ The [compact workbench slice](plans/compact-workbench.md) is merged in PR110;
 it reduces routine setup/status chrome and adds passive guarded placement/Restore.
 The independent [workbench design concept](plans/workbench-design-concept.md)
 records the accepted command-area and light/dark direction. The independent
-[virtual implementation](plans/linked-workbench-implementation.md) has a
-software checkpoint; native virtual rendering and workflow remain pending.
+[virtual implementation](plans/linked-workbench-implementation.md) has native
+virtual rendering and workflow evidence, with the later journey in PR124.
 Physical servo demonstration still requires fresh HIL preflight. Later jobs:
-linked trace selection, authoring assistance and a restart recording catalog.
+linked trace selection and authoring assistance. The bounded virtual restart
+recording catalog is merged in [PR112](https://github.com/floewald/cansim/pull/112);
+see the [Analysis slice](plans/virtual-recording-catalog.md). The subsequent
+[Analysis source separation](plans/analysis-source-separation.md) keeps saved
+recordings and examples distinct. Broader catalog/search, trusted-root hardening against hostile
+concurrent filesystem changes and physical recording discovery remain open.
 
 **Priority update, 2026-10-26:** client-independent AI connectivity is important
 product work, not an optional embedded-chat feature. After the bounded WT4
@@ -76,7 +178,7 @@ failure/quarantine, actual native-producer/React-consumer and official SDK
 composition have focused evidence; final gate/visual receipts belong in the
 plan. The4.3s maximum-rate drain is not hidden by a larger client deadline.
 Finite limits remain:8 attempts,16 job results,4 inspections,256 facts/page.
-Close/forget handles, restart discovery/import and representative long-history
+Close/forget handles, arbitrary import and representative long-history
 storage/reader load remain future work, not permission to delete old artifacts.
 
 **Cross-cutting requirement, 2026-10-26:** AI operation is a core product pillar,
@@ -124,6 +226,71 @@ The separately requested single post-flash check now
 action, gateway rewrite or scripting-language choice follows from that result.
 
 ### Workspace-to-servo tracer bullets — direction and checkpoint status
+
+**2026-10-29 demo direction:** make the virtual servo workflow presentable and
+easy to try, then separately diagnose/verify the real servo bench with fresh
+user authority. A colleague can assess the UI before any corporate data or
+equipment is needed. After a useful servo demo, select suitable CAN FD hardware
+and a concrete physical interface workflow; later pursue the colleague's ECU,
+ARXML and LIN as availability permits. Do not imply that the existing ESP or
+the virtual probe verifies physical FD, LIN, measured shaft position or the
+paused watchdog incident. The first software step is the
+[virtual servo demo entry](plans/servo-demo-entry.md).
+
+Public `cantools` examples can inform ARXML and Python authoring exploration.
+Imported message/signal descriptions are distinct from Cansim-owned setup, panel
+and simulated ECU behavior. The first importer has a narrowly defined profile;
+it neither adds a `cantools` runtime dependency nor implies arbitrary-format
+compatibility.
+
+The bundled servo entry has a passing native virtual walkthrough, with
+[presentation and accessibility observations](plans/servo-demo-entry.md#native-virtual-walkthrough--2026-10-29).
+The [status-history slice](plans/virtual-servo-status-history.md) now projects
+bounded received samples for the one-shot chart; software checks and the
+two-point native visual check pass. The saved chart identifies its page-relative
+time origin in the legend and marker descriptions. The default window requires scrolling,
+and virtual content was absent from the computer-use accessibility tree after
+workspace navigation. The last cause and actual screen-reader impact remain
+unverified; a [bounded diagnosis](plans/virtual-workspace-accessibility-diagnosis.md)
+records the native reproduction and a minimal WebKit comparison.
+
+#### Servo-to-workbench outcome sequence
+
+This is a view of existing backlog anchors, not a second queue or a promise
+that all CANoe capabilities are implemented. The user wants a compelling servo
+demo first and a flexible engineering workbench that can grow from real use.
+Keep a useful visible workflow at each checkpoint; a virtual result is not
+physical, CAN FD, LIN or general automotive compatibility evidence.
+
+| Order / existing anchors | User-visible outcome and next evidence | Boundary or decision |
+| --- | --- | --- |
+| 1 — WT2, W3, L3c | Make the servo walkthrough understandable: the [virtual journey](plans/virtual-servo-journey.md) improves Bench entry, Operate status and explicit saved-evidence review. Obtain real colleague feedback, investigate the accessibility-tree omission and check native keyboard/VoiceOver use. Preserve equivalent shared-owner AI inspection. | Virtual and manually stepped; two-point chart, older-point raw selection and save/reopen passed in the native window. Saved chart time origin is labelled; screen-reader and user acceptance remain open. |
+| 2 — W3b, H2c, H2b | When the user makes the bench available and authorizes it, prove a bounded physical servo workflow: selected source, command/controller outcome, later ECU status, separately observed movement, confirmed Disarm and recording where supported. | Watchdog investigation is paused; fresh role/port/wiring/ownership, independent power-off, preflight and explicit permission precede hardware access. Model feedback is not measured shaft position; Disarm is not actuator-stop proof. |
+| 3 — A1, L1, L4 | After a useful servo demo, select suitable CAN FD hardware and one interface/OS profile, then demonstrate capability-aware configuration and received, raw-linked traffic; plan physical transmission separately. | Device, drivers, licensing, timing provenance and actual FD capability are unconfirmed. Classic-only ESP evidence is not FD evidence. |
+| 4 — M4, M5, W3 | The [two-motor example](plans/virtual-multiecu-servo.md) executes two fixture behaviors on separate virtual CAN networks and exposes original observations in desktop and API. Extend from this bounded example toward editable, reusable multi-ECU projects. | The example is not a general ECU behavior engine or topology editor. Freeze run configuration and retain source identity. |
+| 5 — L2/F7, L5 | The [ARXML CAN profile](plans/arxml-virtual-trace.md) supports bounded raw-linked signal analysis, and the independent [virtual LIN tracer](plans/virtual-lin-tracer.md) exercises a schedule, headers, responses and checksums. Expand based on real inputs and workflows. | Import compatibility is sample/profile-specific. The LIN example has a separate clock, no LDF and no physical interface; broader AUTOSAR and mixed-protocol timing need separate acceptance. |
+
+The [servo-panel authoring slice](plans/servo-panel-authoring.md) adds a bounded
+two-preset template, validated virtual preview, create-new save and shared API
+output. A native Mac visual walkthrough remains pending. A file picker, general
+panel designer, editable topology and broader widget/binding model are later
+work, not implied by this template.
+
+The architecture keeps imported definitions, Cansim-owned setup, ECU behavior,
+protocol-specific data, raw observations and UI projections distinct. Shared
+session/clock/evidence coordination does not imply a universal CAN/LIN frame or
+permission. See the [multi-network plan](plans/multi-network-workspace-architecture.md)
+and [protocol boundary](adr/0003-protocol-family-boundary.md).
+
+For an authorized multi-slice batch, bounded subagent reviews can challenge the
+next outcome from an engineering-user perspective and the relevant protocol/
+architecture risk. Reconcile findings with existing anchors, implement one
+verified slice at a time, and ask the user when a choice changes the product or
+requires hardware. An AI persona is a review aid, not evidence of actual user
+acceptance. Learn from established tools, but make and record Cansim's own
+decisions against its users' workflows and architectural constraints. Keep the
+named reviewer, tested head and resumable handoff under the
+existing [Git workflow](engineering/git-workflow.md).
 
 **2026-10-25 workflow clarification:** continue on the private laptop with the
 ESP bench first. Vector integration and testing on the Windows work PC are
@@ -176,7 +343,7 @@ L3a/L3i/L3j against the same demo, not general signal/model support under WT4.
 | WT2 — L3a, W4/W5 | **Implemented local checkpoint:** Bench loads saved/bundled virtual workspace; fixed-target buttons separate requested/reported position and raw-linked status. Explicit Start/Advance100 ms/Stop/New run; reads/navigation never advance time. Bounded60 s/256 commands, last64 display and explicit passive recovery after lost replies. | WT1; focused tests/build/aggregate/review plus bounded macOS native visual walkthrough pass. Settings-return accessibility-tree omission remains a follow-up; physical/other-OS/load acceptance pending. Manual stepping, not host pacing. No designer or broad UI overhaul. |
 | WT3 — H2b/H2c, A2, L3a | **WT3a software implemented:** copied named targets bound before first Arm, native resolution and numeric-bypass refusal. **WT3b2:** growing required audit on one continuous connection, bounded live command history/ACK state and full-prefix paged reopening; fresh grant/audit boundary per move, current-cycle Disarm/settled outcome before re-arm. Native64 MiB budget reserves a whole cycle; capacity refusal leaves capture connected. **WT3b3/b4:** opt-in host/native neutral500→400..600 policy, explicit saved operator preflight, canonical neutral button and generated reduced-range presets. Default disconnected and virtual profiles stay separate. Next: representative long-run/native visual acceptance and separately authorized servo verification. | WT2 plus fresh hardware identity/ownership and [servo preflight](../hil/docs/servo-actuator-preflight.md), verified power/pinout/GPIO/image and independent power-off. No hardware action, auto-arm or motion authorized here. Reported model position is not shaft feedback. |
 | WT4 — L3i/L3j, M4 | **WT4a implemented:** [one cyclic virtual motor workspace](plans/python-cyclic-motor-workspace.md), split Python signal/message/panel definitions, strict version3 JSON, native periodic execution and raw-linked chart. Versions1/2 remain one-shot; physical copying refuses cyclic input. Later shared-owner core acceptance supersedes the old interrupted gate. **WT4b implemented, final acceptance tracked in plan:** managed background virtual recording/Save/owned reopen in Bench and MCP, not display-row export. Later expand only against concrete receive rules/native scaffolding. | Only exact standard Classic0x100/DLC3 target-u16 layout, manual virtual time60s/256 input actions. No arbitrary Python expression compiler, live Python runtime, generic codec, physical cyclic sender or second scheduler. Broader timing/rule semantics need their own bounded contract. |
-| WT5 — L3a/L3j | Later authoring convenience: drag-and-drop panel builder, VS Code completion/help/templates/validation, then an optional integrated editor if useful. All target the same supported definitions. | A useful workspace first. No arbitrary Python-source round-trip or editor/framework prerequisite for WT1/WT2. |
+| WT5 — L3a/L3j | Authoring convenience: the [Python editor-support tracer](plans/python-authoring-editor-support.md) adds static hints for the bundled examples. An initial [VS Code companion](plans/vscode-workspace-validation.md) validates saved virtual-motor workspaces via the existing CLI; later consider richer help, panel building and an optional integrated editor against a real workflow. All target the same supported definitions. | Static checking is not runtime validation or full completion for dynamic action IDs. Interactive VS Code acceptance remains open; no arbitrary Python-source round-trip or editor/framework prerequisite for WT1/WT2. |
 | WT6 — L3b, M4/M5 | Later custom native-model tracer: typed inputs/outputs, parameters, initialization/reset and explicit step timing; prove one C or Rust model before selecting an ABI/loader. Keep architectural awareness of external/generated models such as MATLAB models. | A concrete behavior not covered by built-ins. No C/Rust plugin parity, MATLAB importer, model compiler or hard-real-time guarantee selected now. |
 
 After the first useful virtual workspace/panel, return to continuous-recording
@@ -554,7 +721,7 @@ AI chat/RAG infrastructure and custom hardware are outside row 1.
 | T2.3 | Read-only analysis replay. | T2.2 | **Implemented private local inspection:** the adapter validates and returns bounded immutable typed historical-fact pages from a finalized artifact or verified unclean prefix; the application owns opaque in-process cursors and the CLI renders one page. It neither re-runs a fixture nor transmits, writes, repairs, indexes, decodes signals, or wires a desktop UI. See the [T2.3 plan](plans/t2-read-only-analysis-replay.md). |
 | T3 | DBC/ASC semantics probe. | F1, F7 | Licensed sample fixtures decode and round-trip according to the documented semantic profile. |
 | T4 | Desktop trace-rendering probe. | T1, D3 | The initial low-rate fixed-preset Tauri tracer renders raw trace rows, latest motor state, and a raw-linked chart. It still needs D3's representative workload to prove bounded/paged delivery and rendering without changing the virtual journal or simulation. Record a reproducible native baseline for host-receipt-to-view latency, input/zoom latency, render cost, CPU/memory, page-query time and visible loss; rerun for affected performance-sensitive changes, not every cosmetic edit. See the [measurement proposal](plans/d3-representative-virtual-workload.md#measurement-proposal-for-t2t4). |
-| T4b | Desktop recording-analysis tracer. | T2.3, T3 | A user opens one finalized/private virtual recording through an application-owned read-only inspection, sees finalization/health/provenance, and can inspect raw typed facts plus definition-based signal views. It does not replay a fixture, transmit, repair an artifact, or claim physical source completeness. |
+| T4b | Desktop recording-analysis tracer. | T2.3, T3 | The [saved virtual recording slice](plans/saved-recording-signal-analysis.md) shows page-bounded original facts and raw-linked motor-target-v1 status samples using the same application projection as MCP. General definition-based signal views, full-history queries and other profiles remain open. No replay, physical capture or completeness claim. |
 | T5 | Local automation API probe. | T1, F5 | A structured external client can safely inspect and control a virtual session with audited capabilities. |
 
 ## MVP — virtual workbench
@@ -581,7 +748,7 @@ See [the workbench-foundation plan](plans/workbench-foundation.md).
 | M2 | Recording/replay with explicit recorder health and failures. | T2, M1 |
 | M2a | Long-running recording until operator stop or an explicit resource/failure limit: bounded working memory and queues, chunk rotation/indexing, time-range reopen, visible recorder health and exact/unknown loss semantics. Disk budget/full/slow-write and interruption recovery need selected policies and deterministic tests; representative sustained/burst and long-soak evidence follow T2/D3. Do not silently overwrite history or equate a finite finalized chunk with complete bus capture. This is a separate [R2L milestone](plans/mvp-milestone-roadmap.md#long-running-recording-milestone-r2l), not merely raising the current 4096-fact bound or scrolling the chart. | M2/H2d, F3, T2, D3 |
 | M3 | DBC workspace views with clear unsupported-feature diagnostics. | T3, M1 |
-| M4 | Versioned declarative network/ECU definitions. | F4, T1 |
+| M4 | Versioned declarative network/ECU definitions. The [multi-network checkpoint](plans/multi-network-workspace-architecture.md#selected-delivery--2026-10-29) validates a bounded virtual CAN topology; the [isolated probe](plans/virtual-project-probe.md) exercises bus delivery. The [two-motor tracer](plans/virtual-multiecu-servo.md) composes real behaviors on a shared clock in a finite bundled example. The [configurable motor project](plans/configurable-virtual-motor-project.md) adds saved virtual topology and explicit fixture bindings, with inline AI validation and isolated execution. General project execution, generic behavior authoring, LIN and physical bindings remain open. | F4, T1 |
 | M5 | Versioned automation API for the virtual MVP workflows. | T5, M1–M4 |
 | M6 | Deterministic virtual fault scenarios across plant, ECU, receiver/logical transport, and controller-state layers, with explicit provenance and deterministic re-run behavior. | M1, M2, M4 |
 
@@ -629,7 +796,7 @@ use are stable enough to reveal a concrete need.
 | L3h | Optional offline ML analysis/plant-identification lane: anomaly detection, trace clustering, or parameter fitting over immutable recordings, with outputs linked to recording ranges, model/version/configuration, and evaluation evidence; no direct physical control. PyTorch is a possible implementation, not a dependency. | M2, D6, explicit data/privacy/evaluation criteria |
 | L3j | AI-assisted panel/scenario authoring context: versioned schema/API documentation, small examples, signal/action catalogues and validation diagnostics usable by external clients such as Claude or OpenAI. Manual editing, drag-and-drop and generated artifacts should target the same validated definitions. Begin with curated Markdown/examples; add retrieval only when the corpus warrants it. Require offline validation and deterministic virtual preview before physical use; generated content grants no authority. Embedded chat and a provider-specific runtime are not prerequisites. | L3a, L3i; selected authoring format/API. External tool access is L3c; scripted examples additionally need L3b. |
 | L4 | SocketCAN and professional adapters, including a Vector XL adapter spike: select exact hardware/SDK/OS support, then reuse the application discovery port for SDK inventory; capability/channel discovery and receive-only capture/recording first, separately approved armed TX later. Keep vendor drivers at the adapter edge. No macOS support promise. | F5, H2, A2a, exact device/driver/licence/OS discovery |
-| L5 | **After a usable CAN workbench and initial UI acceptance:** first a small separately planned virtual LIN contract/model and deterministic tests. Keep LIN identity, scheduling and response/checksum rules separate from CAN; select the minimal support profile before coding. LDF import and physical LIN interface/HIL validation are later slices, not claims of the virtual checkpoint. | Usable CAN workflow, UI direction accepted, D5, F0, a selected LIN support profile |
+| L5 | **Virtual LIN:** the [standalone LIN tracer](plans/virtual-lin-tracer.md) selects a bounded unconditional-frame schedule, header, response and enhanced-checksum profile with virtual evidence. A shared CAN/LIN session clock, LDF import, diagnostics, broader LIN support and physical LIN interface/HIL validation remain separate work. | Usable CAN workflow, UI direction accepted, D5, F0, concrete mixed-protocol and LDF requirements |
 | L6 | Automotive Ethernet as its own typed transport, followed only by justified higher-layer profiles such as DoIP or SOME/IP. | A concrete workflow and Ethernet-capable interface |
 | L7 | FlexRay, MOST, and K-Line discovery/acceptance profiles. Implement only after a concrete supported workflow and hardware decision; none is a CAN-frame variant. | D1, a concrete workflow and suitable interface |
 | L8 | Optional device-local instrument capabilities such as GPIO, analog I/O, SPI, I²C, or UART. Keep them separate from network protocol modules and do not model their transactions as CAN frames. | A bench/test-instrument use case and safety contract |

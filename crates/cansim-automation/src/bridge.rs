@@ -45,7 +45,12 @@ struct Request {
 #[serde(deny_unknown_fields)]
 enum Operation {
     Hello,
+    HelloCompact,
     Tool {
+        name: String,
+        arguments: Box<RawValue>,
+    },
+    ToolCompact {
         name: String,
         arguments: Box<RawValue>,
     },
@@ -55,7 +60,30 @@ enum Operation {
 #[serde(tag = "kind", deny_unknown_fields)]
 enum Reply {
     Ok { value: Value },
+    OkCompact { value: Value },
     Error { message: String },
+}
+
+fn compact_success(value: Value) -> Reply {
+    if let Some(content) = value.get("structuredContent") {
+        let expected = serde_json::json!({"content":[{"type":"text","text":content.to_string()}],"structuredContent":content,"isError":false});
+        if value == expected {
+            return Reply::OkCompact {
+                value: content.clone(),
+            };
+        }
+    }
+    Reply::Ok { value }
+}
+
+fn expand_reply(reply: Reply) -> Result<Value, String> {
+    match reply {
+        Reply::Ok { value } => Ok(value),
+        Reply::OkCompact { value } => Ok(
+            serde_json::json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value,"isError":false}),
+        ),
+        Reply::Error { message } => Err(message),
+    }
 }
 
 fn random_secret() -> Result<String, String> {
@@ -87,7 +115,8 @@ fn read_message(
     limit: usize,
     timeout: Duration,
 ) -> Result<Vec<u8>, String> {
-    let deadline = Instant::now() + timeout;
+    let started = Instant::now();
+    let deadline = started + timeout;
     let mut bytes = Vec::new();
     let mut buffer = [0; 2048];
     loop {
@@ -96,10 +125,10 @@ fn read_message(
             .ok_or("desktop read deadline exceeded")?;
         stream
             .set_read_timeout(Some(remaining))
-            .map_err(|_| "desktop read setup failed")?;
+            .map_err(|error| format!("desktop read setup failed [kind={:?} os={:?} elapsed_us={} remaining_ns={} received_bytes={}]", error.kind(), error.raw_os_error(), started.elapsed().as_micros(), remaining.as_nanos(), bytes.len()))?;
         let count = stream
             .read(&mut buffer)
-            .map_err(|_| "desktop read failed or timed out")?;
+            .map_err(|error| format!("desktop read failed or timed out [kind={:?} os={:?} elapsed_us={} remaining_ns={} received_bytes={}]", error.kind(), error.raw_os_error(), started.elapsed().as_micros(), remaining.as_nanos(), bytes.len()))?;
         if count == 0 {
             return Err("desktop message incomplete".into());
         }
@@ -145,6 +174,19 @@ fn write_message(
         offset += count;
     }
     Ok(())
+}
+
+fn write_reply(stream: &mut TcpStream, reply: &Reply) {
+    let sent = write_message(stream, reply, MAX_REPLY_BYTES, IO_TIMEOUT);
+    if sent
+        .as_ref()
+        .is_err_and(|error| error == "desktop message size limit exceeded")
+    {
+        // The size check occurs before any bytes are written. A failed mutation
+        // result is uncertain, so explicitly direct the client to inspect state.
+        let error = Reply::Error { message: "desktop response exceeds size limit; operation may have completed, inspect state instead of retrying".into() };
+        let _ = write_message(stream, &error, MAX_REPLY_BYTES, IO_TIMEOUT);
+    }
 }
 
 /// Owns one temporary access grant. Dropping/revoking it does not Stop the run.
@@ -196,7 +238,7 @@ impl DesktopBridge {
                                 &worker_lease,
                             );
                             // A lost response is uncertain, never a reason to replay.
-                            let _ = write_message(&mut stream, &reply, MAX_REPLY_BYTES, IO_TIMEOUT);
+                            write_reply(&mut stream, &reply);
                         }
                         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                             std::thread::sleep(Duration::from_millis(5))
@@ -256,6 +298,12 @@ fn process(
     lease: &AtomicBool,
 ) -> Reply {
     let result = (|| {
+        // On macOS an accepted socket inherits the listener's nonblocking
+        // mode. Normalize it before applying the bounded read/write deadlines;
+        // otherwise a request that has not arrived yet fails immediately.
+        stream
+            .set_nonblocking(false)
+            .map_err(|_| "desktop request: cannot configure socket")?;
         let bytes = read_message(stream, MAX_MESSAGE_BYTES, IO_TIMEOUT)
             .map_err(|error| format!("desktop request: {error}"))?;
         let request: Request =
@@ -275,15 +323,26 @@ fn process(
             return Err("desktop request id reused; inspect instead of retrying".into());
         }
         match request.operation {
-            Operation::Hello => owner.access(lease, |_| {
-                serde_json::to_value(info)
-                    .map_err(|_| "desktop metadata serialization failed".into())
+            Operation::Hello => owner
+                .access(lease, |_| {
+                    serde_json::to_value(info)
+                        .map_err(|_| "desktop metadata serialization failed".into())
+                })
+                .map(|value| (value, false)),
+            Operation::HelloCompact => owner.access(lease, |_| {
+                Ok((serde_json::json!({"compact_reply": true}), false))
             }),
-            Operation::Tool { name, arguments } => facade.call_tool(&name, &arguments),
+            Operation::Tool { name, arguments } => facade
+                .call_tool(&name, &arguments)
+                .map(|value| (value, false)),
+            Operation::ToolCompact { name, arguments } => facade
+                .call_tool(&name, &arguments)
+                .map(|value| (value, true)),
         }
     })();
     match result {
-        Ok(value) => Reply::Ok { value },
+        Ok((value, true)) => compact_success(value),
+        Ok((value, false)) => Reply::Ok { value },
         Err(message) => Reply::Error { message },
     }
 }
@@ -296,6 +355,7 @@ pub struct DesktopClient {
     nonce: String,
     next: u64,
     info: BridgeInfo,
+    compact_reply: bool,
 }
 
 impl DesktopClient {
@@ -314,9 +374,18 @@ impl DesktopClient {
                 allow_control: false,
                 recording_jobs: false,
             },
+            compact_reply: false,
         };
         client.info = serde_json::from_value(client.request(Operation::Hello)?)
             .map_err(|_| "invalid desktop handshake")?;
+        // A read-only probe is safe to decline on older strict protocol-v1
+        // servers. Never retry a tool or mutation after a failed response.
+        client.compact_reply = match client.request(Operation::HelloCompact) {
+            Ok(value) if value == serde_json::json!({"compact_reply":true}) => true,
+            Err(error) if error == "invalid desktop request" => false,
+            Ok(_) => return Err("invalid desktop compact capability response".into()),
+            Err(error) => return Err(error),
+        };
         Ok(client)
     }
     #[must_use]
@@ -324,11 +393,15 @@ impl DesktopClient {
         &self.info
     }
     pub fn call_tool(&mut self, name: &str, arguments: &RawValue) -> Result<Value, String> {
-        self.request(Operation::Tool {
-            name: name.into(),
-            arguments: RawValue::from_string(arguments.get().into())
-                .map_err(|_| "invalid tool JSON")?,
-        })
+        let name = name.into();
+        let arguments =
+            RawValue::from_string(arguments.get().into()).map_err(|_| "invalid tool JSON")?;
+        let operation = if self.compact_reply {
+            Operation::ToolCompact { name, arguments }
+        } else {
+            Operation::Tool { name, arguments }
+        };
+        self.request(operation)
     }
     fn request(&mut self, operation: Operation) -> Result<Value, String> {
         self.next = self
@@ -346,10 +419,7 @@ impl DesktopClient {
         write_message(&mut stream, &request, MAX_MESSAGE_BYTES, CLIENT_TIMEOUT)?;
         let bytes = read_message(&mut stream, MAX_REPLY_BYTES, CLIENT_TIMEOUT)
             .map_err(|error| format!("desktop response: {error}"))?;
-        match serde_json::from_slice(&bytes).map_err(|_| "invalid desktop reply")? {
-            Reply::Ok { value } => Ok(value),
-            Reply::Error { message } => Err(message),
-        }
+        expand_reply(serde_json::from_slice(&bytes).map_err(|_| "invalid desktop reply")?)
     }
 }
 
@@ -359,6 +429,150 @@ mod tests {
     use cansim_application::SharedVirtualWorkspace;
     use serde_json::json;
     use std::sync::Mutex;
+
+    #[test]
+    fn negotiated_compact_success_reconstructs_exact_mcp_result_and_preserves_errors() {
+        let data = json!({"text":"quote: \" and slash: \\","integer":"18446744073709551615"});
+        let original = json!({"content":[{"type":"text","text":data.to_string()}],"structuredContent":data,"isError":false});
+        let compact = compact_success(original.clone());
+        assert!(matches!(compact, Reply::OkCompact { .. }));
+        assert_eq!(expand_reply(compact).unwrap(), original);
+        let error = json!({"content":[{"type":"text","text":"specific error"}],"isError":true});
+        assert!(matches!(compact_success(error.clone()), Reply::Ok { .. }));
+        assert_eq!(expand_reply(compact_success(error.clone())).unwrap(), error);
+        let altered = json!({"content":[{"type":"text","text":"different fallback"}],"structuredContent":data,"isError":false});
+        assert!(matches!(compact_success(altered.clone()), Reply::Ok { .. }));
+        assert_eq!(
+            expand_reply(compact_success(altered.clone())).unwrap(),
+            altered
+        );
+    }
+
+    // These mirror the strict v1 types shipped before compact negotiation.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct OldInfo {
+        instance_id: String,
+        allow_control: bool,
+        recording_jobs: bool,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct OldRequest {
+        version: u32,
+        token: String,
+        request_id: String,
+        operation: OldOperation,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    enum OldOperation {
+        Hello,
+        Tool {
+            name: String,
+            arguments: Box<RawValue>,
+        },
+    }
+
+    #[test]
+    fn old_strict_client_can_handshake_and_call_new_server() {
+        let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+        let mut bridge = DesktopBridge::start(owner, false).unwrap();
+        let hello = Request {
+            version: 1,
+            token: bridge.token().into(),
+            request_id: "old-hello".into(),
+            operation: Operation::Hello,
+        };
+        let Reply::Ok { value } = send(&bridge.endpoint(), &hello) else {
+            panic!("old Hello failed")
+        };
+        let info: OldInfo = serde_json::from_value(value).unwrap();
+        assert!(!info.instance_id.is_empty());
+        assert!(!info.allow_control);
+        assert!(!info.recording_jobs);
+        let reply = send(
+            &bridge.endpoint(),
+            &tool_request(
+                bridge.token(),
+                "old-tool",
+                "cansim_session_inspect",
+                json!({}),
+            ),
+        );
+        assert!(matches!(reply, Reply::Ok { .. }));
+        bridge.close().unwrap();
+    }
+
+    #[test]
+    fn new_client_negotiates_with_strict_legacy_server_and_uses_legacy_tool() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let token = "a".repeat(64);
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            for expected in 0..3 {
+                let (mut socket, _) = listener.accept().unwrap();
+                let bytes = read_message(&mut socket, MAX_MESSAGE_BYTES, CLIENT_TIMEOUT).unwrap();
+                let request = serde_json::from_slice::<OldRequest>(&bytes);
+                let reply = match (expected, request) {
+                    (0, Ok(r)) => {
+                        assert_eq!(r.version, 1);
+                        assert_eq!(r.token, worker_token);
+                        assert!(!r.request_id.is_empty());
+                        assert!(matches!(r.operation, OldOperation::Hello));
+                        Reply::Ok {
+                            value: json!({"instance_id":"old","allow_control":false,"recording_jobs":false}),
+                        }
+                    }
+                    (1, Err(_)) => Reply::Error {
+                        message: "invalid desktop request".into(),
+                    },
+                    (2, Ok(r)) => {
+                        let OldOperation::Tool { name, arguments } = r.operation else {
+                            panic!("expected legacy tool")
+                        };
+                        assert_eq!(name, "cansim_session_inspect");
+                        assert_eq!(arguments.get(), "{}");
+                        Reply::Ok {
+                            value: json!({"isError":false,"content":[],"structuredContent":{"old":true}}),
+                        }
+                    }
+                    _ => panic!("unexpected legacy request"),
+                };
+                write_message(&mut socket, &reply, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap();
+            }
+        });
+        let mut client = DesktopClient::connect(&address, &token).unwrap();
+        let reply = client
+            .call_tool(
+                "cansim_session_inspect",
+                &RawValue::from_string("{}".into()).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(reply["structuredContent"]["old"], true);
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn oversized_legacy_reply_returns_small_uncertainty_error() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let oversized = Reply::Ok {
+            value: json!({"text":"x".repeat(MAX_REPLY_BYTES)}),
+        };
+        write_reply(&mut server, &oversized);
+        let reply: Reply = serde_json::from_slice(
+            &read_message(&mut client, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap(),
+        )
+        .unwrap();
+        let Reply::Error { message } = reply else {
+            panic!("expected size error")
+        };
+        assert!(message.contains("operation may have completed"));
+        assert!(message.contains("inspect state instead of retrying"));
+    }
 
     fn tool_request(token: &str, id: &str, name: &str, arguments: Value) -> Request {
         Request {
@@ -377,6 +591,109 @@ mod tests {
         write_message(&mut socket, request, MAX_MESSAGE_BYTES, CLIENT_TIMEOUT).unwrap();
         serde_json::from_slice(&read_message(&mut socket, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap())
             .unwrap()
+    }
+
+    #[test]
+    fn accepted_connection_waits_for_delayed_valid_request_within_deadline() {
+        check_delayed_request(false);
+        check_delayed_request(true);
+    }
+
+    fn check_delayed_request(revoke_before_send: bool) {
+        let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+        let lease = Arc::new(AtomicBool::new(true));
+        let shared_owner: DesktopOwner = owner.clone().into();
+        let worker_owner = shared_owner.clone();
+        let worker_lease = lease.clone();
+        let mut facade = McpServer::shared(owner.clone(), lease.clone(), false).unwrap();
+        let token = "a".repeat(64);
+        let info = BridgeInfo {
+            instance_id: owner.lock().unwrap().instance_id().into(),
+            allow_control: false,
+            recording_jobs: false,
+        };
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let (mut server, _) = loop {
+            match listener.accept() {
+                Ok(connection) => break connection,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    assert!(Instant::now() < deadline, "loopback accept timed out");
+                    std::thread::park_timeout(Duration::from_millis(1));
+                }
+                Err(error) => panic!("loopback accept failed: {error}"),
+            }
+        };
+        // Linux normally returns blocking accepted sockets; make the macOS
+        // inherited state explicit so the regression exercises it everywhere.
+        server.set_nonblocking(true).unwrap();
+        let (started_tx, started_rx) = std::sync::mpsc::channel();
+        let (reply_tx, reply_rx) = std::sync::mpsc::channel();
+        let server_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            let mut seen = HashSet::new();
+            started_tx.send(()).unwrap();
+            let reply = process(
+                &mut server,
+                &server_token,
+                &mut seen,
+                &mut facade,
+                &info,
+                &worker_owner,
+                &worker_lease,
+            );
+            write_message(&mut server, &reply, MAX_REPLY_BYTES, IO_TIMEOUT).unwrap();
+            reply_tx.send(reply).unwrap();
+        });
+        started_rx.recv().unwrap();
+        let early = reply_rx.recv_timeout(Duration::from_millis(50));
+        let arrived_too_early = early.is_ok();
+        if early.is_err() {
+            if revoke_before_send {
+                shared_owner.revoke(&lease).unwrap();
+            }
+            let request = Request {
+                version: 1,
+                token,
+                request_id: "delayed-hello".into(),
+                operation: Operation::Hello,
+            };
+            write_message(&mut client, &request, MAX_MESSAGE_BYTES, CLIENT_TIMEOUT).unwrap();
+        }
+        let reply = match early {
+            Ok(reply) => reply,
+            Err(_) => reply_rx.recv_timeout(Duration::from_secs(2)).unwrap(),
+        };
+        worker.join().unwrap();
+        let wire_reply: Option<Reply> = if arrived_too_early {
+            None
+        } else {
+            Some(
+                serde_json::from_slice(
+                    &read_message(&mut client, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap(),
+                )
+                .unwrap(),
+            )
+        };
+        assert!(
+            !arrived_too_early,
+            "an idle request must wait for bytes or deadline"
+        );
+        if revoke_before_send {
+            assert!(matches!(reply, Reply::Error { message } if message.contains("disabled")));
+            assert!(
+                matches!(wire_reply, Some(Reply::Error { message }) if message.contains("disabled"))
+            );
+        } else {
+            assert!(
+                matches!(reply, Reply::Ok { .. }),
+                "a valid request within the deadline must succeed"
+            );
+            assert!(matches!(wire_reply, Some(Reply::Ok { .. })));
+        }
+        assert_eq!(owner.lock().unwrap().revision(), 0);
     }
 
     #[test]
@@ -405,12 +722,27 @@ mod tests {
         .unwrap();
         assert!(matches!(reply, Reply::Error { .. }));
         let mut incomplete = TcpStream::connect(bridge.endpoint()).unwrap();
-        incomplete.write_all(b"{").unwrap();
+        incomplete.write_all(b"{\"token\":\"do-not-report").unwrap();
+        let partial_started = Instant::now();
         let reply: Reply = serde_json::from_slice(
             &read_message(&mut incomplete, MAX_REPLY_BYTES, CLIENT_TIMEOUT).unwrap(),
         )
         .unwrap();
-        assert!(matches!(reply, Reply::Error { .. }));
+        let Reply::Error { message } = reply else {
+            panic!("partial request must be refused");
+        };
+        assert!(
+            message.contains("kind="),
+            "OS error category must remain diagnosable"
+        );
+        assert!(message.contains("elapsed_us="));
+        assert!(message.contains("remaining_ns="));
+        assert!(
+            !message.contains("do-not-report"),
+            "diagnostics must not expose request contents"
+        );
+        assert!(partial_started.elapsed() >= Duration::from_millis(250));
+        assert!(partial_started.elapsed() < Duration::from_secs(2));
         bridge.close().unwrap();
         let mut second = DesktopBridge::start(owner.clone(), true).unwrap();
         assert_ne!(old_token, second.token());

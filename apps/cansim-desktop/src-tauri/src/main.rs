@@ -15,9 +15,13 @@ mod h1_recordings;
 mod hardware_setup;
 mod hardware_setup_storage;
 mod latest_messages;
+mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
 mod support_report;
+mod virtual_can_lin;
+mod virtual_fd_arxml;
+mod virtual_motor_project;
 mod virtual_motor_workspace;
 mod workspace_panel;
 
@@ -997,8 +1001,13 @@ fn desktop_definition_decode(observation: &MotorDbcTraceObservation) -> DesktopD
 
 fn structural_rejection_text(reason: &StructuralRejection) -> String {
     match reason {
-        StructuralRejection::WrongFrameForm { actual } => {
-            format!("requires Classic CAN data, observed {actual:?}")
+        StructuralRejection::WrongFrameForm { expected, actual } => {
+            let expected = match expected {
+                cansim_core::CanFrameForm::ClassicData => "Classic CAN data",
+                cansim_core::CanFrameForm::ClassicRemote => "Classic CAN remote",
+                cansim_core::CanFrameForm::FdData => "CAN FD data",
+            };
+            format!("requires {expected}, observed {actual:?}")
         }
         StructuralRejection::WrongPayloadLength { expected, actual } => {
             format!("requires DLC {expected}, observed payload length {actual}")
@@ -1577,15 +1586,35 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            matrix_explorer::inspect_servo_arxml_matrix,
+            matrix_explorer::inspect_virtual_fd_example_matrix,
+            virtual_fd_arxml::run_virtual_fd_arxml_demo,
+            virtual_can_lin::run_virtual_can_lin_demo,
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
+            virtual_motor_workspace::load_virtual_servo_example,
+            virtual_motor_workspace::run_virtual_two_motor_demo,
+            virtual_motor_project::inspect_virtual_motor_project,
+            virtual_motor_project::open_virtual_motor_project,
+            virtual_motor_project::save_new_virtual_motor_project,
+            virtual_motor_project::execute_virtual_motor_project,
+            virtual_motor_workspace::run_virtual_lin_demo,
+            virtual_motor_workspace::preview_servo_panel_draft,
+            virtual_motor_workspace::save_new_servo_panel_draft,
             virtual_motor_workspace::get_virtual_motor_workspace,
+            virtual_motor_workspace::get_virtual_arxml_selection,
+            virtual_motor_workspace::install_virtual_arxml,
+            virtual_motor_workspace::clear_virtual_arxml,
+            virtual_motor_workspace::project_virtual_arxml,
+            virtual_motor_workspace::project_virtual_arxml_watch,
             virtual_motor_workspace::open_virtual_graphics,
             virtual_motor_workspace::get_detached_virtual_graphics,
             virtual_motor_workspace::redock_virtual_graphics,
             virtual_motor_workspace::virtual_graphics_detached,
             virtual_motor_workspace::control_virtual_motor_workspace,
             virtual_motor_workspace::list_virtual_recordings,
+            virtual_motor_workspace::discover_virtual_recordings,
+            virtual_motor_workspace::open_virtual_catalog_recording,
             virtual_motor_workspace::get_virtual_workspace_job,
             virtual_motor_workspace::open_virtual_recording,
             virtual_motor_workspace::read_virtual_recording,
@@ -1653,6 +1682,25 @@ fn development_recording_fixture_path() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn wrong_frame_form_reports_the_expected_form() {
+        use super::StructuralRejection;
+        use cansim_core::CanFrameForm;
+        assert_eq!(
+            super::structural_rejection_text(&StructuralRejection::WrongFrameForm {
+                expected: CanFrameForm::FdData,
+                actual: CanFrameForm::ClassicData,
+            }),
+            "requires CAN FD data, observed ClassicData"
+        );
+        assert_eq!(
+            super::structural_rejection_text(&StructuralRejection::WrongFrameForm {
+                expected: CanFrameForm::ClassicData,
+                actual: CanFrameForm::FdData,
+            }),
+            "requires Classic CAN data, observed FdData"
+        );
+    }
     use super::*;
     use cansim_core::CanTxId;
     use cansim_physical::{

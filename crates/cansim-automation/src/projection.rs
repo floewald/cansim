@@ -1,4 +1,5 @@
 use cansim_application::{
+    ArxmlMatrix, ArxmlSelectionInfo, ArxmlTraceProjection, FrameDecodeOutcome,
     LocalRecordingAnalysisPage, MotorWorkspacePhase, MotorWorkspaceStatus,
     VirtualAutomationSnapshot, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
 };
@@ -7,6 +8,99 @@ use cansim_core::{
     CanTransmitOrigin, CanTxRejectReason, RecordedCanJournalFact, RecordingWriteFailure,
 };
 use serde_json::{Value, json};
+
+pub(crate) fn arxml_matrix(value: &ArxmlMatrix) -> Value {
+    json!({"profile":value.profile,"source_digest":value.source_digest,
+        "channel":{"name":value.channel.name,"path":value.channel.path,
+            "messages":value.channel.messages.iter().map(|message|json!({
+                "name":message.name,"identifier":message.identifier,"payload_length":message.payload_length,"frame_form":message.frame_form,
+                "signals":message.signals.iter().map(|signal|json!({
+                    "name":signal.name,"start_bit":signal.start_bit,"bit_length":signal.bit_length,
+                    "encoding":signal.encoding,"raw_minimum":signal.raw_minimum,"raw_maximum":signal.raw_maximum,
+                    "named_values":signal.named_values.iter().map(|value|json!({"raw_value":value.raw_value,"label":value.label})).collect::<Vec<_>>(),
+                    "conversion":signal.conversion.as_ref().map(|c|json!({"offset_numerator":c.offset_numerator.to_string(),"factor_numerator":c.factor_numerator.to_string(),"denominator":c.denominator.to_string(),"unit":c.unit}))
+                })).collect::<Vec<_>>()
+            })).collect::<Vec<_>>()
+        }
+    })
+}
+
+pub(crate) fn arxml_selection(info: &ArxmlSelectionInfo) -> Value {
+    json!({"selection_revision":info.revision.to_string(),"digest":info.digest,"channel_path":info.channel_path,
+        "binding":"Selected ARXML channel interpreted on this fixed virtual motor bus; not independently observed channel identity."})
+}
+
+pub(crate) fn arxml_trace(value: &ArxmlTraceProjection) -> Value {
+    let names: Vec<_> = value
+        .rows
+        .iter()
+        .filter_map(|row| match &row.decode {
+            FrameDecodeOutcome::Decoded(message) => Some(message.samples()),
+            _ => None,
+        })
+        .flatten()
+        .map(|sample| sample.signal_name())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    // Labels are catalogued once because a retained observation window can
+    // contain the same named value hundreds of times. The indices are local to
+    // this projection and do not identify signals across source revisions.
+    let labels: Vec<_> = value
+        .rows
+        .iter()
+        .filter_map(|row| match &row.decode {
+            FrameDecodeOutcome::Decoded(message) => Some(message.samples()),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|sample| sample.enum_label())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    // Units are bounded imported definition text; catalogue them once so a
+    // recurring signal does not repeat its potentially escaped unit per row.
+    let units: Vec<_> = value
+        .rows
+        .iter()
+        .filter_map(|row| match &row.decode {
+            FrameDecodeOutcome::Decoded(message) => Some(message.samples()),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|sample| sample.physical_value().and_then(|physical| physical.unit()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    json!({"api_version":1,"instance_id":value.instance_id,"session_token":format!("{}:{}", value.instance_id,value.session_token),
+        "session_revision":value.session_revision.to_string(),"selection_revision":value.selection_revision.to_string(),
+        "definition_digest":value.definition_digest,"channel_path":value.channel_path,
+        "virtual_time_ns":value.virtual_time_ns.to_string(),"omitted_observations":value.omitted_observations.to_string(),
+        "binding":"Selected ARXML channel interpreted on the fixed virtual motor bus; not an observed channel identity.","signal_names":names,"label_catalog":labels,"unit_catalog":units,
+        "rows":value.rows.iter().map(|row| {
+            let decode = match &row.decode {
+                FrameDecodeOutcome::NoMatchingMessage => json!({"kind":"no_match"}),
+                FrameDecodeOutcome::Rejected {message_name,reason} => json!({"kind":"rejected","message_name":message_name,"reason":format!("{reason:?}")}),
+                FrameDecodeOutcome::Decoded(message) => json!({"kind":"decoded","message_name":message.message_name(),"samples":message.samples().iter().map(|sample| {
+                    let mut output = json!({"signal_index":names.binary_search(&sample.signal_name()).expect("catalog contains every sample"),"raw_value":sample.raw_value().to_string()});
+                    if let Some(label) = sample.enum_label() {
+                        output["label_index"] = json!(labels.binary_search(&label).expect("catalog contains every label"));
+                    }
+                    if let Some(physical) = sample.physical_value() {
+                        let unit_index = physical.unit().map(|unit| units.binary_search(&unit).expect("catalog contains every unit"));
+                        output["physical_value"] = json!({"numerator":physical.numerator().to_string(),"denominator":physical.denominator().to_string(),"display":physical.display(),"unit_index":unit_index});
+                    }
+                    output
+                }).collect::<Vec<_>>()})
+            };
+            let observed = &row.source.observation;
+            json!({"sequence":row.source.sequence.to_string(),"at_ns":row.source.at_ns.to_string(),
+                "endpoint":observed.endpoint().value().to_string(),"frame":frame(observed.frame()),
+                "capture_point":match observed.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"},
+                "provenance":match observed.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})},
+                "caused_by_tx":observed.caused_by_tx().map(|id|id.value().to_string()),"decode":decode})
+        }).collect::<Vec<_>>()})
+}
 
 fn status(s: &MotorWorkspaceStatus) -> Value {
     json!({"raw_sequence":s.raw_sequence.to_string(),"at_ns":s.at_ns.to_string(),"target_ticks":s.target_ticks,"actual_ticks":s.actual_ticks,"enabled":s.enabled,"moving":s.moving,"rolling_counter":s.rolling_counter})
@@ -72,8 +166,10 @@ pub(crate) fn recording(instance: &str, value: &VirtualRecordingSnapshot) -> Val
     json!({"id":value.id,"session_token":format!("{instance}:{}",value.session_token),"profile":value.profile,"state":value.state,"completed_fact_writes":value.completed_fact_writes.to_string(),"finalized_fact_count":value.finalized_fact_count.map(|count|count.to_string()),"failure":value.failure})
 }
 pub(crate) fn job(instance: &str, value: &VirtualWorkspaceJobSnapshot) -> Value {
-    let profile = value.recording.as_ref().map(|recording| recording.profile);
-    json!({"id":value.id,"kind":value.kind,"state":value.state,"stage":value.stage,"completed_fact_writes":value.completed_fact_writes.to_string(),"error":value.error,"recording":value.recording.as_ref().map(|value|recording(instance,value)),"inspection_id":value.inspection_id,"page":value.page.as_ref().map(|page|recording_page(page,profile))})
+    // Every page returned by this facade has already passed the explicit
+    // motor-target profile check, including pages opened from the catalog.
+    let profile = value.page.as_ref().map(|_| "motor-target-v1");
+    json!({"id":value.id,"kind":value.kind,"state":value.state,"stage":value.stage,"completed_fact_writes":value.completed_fact_writes.to_string(),"error":value.error,"recording":value.recording.as_ref().map(|value|recording(instance,value)),"inspection_id":value.inspection_id,"page":value.page.as_ref().map(|page|recording_page(page,profile)),"catalog":value.catalog.as_ref().map(|entries|entries.iter().map(|entry|json!({"id":entry.id,"label":entry.label})).collect::<Vec<_>>())})
 }
 fn recording_page(page: &LocalRecordingAnalysisPage, profile: Option<&str>) -> Value {
     use cansim_recording_local::LocalRecordingDisposition;
@@ -103,19 +199,17 @@ fn decoded_status(fact: &RecordedCanJournalFact, profile: Option<&str>) -> Optio
     if profile != Some("motor-target-v1") {
         return None;
     }
-    let CanJournalPayload::FrameObserved(observed) = fact.payload() else {
-        return None;
-    };
-    let status = cansim_motor_target_v1::decode_motor_status(observed.frame()).ok()?;
-    Some(
-        json!({"raw_sequence":fact.sequence().value().to_string(),"at_ns":fact.at().as_nanos().to_string(),"target_ticks":status.target_position_ticks(),"actual_ticks":status.actual_position_ticks(),"enabled":status.enabled(),"moving":status.moving(),"rolling_counter":status.rolling_counter()}),
-    )
+    let sample = cansim_application::recording_motor_status(
+        fact,
+        cansim_recording_local::VirtualCaptureProfile::MotorTargetV1,
+    )?;
+    Some(status(&sample))
 }
-fn frame(value: &CanFrame) -> Value {
+pub(crate) fn frame(value: &CanFrame) -> Value {
     json!({"identifier":value.identifier().raw(),"extended":value.identifier().is_extended(),"frame_form":form(value.form()),"dlc":value.data_length_code(),"data":value.payload(),"fd_flags":value.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))})
 }
 
-fn form(value: CanFrameForm) -> &'static str {
+pub(crate) fn form(value: CanFrameForm) -> &'static str {
     match value {
         CanFrameForm::ClassicData => "classic_data",
         CanFrameForm::ClassicRemote => "classic_remote",

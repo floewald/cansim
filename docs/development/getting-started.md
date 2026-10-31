@@ -5,8 +5,9 @@
 This repository has a pinned Rust Cargo workspace,
 the transport-independent `cansim-core` domain crate, a separate `motor-v1`
 fixture, a thin application report/CLI layer, and a portable `cargo xtask`
-quality gate. An experimental Tauri/React desktop tracer probe also exists;
-it renders bounded, read-only pages from fixed virtual motor sessions. There are
+quality gate. The Tauri/React desktop includes a manually stepped virtual servo
+workspace with a panel, chart, raw trace and saved-recording reader, alongside
+earlier bounded historical tracer views. There are
 also separately guarded physical serial adapters and ESP-IDF firmware with
 opt-in bench commands. An optional GitHub Actions mirror is prepared but
 **disabled** to reserve free minutes for another repository. Hardware checks
@@ -134,9 +135,12 @@ npm run build
 npm run tauri dev
 ```
 
-It offers fixed virtual presets, a paged observation view, and a raw-row
-inspector, plus separate development-recording, fake-bench, receive-only H1,
-and guarded H2 views. The physical views require explicit port selection;
+It starts in Bench with a bundled virtual servo example; Operate contains its
+panel, chart and raw trace, while Analysis reads saved virtual recordings.
+The [software-only demo guide](../user-guide/demo-getting-started.md) provides
+the presenter's complete route. The desktop also offers historical fixtures,
+development-recording and fake-bench views, plus separate physical tools.
+The physical views require explicit port selection;
 H2 can send only one fixed motor target per grant. See the
 [demo guide](../user-guide/demo-getting-started.md) for hardware steps and
 non-claims. Before changing its backend mapping, run
@@ -144,13 +148,12 @@ non-claims. Before changing its backend mapping, run
 `cargo check -p cansim-desktop`. See the
 [desktop-tracer plan](../plans/tauri-desktop-tracer-probe.md) for its limits.
 
-The first window shell opens **Analysis** by default. Its toolbar selects the
-virtual motor or development recording inspector. **Operate** contains the
-existing fake Motor Bench and explicit-port H1/H2 tools. **Bench** now offers
-the [virtual motor workspace](../user-guide/motor-workspace.md): explicitly load
-a saved definition/bundled example, Start, choose targets and manually Advance
-the native virtual clock. It has no hardware authority. Hardware offers explicit
-read-only discovery and separately saved CAN bindings, not a device editor. The narrow
+**Bench** offers the [virtual motor workspace](../user-guide/motor-workspace.md):
+explicitly load a saved definition or bundled example there, then use Operate
+to Start, choose targets and manually Advance the virtual clock. This has no
+hardware authority. Analysis also offers historical fixture and development
+recording views in its source selector. Hardware offers explicit read-only
+discovery and separately saved CAN bindings, not a device editor. The narrow
 left activity bar switches workspaces; **Settings** at its bottom opens a
 separate full-width view, with Appearance offering System, Dark and Light.
 Settings starts closed; **Back to workspace** or a workspace button returns
@@ -161,12 +164,9 @@ diagnostic concerns. Live node monitoring is not implemented yet. Navigation
 does not disconnect visited ESP tools; use their explicit lifecycle controls
 in Operate. Before reloading development UI, Disarm and Disconnect physical
 sessions: these navigation tests do not cover development reloads. See the
-[shell checkpoint](../plans/workbench-window-shell.md) for non-claims and
-future detached windows.
-
-The combined chart/frames/control-panel mock is not the application's current
-layout: the real app still contains the earlier fixture views. Docking and
-the integrated measurement workspace are subsequent slices.
+[shell checkpoint](../plans/workbench-window-shell.md) for its original scope
+and the [workbench layout guide](../user-guide/workbench-layout.md) for current
+virtual pane and detached-graphics behavior.
 
 ### Background ESP recording backend
 

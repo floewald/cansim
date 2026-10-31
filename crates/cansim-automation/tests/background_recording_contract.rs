@@ -10,7 +10,9 @@ fn raw(value: Value) -> Box<RawValue> {
     RawValue::from_string(value.to_string()).unwrap()
 }
 fn call(client: &mut DesktopClient, name: &str, arguments: Value) -> Value {
-    let result = client.call_tool(name, &raw(arguments)).unwrap();
+    let result = client
+        .call_tool(name, &raw(arguments))
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
     assert_eq!(result["isError"], false, "{result}");
     let content = result["structuredContent"].clone();
     assert_eq!(
@@ -104,6 +106,10 @@ fn actual_socket_jobs_share_recording_identity_and_original_reader_facts() {
         json!({"recording_id":recording["id"]}),
     );
     let read = wait(&mut client, &opened["id"]);
+    assert_eq!(
+        read["page"]["status_samples"][0], status,
+        "MCP saved status must preserve the original live sample and its raw identity"
+    );
     let facts = read["page"]["facts"].as_array().unwrap();
     assert!(
         facts
@@ -147,6 +153,42 @@ fn actual_socket_jobs_share_recording_identity_and_original_reader_facts() {
             .virtual_time_ns,
         100_000_000
     );
+    // A new read-only desktop owner must discover and inspect the same file
+    // without creating a session or granting virtual-control access.
+    let mut restarted = BackgroundVirtualWorkspace::default();
+    restarted
+        .bind_recording_directory(directory.clone())
+        .unwrap();
+    let restarted = Arc::new(Mutex::new(restarted));
+    let mut bridge = DesktopBridge::start(restarted.clone(), false).unwrap();
+    let mut reader = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let discover = call(&mut reader, "cansim_recording_discover", json!({}));
+    let discovered = wait(&mut reader, &discover["id"]);
+    let candidates = discovered["catalog"].as_array().unwrap();
+    assert_eq!(candidates.len(), 1);
+    let opened = call(
+        &mut reader,
+        "cansim_recording_catalog_open",
+        json!({"recording_id":candidates[0]["id"]}),
+    );
+    let historical = wait(&mut reader, &opened["id"]);
+    assert_eq!(historical["page"]["facts"], read["page"]["facts"]);
+    assert_eq!(historical["page"]["profile"], "motor-target-v1");
+    assert_eq!(
+        call(&mut reader, "cansim_session_inspect", json!({}))["has_workspace"],
+        false
+    );
+    assert!(
+        reader
+            .call_tool(
+                "cansim_recording_catalog_open",
+                &raw(json!({"recording_id":"/tmp/not-owned"}))
+            )
+            .unwrap()["isError"]
+            .as_bool()
+            .unwrap()
+    );
+    bridge.close().unwrap();
     std::fs::remove_dir_all(directory).unwrap();
 }
 
@@ -317,7 +359,34 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
     // connection notification to establish any permission.
     let meta = json!({"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{"virtualControl":true}});
     let listed = request("tools/list", json!({"_meta":meta}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 7);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 16);
+    for name in ["cansim_recording_discover", "cansim_recording_catalog_open"] {
+        assert!(
+            listed["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == name)
+        );
+    }
+    for name in [
+        "cansim_recording_discover",
+        "cansim_recording_catalog_open",
+        "cansim_recording_open",
+        "cansim_recording_page",
+    ] {
+        let tool = listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap();
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(
+            tool["annotations"]["idempotentHint"], false,
+            "{name} admits a job and cannot be blindly retried"
+        );
+    }
     assert!(
         !listed["result"]["tools"]
             .as_array()
@@ -325,9 +394,20 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
             .iter()
             .any(|tool| tool["name"] == "cansim_recording_save")
     );
+    assert!(
+        !listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|tool| tool["name"] == "cansim_recording_discard")
+    );
     for (name, args) in [
         (
             "cansim_recording_save",
+            json!({"session_token":"foreign:1","expected_revision":"0"}),
+        ),
+        (
+            "cansim_recording_discard",
             json!({"session_token":"foreign:1","expected_revision":"0"}),
         ),
         (
@@ -346,6 +426,14 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
             "cansim_recording_open",
             json!({"recording_id":"foreign","path":"/tmp/never-open"}),
         ),
+        (
+            "cansim_recording_catalog_open",
+            json!({"recording_id":"foreign","path":"/tmp/never-open"}),
+        ),
+        (
+            "cansim_recording_discover",
+            json!({"path":"/tmp/never-open"}),
+        ),
     ] {
         assert!(
             request(
@@ -362,4 +450,232 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
     assert_eq!(foreign["result"]["isError"], true);
     assert_eq!(owner.lock().unwrap().revision(), 0);
     assert!(owner.lock().unwrap().current().is_err());
+}
+
+#[test]
+fn attached_control_must_explicitly_discard_the_current_unsaved_recording_before_replacement() {
+    let directory = std::env::temp_dir().join(format!(
+        "cansim-background-discard-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&directory).unwrap();
+    let mut runtime = BackgroundVirtualWorkspace::default();
+    runtime.bind_recording_directory(directory.clone()).unwrap();
+    let owner = Arc::new(Mutex::new(runtime));
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let definition = include_str!("../../../examples/motor-workspace/bench.workspace.json");
+    let ready = call(
+        &mut client,
+        "cansim_workspace_open",
+        json!({"document":definition,"expected_revision":"0"}),
+    );
+    let token = ready["session_token"].clone();
+    let admitted = call(
+        &mut client,
+        "cansim_virtual_start",
+        json!({"session_token":token,"expected_revision":ready["revision"]}),
+    );
+    wait(&mut client, &admitted["job"]["id"]);
+    let started = call(&mut client, "cansim_session_inspect", json!({}));
+    let running_discard = client
+        .call_tool(
+            "cansim_recording_discard",
+            &raw(json!({"session_token":token,"expected_revision":started["revision"]})),
+        )
+        .unwrap();
+    assert_eq!(running_discard["isError"], true);
+    let stopped = call(
+        &mut client,
+        "cansim_virtual_stop",
+        json!({"session_token":token,"expected_revision":started["revision"]}),
+    );
+    assert_eq!(stopped["recording"]["state"], "stopped");
+    let recording_id = stopped["recording"]["id"].clone();
+    // Even when the desktop grants virtual control, an attached MCP client
+    // launched read-only must not widen its own authority.
+    let mut reader =
+        cansim_automation::McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    let init = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"readonly-discard","version":"1"}}});
+    reader
+        .handle_line(&serde_json::to_vec(&init).unwrap())
+        .unwrap();
+    let attempt = json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"cansim_recording_discard","arguments":{"session_token":token,"expected_revision":stopped["revision"]},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}});
+    let denied = reader
+        .handle_line(&serde_json::to_vec(&attempt).unwrap())
+        .unwrap();
+    assert!(denied["error"].is_object());
+    for (name, args) in [
+        (
+            "cansim_virtual_new_run",
+            json!({"session_token":token,"expected_revision":stopped["revision"]}),
+        ),
+        (
+            "cansim_workspace_open",
+            json!({"document":definition,"expected_revision":stopped["revision"]}),
+        ),
+    ] {
+        let response = client.call_tool(name, &raw(args)).unwrap();
+        assert_eq!(response["isError"], true, "{name}: {response}");
+    }
+    // Neither absent/stale authority nor malformed selectors can grant discard.
+    for args in [
+        json!({"session_token":token}),
+        json!({"session_token":token,"expected_revision":started["revision"]}),
+        json!({"session_token":token,"expected_revision":stopped["revision"],"extra":true}),
+    ] {
+        let response = client.call_tool("cansim_recording_discard", &raw(args));
+        assert!(response.is_err() || response.unwrap()["isError"] == true);
+    }
+    let unchanged = call(&mut client, "cansim_session_inspect", json!({}));
+    assert_eq!(unchanged["revision"], stopped["revision"]);
+    assert_eq!(unchanged["recording"]["state"], "stopped");
+    let discarded = call(
+        &mut client,
+        "cansim_recording_discard",
+        json!({"session_token":token,"expected_revision":stopped["revision"]}),
+    );
+    assert_eq!(discarded["recording"]["state"], "discarded");
+    assert_ne!(discarded["revision"], stopped["revision"]);
+    let save = client
+        .call_tool(
+            "cansim_recording_save",
+            &raw(json!({"session_token":token,"expected_revision":discarded["revision"]})),
+        )
+        .unwrap();
+    assert_eq!(save["isError"], true);
+    let next = call(
+        &mut client,
+        "cansim_virtual_new_run",
+        json!({"session_token":token,"expected_revision":discarded["revision"]}),
+    );
+    assert_ne!(next["session_token"], token);
+    let attempts = call(&mut client, "cansim_recordings_list", json!({}));
+    assert_eq!(attempts["recordings"][0]["id"], recording_id);
+    assert_eq!(attempts["recordings"][0]["state"], "discarded");
+    assert!(
+        std::fs::read_dir(&directory).unwrap().next().is_some(),
+        "discard must not delete the artifact"
+    );
+    assert!(
+        client
+            .call_tool(
+                "cansim_recording_discard",
+                &raw(json!({"session_token":token,"expected_revision":next["revision"]}))
+            )
+            .unwrap()["isError"]
+            == true
+    );
+    bridge.close().unwrap();
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn discard_is_discoverable_only_with_virtual_control_and_requires_revision() {
+    use cansim_automation::McpServer;
+    use std::sync::atomic::AtomicBool;
+    let owner = Arc::new(Mutex::new(BackgroundVirtualWorkspace::default()));
+    let mut server = McpServer::shared(owner, Arc::new(AtomicBool::new(true)), true).unwrap();
+    let initialize = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"discard-contract","version":"1"}}});
+    server
+        .handle_line(&serde_json::to_vec(&initialize).unwrap())
+        .unwrap();
+    let listed = server.handle_line(&serde_json::to_vec(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}})).unwrap()).unwrap();
+    let entry = listed["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "cansim_recording_discard")
+        .unwrap();
+    assert_eq!(entry["annotations"]["readOnlyHint"], false);
+    assert_eq!(entry["annotations"]["idempotentHint"], false);
+    assert!(
+        entry["inputSchema"]["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("session_token"))
+    );
+    assert!(
+        entry["inputSchema"]["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("expected_revision"))
+    );
+    assert_eq!(entry["inputSchema"]["additionalProperties"], false);
+}
+
+#[test]
+fn attached_client_can_explicitly_discard_a_failed_recording_attempt() {
+    let root = std::env::temp_dir().join(format!(
+        "cansim-failed-discard-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let blocked = root.join("recording-root");
+    let mut runtime = BackgroundVirtualWorkspace::default();
+    runtime.bind_recording_directory(blocked.clone()).unwrap();
+    // The selected storage root is an ordinary file: real worker setup fails
+    // without relying on permissions, platform-specific faults or HIL.
+    std::fs::write(&blocked, b"not a directory").unwrap();
+    let mut bridge = DesktopBridge::start(Arc::new(Mutex::new(runtime)), true).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let definition = include_str!("../../../examples/motor-workspace/bench.workspace.json");
+    let ready = call(
+        &mut client,
+        "cansim_workspace_open",
+        json!({"document":definition,"expected_revision":"0"}),
+    );
+    let token = ready["session_token"].clone();
+    let admitted = call(
+        &mut client,
+        "cansim_virtual_start",
+        json!({"session_token":token,"expected_revision":ready["revision"]}),
+    );
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let failed_job = loop {
+        let job = call(
+            &mut client,
+            "cansim_job_inspect",
+            json!({"job_id":admitted["job"]["id"]}),
+        );
+        if job["state"] != "running" {
+            break job;
+        }
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(failed_job["state"], "failed");
+    let failed = call(&mut client, "cansim_session_inspect", json!({}));
+    assert_eq!(failed["recording"]["state"], "failed");
+    let refusal = client
+        .call_tool(
+            "cansim_virtual_new_run",
+            &raw(json!({"session_token":token,"expected_revision":failed["revision"]})),
+        )
+        .unwrap();
+    assert_eq!(refusal["isError"], true);
+    let discarded = call(
+        &mut client,
+        "cansim_recording_discard",
+        json!({"session_token":token,"expected_revision":failed["revision"]}),
+    );
+    assert_eq!(discarded["recording"]["state"], "discarded");
+    assert!(discarded["recording"]["failure"].is_string());
+    let next = call(
+        &mut client,
+        "cansim_virtual_new_run",
+        json!({"session_token":token,"expected_revision":discarded["revision"]}),
+    );
+    assert_ne!(next["session_token"], token);
+    assert_eq!(std::fs::read(&blocked).unwrap(), b"not a directory");
+    bridge.close().unwrap();
+    std::fs::remove_dir_all(root).unwrap();
 }

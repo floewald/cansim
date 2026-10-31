@@ -64,7 +64,131 @@ fn modern_discovery_and_tools_operate_without_initialize_on_the_same_owner() {
     assert_eq!(listed["result"]["resultType"], "complete");
     assert_eq!(listed["result"]["ttlMs"], 0);
     assert_eq!(listed["result"]["cacheScope"], "private");
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 9);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 24);
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_arxml_watch"
+                && item["annotations"]["readOnlyHint"] == true)
+    );
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_virtual_can_lin_demo")
+    );
+    let mixed = tool(&mut server, 106, "cansim_virtual_can_lin_demo", json!({}));
+    assert_eq!(
+        mixed["result"]["structuredContent"]["events"]
+            .as_array()
+            .unwrap()
+            .len(),
+        16
+    );
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_virtual_fd_arxml_demo")
+    );
+    let fd = tool(&mut server, 105, "cansim_virtual_fd_arxml_demo", json!({}));
+    assert_eq!(
+        fd["result"]["structuredContent"]["decode"]["samples"][0]["raw_value"],
+        "677"
+    );
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_virtual_motor_project_run")
+    );
+    let project = tool(
+        &mut server,
+        104,
+        "cansim_virtual_motor_project_run",
+        json!({"document":include_str!("../../../examples/virtual-project/two-motor-project.json")}),
+    );
+    assert_eq!(
+        project["result"]["structuredContent"]["motors"][0]["position_ticks"],
+        10
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    let matrix_tool = listed["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["name"] == "cansim_arxml_matrix_inspect")
+        .unwrap();
+    assert_eq!(matrix_tool["annotations"]["readOnlyHint"], true);
+    let matrix = tool(
+        &mut server,
+        103,
+        "cansim_arxml_matrix_inspect",
+        json!({"document":include_str!("../../../examples/arxml/virtual-servo.arxml")}),
+    );
+    assert_eq!(matrix["result"]["resultType"], "complete");
+    assert_eq!(
+        matrix["result"]["structuredContent"]["profile"],
+        "cansim-arxml-can-v1"
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_servo_panel_create")
+    );
+    let panel = tool(
+        &mut server,
+        102,
+        "cansim_servo_panel_create",
+        json!({"panel_title":"Demo","low_label":"Low","low_target_ticks":400,"high_label":"High","high_target_ticks":600}),
+    );
+    assert_eq!(panel["result"]["resultType"], "complete");
+    assert_eq!(
+        panel["result"]["structuredContent"]["ownership"],
+        "inert_draft"
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_virtual_lin_demo")
+    );
+    let lin = tool(&mut server, 101, "cansim_virtual_lin_demo", json!({}));
+    assert_eq!(lin["result"]["resultType"], "complete");
+    assert_eq!(
+        lin["result"]["structuredContent"]["events"][1]["checksum"],
+        0x96
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    assert!(
+        listed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "cansim_virtual_two_motor_demo")
+    );
+    let demo = tool(
+        &mut server,
+        100,
+        "cansim_virtual_two_motor_demo",
+        json!({"target_a":600,"target_b":0}),
+    );
+    assert_eq!(demo["result"]["resultType"], "complete");
+    assert_eq!(
+        demo["result"]["structuredContent"]["motors"][0]["position_ticks"],
+        10
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
     let opened = tool(
         &mut server,
         3,

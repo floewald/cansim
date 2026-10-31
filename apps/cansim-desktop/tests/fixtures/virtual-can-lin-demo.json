@@ -1,0 +1,390 @@
+{
+  "api_version": 1,
+  "events": [
+    {
+      "at_ns": "0",
+      "capture_point": "virtual_bus_monitor",
+      "caused_by_tx": "1",
+      "dispatch_order": null,
+      "endpoint": "1",
+      "event_order": "1",
+      "frame": {
+        "data": [
+          88,
+          2,
+          1
+        ],
+        "dlc": 3,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 256,
+        "identifier_format": "standard"
+      },
+      "network_id": "can_demo",
+      "protocol": "can",
+      "provenance": {
+        "id": "1",
+        "kind": "virtual_actor"
+      },
+      "sequence": "3",
+      "source_participant": "controller",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "10000000",
+      "capture_point": "virtual_bus_monitor",
+      "caused_by_tx": "2",
+      "dispatch_order": "3",
+      "endpoint": "1",
+      "event_order": "2",
+      "frame": {
+        "data": [
+          1,
+          0,
+          88,
+          2,
+          3,
+          0,
+          100,
+          0
+        ],
+        "dlc": 8,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "identifier_format": "standard"
+      },
+      "network_id": "can_demo",
+      "protocol": "can",
+      "provenance": {
+        "id": "2",
+        "kind": "virtual_actor"
+      },
+      "sequence": "7",
+      "source_participant": "motor_ecu",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "10000000",
+      "break": "symbolic",
+      "dispatch_order": "4",
+      "event_order": "3",
+      "identifier": 16,
+      "kind": "header",
+      "network_id": "lin_demo",
+      "protected_identifier": 80,
+      "protocol": "lin",
+      "sequence": "1",
+      "source_participant": "lin_controller",
+      "source_port": "lin",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "10000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "dispatch_order": "4",
+      "event_order": "4",
+      "header_sequence": "1",
+      "kind": "response",
+      "network_id": "lin_demo",
+      "protocol": "lin",
+      "responder": "lin_responder",
+      "sequence": "2",
+      "source_participant": "lin_responder",
+      "source_port": "lin"
+    },
+    {
+      "at_ns": "20000000",
+      "capture_point": "virtual_bus_monitor",
+      "caused_by_tx": "3",
+      "dispatch_order": "6",
+      "endpoint": "1",
+      "event_order": "5",
+      "frame": {
+        "data": [
+          2,
+          0,
+          88,
+          2,
+          3,
+          1,
+          100,
+          0
+        ],
+        "dlc": 8,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "identifier_format": "standard"
+      },
+      "network_id": "can_demo",
+      "protocol": "can",
+      "provenance": {
+        "id": "2",
+        "kind": "virtual_actor"
+      },
+      "sequence": "11",
+      "source_participant": "motor_ecu",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "20000000",
+      "break": "symbolic",
+      "dispatch_order": "7",
+      "event_order": "6",
+      "identifier": 16,
+      "kind": "header",
+      "network_id": "lin_demo",
+      "protected_identifier": 80,
+      "protocol": "lin",
+      "sequence": "3",
+      "source_participant": "lin_controller",
+      "source_port": "lin",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "20000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "dispatch_order": "7",
+      "event_order": "7",
+      "header_sequence": "3",
+      "kind": "response",
+      "network_id": "lin_demo",
+      "protocol": "lin",
+      "responder": "lin_responder",
+      "sequence": "4",
+      "source_participant": "lin_responder",
+      "source_port": "lin"
+    },
+    {
+      "at_ns": "30000000",
+      "capture_point": "virtual_bus_monitor",
+      "caused_by_tx": "4",
+      "dispatch_order": "9",
+      "endpoint": "1",
+      "event_order": "8",
+      "frame": {
+        "data": [
+          3,
+          0,
+          88,
+          2,
+          3,
+          2,
+          100,
+          0
+        ],
+        "dlc": 8,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "identifier_format": "standard"
+      },
+      "network_id": "can_demo",
+      "protocol": "can",
+      "provenance": {
+        "id": "2",
+        "kind": "virtual_actor"
+      },
+      "sequence": "15",
+      "source_participant": "motor_ecu",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "30000000",
+      "break": "symbolic",
+      "dispatch_order": "10",
+      "event_order": "9",
+      "identifier": 16,
+      "kind": "header",
+      "network_id": "lin_demo",
+      "protected_identifier": 80,
+      "protocol": "lin",
+      "sequence": "5",
+      "source_participant": "lin_controller",
+      "source_port": "lin",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "30000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "dispatch_order": "10",
+      "event_order": "10",
+      "header_sequence": "5",
+      "kind": "response",
+      "network_id": "lin_demo",
+      "protocol": "lin",
+      "responder": "lin_responder",
+      "sequence": "6",
+      "source_participant": "lin_responder",
+      "source_port": "lin"
+    },
+    {
+      "at_ns": "40000000",
+      "capture_point": "virtual_bus_monitor",
+      "caused_by_tx": "5",
+      "dispatch_order": "12",
+      "endpoint": "1",
+      "event_order": "11",
+      "frame": {
+        "data": [
+          4,
+          0,
+          88,
+          2,
+          3,
+          3,
+          100,
+          0
+        ],
+        "dlc": 8,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "identifier_format": "standard"
+      },
+      "network_id": "can_demo",
+      "protocol": "can",
+      "provenance": {
+        "id": "2",
+        "kind": "virtual_actor"
+      },
+      "sequence": "19",
+      "source_participant": "motor_ecu",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "40000000",
+      "break": "symbolic",
+      "dispatch_order": "13",
+      "event_order": "12",
+      "identifier": 16,
+      "kind": "header",
+      "network_id": "lin_demo",
+      "protected_identifier": 80,
+      "protocol": "lin",
+      "sequence": "7",
+      "source_participant": "lin_controller",
+      "source_port": "lin",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "40000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "dispatch_order": "13",
+      "event_order": "13",
+      "header_sequence": "7",
+      "kind": "response",
+      "network_id": "lin_demo",
+      "protocol": "lin",
+      "responder": "lin_responder",
+      "sequence": "8",
+      "source_participant": "lin_responder",
+      "source_port": "lin"
+    },
+    {
+      "at_ns": "50000000",
+      "capture_point": "virtual_bus_monitor",
+      "caused_by_tx": "6",
+      "dispatch_order": "15",
+      "endpoint": "1",
+      "event_order": "14",
+      "frame": {
+        "data": [
+          5,
+          0,
+          88,
+          2,
+          3,
+          4,
+          100,
+          0
+        ],
+        "dlc": 8,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 257,
+        "identifier_format": "standard"
+      },
+      "network_id": "can_demo",
+      "protocol": "can",
+      "provenance": {
+        "id": "2",
+        "kind": "virtual_actor"
+      },
+      "sequence": "23",
+      "source_participant": "motor_ecu",
+      "source_port": "can"
+    },
+    {
+      "at_ns": "50000000",
+      "break": "symbolic",
+      "dispatch_order": "16",
+      "event_order": "15",
+      "identifier": 16,
+      "kind": "header",
+      "network_id": "lin_demo",
+      "protected_identifier": 80,
+      "protocol": "lin",
+      "sequence": "9",
+      "source_participant": "lin_controller",
+      "source_port": "lin",
+      "sync_byte": 85
+    },
+    {
+      "at_ns": "50000000",
+      "checksum": 150,
+      "data": [
+        74,
+        85,
+        147,
+        229
+      ],
+      "dispatch_order": "16",
+      "event_order": "16",
+      "header_sequence": "9",
+      "kind": "response",
+      "network_id": "lin_demo",
+      "protocol": "lin",
+      "responder": "lin_responder",
+      "sequence": "10",
+      "source_participant": "lin_responder",
+      "source_port": "lin"
+    }
+  ],
+  "evidence": "One 50 ms logical virtual scheduler, typed CAN observations and LIN header/response events. No forwarding, recording, LDF, physical bus or wire timing.",
+  "motor": {
+    "position_ticks": 5,
+    "target_ticks": 600
+  },
+  "ownership": "isolated_can_lin_demo",
+  "profiles": {
+    "can": "motor-target-v1",
+    "lin": "lin-unconditional-enhanced-v1"
+  },
+  "virtual_time_ns": "50000000"
+}

@@ -56,6 +56,11 @@ exhausted. No request is retried automatically after a lost reply. The desktop
 UI retains an uncertainty warning until explicit Refresh/recovery; periodic
 refresh alone does not acknowledge a possibly completed action.
 
+Socket read errors include bounded error category, OS code, elapsed and
+remaining time, and received-byte count to aid diagnosis. They do not include
+the request contents or credential. A timeout or failed reply does not establish
+whether an earlier admitted operation completed.
+
 Trust boundary: an OS-random256-bit bearer credential prevents accidental or
 unauthorized local clients, not malicious software running as the same account.
 An unauthenticated peer can temporarily occupy the serialized listener until
@@ -83,22 +88,36 @@ the UI shows the stage and confirmed fact writes, a lower bound after failure.
 2. Stop the virtual run. Stop freezes execution; it does **not** save the file.
 3. Choose **Save recording**, then wait for success. Failed storage is never
    presented as a clean save and cannot be retried to hide the failure.
-4. Expand **Saved recordings** below the charts. Select an owned attempt and
-   Open it. The immutable reader shows original typed facts and up to256 facts
-   per page; paging never replays the model or transmits anything.
+4. After Save succeeds, choose **Review saved recordings**. In Analysis, select
+   an owned attempt and choose **Open virtual recording**. Alternatively, open
+   **Analysis → Saved virtual recordings** directly. The immutable reader
+   shows original typed facts and up to256 facts per page; paging never replays
+   the model or transmits anything. Review does not replace an existing reader
+   selection automatically.
 
-Control-enabled desktop attachment exposes14 tools rather than the9 legacy
-memory-only tools. Read-only attachment exposes7, including these readers:
+A stopped or failed recording protects its run from replacement until Save
+finishes or you explicitly discard the recording. Discard gives up the current
+run's clean Save opportunity; it does not delete the existing files or attempt
+metadata. Existing files may be incomplete, and an inspectable verified prefix
+is not a clean saved recording. Failed recordings cannot be cleanly saved, so
+discard them deliberately before replacing their run. A running session or busy
+storage job must finish first. Discard does not itself open or start a new run.
+
+Desktop attachment includes the following recording tools. Availability depends
+on the desktop grant; use `tools/list` for the current complete inventory:
 
 | Tool | Arguments / result |
 | --- | --- |
 | `cansim_recordings_list` | No arguments; process-owned attempt handles, state and confirmed/finalized counts. |
+| `cansim_recording_discover` | No arguments; starts a background scan of the host-selected virtual recording folder. Poll its job to get at most128 candidate handles and labels; candidates are not verified recordings. |
+| `cansim_recording_catalog_open` | `recording_id` from the latest successful discovery; starts the same immutable reader job. A later successful discovery or changed root invalidates older catalog handles. |
 | `cansim_job_inspect` | `job_id`; running/succeeded/failed, stage, error and any recording/page result. |
 | `cansim_recording_open` | `recording_id` from the owned list; returns a reader job, then an `inspection_id` and initial page. |
 | `cansim_recording_page` | `inspection_id`, `first_sequence` as a nonzero decimal string, `limit`1..256; returns a reader job for that immutable range. |
 | `cansim_recording_save` | Virtual-control only: exact `session_token` and `expected_revision`; stopped/completed healthy recording required. |
+| `cansim_recording_discard` | Virtual-control only: exact current `session_token` and `expected_revision`; explicitly gives up clean Save for the current unsaved or failed attempt without deleting its files or replacing the run. Inspect the returned revision before later replacement. |
 
-After any admitted mutation, use `cansim_job_inspect` until terminal, then
+After any admitted background mutation, use `cansim_job_inspect` until terminal, then
 `cansim_session_inspect` for the latest revision. Use unique request IDs on
 every poll. `cansim_recording_page` is admitted once, then inspect its job;
 do not repeatedly open/read to poll. Example Save arguments:
@@ -118,18 +137,183 @@ Limits are process-local:8 retained attempts,16 terminal job results and4
 retained reader inspections, with no automatic file deletion/overwrite or
 attempt/inspection eviction. Old terminal job results do expire. A newly
 opened reader consumes an inspection slot; reuse its
-ID for paging. There is no close/forget or restart-discovery/import UI yet.
+ID for paging. There is no close/forget or arbitrary-file import UI yet.
+After restart, enable shared-desktop AI access and call `cansim_recording_discover`
+with `{}`; poll the returned job with `cansim_job_inspect`, then pass an entry's
+`id` to `cansim_recording_catalog_open` and poll that job. Discovery needs no
+open workspace and accepts no path. It scans at most1024 entries and returns at
+most128 candidates, reporting an error rather than a partial list on overflow.
+Names identify candidates, not their profile or finalization. Open verifies the
+existing `motor-target-v1` format and returns finalized evidence, an unclean
+verified prefix or an error. A prefix is not proof that a different process has
+stopped writing. Current-process attempts remain in `cansim_recordings_list`.
+Use a trusted local recording root: this discovery and existing reader are not
+designed to resist another local actor replacing files or nested symlinks during
+inspection. They do not expose an arbitrary path argument to the client.
 Restart loses handles, not the files; closing without Save may leave a verified
 unclean prefix. Maximum virtual duration/input bounds still apply. Save is a
 local durability receipt, not universal power-loss or hardware-capture proof.
 
 If a reply is lost, inspect the session/job; never blindly repeat a mutation.
+Discovery, Open and page calls are also non-idempotent job admissions: they may
+invalidate catalog handles or consume bounded job/reader slots, so do not retry
+them automatically after an uncertain reply.
 The UI preserves uncertainty until explicit acknowledgement. If a terminal job
 has expired, recovery may release the presentation's busy state only after the
 owner reports no active job; it does not recover the missing result or claim
 success. Disable access prevents new admission but does not cancel an admitted
 worker. Client EOF/view close neither Stop nor Save. These are Cansim jobs,
 not the optional MCP task protocol, and a hung filesystem cannot be preempted.
+
+## Interpret the virtual servo trace with ARXML
+
+In the virtual workspace, choose **Select bundled ARXML example**, then start
+the virtual run, apply an action and advance time. The ARXML interpretation
+shows named unsigned raw values linked to the original trace rows. You can
+instead select a local `.arxml` file; it is read into the application and is
+not saved as project configuration. Clearing the selection does not change the
+run. A new run requires a new selection. The example's offset-probe frame is
+for parser verification; the servo model does not emit it.
+
+This is a deliberately restricted first importer, not general K-matrix or
+AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
+frames and explicitly tagged 16-byte CAN FD data frames, with unsigned
+little-endian signals. The servo workspace itself emits Classic frames only.
+The profile accepts the
+restricted `TEXTTABLE` labels described below for matrix exploration, but this
+trace displays raw values and, when the selected definition supplies one for
+the observed raw value, its named-value label or supported exact LINEAR
+conversion and unit.
+Unsupported content fails rather than being interpreted approximately. The
+selected channel is an interpretation bound to the fixed virtual motor bus,
+not independent evidence of a channel. The source is limited to 32768 UTF-8
+bytes; full structural restrictions and the independent-check limitation are
+in the [slice plan](../plans/arxml-virtual-trace.md) and the separate
+[FD tracer](../plans/virtual-fd-arxml-trace.md). No schema validation,
+general FD compatibility, LIN, hardware operation or saved-recording decode is implied.
+
+The same in-memory selection is visible to an attached AI client. Read-only
+access permits `cansim_arxml_inspect` and `cansim_arxml_decode`; selecting or
+clearing requires virtual-control access. To select, inspect the session and
+selection, then call `cansim_arxml_select` with the complete inline `document`,
+the session's `session_token` and `revision` as `expected_revision`, and the
+selection's `selection_revision` as `expected_selection_revision`. The tool
+catalog includes the complete bundled example. Clear uses the same three
+identity/revision arguments without `document`. No tool accepts a file path.
+The 65536-byte encoded MCP request limit also applies, so JSON escaping can
+make an otherwise acceptable document too large for a request.
+
+The decode response identifies the run, selection revision, SHA-256 digest,
+virtual time and omitted observations, and includes original frames with each
+result. Each sample's zero-based `signal_index` refers to that response's
+`signal_names` array; `raw_value` is a decimal string. A sample with an
+imported label also has a zero-based `label_index` into that response's
+`label_catalog` array. The index is local to this response and its selected
+source; a sample without `label_index` has no label for that raw value and is
+not automatically invalid. If the signal has a supported linear conversion,
+`physical_value` supplies a reduced signed `numerator`, positive `denominator`
+and exact `display`, all decimal strings except that `display` can be a reduced
+fraction. Its nullable `unit_index` selects `unit_catalog` for this response;
+the unit describes the converted value, not the raw bits. Neither the value nor
+unit implies a declared valid range. Labels and conversions interpret the original frame; they are not
+raw evidence, observed motor movement, or stored recording facts. Match those
+identities before associating it with another snapshot;
+omitted retained rows are not evidence of bus loss. Selection and decoding
+refuse while a desktop background job owns the run. On stale or uncertain
+results, inspect again and decide deliberately; do not automatically retry.
+
+### Watch signals in the retained virtual trace
+
+`cansim_arxml_watch` is read-only. Pass the current composite `session_token`,
+`expected_revision` and `expected_selection_revision` obtained from the
+session and ARXML-selection inspections. A stale owner, run or selection is
+refused; inspect again deliberately rather than assuming an old selection
+belongs to a replacement. The response lists every signal in the currently
+bound definition, including signals that have not been observed. Its identity
+is the returned definition digest and channel path plus each item's standard
+identifier, `frame_form`, `message_name` and `signal_name`.
+
+Each item's `sample` is null when there is no successfully decoded matching
+observation in the retained window; a non-null raw value `"0"` is an actual
+observation. A sample includes its original sequence, virtual time, endpoint,
+capture point, actor provenance, frame and bytes, plus any defined label or
+exact conversion. A separate `later_rejection`, when present, identifies a
+newer matching-ID frame the decoder rejected: the sample remains the last
+successfully decoded value, not proof of the current value. The response also
+reports the number of omitted older observations. It does not establish
+freshness, declared validity, physical feedback, or a saved panel binding.
+
+This operation returns the whole bounded catalogue (up to 16 signals) so a
+client can choose an item using its complete identity; it does not persist a
+client's choice or alter the selected definition. The independent matrix
+explorer is not automatically bound to a run.
+
+## Inspect an ARXML matrix without a run
+
+`cansim_arxml_matrix_inspect` accepts `{"document": "..."}` with the complete
+inline source. It is available to read-only standalone and attached clients.
+It does not select an interpretation, start or alter a run, read a path,
+persist the source or grant control. For example, from the repository root,
+after building the standalone server, this sends the bundled example:
+
+```sh
+python - <<'PY'
+import json
+import subprocess
+from pathlib import Path
+
+source = Path('examples/arxml/virtual-servo.arxml').read_text(encoding='utf-8')
+requests = [
+    {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+        'protocolVersion': '2025-11-25', 'capabilities': {},
+        'clientInfo': {'name': 'matrix-example', 'version': '1'}}},
+    {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+    {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {
+        'name': 'cansim_arxml_matrix_inspect', 'arguments': {'document': source}}},
+]
+server = subprocess.run(['target/debug/cansim-automation'],
+                        input=''.join(json.dumps(item) + '\n' for item in requests),
+                        text=True, capture_output=True, check=True)
+reply = json.loads(server.stdout.splitlines()[-1])['result']
+if reply['isError']:
+    raise RuntimeError(reply['content'][0]['text'])
+print(json.dumps(reply['structuredContent'], indent=2))
+PY
+```
+
+The result contains `profile`, the SHA-256 `source_digest`, and one `channel`
+with `name`, `path`, and `messages`. Each message has `name`, decimal CAN
+`identifier`, expected `frame_form`, byte `payload_length`, and `signals`; each signal reports `name`,
+absolute frame `start_bit`, `bit_length`, `encoding`, `raw_minimum`,
+`raw_maximum` and `named_values`. Each named-value entry has an unsigned
+`raw_value` and its explicit text `label`; an empty list means the supported
+source supplied none for that signal. Unlisted raw values are not automatically
+invalid. The minimum and maximum are the *representable encoding range*, not an
+imported valid range or an observed value. The digest identifies exact source bytes;
+it is not a durable cross-source signal binding. Clients can search the complete
+result locally by names, named-value labels, raw values and CAN ID, as the
+desktop does. For example, the bundled `CommandFlags` definition maps raw 0
+to `Disabled command` and 1 to `Enable command`; neither entry is a live
+observation or a claim that the motor moved.
+
+Each signal's `conversion` is null or contains decimal-string
+`offset_numerator`, `factor_numerator`, and positive `denominator`, and a
+nullable imported `unit`. The interpretation is
+`(offset_numerator + factor_numerator * raw) / denominator`. The bundled
+`ModelPosition` uses `raw / 10` and `%` of the simulated modeled stroke;
+this does not claim a physical shaft position or declare valid values.
+
+This uses the same restricted profile described above: at most 32768 UTF-8
+source bytes, one channel, 16 messages and 16 signals total. Named values are
+limited to in-document `TEXTTABLE` methods with at most 8 explicit equal-bound
+unsigned points each, at most 64 projected entries and 2048 label bytes across
+the matrix, and plain labels of 1–64 UTF-8 bytes. The complete
+encoded request must also fit the 65536-byte MCP limit. Unsupported constructs
+(including unsupported units/conversions, other value-table categories or ranges, declared
+valid ranges, ECU ownership, FD formats other than the explicit 16-byte profile,
+LIN and cross-file references) are rejected; they are not silently
+reported as absent from arbitrary ARXML files. Errors are returned without
+altering a run. Matrix inspection returns definitions, not live samples.
 
 ## Standalone mode: start read-only
 
@@ -168,7 +352,13 @@ Default tools:
 | --- | --- |
 | `cansim_capabilities` | Reports API version1, launch policy, tools, limits and unavailable features. |
 | `cansim_workspace_validate` | Checks inline generated JSON; no file access, Python execution or session replacement. |
+| `cansim_virtual_project_validate` | Checks an inert virtual project without starting it. |
+| `cansim_virtual_motor_project_validate` | Checks an inline virtual motor topology and behavior bindings without starting it. |
+| `cansim_servo_panel_create` | Creates validated inert JSON for a two-preset virtual servo panel, without opening or saving it. |
+| `cansim_arxml_matrix_inspect` | Inspects bounded inline ARXML definitions independently of any run; see below. |
 | `cansim_session_inspect` | Returns the current Ready/running/stopped state, declared actions, raw-linked status and at most64 raw observations. Reading never advances time. |
+| `cansim_arxml_inspect`, `cansim_arxml_decode` | Inspect the selected interpretation and decode the current run's retained observations; see below. |
+| `cansim_arxml_watch` | Read the selected definition's signal catalogue and latest decoded retained samples under exact run and selection revisions. |
 
 The bundled workspace is installed as Ready, not started. To inspect your own
 generated JSON instead, the **operator** can add launch arguments:
@@ -240,6 +430,17 @@ configured otherwise. A pinned-modern stdio client probes in a disposable
 sibling process before launching the real connection; discovery is passive.
 This does not establish every vendor host's configuration UI compatibility.
 
+### Open the virtual servo example
+
+An authorized shared-desktop client can pass the exact contents of
+[`servo.workspace.json`](../../examples/motor-workspace/servo.workspace.json)
+as the `document` string to `cansim_workspace_open`, with the current expected
+revision. This opens the same inert definition as **Bench → Open virtual servo
+demo** in the shared owner. It prepares a Ready run only; Start, `high`, and
+Advance are separate virtual-control operations. Inspect the current identity
+and revision between mutations. The example is manually stepped and does not
+provide physical hardware access or measured shaft position.
+
 ### Try the cyclic example
 
 Generate the [cyclic workspace](motor-workspace.md) and select its JSON at launch,
@@ -295,3 +496,164 @@ not a claim that any AI can automatically use the tool.
 Protocol references: [modern stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio),
 [versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning),
 and [legacy lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle).
+
+### Validate a multi-network project definition
+
+`cansim_virtual_project_validate` checks an inert virtual CAN project document
+without opening a session or accessing a file. Its tool schema includes a complete
+[two-network example](../../examples/virtual-project/two-can-networks.json); a
+client can use that example as the `document` string. Successful validation
+returns `valid: true` and `executable: false`: this first checkpoint validates
+connections but does not yet run participant behavior. It does not change an
+existing desktop or standalone session.
+
+Version 1 supports 1–16 virtual CAN networks, 1–32 participants and up to 64
+ports/connections. Every port must connect to exactly one existing network;
+participant and network IDs are unique in their scopes, and port IDs are unique
+within their participant. IDs are 1–64 ASCII characters, starting with a letter,
+then letters, digits, `_` or `-`. `fd_enabled` describes the virtual network's
+allowed CAN FD form, not hardware capability or physical timing. The `revision`
+is a positive u64 represented as a canonical decimal string; it is a document
+label, not yet a server-enforced revision or globally unique identity. Documents
+are limited to 49152 UTF-8 bytes. Unknown fields, duplicate JSON fields, LIN,
+physical mode and unresolved references are rejected. The configurable
+motor-project format below adds a bounded executable fixture around this
+topology; general project execution, arbitrary behavior and broader protocol
+support remain future work.
+
+`cansim_virtual_project_probe` uses the same document to run a short, isolated
+virtual-only connectivity probe; it requires explicit virtual-control access.
+It never starts or changes the current desktop/standalone workspace and does not
+accept a shared-workspace revision: its input is the supplied project snapshot.
+The result exists only in that response and says `ownership: isolated_probe`.
+
+For each nonempty network in document order, the first connected port sends one
+standard Classic `0x100` data frame (`01 02 03`); an FD-enabled network also
+sends one standard FD `0x101` data frame (eight `5a` bytes, BRS off). Events use
+one virtual clock, advanced by 1 ms per frame. The response contains each
+original observed sequence/time and its network, source port and raw frame,
+plus received-frame counts per configured port. Empty networks are named
+without invented observations. At most 32 frames are emitted. These fixed
+frames exercise logical delivery; they do not execute ECU behavior, model wire
+arbitration, prove physical delivery or access hardware. Read-only clients
+cannot invoke the probe; revocation prevents new admissions.
+
+### Run the isolated two-motor demonstration
+
+An authorized virtual-control client can call `cansim_virtual_two_motor_demo`
+with `{"target_a":600,"target_b":0}`. Both target values are integers from
+0 to 1000 fixture ticks. The operation builds the same bundled setup used by
+the desktop Bench action, sends one real Classic CAN target command on each
+network, and advances their shared virtual clock by exactly 100 ms. It returns
+the full frozen topology and behavior bindings, each motor's final position,
+and the original observation sequence, virtual nanoseconds, network, source
+port, identifier and bytes. Each simulated motor uses `motor-target-v1`;
+the expected final positions for the example above are 10 and 0 ticks.
+
+The operation owns a private finite session: it does not change, advance or
+replace the active desktop workspace, and it has no recording. Its result is
+only in the response. Read-only clients cannot call it; revoked access refuses
+new requests. Failure is reported without an automatic retry; repeat an
+intentional demonstration only on a new request. This bundled example does not
+provide general project execution, behavior editing, CAN FD fixture behavior,
+LIN, wire timing or hardware evidence.
+
+### Validate and run a configurable motor project
+
+`cansim_virtual_motor_project_validate` accepts a complete inline `document`
+and is available to read-only clients. Its schema includes the
+[two-motor example](../../examples/virtual-project/two-motor-project.json).
+The version 1 Cansim-owned wrapper contains the existing `topology` definition
+and one to eight explicit controller-port-to-motor-port `bindings` with target
+ticks. Each binding must reference two distinct connected ports on the same
+network, no bound ports may be reused, and there can be only one fixture on a
+network. A target is an integer from 0 to 1000. The complete wrapper is limited
+to 49152 UTF-8 bytes and the encoded MCP request must fit 65536 bytes. The
+topology's authored revision is a label, not a content identity.
+
+An authorized virtual-control client may call `cansim_virtual_motor_project_run`
+with the same inline document. It sends one command per motor and advances a
+private shared virtual clock by exactly 100 ms. The response contains the
+frozen topology, bindings, motor positions and original observations with
+network and source-port provenance, just like the bundled demonstration. It
+does not modify the active workspace or create a recording. Neither operation
+opens or saves files, imports ARXML behavior, controls hardware or implements
+general ECU behavior, CAN FD fixture traffic or LIN. Unsupported, duplicated
+or invalid fields are rejected before execution.
+
+### Run the isolated CAN FD ARXML demonstration
+
+An authorized virtual-control client can call `cansim_virtual_fd_arxml_demo`
+with `{}`. It generates one actual 16-byte FD frame in a private virtual CAN
+session and decodes the original observation with the owned
+[ARXML example](../../examples/arxml/virtual-fd-probe.arxml). The returned
+frame includes standard ID `0x321`, DLC 10, all bytes, BRS and error-state
+indicator, network/source provenance, original sequence and virtual time. The
+separate interpretation includes the source digest and channel path. Its
+`ProbeValue` at bit 80 reads raw `677`, or exactly `67.7 probe units`.
+
+This is a synthetic, isolated and unrecorded example; it does not change the
+active servo workspace, access files or physical devices, or establish wire
+timing, general AUTOSAR compatibility or support for a real ECU. Read-only or
+revoked clients cannot run it. The adjacent matrix inspection remains read-only.
+
+### Run the isolated LIN demonstration
+
+An authorized virtual-control client can call `cansim_virtual_lin_demo` with
+`{}`. It runs a private virtual LIN schedule for 50 ms, with a header every
+10 ms and one simulated responder. Each original header fact gives the frame
+ID, protected identifier, symbolic break and sync byte; its following response
+fact names the responder, refers to that header's sequence and includes the
+data and enhanced checksum. Sequence and time values are decimal strings;
+times are session-relative virtual nanoseconds. The profile is
+`lin-unconditional-enhanced-v1` and the result contains at most ten facts.
+
+This demonstration does not use the current CAN owner or advance its clock.
+Header and response have the same logical instant but distinct ordering; no
+bitrate, duration, physical delivery or timing is simulated. It does not
+import LDF, record, route between networks or control hardware. Read-only or
+revoked clients cannot invoke it. It is a bounded example, not general LIN
+compatibility; a failed call is not automatically retried.
+
+### Run the shared virtual CAN and LIN timeline
+
+An authorized virtual-control client can call `cansim_virtual_can_lin_demo`
+with `{}`. A private virtual session sends one motor-target-v1 Classic CAN
+command at time zero and advances one deterministic scheduler to 50 ms. The
+same scheduler runs the motor and a separate LIN unconditional slot every
+10 ms. No LIN frame is sent or derived from a CAN frame: the example shows
+coexistence on a common virtual timeline, not a gateway or forwarding rule.
+
+The result contains 16 ordered original events: six CAN observations and five
+LIN header/response pairs. Each event has a report-local `event_order`, a
+nullable scheduler `dispatch_order`, its virtual timestamp, network and source,
+and a `protocol` tag. CAN `sequence` is the original CAN journal sequence;
+LIN `sequence` is the original LIN-local sequence, with `header_sequence`
+linking each response. These sequences have separate scopes. The initial CAN
+command has no scheduler dispatch; each LIN pair shares one dispatch. At equal
+times the registered motor publishes first, then the LIN header and response.
+Report order is not a persistent mixed-protocol journal or recording.
+
+This isolated example leaves the active workspace untouched and requires a
+virtual-control grant. It makes no claims about physical timing, hardware,
+CAN FD fixture traffic, imported definitions, LDF, synchronized physical
+clocks, general mixed-project execution or recording. Read-only and revoked
+clients cannot run it.
+
+### Create a virtual servo panel definition
+
+`cansim_servo_panel_create` is available to read-only clients. Give it
+`panel_title`, `low_label`, `high_label`, `low_target_ticks` and
+`high_target_ticks`. Targets are integer model ticks from 0 through 1000;
+each text field is nonblank plain text, at most 120 UTF-8 bytes, without
+control characters. It returns a complete validated v2 `motor-target-v1`
+workspace as the `document` string. The operation changes no session, does not
+write a file or run Python, and grants no physical permission. The same
+application template and JSON adapter power the desktop draft.
+
+Clients can retain the returned document in their own approved storage, check
+it with `cansim_workspace_validate`, then explicitly open it with the existing
+virtual-control operation. Before replacing a stopped run, finish saving any
+recording you need: replacement currently removes that run's clean-Save path.
+The first template fixes the action IDs and status sources; it is not a general
+panel designer or an editor for arbitrary existing or imported files.

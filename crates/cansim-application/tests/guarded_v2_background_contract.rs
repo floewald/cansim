@@ -1,5 +1,6 @@
 //! Real command owner/storage and C-produced peer replies, external I/O only.
 use cansim_application::*;
+use cansim_physical::HostReceiptTimeUs;
 use cansim_physical::gateway_packet_v2::GatewayPacketV2Codec;
 use cansim_physical::gateway_session_payload_v2::SessionPayloadV2;
 use cansim_physical::gateway_tx_payload_v2::{TxControlV2, TxRequestPayloadV2};
@@ -148,6 +149,56 @@ struct Sink {
     block: Option<(SyncSender<()>, Receiver<()>)>,
     fail: Arc<AtomicBool>,
 }
+
+fn fail_target_intent_only(enabled: bool, entry: &GuardedAuditEntryV1) -> bool {
+    enabled && matches!(entry, GuardedAuditEntryV1::Intent { .. })
+}
+
+#[test]
+fn target_intent_failure_injection_does_not_fail_an_earlier_arm_observation() {
+    let observation = GuardedAuditEntryV1::GatewayEvidence {
+        intent: Some(0),
+        record: records_for_fault_injection(),
+    };
+    let intent = GuardedAuditEntryV1::Intent {
+        write: RxSessionV2Record::Write {
+            at: HostReceiptTimeUs::new(1),
+            finished_at: None,
+            bytes: Vec::new(),
+            outcome: RxSessionV2WriteOutcome::Pending,
+        },
+    };
+    assert!(!fail_target_intent_only(true, &observation));
+    assert!(fail_target_intent_only(true, &intent));
+    assert!(!fail_target_intent_only(false, &intent));
+}
+
+fn records_for_fault_injection()
+-> cansim_physical::gateway_capture_admission_v2::CaptureAdmissionRecordV2 {
+    use cansim_physical::gateway_capture_admission_v2::CaptureAdmissionV2;
+    use cansim_physical::gateway_session_payload_v2::CaptureProposalV2;
+    let frames = vectors(include_str!(
+        "../../../hil/fixtures/gateway-guarded-runtime-v2.hex"
+    ));
+    let mut admission = CaptureAdmissionV2::new_guarded(
+        cansim_physical::GatewayRequestId::new(99),
+        CaptureProposalV2 {
+            boot: 7,
+            predecessor_epoch: 0,
+            nonce: [0x11; 16],
+        },
+        500000,
+    )
+    .unwrap();
+    for key in ["mixed.0", "mixed.1"] {
+        let packet = GatewayPacketV2Codec::decode_framed(&frames[key]).unwrap();
+        let admitted = admission.ingest(packet, HostReceiptTimeUs::new(1000));
+        if key == "mixed.1" {
+            return admitted;
+        }
+    }
+    unreachable!()
+}
 impl GuardedAuditSinkV1 for Sink {
     fn context(&self) -> GuardedAuditContextV1 {
         self.inner.context()
@@ -159,7 +210,7 @@ impl GuardedAuditSinkV1 for Sink {
         self.inner.is_fresh()
     }
     fn append(&mut self, e: &GuardedAuditEntryV1) -> Result<GuardedAuditAckV1, String> {
-        if self.fail.load(Ordering::SeqCst) {
+        if fail_target_intent_only(self.fail.load(Ordering::SeqCst), e) {
             return Err("injected required audit failure".into());
         }
         if matches!(e, GuardedAuditEntryV1::Intent { .. })
@@ -337,13 +388,19 @@ fn submit(
     handle: &GuardedMotorSessionV2Handle,
     command: GuardedMotorSessionV2Action,
 ) -> GuardedMotorSessionV2Selection {
-    let selected = handle.snapshot().unwrap().selection.unwrap();
+    let before = handle.snapshot().unwrap();
+    let selected = before.selection.unwrap();
     handle
         .submit(selected, command)
         .unwrap()
         .recv_timeout(Duration::from_secs(5))
         .unwrap()
-        .unwrap();
+        .unwrap_or_else(|error| {
+            panic!(
+                "synthetic {command:?} rejected: {error}; before={before:?}; after={:?}",
+                handle.snapshot()
+            )
+        });
     selected
 }
 #[test]
@@ -1094,7 +1151,8 @@ fn growing_trace_drain_preserves_pending_intent_and_required_audit_failure_guard
     assert_eq!(b.writes.load(Ordering::SeqCst), 0);
     release.send(()).unwrap();
     wait_state(&h, |s| s.control.armed);
-    // The next intent's audit failure must inhibit Target despite healthy trace.
+    // Arm is already dispatched; fail only the next intent. A still-queued
+    // Arm observation must be preserved rather than consuming this injection.
     b.audit_fail.store(true, Ordering::SeqCst);
     submit(&h, GuardedMotorSessionV2Action::Target(725));
     wait_state(&h, |s| {
@@ -1102,6 +1160,20 @@ fn growing_trace_drain_preserves_pending_intent_and_required_audit_failure_guard
     });
     assert_eq!(b.writes.load(Ordering::SeqCst), 1);
     assert!(h.snapshot().unwrap().control.audit_gap);
+    assert!(
+        open_guarded_audit_v1(&b.path)
+            .unwrap()
+            .entries
+            .iter()
+            .any(|entry| matches!(
+                entry,
+                GuardedAuditEntryV1::GatewayEvidence {
+                    intent: Some(0),
+                    ..
+                }
+            )),
+        "the earlier Arm evidence must survive the targeted failure"
+    );
     bg.close().unwrap();
     assert!(bg.finish_recording().unwrap().finished);
     assert!(bg.finish_audit().is_err());

@@ -8,17 +8,44 @@
 
 use std::collections::BTreeMap;
 mod background_virtual_workspace;
+mod virtual_arxml;
 mod virtual_automation;
+mod virtual_can_lin;
+mod virtual_fd_arxml;
+mod virtual_lin_demo;
+mod virtual_motor_project;
+mod virtual_project;
+mod virtual_project_probe;
 pub use background_virtual_workspace::{
-    BackgroundVirtualWorkspace, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
+    BackgroundVirtualWorkspace, VirtualRecordingCatalogEntry, VirtualRecordingSnapshot,
+    VirtualWorkspaceJobSnapshot,
 };
+pub use cansim_lin::{LinEvent, LinFact, LinParticipant};
 use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+pub use virtual_arxml::{
+    ArxmlMatrix, ArxmlMatrixChannel, ArxmlMatrixConversion, ArxmlMatrixMessage,
+    ArxmlMatrixNamedValue, ArxmlMatrixSignal, ArxmlSelectionInfo, ArxmlTraceProjection,
+    ArxmlTraceRow, ArxmlWatchItem, ArxmlWatchProjection, ArxmlWatchRejection, ArxmlWatchSample,
+    PreparedVirtualArxml, inspect_arxml_matrix, prepare_virtual_arxml,
+};
 pub use virtual_automation::{
     SharedVirtualWorkspace, VirtualAutomationOperation, VirtualAutomationReceipt,
     VirtualAutomationSnapshot, VirtualAutomationWorkspace,
+};
+pub use virtual_can_lin::{
+    MixedVirtualEvent, MixedVirtualFact, VirtualCanLinReport, virtual_can_lin_demo,
+};
+pub use virtual_fd_arxml::{VirtualFdArxmlReport, virtual_fd_arxml_demo};
+pub use virtual_lin_demo::{VirtualLinReport, virtual_lin_demo};
+pub use virtual_project::{
+    CanProjectConnection, CanProjectNetwork, CanProjectParticipant, CanProjectPort,
+    VirtualProjectDefinition, VirtualProjectSpec,
+};
+pub use virtual_project_probe::{
+    ProjectProbeDelivery, ProjectProbeObservation, ProjectProbeReport, VirtualProjectProbe,
 };
 
 use cansim_core::{
@@ -33,7 +60,7 @@ use cansim_motor_v1::{
 use cansim_recording_local::{
     LocalRecordingError, LocalRecordingFinalization, LocalRecordingFinalizeError,
     LocalRecordingReadError, LocalRecordingReader, LocalRecordingRecovery,
-    LocalRecordingStartError, LocalVirtualRecording, VirtualCaptureProfile, recover,
+    LocalRecordingStartError, LocalVirtualRecording, recover,
 };
 
 /// Typed historical evidence exposed only through application-owned read-only
@@ -42,8 +69,10 @@ pub use cansim_core::{CanFrame, CanJournalPayload, RecordedCanJournalFact};
 /// Decoder-domain values intentionally exposed through the application-owned
 /// projection so presentation adapters can render explicit warnings/rejections
 /// without parsing raw bytes themselves.
-pub use cansim_definition::{SignalValidationWarning, StructuralRejection};
-pub use cansim_recording_local::{LocalRecordingDisposition, PhysicalRecordingDisposition};
+pub use cansim_definition::{FrameDecodeOutcome, SignalValidationWarning, StructuralRejection};
+pub use cansim_recording_local::{
+    LocalRecordingDisposition, PhysicalRecordingDisposition, VirtualCaptureProfile,
+};
 
 mod background_recording;
 mod guarded_audit;
@@ -108,7 +137,9 @@ pub use guarded_motor_panel::{
     GuardedMotorPanelEvidence, GuardedMotorPanelIntent, GuardedMotorPanelStatus,
 };
 mod servo_demo_preflight;
+mod servo_panel_draft;
 pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
+pub use servo_panel_draft::{ServoPanelDraft, build_servo_panel};
 mod interactive_motor_workspace;
 pub use guarded_workspace_actions::GuardedWorkspaceActions;
 mod latest_message;
@@ -238,6 +269,31 @@ pub use physical_stream_recording::{
 
 /// Largest read-only local analysis page accepted by this application service.
 pub const MAX_RECORDING_ANALYSIS_PAGE_FACTS: usize = 256;
+
+/// Decode a historical observation only under its explicitly persisted fixture
+/// profile. The returned sequence and time refer to the original recorded fact.
+#[must_use]
+pub fn recording_motor_status(
+    fact: &RecordedCanJournalFact,
+    profile: VirtualCaptureProfile,
+) -> Option<MotorWorkspaceStatus> {
+    if profile != VirtualCaptureProfile::MotorTargetV1 {
+        return None;
+    }
+    let CanJournalPayload::FrameObserved(observed) = fact.payload() else {
+        return None;
+    };
+    let status = cansim_motor_target_v1::decode_motor_status(observed.frame()).ok()?;
+    Some(MotorWorkspaceStatus {
+        raw_sequence: fact.sequence().value(),
+        at_ns: fact.at().as_nanos(),
+        target_ticks: status.target_position_ticks(),
+        actual_ticks: status.actual_position_ticks(),
+        enabled: status.enabled(),
+        moving: status.moving(),
+        rolling_counter: status.rolling_counter(),
+    })
+}
 
 static NEXT_ANALYSIS_SCOPE: AtomicU64 = AtomicU64::new(1);
 
@@ -1528,3 +1584,8 @@ pub use background_duplex::{
     MotorH2Intake,
 };
 pub use live_motor_h2::LiveMotorH2Reader;
+
+pub use virtual_motor_project::{
+    MotorProjectBinding, ProjectMotorResult, VirtualMotorProjectDefinition,
+    VirtualMotorProjectReport, VirtualMotorProjectRun, bundled_two_motor_project,
+};

@@ -8,6 +8,33 @@ it must not own capture, timing, or protocol truth.
 
 ## Current implementation boundary
 
+The bounded [virtual project checkpoint](../plans/multi-network-workspace-architecture.md#definition-checkpoint-evidence)
+validates a separate v1 CAN topology document with multiple networks, participants,
+ports and explicit connections. A bounded isolated virtual probe composes that
+topology into real virtual CAN buses and reports original observations and
+per-port delivery counts; it does not execute ECU behavior. Existing motor
+workspaces and physical authority remain unchanged. The local adapter and MCP
+operations use the same application validation and probe.
+
+The [virtual LIN tracer](../plans/virtual-lin-tracer.md) uses its own typed
+header/response semantics and standalone virtual clock. Its bounded example
+is exposed through one application report to the desktop and MCP. A separate
+[CAN/LIN timeline example](../plans/virtual-can-lin-timeline.md) drives both
+fixtures using the CAN session scheduler as a transitional coordinator, while
+retaining typed protocol facts and independent local sequences. It is not a
+general mixed project, recording, gateway or physical time correlation.
+
+The virtual Analysis workspace can discover candidates in the host-configured
+`virtual-motor` recording root after restart. A bounded worker scans names and
+returns process-scoped handles; UI and attached read-only MCP use that same
+owner. Listing does not establish profile or finalization: the existing reader
+checks them on explicit Open and returns original facts or an error. Successful
+refresh and root changes invalidate old discovery handles. Existing attempts,
+worker/inspection limits and authority remain separate. The configured local
+root is trusted storage; this is not a defence against concurrent hostile
+filesystem replacement or symlinks inside artifacts. No physical capture,
+arbitrary client path, replay or deletion is added.
+
 The Rust core currently implements immutable Classic CAN/CAN FD frame values,
 a session-wide virtual clock/scheduler, an append-only in-memory CAN journal,
 virtual bus registration, and logical receiver delivery. A separate
@@ -1104,6 +1131,14 @@ Stop freezes; explicit healthy stopped/completed Save finalizes. Partial write
 progress is only a lower bound. Files survive process-local handles, but restart
 discovery/forget and universal crash guarantees are not implemented. This finite
 virtual store does not adopt physical growing-segment Settings size policies.
+
+For the current managed virtual attempt, the shared application facade refuses
+workspace replacement until an unsaved recording is saved or explicitly
+discarded. Discard targets the exact run and revision, retains attempt files,
+and abandons clean Save without claiming the attempt is finalized or fully
+recoverable. UI and permitted automation share that decision; a failed Start
+cannot silently create another attempt on the same run. This policy does not
+change physical recording or grant hardware authority.
 
 The first [dockable virtual workbench](../plans/dockable-workbench.md) keeps the
 controller and recording reader mounted while CSS presentation order/widths

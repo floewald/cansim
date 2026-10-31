@@ -66,11 +66,12 @@ use (at most2048 UTF-16 code units). Layout does not store the current virtual
 source or credentials. This first slice supports one detached graphics window;
 close an old source before deliberately detaching another.
 
-Use the [Python cyclic example](motor-workspace.md) for periodic status history.
-The one-shot example may show only its latest supported status sample, labelled
-as such; no unrecorded history or interpolation is invented. All units remain
-fixture ticks, not degrees or measured servo feedback. Raw sequences and virtual
-timestamps keep their original meaning in either window.
+Both the one-shot and [Python cyclic example](motor-workspace.md) show the
+received status samples in the current bounded raw window. Older observations
+may be omitted; the separately displayed latest status can refer to a raw row
+outside that window. All units remain fixture ticks, not degrees or measured
+servo feedback. Raw sequences and virtual timestamps keep their original meaning
+in either window.
 
 Each graph has its own presentation cursor. Cross-window cursor linking and
 saved monitor geometry are not implemented by this first slice.
@@ -98,6 +99,19 @@ Saved recording inspection remains separate from the live panes. See the
 [recording workflow](virtual-ai-automation.md#record-and-inspect-the-desktop-run)
 for Start, Stop, explicit Save, failed prefixes and original-fact paging.
 Rearranging live views never exports their rows as recording truth.
+
+In **Analysis**, choose **Saved virtual recordings** to find and inspect those
+facts, or select the separate completed motor-v1 example or development/fake
+recording views from **Analysis source**. Switching sources hides the other
+surfaces without closing the reader or changing the active virtual run. Native
+Analysis starts with saved recordings; the read-only browser preview starts
+with its available example.
+
+The saved recording chart uses the persisted motor-target profile to decode
+matching observed status frames in the loaded page. Markers and the raw fact
+table share selection and original sequence IDs; the chart's time axis is
+relative to the first status in that page. There are no implied lines between
+samples. Values are simulated model ticks, not measured shaft position.
 
 ## AI operation
 

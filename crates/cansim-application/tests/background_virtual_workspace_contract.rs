@@ -28,14 +28,29 @@ fn definition() -> MotorWorkspaceDefinition {
 }
 
 fn directory() -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "cansim-background-virtual-{}-{}",
-        std::process::id(),
+    directory_at(
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+    )
+}
+
+fn directory_at(nanos: u128) -> PathBuf {
+    static NEXT_TEST_ROOT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    std::env::temp_dir().join(format!(
+        "cansim-background-virtual-{}-{}-{}",
+        std::process::id(),
+        nanos,
+        NEXT_TEST_ROOT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ))
+}
+
+#[test]
+fn parallel_recording_tests_do_not_share_a_clock_tick_directory() {
+    // Distinct test roots must not rely on wall-clock resolution: two parallel
+    // tests can start within one system-clock tick.
+    assert_ne!(directory_at(123), directory_at(123));
 }
 
 fn settle(owner: &mut BackgroundVirtualWorkspace, id: &str) -> VirtualWorkspaceJobSnapshot {
@@ -51,6 +66,225 @@ fn settle(owner: &mut BackgroundVirtualWorkspace, id: &str) -> VirtualWorkspaceJ
         );
         std::thread::park_timeout(Duration::from_millis(1));
     }
+}
+
+#[test]
+fn restart_discovers_saved_evidence_without_creating_a_virtual_session() {
+    let root = directory();
+    let mut first = BackgroundVirtualWorkspace::default();
+    first.bind_recording_directory(root.clone()).unwrap();
+    let ready = first.open(definition(), Some(0)).unwrap();
+    let start = first
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    assert_eq!(
+        settle(&mut first, &start.job.unwrap().id).state,
+        "succeeded"
+    );
+    let running = first.current().unwrap();
+    let stopped = first
+        .control(
+            running.token,
+            Some(running.revision),
+            VirtualAutomationOperation::Stop,
+        )
+        .unwrap();
+    let save = first
+        .save_recording(stopped.token, Some(stopped.revision))
+        .unwrap();
+    assert_eq!(settle(&mut first, &save.job.unwrap().id).state, "succeeded");
+    let original = first.current().unwrap().recording.unwrap();
+    let opened = first.open_recording(&original.id).unwrap();
+    let original_page = settle(&mut first, &opened.id).page.unwrap();
+    drop(first);
+
+    let mut restarted = BackgroundVirtualWorkspace::default();
+    restarted.bind_recording_directory(root.clone()).unwrap();
+    let discover = restarted.discover_recordings().unwrap();
+    let discovered = settle(&mut restarted, &discover.id);
+    assert_eq!(discovered.state, "succeeded");
+    let entries = discovered.catalog.unwrap();
+    assert_eq!(entries.len(), 1);
+    assert!(
+        restarted.current().is_err(),
+        "discovery must not create a run"
+    );
+    assert!(restarted.open_catalog_recording("/tmp/not-owned").is_err());
+    let open = restarted.open_catalog_recording(&entries[0].id).unwrap();
+    let page = settle(&mut restarted, &open.id).page.unwrap();
+    assert_eq!(page.facts(), original_page.facts());
+    assert_eq!(page.disposition(), original_page.disposition());
+    let refreshed = restarted.discover_recordings().unwrap();
+    let refreshed = settle(&mut restarted, &refreshed.id).catalog.unwrap();
+    assert_eq!(refreshed.len(), 1);
+    assert!(
+        restarted.open_catalog_recording(&entries[0].id).is_err(),
+        "refresh invalidates old discovery handles"
+    );
+    restarted
+        .bind_recording_directory(root.join("other"))
+        .unwrap();
+    assert!(
+        restarted.open_catalog_recording(&refreshed[0].id).is_err(),
+        "rebinding invalidates old-root handles"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn replacing_a_discovered_candidate_with_a_symlink_refuses_open() {
+    let root = directory();
+    std::fs::create_dir(&root).unwrap();
+    let candidate = root.join("virtual-12-123456-0-1");
+    std::fs::create_dir(&candidate).unwrap();
+    let mut owner = BackgroundVirtualWorkspace::default();
+    owner.bind_recording_directory(root.clone()).unwrap();
+    let job = owner.discover_recordings().unwrap();
+    let entry = settle(&mut owner, &job.id).catalog.unwrap().remove(0);
+    std::fs::remove_dir(&candidate).unwrap();
+    std::os::unix::fs::symlink(std::env::temp_dir(), &candidate).unwrap();
+    let job = owner.open_catalog_recording(&entry.id).unwrap();
+    assert_eq!(settle(&mut owner, &job.id).state, "failed");
+    assert!(owner.current().is_err());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn discovered_unsaved_recording_remains_a_verified_prefix() {
+    let root = directory();
+    let mut first = BackgroundVirtualWorkspace::default();
+    first.bind_recording_directory(root.clone()).unwrap();
+    let ready = first.open(definition(), Some(0)).unwrap();
+    let start = first
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    assert_eq!(
+        settle(&mut first, &start.job.unwrap().id).state,
+        "succeeded"
+    );
+    let running = first.current().unwrap();
+    first
+        .control(
+            running.token,
+            Some(running.revision),
+            VirtualAutomationOperation::Stop,
+        )
+        .unwrap();
+    drop(first); // A stopped run is not an implicit Save.
+    let mut restarted = BackgroundVirtualWorkspace::default();
+    restarted.bind_recording_directory(root.clone()).unwrap();
+    let job = restarted.discover_recordings().unwrap();
+    let entry = settle(&mut restarted, &job.id).catalog.unwrap().remove(0);
+    let job = restarted.open_catalog_recording(&entry.id).unwrap();
+    let page = settle(&mut restarted, &job.id).page.unwrap();
+    assert!(matches!(
+        page.disposition(),
+        LocalRecordingDisposition::RecoverableUncleanPrefix { .. }
+    ));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn unsaved_recording_requires_explicit_scoped_discard_before_replacement() {
+    let root = directory();
+    let mut owner = BackgroundVirtualWorkspace::default();
+    owner.bind_recording_directory(root.clone()).unwrap();
+    let ready = owner.open(definition(), Some(0)).unwrap();
+    assert!(
+        owner
+            .discard_recording(ready.token, ready.revision)
+            .is_err()
+    );
+    let pending = owner
+        .control(
+            ready.token,
+            Some(ready.revision),
+            VirtualAutomationOperation::Start,
+        )
+        .unwrap();
+    assert!(
+        owner
+            .discard_recording(ready.token, pending.revision)
+            .is_err(),
+        "an active job cannot be discarded"
+    );
+    assert_eq!(
+        settle(&mut owner, &pending.job.unwrap().id).state,
+        "succeeded"
+    );
+    let running = owner.current().unwrap();
+    assert!(
+        owner
+            .discard_recording(running.token, running.revision)
+            .is_err()
+    );
+    let stopped = owner
+        .control(
+            running.token,
+            Some(running.revision),
+            VirtualAutomationOperation::Stop,
+        )
+        .unwrap();
+    let recording_id = stopped.recording.as_ref().unwrap().id.clone();
+    assert!(owner.open(definition(), Some(stopped.revision)).is_err());
+    assert!(
+        owner
+            .control(
+                stopped.token,
+                Some(stopped.revision),
+                VirtualAutomationOperation::NewRun
+            )
+            .is_err()
+    );
+    assert!(
+        owner
+            .discard_recording(stopped.token + 1, stopped.revision)
+            .is_err()
+    );
+    assert!(
+        owner
+            .discard_recording(stopped.token, stopped.revision - 1)
+            .is_err()
+    );
+    assert_eq!(stopped, owner.current().unwrap());
+    let discarded = owner
+        .discard_recording(stopped.token, stopped.revision)
+        .unwrap();
+    assert_eq!(discarded.revision, stopped.revision + 1);
+    assert_eq!(discarded.recording.as_ref().unwrap().state, "discarded");
+    assert!(
+        owner
+            .save_recording(discarded.token, Some(discarded.revision))
+            .is_err()
+    );
+    assert!(
+        owner
+            .discard_recording(discarded.token, discarded.revision)
+            .is_err()
+    );
+    let fresh = owner.open(definition(), Some(discarded.revision)).unwrap();
+    assert_ne!(fresh.token, stopped.token);
+    assert_eq!(owner.recordings().unwrap()[0].id, recording_id);
+    assert_eq!(
+        std::fs::read_dir(&root).unwrap().count(),
+        1,
+        "discard does not delete the attempt"
+    );
+    assert!(
+        owner
+            .discard_recording(stopped.token, fresh.revision)
+            .is_err()
+    );
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -283,6 +517,12 @@ fn cyclic_original_facts_survive_display_eviction_and_replacement_keeps_owned_ar
     let before = owner.current().unwrap();
     assert!(
         owner
+            .discard_recording(before.token, before.revision)
+            .is_err(),
+        "a finalized recording cannot be discarded"
+    );
+    assert!(
+        owner
             .save_recording(before.token, Some(before.revision))
             .is_err(),
         "a duplicate Save cannot turn a finalized recording into failure"
@@ -344,7 +584,10 @@ fn retained_attempt_inspection_and_job_limits_never_delete_artifacts_or_queue_wo
         let id = admitted.job.unwrap().id;
         first_job.get_or_insert_with(|| id.clone());
         assert_eq!(settle(&mut owner, &id).state, "succeeded");
-        apply(&mut owner, VirtualAutomationOperation::Stop);
+        let stopped = apply(&mut owner, VirtualAutomationOperation::Stop);
+        owner
+            .discard_recording(stopped.token, stopped.revision)
+            .unwrap();
         apply(&mut owner, VirtualAutomationOperation::NewRun);
     }
     let before = owner.current().unwrap();
@@ -407,6 +650,45 @@ fn failed_start_and_save_keep_failed_handles_and_never_retry_a_clean_claim() {
     assert_eq!(failed.state.phase, MotorWorkspacePhase::Ready);
     assert_eq!(failed.revision, ready.revision + 2);
     assert_eq!(failed.recording.as_ref().unwrap().state, "failed");
+    assert!(owner.open(definition(), Some(failed.revision)).is_err());
+    assert!(
+        owner
+            .control(
+                failed.token,
+                Some(failed.revision),
+                VirtualAutomationOperation::NewRun
+            )
+            .is_err()
+    );
+    assert!(
+        owner
+            .control(
+                failed.token,
+                Some(failed.revision),
+                VirtualAutomationOperation::Start
+            )
+            .is_err()
+    );
+    let discarded = owner
+        .discard_recording(failed.token, failed.revision)
+        .unwrap();
+    assert_eq!(discarded.recording.as_ref().unwrap().state, "discarded");
+    assert!(
+        owner
+            .control(
+                discarded.token,
+                Some(discarded.revision),
+                VirtualAutomationOperation::Start
+            )
+            .is_err()
+    );
+    owner
+        .control(
+            discarded.token,
+            Some(discarded.revision),
+            VirtualAutomationOperation::NewRun,
+        )
+        .unwrap();
     std::fs::remove_file(&root).unwrap();
     let running = apply(&mut owner, VirtualAutomationOperation::Start); // Explicit fresh attempt, never a job retry.
     assert_eq!(owner.recordings().unwrap().len(), 2);
@@ -439,6 +721,15 @@ fn failed_start_and_save_keep_failed_handles_and_never_retry_a_clean_claim() {
             .is_err()
     );
     assert_eq!(failed_save, owner.current().unwrap());
+    assert!(
+        owner
+            .open(definition(), Some(failed_save.revision))
+            .is_err()
+    );
+    let discarded = owner
+        .discard_recording(failed_save.token, failed_save.revision)
+        .unwrap();
+    assert_eq!(discarded.recording.as_ref().unwrap().state, "discarded");
     let open = owner
         .open_recording(&failed_save.recording.unwrap().id)
         .unwrap();
@@ -549,6 +840,19 @@ fn failed_background_advance_returns_partial_original_owner_and_unclean_prefix()
             .save_recording(failed.token, Some(failed.revision))
             .is_err()
     );
+    assert!(owner.open(definition(), Some(failed.revision)).is_err());
+    let discarded = owner
+        .discard_recording(failed.token, failed.revision)
+        .unwrap();
+    assert_eq!(discarded.recording.as_ref().unwrap().state, "discarded");
+    let replacement = owner
+        .control(
+            discarded.token,
+            Some(discarded.revision),
+            VirtualAutomationOperation::NewRun,
+        )
+        .unwrap();
+    assert_ne!(replacement.token, failed.token);
     std::fs::remove_dir(obstruction).unwrap();
     let opening = owner.open_recording(&failed.recording.unwrap().id).unwrap();
     let prefix = settle(&mut owner, &opening.id);

@@ -184,7 +184,6 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-motor-workspace > p, .virtual-motor-workspace > details, .virtual-motor-workspace > div[aria-label="Virtual recording status"] p { margin: 5px 0; }
 .virtual-motor-workspace .virtual-dock-pane p { margin: 5px 0; }
 .virtual-motor-workspace > .filters { margin: 5px 0; }
-.virtual-run-summary strong { font-size: inherit; }
 .virtual-run-controls { margin: 5px 0; }
 .virtual-workspace-setup > .filters { margin: 5px 0; }
 .virtual-document-tools { display: flex; flex-wrap: wrap; align-items: start; gap: 6px 16px; margin: 5px 0; }
@@ -217,6 +216,14 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-bench-heading p { color: var(--wb-muted); }
 .virtual-workspace-setup { margin: 14px 0; }
 .virtual-workspace-setup .filters { align-items: start; }
+.virtual-bench-tools { margin-top: 20px; }
+.virtual-bench-tools > p { color: var(--wb-muted); }
+.virtual-bench-tools > details { border: 1px solid var(--wb-border); background: var(--wb-surface); margin: 8px 0; }
+.virtual-bench-tools > details > summary { cursor: pointer; padding: 12px; background: var(--wb-heading); font-weight: 600; overflow-wrap: anywhere; }
+.virtual-bench-tools > details > summary:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
+.virtual-bench-tools > details > summary span { display: block; color: var(--wb-muted); font-size: 12px; font-weight: normal; }
+.virtual-bench-tools > details > section { margin: 12px; padding: 12px; border: 1px solid var(--wb-border); min-width: 0; }
+.virtual-bench-tools > details > .matrix-explorer { margin: 12px; }
 .virtual-topology { border: 1px solid var(--wb-border); background: var(--wb-surface); }
 .virtual-topology header { display: flex; justify-content: space-between; gap: 12px; padding: 12px; background: var(--wb-heading); }
 .virtual-topology header h3, .virtual-topology header p { margin: 0; }
@@ -250,3 +257,25 @@ svg line.chart-cursor { stroke: var(--wb-text); stroke-dasharray: 6 4; pointer-e
 .virtual-document-tools summary:focus-visible, .virtual-workspace-setup summary:focus-visible, .virtual-pane-menu summary:focus-visible, .virtual-source summary:focus-visible, .virtual-motor-workspace .chart-time-disclosure summary:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
 @media(max-width:1050px) { .virtual-content-grid { grid-template-columns: minmax(0, 1fr); } }
 @media(max-width:620px) { .virtual-topology-flow { display: grid; } .virtual-topology-flow li + li::before { width: 2px; height: 22px; flex: 0 0 2px; margin-left: 0; } }
+.matrix-explorer { margin: 20px 0; padding: 14px; border: 1px solid var(--wb-border); background: var(--wb-surface); }
+.matrix-explorer h3, .matrix-explorer header p { margin: 0 0 8px; }
+.matrix-explorer header p, .matrix-source small, .matrix-explorer details p { color: var(--wb-muted); }
+.matrix-actions, .matrix-search { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.matrix-actions label, .matrix-search label { display: grid; gap: 4px; }
+.matrix-search label { width: min(310px, 100%); min-width: 0; }
+.matrix-search input { box-sizing: border-box; min-width: 0; width: 100%; }
+.matrix-source { overflow-wrap: anywhere; }
+.matrix-explorer .signal-source { overflow-wrap: anywhere; }
+.matrix-content { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr); gap: 12px; }
+.matrix-results, .matrix-detail { min-width: 0; border: 1px solid var(--wb-border); padding: 12px; overflow-wrap: anywhere; }
+.matrix-results h4 { margin: 4px 0; }
+.matrix-results h4 small { display: block; color: var(--wb-muted); font-weight: normal; }
+.matrix-results ul { margin: 4px 0 14px; padding: 0; list-style: none; }
+.matrix-results li button { width: 100%; text-align: left; }
+.matrix-named-values { display: block; padding: 3px 8px 8px; color: var(--wb-muted); overflow-wrap: anywhere; }
+.matrix-results button[aria-pressed="true"] { border-color: var(--wb-focus); outline: 1px solid var(--wb-focus); }
+.matrix-detail h4 { margin: 4px 0 12px; }
+.matrix-detail dl div { margin-bottom: 10px; }
+.matrix-detail dt { color: var(--wb-muted); }
+.matrix-detail dd { margin: 2px 0 0; }
+@media(max-width:620px) { .matrix-content { grid-template-columns: minmax(0, 1fr); } }

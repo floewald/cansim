@@ -5,7 +5,14 @@ inspect the received result and reopen its original recording. No ESP, servo,
 debugger or CAN interface is needed. This is manually stepped simulation,
 not a real-time or physical-servo demonstration.
 
-## 1. Prepare the workspace
+## 1. Choose the workspace
+
+To try the demo immediately, open the native desktop app on **Bench** and choose
+**Open virtual servo demo**. The bundled example is the same generated inert
+JSON described below. Opening it prepares a virtual run; it does not start it
+or connect to hardware. Continue at step 2.
+
+To edit the Python definitions first, generate a separate file as follows.
 
 The example already separates engineering configuration from presentation:
 
@@ -36,9 +43,9 @@ filename rather than overwriting earlier work.
 
 In the native desktop app:
 
-1. Choose **Bench**. Expand **Open generated
-   workspace** and enter the generated file's absolute path. Choose **Open
-   generated workspace**.
+1. If using your own generated file, choose **Bench**, expand **Open generated
+   workspace**, enter its absolute path and choose **Open generated workspace**.
+   Otherwise use **Open virtual servo demo** as described above.
 2. Check the workspace name and virtual network setup, then choose **Open virtual
    operation**. Check the **ready** state. The **Next step** hint explains
    the normal sequence; it performs no action on your behalf.
@@ -61,10 +68,11 @@ is an OS folder-access decision, not a simulation fault.
    CAN ID is `0x101`, time100ms, payload `0a 00 58 02 03 00 64 00`.
 
 Use the displayed sequence rather than a hard-coded number: managed recording
-adds its own original facts. The graph shows the latest received point for this
-one-shot example, not an invented continuous trajectory. The
+adds its own original facts. Advance another100 ms to see the next observed
+status point. The graph shows received statuses in the current bounded raw
+window; earlier observations may be omitted. The
 [cyclic example](motor-workspace.md#first-cyclic-rest-bus-example-virtual-only)
-adds retained status history with deliberately different send timing.
+uses deliberately different command send timing.
 
 Choose another preset and Advance again without reconnecting or replacing the
 run. The model starts at0: both400 and600 initially move upward. They are
@@ -82,10 +90,18 @@ successful job details; pending jobs/errors stay visible.
 
 1. Choose **Stop**. Stop freezes the run; it does not save it.
 2. Choose **Save** and wait for successful completion.
-3. Choose **Analysis** and expand **Saved virtual recordings**. Select this run's
-   recording and choose **Open virtual recording**; wait for its read job.
-4. Confirm **Finalized saved evidence**, then expand **Original virtual facts**.
-   Inspect the status frame and its original timestamp/payload.
+3. After Save succeeds, choose **Review saved recordings**. This opens Analysis
+   and expands the reader without opening or changing a selected recording.
+   Select the run by its number and state, then choose **Open virtual recording**;
+   wait for its read job. If a different recording was already selected, it
+   remains selected until you choose another one.
+4. Confirm **Finalized saved evidence**. The status chart shows only matching
+   observations on the loaded page; select a marker, then expand **Original
+   virtual facts** to inspect its original sequence, timestamp and payload.
+   Select a fact in the table to link back to the chart. Changing pages replaces
+   the displayed evidence and selection. The chart measures time from the first
+   status on the loaded page, so its zero can change between pages. The selected
+   original fact retains its run-relative virtual timestamp.
 
 This reads an immutable original-fact page; it neither replays the model nor
 exports the live display as evidence. A failed save/prefix is not finalized
@@ -93,9 +109,12 @@ evidence. Failed or uncertain operations are not retried automatically: read
 the visible error and explicitly recover the snapshot/job as instructed.
 Do not keep clicking Start or Save to make an error disappear.
 
-The selector currently lists at most eight process-owned recording handles.
-Files persist, but this is not a restart-wide recording catalog. Before opening
-another workspace, save any healthy stopped run you want to retain.
+The selector lists at most eight current-process recording handles. After a
+restart, open **Analysis → Saved virtual recordings**, choose **Find saved
+virtual recordings**, and open a candidate from the configured virtual folder.
+The reader verifies it on Open; the candidate list alone does not prove that a
+file is finalized. Discovery is bounded and does not replay or start a run.
+Before opening another workspace, save any healthy stopped run you want to retain.
 
 ## The same exercise through an AI client
 
@@ -112,6 +131,7 @@ memory-only run and cannot substitute for this saved-recording exercise.
 | Stop, then Save | `cansim_virtual_stop` / `cansim_recording_save` |
 | Wait for an admitted storage/read job | `cansim_job_inspect` with its exact job ID |
 | List and open original saved facts | `cansim_recordings_list` / `cansim_recording_open` / `cansim_recording_page` |
+| Find and open a prior-process recording | `cansim_recording_discover` / `cansim_recording_catalog_open` / `cansim_recording_page` |
 
 Use the current session token and expected revision from inspection for every
 mutation. After a job finishes, inspect again for the settled revision; don't

@@ -23,6 +23,63 @@ Reusable rule: an output cadence is not the clock-observation horizon; test
 backwards steps within a period as well as across output boundaries. Safe Rust
 does not eliminate these timing-logic defects. No historical gateway cause or
 physical timing claim follows from this software repair.
+## 2026-10: Validate saved editor bytes and bound local file opens
+
+A VS Code companion review found that a clean editor buffer can differ from
+the file a subprocess reads. Compare bounded saved bytes with the buffer before
+and after a deliberate validation and suppress stale requests; state that the
+separate path read cannot rule out an A→B→A race. Open only regular files with
+platform-appropriate nonblocking/no-follow safeguards, and regression-test a
+FIFO so validation cannot hang before its child-process timeout.
+
+## 2026-10: Cancel delayed navigation when the user selects newer evidence
+
+A passive signal watch can verify a source asynchronously before selecting its
+raw frame. Review found that an older verification could still overwrite a
+newer watch, chart, raw-row or ARXML selection. Guard both the exact owner and
+selection identity and a synchronous navigation generation; invalidate it on
+all competing selection paths. Test deferred replies in the real workspace and
+keep active trace filters visible rather than silently changing them.
+
+## 2026-10: Bind project actions and results to complete identity
+
+A project editor review found that a queued old handler can capture stale
+values after a synchronous edit, and that participant identity alone is not
+unique across ports on different networks. Bind actions to synchronous draft
+and destination versions before admission; preserve the attempted path for
+partial-write errors. Match results using the validated network and participant,
+and exercise the actual producer with one participant on two networks.
+
+## 2026-10: Negotiate compact private replies with older clients
+
+An independent review found that adding a capability to strict handshake
+metadata breaks older clients, and larger additive projections can exceed
+their existing reply limit. Preserve the old handshake and wire variants;
+probe optional capabilities separately, test both version directions, and
+return an explicit bounded error when a legacy reply cannot fit. Also freeze
+the working tree before a validation receipt: concurrent edits invalidate the
+receipt even when its individual checks pass.
+
+## 2026-10: Parallel test roots need more than a wall-clock timestamp
+
+Two parallel recording tests failed with symptoms consistent with sharing one
+temporary directory. A process ID plus system-clock nanoseconds can collide
+when parallel callers observe the same clock tick. Add a process-local atomic
+counter to the test-root name and prove uniqueness with a fixed-clock
+regression. Preserve failed-test artifacts and the original failed gate; a
+passing follow-up verifies the test isolation fix, not the unlogged exact root
+chosen by each prior failing test.
+
+## 2026-10: Read-only background jobs still have owner and retry semantics
+
+A recording-discovery review found that an empty workspace becoming populated
+could discard the pending job reply, or let a foreign owner's completed result
+survive a later owner change. Track the source owner from admission through
+completion, preserve the same-owner transition, reject delayed foreign replies
+and clear foreign completed state. Test all three interleavings. A read-only
+job can also allocate handles or invalidate selections: MCP `readOnlyHint` is
+not evidence of `idempotentHint`. Advertise stateful job admissions as
+non-idempotent and test the real tool catalogue rather than recommending retry.
 
 ## 2026-10: A detached view must not mount an execution-owning entry point
 
@@ -888,3 +945,82 @@ timestamps without controlling its upstream process, storage stalls or device
 cleanup. Keep that as an offline-only checkpoint until child ownership and
 cleanup have separate tests. Exact delivered bytes do not prove upstream
 integrity, sample freshness or host/device clock alignment.
+## 2026-10: An AI validation operation needs discoverable input
+
+The virtual-project review found that a validation tool exposed a JSON string
+but not the document shape, leaving a client without repository access unable
+to construct valid input. Publish a bounded complete example or schema through
+the tool itself, then test retrieving that exact example and sending it through
+the actual validation operation. A guide alone is not tool discoverability.
+
+Separate catalog tests also exposed a potential same-clock temporary-root
+collision. Generate test roots with process identity, clock and a per-process
+counter; force an equal-clock pair in the regression. The observed AlreadyExists
+alone does not prove that its cause was a shared clock tick or exclude stale
+paths across process lifetimes.
+
+Process-ID-only audit-test directory names later failed when paths already
+existed. Claim test directories atomically with a bounded collision fallback,
+preserving all pre-existing content; a regression seeds the collision and
+checks its marker survives. PID reuse is a possible explanation for the
+original failure, not a proven historical cause.
+
+## 2026-10: Raw fixture evidence needs its interpretation identity
+
+The multi-network motor review found that a report could contain valid raw CAN
+IDs and bytes without identifying the fixture version that gives them meaning.
+The older `motor-v1` and `motor-target-v1` use distinct contracts; topology and
+project revision do not select a codec. Include the behavior profile and fixed
+publication setting in the report itself, and verify the application, API and
+desktop all retain the identity. This does not turn a transient report into a
+recording or prove hardware behavior.
+
+## 2026-10: Inject the intended audit failure, not an unrelated in-flight fact
+
+A synthetic guarded-control test enabled a sink-wide failure after observing
+an Arm grant, while that grant's required audit evidence could still be queued.
+One diagnostic repeat showed the earlier evidence failing and the selection
+guard correctly refusing a queued Target. To test the intended Target-intent
+failure, restrict the test-only injector to the next intent and verify the
+earlier Arm evidence persists. Never weaken the selection guard or retry the
+action to hide an authority transition. The original gate log lacked the entry
+identity, so the diagnostic repeat does not prove its exact cause.
+
+## 2026-10: Queued UI handlers can outlive the values they captured
+
+Panel authoring review found that an edit and an older Preview or Save handler
+can be queued before React rerenders. A handler that reads a current generation
+but closes over old input can label stale values as current. Bind preview to its
+rendered input generation, check it synchronously at admission, and bind Save
+to the validated preview and current destination. Regression tests invoke old
+handlers after queued edits and cover delayed results. Disk writes also run off
+the UI thread and report partial creation without overwriting or deleting it.
+
+## 2026-10: Discard does not make failed evidence exact
+
+Recording replacement review found that changing an attempt's state from
+`failed` to `discarded` could erase the UI's lower-bound wording even though
+the failure remains. Derive write-count certainty from retained failure as well
+as lifecycle state, and show finalized fact counts only for saved recordings.
+Tests cover failed and healthy discarded attempts separately.
+
+## 2026-10: Preserve input bytes when a digest identifies a source
+
+The matrix explorer review found that the browser's default UTF-8 decoder
+strips a leading BOM, so a desktop-selected file and the same inline MCP
+document could produce different source digests. Preserve the marker when
+decoding and test the actual native and MCP paths against the same bytes.
+The digest identifies those source bytes, not schema validity or trust.
+The later trace-label review found the same default decoder in a second local
+file entry point. Matching workflows must preserve bytes consistently at each
+entry point, not only in the first viewer; its real component file-input test
+now covers the marker too.
+
+## 2026-10: Name the scope of a filter beside linked views
+
+The virtual trace filter review found that a control above both interpreted
+and raw tables could imply both were filtered although only the raw table was.
+Place and label the filter at its actual table, explicitly name unaffected linked
+views, and test both at once. A selected row hidden by a filter is different
+from a row that has left the loaded window; test both transitions without
+changing the underlying selection or evidence.

@@ -1,0 +1,19 @@
+{
+  "commandFlags": {
+    "enumLabel": "Enable command",
+    "name": "CommandFlags",
+    "physicalValue": null,
+    "rawValue": "1"
+  },
+  "modelPosition": {
+    "enumLabel": null,
+    "name": "ModelPosition",
+    "physicalValue": {
+      "denominator": "1",
+      "display": "1",
+      "numerator": "1",
+      "unit": "%"
+    },
+    "rawValue": "10"
+  }
+}

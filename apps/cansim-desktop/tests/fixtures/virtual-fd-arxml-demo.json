@@ -1,0 +1,62 @@
+{
+  "api_version": 1,
+  "at_ns": "1000000",
+  "capture_point": "virtual_bus_monitor",
+  "caused_by_tx": "1",
+  "channel_path": "/Clusters/VirtualFdProbe/VirtualFD",
+  "decode": {
+    "kind": "decoded",
+    "message_name": "ProbeFrame",
+    "samples": [
+      {
+        "label": null,
+        "physical_value": {
+          "denominator": "10",
+          "display": "67.7",
+          "numerator": "677",
+          "unit": "probe units"
+        },
+        "raw_value": "677",
+        "signal_name": "ProbeValue"
+      }
+    ]
+  },
+  "definition_digest": "ce4c6c6bf070ca0c44bd7a24565c15448be024ee4133d4b8ddaa2c34aded4332",
+  "endpoint": "1",
+  "evidence": "One isolated, unrecorded virtual CAN FD observation and a separate owned ARXML interpretation. No physical bus, ECU, wire timing or generic FD support.",
+  "frame": {
+    "bit_rate_switch": true,
+    "data": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      165,
+      2,
+      0,
+      0,
+      0,
+      0
+    ],
+    "dlc": 10,
+    "error_state_indicator": "error_active",
+    "frame_form": "fd_data",
+    "identifier": 801,
+    "identifier_format": "standard"
+  },
+  "network_id": "can_fd_demo",
+  "ownership": "isolated_fd_arxml_demo",
+  "provenance": {
+    "id": "1",
+    "kind": "virtual_actor"
+  },
+  "sequence": "3",
+  "source_participant": "fd_sensor",
+  "source_port": "can"
+}

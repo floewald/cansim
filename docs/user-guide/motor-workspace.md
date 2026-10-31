@@ -11,7 +11,9 @@ preflighted physical attempt.
 For a shorter complete config/layout walkthrough, start with the
 [Python panel quickstart](python-panel-quickstart.md).
 
-Open **Bench → Open example** in the native desktop app. No generation step is
+For the generated servo panel without a file step, choose **Bench → Open virtual
+servo demo** and follow the [first exercise](first-engineering-exercise.md).
+The steps below describe the older generic **Bench → Open example**. No generation step is
 required for the bundled example. Or paste the absolute path to your generated
 JSON below and choose **Open generated workspace**. This reads the same strict
 definition as the CLI; it never executes Python. Browser preview refuses the
@@ -73,7 +75,7 @@ time 0 and applies at the next strictly future 10 ms plant tick. Plant state
 advances before status at a shared instant. No physical wall-clock delay or
 measured shaft position is implied.
 
-## Define your own panel without imports
+## Define your own panel with injected definitions
 
 The example authoring workspace now separates behavior and layout:
 
@@ -85,13 +87,39 @@ examples/motor-workspace/servo/
 
 The generator supplies `MotorWorkspace`/`TargetAction` to the config file, and
 `Panel`/`actions`/`motor` to the panel file. These are two separate namespaces;
-neither file needs boilerplate imports. `config/workspace.py` must export
+the names used at generation time still come from the generator.
+The examples also import `TYPE_CHECKING` and put editor-only imports behind
+that guard; those imports do not replace the injected runtime objects.
+`config/workspace.py` must export
 `workspace`; `panels/main.py` must export `panel`. Exactly these entrypoints run,
 not every Python file in those folders. Normal Python helpers/imports remain
 possible during **explicit trusted generation**, never in the running engine.
 Run the generator, not `python3 config/workspace.py` or `python3 panels/main.py`
-directly. Ordinary editor checks may flag the supplied names as undefined;
-completion/stubs and the editor extension remain later authoring work.
+directly. The examples include a small static typing setup, not a Cansim editor
+extension or a replacement validator.
+
+To try this in VS Code, open `examples/motor-workspace` as the workspace folder
+and use Python support with Pylance; its `pyrightconfig.json` identifies these
+four bundled files and their editor-only definitions. Check that the editor
+recognizes `Panel`, `MotorWorkspace`, and `motor` members. Interactive Pylance
+completion has not yet been verified on the Mac; the same source was checked
+with Pyright 1.1.407. If the whole repository is the workspace, configure the
+editor to find this nested project or open it as a separate workspace folder.
+See the [Pylance configuration guide](https://github.com/microsoft/pylance-release/blob/main/docs/howto/settings-troubleshooting.md).
+
+The bundled stub describes only the examples' `actions.low` and `actions.high`;
+it cannot infer action names from an arbitrary edited configuration. For other
+IDs, use `actions["my-preset"]` or update a project-specific static stub, then
+run the generator to validate the actual action references. Static checking
+cannot enforce every runtime constraint or prove an output is safe. Opening a
+file or running Pyright does not generate the JSON; generating executes the
+trusted Python explicitly, and native JSON validation is authoritative.
+
+To repeat the static contract with an installed Pyright, from the repository
+root run `pyright --project examples/motor-workspace/pyrightconfig.json` and
+`python examples/motor-workspace/check_editor_typing.py /path/to/pyright`. The
+latter checks copied examples, deliberate misspellings and a non-execution
+sentinel. The checker is optional developer tooling, not a runtime dependency.
 
 For example, `panels/main.py` contains:
 
@@ -256,6 +284,122 @@ now records managed runs by default and supports explicit Stop/Save/reopen;
 see the [recording workflow](virtual-ai-automation.md#record-and-inspect-the-desktop-run).
 Standalone MCP remains memory-only. Loading a workspace does not restore
 runtime state or old authority.
+
+### Create a servo panel in Bench
+
+In Bench, expand **Project and panel authoring**. Under **Create servo panel**,
+enter a title, two button labels and their target
+ticks (0–1000), then choose **Preview servo panel**. The preview is inactive.
+Enter an absolute path to a new JSON file and choose **Save new servo workspace**.
+The file contains a virtual `motor-target-v1` workspace, and an existing file
+is never overwritten. This creates a separate definition; it does not open or
+start a run. Open the saved file explicitly when ready. The first editor is a
+two-preset template, not a general widget or topology designer.
+
+A stopped run with an unsaved recording must be saved or explicitly discarded
+before another workspace or run can replace it. A failed recording cannot be
+cleanly saved; discard abandons the clean-Save opportunity, but does not delete
+attempt files or guarantee recovery of their contents. Running or busy work
+must first settle. The desktop and [AI client](virtual-ai-automation.md) use
+the same run and revision checks.
+
+### Explore the servo matrix
+
+In Bench, expand **Matrix explorer** to inspect the bundled servo definition before
+any run is opened or started. Choose **Open bundled servo matrix**, search for
+a message, signal or CAN ID such as `0x101`, and select a signal to inspect
+its frame, bit layout and supported named values. Search for a name such as
+`Enable command`, or use the separate raw-value field to find an exact value
+such as `1`. These are definitions, not observed traffic. You can choose a local `.arxml` file within the
+supported profile. A rejected file leaves the last successful definition
+visible. The source is only inspected in memory: this does not bind it to the
+active run, change a workspace, send traffic or save it as configuration.
+
+The displayed raw range is what the bit encoding can represent, not a declared
+valid operating range. The profile supports a limited `TEXTTABLE` of named
+raw values; unlisted codes are not automatically invalid. A bounded linear
+conversion and optional unit can also be shown. For the bundled `ModelPosition`,
+raw model ticks divided by 10 give percent of simulated model stroke; this is
+not a physical shaft measurement or a declared valid range. Other conversion
+forms, declared ranges and ECU ownership remain unsupported. It is limited to
+one CAN channel, 16 messages, 16 signals and a 32,768-byte source. It accepts
+Classic data frames and an explicitly declared 16-byte FD subset; unsupported
+content is rejected. This is not general industrial ARXML, CAN FD or LIN compatibility.
+Observed values belong to a separate trace. The [AI guide](virtual-ai-automation.md)
+describes the equivalent read-only operation.
+
+### Watch an interpreted signal near the servo panel
+
+Select an ARXML interpretation in the virtual run's raw trace, then in
+**Panel**, use **Watch a signal** and **Signal to watch** to choose a signal
+from that run-bound definition. The watch shows the latest successfully decoded
+matching observation in the retained window, including the raw value, any
+supported label or exact conversion, and the original frame's sequence, time,
+source and bytes. **Inspect watched frame** selects that original frame; if the
+raw table's CAN ID filter hides it, the filter stays in place and the selection
+is identified as hidden. **Refresh signal watch** checks the current selection.
+
+No matching retained observation is shown as absent, not as zero. A later
+rejected frame is reported separately rather than replacing a successful value;
+earlier omitted observations are not a CAN loss count. This temporary watch is
+not a saved panel widget, a command or physical shaft feedback. The separate
+matrix explorer does not by itself bind a definition to the running workspace.
+See the [AI guide](virtual-ai-automation.md) for the read-only operation.
+
+### Try the virtual CAN FD matrix and trace
+
+In Bench, expand **Matrix explorer**, choose **Open bundled CAN FD matrix** and select
+`ProbeValue` in message `ProbeFrame` (`0x321`). Its definition uses a 16-byte
+FD frame and places the unsigned signal at bit 80. In Bench, expand **Isolated
+protocol examples**. **Virtual CAN FD ARXML example** runs a separate virtual
+frame and interprets its original
+observation with this matrix. It shows the bytes, DLC and FD flags, plus raw
+`677` and exact converted value `67.7` probe units. The digest identifies the
+source definition. This synthetic probe is not the servo, an ECU measurement,
+a recording or physical CAN FD evidence. See the [AI guide](virtual-ai-automation.md)
+for the corresponding operation.
+
+### Try the shared CAN and LIN timeline
+
+In Bench, expand **Isolated protocol examples** and choose **Run virtual CAN
+and LIN example**. The separate virtual run
+commands the model toward 600 ticks and advances one shared clock to 50 ms;
+the model position is 5 ticks. Its timeline shows the original Classic CAN
+command and status observations alongside five LIN headers and responses.
+At each 10 ms boundary, the CAN status appears before the LIN header and
+response in this example's scheduler order. LIN response entries link to their
+header sequence. CAN and LIN sequence numbers remain local to each protocol;
+the report order is only the order of this example, not a mixed recording.
+
+This does not connect or forward traffic between the protocols, use a physical
+interface, or demonstrate physical timing. It is an owned virtual fixture, not
+an imported ECU setup. The [AI guide](virtual-ai-automation.md) describes the
+same example for permitted automation.
+
+### Configure an isolated virtual motor project
+
+In Bench, expand **Project and panel authoring**. **Configure virtual motor project** opens a separate finite virtual
+simulation. Choose **Load two-motor project example** to populate two CAN
+networks, their participants and ports, and explicit motor fixture bindings.
+You can edit those fields and target ticks, add or remove networks, participants,
+ports or fixtures, then choose **Validate project**. Each fixture needs two
+distinct connected ports on the same network, one for its controller and one
+for its motor; only one fixture may use each network. Valid targets are whole
+model ticks from 0 to 1000. Validation reports unsupported or incomplete setups;
+it does not run them.
+
+After validation, use **Run validated project** to send one simulated command
+per fixture and advance 100 ms. The result includes the frozen setup, model
+positions and original observations with network and source identities. For
+the bundled targets 600 and 0, the positions are 10 and 0 ticks. To retain a
+setup, enter an absolute new file path and choose **Save new project**; an
+existing file is not replaced. Later, use **Open saved project** with its path.
+Changes after validation require validation again. The result describes a
+separate, unrecorded run and does not alter the active servo workspace. The
+fixture emits Classic CAN frames even when a topology permits CAN FD; it does
+not simulate LIN or describe a physical motor. Its behavior is configured
+explicitly rather than derived from imported ARXML. See the
+[AI guide](virtual-ai-automation.md) for inline validation and execution.
 
 ## Supported definition reference
 

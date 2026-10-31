@@ -32,7 +32,11 @@ const report = (sessionId, count) => ({ sessionId, tracePage: page(["3", "7", "1
 const table = tree => all(tree).find(node => node.type === LatestMessages);
 const button = (tree, label) => all(tree).find(node => node.type === "button" && node.props.children === label);
 (async () => {
-  render(); assert.equal(calls.length, 1);
+  let initial = render(); assert.equal(calls.length, 1);
+  initial.props.onWorkspaceChange("analysis"); initial = render();
+  const source = all(initial.props.toolbar).find(node => node.props["aria-label"] === "Analysis source");
+  assert.equal(source.props.value, "virtual-recordings");
+  source.props.onChange({ target: { value: "motor" } });
   calls[0].resolve(report("1", "11")); await flush(); let tree = render();
   assert.ok(all(tree).some(n => n.props["aria-label"] === "Virtual workbench panes"), "normal App must compose real report panes, not the isolated mock entry");
   assert.ok(all(tree).some(n => n.props["aria-label"] === "Virtual example summary"));

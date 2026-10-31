@@ -89,6 +89,48 @@ impl Drop for Peer {
 }
 
 #[test]
+fn matrix_inspection_works_in_read_only_standalone_stdio() {
+    let mut peer = Peer::new(&[]);
+    peer.init();
+    let before = peer.tool("cansim_session_inspect", json!({}));
+    let xml = include_str!("../../../examples/arxml/virtual-servo.arxml");
+    let matrix = peer.tool("cansim_arxml_matrix_inspect", json!({"document":xml}));
+    assert_eq!(matrix["isError"], false);
+    assert_eq!(
+        matrix["structuredContent"]["profile"],
+        "cansim-arxml-can-v1"
+    );
+    assert_eq!(
+        matrix["structuredContent"]["channel"]["path"],
+        "/Clusters/VirtualServo/VirtualCAN"
+    );
+    assert_eq!(peer.tool("cansim_session_inspect", json!({})), before);
+    peer.finish();
+}
+
+#[test]
+fn arxml_example_is_selectable_and_decodable_through_real_stdio() {
+    let mut peer = Peer::new(&["--allow-virtual-control"]);
+    peer.init();
+    let state = peer.tool("cansim_session_inspect", json!({}))["structuredContent"].clone();
+    let selection = peer.tool("cansim_arxml_inspect", json!({}))["structuredContent"].clone();
+    let xml = include_str!("../../../examples/arxml/virtual-servo.arxml");
+    let selected = peer.tool("cansim_arxml_select", json!({"document":xml,"session_token":state["session_token"],"expected_revision":state["revision"],"expected_selection_revision":selection["selection_revision"]}));
+    assert_eq!(selected["isError"], false);
+    assert_eq!(selected["structuredContent"]["selection_revision"], "1");
+    let decoded = peer.tool("cansim_arxml_decode", json!({}));
+    assert_eq!(
+        decoded["structuredContent"]["definition_digest"],
+        selected["structuredContent"]["digest"]
+    );
+    assert_eq!(
+        decoded["structuredContent"]["session_token"],
+        state["session_token"]
+    );
+    peer.finish();
+}
+
+#[test]
 fn generated_cyclic_workspace_through_real_stdio_preserves_raw_linked_evidence() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let directory = std::env::temp_dir().join(format!(
@@ -203,7 +245,7 @@ fn launch_selected_file_is_read_only_and_no_client_file_tool_exists() {
     let mut peer = Peer::new(&["--workspace", workspace.to_str().unwrap()]);
     peer.init();
     let listed = peer.request("tools/list", json!({}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 3);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 10);
     let inspected = peer.tool("cansim_session_inspect", json!({}));
     assert_eq!(inspected["structuredContent"]["phase"], "ready");
     assert_eq!(inspected["structuredContent"]["total_observations"], "0");

@@ -1,0 +1,77 @@
+// Real component with controlled owner replies: late results must not cross runs.
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const nativeValues = JSON.parse(fs.readFileSync(require('node:path').join(__dirname, 'fixtures/arxml-trace-values.json'), 'utf8'));
+const ts = require('typescript'), React = require('react');
+const host = require('./react-host.cjs').install();
+const {createRoot} = require('react-dom/client');
+let poll; window.setInterval = callback => { poll = callback; return 1; }; window.clearInterval = () => {};
+const source = fs.readFileSync(require('node:path').join(__dirname, '../src/VirtualMotorWorkspace.tsx'), 'utf8');
+const compiled = ts.transpileModule(source, {compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+let mode = 'late';
+let currentSelection = {revision:'1', digest:'abc', channelPath:'/channel'};
+let installedSource;
+let resolveTrace;
+const trace = new Promise(resolve => { resolveTrace = resolve; });
+const projection = () => ({instanceId:'owner', token:'1', revision:'1', selectionRevision:currentSelection.revision, digest:currentSelection.digest, omittedObservations:'0', rows:[{sequence:'1',decode:{kind:'decoded',messageName:'Status',samples:[{name:'position',rawValue: currentSelection.revision,enumLabel:currentSelection.revision === '1' ? 'First label' : 'Other label',physicalValue:currentSelection.revision === '1' ? {numerator:'1', denominator:'3', display:'1/3', unit:'%'} : {numerator:'1', denominator:'5', display:'0.2', unit:null}},{name:'unlisted',rawValue:'9',enumLabel:null,physicalValue:null}, ...(currentSelection.revision === '1' ? [nativeValues.modelPosition, nativeValues.commandFlags] : [])]}}]});
+const out = {};
+vm.runInNewContext(compiled, {exports:out, window, TextDecoder, require(name) {
+  if (name === './desktopBridge') return {invoke: (command, args) => {
+    if (command === 'get_virtual_arxml_selection') return Promise.resolve(currentSelection);
+    if (mode === 'late') return trace;
+    if (command === 'project_virtual_arxml') return Promise.resolve(projection());
+    if (command === 'install_virtual_arxml' && mode === 'file') {
+      installedSource = args.source;
+      currentSelection = {revision:'3', digest:'file', channelPath:'/file'};
+      return Promise.resolve(currentSelection);
+    }
+    return Promise.reject(Error('invalid ARXML'));
+  }};
+  if (name.startsWith('./')) return {};
+  return require(name);
+}});
+const root = createRoot(host.root);
+const report = revision => ({instanceId:'owner', token:'1', revision});
+(async () => {
+  await React.act(async () => {root.render(React.createElement(out.VirtualArxml, {report:report('1'), blocked:false, selectedRaw:null, onSelect(){}})); await Promise.resolve();});
+  await React.act(async () => {root.render(React.createElement(out.VirtualArxml, {report:report('2'), blocked:true, selectedRaw:null, onSelect(){}}));});
+  await React.act(async () => {resolveTrace({instanceId:'owner', token:'1', revision:'1', selectionRevision:'1', digest:'abc', rows:[{sequence:'1',decode:{kind:'decoded',messageName:'Old',samples:[{name:'position',rawValue:'10'}]}}]}); await Promise.resolve();});
+  assert.ok(!host.root.textContent.includes('position: 10'), 'old projection must not be attributed to replacement revision');
+  assert.ok(host.root.textContent.includes('storage job is active'));
+  await React.act(async () => root.unmount());
+  mode = 'normal';
+  const root2 = createRoot(host.root);
+  const props = node => node[Object.keys(node).find(k => k.startsWith('__reactProps'))];
+  const button = text => host.all().find(node => node.tagName === 'BUTTON' && node.textContent === text);
+  const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
+  let selectedFrame;
+  await React.act(async () => {root2.render(React.createElement(out.VirtualArxml, {report:report('1'), blocked:false, selectedRaw:null, onSelect(sequence){selectedFrame = sequence;}})); await flush();});
+  assert.ok(host.root.textContent.includes('position: 1 (First label)'), 'mapped value retains the numeric raw value and shows the label');
+  assert.ok(host.root.textContent.includes('unlisted: 9'), 'unmapped values stay numeric');
+  assert.ok(host.root.textContent.includes('1/3 %'), 'display exact shared producer interpretation, not a floating-point approximation');
+  assert.ok(host.root.textContent.includes('ModelPosition: 10 → 1 %'), 'render the real native producer conversion with its raw value');
+  assert.ok(host.root.textContent.includes('CommandFlags: 1 (Enable command)'), 'unscaled native named value remains visible');
+  assert.ok(host.root.textContent.includes('Labels come from the selected ARXML definition.'));
+  await React.act(async () => props(button('#1')).onClick());
+  assert.equal(selectedFrame, '1', 'the labelled interpretation still links to the original frame');
+  currentSelection = {revision:'2', digest:'def', channelPath:'/other'};
+  await React.act(async () => {poll(); await flush();});
+  assert.ok(!host.root.textContent.includes('position: 1'), 'external selection invalidates old projection');
+  assert.ok(!host.root.textContent.includes('First label'), 'external selection removes the old definition label');
+  assert.ok(!host.root.textContent.includes('1/3 %'), 'external selection removes the old converted value');
+  await React.act(async () => {props(button('Refresh ARXML')).onClick(); await flush();});
+  assert.ok(host.root.textContent.includes('position: 2 (Other label)'), 'same-run refresh uses the newly selected definition label');
+  assert.ok(host.root.textContent.includes('0.2'), 'refresh displays the new interpretation without inventing a unit');
+  assert.ok(!host.root.textContent.includes('1/3 %'));
+  const input = host.all().find(node => node.tagName === 'INPUT');
+  await React.act(async () => {props(input).onChange({currentTarget:{files:[{size:4, arrayBuffer:async () => new Uint8Array([98,97,100,33]).buffer}], value:'x'}}); await flush();});
+  assert.ok(host.root.textContent.includes('invalid ARXML'));
+  assert.equal(props(button('Select bundled ARXML example')).disabled, true);
+  await React.act(async () => {props(button('Refresh ARXML')).onClick(); await flush();});
+  assert.ok(host.root.textContent.includes('position: 2'), 'refresh recovers after invalid file');
+  assert.equal(props(button('Select bundled ARXML example')).disabled, false);
+  mode = 'file';
+  await React.act(async () => {props(input).onChange({currentTarget:{files:[{size:7, arrayBuffer:async () => new Uint8Array([0xef,0xbb,0xbf,0x3c,0x61,0x2f,0x3e]).buffer}], value:'x'}}); await flush();});
+  assert.equal(installedSource, '\ufeff<a/>', 'local source passed to native must retain its UTF-8 BOM for matching digest identity');
+  await React.act(async () => root2.unmount());
+  console.log('ARXML late projection and busy guard passed');
+})().catch(error => {console.error(error); process.exitCode=1;});

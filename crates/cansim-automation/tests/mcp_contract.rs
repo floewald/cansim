@@ -54,7 +54,14 @@ fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
         [
             "cansim_capabilities",
             "cansim_workspace_validate",
-            "cansim_session_inspect"
+            "cansim_virtual_project_validate",
+            "cansim_virtual_motor_project_validate",
+            "cansim_servo_panel_create",
+            "cansim_arxml_matrix_inspect",
+            "cansim_session_inspect",
+            "cansim_arxml_inspect",
+            "cansim_arxml_decode",
+            "cansim_arxml_watch"
         ]
     );
     let initial = tool(&mut s, 3, "cansim_session_inspect", json!({}));
@@ -225,5 +232,155 @@ fn full_run_returns_bounded_original_rows_receipts_and_explicit_omissions() {
     assert_eq!(
         final_state["result"]["structuredContent"]["omitted_operations"],
         "3"
+    );
+}
+
+#[test]
+fn virtual_project_validation_is_read_only_and_rejects_dangling_connections() {
+    let mut server = server(false);
+    initialize(&mut server);
+    let listed = call(&mut server, 2, "tools/list", json!({}));
+    let entry = listed["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "cansim_virtual_project_validate")
+        .unwrap();
+    let project = entry["inputSchema"]["properties"]["document"]["examples"][0]
+        .as_str()
+        .unwrap();
+    assert_eq!(
+        project,
+        include_str!("../../../examples/virtual-project/two-can-networks.json")
+    );
+    let before = tool(&mut server, 3, "cansim_session_inspect", json!({}));
+    let validated = tool(
+        &mut server,
+        4,
+        "cansim_virtual_project_validate",
+        json!({"document":project}),
+    );
+    assert_eq!(validated["result"]["isError"], false);
+    let result = &validated["result"]["structuredContent"];
+    assert_eq!(result["project_id"], "two_networks");
+    assert_eq!(result["network_count"], 2);
+    assert_eq!(result["participant_count"], 5);
+    assert_eq!(result["executable"], false);
+    let bad = project.replacen(
+        "\"network_id\": \"can_a\"",
+        "\"network_id\": \"missing\"",
+        1,
+    );
+    let rejected = tool(
+        &mut server,
+        5,
+        "cansim_virtual_project_validate",
+        json!({"document":bad}),
+    );
+    assert_eq!(rejected["result"]["isError"], true);
+    let after = tool(&mut server, 6, "cansim_session_inspect", json!({}));
+    assert_eq!(before["result"], after["result"]);
+}
+
+#[test]
+fn isolated_project_probe_requires_virtual_control_and_does_not_change_current_session() {
+    let document = include_str!("../../../examples/virtual-project/two-can-networks.json");
+    let mut read_only = server(false);
+    initialize(&mut read_only);
+    assert!(
+        tool(
+            &mut read_only,
+            2,
+            "cansim_virtual_project_probe",
+            json!({"document":document})
+        )["error"]
+            .is_object()
+    );
+    let mut writable = server(true);
+    initialize(&mut writable);
+    let before = tool(&mut writable, 2, "cansim_session_inspect", json!({}));
+    let output = tool(
+        &mut writable,
+        3,
+        "cansim_virtual_project_probe",
+        json!({"document":document}),
+    );
+    assert_eq!(output["result"]["isError"], false);
+    let report = &output["result"]["structuredContent"];
+    assert_eq!(report["ownership"], "isolated_probe");
+    assert_eq!(report["project_id"], "two_networks");
+    assert_eq!(report["observations"].as_array().unwrap().len(), 3);
+    assert_eq!(report["observations"][0]["network_id"], "can_a");
+    assert_eq!(report["observations"][1]["network_id"], "can_b");
+    assert_eq!(report["observations"][2]["frame"]["form"], "fd_data");
+    let listener = report["deliveries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|port| port["participant_id"] == "listener_b")
+        .unwrap();
+    assert_eq!(
+        listener["received_frames"], 2,
+        "CAN B listener receives both Classic and FD probe frames"
+    );
+    let after = tool(&mut writable, 4, "cansim_session_inspect", json!({}));
+    assert_eq!(before["result"], after["result"]);
+    let bad = document.replacen(
+        "\"network_id\": \"can_a\"",
+        "\"network_id\": \"missing\"",
+        1,
+    );
+    assert_eq!(
+        tool(
+            &mut writable,
+            5,
+            "cansim_virtual_project_probe",
+            json!({"document":bad})
+        )["result"]["isError"],
+        true
+    );
+}
+
+#[test]
+fn maximum_project_probe_reply_fits_existing_bridge_bounds() {
+    let id = |i: usize| format!("n{i:03}{}", "x".repeat(60));
+    let networks: Vec<_> = (0..16)
+        .map(|i| json!({"id":id(i),"protocol":"can","fd_enabled":true}))
+        .collect();
+    let participants: Vec<_> = (0..32).map(|i| json!({"id":id(i),"ports":[{"id":id(0),"protocol":"can"},{"id":id(1),"protocol":"can"}]})).collect();
+    let connections: Vec<_> = (0..32)
+        .flat_map(|i| {
+            (0..2).map(
+                move |p| json!({"participant_id":id(i),"port_id":id(p),"network_id":id(i % 16)}),
+            )
+        })
+        .collect();
+    let project = json!({"version":1,"project_id":id(0),"revision":u64::MAX.to_string(),"name":"maximum probe","mode":"virtual","networks":networks,"participants":participants,"connections":connections}).to_string();
+    let mut server = server(true);
+    initialize(&mut server);
+    let response = tool(
+        &mut server,
+        2,
+        "cansim_virtual_project_probe",
+        json!({"document":project}),
+    );
+    assert_eq!(response["result"]["isError"], false);
+    assert_eq!(
+        response["result"]["structuredContent"]["observations"]
+            .as_array()
+            .unwrap()
+            .len(),
+        32
+    );
+    assert_eq!(
+        response["result"]["structuredContent"]["deliveries"]
+            .as_array()
+            .unwrap()
+            .len(),
+        64
+    );
+    assert!(
+        serde_json::to_vec(&response).unwrap().len() < 262_000,
+        "structured and text fallback must fit the bridge reply bound"
     );
 }

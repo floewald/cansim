@@ -11,6 +11,165 @@ mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
 pub use owner::DesktopOwner;
 
+fn watch_source_json(source: &cansim_application::MotorWorkspaceObservation) -> serde_json::Value {
+    use cansim_core::{CanCapturePoint, CanObservationProvenance};
+    let observed = &source.observation;
+    json!({"sequence":source.sequence.to_string(),"at_ns":source.at_ns.to_string(),
+        "endpoint":observed.endpoint().value().to_string(),"frame":projection::frame(observed.frame()),
+        "capture_point":match observed.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"},
+        "provenance":match observed.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})},
+        "caused_by_tx":observed.caused_by_tx().map(|id|id.value().to_string())})
+}
+
+/// Shared desktop/MCP view of one revision-guarded passive signal catalogue.
+#[must_use]
+pub fn virtual_arxml_watch_json(
+    value: &cansim_application::ArxmlWatchProjection,
+) -> serde_json::Value {
+    json!({"api_version":1,"instance_id":value.instance_id,"session_token":format!("{}:{}",value.instance_id,value.session_token),
+        "session_revision":value.session_revision.to_string(),"selection_revision":value.selection_revision.to_string(),
+        "definition_digest":value.definition_digest,"channel_path":value.channel_path,"virtual_time_ns":value.virtual_time_ns.to_string(),"omitted_observations":value.omitted_observations.to_string(),
+        "items":value.items.iter().map(|item| {
+            let sample=item.sample.as_ref().map(|sample| {
+                let mut data=watch_source_json(&sample.source);
+                data["raw_value"]=json!(sample.sample.raw_value().to_string());
+                data["enum_label"]=json!(sample.sample.enum_label());
+                data["physical_value"]=json!(sample.sample.physical_value().map(|v|json!({"numerator":v.numerator().to_string(),"denominator":v.denominator().to_string(),"display":v.display(),"unit":v.unit()})));
+                data
+            });
+            let rejected=item.later_rejection.as_ref().map(|rejection| {
+                let mut data=watch_source_json(&rejection.source);
+                data["reason"]=json!(format!("{:?}",rejection.reason));
+                data
+            });
+            json!({"identifier":item.identifier,"frame_form":projection::form(item.frame_form),"message_name":item.message_name,"signal_name":item.signal_name,"sample":sample,"later_rejection":rejected})
+        }).collect::<Vec<_>>(),
+        "scope":"Most recent successfully decoded sample within retained observations; later rejected frames are separate and do not update the value. No declared validity, freshness or physical claim."})
+}
+
+/// Protocol-specific original facts projected in actual shared-scheduler order.
+#[must_use]
+pub fn virtual_can_lin_report_json(
+    report: &cansim_application::VirtualCanLinReport,
+) -> serde_json::Value {
+    use cansim_application::{LinFact, LinParticipant, MixedVirtualFact};
+    use cansim_core::{CanCapturePoint, CanObservationProvenance, ErrorStateIndicator};
+    let events = report.events.iter().map(|event| {
+        let mut value = json!({"event_order":event.event_order.to_string(),"dispatch_order":event.dispatch_order.map(|id|id.to_string()),
+            "at_ns":event.at_ns.to_string(),"network_id":event.network_id,"source_participant":event.source_participant,"source_port":event.source_port});
+        match &event.fact {
+            MixedVirtualFact::Can {sequence,observation} => {
+                let frame = observation.frame();
+                value["protocol"] = json!("can"); value["sequence"] = json!(sequence.to_string());
+                value["endpoint"] = json!(observation.endpoint().value().to_string());
+                value["capture_point"] = json!(match observation.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"});
+                value["provenance"] = match observation.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})};
+                value["caused_by_tx"] = json!(observation.caused_by_tx().map(|id|id.value().to_string()));
+                value["frame"] = json!({"identifier":frame.identifier().raw(),"identifier_format":if frame.identifier().is_extended(){"extended"}else{"standard"},
+                    "frame_form":match frame.form(){cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},
+                    "dlc":frame.data_length_code(),"data":frame.payload(),"fd_flags":frame.fd_flags().map(|f|json!({"bit_rate_switch":f.bit_rate_switch(),"error_state_indicator":match f.error_state_indicator(){ErrorStateIndicator::ErrorActive=>"error_active",ErrorStateIndicator::ErrorPassive=>"error_passive"}}))});
+            }
+            MixedVirtualFact::Lin {event} => {
+                value["protocol"] = json!("lin"); value["sequence"] = json!(event.sequence.to_string());
+                match &event.fact {
+                    LinFact::Header {identifier,protected_id} => {value["kind"]=json!("header");value["identifier"]=json!(identifier.value());value["protected_identifier"]=json!(protected_id.byte());value["break"]=json!("symbolic");value["sync_byte"]=json!(85);}
+                    LinFact::Response {header_sequence,responder,payload,checksum} => {value["kind"]=json!("response");value["header_sequence"]=json!(header_sequence.to_string());value["responder"]=json!(match responder {LinParticipant::Responder=>"lin_responder"});value["data"]=json!(payload);value["checksum"]=json!(checksum);}
+                }
+            }
+        }
+        value
+    }).collect::<Vec<_>>();
+    json!({"api_version":1,"ownership":"isolated_can_lin_demo","profiles":{"can":"motor-target-v1","lin":"lin-unconditional-enhanced-v1"},
+        "virtual_time_ns":report.at_ns.to_string(),"motor":{"target_ticks":report.target_ticks,"position_ticks":report.position_ticks},"events":events,
+        "evidence":"One 50 ms logical virtual scheduler, typed CAN observations and LIN header/response events. No forwarding, recording, LDF, physical bus or wire timing."})
+}
+
+/// The same bounded original FD fact and passive interpretation for desktop and MCP.
+#[must_use]
+pub fn virtual_fd_arxml_report_json(
+    report: &cansim_application::VirtualFdArxmlReport,
+) -> serde_json::Value {
+    use cansim_application::FrameDecodeOutcome;
+    use cansim_core::{CanCapturePoint, CanObservationProvenance, ErrorStateIndicator};
+    let observation = &report.observation;
+    let frame = observation.frame();
+    let flags = frame.fd_flags();
+    let decode = match &report.decode {
+        FrameDecodeOutcome::NoMatchingMessage => json!({"kind":"no_match"}),
+        FrameDecodeOutcome::Rejected {
+            message_name,
+            reason,
+        } => json!({"kind":"rejected","message_name":message_name,"reason":format!("{reason:?}")}),
+        FrameDecodeOutcome::Decoded(message) => {
+            json!({"kind":"decoded","message_name":message.message_name(),"samples":message.samples().iter().map(|sample|json!({
+            "signal_name":sample.signal_name(),"raw_value":sample.raw_value().to_string(),"label":sample.enum_label(),
+            "physical_value":sample.physical_value().map(|value|json!({"numerator":value.numerator().to_string(),"denominator":value.denominator().to_string(),"display":value.display(),"unit":value.unit()}))
+        })).collect::<Vec<_>>()})
+        }
+    };
+    json!({"api_version":1,"ownership":"isolated_fd_arxml_demo","network_id":report.network_id,
+        "source_participant":report.source_participant,"source_port":report.source_port,
+        "definition_digest":report.definition_digest,"channel_path":report.channel_path,
+        "sequence":report.sequence.to_string(),"at_ns":report.at_ns.to_string(),
+        "endpoint":observation.endpoint().value().to_string(),
+        "capture_point":match observation.capture_point(){CanCapturePoint::VirtualBusMonitor=>"virtual_bus_monitor",CanCapturePoint::AdapterBusCapture=>"adapter_bus_capture",CanCapturePoint::AdapterLocalTxEcho=>"adapter_local_tx_echo"},
+        "provenance":match observation.provenance(){CanObservationProvenance::VirtualActor(actor)=>json!({"kind":"virtual_actor","id":actor.value().to_string()}),CanObservationProvenance::Adapter(adapter)=>json!({"kind":"adapter","id":adapter.value().to_string()})},
+        "caused_by_tx":observation.caused_by_tx().map(|id|id.value().to_string()),
+        "frame":{"identifier":frame.identifier().raw(),"identifier_format":if frame.identifier().is_extended(){"extended"}else{"standard"},
+            "frame_form":match frame.form(){cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},
+            "dlc":frame.data_length_code(),"data":frame.payload(),"bit_rate_switch":flags.map(|v|v.bit_rate_switch()),
+            "error_state_indicator":flags.map(|v|match v.error_state_indicator(){ErrorStateIndicator::ErrorActive=>"error_active",ErrorStateIndicator::ErrorPassive=>"error_passive"})},
+        "decode":decode,
+        "evidence":"One isolated, unrecorded virtual CAN FD observation and a separate owned ARXML interpretation. No physical bus, ECU, wire timing or generic FD support."})
+}
+
+/// Shared desktop/MCP projection of typed, standalone virtual LIN facts.
+#[must_use]
+pub fn virtual_lin_demo_json(report: &cansim_application::VirtualLinReport) -> serde_json::Value {
+    use cansim_application::{LinFact, LinParticipant};
+    serde_json::json!({
+        "api_version":1,"ownership":"isolated_lin_demo","profile":report.profile,"network_id":report.network_id,
+        "period_ms":report.period_ms,"at_ns":report.at_ns.to_string(),
+        "events":report.events.iter().map(|event| match &event.fact {
+            LinFact::Header {identifier,protected_id} => serde_json::json!({
+                "kind":"header","sequence":event.sequence.to_string(),"at_ns":event.at.as_nanos().to_string(),
+                "participant":"lin_controller","identifier":identifier.value(),"protected_identifier":protected_id.byte(),
+                "break":"symbolic","sync_byte":85
+            }),
+            LinFact::Response {header_sequence,responder,payload,checksum} => serde_json::json!({
+                "kind":"response","sequence":event.sequence.to_string(),"at_ns":event.at.as_nanos().to_string(),
+                "participant":match responder {LinParticipant::Responder=>"lin_responder"},
+                "header_sequence":header_sequence.to_string(),"data":payload,"checksum":checksum
+            }),
+        }).collect::<Vec<_>>(),
+        "evidence":"Logical LIN-only session; same-time ordered events do not model wire duration or a shared CAN clock. No LDF, recording, physical bus or hardware."
+    })
+}
+
+/// Shared desktop/MCP projection of a bounded isolated motor demonstration.
+#[must_use]
+pub fn virtual_motor_project_report_json(
+    report: &cansim_application::VirtualMotorProjectReport,
+) -> serde_json::Value {
+    let project = &report.project;
+    serde_json::json!({
+        "api_version": 1,
+        "ownership": "isolated_motor_demo",
+        "profile": report.profile,
+        "status_period_ms": report.status_period_ms,
+        "project": {"version": project.version, "project_id": project.project_id,
+            "revision": project.revision.to_string(), "name": project.name,
+            "networks": project.networks.iter().map(|n| serde_json::json!({"id":n.id,"fd_enabled":n.fd_enabled})).collect::<Vec<_>>(),
+            "participants": project.participants.iter().map(|p| serde_json::json!({"id":p.id,"ports":p.ports.iter().map(|port|serde_json::json!({"id":port.id})).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+            "connections": project.connections.iter().map(|c| serde_json::json!({"participant_id":c.participant_id,"port_id":c.port_id,"network_id":c.network_id})).collect::<Vec<_>>()},
+        "bindings": report.bindings.iter().map(|b| serde_json::json!({"controller_participant":b.controller_participant,"controller_port":b.controller_port,"motor_participant":b.motor_participant,"motor_port":b.motor_port,"target_ticks":b.target_ticks})).collect::<Vec<_>>(),
+        "at_ns": report.at_ns.to_string(),
+        "motors": report.motors.iter().map(|m| serde_json::json!({"network_id":m.network_id,"motor_participant":m.motor_participant,"position_ticks":m.position_ticks})).collect::<Vec<_>>(),
+        "observations": report.observations.iter().map(|o| serde_json::json!({"sequence":o.sequence.to_string(),"at_ns":o.at_ns.to_string(),"network_id":o.network_id,"source_participant":o.source_participant,"source_port":o.source_port,"identifier":o.frame.identifier().raw(),"identifier_format":if o.frame.identifier().is_extended() {"extended"} else {"standard"},"frame_form":match o.frame.form() {cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},"data":o.frame.payload()})).collect::<Vec<_>>(),
+        "evidence":"Isolated Classic CAN fixture, 100 ms shared virtual time; no recording, physical bus, CAN FD behavior, LIN or wire timing."
+    })
+}
+
 use cansim_application::{MotorWorkspaceDefinition, VirtualAutomationWorkspace};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};

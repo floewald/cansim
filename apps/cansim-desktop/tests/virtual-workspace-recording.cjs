@@ -2,17 +2,155 @@ const assert = require('node:assert/strict');
 const {harness,snapshot} = require('./virtual-workspace-shared.cjs');
 const recording = (state='recording') => ({id:'recording-1',sessionToken:'1',profile:'motor-target-v1',state,
   completedFactWrites:'25',finalizedFactCount:state==='saved'?'25':null,failure:null});
-const job = (id, additions={}) => ({id,kind:'advance',state:'running',stage:'writing managed facts',completedFactWrites:'8',
+const testJobIds=new Map();
+const jobId=id=>id.includes(':job:') ? id : (testJobIds.has(id) ? testJobIds.get(id) : (testJobIds.set(id,`desktop-instance:job:${testJobIds.size+100}`),testJobIds.get(id)));
+const job = (id, additions={}) => ({id:jobId(id),kind:'advance',state:'running',stage:'writing managed facts',completedFactWrites:'8',
   error:null,recording:recording(),inspectionId:null,page:null,...additions});
-const page = (start='1',more=true) => ({recordingId:'1',profile:'motor-target-v1',
-  disposition:{kind:'finalized',final_sequence:'25',fact_count:'25'},facts:[{sequence:start,atNanos:'100000000',factType:'RawObservation',detail:'original virtual observation',health:false,
-    frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],hasMore:more,nextSequence:more?'10':null});
+const page = (start='1',more=true,atNs='100000000') => ({recordingId:'1',profile:'motor-target-v1',
+  disposition:{kind:'finalized',final_sequence:'25',fact_count:'25'},facts:[{sequence:start,atNanos:atNs,factType:'RawObservation',detail:'original virtual observation',health:false,
+    frame:{identifier:'0x101',identifierFormat:'standard',form:'classic_data',payload:[8,0,88,2,3,0,100,0],hasPayload:true}}],statusSamples:[{rawSequence:start,atNs,targetTicks:600,actualTicks:8,enabled:true,moving:true,rollingCounter:100}],hasMore:more,nextSequence:more?'10':null});
 const detailsText = h => require('react-dom/server').renderToStaticMarkup(require('react').createElement('div',null,h.props('DETAILS','Virtual workspace details').children));
 (async()=>{
+  // A discarded failed attempt retains its lower-bound accounting; discarded
+  // healthy attempts are unfinalized writes, not saved or verified facts.
+  const discardedFailed=harness({navigation:true});
+  discardedFailed.setCurrent(snapshot(5,{phase:'stopped',recordingAvailable:true,recording:{...recording('discarded'),failure:'writer failed'}}));
+  await discardedFailed.mount();
+  assert.match(detailsText(discardedFailed),/discarded.*at least 25 confirmed fact writes/);
+  assert.match(discardedFailed.text(),/Run #1 · discarded · at least 25 confirmed fact writes/);
+  assert.doesNotMatch(discardedFailed.text(),/Run #1 · discarded · 25 facts/);
+  await discardedFailed.unmount();
+  const discardedHealthy=harness({navigation:true});
+  discardedHealthy.setCurrent(snapshot(5,{phase:'stopped',recordingAvailable:true,recording:recording('discarded')}));
+  await discardedHealthy.mount();
+  assert.match(detailsText(discardedHealthy),/discarded.*25 completed fact writes/);
+  assert.match(discardedHealthy.text(),/Run #1 · discarded · 25 completed fact writes/);
+  assert.doesNotMatch(discardedHealthy.text(),/Run #1 · discarded · 25 facts/);
+  await discardedHealthy.unmount();
+  // A failed background Start can leave the engine Ready with an attempt;
+  // it must not be started again or strand the failed recording.
+  const failedReady=harness();failedReady.setCurrent(snapshot(4,{phase:'ready',recordingAvailable:true,recording:recording('failed')}));await failedReady.mount();
+  assert.equal(failedReady.props('BUTTON','Start virtual run').disabled,true);
+  assert.equal(failedReady.props('BUTTON','New virtual run').disabled,true);
+  assert.equal(failedReady.props('BUTTON','Open virtual servo demo').disabled,true);
+  await failedReady.click('Discard unsaved recording');
+  failedReady.on('control_virtual_motor_workspace',args=>{
+    assert.equal(args.action.kind,'discardRecording');assert.equal(args.expectedRevision,'4');
+    const next=snapshot(5,{phase:'ready',recordingAvailable:true,recording:recording('discarded')});failedReady.setCurrent(next);return next;
+  });
+  await failedReady.click('Confirm discard recording');
+  assert.equal(failedReady.props('BUTTON','Start virtual run').disabled,true);
+  assert.equal(failedReady.props('BUTTON','New virtual run').disabled,false);
+  assert.equal(failedReady.props('BUTTON','Open virtual servo demo').disabled,false);
+  await failedReady.unmount();
+  const benchProtection=harness({toolbar:true,navigation:true});benchProtection.setCurrent(snapshot(8,{phase:'stopped',recordingAvailable:true,recording:recording('stopped')}));await benchProtection.mount();
+  await benchProtection.click('Switch simulated workspace');
+  assert.equal(benchProtection.props('SECTION','Virtual workspace command area').hidden,false,'Bench must explain why Open is disabled');
+  assert.match(benchProtection.toolbarText(),/save.*discard/i);
+  await benchProtection.unmount();
+  // Discard is a separate, deliberate decision tied to the exact observed run.
+  const protection=harness(); protection.setCurrent(snapshot(6,{phase:'stopped',recordingAvailable:true,recording:recording('stopped')})); await protection.mount();
+  assert.equal(protection.props('BUTTON','New virtual run').disabled,true);
+  assert.equal(protection.props('BUTTON','Open virtual servo demo').disabled,true);
+  assert.equal(protection.props('BUTTON','Save virtual recording').disabled,false);
+  assert.match(protection.text(),/save.*discard/i);
+  await protection.click('Discard unsaved recording');
+  assert.match(protection.text(),/cannot.*save/i);
+  assert.match(protection.text(),/files.*not deleted/i);
+  await protection.click('Cancel discard');
+  assert.ok(!protection.calls.some(c=>c.command==='control_virtual_motor_workspace'));
+  await protection.click('Discard unsaved recording');
+  protection.on('control_virtual_motor_workspace', args=>{
+    assert.equal(args.token,'1');assert.equal(args.expectedRevision,'6');assert.equal(args.action.kind,'discardRecording');
+    const discarded=snapshot(7,{phase:'stopped',recordingAvailable:true,recording:recording('discarded')}); protection.setCurrent(discarded); return discarded;
+  });
+  await protection.click('Confirm discard recording');
+  assert.equal(protection.props('BUTTON','Save virtual recording').disabled,true);
+  assert.equal(protection.props('BUTTON','New virtual run').disabled,false);
+  assert.equal(protection.props('BUTTON','Open virtual servo demo').disabled,false);
+  assert.match(protection.text(),/discarded/i);
+  await protection.unmount();
+  const stale=harness();stale.setCurrent(snapshot(6,{phase:'stopped',recordingAvailable:true,recording:recording('failed')}));await stale.mount();
+  await stale.click('Discard unsaved recording');
+  stale.setCurrent(snapshot(7,{phase:'stopped',token:'2',recordingAvailable:true,recording:{...recording('failed'),id:'recording-2',sessionToken:'2'}}));await stale.tick();
+  assert.doesNotMatch(stale.text(),/Confirm discard recording/,'confirmation expires when the observed run changes');
+  assert.ok(!stale.calls.some(c=>c.command==='control_virtual_motor_workspace'));
+  assert.equal(stale.props('BUTTON','New virtual run').disabled,true);
+  await stale.unmount();
+  // A shared client can open a workspace while a reader job admitted from an
+  // empty desktop owner is in flight. It is still the same job/owner.
+  const sharedArrival=harness({navigation:true}); await sharedArrival.mount();
+  await sharedArrival.click('Switch simulated workspace'); await sharedArrival.click('Switch simulated workspace');
+  const sharedJob=job('desktop-instance:job:1',{kind:'discoverRecordings',recording:null});
+  sharedArrival.on('discover_virtual_recordings',()=>sharedJob);
+  const delayedDiscovery=sharedArrival.defer('get_virtual_workspace_job');
+  await sharedArrival.click('Find saved virtual recordings');
+  sharedArrival.setCurrent(snapshot(1)); await sharedArrival.tick();
+  await sharedArrival.settle(delayedDiscovery,job(sharedJob.id,{kind:'discoverRecordings',state:'succeeded',stage:'complete',recording:null,catalog:[{id:'catalog-1',label:'virtual-12-123456-0-1'}]}));
+  assert.match(sharedArrival.text(),/virtual-12-123456-0-1/,'same-owner workspace arrival retains the admitted discovery');
+  await sharedArrival.click('Switch simulated workspace');
+  assert.equal(sharedArrival.props('BUTTON','Start virtual run').disabled,false,'completed discovery must release the run controls');
+  await sharedArrival.unmount();
+  const foreignArrival=harness({navigation:true}); await foreignArrival.mount();
+  await foreignArrival.click('Switch simulated workspace'); await foreignArrival.click('Switch simulated workspace');
+  foreignArrival.on('discover_virtual_recordings',()=>sharedJob);
+  const foreignReply=foreignArrival.defer('get_virtual_workspace_job');
+  await foreignArrival.click('Find saved virtual recordings');
+  foreignArrival.setCurrent({...snapshot(1),instanceId:'foreign-instance',sessionRef:'foreign-instance:1'}); await foreignArrival.tick();
+  await foreignArrival.settle(foreignReply,job(sharedJob.id,{kind:'discoverRecordings',state:'succeeded',recording:null,catalog:[{id:'old-catalog',label:'virtual-12-123456-0-1'}]}));
+  assert.doesNotMatch(foreignArrival.text(),/virtual-12-123456-0-1/,'foreign-owner result cannot be published');
+  assert.match(foreignArrival.text(),/previous recording job belongs to a different virtual owner/i);
+  await foreignArrival.click('Switch simulated workspace');
+  assert.equal(foreignArrival.props('BUTTON','Start virtual run').disabled,false,'foreign completion does not leave a permanent busy state');
+  await foreignArrival.unmount();
+  const settledForeign=harness({navigation:true}); await settledForeign.mount();
+  await settledForeign.click('Switch simulated workspace'); await settledForeign.click('Switch simulated workspace');
+  settledForeign.on('discover_virtual_recordings',()=>sharedJob);
+  settledForeign.on('get_virtual_workspace_job',()=>job(sharedJob.id,{kind:'discoverRecordings',state:'succeeded',recording:null,catalog:[{id:'old-catalog',label:'virtual-12-123456-0-1'}]}));
+  await settledForeign.click('Find saved virtual recordings'); await settledForeign.tick();
+  assert.match(settledForeign.text(),/virtual-12-123456-0-1/);
+  settledForeign.setCurrent({...snapshot(1),instanceId:'foreign-instance',sessionRef:'foreign-instance:1'}); await settledForeign.tick();
+  assert.doesNotMatch(settledForeign.text(),/virtual-12-123456-0-1/,'settled foreign catalog must be cleared');
+  await settledForeign.unmount();
+  const lateAdmission=harness({navigation:true}); await lateAdmission.mount();
+  await lateAdmission.click('Switch simulated workspace'); await lateAdmission.click('Switch simulated workspace');
+  const deferredAdmission=lateAdmission.defer('discover_virtual_recordings');
+  await lateAdmission.startClick('Find saved virtual recordings');
+  lateAdmission.setCurrent({...snapshot(1),instanceId:'foreign-instance',sessionRef:'foreign-instance:1'}); await lateAdmission.tick();
+  await lateAdmission.settle(deferredAdmission,sharedJob);
+  assert.match(lateAdmission.text(),/different virtual owner/i);
+  assert.ok(!lateAdmission.calls.some(c=>c.command==='get_virtual_workspace_job'),'late foreign admission must not attach a job');
+  await lateAdmission.unmount();
+  // Analysis must find a previous run even when this process has no workspace.
+  const restart=harness({navigation:true}); await restart.mount();
+  await restart.click('Switch simulated workspace'); await restart.click('Switch simulated workspace');
+  assert.equal(restart.props('SECTION','Virtual recording analysis').hidden,false);
+  const scan=job('scan-1',{kind:'discoverRecordings',recording:null});
+  restart.on('discover_virtual_recordings',()=>scan);
+  restart.on('get_virtual_workspace_job',({jobId})=>jobId===scan.id
+    ? job('scan-1',{kind:'discoverRecordings',state:'succeeded',stage:'complete',recording:null,catalog:[{id:'catalog-1',label:'virtual-12-123456-0-1'}]})
+    : job('catalog-open',{kind:'openRecording',state:'succeeded',stage:'complete',recording:null,inspectionId:'inspection-1',page:page() }));
+  const pendingScan=restart.defer('get_virtual_workspace_job');
+  await restart.click('Find saved virtual recordings');
+  assert.equal(restart.props('BUTTON','Refresh virtual recordings').disabled,true,'refresh cannot race an admitted discovery');
+  await restart.settle(pendingScan,job('scan-1',{kind:'discoverRecordings',state:'succeeded',stage:'complete',recording:null,catalog:[{id:'catalog-1',label:'virtual-12-123456-0-1'}]}));
+  assert.match(restart.text(),/virtual-12-123456-0-1/);
+  restart.on('open_virtual_catalog_recording',args=>{assert.equal(args.recordingId,'catalog-1');return job('catalog-open',{kind:'openRecording',recording:null});});
+  await restart.click('Open virtual recording'); await restart.tick();
+  assert.match(restart.text(),/Finalized saved evidence/);
+  assert.ok(!restart.calls.some(c=>c.command==='load_virtual_motor_workspace' || c.command==='control_virtual_motor_workspace'));
+  restart.on('discover_virtual_recordings',()=>job('scan-failed',{kind:'discoverRecordings',recording:null}));
+  restart.on('get_virtual_workspace_job',()=>job('scan-failed',{kind:'discoverRecordings',state:'failed',stage:'failed',error:'too many candidates',recording:null}));
+  await restart.click('Find saved virtual recordings'); await restart.tick();
+  assert.match(restart.text(),/too many candidates/);
+  assert.equal(restart.calls.filter(c=>c.command==='discover_virtual_recordings').length,2,'failed scans are not retried');
+  await restart.unmount();
   // Actual reconciler: the toolbar lives outside the workspace DOM, but uses
   // the same owner and must retain uncertainty and admission guards.
-  const top=harness({toolbar:true, navigation:true}); top.setCurrent(snapshot(1,{...require('./virtual-workspace-shared.cjs').fixture.observed, phase:'running', recordingAvailable:true, recording:recording()})); await top.mount();
+  const top=harness({toolbar:true, navigation:true, sourceSelection:true}); top.setCurrent(snapshot(1,{...require('./virtual-workspace-shared.cjs').fixture.observed, phase:'running', recordingAvailable:true, recording:recording()})); await top.mount();
   assert.match(top.toolbarText(), /Virtual workspace/); assert.match(top.toolbarText(), /Stop/);
+  assert.match(top.toolbarText(), /recording: active/);
+  assert.doesNotMatch(top.toolbarText(), /recording recording/);
   await top.click('Inspect virtual raw frame 23'); assert.match(top.text(), /Selected raw #23/);
   assert.equal(top.props('SECTION','Virtual bench setup').hidden, true);
   assert.equal(top.props('SECTION','Virtual operation').hidden, false);
@@ -28,6 +166,9 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   assert.equal(top.props('SECTION','Virtual recording analysis').hidden, false, 'saved evidence belongs in Analysis');
   assert.equal(top.props('SECTION','Virtual operation').hidden, true);
   assert.match(top.toolbarText(), /Stop/, 'Stop remains reachable while inspecting Analysis');
+  await top.click('Switch analysis source');
+  assert.match(top.toolbarText(), /Stop/, 'Stop remains reachable while another analysis source is selected');
+  await top.click('Switch analysis source');
   await top.click('Switch simulated workspace');
   assert.equal(top.props('SECTION','Virtual operation').hidden, false);
   assert.equal(top.calls.length,beforeToggle, 'returning to Operate also leaves the run unchanged');
@@ -38,8 +179,14 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   top.setCurrent(snapshot(2,{phase:'faulted', fault:null, recordingAvailable:true, recording:recording('failed')})); await top.tick();
   assert.match(top.toolbarText(), /Virtual run fault: details unavailable/, 'fault phase remains visible without a detail string');
   assert.match(top.toolbarText(), /Virtual recording failed/, 'a failed recording is visible even without a failure detail');
+  assert.doesNotMatch(top.text(),/Review saved recordings/,'failed evidence is not offered as a confirmed save');
   await top.unmount();
-  const h=harness({navigation:true}); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
+  const uncertainSaved=harness({navigation:true}); uncertainSaved.setCurrent(snapshot(1,{phase:'stopped',recordingAvailable:true,recording:recording('saved')})); await uncertainSaved.mount();
+  assert.match(uncertainSaved.text(),/Review saved recordings/);
+  const lostNew=uncertainSaved.defer('control_virtual_motor_workspace'); await uncertainSaved.startClick('New virtual run'); await uncertainSaved.settle(lostNew,'new run reply lost',true);
+  assert.doesNotMatch(uncertainSaved.text(),/Review saved recordings/,'a stale saved snapshot cannot advertise a confirmed current run after an uncertain mutation');
+  await uncertainSaved.unmount();
+  const h=harness({navigation:true,sourceSelection:true}); let current=snapshot(1,{recordingAvailable:true}); h.setCurrent(current);
   const jobs=new Map(); h.on('get_virtual_workspace_job',({jobId})=>jobs.get(jobId));
   await h.mount();
   assert.match(h.text(),/recorded by default/i);
@@ -55,7 +202,7 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   assert.doesNotMatch(detailsText(h),/creating recording/,'active storage progress is outside collapsed routine details');
   assert.equal(h.props('BUTTON','Start virtual run').disabled,true);
   assert.equal(h.props('BUTTON','Stop virtual run').disabled,true);
-  assert.match(h.text(),/Stop cannot interrupt an OS write/);
+  assert.match(h.text(),/Stop cannot interrupt the storage operation/);
   const pendingCount=h.calls.length;await h.click('Start virtual run');assert.equal(h.calls.length,pendingCount,'pending operation is not queued');
   current=snapshot(3,{phase:'running',recordingAvailable:true,recording:recording()}); h.setCurrent(current);
   jobs.set(start.id,job(start.id,{state:'succeeded',kind:'start',stage:'complete'})); await h.tick();
@@ -80,21 +227,45 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
     current={...current,revision:'7',job:saving};h.setCurrent(current);return current;
   });
   await h.click('Save virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
+  current=snapshot(7,{phase:'stopped',recordingAvailable:true,recording:recording('saved'),job:saving});h.setCurrent(current);await h.tick();
+  assert.doesNotMatch(h.text(),/Review saved recordings/,'a saved-looking snapshot is not a settled save job');
+  assert.match(h.text(),/recording: saving/,'the toolbar must not advertise a completed save while the job is still running');
   current=snapshot(8,{phase:'stopped',recordingAvailable:true,recording:recording('saved')});h.setCurrent(current);
   jobs.set(saving.id,job(saving.id,{state:'succeeded',kind:'save',stage:'complete',recording:recording('saved')}));await h.tick();
+  assert.match(h.text(),/recording: saved/,'the toolbar reflects the settled save');
   assert.match(detailsText(h),/Last successful job/,'successful job detail remains available without taking a working row');
   assert.match(h.text(),/Next step: Open Saved virtual recordings/);
+  const beforeReview=h.calls.length;
+  await h.click('Review saved recordings');
+  assert.equal(h.props('SECTION','Virtual recording analysis').hidden,false);
+  assert.equal(h.node('DETAILS','Saved virtual recordings').open,true,'explicit navigation reveals the existing reader');
+  assert.equal(h.calls.length,beforeReview,'review navigation never opens, discovers or changes a recording');
+  assert.match(h.text(),/Run #1 · saved · 25 facts/,'recording selector identifies the actual run');
+  await h.click('Switch simulated workspace');
   h.on('list_virtual_recordings',()=>[recording('saved')]);await h.click('Refresh virtual recordings');
   assert.ok(!h.calls.some(c=>Object.keys(c.args??{}).some(k=>/path|folder|directory/i.test(k))),'recording tools accept owned IDs, never client paths');
   const opened=job('open-4',{kind:'openRecording',stage:'verifying saved recording',recording:null});jobs.set(opened.id,opened);
   h.on('open_virtual_recording',args=>{assert.equal(args.recordingId,'recording-1');return opened;});
   await h.click('Open virtual recording');assert.equal(h.props('BUTTON','New virtual run').disabled,true);
-  jobs.set(opened.id,job(opened.id,{state:'succeeded',kind:'openRecording',stage:'complete',inspectionId:'inspection-1',page:page(),recording:null}));await h.tick();
+  const firstPage=page(), secondStatus=page('2',false,'200000000');
+  firstPage.facts.push(secondStatus.facts[0]); firstPage.statusSamples.push(secondStatus.statusSamples[0]);
+  jobs.set(opened.id,job(opened.id,{state:'succeeded',kind:'openRecording',stage:'complete',inspectionId:'inspection-1',page:firstPage,recording:null}));await h.tick();
   assert.match(h.text(),/Finalized saved evidence/);assert.match(h.text(),/Original virtual fact/);
+  assert.match(h.text(),/Saved recording status/);
+  assert.match(h.text(),/Last loaded · time since first status on this page/);
+  assert.match(h.text(),/since first status on this page/);
+  assert.match(h.text(),/raw #1 at 0 ms; raw #2 at 100 ms/,'the page projection uses the first original status as zero');
+  await h.click('Select saved chart point');
+  assert.match(h.text(),/Selected original fact #1/);
   const beforeNavigation=h.calls.length;
   await h.click('Switch simulated workspace'); await h.click('Switch simulated workspace');
   assert.equal(h.props('SECTION','Virtual recording analysis').hidden,false);
   assert.match(h.text(),/Finalized saved evidence/, 'the same reader remains available in Analysis');
+  await h.click('Switch analysis source');
+  assert.equal(h.props('SECTION','Virtual recording analysis').hidden,true, 'selecting another source hides recordings');
+  await h.click('Switch analysis source');
+  assert.equal(h.props('SECTION','Virtual recording analysis').hidden,false);
+  assert.match(h.text(),/Finalized saved evidence/, 'source selection preserves the same reader');
   await h.click('Switch simulated workspace');
   assert.match(h.text(),/Finalized saved evidence/, 'navigating away keeps the reader mounted');
   assert.equal(h.calls.length,beforeNavigation, 'navigation does not reopen or replay the recording');
@@ -107,13 +278,28 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   const next=job('read-5',{kind:'readRecording',recording:null});jobs.set(next.id,next);
   h.on('read_virtual_recording',args=>{assert.deepEqual(JSON.parse(JSON.stringify(args)),{inspectionId:'inspection-1',firstSequence:'10',limit:256});return next;});
   await h.click('Next virtual recording page');
-  jobs.set(next.id,job(next.id,{state:'succeeded',kind:'readRecording',stage:'complete',inspectionId:'inspection-1',page:page('10',false),recording:null}));await h.tick();
+  jobs.set(next.id,job(next.id,{state:'succeeded',kind:'readRecording',stage:'complete',inspectionId:'inspection-1',page:page('10',false,'500000000'),recording:null}));await h.tick();
+  assert.doesNotMatch(h.text(),/Selected original fact #1/,'a new page cannot retain the prior page selection');
+  assert.match(h.text(),/raw #10 at 0 ms/,'the new page uses its own first status as zero');
+  await h.click('Select saved chart point');
+  assert.match(h.text(),/Selected original fact #10 · virtual 500000000 ns/,'selection retains the original run timestamp');
   assert.equal(h.props('BUTTON','Previous virtual recording page').disabled,false);
   assert.equal(h.props('BUTTON','Next virtual recording page').disabled,true);
+  await h.click('Select original fact 10');
+  assert.match(h.text(),/Selected original fact #10/,'trace selection links to the page chart');
   // A replaced selection cannot receive an old page or synthesize a retry.
   const requests=h.calls.length;h.setCurrent(snapshot(9,{phase:'ready',token:'2',recordingAvailable:true}));await h.tick();
   assert.match(h.text(),/Finalized saved evidence/,'saved historical view survives a new run without becoming live state');
   assert.ok(h.calls.slice(requests).every(c=>c.command==='get_virtual_motor_workspace'));
+  h.setCurrent(snapshot(10,{phase:'stopped',token:'2',recordingAvailable:true,recording:{...recording('saved'),id:'recording-2',sessionToken:'2'}})); await h.tick();
+  assert.equal(h.props('SELECT','Virtual recording').value,'recording-1','a newly saved run cannot replace a prior recording selection');
+  const beforeOldReview=h.calls.length;
+  await h.click('Review saved recordings');
+  assert.equal(h.calls.length,beforeOldReview,'reviewing a newer run does not silently open or refresh');
+  assert.equal(h.props('SELECT','Virtual recording').value,'recording-1');
+  assert.match(h.text(),/Selected original fact #10 · virtual 500000000 ns/,'the older page and selection remain intact');
+  assert.match(h.text(),/Run #2 · saved · 25 facts/,'the user can distinguish the new run from the retained selection');
+  assert.match(h.text(),/Run #2 was saved.*different recording is selected/,'the new run is identified without replacing the selected evidence');
   await h.unmount();
   const reader=harness();reader.setCurrent(snapshot(20,{phase:'stopped',recordingAvailable:true,recording:recording('saved')}));await reader.mount();
   reader.on('list_virtual_recordings',()=>[recording('saved')]);await reader.click('Refresh virtual recordings');
@@ -133,6 +319,12 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   await reader.click('Open virtual recording');
   assert.match(reader.text(),/Invalid or foreign virtual recording page/);assert.ok(!reader.text().includes('Finalized saved evidence'));
   assert.equal(reader.props('BUTTON','New virtual run').disabled,false,'bad historical page cannot change engine controls');
+  const foreignSample=job('bad-sample',{kind:'openRecording',recording:null});
+  reader.on('open_virtual_recording',()=>foreignSample);
+  reader.on('get_virtual_workspace_job',()=>job(foreignSample.id,{state:'succeeded',kind:'openRecording',inspectionId:'bad-inspection',recording:null,
+    page:{...page(),statusSamples:[{...page().statusSamples[0],atNs:'999'}]}}));
+  await reader.click('Open virtual recording');
+  assert.match(reader.text(),/Invalid saved recording status projection/,'a sample must link to the same original fact and timestamp');
   const stalePage=job('late-page',{kind:'openRecording',recording:null});
   reader.on('open_virtual_recording',()=>stalePage);
   const late=reader.defer('get_virtual_workspace_job');await reader.click('Open virtual recording');
@@ -178,6 +370,8 @@ const detailsText = h => require('react-dom/server').renderToStaticMarkup(requir
   assert.match(actual.text(),/Finalized saved evidence/);assert.match(actual.text(),/9 verified facts/);
   assert.match(actual.text(),/Recording started/);assert.match(actual.text(),/CAN frame observed/);
   assert.match(actual.text(),/0a 00 ee 02 03 00 64 00/);
+  await actual.click('Select saved chart point');
+  assert.match(actual.text(),/Selected original fact #8 · virtual 100000000 ns/,'native producer sample links to its original recorded fact');
   assert.equal(actual.props('BUTTON','Next virtual recording page').disabled,true);
   assert.ok(actual.calls.slice(beforeActualOpen).every(c=>['open_virtual_recording','get_virtual_workspace_job'].includes(c.command)),'historical Open never starts, advances or reruns the engine');
   await actual.unmount();

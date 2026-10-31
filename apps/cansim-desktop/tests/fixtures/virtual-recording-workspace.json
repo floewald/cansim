@@ -51,6 +51,7 @@
     "revision": "2",
     "sessionRef": "fixture-instance:1",
     "statusPeriodMs": 100,
+    "statusSamples": [],
     "token": "1",
     "totalObservations": "0",
     "virtualTimeNs": "0"
@@ -120,6 +121,15 @@
     "revision": "7",
     "sessionRef": "fixture-instance:1",
     "statusPeriodMs": 100,
+    "statusSamples": [
+      {
+        "actualTicks": 10,
+        "atNs": "100000000",
+        "moving": true,
+        "rawSequence": "8",
+        "targetTicks": 750
+      }
+    ],
     "token": "1",
     "totalObservations": "2",
     "virtualTimeNs": "100000000"
@@ -263,7 +273,18 @@
       "hasMore": false,
       "nextSequence": null,
       "profile": "motor-target-v1",
-      "recordingId": "1"
+      "recordingId": "1",
+      "statusSamples": [
+        {
+          "actualTicks": 10,
+          "atNs": "100000000",
+          "enabled": true,
+          "moving": true,
+          "rawSequence": "8",
+          "rollingCounter": 0,
+          "targetTicks": 750
+        }
+      ]
     },
     "recording": {
       "completedFactWrites": "9",
@@ -320,6 +341,7 @@
     "revision": "1",
     "sessionRef": "fixture-instance:1",
     "statusPeriodMs": 100,
+    "statusSamples": [],
     "token": "1",
     "totalObservations": "0",
     "virtualTimeNs": "0"
@@ -400,6 +422,15 @@
     "revision": "10",
     "sessionRef": "fixture-instance:1",
     "statusPeriodMs": 100,
+    "statusSamples": [
+      {
+        "actualTicks": 10,
+        "atNs": "100000000",
+        "moving": true,
+        "rawSequence": "8",
+        "targetTicks": 750
+      }
+    ],
     "token": "1",
     "totalObservations": "2",
     "virtualTimeNs": "100000000"
@@ -437,6 +468,7 @@
     "revision": "3",
     "sessionRef": "fixture-instance:1",
     "statusPeriodMs": 100,
+    "statusSamples": [],
     "token": "1",
     "totalObservations": "0",
     "virtualTimeNs": "0"
@@ -506,6 +538,15 @@
     "revision": "8",
     "sessionRef": "fixture-instance:1",
     "statusPeriodMs": 100,
+    "statusSamples": [
+      {
+        "actualTicks": 10,
+        "atNs": "100000000",
+        "moving": true,
+        "rawSequence": "8",
+        "targetTicks": 750
+      }
+    ],
     "token": "1",
     "totalObservations": "2",
     "virtualTimeNs": "100000000"

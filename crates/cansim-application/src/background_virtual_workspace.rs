@@ -31,6 +31,13 @@ pub struct VirtualRecordingSnapshot {
     pub failure: Option<String>,
 }
 
+/// A host-discovered candidate, not a verified recording or filesystem path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VirtualRecordingCatalogEntry {
+    pub id: String,
+    pub label: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VirtualWorkspaceJobSnapshot {
     pub id: String,
@@ -42,6 +49,7 @@ pub struct VirtualWorkspaceJobSnapshot {
     pub recording: Option<VirtualRecordingSnapshot>,
     pub inspection_id: Option<String>,
     pub page: Option<LocalRecordingAnalysisPage>,
+    pub catalog: Option<Vec<VirtualRecordingCatalogEntry>>,
 }
 
 struct Attempt {
@@ -84,6 +92,10 @@ enum Operation {
     Open {
         directory: PathBuf,
         inspection_id: String,
+        discovered: bool,
+    },
+    Discover {
+        directory: PathBuf,
     },
     Read {
         analysis: LocalRecordingAnalysis,
@@ -97,6 +109,7 @@ struct Outcome {
     error: Option<String>,
     inspection: Option<(String, LocalRecordingAnalysis)>,
     page: Option<LocalRecordingAnalysisPage>,
+    catalog: Option<Vec<String>>,
 }
 impl Outcome {
     fn result(result: Result<(), String>) -> Self {
@@ -104,6 +117,7 @@ impl Outcome {
             error: result.err(),
             inspection: None,
             page: None,
+            catalog: None,
         }
     }
 }
@@ -123,6 +137,8 @@ pub struct BackgroundVirtualWorkspace {
     cached: Option<VirtualAutomationSnapshot>,
     directory: Option<PathBuf>,
     attempts: Vec<Attempt>,
+    catalog: BTreeMap<String, PathBuf>,
+    next_catalog: u64,
     inspections: BTreeMap<String, (String, LocalRecordingAnalysis)>,
     jobs: VecDeque<VirtualWorkspaceJobSnapshot>,
     active: Option<ActiveJob>,
@@ -148,6 +164,8 @@ impl Default for BackgroundVirtualWorkspace {
             cached: None,
             directory: None,
             attempts: Vec::new(),
+            catalog: BTreeMap::new(),
+            next_catalog: 0,
             inspections: BTreeMap::new(),
             jobs: VecDeque::new(),
             active: None,
@@ -172,6 +190,71 @@ impl BackgroundVirtualWorkspace {
         &self.instance_id
     }
 
+    // An active storage job owns the underlying engine. Refuse interpretation
+    // until it returns instead of attaching results to its last-settled cache.
+    pub fn arxml_selection(&mut self) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.available()?;
+        Ok(self
+            .owner
+            .as_ref()
+            .expect("available owner")
+            .arxml_selection())
+    }
+
+    pub fn install_arxml(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+        expected_arxml_revision: u64,
+        definition: crate::PreparedVirtualArxml,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.available()?;
+        self.owner.as_mut().expect("available owner").install_arxml(
+            token,
+            expected_revision,
+            expected_arxml_revision,
+            definition,
+        )
+    }
+
+    pub fn clear_arxml(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+        expected_arxml_revision: u64,
+    ) -> Result<crate::ArxmlSelectionInfo, String> {
+        self.available()?;
+        self.owner.as_mut().expect("available owner").clear_arxml(
+            token,
+            expected_revision,
+            expected_arxml_revision,
+        )
+    }
+
+    pub fn project_arxml(&mut self) -> Result<crate::ArxmlTraceProjection, String> {
+        self.available()?;
+        self.owner
+            .as_ref()
+            .expect("available owner")
+            .project_arxml()
+    }
+
+    pub fn watch_arxml(
+        &mut self,
+        instance_id: &str,
+        token: u64,
+        revision: u64,
+        selection_revision: u64,
+    ) -> Result<crate::ArxmlWatchProjection, String> {
+        self.available()?;
+        self.owner.as_ref().expect("available owner").watch_arxml(
+            instance_id,
+            token,
+            revision,
+            selection_revision,
+        )
+    }
+
     pub fn bind_recording_directory(&mut self, directory: PathBuf) -> Result<(), String> {
         if self.directory.as_ref() == Some(&directory) {
             return Ok(());
@@ -186,6 +269,7 @@ impl BackgroundVirtualWorkspace {
             );
         }
         self.directory = Some(directory);
+        self.catalog.clear();
         Ok(())
     }
 
@@ -208,7 +292,9 @@ impl BackgroundVirtualWorkspace {
             None => self
                 .cached
                 .clone()
-                .ok_or("virtual job has no settled snapshot")?,
+                // Read-only discovery and inspection can run before any
+                // workspace exists; their worker does not create one.
+                .ok_or("no virtual workspace is open")?,
         };
         snapshot.recording_available = self.directory.is_some();
         snapshot.recording = self
@@ -239,6 +325,12 @@ impl BackgroundVirtualWorkspace {
         expected: Option<u64>,
     ) -> Result<VirtualAutomationSnapshot, String> {
         self.available()?;
+        if expected.is_some_and(|revision| revision != self.owner.as_ref().unwrap().revision()) {
+            return Err("stale virtual workspace revision".into());
+        }
+        if self.owner.as_ref().unwrap().revision() != 0 {
+            Self::require_replacement_safe(&self.snapshot_now()?)?;
+        }
         self.owner
             .as_mut()
             .expect("available owner")
@@ -256,6 +348,14 @@ impl BackgroundVirtualWorkspace {
         let snapshot = self.get(token)?;
         if expected.is_some_and(|expected| expected != snapshot.revision) {
             return Err("stale virtual workspace revision".into());
+        }
+        if matches!(operation, VirtualAutomationOperation::NewRun) {
+            Self::require_replacement_safe(&snapshot)?;
+        }
+        // A failed Start can leave the engine Ready. Starting again on that
+        // token would hide the failed attempt behind a new current attempt.
+        if matches!(operation, VirtualAutomationOperation::Start) && snapshot.recording.is_some() {
+            return Err("replace the run before starting another recording attempt".into());
         }
         if matches!(operation, VirtualAutomationOperation::Start) && self.directory.is_some() {
             self.check_job_capacity()?;
@@ -350,6 +450,9 @@ impl BackgroundVirtualWorkspace {
         self.check_job_capacity()?;
         let snapshot = self.get(token)?;
         if let Some(recording) = &snapshot.recording {
+            if recording.state == "discarded" {
+                return Err("recording was discarded; clean Save refused".into());
+            }
             if recording.state == "saved" {
                 return Err("recording is already saved".into());
             }
@@ -380,9 +483,89 @@ impl BackgroundVirtualWorkspace {
         self.admission_snapshot(admitted)
     }
 
+    fn require_replacement_safe(snapshot: &VirtualAutomationSnapshot) -> Result<(), String> {
+        if snapshot
+            .recording
+            .as_ref()
+            .is_some_and(|recording| !matches!(recording.state, "saved" | "discarded"))
+        {
+            return Err(
+                "save or explicitly discard the current recording before replacement".into(),
+            );
+        }
+        Ok(())
+    }
+
+    /// Abandon the clean-Save path for this exact attempt. Artifact files and
+    /// their inspection handles remain intact; discard is not file deletion.
+    pub fn discard_recording(
+        &mut self,
+        token: u64,
+        expected_revision: u64,
+    ) -> Result<VirtualAutomationSnapshot, String> {
+        self.available()?;
+        let snapshot = self.get(token)?;
+        if snapshot.revision != expected_revision {
+            return Err("stale virtual workspace revision".into());
+        }
+        if snapshot.state.phase == MotorWorkspacePhase::Running {
+            return Err("Stop the Running virtual session before discarding its recording".into());
+        }
+        let recording = snapshot
+            .recording
+            .as_ref()
+            .ok_or("this run has no recording")?;
+        if matches!(recording.state, "saved" | "discarded") {
+            return Err("recording is already saved or discarded".into());
+        }
+        let index = self
+            .attempts
+            .iter()
+            .position(|attempt| attempt.snapshot.id == recording.id)
+            .ok_or("current recording attempt is unavailable")?;
+        self.owner
+            .as_mut()
+            .expect("available owner")
+            .record_discard(token, expected_revision)?;
+        self.attempts[index].snapshot.state = "discarded";
+        self.current()
+    }
+
     pub fn recordings(&mut self) -> Result<Vec<VirtualRecordingSnapshot>, String> {
         self.refresh();
         Ok(self.attempts.iter().map(attempt_snapshot).collect())
+    }
+
+    /// Discover managed candidate names on the storage worker. The reader
+    /// validates the actual artifact only when an explicit Open is admitted.
+    pub fn discover_recordings(&mut self) -> Result<VirtualWorkspaceJobSnapshot, String> {
+        self.available()?;
+        let directory = self
+            .directory
+            .clone()
+            .ok_or("virtual recording root is not bound")?;
+        self.next_catalog
+            .checked_add(1)
+            .ok_or("virtual catalog handle exhausted")?;
+        self.start_job(
+            "discoverRecordings",
+            None,
+            Arc::new(AtomicU64::new(0)),
+            Operation::Discover { directory },
+        )
+    }
+
+    pub fn open_catalog_recording(
+        &mut self,
+        id: &str,
+    ) -> Result<VirtualWorkspaceJobSnapshot, String> {
+        self.available()?;
+        let path = self
+            .catalog
+            .get(id)
+            .cloned()
+            .ok_or("unknown or stale virtual catalog handle")?;
+        self.open_recording_path(id, path, true)
     }
 
     pub fn open_recording(&mut self, id: &str) -> Result<VirtualWorkspaceJobSnapshot, String> {
@@ -398,6 +581,19 @@ impl BackgroundVirtualWorkspace {
             .ok_or("unknown virtual recording handle")?
             .directory
             .clone();
+        self.open_recording_path(id, path, false)
+    }
+
+    fn open_recording_path(
+        &mut self,
+        id: &str,
+        path: PathBuf,
+        discovered: bool,
+    ) -> Result<VirtualWorkspaceJobSnapshot, String> {
+        self.check_job_capacity()?;
+        if self.inspections.len() >= 4 {
+            return Err("four retained virtual recording inspections reached".into());
+        }
         let next = self
             .next_inspection
             .checked_add(1)
@@ -411,6 +607,7 @@ impl BackgroundVirtualWorkspace {
             Operation::Open {
                 directory: path,
                 inspection_id,
+                discovered,
             },
         )
     }
@@ -514,7 +711,10 @@ impl BackgroundVirtualWorkspace {
             id,
             kind,
             state: "running",
-            stage: if kind == "openRecording" || kind == "readRecording" {
+            stage: if kind == "openRecording"
+                || kind == "readRecording"
+                || kind == "discoverRecordings"
+            {
                 "reading"
             } else {
                 "writing"
@@ -529,6 +729,7 @@ impl BackgroundVirtualWorkspace {
             }),
             inspection_id: None,
             page: None,
+            catalog: None,
         };
         // The parcel is recoverable until the thread takes it. A failed spawn
         // therefore cannot drop the only engine or quietly start another one.
@@ -665,6 +866,36 @@ impl BackgroundVirtualWorkspace {
             return;
         }
         self.owner = Some(completion.owner);
+        if let Some(names) = completion.outcome.catalog {
+            // A successful refresh replaces the process-scoped handle set;
+            // old selections must not silently refer to a different artifact.
+            self.next_catalog += 1; // checked before admitting the scan
+            self.catalog.clear();
+            let root = self
+                .directory
+                .as_ref()
+                .expect("discovery retains bound root");
+            let mut entries = Vec::new();
+            for name in names {
+                let path = root.join(&name);
+                if self
+                    .attempts
+                    .iter()
+                    .any(|attempt| attempt.directory == path)
+                {
+                    continue;
+                }
+                let id = format!(
+                    "{}:catalog:{}:{}",
+                    self.instance_id,
+                    self.next_catalog,
+                    entries.len() + 1
+                );
+                self.catalog.insert(id.clone(), path);
+                entries.push(VirtualRecordingCatalogEntry { id, label: name });
+            }
+            job.catalog = Some(entries);
+        }
         if let Some((id, analysis)) = completion.outcome.inspection {
             job.inspection_id = Some(id.clone());
             self.inspections.insert(
@@ -752,7 +983,9 @@ impl BackgroundVirtualWorkspace {
             }
             attempt.snapshot.finalized_fact_count = finalized;
             attempt.snapshot.completed_fact_writes = attempt.progress.load(Ordering::Acquire);
-            attempt.snapshot.state = if attempt.snapshot.failure.is_some() {
+            attempt.snapshot.state = if attempt.snapshot.state == "discarded" {
+                "discarded"
+            } else if attempt.snapshot.failure.is_some() {
                 "failed"
             } else if finalized.is_some() {
                 "saved"
@@ -840,25 +1073,53 @@ fn execute(work: Work) -> Completion {
             Operation::Open {
                 directory,
                 inspection_id,
+                discovered,
             } => {
-                let result = LocalRecordingAnalysis::open(directory)
-                    .map_err(|error| error.to_string())
-                    .and_then(|analysis| {
-                        if analysis.profile() != VirtualCaptureProfile::MotorTargetV1 {
-                            return Err("recording profile is not motor-target-v1".into());
-                        }
-                        let page = analysis
-                            .read_range(1, 256)
-                            .map_err(|error| error.to_string())?;
-                        Ok((analysis, page))
-                    });
+                let path_is_directory = if discovered {
+                    std::fs::symlink_metadata(&directory)
+                        .map_err(|error| error.to_string())
+                        .and_then(|metadata| {
+                            if metadata.file_type().is_dir() {
+                                Ok(())
+                            } else {
+                                Err("catalog candidate is no longer a directory".into())
+                            }
+                        })
+                } else {
+                    Ok(())
+                };
+                let result = path_is_directory.and_then(|()| {
+                    LocalRecordingAnalysis::open(directory)
+                        .map_err(|error| error.to_string())
+                        .and_then(|analysis| {
+                            if analysis.profile() != VirtualCaptureProfile::MotorTargetV1 {
+                                return Err("recording profile is not motor-target-v1".into());
+                            }
+                            let page = analysis
+                                .read_range(1, 256)
+                                .map_err(|error| error.to_string())?;
+                            Ok((analysis, page))
+                        })
+                });
                 match result {
                     Ok((analysis, page)) => Outcome {
                         error: None,
                         inspection: Some((inspection_id, analysis)),
                         page: Some(page),
+                        catalog: None,
                     },
                     Err(error) => Outcome::result(Err(error)),
+                }
+            }
+            Operation::Discover { directory } => {
+                match cansim_recording_local::scan_virtual_catalog(&directory) {
+                    Ok(catalog) => Outcome {
+                        error: None,
+                        inspection: None,
+                        page: None,
+                        catalog: Some(catalog),
+                    },
+                    Err(error) => Outcome::result(Err(error.to_string())),
                 }
             }
             Operation::Read {
@@ -874,6 +1135,7 @@ fn execute(work: Work) -> Completion {
                     error: result.as_ref().err().cloned(),
                     inspection: Some((inspection_id, analysis)),
                     page: result.ok(),
+                    catalog: None,
                 }
             }
         }
@@ -954,6 +1216,21 @@ mod tests {
     }
 
     #[test]
+    fn pending_discovery_preserves_empty_workspace_state() {
+        let root = root();
+        let mut runtime = BackgroundVirtualWorkspace::default();
+        runtime.bind_recording_directory(root).unwrap();
+        let gate = Arc::new(Barrier::new(2));
+        runtime.test_gate = Some(gate.clone());
+        let admitted = runtime.discover_recordings().unwrap();
+        gate.wait();
+        let current = runtime.current();
+        gate.wait();
+        assert_eq!(current.unwrap_err(), "no virtual workspace is open");
+        assert_eq!(settle(&mut runtime, &admitted.id).state, "succeeded");
+    }
+
+    #[test]
     fn blocked_storage_worker_does_not_hold_request_mutex_and_never_queues_controls() {
         let root = root();
         let mut runtime = BackgroundVirtualWorkspace::default();
@@ -974,6 +1251,10 @@ mod tests {
         let runtime = Arc::new(Mutex::new(runtime));
         let client = runtime.clone();
         let same_root = root.clone();
+        let arxml = crate::prepare_virtual_arxml(include_str!(
+            "../../../examples/arxml/virtual-servo.arxml"
+        ))
+        .unwrap();
         let (sender, receiver) = mpsc::channel();
         let requester = std::thread::spawn(move || {
             let mut facade = client.lock().unwrap();
@@ -992,6 +1273,20 @@ mod tests {
                     .contains("Busy")
             );
             assert!(facade.open(definition(), Some(snapshot.revision)).is_err());
+            assert!(
+                facade
+                    .discard_recording(snapshot.token, snapshot.revision)
+                    .unwrap_err()
+                    .contains("Busy")
+            );
+            assert!(facade.arxml_selection().unwrap_err().contains("Busy"));
+            assert!(facade.project_arxml().unwrap_err().contains("Busy"));
+            assert!(
+                facade
+                    .install_arxml(snapshot.token, snapshot.revision, 0, arxml)
+                    .unwrap_err()
+                    .contains("Busy")
+            );
             facade.bind_recording_directory(same_root.clone()).unwrap();
             assert!(
                 facade
@@ -1104,6 +1399,7 @@ mod tests {
                 recording: None,
                 inspection_id: None,
                 page: None,
+                catalog: None,
             },
             progress,
             receiver,
@@ -1149,6 +1445,7 @@ mod tests {
                     recording: None,
                     inspection_id: None,
                     page: None,
+                    catalog: None,
                 },
                 progress: Arc::new(AtomicU64::new(0)),
                 receiver,
@@ -1216,6 +1513,7 @@ mod tests {
             recording: Some(recording),
             inspection_id: None,
             page: None,
+            catalog: None,
         };
         let (_sender, receiver) = mpsc::channel();
         runtime.active = Some(ActiveJob {
