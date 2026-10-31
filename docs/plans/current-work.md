@@ -64,6 +64,12 @@ synchronized main; its [plan](vscode-workspace-validation.md) tests a deliberate
 saved virtual-workspace validation command as an optional VS Code companion.
 No debugger connection or physical action is authorized.
 
+[PR142](https://github.com/floewald/cansim/pull/142) merged at `b1d4f48`; the
+user prefers the VS Code companion now over building a full editor. The current
+docs-only branch `codex/ecu-record-and-replay-direction` records the later
+[long-running ECU evidence and replay direction](ecu-record-and-replay-direction.md).
+UI review and fresh permission for any physical debugging remain pending.
+
 The user selected the hardware-independent order ARXML → executable multi-ECU
 CAN → virtual LIN → editors, while hardware/colleague feedback wait.
 [PR126](https://github.com/floewald/cansim/pull/126) merged at `ac1a985`, and
