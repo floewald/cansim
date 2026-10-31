@@ -1,5 +1,15 @@
 # Current work — compact working document
 
+## Disconnected-servo policy wording — 2026-10-31
+
+On `codex/clarify-disconnected-actuator`, clarify the existing UI declaration:
+the default requires a physically disconnected and unpowered servo, not merely
+an unpowered attached one. A red-first component regression covers the label
+and visible unsupported-case explanation. This is presentation/documentation
+only: native requests, authority and AI/API operations are unchanged. A true
+attached-but-unpowered monitor-only policy is deferred until its control
+restrictions are enforced and tested in the native owner; no HIL is implied.
+
 ## Current integration — Rust gateway diagnostics, 2026-10-31
 
 The user chose to pause the unresolved intermittent CAN-alert/watchdog
