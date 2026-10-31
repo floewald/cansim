@@ -23,6 +23,7 @@ Reusable rule: an output cadence is not the clock-observation horizon; test
 backwards steps within a period as well as across output boundaries. Safe Rust
 does not eliminate these timing-logic defects. No historical gateway cause or
 physical timing claim follows from this software repair.
+
 ## 2026-10: Validate saved editor bytes and bound local file opens
 
 A VS Code companion review found that a clean editor buffer can differ from
@@ -945,6 +946,7 @@ timestamps without controlling its upstream process, storage stalls or device
 cleanup. Keep that as an offline-only checkpoint until child ownership and
 cleanup have separate tests. Exact delivered bytes do not prove upstream
 integrity, sample freshness or host/device clock alignment.
+
 ## 2026-10: An AI validation operation needs discoverable input
 
 The virtual-project review found that a validation tool exposed a JSON string
