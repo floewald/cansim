@@ -125,6 +125,13 @@ may leave the boot entry as the newest record: it is not the last executed
 stage. Select `r6-panic-failure-only` in the campaign; manifest mismatch is an
 error, not an implicit fallback. Building does not authorize a physical run.
 
+For a separate GPIO33-overhead comparison, `--no-driver-marker` requires the
+guarded panic-UART raw-substage profile with full RTC progress (not
+`--failure-only`). GPIO33 remains configured but its driver-entry/return
+toggles are removed; it no longer witnesses driver-call intervals. Select
+`r6-panic-no-driver-marker` for an explicitly authorized campaign. D4 high
+sample counts are descriptive, not a GPIO32 failure or a health assertion.
+
 Schema3 is separate and never silently falls back. The R6 build, JSON and
 campaign support are diagnostic instrumentation, not a demonstrated fix,
 watchdog proof, GPIO timing guarantee, or permission to flash/query. A healthy

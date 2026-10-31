@@ -2,15 +2,38 @@
 
 Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
+## GPIO33 marker comparison — 2026-10-31
+
+User requests another single-variable diagnostic comparison and tracking
+timing statistics. [Plan](gateway-driver-marker-comparison.md): restore full
+RTC progress and disable GPIO33 driver-call toggles while preserving UART,
+GPIO26 and GPIO32 checks. Offline preparation in progress; a source-bound
+build and explicitly scoped HIL preflight remain separate. Focused host and
+firmware tests, standalone clippy, development cross-build and sdkconfig
+comparison and core check pass; targeted D4-high refusal finding was closed.
+Latest completed
+physical result and installed image are recorded immediately below.
+
 ## RTC progress-write comparison — 2026-10-31
+
+After fresh user confirmation and approval, source-bound `92c97ee` was
+flashed to gateway0001 (expected MAC; three hashes verified). One receive-only
+pilot passed; then the campaign reached 200/200 passes in 3381.90 s with 7304
+observed frames and no detected marker or recognized reset signature. Servo
+power was OFF; no motor command, ECU port access, cleanup or restoration.
+The failure-only image remains installed. Receipt and timing-count differences:
+`hil/artifacts/failure-only-ab-92c97ee-20261031/run.md`. Both this and the
+earlier console-on/full RTC 200-pass run do not establish root cause or a fix;
+captures have gaps and missing routine RTC stages are intentional. A new HIL
+experiment needs fresh preflight and authority.
 
 User requested restoring the panic console and removing a different diagnostic
 layer. [Comparison plan](gateway-failure-only-comparison.md) selects routine
 RTC progress writes while retaining handled-failure writes and external pins.
 Offline focused tests, targeted review, development cross-build, sdkconfig
-comparison, standalone tests/clippy and core `cargo xtask check` pass; the
-source-bound build and HIL preflight remain separate. The gateway still has the console-off image
-until a separately approved flash; no live bench readiness is implied.
+comparison, standalone tests/clippy and core `cargo xtask check` pass. The
+source-bound build and approved HIL run are recorded above; no historical
+receipt implies current bench readiness.
 
 ## Console A/B preparation — 2026-10-31
 

@@ -22,6 +22,7 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(campaign.requires_uart_scan('r6'))
         self.assertTrue(campaign.requires_uart_scan('r6-panic'))
         self.assertTrue(campaign.requires_uart_scan('r6-panic-failure-only'))
+        self.assertTrue(campaign.requires_uart_scan('r6-panic-no-driver-marker'))
         self.assertFalse(campaign.requires_uart_scan('r5'))
         with self.assertRaises(ValueError): campaign.requires_uart_scan('unknown')
 
@@ -41,14 +42,14 @@ class EvidenceTests(unittest.TestCase):
             returncode, stderr = 0, b''
             stdout = ''.join(f'{i*20}-{i*20+19} uart-1: {b:02X}\n'
                              for i, b in enumerate(b'rst:0x8')).encode()
-        for profile in ('r6', 'r6-panic', 'r6-panic-failure-only'):
+        for profile in ('r6', 'r6-panic', 'r6-panic-failure-only', 'r6-panic-no-driver-marker'):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
                 with patch.object(campaign, 'require_free_ports'), patch.object(campaign, 'check_identity'), \
                      patch.object(campaign.shutil, 'disk_usage', return_value=type('Disk', (), {'free': 10**9})()), \
                      patch.object(campaign, 'assess', return_value=Decision()), \
                      patch.object(campaign, 'assess_source', return_value=Decision()), \
-                     patch.object(campaign, 'verify_waveform', return_value={}), \
+                     patch.object(campaign, 'verify_waveform', return_value={'driver_marker_high_samples': 0}), \
                      patch.object(campaign.subprocess, 'Popen', side_effect=[Capture(), Helper()]), \
                      patch.object(campaign.subprocess, 'run', return_value=Decoded()) as decode:
                     with self.assertRaisesRegex(ValueError, 'panic or reset'):
@@ -85,6 +86,11 @@ class EvidenceTests(unittest.TestCase):
         campaign.validate_manifest_profile(base, 'r6-panic-failure-only')
         with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic')
         base['diagnostic_breadcrumbs']['failure_only'] = False
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic-no-driver-marker')
+        base['diagnostic_breadcrumbs']['driver_marker_enabled'] = False
+        campaign.validate_manifest_profile(base, 'r6-panic-no-driver-marker')
+        with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic')
+        base['diagnostic_breadcrumbs']['driver_marker_enabled'] = True
         base['panic_uart'] = False
         with self.assertRaises(ValueError): campaign.validate_manifest_profile(base, 'r6-panic')
     def test_full_capture_requires_heartbeat_and_no_failure_marker(self):
@@ -94,6 +100,24 @@ class EvidenceTests(unittest.TestCase):
             result = campaign.verify_waveform(p, 200, 100, max_gap_seconds=0.5)
             self.assertEqual(result['samples'], 200)
             self.assertEqual(result['heartbeat_edges'], 19)
+            self.assertEqual(result['driver_marker_high_samples'], 0)
+
+    def test_driver_marker_samples_are_reported_but_not_a_failure_latch(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'wave.sr'
+            waveform(p, ([16] * 10 + [64] * 10) * 10)
+            result = campaign.verify_waveform(p, 200, 100, max_gap_seconds=0.5)
+            self.assertEqual(result['driver_marker_high_samples'], 100)
+            self.assertFalse(result['failure_marker_high'])
+
+    def test_no_driver_marker_profile_rejects_static_or_pulsed_high(self):
+        campaign.verify_driver_marker_policy('r6-panic-no-driver-marker', {'driver_marker_high_samples': 0})
+        for high_samples in (1, 200):
+            with self.subTest(high_samples=high_samples), self.assertRaises(ValueError):
+                campaign.verify_driver_marker_policy('r6-panic-no-driver-marker', {'driver_marker_high_samples': high_samples})
+        campaign.verify_driver_marker_policy('r6-panic', {'driver_marker_high_samples': 200})
+        with self.assertRaises(ValueError):
+            campaign.verify_driver_marker_policy('r6-panic-no-driver-marker', {})
 
     def test_incomplete_stale_or_failure_marker_refuses(self):
         for data, samples in [([0, 64] * 99, 200), ([0] * 200, 200),

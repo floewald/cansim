@@ -114,9 +114,11 @@ fn marker(pin: i32, high: bool, bit: u32) {
 }
 pub fn driver_entry(stage: u8) {
     progress(stage, ProgressPhase::Entered, 0, 0);
+    #[cfg(not(feature = "diagnostic-no-driver-marker"))]
     marker(33, true, 2);
 }
 pub fn driver_return(stage: u8) {
+    #[cfg(not(feature = "diagnostic-no-driver-marker"))]
     marker(33, false, 2);
     progress(stage, ProgressPhase::Completed, 0, 0);
 }

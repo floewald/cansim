@@ -15,6 +15,7 @@ from analyser_readiness import assess, assess_source
 
 HEARTBEAT = bytes(bool(n & 64) for n in range(256))
 FAILURE = bytes(bool(n & 128) for n in range(256))
+DRIVER_MARKER = bytes(bool(n & 16) for n in range(256))
 UART_FAULT_MARKERS = (b'Guru Meditation Error', b'Backtrace:', b'Core  0 register dump:',
                       b'Core  1 register dump:', b'abort() was called', b'assert failed:', b'rst:0x')
 
@@ -43,7 +44,7 @@ def verify_waveform(path, expected_samples, rate, *, max_gap_seconds=1.0):
     """Reject partial samples, lost witness, or asserted failure, including end gaps."""
     if expected_samples <= 0 or rate <= 0 or max_gap_seconds <= 0:
         raise ValueError('invalid waveform bounds')
-    samples = edges = longest = run = 0
+    samples = edges = longest = run = driver_marker_high = 0
     last = None
     with zipfile.ZipFile(path) as z:
         metadata = z.read('metadata').decode('ascii')
@@ -61,6 +62,7 @@ def verify_waveform(path, expected_samples, rate, *, max_gap_seconds=1.0):
             with z.open(name) as stream:
                 while raw := stream.read(1048576):
                     samples += len(raw)
+                    driver_marker_high += raw.translate(DRIVER_MARKER).count(1)
                     if samples > expected_samples or raw.translate(FAILURE).count(1):
                         raise ValueError('excess samples or failure marker high')
                     for value, group in itertools.groupby(raw.translate(HEARTBEAT)):
@@ -79,7 +81,8 @@ def verify_waveform(path, expected_samples, rate, *, max_gap_seconds=1.0):
     if edges == 0 or longest > max_gap_seconds * rate:
         raise ValueError('heartbeat missing or stalled')
     return {'samples': samples, 'sample_rate_hz': rate, 'heartbeat_edges': edges,
-            'longest_heartbeat_level_samples': longest, 'failure_marker_high': False}
+            'longest_heartbeat_level_samples': longest, 'failure_marker_high': False,
+            'driver_marker_high_samples': driver_marker_high}
 
 
 def verify_observation(summary, raw):
@@ -171,7 +174,7 @@ def check_identity(path, digest):
 
 
 def validate_manifest_profile(manifest, profile):
-    if (profile not in ('r5', 'r6', 'r6-panic', 'r6-panic-failure-only') or manifest.get('profile') != 'rust-physical-guarded'
+    if (profile not in ('r5', 'r6', 'r6-panic', 'r6-panic-failure-only', 'r6-panic-no-driver-marker') or manifest.get('profile') != 'rust-physical-guarded'
             or manifest.get('source_bound') is not True
             or manifest.get('diagnostic_breadcrumbs', {}).get('enabled') is not True
             or manifest['diagnostic_breadcrumbs'].get('failure_gpio') != 32
@@ -179,16 +182,25 @@ def validate_manifest_profile(manifest, profile):
         raise ValueError('not a source-bound guarded diagnostic manifest')
     if manifest['diagnostic_breadcrumbs'].get('raw_substages', False) is not (profile != 'r5'):
         raise ValueError('manifest diagnostic profile does not match selected schema')
-    if manifest.get('panic_uart', False) is not (profile in ('r6-panic', 'r6-panic-failure-only')):
+    if manifest.get('panic_uart', False) is not (profile in ('r6-panic', 'r6-panic-failure-only', 'r6-panic-no-driver-marker')):
         raise ValueError('manifest panic UART profile does not match selection')
     if manifest['diagnostic_breadcrumbs'].get('failure_only', False) is not (profile == 'r6-panic-failure-only'):
         raise ValueError('manifest RTC publication policy does not match selection')
+    if manifest['diagnostic_breadcrumbs'].get('driver_marker_enabled', True) is not (profile != 'r6-panic-no-driver-marker'):
+        raise ValueError('manifest driver marker policy does not match selection')
 
 
 def requires_uart_scan(profile):
-    if profile not in ('r5', 'r6', 'r6-panic', 'r6-panic-failure-only'):
+    if profile not in ('r5', 'r6', 'r6-panic', 'r6-panic-failure-only', 'r6-panic-no-driver-marker'):
         raise ValueError('unsupported diagnostic profile')
     return profile != 'r5'
+
+
+def verify_driver_marker_policy(profile, result):
+    # A high anywhere is ambiguous (including reset/boot or noise); stop rather
+    # than silently count an invalid marker-off trial as a comparable pass.
+    if profile == 'r6-panic-no-driver-marker' and result.get('driver_marker_high_samples') != 0:
+        raise ValueError('GPIO33 high or unmeasured in marker-off capture')
 
 
 def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash, observer_hash, profile='r5'):
@@ -204,7 +216,7 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
                        '--channels', 'D0,D1,D2,D3,D4,D5,D6,D7',
                        '--output-file', str(waveform), '--loglevel', '5']
     scan_uart = requires_uart_scan(profile)
-    host_profile = 'r6' if profile in ('r6-panic', 'r6-panic-failure-only') else profile
+    host_profile = 'r6' if profile in ('r6-panic', 'r6-panic-failure-only', 'r6-panic-no-driver-marker') else profile
     host_command = [str(observer), '--port', '/dev/cu.usbserial-0001', f'--rust-{host_profile}',
                     '--isolated-bench', '--servo-power-off', '--seconds', '3',
                     '--out', str(root / 'host')]
@@ -277,6 +289,7 @@ def physical_attempt(root, _number, *, sigrok, observer, connection, sigrok_hash
     if assess_source((root / 'analyser.log').read_text(errors='strict')).state != 'ready':
         raise ValueError('analyser transfer evidence incomplete')
     result = verify_waveform(waveform, 30000000, 2000000)
+    verify_driver_marker_policy(profile, result)
     if scan_uart:
         # Include the period after the serial owner closes, which serial.diag
         # cannot observe. Known signatures are a stop signal, not a complete
@@ -307,7 +320,7 @@ def main():
     parser.add_argument('--firmware-manifest', type=Path, required=True,
                         help='source-bound R5 bundle manifest; deployed identity remains operator evidence')
     parser.add_argument('--analyser-connection', required=True, help='explicit observed fx2lafw bus.address')
-    parser.add_argument('--profile', choices=('r5', 'r6', 'r6-panic', 'r6-panic-failure-only'), default='r5', help='explicit firmware diagnostic schema/profile')
+    parser.add_argument('--profile', choices=('r5', 'r6', 'r6-panic', 'r6-panic-failure-only', 'r6-panic-no-driver-marker'), default='r5', help='explicit firmware diagnostic schema/profile')
     parser.add_argument('--seconds', type=int, default=3600)
     parser.add_argument('--max-attempts', type=int, default=200)
     args = parser.parse_args()

@@ -16,6 +16,7 @@ physical-guarded = ["esp"]
 diagnostic-breadcrumbs = []
 diagnostic-raw-substages = ["diagnostic-breadcrumbs"]
 diagnostic-failure-only = ["diagnostic-raw-substages"]
+diagnostic-no-driver-marker = ["diagnostic-raw-substages"]
 
 [dependencies]
 cansim-core = { path = "../../../crates/cansim-core" }

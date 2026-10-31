@@ -101,7 +101,7 @@ def validate_rtc_section(headers, symbols):
         raise ValueError("100-byte RTC journal not located in no-init section")
 
 
-def validate_diagnostic_options(profile, breadcrumbs, raw_substages, panic_uart=False, failure_only=False):
+def validate_diagnostic_options(profile, breadcrumbs, raw_substages, panic_uart=False, failure_only=False, no_driver_marker=False):
     if breadcrumbs and profile != 'physical-guarded':
         raise ValueError('breadcrumbs require physical-guarded')
     if raw_substages and (not breadcrumbs or profile != 'physical-guarded'):
@@ -110,6 +110,8 @@ def validate_diagnostic_options(profile, breadcrumbs, raw_substages, panic_uart=
         raise ValueError('panic UART requires guarded raw-substage breadcrumbs')
     if failure_only and not (profile == 'physical-guarded' and breadcrumbs and raw_substages and panic_uart):
         raise ValueError('failure-only requires the explicit guarded panic-UART raw-substage profile')
+    if no_driver_marker and not (profile == 'physical-guarded' and breadcrumbs and raw_substages and panic_uart and not failure_only):
+        raise ValueError('no-driver-marker requires full RTC progress and panic UART')
 
 
 def main(argv=None):
@@ -123,8 +125,9 @@ def main(argv=None):
     parser.add_argument("--raw-substages", action="store_true", help="explicit R6 raw reset and split UART diagnostics; requires --breadcrumbs")
     parser.add_argument("--panic-uart", action="store_true", help="explicit diagnostic panic text on binary UART0; requires guarded raw substages")
     parser.add_argument("--failure-only", action="store_true", help="skip routine RTC journal writes; requires panic UART and raw substages")
+    parser.add_argument("--no-driver-marker", action="store_true", help="disable GPIO33 interval toggles; requires full RTC progress and panic UART")
     args = parser.parse_args(argv)
-    validate_diagnostic_options(args.profile, args.breadcrumbs, args.raw_substages, args.panic_uart, args.failure_only)
+    validate_diagnostic_options(args.profile, args.breadcrumbs, args.raw_substages, args.panic_uart, args.failure_only, args.no_driver_marker)
     sdk, compiler, destination = args.sdk.resolve(), args.compiler_root.resolve(), args.output.absolute()
     if destination.exists():
         raise ValueError("output already exists; choose a new directory")
@@ -160,6 +163,8 @@ def main(argv=None):
         features += ",diagnostic-raw-substages"
     if args.failure_only:
         features += ",diagnostic-failure-only"
+    if args.no_driver_marker:
+        features += ",diagnostic-no-driver-marker"
     command = ["bash", "-c", '. "$1"; shift; exec "$@"', "rust-build",
         str(compiler / "export-esp.sh"), shutil.which("cargo"), "build", "--locked",
         "--release", "--target", "xtensa-esp32-espidf", "--features", features, "--message-format=json"]
@@ -227,6 +232,7 @@ def main(argv=None):
             "failure_gpio": 32 if args.breadcrumbs else None, "driver_interval_gpio": 33 if args.breadcrumbs else None,
             "raw_substages": args.raw_substages,
             "failure_only": args.failure_only,
+            "driver_marker_enabled": args.breadcrumbs and not args.no_driver_marker,
             "pins_physically_verified": False, "power_loss_retention": False},
         "flash_settings": {"flash_mode": "dio", "flash_size": "2MB", "flash_freq": "40m"}}
     with (destination / "manifest.json").open("x") as file:

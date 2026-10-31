@@ -10,6 +10,13 @@ spec.loader.exec_module(module)
 
 
 class BuildInputs(unittest.TestCase):
+    def test_no_driver_marker_requires_full_rtc_panic_profile(self):
+        module.validate_diagnostic_options('physical-guarded', True, True, True, False, True)
+        for args in [('physical-guarded', True, True, False, False, True),
+                     ('physical-guarded', True, True, True, True, True),
+                     ('physical-rx', True, True, True, False, True)]:
+            with self.assertRaises(ValueError): module.validate_diagnostic_options(*args)
+
     def test_failure_only_requires_explicit_panic_raw_profile(self):
         module.validate_diagnostic_options('physical-guarded', True, True, True, True)
         for args in [('physical-guarded', True, True, False, True),
