@@ -4,6 +4,17 @@ Updated: 2026-10-28. Inspect Git before acting. This is not hardware permission.
 
 ## CAN-alert and watchdog investigation — 2026-10-31
 
+After operator power-off move of D4 to ECU6 D21/CTX, a 2-second passive
+capture had 1,036 D4 edges, while D7 failure marker and D6 heartbeat were
+continuously high under the declared mapping. One authorized schema3 first-fault
+query returned CanAlert/Alerts `0x200`, device time 5,044,875 us, capture
+epoch 0 and unavailable CAN status. This fault was recorded before a capture
+session on the reported boot, not necessarily before physical USB port opening:
+the opening might reset the board and the intended concurrent analyser trace
+did not capture UART activity, so boot continuity is unknown. No watchdog
+reset is established. Local raw evidence and limits:
+`hil/artifacts/ecu-txd-passive-20261031/run.md`. No reflash or retry followed.
+
 Offline screening of attempts1–54 using `hil/host/analyser_overlap.py` found
 D3 high during the first sustained D5 EN-low interval in all 53 accepted
 attempts and D3 low during 154 of 198 EN-low samples in failed attempt54.
