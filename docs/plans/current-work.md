@@ -9,7 +9,17 @@ on the separate unmerged `codex/dockview-virtual-tracer` experiment. Preserve
 both that worktree and all primary/HIL user changes.
 
 The [servo cycle concept](servo-workbench-cycle.md) extends the verified
-`014f0b2` tracer into Bench → Panel → Run. The user selected panel-driven target
+`014f0b2` tracer into a complete workflow at `f0e668c`. User review then selected
+Bench → Run, with Edit panel inside Run, a persistent Project menu, expandable
+node/message values and a read-only current-draft Python/JSON source view.
+The related interface-list clipping repair uses nonshrinking, wrapping rows.
+Additional ECUs, per-participant physical/simulated behavior and diagnostic
+stubs are later general-bench work, not capabilities of this motor profile.
+Refinement verification passed: native navigation/source/message walkthrough,
+synthetic long-interface rendering in both themes, real Python-generation
+round-trip, reference frontend build/full regressions, docs and diff checks.
+No new Rust-owner or physical behavior was introduced or exercised.
+The user selected panel-driven target
 commands; a continuous physical sender is not in scope. The project owns the
 gateway wizard binding, fixed CAN topology positions, typed panel and virtual
 rehearsal setting. Native project versions and read-only MCP preparation share

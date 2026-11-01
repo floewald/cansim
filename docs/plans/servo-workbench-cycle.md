@@ -16,6 +16,37 @@ actuator declarations remaining separate from saved configuration.
 
 ## Overall interaction concept
 
+### User review refinement — 2026-11-01
+
+After `f0e668c`, the user accepted the topology/icons but found clipped interface
+rows and unnecessary separation of Panel and Run. This related UI checkpoint
+keeps Bench and Run as the primary views; panel design becomes an explicit Run
+editing mode. Project operations live in a persistent menu. A source viewer
+shows Python generated from the current draft, with topology/bindings separately
+shown as bench JSON. It does not execute Python or change a running definition.
+Nodes expand into known message bindings and latest signal values, keyed by
+network/node/message; command intent remains separate from received evidence.
+
+Fast-lane acceptance: (1) long candidate labels/paths remain readable and scroll
+without collapsing rows; (2) Run shows controls and data together, Edit panel
+returns to the same run and remains disabled while active; (3) Python config
+and panel text round-trip through the existing generator, including escaped
+labels and optional virtual cycle; (4) node/message expansion replaces values
+in place and preserves raw-frame selection; (5) native light/dark rendering and
+the reference frontend gate pass. No Rust owner, authority, protocol or timing
+changes. AI/API impact: presentation of existing typed project/snapshot data;
+the same definitions remain accessible via `cansim_servo_bench_prepare` and
+existing virtual tools. No new GUI-only execution capability.
+
+Product direction: participant-level real/simulated roles, additional ECUs,
+multiple networks and diagnostic rest-bus stubs belong in the general bench
+model. The current bounded motor profile does not provide these capabilities.
+Keep the current whole-run Virtual/Physical choice explicit until mixed runtime
+ownership exists. A disconnected physical ECU must never silently become a
+simulation. For a hardware presentation, select Physical deliberately; no
+virtual rehearsal is required. This refinement supersedes the three-primary-
+view navigation below; earlier verification remains historical evidence.
+
 The top-level workspaces are **Bench**, **Panel**, **Run**, with the project name
 and saved/changed state in the title strip. Navigation changes presentation only.
 The command strip changes with the workspace. A persistent status strip shows
@@ -190,3 +221,38 @@ confirmed current bench/preflight; the unresolved gateway investigation is not
 closed or fixed by this UI work. Arbitrary participants/protocols, native
 popouts, continuous physical traffic and general model editing remain outside
 this first servo profile.
+
+## User-review refinement evidence — 2026-11-01
+
+The related frontend-only refinement is implemented and verified:
+
+- A synthetic 12-interface rendering fixture reproduced the original clipping:
+  rows were 26 px high with 56–76 px scroll content, and label bounds exceeded
+  the row. With the repaired CSS, long rows were 90/130 px high, all label bounds
+  fit, and the 252 px list scrolled over 1208 px of content. Light and Dark
+  passed. This is browser rendering evidence, not device enumeration or native
+  hardware verification. The same nonshrinking rule fixes saved-project rows.
+- `reset-refinement.cjs` starts from the real bench template, exports current
+  presets/labels/order, and runs the existing Python generator. Both on-demand
+  and 20 ms virtual-cycle documents round-trip. Quotes, Unicode, backslashes,
+  hyphenated action IDs and code-like labels remain data; an unknown signal is
+  rejected. Component checks cover the two main tabs, disabled project mutation,
+  inert interface selection, stable node rows and raw-frame selection.
+- Native macOS review reopened the saved 400/550 project through Project,
+  entered Edit panel and returned to the same stopped/saved 1.0 s run. Source
+  showed the actual draft and panel order. Node/message expansion, collapse and
+  raw link #60 displayed original bytes `64 00 90 01 03 09 64 00`; the measurement
+  stayed stopped. Light and Dark remained readable. No serial listing/open,
+  connection, Arm, TX or hardware command was performed.
+- Reference Node 24.21.0 / npm 11.19.0 `npm ci`, frontend build and complete
+  `test:frontend` passed; docs checked 339 Markdown files and diff checks passed.
+  The reset bundle retains a nonfatal size warning (820.85 kB, 210.07 kB gzip).
+  No Rust owner changed, so the preceding native/core behavioral evidence was
+  reused rather than claiming a new HIL or performance result.
+
+Ignored screenshots are `refined-run-light.png`, `refined-run-dark.png`,
+`project-python-dark.png` and `interfaces-fit-dark.png` under
+`target/workbench-reset-evidence/`. The rendering fixture is retained there in
+`interface-fixture/`. Source viewing is export-only; Python reimport, arbitrary
+ECUs/networks/diagnostic behavior and mixed physical/simulated execution remain
+open under M4/W5/L3a. The trial remains local and unmerged.

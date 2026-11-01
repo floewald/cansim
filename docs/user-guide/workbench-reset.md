@@ -1,6 +1,6 @@
-# Servo workbench trial
+# Fresh workbench trial
 
-This is the separate `codex/workbench-reset` entry: **Bench → Panel → Run** over
+This is the separate `codex/workbench-reset` entry: **Bench → Run** over
 the existing Rust owners. It does not replace the ordinary Cansim entry. The
 complete first profile sends a target when a panel button is operated. The ECU
 continues toward that target and publishes status; repeated target requests are
@@ -32,13 +32,14 @@ its own run; this window does not attach to another running Cansim instance.
    without opening them. This profile supports ESP32 guarded v2, Classic CAN,
    channel 0 at 500 kbit/s. Adding it stores intent only; no connect, flash,
    reset, Arm or traffic is performed. A gateway is an adapter, not the ECU.
-3. In **Panel**, use the servo template or add buttons, values and status
+3. In **Run → Edit panel**, use the motor example or add buttons, values and status
    indicators, up to 16 controls. Select a control to edit its label and named
    action/signal. Drag to reorder or use the up/down buttons. Edit the two target
    presets; powered servo operation requires 400–600 ticks. Neutral 500 and
-   Arm/Disarm belong to Run and cannot be removed by the panel editor.
+   Arm/Disarm belong to Run and cannot be removed by the panel editor. **Done
+   editing** returns to the control panel, chart and node values together.
 4. **Save project** creates a new version on this computer. **Project → Open
-   saved project** reopens a selected version. The active run uses a frozen copy;
+   project** reopens a selected version. The active run uses a frozen copy;
    the UI pauses editing while it is active. Opening/saving does not run it.
 
 The saved version contains the bench, gateway binding, widget order/bindings
@@ -47,13 +48,35 @@ serial handles or a live run. Versions are in the app-local `servo-workbenches`
 folder, with at most 128 saved versions in this trial. Existing files are never
 overwritten. An invalid/incomplete file is reported instead of silently skipped.
 
+The top **Project** menu is available from either workspace: New from motor
+example, Open, Save version, Configuration source and Settings. Bench and Run
+are working areas, not substitutes for file/project operations.
+
+## Show the Python configuration
+
+Choose **Project → Configuration source**. **Setup · Python** displays the
+current draft's action presets, ECU status period and optional virtual rest-bus
+cycle as `config/workspace.py`. **Panel · Python** displays its actual labels,
+order and bindings as `panels/main.py`. The two files use the existing
+[Python generator](python-panel-quickstart.md), and can be selected/copied into
+an editor. Generation is explicit trusted local Python execution; the viewer
+does not execute it. **Bench · JSON** shows the complete draft, including its
+gateway binding and topology positions.
+
+These are generated representations of the current draft, not original source
+files or the immutable definition of an earlier run. Python currently describes
+the bounded motor behavior and panel; topology/hardware are still in bench JSON.
+Importing an edited Python project into this fresh entry is not implemented.
+There is no arbitrary diagnostic behavior or physical periodic sender here.
+
 ## Rehearse virtually
 
 1. Go to **Run**, leaving **Virtual** selected. **Start** loads this project's
    validated panel and begins a recording. A physical gateway is not required.
 2. Choose a named target on the panel. **Step · 100 ms** advances the virtual
-   clock. The Motor ECU row updates in place. Requested intent and reported
-   target/position are separate values.
+   clock. In **Nodes**, expand a participant with **+**, then its message, to see
+   signals updating in place. Controller `0x100` is a command binding with panel
+   intent; ECU `0x101` values are reported evidence with raw-frame references.
 3. The chart shows received samples as points and assumed holds as dashed
    lines. Legend names use their line colors; square checkboxes hide/show data.
    Select a dot or frame link to inspect the original bytes. History is bounded
@@ -68,6 +91,11 @@ properties also offer an optional **virtual** periodic command, 10–1000 ms.
 It is off by default and never enables physical cyclic transmission.
 
 ## Operate the physical servo
+
+Virtual rehearsal is optional for the presentation. Select **Physical** to use
+the real ECU and gateway. An absent ECU does not automatically become simulated.
+The planned general bench will select physical or simulated behavior per
+participant; mixed physical/simulated nodes are not supported by this trial.
 
 First follow the [actuator preflight](../../hil/docs/servo-actuator-preflight.md)
 and [physical-bus safety procedure](../safety/physical-bus-and-automation.md).
@@ -114,7 +142,7 @@ dividers to resize. A drop preview identifies grouping or the split edge.
 Signals and Nodes. These are presentation preferences and never control a run.
 There are no detached OS windows in this trial.
 
-**Settings** separates Appearance, Run layout and AI/API access. Light and Dark
+**Project → Settings** separates Appearance, Run layout and AI/API access. Light and Dark
 share signal and state meanings. Enable read-only or virtual-control MCP access
 explicitly; the latter operates the same virtual owner. Physical automation
 is not exposed. The new read-only `cansim_servo_bench_prepare` accepts complete

@@ -731,6 +731,17 @@ the current deterministic motor fixture to make the real engine understandable
 before adding a generic sender, rest-bus configuration, or a panel designer.
 See [the workbench-foundation plan](plans/workbench-foundation.md).
 
+User review of the [fresh UI trial](plans/servo-workbench-cycle.md) on
+2026-11-01 selects Bench for setup and Run for controls/live data, with panel
+editing inside Run and persistent project operations. The motor profile is an
+example, not the general application model. Follow-up under M4/W5/L3a: add
+participants, explicit physical/simulated roles per participant, multiple
+network bindings, and diagnostic rest-bus behavior. Message trees must scope
+identity by network and node before showing message/signals; a disconnected
+physical node must not silently acquire a simulated replacement. These runtime
+capabilities, Python-to-bench reimport and structured API parity for them remain
+open; the trial currently shows only its known command/status bindings.
+
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |
 | W1 | **Implemented fixed application read model:** saved/editable project-manifest decision remains later. | Read-side F4 scope, T1 | The application exposes the existing `motor-v1` logical bus, simulated actors, command-only DBC, selected completed preset, source labels and stable identities without a UI-owned duplicate model. Tests prove unknown selections and passive reads for both presets. Classic commands/FD status are distinct from the Classic-only ESP `motor-target-v1` fixture and no physical bitrate is claimed. |

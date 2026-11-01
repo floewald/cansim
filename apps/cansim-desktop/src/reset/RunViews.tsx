@@ -7,6 +7,7 @@ import type {ProjectedWorkspacePanel} from '../WorkspacePanel';
 import type {WorkbenchSession,SessionState} from './session';
 import type {PhysicalSession,PhysicalState} from './physicalSession';
 import type {BenchProject} from './project';
+import {NodeValues} from './NodeValues';
 export interface RunContext {mode:'virtual'|'physical';virtual:SessionState;session:WorkbenchSession;physical:PhysicalState;hardware:PhysicalSession;project:BenchProject|null;selected:string|null;select:(sequence:string|null)=>void;visible:Record<string,boolean>;visibility:(id:string,visible:boolean)=>void;}
 export const RunViews=createContext<RunContext>(null!);
 const value=(n:number|null|undefined)=>n??'—';
@@ -26,6 +27,6 @@ function Nodes(){const c=useContext(RunViews),s=c.physical.snapshot;const latest
  {id:'controller',name:c.project?.controller??'Controller',role:'Host · requested',target:intent?.kind==='value'?intent.value:null,position:null,atMs:null,raw:null},
  {id:'gateway',name:'Gateway',role:s?.connected?'Connected':s?.joined?'Closed':'Disconnected',target:null,position:null,atMs:null,raw:null},
  {id:'motor',name:c.project?.ecu??'Motor ECU',role:'Physical · reported',target:latest?.targetPositionTicks??null,position:latest?.actualPositionTicks??null,atMs:null,raw:latest?.rawSequence??null}];
- return <section className="reset-nodes"><table aria-label="Latest node values"><thead><tr><th>Node</th><th>Role</th><th>Target <small>ticks</small></th><th>Position <small>ticks</small></th><th>Frame</th></tr></thead><tbody>{rows.map(n=><tr key={n.id} data-node-id={n.id}><th scope="row"><span className="reset-node-symbol">{n.id==='controller'?'▣':'◇'}</span>{n.name}</th><td>{n.role}</td><td>{value(n.target)}</td><td>{value(n.position)}</td><td>{n.raw?<button className="reset-link" onClick={()=>c.select(n.raw)}>#{n.raw}</button>:'—'}</td></tr>)}</tbody></table><div className="reset-table-caption">Configured participants · latest received values · model position is not measured shaft angle</div></section>;
+ return <NodeValues nodes={rows} network={c.project?.network??(c.mode==='physical'?s?.configuredNetwork:null)??'Run network'} onSelect={c.select}/>;
 }
 export const runComponents={controls:Controls,signals:Signals,nodes:Nodes};
