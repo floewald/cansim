@@ -1,5 +1,24 @@
 # Current work — compact working document
 
+## Fresh workbench UI experiment — 2026-11-01
+
+The user requested a fresh UI trial because the previous shell remained too
+cluttered. `codex/workbench-reset` starts independently from synchronized main
+`b077bdb` (PR #145 already merged), in `cansim-workbench-reset`. It does not build
+on the separate unmerged `codex/dockview-virtual-tracer` experiment. Preserve
+both that worktree and all primary/HIL user changes.
+
+The [new tracer plan](workbench-reset.md) and [launch guide](../user-guide/workbench-reset.md)
+describe the Tauri/React + Fluent UI + Dockview trial, using the existing Rust
+virtual owner. Controls, Signals and Nodes replace the activity rail and legacy
+tools in this separate entry. Native virtual Start/target/Step/Stop/Save,
+colored selectable legend, raw sample selection, pane movement/recovery,
+reload persistence and light/dark rendering have been exercised. It is a
+manually stepped virtual tracer, not physical or wall-clock live acquisition.
+Reference frontend clean install/build/aggregate, docs and diff checks passed.
+Next is user review of the interaction; no push or merge is authorized for this
+trial. The historical handoffs below are not new hardware permission.
+
 ## Disconnected-servo policy wording — 2026-10-31
 
 On `codex/clarify-disconnected-actuator`, clarify the existing UI declaration:

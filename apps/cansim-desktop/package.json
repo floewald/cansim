@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test:frontend": "npm run test:guarded-v2 && npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:virtual-workspace && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:layout-preview && npm run test:tooling",
+    "test:frontend": "npm run test:guarded-v2 && npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:virtual-workspace && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:layout-preview && npm run test:tooling && npm run test:reset",
     "test:guarded-v2": "node tests/guarded-v2.cjs && node tests/guarded-saved-recording.cjs && node tests/guarded-reconciliation.cjs",
     "test:layout-preview": "node tests/layout-preview.cjs",
     "test:tooling": "node tests/devops-contract.cjs",
@@ -29,10 +29,14 @@
     "test:latest": "node tests/latest-messages.cjs && node tests/latest-message-app.cjs",
     "preview:data": "cargo run --offline -p cansim-desktop -- --export-browser-preview",
     "dev": "vite --host 127.0.0.1 --port 1420",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "dev:reset": "vite --host 127.0.0.1 --port 1424",
+    "test:reset": "node tests/workbench-reset.cjs"
   },
   "dependencies": {
+    "@fluentui/react-components": "9.75.0",
     "@tauri-apps/api": "^2.0.0",
+    "dockview-react": "8.8.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
