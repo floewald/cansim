@@ -4,6 +4,11 @@
 //! Imported DBC material remains separate in `cansim-definition`.
 
 mod panel_authoring;
+mod servo_workbench;
+pub use servo_workbench::{
+    MAX_SERVO_WORKBENCH_BYTES, parse_servo_workbench_json, serialize_servo_workbench_json,
+    servo_workbench_virtual_json,
+};
 mod virtual_motor_project;
 mod virtual_project;
 pub use panel_authoring::{serialize_motor_panel_workspace_json, write_new_motor_panel_workspace};

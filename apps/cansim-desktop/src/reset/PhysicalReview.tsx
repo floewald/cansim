@@ -1,0 +1,17 @@
+import {useState} from 'react';
+import {Button,Checkbox,Dialog,DialogActions,DialogBody,DialogContent,DialogSurface,DialogTitle,Field,Input,Radio,RadioGroup,Select} from '@fluentui/react-components';
+import type {ServoPreflight} from '../GuardedV2Monitor';
+import type {BenchProject} from './project';
+import {servoChecks,validPreflight} from './physicalSession';
+export function PhysicalReview({project,onCancel,onStart}:{project:BenchProject;onCancel:()=>void;onStart:(preflight:ServoPreflight|null)=>void}){
+ const [policy,setPolicy]=useState('disconnected'),[isolated,setIsolated]=useState(false);
+ const [preflight,setPreflight]=useState<ServoPreflight>({pwmGpio:0,ecuImageSha256:'',externalPowerVerified:false,connectorPinoutVerified:false,commonGroundVerified:false,independentPowerOffVerified:false,mechanicalClearanceVerified:false,ecuServoConfigVerified:false});
+ const powered=policy==='powered';const validTargets=project.workspace.actions.every(a=>a.target_ticks>=400&&a.target_ticks<=600);
+ return <Dialog open onOpenChange={(_,d)=>{if(!d.open)onCancel();}}><DialogSurface className="physical-review"><DialogBody><DialogTitle>Start physical measurement</DialogTitle><DialogContent>
+   <div className="review-binding"><strong>{project.network}</strong><span>{project.gateway?.endpoint}</span><span>CAN 0 · 500 kbit/s · ESP32 guarded v2</span></div>
+   <Checkbox checked={isolated} onChange={(_,d)=>setIsolated(d.checked===true)} label="Current gateway role, isolated bus and wiring checked; no other serial owner"/>
+   <section className="review-section"><h3>Actuator state</h3><RadioGroup value={policy} onChange={(_,d)=>setPolicy(d.value)}><Radio value="disconnected" label="Servo disconnected and unpowered — motor ECU remains on CAN"/><Radio value="powered" label="Powered servo — fresh physical preflight"/></RadioGroup><p className="editor-hint">An attached but unpowered servo is not supported by this profile.</p></section>
+   {powered&&<section className="review-section"><div className="review-fields"><Field label="Verified ECU PWM GPIO"><Select value={preflight.pwmGpio} onChange={(_,d)=>setPreflight(p=>({...p,pwmGpio:Number(d.value)}))}><option value={0}>Select pin</option>{[18,19,23,25,26,27,32,33].map(n=><option key={n} value={n}>{n}</option>)}</Select></Field><Field label="Verified ECU image SHA-256"><Input value={preflight.ecuImageSha256} maxLength={64} onChange={(_,d)=>setPreflight(p=>({...p,ecuImageSha256:d.value}))}/></Field></div>{servoChecks.map(([key,label])=><Checkbox key={key} label={label} checked={preflight[key]} onChange={(_,d)=>setPreflight(p=>({...p,[key]:d.checked===true}))}/>)}{!validTargets&&<p className="editor-error">Set both panel presets to 400–600 ticks before powered operation.</p>}</section>}
+   <div className="review-section"><h3>What starts</h3><p>Receive and record traffic. The panel is copied into this attempt. Arm and each target remain explicit actions.</p><p className="editor-hint">Physical mode sends one target per Arm. Virtual periodic rehearsal does not run on hardware. Disarm or Stop is not physical power-off.</p></div>
+ </DialogContent><DialogActions><Button onClick={onCancel}>Cancel</Button><Button appearance="primary" disabled={!isolated||powered&&(!validPreflight(preflight)||!validTargets)} onClick={()=>onStart(powered?preflight:null)}>Connect & record</Button></DialogActions></DialogBody></DialogSurface></Dialog>;
+}

@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Checkbox } from '@fluentui/react-components';
 import { buildLane, type ChartSeries } from '../chartModel';
 
-export function SignalPlot({series, visible, onVisibility, selected, onSelect}: {
+export function SignalPlot({series, visible, onVisibility, selected, onSelect, clockLabel = 'Virtual time (s)', emptyLabel = 'Start, then step to receive samples.'}: {
+  clockLabel?: string; emptyLabel?: string;
   series: ChartSeries[]; visible: Record<string, boolean>; onVisibility: (id: string, value: boolean) => void;
   selected: string | null; onSelect: (sequence: string) => void;
 }) {
@@ -33,7 +34,7 @@ export function SignalPlot({series, visible, onVisibility, selected, onSelect}: 
         <defs><clipPath id={clip}><rect x="56" y="19" width={width-70} height={bottom-14}/></clipPath></defs>
         {[0,250,500,750,1000].map(value => <g key={value}><line className="reset-grid" x1="56" x2={width-14} y1={y(value)} y2={y(value)}/><text x="44" y={y(value)+4} textAnchor="end">{value}</text></g>)}
         {[0,1,2,3,4,5].map(index => {const time = start+(end-start)*index/5; return <g key={index}><line className="reset-grid" x1={x(time)} x2={x(time)} y1="24" y2={bottom}/><text x={x(time)} y={height-28} textAnchor="middle">{(time/1000).toFixed(1)}</text></g>;})}
-        <text x={(width+42)/2} y={height-4} textAnchor="middle">Virtual time (s)</text>
+        <text x={(width+42)/2} y={height-4} textAnchor="middle">{clockLabel}</text>
         {cursor && <line className="reset-cursor" x1={x(cursor.timeMs)} x2={x(cursor.timeMs)} y1="24" y2={bottom}/>}
         <g clipPath={`url(#${clip})`}>
           {series.filter(signal => visible[signal.id] !== false).map(signal => {
@@ -51,7 +52,7 @@ export function SignalPlot({series, visible, onVisibility, selected, onSelect}: 
           })}
         </g>
       </svg>
-      {!samples.length && <div className="reset-chart-empty">Start, then step to receive samples.</div>}
+      {!samples.length && <div className="reset-chart-empty">{emptyLabel}</div>}
       <div className="reset-chart-key"><span>● Samples</span><span>┄ Assumed hold</span></div>
     </div>
     <aside className="reset-legend" aria-label="Signal visibility"><h3>Signals</h3>

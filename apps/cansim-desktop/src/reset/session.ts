@@ -36,6 +36,23 @@ export class WorkbenchSession {
     if (kind === 'saveRecording') return !!s?.recording && ['stopped', 'completed'].includes(s.phase) && s.recording.state === 'stopped';
     return !!s && ['stopped', 'completed'].includes(s.phase) && (!s.recording || ['saved', 'discarded'].includes(s.recording.state));
   }
+  canLoad() {
+    const {snapshot:s,initialized,busy,uncertain,job}=this.state;
+    return initialized && !busy && !uncertain && job?.state !== 'running' && s?.job?.state !== 'running'
+      && (!s || s.phase === 'ready' || this.can('newRun')) && (!s?.recording || ['saved','discarded'].includes(s.recording.state));
+  }
+  async loadProject(document:string) {
+    if(!this.canLoad())return false;
+    this.epoch++; this.publish({busy:true});
+    try {
+      const previous=this.state.snapshot;
+      const next=await this.invoke<Snapshot>('load_servo_workbench_virtual',{document,expectedRevision:previous?.revision ?? '0'});
+      this.accept(next,previous ?? undefined,true);
+      if(next.phase!=='ready'||next.recording)throw Error('Loaded project is not ready');
+      this.publish({job:null});return true;
+    } catch(error){this.publish({uncertain:true,error:String(error)});return false;}
+    finally{this.publish({busy:false});}
+  }
   async refresh(recover = false) {
     if (this.state.busy || this.reading) return;
     this.reading = true;

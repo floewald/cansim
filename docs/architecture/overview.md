@@ -1213,3 +1213,27 @@ typed data. See [ADR 0003](../adr/0003-protocol-family-boundary.md).
 - Capture losslessly in the engine and render a controlled view of that stream.
 - Treat imported DBC/ARXML and Cansim workspace configuration as distinct.
 - Add a new external protocol only with a named acceptance contract and tests.
+
+## Servo workbench project composition
+
+The separate fresh desktop entry composes existing owners through a bounded
+`ServoWorkbenchDefinition`, not a new engine. Version 1 `servo-workbench` JSON
+contains one CAN network, controller/ECU labels, an optional typed gateway
+binding, three presentation positions and a strict version 2 motor panel.
+The local adapter rejects duplicate/unknown fields and limits the entire file
+to 32768 bytes. Authority and preflight are not document fields.
+
+The application derives a virtual workspace from that definition. A separately
+named, optional `virtual_cycle_ms` adds only virtual periodic rehearsal; the
+default is panel-driven. Physical binding validates the supported gateway
+profile plus exact endpoint/network against the selected attempt and copies
+only the panel/action definition before Arm. The existing guarded owner still
+owns all source, audit, grant, neutral-first and reduced-range decisions.
+
+The desktop's inert project catalogue creates new app-local versions; it never
+opens a source or overwrites existing files. MCP `cansim_servo_bench_prepare`
+uses the same parser/application validation and returns canonical project and
+virtual input documents without file access. Physical provider validation is
+performed by the native adapter; physical control remains outside MCP grants.
+See the [servo workbench concept](../plans/servo-workbench-cycle.md) and
+[workflow guide](../user-guide/workbench-reset.md) for boundaries and evidence.

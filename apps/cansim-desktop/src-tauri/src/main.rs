@@ -18,6 +18,7 @@ mod latest_messages;
 mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
+mod servo_workbench;
 mod support_report;
 mod virtual_can_lin;
 mod virtual_fd_arxml;
@@ -1586,6 +1587,12 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            servo_workbench::prepare_servo_workbench,
+            servo_workbench::save_servo_workbench,
+            servo_workbench::list_servo_workbenches,
+            servo_workbench::open_servo_workbench,
+            guarded_v2::bind_guarded_v2_servo_workbench,
+            virtual_motor_workspace::load_servo_workbench_virtual,
             matrix_explorer::inspect_servo_arxml_matrix,
             matrix_explorer::inspect_virtual_fd_example_matrix,
             virtual_fd_arxml::run_virtual_fd_arxml_demo,

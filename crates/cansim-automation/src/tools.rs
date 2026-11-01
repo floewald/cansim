@@ -122,6 +122,13 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             true,
         ),
         tool(
+            "cansim_servo_bench_prepare",
+            "Validate an inert servo bench and return its canonical project plus virtual workspace document. No files, device enumeration, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission; virtual_cycle_ms never enables physical periodic sending.",
+            json!({"document":{"type":"string","maxLength":32768,"examples":[include_str!("../../../examples/servo-workbench/servo.bench.json")]}}),
+            &["document"],
+            true,
+        ),
+        tool(
             "cansim_servo_panel_create",
             "Create validated inert version 2 virtual motor-target-v1 panel JSON with two fixed targets. Read-only: does not save files, select a workspace, start a run, access hardware or execute Python. Text must be nonblank, without control characters, at most 120 UTF-8 bytes.",
             json!({"panel_title":{"type":"string","minLength":1,"maxLength":120},"low_label":{"type":"string","minLength":1,"maxLength":120},"low_target_ticks":{"type":"integer","minimum":0,"maximum":1000},"high_label":{"type":"string","minLength":1,"maxLength":120},"high_target_ticks":{"type":"integer","minimum":0,"maximum":1000}}),
@@ -702,6 +709,18 @@ impl McpServer {
                     Err(error) => execution_error(error),
                 },
             );
+        }
+        if name == "cansim_servo_bench_prepare" {
+            let input: Document = params(Some(raw))?;
+            let prepared = cansim_workspace_local::parse_servo_workbench_json(input.document.as_bytes()).and_then(|bench| {
+                let document = String::from_utf8(cansim_workspace_local::serialize_servo_workbench_json(&bench)?).map_err(|e|e.to_string())?;
+                let virtual_document = cansim_workspace_local::servo_workbench_virtual_json(&bench)?;
+                Ok(json!({"api_version":1,"ownership":"inert_draft","document":document,"virtual_document":virtual_document,"physical_control":"not_available_via_mcp","provider_validation":"deferred_to_native_adapter"}))
+            });
+            return Ok(match prepared {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
         }
         if name == "cansim_servo_panel_create" {
             let input: ServoPanelDraft = params(Some(raw))?;

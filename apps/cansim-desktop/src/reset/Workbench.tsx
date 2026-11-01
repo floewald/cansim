@@ -1,124 +1,74 @@
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Button, Dialog, DialogBody, DialogContent, DialogSurface, DialogTitle, DialogActions, FluentProvider, Menu, MenuTrigger, MenuPopover, MenuList, MenuItem, MenuDivider, Select, Field, RadioGroup, Radio, Tooltip, webDarkTheme, webLightTheme } from '@fluentui/react-components';
-import { DockviewReact, themeDark, themeLight, type DockviewApi } from 'dockview-react';
-import { invoke } from '../desktopBridge';
-import { WorkbenchSession, type SessionState } from './session';
-import { projectNodes, projectSignals } from './projection';
-import { SignalPlot } from './SignalPlot';
-import { parseDockLayout, restoreLayout, titles, type PaneId } from './layout';
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {Button,Dialog,DialogActions,DialogBody,DialogContent,DialogSurface,DialogTitle,Field,FluentProvider,Menu,MenuDivider,MenuItem,MenuList,MenuPopover,MenuTrigger,Radio,RadioGroup,Select,Tab,TabList,webDarkTheme,webLightTheme} from '@fluentui/react-components';
+import {DockviewReact,themeDark,themeLight,type DockviewApi} from 'dockview-react';
+import {invoke} from '../desktopBridge';
+import {WorkbenchSession} from './session';
+import {ProjectStore,type BenchProject} from './project';
+import {PhysicalSession} from './physicalSession';
+import {BenchEditor,GatewayWizard} from './BenchEditor';
+import {PanelEditor} from './PanelEditor';
+import {PhysicalReview} from './PhysicalReview';
+import {DockTab} from './DockTab';
+import {RunViews,runComponents} from './RunViews';
+import {parseDockLayout,restoreLayout,titles,type PaneId} from './layout';
+import template from '../../../../examples/servo-workbench/servo.bench.json';
 import 'dockview-react/dist/styles/dockview.css';
 import './workbench.css';
-
-interface ViewContext {
-  state: SessionState; session: WorkbenchSession; selected: string | null; select: (sequence: string | null) => void;
-  visible: Record<string, boolean>; visibility: (id: string, visible: boolean) => void;
+const initial=template as BenchProject;
+const project=new ProjectStore(invoke,initial),session=new WorkbenchSession(invoke),hardware=new PhysicalSession(invoke);
+const stored=(key:string)=>{try{return localStorage.getItem(key);}catch{return null;}};
+const ms=(ns:string)=>Number(BigInt(ns))/1e6;
+function RunDock({dark,dock,notice}:{dark:boolean;dock:React.RefObject<DockviewApi|null>;notice:(s:string)=>void}){
+ const clean=useRef<()=>void>(()=>{});
+ useEffect(()=>()=>{clean.current();dock.current=null;},[dock]);
+ return <DockviewReact disableDnd defaultTabComponent={DockTab} components={runComponents} theme={dark?themeDark:themeLight} disableFloatingGroups onReady={({api})=>{dock.current=api;const raw=stored('cansim.reset.layout'),saved=parseDockLayout(raw);try{if(saved)api.fromJSON(saved);else{restoreLayout(api);if(raw)notice('Default layout restored.');}}catch{restoreLayout(api);notice('Default layout restored.');}const subscription=api.onDidLayoutChange(()=>{try{localStorage.setItem('cansim.reset.layout',JSON.stringify({version:1,layout:api.toJSON()}));}catch{notice('Layout could not be saved.');}});clean.current=()=>subscription.dispose();}}/>;
 }
-const Views = createContext<ViewContext>(null!);
-const ms = (ns: string) => Number(BigInt(ns)) / 1e6;
-const value = (n: number | null | undefined) => n ?? '—';
-function Icon({kind}: {kind: 'play' | 'stop' | 'step' | 'save' | 'settings' | 'layout'}) {
-  const paths = {play: <path d="m5 3 9 6-9 6Z"/>, stop: <rect x="4" y="4" width="10" height="10"/>, step: <><path d="m4 3 8 6-8 6Z"/><path d="M14 3v12"/></>,
-    save: <><path d="M3 2h10l3 3v11H2V2Z"/><path d="M5 2v5h7V2M5 16v-6h8v6"/></>, settings: <><path d="M3 4h12M3 9h12M3 14h12"/><path d="M6 2v4M12 7v4M7 12v4"/></>, layout: <><rect x="2" y="2" width="14" height="14"/><path d="M7 2v14M7 10h9"/></>};
-  return <svg className="reset-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">{paths[kind]}</svg>;
+interface AiAccess{enabled:boolean;mode:'readOnly'|'virtualControl';config:string|null;}
+function AiSettings(){const [access,setAccess]=useState<AiAccess|null>(null),[mode,setMode]=useState('readOnly'),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null);useEffect(()=>{void invoke<AiAccess>('get_virtual_ai_access').then(setAccess).catch(e=>setError(String(e)));},[]);async function change(){setBusy(true);try{setAccess(await invoke<AiAccess>(access?.enabled?'disable_virtual_ai_access':'enable_virtual_ai_access',access?.enabled?{}:{mode}));setError(null);}catch(e){setError(String(e));}finally{setBusy(false);}}
+ return <section className="reset-settings-section"><h3>AI / API access</h3><p>Project preparation and the same virtual run owner. Physical control is not exposed to MCP.</p><RadioGroup layout="horizontal" value={mode} disabled={busy||!!access?.enabled} onChange={(_,d)=>setMode(d.value)}><Radio value="readOnly" label="Read only"/><Radio value="virtualControl" label="Virtual control"/></RadioGroup><Button disabled={busy||!access} onClick={()=>void change()}>{access?.enabled?'Disable access':'Enable access'}</Button>{access?.enabled&&<textarea className="ai-config" aria-label="MCP client configuration" readOnly value={access.config??''}/>} {error&&<p role="alert">{error}</p>}</section>;
 }
-function Controls() {
-  const {state, session} = useContext(Views); const s = state.snapshot;
-  const [action, setAction] = useState('');
-  const selected = s?.actions.find(item => item.id === action)
-    ?? s?.actions.find(item => item.targetTicks === s.requestedTargetTicks) ?? s?.actions[0];
-  return <section className="reset-controls">
-    <div className="reset-control-caption">CONTROLLER → MOTOR ECU</div>
-    <Field label="Target" hint="Fixture ticks · 0–1000">
-      <Select aria-label="Target preset" value={selected?.id ?? ''} disabled={!s || !session.can('target')} onChange={(_,data) => setAction(data.value)}>
-        {!s && <option value="">Start to load controls</option>}
-        {s?.actions.map(item => <option key={item.id} value={item.id}>{item.targetTicks} ticks · {item.id}</option>)}
-      </Select>
-    </Field>
-    <Button className="reset-apply" appearance="secondary" disabled={!selected || !session.can('target')} onClick={() => selected && void session.control({kind:'target', actionId:selected.id})}>Apply target</Button>
-    <dl className="reset-readouts"><div><dt>Requested</dt><dd>{value(s?.requestedTargetTicks)} <small>ticks</small></dd></div><div><dt>Reported</dt><dd>{value(s?.latestStatus?.targetTicks)} <small>ticks</small></dd></div></dl>
-    <div className="reset-model-readout"><span>Model position</span><strong>{value(s?.latestStatus?.actualTicks)}<small> ticks</small></strong><progress max="1000" value={s?.latestStatus?.actualTicks ?? 0} aria-label="Simulated model position"/></div>
-    <p className="reset-control-note">Virtual model. Step advances time by 100 ms.</p>
-  </section>;
-}
-function Signals() {
-  const {state, selected, select, visible, visibility} = useContext(Views);
-  return <SignalPlot series={projectSignals(state.snapshot)} visible={visible} onVisibility={visibility} selected={selected} onSelect={select}/>;
-}
-function Nodes() {
-  const {state, select} = useContext(Views);
-  return <section className="reset-nodes"><table aria-label="Latest node values"><thead><tr><th>Node</th><th>Role</th><th>Target <small>ticks</small></th><th>Position <small>ticks</small></th><th>Sample time</th><th>Frame</th></tr></thead><tbody>
-    {projectNodes(state.snapshot).map(node => <tr key={node.id} data-node-id={node.id}><th scope="row"><span className="reset-node-symbol">{node.id === 'controller' ? '▣' : '◇'}</span>{node.name}</th><td>{node.role}</td><td>{value(node.target)}</td><td>{value(node.position)}</td><td>{node.atMs === null ? '—' : `${node.atMs} ms`}</td><td>{node.raw ? <button className="reset-link" aria-label={`Inspect frame ${node.raw}`} onClick={() => select(node.raw)}>#{node.raw}</button> : '—'}</td></tr>)}
-  </tbody></table><div className="reset-table-caption">Configured participants · latest values{state.snapshot?.phase !== 'running' ? ' · retained' : ''}</div></section>;
-}
-const components = {controls: Controls, signals: Signals, nodes: Nodes};
-const session = new WorkbenchSession(invoke);
-function stored(key: string) {try{return localStorage.getItem(key);}catch{return null;}}
-
-export function Workbench() {
-  const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const [appearance, setAppearance] = useState(stored('cansim.reset.theme') === 'dark' ? 'dark' : 'light');
-  const [settings, setSettings] = useState(false);
-  const [selected, select] = useState<string | null>(null);
-  const [visible, setVisible] = useState<Record<string, boolean>>({});
-  const dock = useRef<DockviewApi | null>(null);
-  const disposals = useRef<(() => void)[]>([]);
-  const [layoutNotice, setLayoutNotice] = useState<string | null>(null);
-  useEffect(() => {
-    void session.refresh(); const timer = window.setInterval(() => void session.refresh(), 500);
-    return () => {window.clearInterval(timer); disposals.current.forEach(dispose => dispose());};
-  }, []);
-  const report = state.snapshot;
-  useEffect(() => select(null), [report?.instanceId, report?.sessionRef]);
-  const jobActive = state.job?.state === 'running' || report?.job?.state === 'running';
-  const fault = state.error ?? report?.fault ?? report?.recording?.failure;
-  const phase = state.uncertain ? 'Needs attention' : state.busy || jobActive ? 'Working…' : report?.phase === 'running' ? 'Running · stepped' : report?.phase === 'stopped' ? 'Stopped' : report?.phase === 'completed' ? 'Completed' : 'Ready';
-  const raw = report?.observations.find(item => item.sequence === selected);
-  const dark = appearance === 'dark';
-  const theme = {...(dark ? webDarkTheme : webLightTheme), borderRadiusMedium:'3px', borderRadiusSmall:'2px', fontFamilyBase:'-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'};
-  function showPane(id: PaneId) {
-    const api = dock.current; if (!api) return;
-    const existing = api.getPanel(id);
-    if (existing) {existing.api.setActive();return;}
-    api.addPanel({id, component:id, title:titles[id], ...(id === 'controls' ? {renderer:'always' as const} : {})});
-  }
-  // Fluent copies provider classes into portal roots. Keep full-window layout
-  // on a child, otherwise empty menu portals cover the app with an opaque layer.
-  return <FluentProvider theme={theme} className={dark ? 'reset-dark' : 'reset-light'}><div className="reset-app">
-    <header className="reset-title"><strong>CANSIM</strong><span className="reset-title-divider"/><span>Virtual motor bench</span><span className="reset-experiment">UI TRACER</span></header>
-    <nav className="reset-commandbar" aria-label="Measurement commands">
-      <Tooltip content="Start the virtual workspace" relationship="description"><Button appearance="primary" icon={<Icon kind="play"/>} disabled={!session.can('start')} onClick={() => void session.control({kind:'start'})}>Start</Button></Tooltip>
-      <Tooltip content="Advance virtual time by 100 ms" relationship="description"><Button icon={<Icon kind="step"/>} disabled={!session.can('advance')} onClick={() => void session.control({kind:'advance',deltaMs:100})}>Step</Button></Tooltip>
-      <Button icon={<Icon kind="stop"/>} disabled={!session.can('stop')} onClick={() => void session.control({kind:'stop'})}>Stop</Button>
-      <span className="reset-command-divider"/>
-      <Button appearance="subtle" icon={<Icon kind="save"/>} disabled={!session.can('saveRecording')} onClick={() => void session.control({kind:'saveRecording'})}>Save</Button>
-      <Menu><MenuTrigger disableButtonEnhancement><Button appearance="subtle">Run ▾</Button></MenuTrigger><MenuPopover><MenuList>
-        <MenuItem disabled={!session.can('newRun')} onClick={() => void session.control({kind:'newRun'})}>New run</MenuItem>
-        <MenuItem disabled={state.busy} onClick={() => void session.refresh(true)}>Refresh state</MenuItem>
-      </MenuList></MenuPopover></Menu>
-      <span className="reset-toolbar-spacer"/><span className="reset-source"><span/> Virtual CAN</span>
-      <Menu><MenuTrigger disableButtonEnhancement><Button appearance="subtle" icon={<Icon kind="layout"/>}>View ▾</Button></MenuTrigger><MenuPopover><MenuList>
-        {(Object.keys(titles) as PaneId[]).map(id => <MenuItem key={id} onClick={() => showPane(id)}>{titles[id]}</MenuItem>)}<MenuDivider/>
-        <MenuItem onClick={() => {if(dock.current) restoreLayout(dock.current);}}>Restore layout</MenuItem>
-      </MenuList></MenuPopover></Menu>
-      <Tooltip content="Settings" relationship="label"><Button appearance="subtle" icon={<Icon kind="settings"/>} aria-label="Settings" onClick={() => setSettings(true)}/></Tooltip>
-    </nav>
-    {fault && <div className="reset-alert" role="alert"><strong>Attention</strong><span>{fault}</span><Button size="small" disabled={state.busy} onClick={() => void session.refresh(true)}>Refresh state</Button></div>}
-    {layoutNotice && <div className="reset-layout-notice">{layoutNotice}<button onClick={() => setLayoutNotice(null)}>Dismiss</button></div>}
-    <main className="reset-workarea"><Views.Provider value={{state,session,selected,select,visible,visibility:(id,shown) => setVisible(current=>({...current,[id]:shown}))}}>
-      <DockviewReact components={components} theme={dark ? themeDark : themeLight} disableFloatingGroups onReady={({api}) => {
-        dock.current=api;
-        const raw = stored('cansim.reset.layout'); const saved = parseDockLayout(raw);
-        try {if(saved) api.fromJSON(saved); else {restoreLayout(api); if(raw) setLayoutNotice('Saved layout could not be restored. Default layout loaded.');}}
-        catch {restoreLayout(api); setLayoutNotice('Saved layout could not be restored. Default layout loaded.');}
-        const subscription = api.onDidLayoutChange(() => {try{localStorage.setItem('cansim.reset.layout',JSON.stringify({version:1,layout:api.toJSON()}));}catch{setLayoutNotice('Layout could not be saved on this computer.');}});
-        disposals.current.push(()=>subscription.dispose());
-      }}/>
-    </Views.Provider></main>
-    {selected && <aside className="reset-inspector" aria-label="Selected frame"><strong>Frame #{selected}</strong>{raw ? <><span>{ms(raw.atNs)} ms</span><span>CAN 0x{raw.identifier.toString(16).toUpperCase()}</span><code>{raw.data.map(byte=>byte.toString(16).padStart(2,'0').toUpperCase()).join(' ')}</code></> : <span>Outside the retained raw window</span>}<Button appearance="subtle" size="small" aria-label="Close frame inspector" onClick={() => select(null)}>×</Button></aside>}
-    <footer className="reset-status"><span className={fault ? 'reset-state fault' : 'reset-state'}><i/>{phase}</span><span>{report ? `${(ms(report.virtualTimeNs)/1000).toFixed(1)} s virtual` : 'No run'}</span><span>{report?.recording ? `Recording ${report.recording.state === 'recording' ? 'in progress' : report.recording.state === 'stopped' ? 'unsaved' : report.recording.state}` : 'Recording on Start'}</span><span className="reset-status-right" title={report ? `${report.instanceId} · ${report.sessionRef} · revision ${report.revision}` : 'Separate virtual-only process'}>{report ? `Run ${report.token}` : 'Virtual only'} · Hardware disconnected</span></footer>
-    <Dialog open={settings} onOpenChange={(_,data)=>setSettings(data.open)}><DialogSurface><DialogBody><DialogTitle>Settings</DialogTitle><DialogContent>
-      <section className="reset-settings-section"><h3>Appearance</h3><RadioGroup value={appearance} onChange={(_,data)=>{setAppearance(data.value);try{localStorage.setItem('cansim.reset.theme',data.value);}catch{/* Optional preference. */}}} layout="horizontal"><Radio value="light" label="Light"/><Radio value="dark" label="Dark"/></RadioGroup></section>
-      <section className="reset-settings-section"><h3>Workspace</h3><p>Pane layout is saved on this computer.</p><Button onClick={()=>{if(dock.current)restoreLayout(dock.current);}}>Restore layout</Button></section>
-    </DialogContent><DialogActions><Button appearance="primary" onClick={()=>setSettings(false)}>Done</Button></DialogActions></DialogBody></DialogSurface></Dialog>
-  </div></FluentProvider>;
+export function Workbench(){
+ const state=useSyncExternalStore(session.subscribe,session.getSnapshot),p=useSyncExternalStore(project.subscribe,project.getSnapshot),physical=useSyncExternalStore(hardware.subscribe,hardware.getSnapshot);
+ const [tab,setTab]=useState('bench'),[mode,setMode]=useState<'virtual'|'physical'>('virtual'),[appearance,setAppearance]=useState(stored('cansim.reset.theme')==='dark'?'dark':'light');
+ const [settings,setSettings]=useState(false),[gateway,setGateway]=useState(false),[review,setReview]=useState<{document:string;project:BenchProject}|null>(null),[starting,setStarting]=useState(false);
+ const [error,setError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[selected,select]=useState<string|null>(null),[visible,setVisible]=useState<Record<string,boolean>>({});
+ const [runProject,setRunProject]=useState<BenchProject|null>(null),[open,setOpen]=useState(false),[catalog,setCatalog]=useState<{id:string;name:string}[]>([]),[catalogBusy,setCatalogBusy]=useState(false),[discard,setDiscard]=useState<'new'|'open'|null>(null),[attempts,setAttempts]=useState(false);
+ const dock=useRef<DockviewApi|null>(null);
+ useEffect(()=>{void session.refresh();void hardware.refresh();const timer=window.setInterval(()=>{void session.refresh();void hardware.refresh();},500);return()=>window.clearInterval(timer);},[]);
+ const report=state.snapshot,s=physical.snapshot,jobActive=state.job?.state==='running'||report?.job?.state==='running';
+ const physicalActive=physical.inventory.some(r=>!r.joined)||!!s&&!s.joined||physical.unknownStart;
+ const locked=starting||state.busy||jobActive||report?.phase==='running'||physical.busy||physicalActive;
+ const disabled=!!locked||p.busy;
+ const fault=error??p.error??physical.error??s?.error??s?.commandUncertain??state.error??report?.fault??report?.recording?.failure??s?.recording?.failure;
+ useEffect(()=>select(null),[mode,report?.instanceId,report?.sessionRef,s?.attemptId]);
+ const dark=appearance==='dark',theme={...(dark?{...webDarkTheme,colorNeutralBackground1:'#282f3a',colorNeutralBackground1Hover:'#343e4e',colorNeutralBackground1Pressed:'#3c4b61',colorNeutralBackgroundDisabled:'#242b35',colorNeutralForegroundDisabled:'#7f8b9d',colorNeutralStroke1:'#59687d'}:webLightTheme),borderRadiusMedium:'3px',borderRadiusSmall:'2px',fontFamilyBase:'-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'};
+ async function showOpen(){setCatalogBusy(true);setOpen(true);setError(null);try{setCatalog(await invoke('list_servo_workbenches'));}catch(e){setError(String(e));}finally{setCatalogBusy(false);}}
+ function requestFile(action:'new'|'open'){if(disabled)return;if(project.dirty){setDiscard(action);return;}if(action==='new')project.reset(initial);else void showOpen();}
+ async function start(){if(starting)return;setStarting(true);setError(null);try{const prepared=await project.prepare();const frozen=JSON.parse(prepared.document) as BenchProject;if(mode==='physical'){if(prepared.physicalIssue)throw Error(prepared.physicalIssue);setReview({document:prepared.document,project:frozen});}else if(await session.loadProject(prepared.document)){setRunProject(frozen);await session.control({kind:'start'});}}catch(e){setError(String(e));}finally{setStarting(false);}}
+ function showPane(id:PaneId){const api=dock.current;if(!api)return;const panel=api.getPanel(id);if(panel)panel.api.setActive();else api.addPanel({id,component:id,title:titles[id],...(id==='controls'?{renderer:'always' as const}:{})});}
+ const phase=mode==='virtual'?state.uncertain?'Needs attention':state.busy||jobActive?'Working…':report?.phase==='running'?'Running · stepped':report?report.phase[0].toUpperCase()+report.phase.slice(1):'Ready':physical.unknownStart?'Connection outcome unknown':physical.busy?'Working…':s?.connected?'Connected':s?.joined?'Closed':'Disconnected';
+ const physicalFooter=physicalActive?`Hardware ${s?.connected?'connected':physical.unknownStart?'outcome unknown':'attempt open'}`:'Hardware disconnected';
+ const raw=mode==='virtual'?report?.observations.find(o=>o.sequence===selected):undefined,rawPhysical=mode==='physical'?s?.observations.find(o=>o.recordIndex===selected):undefined;
+ return <FluentProvider theme={theme} className={dark?'reset-dark':'reset-light'}><div className="reset-app">
+   <header className="reset-title"><strong>CANSIM</strong><span className="reset-title-divider"/><span>{p.draft.name}</span><span className="project-save-state">{project.dirty?'Unsaved changes':'Saved'}</span><TabList selectedValue={tab} onTabSelect={(_,d)=>setTab(String(d.value))} aria-label="Workspace"><Tab value="bench">Bench</Tab><Tab value="panel">Panel</Tab><Tab value="run">Run</Tab></TabList><Button appearance="subtle" onClick={()=>setSettings(true)}>Settings</Button></header>
+   <nav className="reset-commandbar" aria-label={`${tab} commands`}>
+     <Menu><MenuTrigger disableButtonEnhancement><Button>Project ▾</Button></MenuTrigger><MenuPopover><MenuList><MenuItem disabled={disabled} onClick={()=>requestFile('new')}>New servo bench</MenuItem><MenuItem disabled={disabled} onClick={()=>requestFile('open')}>Open saved project…</MenuItem><MenuItem disabled={disabled} onClick={()=>void project.save()}>Save project version</MenuItem></MenuList></MenuPopover></Menu>
+     {tab!=='run'?<><Button disabled={disabled||!project.dirty} onClick={()=>void project.save()}>Save project</Button><span className="reset-command-divider"/>{tab==='bench'?<Button appearance="primary" disabled={disabled} onClick={()=>setGateway(true)}>{p.draft.gateway?'Edit gateway':'Add gateway'}</Button>:<span className="toolbar-caption">Create the controls for this bench</span>}<span className="reset-toolbar-spacer"/><Button appearance="primary" onClick={()=>setTab(tab==='bench'?'panel':'run')}>{tab==='bench'?'Edit panel →':'Go to Run →'}</Button></>:<><span className="reset-command-divider"/><Select aria-label="Run mode" value={mode} disabled={!!locked} onChange={(_,d)=>{setMode(d.value as typeof mode);setError(null);}}><option value="virtual">Virtual</option><option value="physical">Physical</option></Select><Button appearance="primary" disabled={starting||p.busy||(mode==='virtual'?!session.canLoad():!hardware.canStart())} onClick={()=>void start()}>{mode==='virtual'?'Start':'Connect'}</Button>
+       {mode==='virtual'?<><Button disabled={!session.can('advance')} onClick={()=>void session.control({kind:'advance',deltaMs:100})}>Step · 100 ms</Button><Button disabled={!session.can('stop')} onClick={()=>void session.control({kind:'stop'})}>Stop</Button><Button disabled={!session.can('saveRecording')} onClick={()=>void session.control({kind:'saveRecording'})}>Save recording</Button></>:<><Button disabled={!hardware.canStop()} onClick={()=>void hardware.stop()}>Stop & save</Button><Button disabled={physical.busy} onClick={()=>{setAttempts(true);void hardware.list();}}>Sessions</Button></>}
+       <span className="reset-toolbar-spacer"/><Menu><MenuTrigger disableButtonEnhancement><Button appearance="subtle">View ▾</Button></MenuTrigger><MenuPopover><MenuList>{(Object.keys(titles) as PaneId[]).map(id=><MenuItem key={id} onClick={()=>showPane(id)}>{titles[id]}</MenuItem>)}<MenuDivider/><MenuItem onClick={()=>{if(dock.current)restoreLayout(dock.current);}}>Restore layout</MenuItem></MenuList></MenuPopover></Menu></>}
+   </nav>
+   {fault&&<div className="reset-alert" role="alert"><strong>Attention</strong><span>{fault}</span><Button size="small" disabled={state.busy||physical.busy} onClick={()=>{setError(null);void session.refresh(true);void hardware.refresh();}}>Refresh state</Button></div>}
+   {notice&&<div className="reset-layout-notice">{notice}<button onClick={()=>setNotice(null)}>Dismiss</button></div>}
+   {physicalActive&&!s&&<div className="reset-layout-notice">An existing physical attempt needs review.<Button size="small" onClick={()=>{setMode('physical');setTab('run');setAttempts(true);void hardware.list();}}>Review sessions</Button></div>}
+   {disabled&&tab!=='run'&&<div className="reset-layout-notice">Editing paused while an operation is active.<Button size="small" onClick={()=>setTab('run')}>Go to Run</Button></div>}
+   <main className={`reset-workarea ${tab!=='run'?'editor-workarea':''}`}>{tab==='bench'?<BenchEditor project={p.draft} store={project} disabled={disabled} onGateway={()=>setGateway(true)}/>:tab==='panel'?<PanelEditor project={p.draft} store={project} disabled={disabled}/>:<RunViews.Provider value={{mode,virtual:state,session,physical,hardware,project:runProject,selected,select,visible,visibility:(id,shown)=>setVisible(v=>({...v,[id]:shown}))}}><RunDock dark={dark} dock={dock} notice={setNotice}/></RunViews.Provider>}</main>
+   {selected&&tab==='run'&&<aside className="reset-inspector" aria-label="Selected frame"><strong>Frame #{selected}</strong>{raw?<><span>{ms(raw.atNs)} ms virtual</span><span>CAN 0x{raw.identifier.toString(16).toUpperCase()}</span><code>{raw.data.map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ')}</code></>:rawPhysical?<><span>Device {rawPhysical.deviceTimeUs} µs</span><span>CAN {rawPhysical.identifier}</span><code>{rawPhysical.payload?.map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ')??'No payload'}</code></>:<span>Outside retained raw window</span>}<Button appearance="subtle" onClick={()=>select(null)}>Close</Button></aside>}
+   <footer className="reset-status"><span className={fault?'reset-state fault':'reset-state'}><i/>{phase}</span><span>{mode==='virtual'?report?`${(ms(report.virtualTimeNs)/1000).toFixed(1)} s virtual`:'Virtual mode':s?.port??'Physical mode'}</span><span>{mode==='virtual'?report?.recording?report.recording.state==='recording'?'Recording in progress':report.recording.state==='stopped'?'Recording unsaved':`Recording ${report.recording.state}`:'Recording on Start':s?`Capture ${s.captureStopConfirmed===true?'stop confirmed':s.joined?'stop unconfirmed':'open'} · Audit ${s.auditFinished?'finished':'open'} · Trace ${s.recording?.finished?'finished':s.recording?.failure?'failed':'open'}`:'Control on demand'}</span><span className="reset-status-right">{physicalFooter}</span></footer>
+   {gateway&&<GatewayWizard project={p.draft} store={project} onClose={()=>setGateway(false)}/>}
+   {review&&<PhysicalReview project={review.project} onCancel={()=>setReview(null)} onStart={preflight=>{const copy=review;setReview(null);setRunProject(copy.project);void hardware.start(copy.document,preflight,true);}}/>}
+   <Dialog open={!!discard} onOpenChange={(_,d)=>{if(!d.open)setDiscard(null);}}><DialogSurface><DialogBody><DialogTitle>Leave unsaved changes?</DialogTitle><DialogContent>The current project has changes that have not been saved.</DialogContent><DialogActions><Button onClick={()=>setDiscard(null)}>Keep editing</Button><Button appearance="primary" onClick={()=>{const action=discard;setDiscard(null);if(action==='new')project.reset(initial);else void showOpen();}}>Continue without saving</Button></DialogActions></DialogBody></DialogSurface></Dialog>
+   <Dialog open={open} onOpenChange={(_,d)=>setOpen(d.open)}><DialogSurface><DialogBody><DialogTitle>Open project</DialogTitle><DialogContent><p className="editor-hint">Saved versions on this computer. Opening never connects or starts a run.</p><div className="project-catalog">{catalogBusy?'Loading…':catalog.length?catalog.map((row,i)=><Button key={row.id} disabled={p.busy} onClick={()=>void project.open(row.id).then(ok=>{if(ok){setOpen(false);setTab('bench');}})}><span>{row.name}</span><small>{i===0?'Latest saved version':`Saved version ${catalog.length-i}`}</small></Button>):'No saved projects yet.'}</div></DialogContent><DialogActions><Button onClick={()=>setOpen(false)}>Cancel</Button></DialogActions></DialogBody></DialogSurface></Dialog>
+   <Dialog open={attempts} onOpenChange={(_,d)=>setAttempts(d.open)}><DialogSurface><DialogBody><DialogTitle>Physical sessions</DialogTitle><DialogContent><div className="project-catalog">{physical.inventory.length?physical.inventory.map(row=><Button key={row.attemptId} disabled={physical.busy||!!s&&!s.joined&&s.attemptId!==row.attemptId} onClick={()=>void hardware.select(row.attemptId).then(()=>{setRunProject(null);setAttempts(false);setMode('physical');setTab('run');})}><span>{row.port}</span><small>{row.attemptId} · {row.joined?'closed':'open'}</small></Button>):'No attempts found.'}</div>{physical.unknownStart&&<p className="editor-error">Start outcome is unknown. Do not reconnect. Inspect the attempt and close its resources before another measurement.</p>}{physical.unknownStart&&s?.joined&&<Button disabled={physical.busy} onClick={()=>void hardware.acknowledgeClosed()}>Acknowledge closed sessions</Button>}{s&&!s.joined&&<Button disabled={physical.busy} onClick={()=>void hardware.close()}>Close source resources</Button>}<p className="editor-hint">Closing resources does not prove Disarm or actuator stop.</p></DialogContent><DialogActions><Button disabled={physical.busy} onClick={()=>void hardware.list()}>Refresh list</Button><Button onClick={()=>setAttempts(false)}>Done</Button></DialogActions></DialogBody></DialogSurface></Dialog>
+   <Dialog open={settings} onOpenChange={(_,d)=>setSettings(d.open)}><DialogSurface><DialogBody><DialogTitle>Settings</DialogTitle><DialogContent><section className="reset-settings-section"><h3>Appearance</h3><RadioGroup layout="horizontal" value={appearance} onChange={(_,d)=>{setAppearance(d.value);try{localStorage.setItem('cansim.reset.theme',d.value);}catch{}}}><Radio value="light" label="Light"/><Radio value="dark" label="Dark"/></RadioGroup></section><section className="reset-settings-section"><h3>Run layout</h3><p>Pane positions are saved on this computer.</p><Button onClick={()=>{if(dock.current)restoreLayout(dock.current);else{try{localStorage.removeItem('cansim.reset.layout');}catch{}}}}>Restore layout</Button></section>{settings&&<AiSettings/>}</DialogContent><DialogActions><Button appearance="primary" onClick={()=>setSettings(false)}>Done</Button></DialogActions></DialogBody></DialogSurface></Dialog>
+ </div></FluentProvider>;
 }

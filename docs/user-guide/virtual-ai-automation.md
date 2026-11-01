@@ -657,3 +657,16 @@ virtual-control operation. Before replacing a stopped run, finish saving any
 recording you need: replacement currently removes that run's clean-Save path.
 The first template fixes the action IDs and status sources; it is not a general
 panel designer or an editor for arbitrary existing or imported files.
+
+## Prepare a servo bench project
+
+`cansim_servo_bench_prepare` is read-only and accepts `document`, the complete
+version 1 `servo-workbench` JSON (32768 UTF-8 bytes maximum). Start from the
+[servo bench example](../../examples/servo-workbench/servo.bench.json). The shared
+strict parser validates topology placement, the typed gateway binding and panel.
+The returned `document` is canonical inert project data; `virtual_document`
+can be supplied to the existing workspace-open tool under a virtual-control
+grant. Preparing a project does not select or start a run, enumerate devices,
+save a file, advance time or grant physical permission. Native provider limits
+are checked separately by the desktop adapter. Physical control is not exposed
+by this API. See the [new workbench guide](workbench-reset.md).

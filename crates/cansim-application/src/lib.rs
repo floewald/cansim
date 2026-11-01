@@ -138,8 +138,10 @@ pub use guarded_motor_panel::{
 };
 mod servo_demo_preflight;
 mod servo_panel_draft;
+mod servo_workbench;
 pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
 pub use servo_panel_draft::{ServoPanelDraft, build_servo_panel};
+pub use servo_workbench::{BenchPlacement, ServoWorkbenchDefinition, ServoWorkbenchSpec};
 mod interactive_motor_workspace;
 pub use guarded_workspace_actions::GuardedWorkspaceActions;
 mod latest_message;

@@ -69,6 +69,17 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    fn load_bench(&self, document: &str, expected_revision: &str) -> Result<Snapshot, String> {
+        let expected = decimal(expected_revision, true)?;
+        let bench = cansim_workspace_local::parse_servo_workbench_json(document.as_bytes())?;
+        let definition = bench.virtual_workspace()?;
+        let snapshot = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .open(definition, Some(expected))?;
+        Ok(Snapshot::from_application(snapshot))
+    }
     fn arxml_watch(
         &self,
         instance_id: &str,
@@ -807,6 +818,22 @@ pub(crate) async fn load_virtual_motor_workspace(
         let settings = crate::recording_settings::resolve_for_start(&app)?;
         state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
         state.load_at(path.as_deref(), &expected_revision)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub(crate) async fn load_servo_workbench_virtual(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    document: String,
+    expected_revision: String,
+) -> Result<Snapshot, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.load_bench(&document, &expected_revision)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -2314,6 +2341,43 @@ mod tests {
         assert_eq!(recovered.token, fresh.token);
         assert_eq!(recovered.virtual_time_ns, "0");
         assert_eq!(recovered.phase, "ready");
+    }
+
+    #[test]
+    fn servo_workbench_load_copies_edited_panel_and_uses_the_real_owner() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let mut document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../examples/servo-workbench/servo.bench.json"
+        ))
+        .unwrap();
+        document["name"] = "Edited servo bench".into();
+        document["workspace"]["actions"][1]["target_ticks"] = 550.into();
+        let ready = native.load_bench(&document.to_string(), "0").unwrap();
+        assert_eq!(ready.name, "Edited servo bench");
+        assert!(ready.cyclic_command.is_none());
+        assert!(ready.panel.is_some());
+        assert!(native.load_bench(&document.to_string(), "0").is_err());
+        native.control(&ready.token, Control::Start {}).unwrap();
+        document["workspace"]["actions"][1]["target_ticks"] = 600.into();
+        assert!(
+            native
+                .load_bench(&document.to_string(), &native.current().unwrap().revision)
+                .is_err()
+        );
+        native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let observed = native.current().unwrap();
+        assert_eq!(observed.latest_status.as_ref().unwrap().target_ticks, 550);
+        assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 10);
     }
 
     #[test]

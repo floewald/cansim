@@ -1,0 +1,192 @@
+# Servo workbench: complete project-to-operation concept
+
+2026-11-01. User-authorized continuation of `codex/workbench-reset`, after
+`014f0b2`, on main base `b077bdb`. Preserve the primary/HIL worktrees and the
+older docking experiment. This is related work on the deliberate UI trial,
+not a new stacked branch or an integration approval.
+
+## User outcome
+
+Create a bench, add a gateway with a wizard, arrange its controller/network/ECU,
+build an understandable panel, rehearse virtually, then explicitly connect and
+control the servo through the existing guarded gateway owner. Save/reopen the
+configuration as one project. The same panel and action definitions should be
+used by simulation and physical operation, with physical permission and
+actuator declarations remaining separate from saved configuration.
+
+## Overall interaction concept
+
+The top-level workspaces are **Bench**, **Panel**, **Run**, with the project name
+and saved/changed state in the title strip. Navigation changes presentation only.
+The command strip changes with the workspace. A persistent status strip shows
+selected mode, current source/run, recording and any fault/uncertainty.
+
+| Workspace | Main job | Commands and working area |
+| --- | --- | --- |
+| Bench | Describe the test setup | New / Open / Save project, Add or edit gateway; topology canvas with PC/controller, adapter, network and ECU; properties for the selection. |
+| Panel | Make the controls needed for the test | Add button/value/status, arrange widgets, edit labels and select explicit action/signal bindings; preview values clearly marked as preview. |
+| Run | Execute the saved setup and inspect the result | Mode, Start/Stop and recording actions; docked Panel, Signals and Nodes; contextual original-frame inspector. |
+
+The gateway wizard has three short pages: **Interface** (supported provider and
+endpoint), **Channel** (network/name, supported CAN channel/bitrate), **Review**
+(saved intent and compatibility). Listing serial candidates is explicit; adding
+a gateway never opens a port, probes, flashes, connects or arms it. USB labels
+are candidates, not authenticated role/firmware identities.
+
+The topology represents configured participants. The gateway is an adapter,
+not a simulated ECU. The host controller supplies the missing control behavior;
+the motor ECU is simulated in Virtual mode and real in the guarded physical
+mode. Other protocol families can acquire their own network/port editors later;
+unsupported protocols are not presented as operational choices.
+
+Panel creation starts from a useful servo template. Widgets bind to named
+actions and the existing typed signal catalogue, not arbitrary JavaScript or
+CAN bytes. Dragging has visible drop targets and a keyboard/button alternative.
+The first profile has two editable target presets and up to 16 existing
+button/value/status widgets. The host retains Start, Stop, Arm, neutral-first
+control, Disarm, source identity and faults outside the editable panel.
+
+Run defaults to Virtual. Selecting Physical does not connect. Physical Start
+opens a compact review of the exact selected binding and current actuator
+declarations; Cancel has no effect. Incoming data updates the same node rows.
+Requested intent, correlated controller result and received ECU model status
+are separate. A chart dot is received evidence; dashed joins are display
+assumptions. Reported model position is not measured servo shaft angle.
+
+After Start, the validated panel is copied onto that exact pre-Arm attempt.
+Later editing cannot change that copy. Guarded control remains explicit:
+Arm, canonical Neutral 500 first for the powered profile, then deliberately
+Disarm; subsequent fresh grants permit named targets 400–600. Stop closes the
+measurement and reports actual source/trace/audit outcomes separately. A lost
+link, Disarm or Stop is never labelled physical power-off.
+
+## Scope decision: rest-bus execution
+
+The existing virtual scheduler supports one periodic motor command in the
+version-3 definition. Existing physical action binding explicitly rejects
+cyclic definitions; the gateway grants one target per Arm. The accepted
+[measurement policy](../architecture/measurement-run-policy.md) requires a
+selected physical cyclic permission profile and audit-failure disposition.
+
+The user selected panel-driven control: send a target when a panel control is
+operated. This is the complete first workflow, not a continuous physical sender.
+Virtual rehearsal also defaults to panel changes only; the existing optional
+virtual cycle remains explicitly labelled. No auto-rearm or physical timer
+sender is part of this scope. Other profiles may need periodic traffic later.
+
+## Engineering concept
+
+Keep Tauri/React, Fluent UI and Dockview. Keep the sole Rust virtual owner and
+guarded native worker. A strict, bounded Cansim-owned servo-bench document
+contains configuration plus presentation placement, never live handles,
+authority, preflight confirmations or imported Vector material. Validation
+reuses the existing motor workspace, CAN binding and guarded action rules.
+Project save/load is explicit inert I/O; execution requires a separate action.
+The active run owns a frozen validated definition.
+
+UI commands call structured application/native services. Configuration
+validation and virtual execution remain available to AI/API clients through
+the same rules. Physical automation remains outside the current MCP grant,
+with that coverage gap named rather than a silent GUI-only permission path.
+No hardware access, firmware build/flash, actuator power change or incident
+retry is authorized by this software implementation task.
+
+## Implementation checkpoints
+
+1. Strict project definition and persistence, real validation/composition tests
+   and structured authoring access. No source mutation.
+2. Native Bench/gateway wizard and Panel editor, shared project state and clear
+   light/dark surfaces; saved/reopened project drives a real virtual run.
+3. Guarded physical run controller and new presentation over existing owner,
+   copied panel binding, neutral-first workflow, persistent fault/uncertainty
+   and original evidence. Verify with actual native producer fixtures and
+   external-I/O fakes only; no device opening during development.
+4. Native workflow/rendering walkthrough and
+   final relevant core/native/reference frontend gates. Powered HIL is a later
+   separately confirmed run with fresh preflight and current roles/images.
+
+## Acceptance and evidence
+
+| Claim | Smallest evidence | Near miss / limitation |
+| --- | --- | --- |
+| One saved project owns valid setup and panel | real parser/validator/save/reopen + virtual owner composition | duplicate/unknown fields, malformed bindings, existing file, no source side effects |
+| Adding hardware is a wizard, not permission | UI/native boundary tests with counted fake opener | cancel, stale binding, unsupported provider/channel; no physical proof |
+| Panel controls use copied named bindings | real definition -> owner -> native DTO -> new renderer | stale draft/reply, wrong run, invalid widget/target, edits during active run |
+| Run commands cannot be replayed by UI layout or polling | focused controller tests and targeted adversarial review | duplicate clicks, wrong identity, lost Start/bind/command/Stop reply, late polls |
+| Powered profile preserves current guards | existing owner plus changed composition tests | missing declaration, non-neutral first command, out-of-range presets, audit/source fault |
+| User can find the next step and read current values | actual native light/dark workflow and populated screenshots | no claim of user-study, broad accessibility, physical motion or throughput |
+
+Use the deep lane for configuration/lifecycle/authority boundaries: red-first
+tests, independently compilable checkpoint commits, one targeted read-only
+review of identity and uncertain-control recovery before the final gate.
+Reuse existing producer fixtures and record software/HIL evidence separately.
+
+## Verification receipt — 2026-11-01
+
+Implementation uses the shared Rust owner and native bridge, not a standalone
+mockup. Native macOS walkthrough at 1280 × 820 logical size verified:
+
+- Gateway wizard Interface → Channel → Review with an explicitly fake endpoint
+  `/dev/cansim-review-only`; the configured gateway was draggable and Arrange
+  restored its position. No serial enumeration/open was performed.
+- Panel labels, an edited 550-tick high preset, add/remove a value widget, native
+  pointer reordering with the moved control remaining selected, and the up/down
+  alternative. Saving and reopening retained labels, targets and order.
+- Starting that edited project loaded the real native virtual owner. High then
+  Step reported 550; Low then Step reported 400, with position reaching 60 at
+  600 ms. Two node rows updated in place. Legend toggling and selecting the
+  received sample showed original frame #36, CAN 0x101,
+  `3C 00 90 01 03 05 64 00`. Stop and Save recording completed.
+- Light and Dark, separated settings, closing/reopening Signals and restoring
+  the default split preserved the stopped recording. The run source remains
+  visible even when the editable project changes.
+- Physical review displayed the exact fake endpoint, disconnected/unpowered
+  and powered choices, GPIO/hash and six unchecked declarations. Connect stayed
+  disabled; Cancel left Sessions empty. No hardware was accessed or commanded.
+
+Panel HTML drag was unreliable in WKWebView and was replaced with pointer
+capture and rectangle hit testing. A final pane-tab drag also failed to move
+reliably. Its replacement uses pointer capture, visible group/split previews,
+and Dockview's public move API; Dockview retains layout ownership and storage.
+Threshold, cancelled gesture, outside drop and valid group-drop tests pass.
+After manual unlock, native dragging grouped Nodes with Signals and split it
+back below the chart. Closing the custom tab and restoring the default worked.
+The library’s registered default-tab serialization initially triggered the
+strict preference validator; a failing regression and exact-name allowance
+fixed that. The grouped layout then survived leaving Run and returning, with
+the same stopped recording and values. Foreign tab names remain rejected.
+
+Local ignored screenshots in `target/workbench-reset-evidence/`:
+`servo-bench-dark.png`, `servo-panel-dark.png`, `servo-run-light.png`, and
+`servo-physical-review.png`, plus `servo-run-dark.png` after the final pane-tab
+fix. These are native implementation captures, not concept images.
+
+Final software gates passed:
+
+- `cargo xtask check` (core format/lint/tests and 339-file docs check).
+- `cargo test -p cansim-desktop`: 131 passed, including the real native
+  project-to-virtual owner and project-to-guarded powered-cycle compositions.
+- `cargo clippy -p cansim-desktop --all-targets -- -D warnings`.
+- Reference Node 24.21.0 / npm 11.19.0: frontend build and full
+  `npm run test:frontend`; focused `npm run test:reset` repeated after final
+  pointer and source-label edits. Build retains a nonfatal 815.44-kB reset
+  chunk warning (208.44 kB gzip); no startup performance claim.
+
+The first core pass caught two catalogue-count expectations after the read-only
+API addition; these were corrected and the complete core check then passed.
+A targeted independent read-only review of attempt identity and uncertain
+control found two issues: lost-Start reconciliation and incomplete gateway
+identity checking. Both were fixed with regressions. Healthy polling never
+clears uncertain command authority; explicit reconciliation requires closed
+native resources, and binding now validates provider/channel/bitrate plus exact
+endpoint/network. Review did not perform hardware actions.
+
+## Handoff
+
+Concept and panel-driven scope are implemented on `codex/workbench-reset`.
+Keep this as an isolated UI trial pending user workflow review. No push/merge has been performed. Primary/HIL and older
+UI worktrees remain untouched. Hardware verification still needs a separately
+confirmed current bench/preflight; the unresolved gateway investigation is not
+closed or fixed by this UI work. Arbitrary participants/protocols, native
+popouts, continuous physical traffic and general model editing remain outside
+this first servo profile.

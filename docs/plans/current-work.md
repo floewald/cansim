@@ -8,16 +8,27 @@ cluttered. `codex/workbench-reset` starts independently from synchronized main
 on the separate unmerged `codex/dockview-virtual-tracer` experiment. Preserve
 both that worktree and all primary/HIL user changes.
 
-The [new tracer plan](workbench-reset.md) and [launch guide](../user-guide/workbench-reset.md)
-describe the Tauri/React + Fluent UI + Dockview trial, using the existing Rust
-virtual owner. Controls, Signals and Nodes replace the activity rail and legacy
-tools in this separate entry. Native virtual Start/target/Step/Stop/Save,
-colored selectable legend, raw sample selection, pane movement/recovery,
-reload persistence and light/dark rendering have been exercised. It is a
-manually stepped virtual tracer, not physical or wall-clock live acquisition.
-Reference frontend clean install/build/aggregate, docs and diff checks passed.
-Next is user review of the interaction; no push or merge is authorized for this
-trial. The historical handoffs below are not new hardware permission.
+The [servo cycle concept](servo-workbench-cycle.md) extends the verified
+`014f0b2` tracer into Bench → Panel → Run. The user selected panel-driven target
+commands; a continuous physical sender is not in scope. The project owns the
+gateway wizard binding, fixed CAN topology positions, typed panel and virtual
+rehearsal setting. Native project versions and read-only MCP preparation share
+strict application validation. Physical Run uses the existing guarded owner,
+pre-Arm copied bindings and neutral-first powered policy, with exact endpoint,
+network, provider/channel/bitrate checks. No legacy tool view is embedded.
+
+Core check, 131 native desktop tests, desktop Clippy, frontend build and full
+frontend regressions passed. The native walkthrough verified wizard, topology,
+panel editing/reordering, saved versions, edited virtual targets, chart/raw
+selection and Stop/Save; physical review was cancelled with no attempts created.
+A final unreliable pane-tab drag was replaced with pointer-based docking;
+native grouping, splitting and retained layout checks then passed. The targeted
+identity/uncertainty review found two gaps, addressed with full gateway binding
+checks and explicit closed-session reconciliation after uncertain Start.
+See the [launch and workflow guide](../user-guide/workbench-reset.md). No physical
+hardware access, flash or servo motion was performed or authorized by this UI
+work. No push/merge approval applies to this trial; preserve other worktrees.
+The historical handoffs below are not new hardware permission.
 
 ## Disconnected-servo policy wording — 2026-10-31
 

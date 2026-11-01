@@ -1,11 +1,11 @@
 import type { DockviewApi, SerializedDockview } from 'dockview-react';
 
-export const titles = {controls: 'Controls', signals: 'Signals', nodes: 'Nodes'};
+export const titles = {controls: 'Panel', signals: 'Signals', nodes: 'Nodes'};
 export type PaneId = keyof typeof titles;
 export function restoreLayout(api: DockviewApi) {
   api.clear();
   api.addPanel({id: 'signals', component: 'signals', title: titles.signals, minimumWidth: 320});
-  api.addPanel({id: 'controls', component: 'controls', title: titles.controls, renderer: 'always', position: {referencePanel: 'signals', direction: 'left'}, initialWidth: 240, minimumWidth: 190});
+  api.addPanel({id: 'controls', component: 'controls', title: titles.controls, renderer: 'always', position: {referencePanel: 'signals', direction: 'left'}, initialWidth: 300, minimumWidth: 190});
   api.addPanel({id: 'nodes', component: 'nodes', title: titles.nodes, position: {referencePanel: 'signals', direction: 'below'}, initialHeight: 210, minimumHeight: 160});
 }
 
@@ -20,7 +20,7 @@ export function parseDockLayout(raw: string | null): SerializedDockview | null {
     if (!grid || !panels || !['HORIZONTAL', 'VERTICAL'].includes(grid.orientation)) return null;
     if (![grid.width, grid.height].every(n => Number.isFinite(n) && n > 0 && n <= 20000)) return null;
     const ids = Object.keys(panels);
-    if (ids.length > 3 || ids.some(id => !Object.hasOwn(titles, id) || panels[id].id !== id || panels[id].contentComponent !== id || panels[id].params || panels[id].tabComponent)) return null;
+    if (ids.length > 3 || ids.some(id => !Object.hasOwn(titles, id) || panels[id].id !== id || panels[id].contentComponent !== id || panels[id].params || panels[id].tabComponent && panels[id].tabComponent !== 'props.defaultTabComponent')) return null;
     const seen: string[] = [], groups: string[] = [];
     function node(n: {type: string; data: unknown; size?: number}, depth = 0): boolean {
       if (!n || depth > 6 || (n.size !== undefined && (!Number.isFinite(n.size) || n.size < 0 || n.size > 20000))) return false;
@@ -34,7 +34,8 @@ export function parseDockLayout(raw: string | null): SerializedDockview | null {
       return true;
     }
     if (!node(grid.root) || seen.length !== ids.length) return null;
-    // Only the exact fixed panel registry can be instantiated by the library.
+    // Only the fixed registry can be instantiated. The library serializes its
+    // registered default tab name; omit it so our current default is reapplied.
     return {grid, panels: Object.fromEntries(ids.map(id => [id, {id, contentComponent: id, title: titles[id as PaneId], ...(id === 'controls' ? {renderer: 'always'} : {})}]))} as SerializedDockview;
   } catch { return null; }
 }

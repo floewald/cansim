@@ -31,7 +31,7 @@
     "dev": "vite --host 127.0.0.1 --port 1420",
     "tauri": "tauri",
     "dev:reset": "vite --host 127.0.0.1 --port 1424",
-    "test:reset": "node tests/workbench-reset.cjs"
+    "test:reset": "node tests/workbench-reset.cjs && node tests/servo-workbench.cjs && node tests/reset-physical.cjs"
   },
   "dependencies": {
     "@fluentui/react-components": "9.75.0",
