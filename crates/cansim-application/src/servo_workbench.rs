@@ -73,6 +73,22 @@ impl ServoWorkbenchDefinition {
         &self.0
     }
 
+    /// Explicitly replace authoring inputs, preserving physical binding and layout.
+    /// A v2 import means on-demand actions; never retain an older periodic sender.
+    pub fn with_imported_workspace(
+        &self,
+        workspace: MotorWorkspaceDefinition,
+    ) -> Result<Self, String> {
+        if workspace.spec().version != 2 {
+            return Err("Import requires a version 2 panel workspace (on-demand actions); version 1 and cyclic version 3 are not supported here.".into());
+        }
+        let mut spec = self.0.clone();
+        spec.name = workspace.spec().name.clone();
+        spec.workspace = workspace;
+        spec.virtual_cycle_ms = None;
+        Self::validate(spec)
+    }
+
     /// Derive a fresh validated simulation input; this never opens an owner or port.
     pub fn virtual_workspace(&self) -> Result<MotorWorkspaceDefinition, String> {
         let mut spec = self.0.workspace.spec().clone();

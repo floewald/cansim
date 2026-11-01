@@ -209,6 +209,16 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 .source-instructions {font-size:12px;margin-top:14px;}
 .source-instructions summary {cursor:pointer;font-weight:600;}
 .source-instructions pre {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--chrome);padding:10px;}
+.workspace-import {min-height:260px;padding:12px 0;}
+.import-file-label {display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px;background:var(--plot);border:1px solid var(--border);border-radius:3px;}
+.import-file-label span {overflow-wrap:anywhere;min-width:0;}
+.import-preview {display:flex;flex-direction:column;gap:8px;margin-top:18px;padding:18px;background:var(--plot);border:1px solid var(--border);overflow-wrap:anywhere;}
+.import-preview > strong {font-size:18px;}
+.import-preview dl {display:grid;grid-template-columns:110px 1fr;gap:8px;margin:8px 0;}
+.import-preview dt {color:var(--muted);}
+.import-preview dd {margin:0;}
+.import-preview p {margin:0;}
+.import-preview button {align-self:flex-start;margin-top:8px;}
 .node-network {display:flex;gap:14px;align-items:baseline;padding:10px 14px;background:var(--chrome);border-bottom:1px solid var(--border);font-size:12px;}
 .node-network span {font-size:10px;color:var(--muted);}
 .node-entry {border-bottom:1px solid var(--border);flex:0 0 auto;}

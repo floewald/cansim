@@ -1235,5 +1235,13 @@ opens a source or overwrites existing files. MCP `cansim_servo_bench_prepare`
 uses the same parser/application validation and returns canonical project and
 virtual input documents without file access. Physical provider validation is
 performed by the native adapter; physical control remains outside MCP grants.
+Both native preparation and this MCP tool accept an optional generated v2
+workspace document (16 KiB maximum). Shared application composition replaces
+name, presets, status period and panel, clears virtual periodic rehearsal, and
+preserves network, participants, layout and gateway. Unsupported v1/v3 imports
+fail explicitly. Desktop file selection reads inert JSON only; preview/apply
+has no engine reference. Apply checks the preview's original draft before
+replacing it and leaves the saved baseline and active-run copy untouched.
+Original Python stays external and is never executed by open/import.
 See the [servo workbench concept](../plans/servo-workbench-cycle.md) and
 [workflow guide](../user-guide/workbench-reset.md) for boundaries and evidence.

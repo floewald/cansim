@@ -59,6 +59,33 @@ fn servo_bench_prepare_reuses_shared_validation_without_starting_a_source() {
     assert_eq!(virtual_input, bench.virtual_workspace().unwrap());
     assert_eq!(owner.lock().unwrap().revision(), 0);
     assert!(owner.lock().unwrap().current().is_err());
+
+    let mut workspace: Value = serde_json::from_str(document).unwrap();
+    workspace = workspace["workspace"].take();
+    workspace["name"] = "API import".into();
+    workspace["actions"][1]["target_ticks"] = 550.into();
+    let imported = tool(
+        &mut server,
+        3,
+        "cansim_servo_bench_prepare",
+        json!({"document":document,"workspace_document":workspace.to_string()}),
+    );
+    let prepared = &imported["result"]["structuredContent"];
+    let bench = cansim_workspace_local::parse_servo_workbench_json(
+        prepared["document"].as_str().unwrap().as_bytes(),
+    )
+    .unwrap();
+    assert_eq!(bench.spec().name, "API import");
+    assert_eq!(bench.spec().workspace.spec().actions[1].target_ticks, 550);
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    let bad = tool(
+        &mut server,
+        4,
+        "cansim_servo_bench_prepare",
+        json!({"document":document,"workspace_document":"{}"}),
+    );
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(owner.lock().unwrap().current().is_err());
 }
 
 #[test]

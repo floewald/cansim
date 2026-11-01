@@ -7,6 +7,18 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 pub const MAX_SERVO_WORKBENCH_BYTES: usize = 32_768;
+
+/// Shared desktop/API authoring composition. Both documents remain inert data.
+pub fn prepare_servo_workbench_json(
+    bytes: &[u8],
+    workspace: Option<&[u8]>,
+) -> Result<ServoWorkbenchDefinition, String> {
+    let bench = parse_servo_workbench_json(bytes)?;
+    match workspace {
+        Some(bytes) => bench.with_imported_workspace(parse_motor_workspace_json(bytes)?),
+        None => Ok(bench),
+    }
+}
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Document {

@@ -1,7 +1,8 @@
 //! Inert project catalogue, separate from simulation and guarded device owners.
 use cansim_application::CanSetupProvider;
 use cansim_workspace_local::{
-    MAX_SERVO_WORKBENCH_BYTES, parse_servo_workbench_json, serialize_servo_workbench_json,
+    MAX_SERVO_WORKBENCH_BYTES, parse_servo_workbench_json, prepare_servo_workbench_json,
+    serialize_servo_workbench_json,
 };
 use serde::Serialize;
 use std::{
@@ -19,7 +20,17 @@ pub(crate) struct Prepared {
     physical_issue: Option<String>,
 }
 pub(crate) fn prepare(document: &str) -> Result<Prepared, String> {
-    let bench = parse_servo_workbench_json(document.as_bytes())?;
+    prepare_servo_workbench(document.into(), None)
+}
+#[tauri::command]
+pub(crate) fn prepare_servo_workbench(
+    document: String,
+    workspace_document: Option<String>,
+) -> Result<Prepared, String> {
+    let bench = prepare_servo_workbench_json(
+        document.as_bytes(),
+        workspace_document.as_deref().map(str::as_bytes),
+    )?;
     let physical_issue = match &bench.spec().gateway {
         None => Some("Add a gateway before physical operation.".into()),
         Some(binding) => cansim_esp32_serial::Esp32GuardedSetupProvider
@@ -32,10 +43,6 @@ pub(crate) fn prepare(document: &str) -> Result<Prepared, String> {
             .map_err(|e| e.to_string())?,
         physical_issue,
     })
-}
-#[tauri::command]
-pub(crate) fn prepare_servo_workbench(document: String) -> Result<Prepared, String> {
-    prepare(&document)
 }
 
 #[derive(Serialize)]

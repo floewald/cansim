@@ -6,8 +6,8 @@
 mod panel_authoring;
 mod servo_workbench;
 pub use servo_workbench::{
-    MAX_SERVO_WORKBENCH_BYTES, parse_servo_workbench_json, serialize_servo_workbench_json,
-    servo_workbench_virtual_json,
+    MAX_SERVO_WORKBENCH_BYTES, parse_servo_workbench_json, prepare_servo_workbench_json,
+    serialize_servo_workbench_json, servo_workbench_virtual_json,
 };
 mod virtual_motor_project;
 mod virtual_project;

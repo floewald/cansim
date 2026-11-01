@@ -8,6 +8,16 @@ cluttered. `codex/workbench-reset` starts independently from synchronized main
 on the separate unmerged `codex/dockview-virtual-tracer` experiment. Preserve
 both that worktree and all primary/HIL user changes.
 
+After `112740a`, the related Python round-trip slice adds Project → Configuration
+source → Import JSON: bounded generated v2 definitions are previewed then
+explicitly applied to the draft. Topology/gateway stay intact; imported setup
+and panel replace the draft fields and clear the optional virtual cycle.
+The same inert composition is available through `cansim_servo_bench_prepare`.
+No Python execution, source-folder link, active-run mutation or hardware access.
+See the [round-trip guide](../user-guide/workbench-reset.md#edit-python-and-bring-it-back-into-the-workbench)
+and the slice evidence in the concept plan. Full user workflow review is pending;
+the user is unavailable to test it today. No push/merge approval applies.
+
 The [servo cycle concept](servo-workbench-cycle.md) extends the verified
 `014f0b2` tracer into a complete workflow at `f0e668c`. User review then selected
 Bench → Run, with Edit panel inside Run, a persistent Project menu, expandable

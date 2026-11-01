@@ -66,8 +66,52 @@ gateway binding and topology positions.
 These are generated representations of the current draft, not original source
 files or the immutable definition of an earlier run. Python currently describes
 the bounded motor behavior and panel; topology/hardware are still in bench JSON.
-Importing an edited Python project into this fresh entry is not implemented.
 There is no arbitrary diagnostic behavior or physical periodic sender here.
+
+## Edit Python and bring it back into the workbench
+
+The working example is **`examples/motor-workspace/servo/`**, with
+[`config/workspace.py`](../../examples/motor-workspace/servo/config/workspace.py)
+and [`panels/main.py`](../../examples/motor-workspace/servo/panels/main.py).
+Open that directory in your editor, or copy it to your own workspace first.
+The UI panel editor is optional: it edits the same bounded definitions, but
+does not edit your original Python files.
+
+From this worktree's repository root:
+
+```sh
+mkdir -p target/workspace-tracer
+python3 examples/motor-workspace/generate.py --workspace examples/motor-workspace/servo --output target/workspace-tracer/servo-panel-01.json
+```
+
+1. Edit the presets in `config/workspace.py` or labels/order in `panels/main.py`.
+   Run the generator above; choose a new output name (`servo-panel-02.json`,
+   etc.) after subsequent edits. The generator refuses to overwrite files.
+2. In **Project → Configuration source → Import JSON**, choose the generated
+   file. Native validation shows a preview of its name, panel, targets and
+   status period. Choosing a file alone does not change the project.
+3. Choose **Apply to draft**. This replaces the draft name, presets, virtual
+   status period and panel; it clears any prior periodic virtual command.
+   The gateway, network, participant names and canvas positions are retained.
+   The imported panel opens in **Run → Edit panel** for inspection.
+4. **Save project**, then **Done editing**. The next explicit Start/Connect uses
+   this draft; an earlier run keeps its own frozen definition. Import is paused
+   while a run or project operation is active. Cancel/Done without Apply leaves
+   the draft unchanged.
+
+A short software check for later: change `high` to 550, generate/import, select
+Virtual, Start, choose High and Step once. Reported target should be 550 and
+model position 10 after 100 ms. Stop and Save recording. This is virtual fixture
+evidence, not physical servo feedback. Physical operation uses the existing
+preflight below; import itself never grants permission or accesses a device.
+
+Only generated **version 2** on-demand panel JSON (up to 16 KiB) is accepted by
+this import. Versions 1 and cyclic 3 fail explicitly. Turn off the bench's
+virtual cycle before exporting Python for this round-trip. Buttons, values and
+status indicators are the supported widgets; sliders/gauges/images and general
+rest-bus definitions are later slices. No automatic Python execution, watcher
+or persistent source-folder link exists: save keeps the validated definition,
+not the original Python or its filesystem location.
 
 ## Rehearse virtually
 
@@ -148,7 +192,10 @@ explicitly; the latter operates the same virtual owner. Physical automation
 is not exposed. The new read-only `cansim_servo_bench_prepare` accepts complete
 project JSON and returns its canonical form plus the virtual workspace document
 for the existing workspace-open/control API. It neither stores files nor opens
-hardware. See [virtual AI automation](virtual-ai-automation.md).
+hardware. Optional `workspace_document` accepts the generated version-2 JSON
+inline and applies the same import composition to the returned inert draft.
+It never changes the owner's current run, even with virtual-control access.
+See [virtual AI automation](virtual-ai-automation.md).
 
 The [concept and evidence](../plans/servo-workbench-cycle.md) records the scope.
 This is a single-controller/single-ECU CAN tracer, not arbitrary participants,

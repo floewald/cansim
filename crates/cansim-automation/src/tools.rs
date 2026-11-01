@@ -12,6 +12,12 @@ struct Document {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ServoBenchDraft {
+    document: String,
+    workspace_document: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ServoPanelDraft {
     panel_title: String,
     low_label: String,
@@ -123,8 +129,8 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ),
         tool(
             "cansim_servo_bench_prepare",
-            "Validate an inert servo bench and return its canonical project plus virtual workspace document. No files, device enumeration, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission; virtual_cycle_ms never enables physical periodic sending.",
-            json!({"document":{"type":"string","maxLength":32768,"examples":[include_str!("../../../examples/servo-workbench/servo.bench.json")]}}),
+            "Validate an inert servo bench and return its canonical project plus virtual workspace document. Optional workspace_document imports a version 2 on-demand panel: replaces name/presets/status period/panel and clears virtual_cycle_ms, preserving topology and gateway. No files, Python execution, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission.",
+            json!({"document":{"type":"string","maxLength":32768,"examples":[include_str!("../../../examples/servo-workbench/servo.bench.json")]},"workspace_document":{"type":"string","maxLength":16384,"description":"Optional complete generated version 2 motor workspace JSON, not a path. At most 16384 UTF-8 bytes; the whole encoded MCP request must fit 65536 bytes."}}),
             &["document"],
             true,
         ),
@@ -711,8 +717,8 @@ impl McpServer {
             );
         }
         if name == "cansim_servo_bench_prepare" {
-            let input: Document = params(Some(raw))?;
-            let prepared = cansim_workspace_local::parse_servo_workbench_json(input.document.as_bytes()).and_then(|bench| {
+            let input: ServoBenchDraft = params(Some(raw))?;
+            let prepared = cansim_workspace_local::prepare_servo_workbench_json(input.document.as_bytes(), input.workspace_document.as_deref().map(str::as_bytes)).and_then(|bench| {
                 let document = String::from_utf8(cansim_workspace_local::serialize_servo_workbench_json(&bench)?).map_err(|e|e.to_string())?;
                 let virtual_document = cansim_workspace_local::servo_workbench_virtual_json(&bench)?;
                 Ok(json!({"api_version":1,"ownership":"inert_draft","document":document,"virtual_document":virtual_document,"physical_control":"not_available_via_mcp","provider_validation":"deferred_to_native_adapter"}))

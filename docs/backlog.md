@@ -739,8 +739,11 @@ participants, explicit physical/simulated roles per participant, multiple
 network bindings, and diagnostic rest-bus behavior. Message trees must scope
 identity by network and node before showing message/signals; a disconnected
 physical node must not silently acquire a simulated replacement. These runtime
-capabilities, Python-to-bench reimport and structured API parity for them remain
-open; the trial currently shows only its known command/status bindings.
+capabilities remain open; the trial currently shows only its known command/status
+bindings. The bounded Python-to-bench round-trip now previews/applies generated
+version-2 setup/panel JSON, with the same inert composition through the read-only
+API. Original Python editing stays external; rich widgets, cyclic imports and a
+persistent source-folder link remain later work.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |

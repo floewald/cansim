@@ -2344,6 +2344,78 @@ mod tests {
     }
 
     #[test]
+    fn python_import_preview_to_bench_to_native_owner_uses_the_generated_panel() {
+        use std::{fs, process::Command};
+        let temp =
+            std::env::temp_dir().join(format!("cansim-native-import-{}", std::process::id()));
+        fs::create_dir(&temp).unwrap();
+        fs::create_dir(temp.join("config")).unwrap();
+        fs::create_dir(temp.join("panels")).unwrap();
+        fs::write(temp.join("config/workspace.py"), "low = TargetAction(id='low', target_ticks=400)\nhigh = TargetAction(id='custom-high', target_ticks=550)\nworkspace = MotorWorkspace(name='Python import bench', status_period_ms=50, actions=(low, high))\n").unwrap();
+        fs::write(temp.join("panels/main.py"), "panel = Panel(title='Python controls')\npanel.button('Move from Python', action=actions['custom-high'])\npanel.value('Position', source=motor.reported_actual_ticks)\n").unwrap();
+        let path = temp.join("generated.json");
+        let generated = Command::new("python3")
+            .arg(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../../examples/motor-workspace/generate.py"),
+            )
+            .args([
+                "--workspace",
+                temp.to_str().unwrap(),
+                "--output",
+                path.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            generated.status.success(),
+            "{}",
+            String::from_utf8_lossy(&generated.stderr)
+        );
+        let document = include_str!("../../../../examples/servo-workbench/servo.bench.json");
+        let native = NativeVirtualMotorWorkspace::default();
+        let preview = crate::servo_workbench::prepare_servo_workbench(
+            document.into(),
+            Some(fs::read_to_string(path).unwrap()),
+        )
+        .unwrap();
+        assert!(
+            native.current().is_err(),
+            "preview cannot create a native run"
+        );
+        let json = serde_json::to_value(preview).unwrap();
+        let imported = json["document"].as_str().unwrap();
+        let ready = native.load_bench(imported, "0").unwrap();
+        assert_eq!(ready.name, "Python import bench");
+        assert_eq!(ready.phase, "ready");
+        let panel = serde_json::to_value(&ready.panel).unwrap();
+        assert_eq!(panel["title"], "Python controls");
+        assert_eq!(panel["widgets"][0]["label"], "Move from Python");
+        native.control(&ready.token, Control::Start {}).unwrap();
+        assert!(
+            native
+                .load_bench(imported, &native.current().unwrap().revision)
+                .is_err()
+        );
+        native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "custom-high".into(),
+                },
+            )
+            .unwrap();
+        native
+            .control(&ready.token, Control::Advance { delta_ms: 50 })
+            .unwrap();
+        let observed = native.current().unwrap();
+        assert_eq!(observed.latest_status.as_ref().unwrap().target_ticks, 550);
+        assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 5);
+        assert!(!observed.observations.is_empty());
+        fs::remove_dir_all(temp).unwrap();
+    }
+
+    #[test]
     fn servo_workbench_load_copies_edited_panel_and_uses_the_real_owner() {
         let native = NativeVirtualMotorWorkspace::default();
         let mut document: serde_json::Value = serde_json::from_str(include_str!(

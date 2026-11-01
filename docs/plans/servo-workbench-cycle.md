@@ -16,6 +16,30 @@ actuator declarations remaining separate from saved configuration.
 
 ## Overall interaction concept
 
+### Python round-trip slice — 2026-11-01
+
+The next bounded outcome is explicit import of generated version-2 Python
+workspace JSON into this trial. Project → Configuration source offers a file
+selection, validated preview and Apply to draft. The imported name, status
+period, presets and panel replace those fields; topology, participant names and
+gateway binding stay intact. Version 2 means panel-driven commands, so import
+also clears a prior virtual cycle. Version 1 and cyclic version 3 are rejected
+explicitly in this first import path, rather than silently losing information.
+
+Python execution remains an explicit local generator command. No watcher,
+automatic code execution, source-file overwrite, rich widgets, general ECU
+model or chart-axis changes. The current draft's Python view is a generated
+export, not the original source or a bidirectional editor. Apply makes unsaved
+draft changes, not changes to an active run; Start is a separate operation.
+
+Deep-lane checks: real Python output → shared parser/composition → native
+virtual owner; strict invalid/duplicate/oversized/cyclic near misses; cancelled,
+late and stale preview handling; preservation of the saved baseline/topology;
+native rendering and reference frontend regressions. AI/API uses the same
+composition through optional `workspace_document` on the read-only
+`cansim_servo_bench_prepare` tool. One targeted review covers inert import and
+stale preview identity. Hardware and full user workflow review remain pending.
+
 ### User review refinement — 2026-11-01
 
 After `f0e668c`, the user accepted the topology/icons but found clipped interface
@@ -256,3 +280,49 @@ Ignored screenshots are `refined-run-light.png`, `refined-run-dark.png`,
 `interface-fixture/`. Source viewing is export-only; Python reimport, arbitrary
 ECUs/networks/diagnostic behavior and mixed physical/simulated execution remain
 open under M4/W5/L3a. The trial remains local and unmerged.
+
+## Python round-trip evidence — 2026-11-01
+
+The explicit v2 import is implemented. Tests first failed on the missing shared
+composition and preview/apply methods, then passed with the implementation.
+The shared parser tests cover preserved gateway/network/participants/positions,
+changed setup, cleared cycle, canonical save round-trip, duplicate/unknown
+fields, target range, oversized input and v1/v3 rejection. MCP uses that same
+composition and leaves an empty owner's revision at zero. Native integration
+runs the real Python generator with a custom action ID, panel title and 50 ms
+status period, then loads the prepared bench into the real owner: target 550,
+position 5 at 50 ms. Preparing the import creates no run; a running owner still
+refuses replacement.
+
+Frontend checks cover preview versus apply, saved baseline preservation, stale
+draft refusal, invalid files replacing earlier previews, size and strict UTF-8
+checks, active-operation disabling and closing during file read/validation.
+One targeted independent read-only review of inert import and stale identity
+returned PASS with no actionable P1/P2 findings. A final visual cleanup reduces
+repeated text, uses one primary Apply button and retains the selected filename.
+
+Native macOS verification used only generated fixture files. Invalid JSON was
+rejected; valid Python labels and 400/550 presets appeared in the preview and
+panel editor after Apply. Save created a separate project version. Virtual
+Start → High from Python → Step reported target 550 and model position 10 at
+100 ms, with original status frame #8 `0A 00 26 02 03 00 64 00`. Stop/Save
+completed. Light/Dark import previews fit; Cancel retained the saved draft and
+stopped run. Reopening the imported project retained its definition without
+restarting the measurement. The app is left on the saved, stopped virtual
+result in Dark. A native path-entry sheet stopped accepting automation input;
+restarting the idle app and selecting the file in the remembered directory
+completed the walkthrough. This was not a workspace/import validation failure.
+
+Final gates passed: `cargo xtask check`, all 132 native desktop tests, strict
+desktop Clippy, reference Node 24.21.0/npm 11.19.0 clean install/build and full
+frontend aggregate. After the UTF-8 and visual refinements, the frontend build
+and reset regressions passed again. Docs validate 339 Markdown files. The reset
+chunk retains a nonfatal size warning (824.64 kB / 211.17 kB gzip); no performance
+claim. Logs are ignored `target/python-import-*.log`; native screenshots are
+`python-import-preview-dark.png`, `python-import-preview-light.png` and
+`python-import-run-dark.png` under `target/workbench-reset-evidence/`.
+
+No serial enumeration/open, hardware control, firmware or HIL changes. No
+push/merge. Full user workflow review remains pending. Rich widgets, configurable
+chart axes/colors, arbitrary participants and a persistent source-folder link
+remain later slices; this checkpoint does not implement them.

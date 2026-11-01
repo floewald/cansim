@@ -8,6 +8,7 @@ export interface BenchProject {
 export type Invoke = <T>(command:string,args?:Record<string,unknown>)=>Promise<T>;
 interface ProjectState {draft:BenchProject; baseline:string|null; savedId:string|null; busy:boolean; error:string|null;}
 const encode=(p:BenchProject)=>JSON.stringify(p);
+export interface ImportPreview {baseDocument:string;document:string;physicalIssue:string|null;}
 /** Inert drafts are separate from immutable run inputs. Saving never opens a source. */
 export class ProjectStore {
   private listeners=new Set<()=>void>();
@@ -20,6 +21,19 @@ export class ProjectStore {
   edit(change:(draft:BenchProject)=>void){if(this.state.busy)return;const draft=structuredClone(this.state.draft);change(draft);this.publish({draft,error:null});}
   reset(initial:BenchProject){if(!this.state.busy)this.publish({draft:structuredClone(initial),baseline:null,savedId:null,error:null});}
   async prepare(draft=this.state.draft){return this.invoke<{document:string;physicalIssue:string|null}>('prepare_servo_workbench',{document:encode(draft)});}
+  async previewImport(workspaceDocument:string):Promise<ImportPreview|null>{
+    if(this.state.busy)return null;
+    const baseDocument=encode(this.state.draft);this.publish({busy:true,error:null});
+    try {const prepared=await this.invoke<{document:string;physicalIssue:string|null}>('prepare_servo_workbench',{document:baseDocument,workspaceDocument});return {...prepared,baseDocument};}
+    catch(e){this.publish({error:String(e)});return null;}finally{this.publish({busy:false});}
+  }
+  applyImport(preview:ImportPreview){
+    if(this.state.busy)return false;
+    if(encode(this.state.draft)!==preview.baseDocument){this.publish({error:'The draft changed. Select the generated file again to review a fresh import.'});return false;}
+    // Only the preview's native-validated document is applied; the saved version
+    // and frozen run input remain untouched until separate Save/Start operations.
+    this.publish({draft:JSON.parse(preview.document),error:null});return true;
+  }
   async commit(draft:BenchProject){if(this.state.busy)return false;this.publish({busy:true,error:null});try{const p=await this.prepare(draft);this.publish({draft:JSON.parse(p.document)});return true;}catch(e){this.publish({error:String(e)});return false;}finally{this.publish({busy:false});}}
   async save(){if(this.state.busy)return;this.publish({busy:true,error:null});try{const p=await this.invoke<{id:string;document:string}>('save_servo_workbench',{document:encode(this.state.draft)});const draft=JSON.parse(p.document);this.publish({draft,savedId:p.id,baseline:encode(draft)});}catch(e){this.publish({error:String(e)});}finally{this.publish({busy:false});}}
   async open(id:string){if(this.state.busy)return false;this.publish({busy:true,error:null});try{const p=await this.invoke<{id:string;document:string}>('open_servo_workbench',{id});if(p.id!==id)throw Error('Project reply belongs to another selection');const draft=JSON.parse(p.document);this.publish({draft,savedId:id,baseline:encode(draft)});return true;}catch(e){this.publish({error:String(e)});return false;}finally{this.publish({busy:false});}}

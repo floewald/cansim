@@ -59,6 +59,11 @@ Opening the resulting JSON never executes Python or opens hardware.
 
 ## 3. Open in Bench and operate
 
+Using the separate **Fresh workbench** trial? Choose **Project → Configuration
+source → Import JSON**, select the generated file, review and **Apply to draft**.
+See the [fresh-workbench round-trip](workbench-reset.md#edit-python-and-bring-it-back-into-the-workbench).
+The steps below describe the ordinary desktop entry.
+
 In the desktop app, open **Bench**. Expand
 **Open generated workspace**, enter the output file's absolute path, and choose
 **Open generated workspace**, then choose **Open virtual operation**.
