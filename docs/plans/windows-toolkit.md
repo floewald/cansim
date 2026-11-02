@@ -78,3 +78,15 @@ filter regression was red before the fix and green after it; both LF and CRLF
 ARXML remain byte-exact while ordinary text still follows `core.autocrlf`.
 No parser normalization or imported artifact transformation is introduced.
 The next Windows run must pass the original bridge test and packaging gates.
+
+Run41483189546 passed every Windows build/test/package gate, including real
+native window startup, both extracted-folder rehearsals,37 Vector tests and
+the packaged shared-owner MCP regression. Downloaded ZIPs and all1219 manifest
+file entries matched their hashes; both editions contain identical executables.
+Post-build PE inspection nevertheless exposed `VCRUNTIME140.dll` imports in
+the CLI/MCP binaries (the Tauri desktop already includes that runtime). This
+could prevent AI access on a laptop without the Visual C++ redistributable.
+The portable CLI/MCP build now links its CRT statically with an explicit Windows
+target. A new Windows `dumpbin /DEPENDENTS` gate rejects separate VC runtime
+dependencies before packaging. Re-run the full Windows job before delivery;
+the previously green artifacts are retained as evidence, not the final download.

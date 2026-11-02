@@ -49,8 +49,15 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build CLI and MCP; exercise real Windows MCP boundary
         run: |
-          cargo build --locked --release -p cansim-cli -p cansim-automation
+          # Include the VC runtime in both portable tools. An explicit target
+          # keeps these flags off host build scripts and proc-macro DLLs.
+          $env:RUSTFLAGS = '-C target-feature=+crt-static'
+          cargo build --locked --release --target x86_64-pc-windows-msvc -p cansim-cli -p cansim-automation
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item Env:RUSTFLAGS
+          New-Item -ItemType Directory -Force target/release | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/cansim-cli.exe target/release/
+          Copy-Item target/x86_64-pc-windows-msvc/release/cansim-automation.exe target/release/
           cargo test --locked -p cansim-automation
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build Windows workbench
@@ -66,6 +73,22 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/vector-demo/build_bundle.py --python-version 3.11 --output target/vector-py311
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify no separate Visual C++ runtime is needed
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $install) { throw 'Visual C++ toolchain not found.' }
+          $version = (Get-Content (Join-Path $install 'VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+          $dumpbin = Join-Path $install "VC/Tools/MSVC/$version/bin/Hostx64/x64/dumpbin.exe"
+          foreach ($name in @('cansim-desktop.exe', 'cansim-cli.exe', 'cansim-automation.exe')) {
+            $imports = & $dumpbin /NOLOGO /DEPENDENTS "target/release/$name"
+            if ($LASTEXITCODE) { throw "Could not inspect $name." }
+            if ($imports -match '(?i)\b(VCRUNTIME|MSVCP|CONCRT)\d.*\.dll\b') {
+              throw "$name still requires a separately installed VC runtime."
+            }
+            Write-Output "${name}: no separate Visual C++ runtime DLL dependency."
+          }
       - name: Assemble and verify extracted folders
         run: |
           python -m unittest discover -s tools/windows-toolkit -p 'test_*.py'
