@@ -22,9 +22,6 @@ jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 40
-    env:
-      # Avoid partial/conflicting toolchains preinstalled on hosted images.
-      RUSTUP_HOME: ${{ runner.temp }}/cansim-rustup
     defaults:
       run:
         shell: pwsh
@@ -39,6 +36,10 @@ jobs:
         with:
           python-version: '3.11'
           architecture: x64
+      - name: Isolate hosted Rust toolchain
+        run: |
+          # Avoid partial/conflicting toolchains preinstalled on hosted images.
+          "RUSTUP_HOME=$env:RUNNER_TEMP/cansim-rustup" >> $env:GITHUB_ENV
       - name: Vector software checks and offline dependency bundle
         run: |
           python -m pip install -r tools/vector-demo/requirements-lock.txt ./tools/vector-demo
