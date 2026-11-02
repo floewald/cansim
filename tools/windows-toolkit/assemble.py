@@ -41,8 +41,8 @@ def write_workspace(out):
         {
             "label": "Cansim: Generate Python panel",
             "type": "process",
-            "command": "py",
-            "args": ["-3.11", generate, "--workspace", panel, "--output", document],
+            "command": "${input:pythonExecutable}",
+            "args": [generate, "--workspace", panel, "--output", document],
             "problemMatcher": [],
         },
         {
@@ -82,11 +82,17 @@ def write_workspace(out):
             "options": {"cwd": "${workspaceFolder}"},
             "inputs": [
                 {
+                    "id": "pythonExecutable",
+                    "type": "promptString",
+                    "description": "Python 3.11 python.exe path (no launcher required)",
+                    "default": "python",
+                },
+                {
                     "id": "panelOutput",
                     "type": "promptString",
                     "description": "Panel JSON path (generation requires a NEW filename; validation/rehearsal uses that same file)",
                     "default": "examples/motor-workspace/copilot.workspace.json",
-                }
+                },
             ],
         },
     }
@@ -139,7 +145,7 @@ def assemble(binaries, vector, output):
         )
     for name in ("cansim-desktop.exe", "cansim-automation.exe", "cansim-cli.exe"):
         check_windows_executable(binaries / name)
-    if "py -3.11 -m venv" not in (vector / "setup-windows.cmd").read_text():
+    if (vector / "python-version.txt").read_text().strip() != "3.11":
         raise ValueError("Expected the Python 3.11 offline Vector bundle.")
     commit = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True

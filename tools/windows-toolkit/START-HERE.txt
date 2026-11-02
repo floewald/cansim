@@ -51,6 +51,8 @@ Requires Python 3.11; no Python package installation is needed for authoring.
 Edit examples/motor-workspace/rich-servo/config/workspace.py (setup) and
 examples/motor-workspace/rich-servo/panels/main.py (panel).
 Run the VS Code tasks Generate Python panel, then Validate generated panel.
+Generation asks for the Python executable; enter its full python.exe path if
+Python is not on PATH. The py launcher is not required.
 Each task asks for the JSON path. Generation requires a new filename; use the
 same path for validation, rehearsal and import. Keep earlier versions or choose
 a new name when regenerating. The generator never overwrites an existing file.
@@ -64,6 +66,10 @@ The Rehearse task is a SEPARATE finite CLI virtual run, not the desktop run.
 VECTOR / ARXML
 vector-tools/ contains the experimental Windows/Python 3.11 adapter and offline
 dependency wheels. Run its setup-windows.cmd once and follow its README.md.
+If py is unavailable: setup-windows.cmd "C:\Path\To\Python311\python.exe"
+It validates 64-bit CPython 3.11 before creating an isolated offline environment.
+Use cansim-vector doctor for shareable runtime/discovery diagnostics; devices
+shows private hardware identities for local selection. Neither activates CAN.
 It can inspect supported ARXML, preview/rehearse an exact command, monitor and
 explicitly submit one reviewed physical frame through Vector XL. The vendor
 driver must be installed separately. Nothing here automatically connects.

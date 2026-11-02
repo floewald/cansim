@@ -16,9 +16,20 @@ minor version; the two bundles' binary wheels are not interchangeable.
 Vector's driver/XL runtime must be installed separately from Vector. No CANoe
 runtime is required for this adapter. Do not copy a Mac app binary to Windows.
 
-If using the prepared bundle, run `setup-windows.cmd` in its folder. It creates
-only a local `.venv` and installs from the bundled wheels, without contacting
-PyPI. It does not scan, connect or send. Then in PowerShell:
+If using the prepared bundle, run `setup-windows.cmd` in its folder. With no
+argument it uses the `py` launcher. If the launcher is absent, select your
+existing interpreter explicitly in PowerShell:
+
+```powershell
+.\setup-windows.cmd "C:\Path\To\Python311\python.exe"
+```
+
+`python-version.txt` records the required minor version. Setup validates Windows,
+CPython, version and 64-bit architecture **before** creating a local `.venv`.
+It installs pinned dependencies only from bundled wheels, without PyPI or global
+environment changes. An existing `.venv` is refused; use it explicitly or extract
+a fresh bundle. A failed partial environment is retained, never silently reused.
+Setup does not scan, connect or send. Then in PowerShell:
 
 ```powershell
 .\.venv\Scripts\cansim-vector.exe example --output .\practice
@@ -46,6 +57,23 @@ system-extract ARXML: separate ECU extracts or unresolved multi-file databases
 need preprocessing/compatibility work. This tracer accepts UTF-8 ARXML up to
 32 MiB, 16384 messages and 131072 signals. Successful import is not complete
 AUTOSAR semantic support.
+
+Named reference paths must be unique, including `SDG-CAPTION` metadata. Different
+SDG `GID` values do not disambiguate a repeated caption path in this importer.
+Both reference-index layers reject it, even for identical captions. The
+[synthetic regression and reference-rule rationale](cansim_vector/fixtures/README.md)
+record this boundary. Validate names/references in the source tool and export a
+separate resolved system extract; do not delete or rename referenced content to
+force an import. No automatic deduplication or metadata-stripping is performed.
+
+Import failures return `state: failed`, a stable `code`, `stage`, safe `error`
+and `next_step` on stderr with exit status 1. Examples are
+`arxml_repeated_metadata_path`, `arxml_ambiguous_path`, `arxml_invalid_xml` and
+`arxml_parser_unsupported`. Source paths/names and vendor parser exceptions are
+omitted from these diagnostics. Successful catalogues intentionally contain
+private definitions and must stay local; `parser_warning_count` reports
+suppressed vendor warnings without retaining their private text. An imported
+catalogue is separate from per-message `tx_blockers` and ECU compatibility.
 
 ```powershell
 cansim-vector inspect --arxml C:\Demo\network.arxml > C:\Demo\catalogue.json
@@ -92,6 +120,27 @@ fixtures, not instructions to connect the existing powered servo bench through
 Vector or a replacement for that bench's guarded ESP policy.
 
 ## Later, on an isolated ECU bench
+
+First check the installation without activating a channel:
+
+```powershell
+cansim-vector doctor
+cansim-vector devices
+```
+
+`doctor` omits serials, device labels and local paths. It reports `runtime`,
+`discovery`, `supported_family`, and `supported_can_channels` independently.
+`physical_readiness: not_checked` means wiring, target, channel ownership,
+bitrate and ECU state have not been validated. `devices` includes identities
+for explicit local selection; keep that output private. Both commands call only
+XL driver open/configuration/close, never open a port, activate CAN or send.
+
+Missing/unloadable runtime returns `vector_runtime_unavailable`; configuration
+or cleanup failure returns `vector_discovery_failed`; both exit 1 with safe
+remediation text. Successful zero-channel discovery returns `no_channels`
+(and `devices: []` for `devices`) with exit 0. A supported family being absent
+is a discovery result, not proof that hardware is defective. These results grant
+no transmit authority. Driver repair remains a local approved IT/vendor action.
 
 Windows/DLL, VN1640A wiring/transceiver/timing, your ARXML and ECU behavior are
 **not yet physically verified**. Identify the exact target/channel, termination,

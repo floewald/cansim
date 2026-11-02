@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import application, vector, virtual
 from .adapters import JsonAudit, load_matrix, read_json
+from .diagnostics import DiagnosticError
 from .model import Target
 
 
@@ -33,6 +34,10 @@ def parser():
     commands.add_parser(
         "devices",
         help="Windows: list driver-reported Vector channels, without activating them",
+    )
+    commands.add_parser(
+        "doctor",
+        help="Windows: shareable runtime/discovery check; no channel activation or hardware identities",
     )
     example = commands.add_parser(
         "example", help="copy a software-only example into a new folder"
@@ -84,7 +89,9 @@ def parser():
 
 def run(args):
     if args.command == "devices":
-        return {"schema": 1, "devices": vector.devices()}
+        return vector.discovery(include_identity=True)
+    if args.command == "doctor":
+        return vector.discovery()
     if args.command == "example":
         args.output.mkdir(parents=True, exist_ok=False)
         source = resources.files("cansim_vector") / "fixtures"
@@ -201,7 +208,11 @@ def main(argv=None):
                 {
                     "schema": 1,
                     "state": "failed",
-                    "error": str(error),
+                    **(
+                        error.fields
+                        if isinstance(error, DiagnosticError)
+                        else {"error": str(error)}
+                    ),
                     "dispatch": "inspect audit if send was attempted; no automatic retry",
                 }
             ),

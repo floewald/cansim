@@ -16,6 +16,12 @@ remain pending. The historical no-push statements below
 describe earlier UI checkpoints; the current request includes GitHub delivery
 of these combined review artifacts, not a main merge or physical action.
 
+First laptop feedback is being repaired on the same branch: safe ARXML errors
+with the supplied synthetic repeated-caption regression, strict non-activating
+XL discovery/doctor, and explicit-interpreter offline setup. The private ARXML
+and actual driver/ECU remain unverified; no deduplication or hardware access.
+See the toolkit plan for acceptance and the next Windows package gate.
+
 ## Fresh workbench UI experiment — 2026-11-01
 
 The user requested a fresh UI trial because the previous shell remained too

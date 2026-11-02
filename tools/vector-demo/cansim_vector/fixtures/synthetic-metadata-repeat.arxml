@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AUTOSAR xmlns="http://autosar.org/schema/r4.0">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>Synthetic</SHORT-NAME>
+      <ADMIN-DATA>
+        <SDGS>
+          <SDG GID="synthetic.group.first">
+            <SDG-CAPTION>
+              <SHORT-NAME>RepeatedCaption</SHORT-NAME>
+            </SDG-CAPTION>
+          </SDG>
+          <SDG GID="synthetic.group.second">
+            <SDG-CAPTION>
+              <SHORT-NAME>RepeatedCaption</SHORT-NAME>
+            </SDG-CAPTION>
+          </SDG>
+        </SDGS>
+      </ADMIN-DATA>
+      <ELEMENTS>
+        <CAN-CLUSTER>
+          <SHORT-NAME>ExampleBus</SHORT-NAME>
+          <CAN-CLUSTER-VARIANTS>
+            <CAN-CLUSTER-CONDITIONAL>
+              <PHYSICAL-CHANNELS>
+                <CAN-PHYSICAL-CHANNEL>
+                  <SHORT-NAME>ExampleChannel</SHORT-NAME>
+                  <FRAME-TRIGGERINGS>
+                    <CAN-FRAME-TRIGGERING>
+                      <SHORT-NAME>ExampleTrigger</SHORT-NAME>
+                      <FRAME-REF DEST="CAN-FRAME">/Synthetic/ExampleFrame</FRAME-REF>
+                      <CAN-ADDRESSING-MODE>STANDARD</CAN-ADDRESSING-MODE>
+                      <IDENTIFIER>291</IDENTIFIER>
+                    </CAN-FRAME-TRIGGERING>
+                  </FRAME-TRIGGERINGS>
+                </CAN-PHYSICAL-CHANNEL>
+              </PHYSICAL-CHANNELS>
+            </CAN-CLUSTER-CONDITIONAL>
+          </CAN-CLUSTER-VARIANTS>
+        </CAN-CLUSTER>
+        <CAN-FRAME>
+          <SHORT-NAME>ExampleFrame</SHORT-NAME>
+          <FRAME-LENGTH>1</FRAME-LENGTH>
+          <PDU-TO-FRAME-MAPPINGS>
+            <PDU-TO-FRAME-MAPPING>
+              <SHORT-NAME>ExampleMapping</SHORT-NAME>
+              <PACKING-BYTE-ORDER>MOST-SIGNIFICANT-BYTE-LAST</PACKING-BYTE-ORDER>
+              <PDU-REF DEST="I-SIGNAL-I-PDU">/Synthetic/ExamplePdu</PDU-REF>
+              <START-POSITION>0</START-POSITION>
+            </PDU-TO-FRAME-MAPPING>
+          </PDU-TO-FRAME-MAPPINGS>
+        </CAN-FRAME>
+        <I-SIGNAL-I-PDU>
+          <SHORT-NAME>ExamplePdu</SHORT-NAME>
+          <LENGTH>1</LENGTH>
+        </I-SIGNAL-I-PDU>
+      </ELEMENTS>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

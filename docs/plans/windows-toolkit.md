@@ -56,7 +56,48 @@ source-only ZIP as though it contains the requested Windows executables.
 
 ## Checkpoint
 
-The final source checkpoint is `d76defb150b671f2f6a75b883a8372fc5ea2f2f5`.
+### First laptop feedback repair — in progress
+
+Resume the same unmerged delivery branch at `d3ef14c`; this repairs the delivered
+toolkit rather than introducing a native Vector provider. The supplied synthetic
+metadata example reproduces rejection in both Cansim and cantools 45.1.2. Its
+unique-caption control imports. The original private ARXML remains unavailable.
+
+Deep-lane scope: safe ARXML compatibility diagnostics and regression; strict,
+non-activating XL discovery/readiness; offline setup with an explicit interpreter.
+Do not deduplicate imported XML, change physical authority, install drivers,
+activate channels or claim actual ECU compatibility. Existing input bytes and
+SHA256 binding remain authoritative. Bounds remain unchanged; no load/performance
+claim. One targeted read-only review covers failure classification, privacy and
+installation/discovery side effects before the final package gate.
+
+AI/API impact: covered by CLI JSON codes, stages and next steps. A separate
+`doctor` report omits hardware identities; explicit local `devices` retains them.
+Neither check grants control. The native owner/MCP surface is unchanged.
+
+| Acceptance | Evidence / near miss | Still unproven |
+| --- | --- | --- |
+| Repeated metadata rejects safely; unique captions import | Supplied synthetic fixture through both real parser layers, original bytes unchanged; conflicting CAN definitions also reject | Private-file schema validity and ECU mapping |
+| Parser failures expose no source names or raw exceptions | CLI error regression including underlying parser diagnostics | Successful catalogues/captures remain private operator data |
+| Runtime missing, discovery error and zero channels differ | Pinned ctypes structures plus fake XL I/O through real CLI; open/get/close only | Work-laptop XL runtime/driver health |
+| Setup accepts explicit compatible Python without launcher | Version/bitness checks before creating venv; Windows process tests for explicit and launcher routes; existing venv refusal | Corporate installation policy |
+| Corrected downloads contain the fixes | Windows offline installation/rehearsal and package manifests | Physical bus, native Vector integration and ECU control |
+
+Final gates: package Python tests, setup/assembly contracts, Ruff, docs/diff;
+Windows build plus extracted-folder checks for corrected downloads. Reuse the
+unchanged Rust/native implementation evidence below; no physical access.
+
+Local checkpoint:50 Vector/package tests pass on Python3.11 (one Windows CMD
+process test skipped on macOS), three assembly contracts pass, Ruff and docs/diff
+pass. The red-first tests exposed the former missing error codes/raw diagnostics,
+concealed discovery failure and absent explicit-interpreter route before repair.
+The supplied repeat/unique fixture reproduces in both actual parsers; this
+establishes the rejection mechanism, not private-input compatibility. Targeted
+read-only review passed with no P1/P2 findings. Next: Windows CMD route tests,
+actual isolated offline install from the built wheel in a folder with spaces,
+installed preview/rehearsal and refusal checks, then corrected toolkit downloads.
+
+The previous delivered source checkpoint is `d76defb150b671f2f6a75b883a8372fc5ea2f2f5`.
 The [final Windows job](https://github.com/floewald/cansim/actions/runs/41486800159)
 passed all stages. Both editions are uploaded to the private
 [Windows toolkit draft release](https://github.com/floewald/cansim/releases/tag/untagged-deac7b691c422e60fdb4).

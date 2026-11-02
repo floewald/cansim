@@ -1,3 +1,4 @@
 # ARXML identity is its original bytes, including line endings. Do not let a
 # platform checkout rewrite fixture digests or imported network definitions.
-*.arxml -text
+# Accept CRLF as an original line ending while still checking other whitespace.
+*.arxml -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

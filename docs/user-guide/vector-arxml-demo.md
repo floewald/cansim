@@ -12,6 +12,14 @@ contains installation, the bundled example, actual-file preparation, exact
 PowerShell commands and the supported subset. The original ARXML remains
 unchanged; no confidential artifact needs to be copied to this repository.
 
+The first laptop trial found three software gaps now covered by the related
+[toolkit repair](../plans/windows-toolkit.md#first-laptop-feedback-repair--in-progress):
+explicit Python selection during offline setup, honest driver discovery failures,
+and private-name-free ARXML compatibility errors. `doctor` checks XL runtime and
+configuration discovery without activating a channel; it omits hardware identity.
+`devices` retains identity for local selection. Repeated metadata reference paths
+remain unsupported with a synthetic two-parser regression, not silently removed.
+
 The user-specific ARXML and ECU function are available only on the work laptop.
 The first laptop acceptance is therefore to install the bundle, run rehearsal,
 inspect that file and compare one supported command's bytes with the working

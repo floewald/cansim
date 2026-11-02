@@ -51,15 +51,15 @@ subprocess.run(
     ],
     check=True,
 )
-for name in ("README.md", "requirements-lock.txt"):
+for name in (
+    "README.md",
+    "requirements-lock.txt",
+    "setup-windows.cmd",
+    "setup_windows.py",
+):
     shutil.copyfile(source / name, out / name)
-# Keep the launcher and binary dependency wheels on the same Python minor.
-(out / "setup-windows.cmd").write_text(
-    (source / "setup-windows.cmd")
-    .read_text()
-    .replace("py -3.12 -m venv", f"py -{args.python_version} -m venv"),
-    encoding="utf-8",
-)
+# Both launcher selection and explicit-interpreter validation use this ABI.
+(out / "python-version.txt").write_text(args.python_version + "\n", encoding="utf-8")
 shutil.copytree(
     source / "tests", out / "tests", ignore=shutil.ignore_patterns("__pycache__")
 )

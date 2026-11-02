@@ -16,4 +16,4 @@ cansim-vector = "cansim_vector.cli:main"
 include = ["cansim_vector*"]
 
 [tool.setuptools.package-data]
-cansim_vector = ["fixtures/*.arxml", "fixtures/*.json"]
+cansim_vector = ["fixtures/*.arxml", "fixtures/*.json", "fixtures/README.md"]

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import cantools
 
+from .diagnostics import DiagnosticError, private_library_logs
 from .model import Frame, canonical
 
 MAX_ARXML_BYTES = 32 * 1024 * 1024
@@ -44,8 +45,9 @@ def _tag(element):
 
 
 class Matrix:
-    def __init__(self, data, digest, index):
+    def __init__(self, data, digest, index, parser_warning_count=0):
         self.data, self.digest, self.index = data, digest, index
+        self.parser_warning_count = parser_warning_count
         self.named_nodes = defaultdict(list)
         for node in index.values():
             if _tag(node) in ("CAN-FRAME", "CAN-CLUSTER"):
@@ -191,6 +193,7 @@ class Matrix:
             "database_sha256": self.digest,
             "importer": "cantools 45.1.2",
             "scope": "imported message catalogue; not a complete AUTOSAR runtime",
+            "parser_warning_count": self.parser_warning_count,
             "messages": [
                 {
                     "name": m.name,
@@ -268,14 +271,38 @@ class Matrix:
 
 
 def load_matrix(path):
-    with Path(path).open("rb") as stream:
-        raw = stream.read(MAX_ARXML_BYTES + 1)
+    try:
+        with Path(path).open("rb") as stream:
+            raw = stream.read(MAX_ARXML_BYTES + 1)
+    except OSError:
+        raise DiagnosticError(
+            "arxml_read_failed",
+            "read",
+            "ARXML could not be read.",
+            "Check the local file location and read permission.",
+        ) from None
     if len(raw) > MAX_ARXML_BYTES:
         raise ValueError("ARXML exceeds the 32 MiB tracer bound")
-    source = raw.decode("utf-8-sig")
+    try:
+        source = raw.decode("utf-8-sig")
+    except UnicodeError:
+        raise DiagnosticError(
+            "arxml_encoding_unsupported",
+            "xml",
+            "ARXML must use UTF-8.",
+            "Export a separate UTF-8 system extract; retain the original input.",
+        ) from None
     if "<!DOCTYPE" in source.upper() or "<!ENTITY" in source.upper():
         raise ValueError("DTD/entity declarations are unsupported")
-    root = ET.fromstring(source)
+    try:
+        root = ET.fromstring(source)
+    except ET.ParseError:
+        raise DiagnosticError(
+            "arxml_invalid_xml",
+            "xml",
+            "ARXML is not well-formed XML.",
+            "Validate the original locally with the producing tool before exporting again.",
+        ) from None
     index = {}
 
     # Named AUTOSAR paths are used only for conservative unsupported-feature
@@ -287,13 +314,38 @@ def load_matrix(path):
         if name:
             path += "/" + name
             if path in index:
-                raise ValueError(f"ambiguous AUTOSAR path: {path}")
+                metadata = _tag(node) == _tag(index[path]) == "SDG-CAPTION"
+                raise DiagnosticError(
+                    "arxml_repeated_metadata_path"
+                    if metadata
+                    else "arxml_ambiguous_path",
+                    "reference_index",
+                    "Repeated SDG-CAPTION reference paths are unsupported. GID does not disambiguate them."
+                    if metadata
+                    else "Multiple definitions share an AUTOSAR reference path.",
+                    "Validate names/references in the source tool and export a separate resolved system extract with unique reference paths. Preserve the original; do not delete or rename definitions without updating their references.",
+                )
             index[path] = node
         for child in node:
             visit(child, path, depth + 1)
 
     visit(root, "", 0)
-    data = cantools.database.load_string(source, database_format="arxml", strict=True)
+    with private_library_logs(
+        "cantools.database.can.database",
+        "cantools.database.can.formats.arxml.system_loader",
+        "cantools.database.can.formats.arxml.ecu_extract_loader",
+    ) as diagnostics:
+        try:
+            data = cantools.database.load_string(
+                source, database_format="arxml", strict=True
+            )
+        except Exception:  # noqa: BLE001 -- vendor exceptions can contain private definitions
+            raise DiagnosticError(
+                "arxml_parser_unsupported",
+                "parser",
+                "The ARXML parser could not import this system extract.",
+                "Validate/export a self-contained resolved CAN system extract locally. This does not establish that the original file is invalid; a synthetic example can be used for compatibility investigation.",
+            ) from None
     if (
         not 1 <= len(data.messages) <= 16384
         or sum(len(m.signals) for m in data.messages) > 131072
@@ -301,7 +353,7 @@ def load_matrix(path):
         raise ValueError(
             "matrix exceeds 16384 messages / 131072 signals or has no CAN messages"
         )
-    return Matrix(data, hashlib.sha256(raw).hexdigest(), index)
+    return Matrix(data, hashlib.sha256(raw).hexdigest(), index, diagnostics.count)
 
 
 class JsonAudit:

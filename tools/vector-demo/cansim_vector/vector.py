@@ -3,33 +3,127 @@
 import os
 import time
 
+from .diagnostics import DiagnosticError, private_library_logs
 from .model import Frame, Observation, SourceFault, canonical
 
 
-def _driver():
-    if os.name != "nt":
-        raise ValueError(
-            "Vector hardware access requires Windows and the Vector XL driver; use rehearse here"
-        )
-    from can.interfaces.vector import xldefine
-    from can.interfaces.vector.canlib import VectorBus, get_channel_configs
+def _runtime_error():
+    return DiagnosticError(
+        "vector_runtime_unavailable",
+        "runtime",
+        "The Vector XL runtime could not be loaded.",
+        "Use Windows x64 and the approved Vector driver/XL runtime for VN1640A. Ask IT to check installation and process architecture; this is not evidence that the interface is absent.",
+        runtime="unavailable",
+        discovery="not_attempted",
+        supported_family="unknown",
+        physical_readiness="not_checked",
+    )
 
-    return VectorBus, get_channel_configs, xldefine
+
+def _load_canlib():
+    if os.name != "nt":
+        raise DiagnosticError(
+            "vector_platform_unsupported",
+            "platform",
+            "Vector XL access requires Windows.",
+            "Use the Windows bundle; offline inspect/preview/rehearse work on this platform.",
+            runtime="not_checked",
+            discovery="not_attempted",
+            supported_family="unknown",
+            physical_readiness="not_checked",
+        )
+    with private_library_logs(
+        "can.interfaces.vector.canlib", "can.interfaces.vector.xldriver"
+    ):
+        try:
+            from can.interfaces.vector import canlib
+        except Exception:  # noqa: BLE001 -- loader errors can expose local DLL paths
+            raise _runtime_error() from None
+    return canlib
+
+
+def _driver():
+    canlib = _load_canlib()
+    if canlib.xldriver is None:
+        raise _runtime_error()
+    return canlib.VectorBus, canlib.get_channel_configs, canlib.xldefine
+
+
+def discovery(include_identity=False):
+    """Read configuration only: no port, channel activation or bus construction.
+
+    python-can 4.6.1 get_channel_configs() turns VectorError into []. Use its
+    pinned ctypes definitions with explicit error/cleanup handling instead.
+    """
+    canlib = _load_canlib()
+    driver = canlib.xldriver
+    if driver is None:
+        raise _runtime_error()
+    config = canlib.xlclass.XLdriverConfig()
+    opened, failure, cleanup = False, None, "not_needed"
+    stage = "open_driver"
+    try:
+        driver.xlOpenDriver()
+        opened = True
+        stage = "enumerate_channels"
+        driver.xlGetDriverConfig(config)
+        if not 0 <= config.channelCount <= len(config.channel):
+            raise ValueError("invalid channel count")
+    except Exception:  # noqa: BLE001 -- report stage, not private driver exception text
+        failure = stage
+    finally:
+        if opened:
+            try:
+                driver.xlCloseDriver()
+                cleanup = "closed"
+            except Exception:  # noqa: BLE001 -- a close failure is not a successful check
+                cleanup = "failed"
+                failure = failure or "close_driver"
+    if failure:
+        raise DiagnosticError(
+            "vector_discovery_failed",
+            failure,
+            "Vector XL configuration discovery failed.",
+            "Check the approved Vector driver/runtime installation with IT. No channel was activated and no transmission was requested.",
+            runtime="available",
+            discovery="failed",
+            supported_family="unknown",
+            driver_cleanup=cleanup,
+            physical_readiness="not_checked",
+        )
+    channels = list(config.channel[: config.channelCount])
+    xl = canlib.xldefine
+    supported = [c for c in channels if c.hwType == xl.XL_HardwareType.XL_HWTYPE_VN1640]
+    report = {
+        "schema": 1,
+        "state": "checked",
+        "runtime": "available",
+        "discovery": "channels_found" if channels else "no_channels",
+        "supported_family": "present" if supported else "absent",
+        "supported_can_channels": sum(
+            bool(c.channelBusCapabilities & xl.XL_BusCapabilities.XL_BUS_ACTIVE_CAP_CAN)
+            for c in supported
+        ),
+        "physical_readiness": "not_checked",
+        "channel_activation": "not_requested",
+    }
+    if include_identity:
+        report["devices"] = [
+            {
+                "name": c.name.decode("utf-8", errors="replace"),
+                "serial": c.serialNumber,
+                "channel": c.hwChannel,
+                "global_index": c.channelIndex,
+                "transceiver": c.transceiverName.decode("utf-8", errors="replace"),
+                "identity": "driver-reported; not ECU identity",
+            }
+            for c in channels
+        ]
+    return report
 
 
 def devices():
-    _, configs, _ = _driver()
-    return [
-        {
-            "name": c.name,
-            "serial": c.serial_number,
-            "channel": c.hw_channel,
-            "global_index": c.channel_index,
-            "transceiver": c.transceiver_name,
-            "identity": "driver-reported; not ECU identity",
-        }
-        for c in configs()
-    ]
+    return discovery(include_identity=True)["devices"]
 
 
 def guarded_bus_class(base, xl):
