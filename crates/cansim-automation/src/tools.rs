@@ -74,6 +74,14 @@ struct Action {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Input {
+    session_token: String,
+    input_id: String,
+    value: u16,
+    expected_revision: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Advance {
     session_token: String,
     delta_ms: u64,
@@ -83,6 +91,11 @@ struct Advance {
 #[serde(deny_unknown_fields)]
 struct Job {
     job_id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Inspection {
+    inspection_id: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -200,6 +213,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_virtual_can_lin_demo", "Run existing CAN motor and LIN slot fixtures on one shared deterministic scheduler for 50 ms. Requires virtual-control permission. Returns ordered typed original facts with protocol-local sequences and source identities; no active-workspace change, forwarding, recording, LDF, hardware or wire timing.", json!({}), &[], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement and an unsaved recording; Save or explicitly discard it first. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
             tool("cansim_virtual_start", "Start this fresh Ready virtual run; never hardware. No wall-clock pacing.", json!({"session_token":token}), &["session_token"], false),
+            tool("cansim_virtual_input", "Send one explicitly declared target input value. Range and step are validated against the frozen panel. Does not advance time or operate hardware; V3 stages for its declared virtual deadline.", json!({"session_token":token,"input_id":{"type":"string","minLength":1,"maxLength":64},"value":{"type":"integer","minimum":0,"maximum":1000}}), &["session_token","input_id","value"], false),
             tool("cansim_virtual_action", "Apply a declared named action. V1/2 sends once; V3 stages latest input for a later native cyclic deadline. Does not advance time.", json!({"session_token":token,"action_id":{"type":"string","minLength":1,"maxLength":64}}), &["session_token","action_id"], false),
             tool("cansim_virtual_advance", "Explicitly advance1..1000 virtual milliseconds in the Running session, up to60000ms total. No wall-clock timing claim.", json!({"session_token":token,"delta_ms":{"type":"integer","minimum":1,"maximum":1000}}), &["session_token","delta_ms"], false),
             tool("cansim_virtual_stop", "Freeze the virtual run and retain bounded evidence. Not a CAN stop command, saved recording, or physical actuator stop.", json!({"session_token":token}), &["session_token"], false),
@@ -214,6 +228,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_recording_catalog_open","Open an exact candidate handle from the latest successful discovery using the immutable reader. Poll the returned job. No filesystem path input, replay or control.",json!({"recording_id":id}),&["recording_id"],true),
             tool("cansim_job_inspect","Passively inspect one retained application job; running is not completed. Never retries, cancels or advances virtual time. Results may be evicted after16 jobs.",json!({"job_id":id}),&["job_id"],true),
             tool("cansim_recording_open","Admit a bounded read-only application job opening an owned artifact with the existing immutable reader. Pass the returned job's id to cansim_job_inspect; no replay or arbitrary paths. At most4 inspections.",json!({"recording_id":id}),&["recording_id"],true),
+            tool("cansim_recording_close", "Release one immutable recording inspection handle. No file deletion, replay or live-run mutation; cannot release an active job.",json!({"inspection_id":id}), &["inspection_id"],true),
             tool("cansim_recording_page","Admit a read-only job for1..256 original typed facts at a one-based sequence. Poll the returned job; an unclean verified prefix is not a finalized recording.",json!({"inspection_id":id,"first_sequence":{"type":"string","pattern":"^[1-9][0-9]*$","maxLength":20},"limit":{"type":"integer","minimum":1,"maximum":256}}),&["inspection_id","first_sequence","limit"],true),
         ]);
         if control {
@@ -238,7 +253,12 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         if recording_jobs
             && matches!(
                 entry["name"].as_str(),
-                Some("cansim_virtual_start" | "cansim_virtual_action" | "cansim_virtual_advance")
+                Some(
+                    "cansim_virtual_start"
+                        | "cansim_virtual_action"
+                        | "cansim_virtual_input"
+                        | "cansim_virtual_advance"
+                )
             )
         {
             let description = entry["description"].as_str().expect("tool description");
@@ -416,6 +436,7 @@ impl McpServer {
             Job(String),
             Open(String),
             Page(String, u64, usize),
+            Close(String),
             Save(u64, Option<u64>),
             Discard(u64, u64),
         }
@@ -441,6 +462,9 @@ impl McpServer {
             "cansim_job_inspect" => Query::Job(bounded(params::<Job>(Some(raw))?.job_id)?),
             "cansim_recording_open" => {
                 Query::Open(bounded(params::<Recording>(Some(raw))?.recording_id)?)
+            }
+            "cansim_recording_close" => {
+                Query::Close(bounded(params::<Inspection>(Some(raw))?.inspection_id)?)
             }
             "cansim_recording_page" => {
                 let page: Page = params(Some(raw))?;
@@ -490,6 +514,7 @@ impl McpServer {
                 Query::CatalogOpen(id)=>projection::job(&self.instance,&runtime.open_catalog_recording(&id)?),
                 Query::Job(id)=>projection::job(&self.instance,&runtime.job(&id)?),
                 Query::Open(id)=>projection::job(&self.instance,&runtime.open_recording(&id)?),
+                Query::Close(id)=>{runtime.close_recording_inspection(&id)?;json!({"closed":true,"inspection_id":id})},
                 Query::Page(id,first,limit)=>projection::job(&self.instance,&runtime.read_recording(&id,first,limit)?),
                 Query::Save(token,revision)=>projection::snapshot(&self.instance,runtime.save_recording(token,revision)?),
                 Query::Discard(token,revision)=>projection::snapshot(&self.instance,runtime.discard_recording(token,revision)?),
@@ -850,6 +875,20 @@ impl McpServer {
             }));
         }
         let (token, revision, operation) = match name {
+            "cansim_virtual_input" => {
+                let input: Input = params(Some(raw))?;
+                if input.input_id.is_empty() || input.input_id.len() > 64 || input.value > 1000 {
+                    return Err("input_id or value is outside input limits".into());
+                }
+                (
+                    input.session_token,
+                    self.revision(input.expected_revision)?,
+                    VirtualAutomationOperation::Input {
+                        input_id: input.input_id,
+                        value: input.value,
+                    },
+                )
+            }
             "cansim_virtual_action" => {
                 let input: Action = params(Some(raw))?;
                 if input.action_id.is_empty() || input.action_id.len() > 64 {

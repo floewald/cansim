@@ -244,3 +244,43 @@ details[open]>summary>.node-expander::before {content:'−';}
 .reset-dock-tab button:focus-visible {outline:2px solid var(--accent);}
 .reset-dock-preview {position:fixed;z-index:10000;pointer-events:none;background:#70a9f53d;border:2px solid #568cdb;display:flex;align-items:center;justify-content:center;}
 .reset-dock-preview>span {font:13px -apple-system,sans-serif;background:#253c5d;color:#fff;padding:8px 14px;border-radius:3px;}
+.reset-legend-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:4px;}
+.reset-legend-heading h3 {margin:0;}
+.reset-chart-options {max-width:550px;}
+.chart-option-row {display:flex;align-items:center;gap:12px;margin:12px 0;}
+.chart-option-row > span {flex:1;}
+.chart-option-row input[type=color] {width:38px;height:28px;border:1px solid var(--border);padding:2px;background:transparent;}
+.chart-range {margin:14px 0;}
+.chart-range > label {display:flex;align-items:center;gap:10px;justify-content:space-between;}
+.chart-range-inputs {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;}
+.chart-range-inputs input {width:100%;box-sizing:border-box;background:transparent;color:inherit;border:1px solid #8795a4;border-radius:3px;padding:7px;}
+.run-widget.targetInput,.run-widget.gauge {display:block;grid-column:1/-1;}
+.target-input-control {display:flex;flex-direction:column;gap:14px;width:100%;}
+.target-input-control > label,.target-input-foot {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.target-number {display:flex;align-items:center;gap:8px;}
+.target-number input {width:75px;border:1px solid var(--border);border-radius:3px;background:var(--plot);color:var(--ink);font:inherit;padding:6px;}
+.target-input-control input[type=range] {width:100%;accent-color:var(--accent);margin:0;}
+.target-input-control small,.value-gauge small {font-size:11px;color:var(--muted);font-weight:normal;}
+.value-gauge {display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;}
+.value-gauge meter {grid-column:1/-1;width:100%;height:14px;accent-color:var(--signal-position);}
+.gauge-limits {grid-column:1/-1;display:flex;justify-content:space-between;}
+.gauge-empty {grid-column:1/-1;color:var(--muted);font-size:11px;border-bottom:3px solid var(--border);padding-bottom:6px;}
+.source-folder {padding:14px 0;}
+.source-folder p,.source-folder small {font-size:12px;}
+.source-folder-path {display:block;overflow-wrap:anywhere;padding:12px;background:#8795a412;border:1px solid #8795a444;border-radius:3px;font-size:12px;}
+.source-file-list {display:grid;gap:16px;margin:22px 0;}
+.source-file-list > div {display:flex;flex-direction:column;gap:5px;font-size:12px;}
+.recording-review-dialog {width:min(1120px,95vw);max-width:95vw;max-height:92vh;}
+.recording-review-grid {display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;min-height:430px;}
+.recording-catalog {display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:65vh;border-right:1px solid #8795a444;padding-right:14px;}
+.recording-catalog > button {flex-shrink:0;white-space:normal;overflow-wrap:anywhere;text-align:left;justify-content:flex-start;}
+.recording-review-heading {display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;margin:8px 0;}
+.recording-review-chart {height:310px;border:1px solid #8795a444;}
+
+.recording-fact {display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;font-size:12px;}
+.recording-facts {font-size:12px;margin-top:10px;max-height:180px;overflow:auto;}
+.recording-facts summary {cursor:pointer;padding:8px 0;}
+.recording-facts table {border-collapse:collapse;width:100%;}
+.recording-facts th,.recording-facts td {padding:5px 8px;text-align:left;border-bottom:1px solid #8795a444;}
+.recording-facts button {background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;}
+.recording-pages {display:flex;gap:12px;align-items:center;font-size:12px;margin-top:12px;}

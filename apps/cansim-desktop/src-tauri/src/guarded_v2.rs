@@ -341,6 +341,11 @@ pub enum NativeAction {
         #[serde(rename = "targetTicks")]
         target_ticks: u16,
     },
+    WorkspaceInput {
+        #[serde(rename = "inputId")]
+        input_id: String,
+        value: u16,
+    },
     WorkspaceTarget {
         #[serde(rename = "actionId")]
         action_id: String,
@@ -356,7 +361,7 @@ impl NativeAction {
                 GuardedMotorSessionV2Action::Target(target_ticks)
             }
             Self::Target { .. } => return Err("target must be 0..1000 ticks".into()),
-            Self::WorkspaceTarget { .. } => {
+            Self::WorkspaceTarget { .. } | Self::WorkspaceInput { .. } => {
                 return Err("named target requires a bound workspace".into());
             }
             Self::Neutral {} => {
@@ -380,10 +385,13 @@ impl NativeAction {
             Self::Target { .. } if servo_policy.is_some() => {
                 Err("powered servo uses explicit neutral500 or bound reduced-range names, not numeric targets".into())
             }
-            Self::WorkspaceTarget { .. }
+            Self::WorkspaceTarget { .. } | Self::WorkspaceInput { .. }
                 if servo_policy.is_some_and(|p| p != GuardedMotorTargetPolicyV2::ServoReducedRange) => {
                     Err("send the separate neutral500 action before any named servo target".into())
                 }
+            Self::WorkspaceInput { input_id, value } => Ok(GuardedMotorSessionV2Action::Target(
+                binding.ok_or("no workspace inputs bound to this attempt")?.input_target_for(input_id, *value).map_err(|e|e.to_string())?
+            )),
             Self::WorkspaceTarget { action_id } => Ok(GuardedMotorSessionV2Action::Target(
                 binding
                     .ok_or("no workspace actions bound to this attempt")?
@@ -1963,6 +1971,62 @@ mod tests {
             .remove("commonGroundVerified");
         assert!(serde_json::from_value::<NativeServoPreflight>(missing).is_err());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn declared_input_cannot_alias_neutral_or_escape_frozen_bounds() {
+        let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        let map = GuardedWorkspaceActions::from_definition(&definition).unwrap();
+        let preflight = servo_preflight().validate().unwrap();
+        preflight.validate_actions(&map).unwrap();
+        let mut wide: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        wide["panel"]["widgets"][0]["maximum"] = 1000.into();
+        let wide =
+            cansim_workspace_local::parse_motor_workspace_json(&serde_json::to_vec(&wide).unwrap())
+                .unwrap();
+        let wide_map = GuardedWorkspaceActions::from_definition(&wide).unwrap();
+        assert!(
+            preflight.validate_actions(&wide_map).is_err(),
+            "a valid virtual input must not widen powered authority"
+        );
+        let action = NativeAction::WorkspaceInput {
+            input_id: "target".into(),
+            value: 550,
+        };
+        assert!(action.resolve(None, None).is_err());
+        assert!(
+            action
+                .resolve(
+                    Some(&map),
+                    Some(GuardedMotorTargetPolicyV2::ServoNeutralRequired)
+                )
+                .is_err()
+        );
+        assert_eq!(
+            action
+                .resolve(
+                    Some(&map),
+                    Some(GuardedMotorTargetPolicyV2::ServoReducedRange)
+                )
+                .unwrap(),
+            GuardedMotorSessionV2Action::Target(550)
+        );
+        for value in [399, 552, 601] {
+            assert!(
+                NativeAction::WorkspaceInput {
+                    input_id: "target".into(),
+                    value
+                }
+                .resolve(Some(&map), None)
+                .is_err()
+            );
+        }
     }
 
     #[test]

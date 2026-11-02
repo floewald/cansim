@@ -1,6 +1,6 @@
 import type { Snapshot, ServoPreflight } from '../GuardedV2Monitor';
 import type { BenchProject, Invoke } from './project';
-export type PhysicalAction={kind:'arm'|'neutral'|'disarm'|'cancelPending'}|{kind:'workspaceTarget';actionId:string};
+export type PhysicalAction={kind:'workspaceInput';inputId:string;value:number}|{kind:'arm'|'neutral'|'disarm'|'cancelPending'}|{kind:'workspaceTarget';actionId:string};
 export interface PhysicalState {snapshot:Snapshot|null; inventory:Snapshot[];initialized:boolean;busy:boolean;blocked:boolean;unavailable:boolean;unknownStart:boolean;stopUncertain:boolean;error:string|null;}
 export const servoChecks=[['externalPowerVerified','External regulated 5 V supply, at least 2 A'],['connectorPinoutVerified','Actual connector pinout checked'],['commonGroundVerified','Supply and ECU share ground'],['independentPowerOffVerified','Independent servo power-off available'],['mechanicalClearanceVerified','Horn and mechanism clear'],['ecuServoConfigVerified','Servo-enabled ECU image / GPIO verified; no boot pulse']] as const;
 export function validPreflight(p:ServoPreflight){return /^[0-9a-f]{64}$/.test(p.ecuImageSha256)&&[18,19,23,25,26,27,32,33].includes(p.pwmGpio)&&servoChecks.every(([key])=>p[key]===true);}
@@ -34,6 +34,7 @@ export class PhysicalSession {
  async start(document:string,preflight:ServoPreflight|null,isolated:boolean){if(!this.canStart()||!isolated||preflight&&!validPreflight(preflight))return;this.epoch++;this.publish({busy:true,error:null});let issued=false;let attempt:string|undefined;
    try{const prepared=await this.invoke<{document:string;physicalIssue:string|null}>('prepare_servo_workbench',{document});if(prepared.physicalIssue)throw Error(prepared.physicalIssue);const bench:BenchProject=JSON.parse(prepared.document),g=bench.gateway!;
      if(preflight&&bench.workspace.actions.some(a=>a.target_ticks<400||a.target_ticks>600))throw Error('Powered servo presets must be 400–600 ticks');
+     if(preflight&&bench.workspace.panel.widgets.some(w=>w.kind==='target_input'&&(w.minimum<400||w.maximum>600)))throw Error('Powered servo input range must be within 400–600 ticks');
      const rows=await this.invoke<Snapshot[]>('list_guarded_v2_monitors');if(!Array.isArray(rows)||rows.length>8)throw Error('Invalid attempt inventory');rows.forEach(r=>this.validate(r));this.publish({inventory:rows});if(rows.some(r=>!r.joined))throw Error('An existing measurement must be selected and closed first');
      const setup=await this.invoke<{revision:string}>('get_can_hardware_setup');
      const installed=await this.invoke<{revision:string}>('save_can_hardware_binding',{expectedRevision:setup.revision,binding:{network:bench.network,providerKey:g.provider,endpoint:g.endpoint,channel:g.channel,nominalBitrateBps:g.nominal_bitrate_bps}});
@@ -46,7 +47,7 @@ export class PhysicalSession {
      if(!bound.workspaceActions)throw Error('Panel binding was not confirmed');
    }catch(e){if(issued&&!attempt)this.publish({unknownStart:true});this.fail(e,issued);}finally{this.publish({busy:false});}
  }
- async command(action:PhysicalAction){if(!this.can(action.kind))return;const s=this.state.snapshot!;if(action.kind==='workspaceTarget'&&!s.workspaceActions?.actions.some(a=>a.id===action.actionId))return;this.epoch++;this.publish({busy:true});try{const next=await this.invoke<Snapshot>('command_guarded_v2',{attemptId:s.attemptId,selectionToken:s.selectionToken,action});this.accept(next,s.attemptId);}catch(e){this.fail(e);}finally{this.publish({busy:false});}}
+ async command(action:PhysicalAction){if(!this.can(action.kind))return;const s=this.state.snapshot!;if(action.kind==='workspaceTarget'&&!s.workspaceActions?.actions.some(a=>a.id===action.actionId))return;if(action.kind==='workspaceInput'&&!s.workspaceActions?.panel?.widgets.some(w=>w.kind==='targetInput'&&w.inputId===action.inputId&&Number.isInteger(action.value)&&action.value>=w.minimum&&action.value<=w.maximum&&(action.value-w.minimum)%w.step===0))return;this.epoch++;this.publish({busy:true});try{const next=await this.invoke<Snapshot>('command_guarded_v2',{attemptId:s.attemptId,selectionToken:s.selectionToken,action});this.accept(next,s.attemptId);}catch(e){this.fail(e);}finally{this.publish({busy:false});}}
  async stop(){if(!this.canStop())return;const id=this.state.snapshot!.attemptId;this.epoch++;this.publish({busy:true});try{const next=await this.invoke<Snapshot>('stop_guarded_v2_measurement',{attemptId:id});this.accept(next,id);if(!next.joined)throw Error('Measurement closure is not confirmed');}catch(e){this.publish({stopUncertain:true});this.fail(e);}finally{this.publish({busy:false});}}
  async close(){const s=this.state.snapshot;if(!s||s.joined||this.state.busy||s.operation!=='idle')return;this.epoch++;this.publish({busy:true});try{this.accept(await this.invoke<Snapshot>('close_guarded_v2_monitor',{attemptId:s.attemptId}),s.attemptId);}catch(e){this.fail(e);}finally{this.publish({busy:false});}}
 }

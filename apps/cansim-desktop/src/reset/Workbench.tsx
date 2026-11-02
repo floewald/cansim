@@ -8,16 +8,20 @@ import {PhysicalSession} from './physicalSession';
 import {BenchEditor,GatewayWizard} from './BenchEditor';
 import {PanelEditor} from './PanelEditor';
 import {WorkbenchNavigation} from './WorkbenchNavigation';
+import {RecordingReview} from './RecordingReview';
+import {RecordingReview as HistoricalReader} from './recordingReader';
 import {ProjectSource} from './ProjectSource';
 import {PhysicalReview} from './PhysicalReview';
 import {DockTab} from './DockTab';
 import {RunViews,runComponents} from './RunViews';
 import {parseDockLayout,restoreLayout,titles,type PaneId} from './layout';
+import richPanel from '../../../../examples/motor-workspace/rich-servo.workspace.json';
 import template from '../../../../examples/servo-workbench/servo.bench.json';
 import 'dockview-react/dist/styles/dockview.css';
 import './workbench.css';
-const initial=template as BenchProject;
+const initial={...template,workspace:richPanel} as BenchProject;
 const project=new ProjectStore(invoke,initial),session=new WorkbenchSession(invoke),hardware=new PhysicalSession(invoke);
+const reader=new HistoricalReader(invoke);
 const stored=(key:string)=>{try{return localStorage.getItem(key);}catch{return null;}};
 const ms=(ns:string)=>Number(BigInt(ns))/1e6;
 function RunDock({dark,dock,notice}:{dark:boolean;dock:React.RefObject<DockviewApi|null>;notice:(s:string)=>void}){
@@ -32,6 +36,8 @@ function AiSettings(){const [access,setAccess]=useState<AiAccess|null>(null),[mo
 export function Workbench(){
  const state=useSyncExternalStore(session.subscribe,session.getSnapshot),p=useSyncExternalStore(project.subscribe,project.getSnapshot),physical=useSyncExternalStore(hardware.subscribe,hardware.getSnapshot);
  const [tab,setTab]=useState('bench'),[mode,setMode]=useState<'virtual'|'physical'>('virtual'),[appearance,setAppearance]=useState(stored('cansim.reset.theme')==='dark'?'dark':'light');
+ const reading=useSyncExternalStore(reader.subscribe,reader.getSnapshot);
+ const [recordings,setRecordings]=useState(false);
  const [editingPanel,setEditingPanel]=useState(false),[source,setSource]=useState(false);
  const [settings,setSettings]=useState(false),[gateway,setGateway]=useState(false),[review,setReview]=useState<{document:string;project:BenchProject}|null>(null),[starting,setStarting]=useState(false);
  const [error,setError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[selected,select]=useState<string|null>(null),[visible,setVisible]=useState<Record<string,boolean>>({});
@@ -40,7 +46,7 @@ export function Workbench(){
  useEffect(()=>{void session.refresh();void hardware.refresh();const timer=window.setInterval(()=>{void session.refresh();void hardware.refresh();},500);return()=>window.clearInterval(timer);},[]);
  const report=state.snapshot,s=physical.snapshot,jobActive=state.job?.state==='running'||report?.job?.state==='running';
  const physicalActive=physical.inventory.some(r=>!r.joined)||!!s&&!s.joined||physical.unknownStart;
- const locked=starting||state.busy||jobActive||report?.phase==='running'||physical.busy||physicalActive;
+ const locked=reading.busy||starting||state.busy||jobActive||report?.phase==='running'||physical.busy||physicalActive;
  const disabled=!!locked||p.busy;
  const fault=error??p.error??physical.error??s?.error??s?.commandUncertain??state.error??report?.fault??report?.recording?.failure??s?.recording?.failure;
  useEffect(()=>select(null),[mode,report?.instanceId,report?.sessionRef,s?.attemptId]);
@@ -53,7 +59,7 @@ export function Workbench(){
  const physicalFooter=physicalActive?`Hardware ${s?.connected?'connected':physical.unknownStart?'outcome unknown':'attempt open'}`:'Hardware disconnected';
  const raw=mode==='virtual'?report?.observations.find(o=>o.sequence===selected):undefined,rawPhysical=mode==='physical'?s?.observations.find(o=>o.recordIndex===selected):undefined;
  return <FluentProvider theme={theme} className={dark?'reset-dark':'reset-light'}><div className="reset-app">
-   <WorkbenchNavigation name={p.draft.name} dirty={project.dirty} workspace={tab} disabled={disabled} onWorkspace={value=>{setTab(value);setEditingPanel(false);}} onNew={()=>requestFile('new')} onOpen={()=>requestFile('open')} onSave={()=>void project.save()} onSource={()=>setSource(true)} onSettings={()=>setSettings(true)}/>
+   <WorkbenchNavigation name={p.draft.name} dirty={project.dirty} workspace={tab} disabled={disabled} onWorkspace={value=>{setTab(value);setEditingPanel(false);}} onNew={()=>requestFile('new')} onOpen={()=>requestFile('open')} onSave={()=>void project.save()} onSource={()=>setSource(true)} onRecordings={()=>{setRecordings(true);void reader.discover();}} onSettings={()=>setSettings(true)}/>
    <nav className="reset-commandbar" aria-label={`${tab} commands`}>
      {tab==='bench'?<><Button disabled={disabled||!project.dirty} onClick={()=>void project.save()}>Save project</Button><span className="reset-command-divider"/><Button appearance="primary" disabled={disabled} onClick={()=>setGateway(true)}>{p.draft.gateway?'Edit gateway':'Add gateway'}</Button><span className="reset-toolbar-spacer"/><Button appearance="primary" onClick={()=>{setTab('run');setEditingPanel(false);}}>Go to Run →</Button></>:<>
        <Select aria-label="Run mode" value={mode} disabled={!!locked} onChange={(_,d)=>{setMode(d.value as typeof mode);setError(null);}}><option value="virtual">Virtual</option><option value="physical">Physical</option></Select><Button appearance="primary" disabled={editingPanel||starting||p.busy||(mode==='virtual'?!session.canLoad():!hardware.canStart())} onClick={()=>void start()}>{mode==='virtual'?'Start':'Connect'}</Button>
@@ -67,6 +73,7 @@ export function Workbench(){
    <main className={`reset-workarea ${tab!=='run'||editingPanel?'editor-workarea':''}`}>{tab==='bench'?<BenchEditor project={p.draft} store={project} disabled={disabled} onGateway={()=>setGateway(true)}/>:editingPanel?<PanelEditor project={p.draft} store={project} disabled={disabled}/>:<RunViews.Provider value={{mode,virtual:state,session,physical,hardware,project:runProject,selected,select,visible,visibility:(id,shown)=>setVisible(v=>({...v,[id]:shown}))}}><RunDock dark={dark} dock={dock} notice={setNotice}/></RunViews.Provider>}</main>
    {selected&&tab==='run'&&!editingPanel&&<aside className="reset-inspector" aria-label="Selected frame"><strong>Frame #{selected}</strong>{raw?<><span>{ms(raw.atNs)} ms virtual</span><span>CAN 0x{raw.identifier.toString(16).toUpperCase()}</span><code>{raw.data.map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ')}</code></>:rawPhysical?<><span>Device {rawPhysical.deviceTimeUs} µs</span><span>CAN {rawPhysical.identifier}</span><code>{rawPhysical.payload?.map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ')??'No payload'}</code></>:<span>Outside retained raw window</span>}<Button appearance="subtle" onClick={()=>select(null)}>Close</Button></aside>}
    <footer className="reset-status"><span className={fault?'reset-state fault':'reset-state'}><i/>{phase}</span><span>{mode==='virtual'?report?`${(ms(report.virtualTimeNs)/1000).toFixed(1)} s virtual`:'Virtual mode':s?.port??'Physical mode'}</span><span>{mode==='virtual'?report?.recording?report.recording.state==='recording'?'Recording in progress':report.recording.state==='stopped'?'Recording unsaved':`Recording ${report.recording.state}`:'Recording on Start':s?`Capture ${s.captureStopConfirmed===true?'stop confirmed':s.joined?'stop unconfirmed':'open'} · Audit ${s.auditFinished?'finished':'open'} · Trace ${s.recording?.finished?'finished':s.recording?.failure?'failed':'open'}`:'Control on demand'}</span><span className="reset-status-right">{physicalFooter}</span></footer>
+   {recordings&&<RecordingReview dark={dark} reader={reader} onClose={()=>setRecordings(false)}/>}
    {source&&<ProjectSource project={p.draft} store={project} disabled={disabled} onClose={()=>setSource(false)} onApplied={()=>{setSource(false);setTab('run');setEditingPanel(true);setNotice('Python setup and panel imported into the draft. Review the panel, then save the project.');}}/>}
    {gateway&&<GatewayWizard project={p.draft} store={project} onClose={()=>setGateway(false)}/>}
    {review&&<PhysicalReview project={review.project} onCancel={()=>setReview(null)} onStart={preflight=>{const copy=review;setReview(null);setRunProject(copy.project);void hardware.start(copy.document,preflight,true);}}/>}

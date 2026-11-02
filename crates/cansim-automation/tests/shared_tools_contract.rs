@@ -420,7 +420,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 25 } else { 11 }
+            if writable { 26 } else { 11 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(

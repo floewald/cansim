@@ -22,8 +22,10 @@ export function projectPython(project:BenchProject) {
   '# panels/main.py — controls and readouts',
   `panel = Panel(title=${quote(w.panel.title)})`,
   ...w.panel.widgets.map(widget=>{
+   if(widget.kind==='target_input')return `panel.target_input(${quote(widget.label)}, id=${quote(widget.input_id)}, minimum=${widget.minimum}, maximum=${widget.maximum}, step=${widget.step}, initial=${widget.initial})`;
    if(widget.kind==='button')return `panel.button(${quote(widget.label)}, action=actions[${quote(widget.action_id)}])`;
    if(!sources.has(widget.source))throw Error('Unsupported signal in panel definition');
+   if(widget.kind==='gauge')return `panel.gauge(${quote(widget.label)}, source=${widget.source}, minimum=${widget.minimum}, maximum=${widget.maximum})`;
    return `panel.${widget.kind}(\n    ${quote(widget.label)}, source=${widget.source},\n)`;
   }), '',
  ].join('\n');

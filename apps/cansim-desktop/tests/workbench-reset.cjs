@@ -97,7 +97,8 @@ const snap = (revision, fields={}) => ({...clone(fixture.observed),revision:Stri
   const plotCode=ts.transpileModule(fs.readFileSync('src/reset/SignalPlot.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   const modelCode=ts.transpileModule(fs.readFileSync('src/chartModel.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const chartModel={}; vm.runInNewContext(modelCode,{exports:chartModel,require});
-  vm.runInNewContext(plotCode,{exports:plotExports,require:name=>name==='react'?{...React,useId:()=> 'test-plot',useRef:()=>({current:null}),useState:initial=>[initial,()=>{}],useEffect:()=>{}}:name==='../chartModel'?chartModel:require(name)});
+  const chartPreferences={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/chartPreferences.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:chartPreferences,require});
+  vm.runInNewContext(plotCode,{exports:plotExports,require:name=>name==='react'?{...React,useId:()=> 'test-plot',useRef:()=>({current:null}),useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useEffect:()=>{}}:name==='../chartModel'?chartModel:name==='./chartPreferences'?chartPreferences:name==='./ChartOptions'?{ChartOptions:()=>null}:require(name)});
   const all=tree=>!tree||typeof tree!=='object'?[]:[tree,...React.Children.toArray(tree.props?.children).flatMap(all)];
   const series=projectSignals(snap(4)); const visibility={}; let selected=null;
   const render=()=>all(plotExports.SignalPlot({series,visible:visibility,selected,onSelect:id=>selected=id,onVisibility:(id,visible)=>visibility[id]=visible}));

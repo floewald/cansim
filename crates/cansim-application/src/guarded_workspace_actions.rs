@@ -47,6 +47,13 @@ impl GuardedWorkspaceActions {
         self.panel.as_ref()
     }
 
+    pub fn input_target_for(&self, id: &str, value: u16) -> Result<u16, MotorWorkspaceError> {
+        self.panel
+            .as_ref()
+            .ok_or_else(|| crate::motor_workspace::invalid("input", "no bound panel inputs"))?
+            .input_target_for(id, value)
+    }
+
     pub fn target_for(&self, id: &str) -> Result<u16, MotorWorkspaceError> {
         self.actions
             .iter()

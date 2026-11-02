@@ -1026,3 +1026,13 @@ Place and label the filter at its actual table, explicitly name unaffected linke
 views, and test both at once. A selected row hidden by a filter is different
 from a row that has left the loaded window; test both transitions without
 changing the underlying selection or evidence.
+
+## 2026-11: A timed-out read still owns its admitted resources
+
+Saved-recording review found that dropping an admission after a slow or lost
+reply could leak a bounded native inspection slot. Preserve the exact job
+through polling errors/timeouts and retain an acquired reader handle before
+validating its page. Settle that job before another admission; close the handle
+explicitly without deleting evidence. Regression tests cover delayed completion,
+lost polls and malformed pages, plus repeated native open/release beyond the
+concurrent-reader limit. UI dismissal is not cancellation or resource release.

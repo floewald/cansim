@@ -8,6 +8,16 @@ cluttered. `codex/workbench-reset` starts independently from synchronized main
 on the separate unmerged `codex/dockview-virtual-tracer` experiment. Preserve
 both that worktree and all primary/HIL user changes.
 
+The user authorized the [engineering usability batch](workbench-engineering-usability.md)
+after `a439bcd`: contextual chart settings, richer explicit-send Python panels,
+source-folder access and read-only saved recording review. Implementation and
+core/frontend/native software gates now pass, including135 native tests. No
+additional permanent navigation or hardware work. Final native visual checks
+are pending because the Mac locked; an unlock request is outstanding. The
+[batch checkpoint](workbench-engineering-usability.md#remaining-acceptance-and-exact-resume-action)
+records the exact rebuild/relaunch walkthrough. This remains a local trial with
+no push/merge permission.
+
 After `112740a`, the related Python round-trip slice adds Project → Configuration
 source → Import JSON: bounded generated v2 definitions are previewed then
 explicitly applied to the draft. Topology/gateway stay intact; imported setup

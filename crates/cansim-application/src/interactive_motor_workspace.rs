@@ -187,13 +187,28 @@ impl MotorWorkspaceSession {
             .iter()
             .find(|action| action.id == action_id)
             .ok_or_else(|| invalid("action", format!("unknown action {action_id:?}")))?;
+        self.apply_target(action.target_ticks)
+    }
+
+    pub fn apply_input(&mut self, input_id: &str, value: u16) -> Result<(), MotorWorkspaceError> {
+        self.require_running()?;
+        let target = self
+            .definition
+            .spec()
+            .panel
+            .as_ref()
+            .ok_or_else(|| invalid("input", "no panel inputs declared"))?
+            .input_target_for(input_id, value)?;
+        self.apply_target(target)
+    }
+
+    fn apply_target(&mut self, target: u16) -> Result<(), MotorWorkspaceError> {
         if self.commands >= MAX_COMMANDS {
             return Err(invalid(
                 "actions",
                 "256-command run limit reached; Stop and create New run",
             ));
         }
-        let target = action.target_ticks;
         let command =
             TargetCommand::move_to(target).map_err(|error| invalid("action", error.to_string()))?;
         let scenario = self.scenario.as_mut().expect("Running owns a scenario");

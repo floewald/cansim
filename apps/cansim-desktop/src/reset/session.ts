@@ -1,7 +1,7 @@
 import type { Snapshot } from '../VirtualMotorWorkspace';
 import type { VirtualWorkspaceJob } from '../VirtualWorkspaceRecordings';
 
-export type Action = {kind: 'start' | 'stop' | 'saveRecording' | 'newRun'} | {kind: 'advance'; deltaMs: number} | {kind: 'target'; actionId: string};
+export type Action = {kind:'input';inputId:string;value:number} | {kind: 'start' | 'stop' | 'saveRecording' | 'newRun'} | {kind: 'advance'; deltaMs: number} | {kind: 'target'; actionId: string};
 type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 export interface SessionState { snapshot: Snapshot | null; initialized: boolean; busy: boolean; uncertain: boolean; error: string | null; job: VirtualWorkspaceJob | null; }
 const sameRun = (a: Snapshot, b: Snapshot) => a.instanceId === b.instanceId && a.sessionRef === b.sessionRef && a.token === b.token;
@@ -32,7 +32,7 @@ export class WorkbenchSession {
     if (s?.fault || s?.recording?.state === 'failed') return false;
     if (kind === 'start') return !s || (s.phase === 'ready' && !s.recording);
     if (kind === 'advance') return s?.phase === 'running' && BigInt(s.virtualTimeNs) <= 59_900_000_000n;
-    if (kind === 'target') return s?.phase === 'running' && s.admittedCommands < 256;
+    if (kind === 'target' || kind === 'input') return s?.phase === 'running' && s.admittedCommands < 256;
     if (kind === 'saveRecording') return !!s?.recording && ['stopped', 'completed'].includes(s.phase) && s.recording.state === 'stopped';
     return !!s && ['stopped', 'completed'].includes(s.phase) && (!s.recording || ['saved', 'discarded'].includes(s.recording.state));
   }
@@ -88,6 +88,7 @@ export class WorkbenchSession {
     if (!this.can(action.kind)) return;
     if (action.kind === 'advance' && action.deltaMs !== 100) return;
     if (action.kind === 'target' && !this.state.snapshot?.actions.some(item => item.id === action.actionId)) return;
+    if (action.kind === 'input' && !this.state.snapshot?.panel?.widgets.some(w => w.kind === 'targetInput' && w.inputId === action.inputId && Number.isInteger(action.value) && action.value >= w.minimum && action.value <= w.maximum && (action.value-w.minimum)%w.step === 0)) return;
     this.epoch++;
     this.publish({busy: true});
     try {

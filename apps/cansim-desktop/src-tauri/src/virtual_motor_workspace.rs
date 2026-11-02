@@ -55,6 +55,7 @@ pub(crate) enum Control {
     Stop {},
     Advance { delta_ms: u64 },
     Target { action_id: String },
+    Input { input_id: String, value: u16 },
     NewRun {},
     SaveRecording {},
     DiscardRecording {},
@@ -277,6 +278,9 @@ impl NativeVirtualMotorWorkspace {
             Control::Stop {} => VirtualAutomationOperation::Stop,
             Control::Advance { delta_ms } => VirtualAutomationOperation::Advance { delta_ms },
             Control::Target { action_id } => VirtualAutomationOperation::Action { action_id },
+            Control::Input { input_id, value } => {
+                VirtualAutomationOperation::Input { input_id, value }
+            }
             Control::NewRun {} => VirtualAutomationOperation::NewRun,
             Control::SaveRecording {} => unreachable!(),
             Control::DiscardRecording {} => unreachable!(),
@@ -988,6 +992,17 @@ pub(crate) fn open_virtual_recording(
     recording_id: String,
 ) -> Result<Job, String> {
     state.open_recording(&recording_id)
+}
+#[tauri::command]
+pub(crate) fn close_virtual_recording_inspection(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    inspection_id: String,
+) -> Result<(), String> {
+    state
+        .0
+        .lock()
+        .map_err(|_| "virtual workspace lock unavailable")?
+        .close_recording_inspection(&inspection_id)
 }
 #[tauri::command]
 pub(crate) fn read_virtual_recording(
@@ -2448,6 +2463,76 @@ mod tests {
             .control(&ready.token, Control::Advance { delta_ms: 100 })
             .unwrap();
         let observed = native.current().unwrap();
+        assert_eq!(observed.latest_status.as_ref().unwrap().target_ticks, 550);
+        assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 10);
+    }
+
+    #[test]
+    fn rich_panel_input_native_dto_uses_the_frozen_owner_and_original_status() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let mut document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../examples/servo-workbench/servo.bench.json"
+        ))
+        .unwrap();
+        document["workspace"] = serde_json::from_str(include_str!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        let ready = native.load_bench(&document.to_string(), "0").unwrap();
+        let panel = serde_json::to_value(&ready.panel).unwrap();
+        assert_eq!(panel["widgets"][0]["kind"], "targetInput");
+        assert_eq!(panel["widgets"][0]["step"], 5);
+        assert!(panel["widgets"][3]["value"].is_null());
+        let mut running = native.control(&ready.token, Control::Start {}).unwrap();
+        for value in [399, 552, 601] {
+            assert!(
+                native
+                    .control_at(
+                        &running.token,
+                        &running.revision,
+                        Control::Input {
+                            input_id: "target".into(),
+                            value
+                        }
+                    )
+                    .is_err()
+            );
+            // Refusals keep an operation receipt/revision, but no engine command or time.
+            running = native.current().unwrap();
+            assert!(running.requested_target_ticks.is_none());
+            assert_eq!(running.virtual_time_ns, "0");
+            assert!(running.observations.is_empty());
+        }
+        native
+            .control_at(
+                &running.token,
+                &running.revision,
+                Control::Input {
+                    input_id: "target".into(),
+                    value: 550,
+                },
+            )
+            .unwrap();
+        assert!(
+            native
+                .control_at(
+                    &running.token,
+                    &running.revision,
+                    Control::Input {
+                        input_id: "target".into(),
+                        value: 500
+                    }
+                )
+                .is_err(),
+            "old input revision cannot issue another command"
+        );
+        let observed = native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let panel = serde_json::to_value(&observed.panel).unwrap();
+        assert_eq!(panel["widgets"][0]["value"], 550);
+        assert_eq!(panel["widgets"][3]["kind"], "gauge");
+        assert_eq!(panel["widgets"][3]["value"], 10);
         assert_eq!(observed.latest_status.as_ref().unwrap().target_ticks, 550);
         assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 10);
     }

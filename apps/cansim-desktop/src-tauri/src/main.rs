@@ -19,6 +19,7 @@ mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
 mod servo_workbench;
+mod source_folder;
 mod support_report;
 mod virtual_can_lin;
 mod virtual_fd_arxml;
@@ -1587,6 +1588,8 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            source_folder::inspect_workbench_source_folder,
+            source_folder::reveal_workbench_source_folder,
             servo_workbench::prepare_servo_workbench,
             servo_workbench::save_servo_workbench,
             servo_workbench::list_servo_workbenches,
@@ -1624,6 +1627,7 @@ fn main() {
             virtual_motor_workspace::open_virtual_catalog_recording,
             virtual_motor_workspace::get_virtual_workspace_job,
             virtual_motor_workspace::open_virtual_recording,
+            virtual_motor_workspace::close_virtual_recording_inspection,
             virtual_motor_workspace::read_virtual_recording,
             virtual_motor_workspace::get_virtual_ai_access,
             virtual_motor_workspace::enable_virtual_ai_access,
