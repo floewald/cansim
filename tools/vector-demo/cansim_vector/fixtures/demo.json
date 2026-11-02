@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "database": {
+    "path": "demo.arxml",
+    "sha256": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854"
+  },
+  "network": {
+    "serial": null,
+    "channel": 0,
+    "bitrate": 500000,
+    "fd": false,
+    "data_bitrate": null
+  },
+  "action": {
+    "name": "set_target",
+    "message": "ServoCommand",
+    "bus": "VirtualServo",
+    "signals": {
+      "CommandTarget": 500,
+      "CommandFlags": 1
+    },
+    "reviewed_single_frame": false,
+    "brs": false
+  }
+}

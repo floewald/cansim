@@ -7,7 +7,7 @@ binary compatibility with all CANoe project internals.
 | --- | --- | --- |
 | DBC | Import first | Core message/signal decoding contract. |
 | ASC | Import/export early | Human-readable traces and easy golden fixtures. |
-| ARXML | Import later | Prioritize after real sample files and use cases are known. |
+| ARXML | Bounded native import; separate portable tracer | [Vector/ARXML tracer](../user-guide/vector-arxml-demo.md) uses a broader reader with conservative encoding refusal; actual work-laptop file compatibility is pending. |
 | BLF / MF4 | Read/write later | Valuable log interchange; needs dedicated correctness work. |
 | LDF | Later | Add only when a concrete LIN need exists. |
 | ODX/PDX | Later | Comes with UDS/diagnostic support. |

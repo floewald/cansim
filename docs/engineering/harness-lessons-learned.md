@@ -1036,3 +1036,18 @@ validating its page. Settle that job before another admission; close the handle
 explicitly without deleting evidence. Regression tests cover delayed completion,
 lost polls and malformed pages, plus repeated native open/release beyond the
 concurrent-reader limit. UI dismissal is not cancellation or resource release.
+
+## 2026-11: Third-party roundtrips can reproduce the same wrong interpretation
+
+Vector/ARXML review found that the pinned external importer ignores nonzero
+PDU-to-frame offsets and can use only the last mixed conversion scale. Encoding
+and decoding with that same importer agrees while both misinterpret the source.
+Compare known source/wire semantics and refuse unsupported referenced **and
+inline** definitions; tests cover the existing offset fixture and both forms
+of mixed conversion. Broader file parsing is not broader transmit acceptance.
+
+The pinned Vector wrapper also returns `None` after a non-message event when
+`recv(0)` expires. That is not an empty driver queue. A pre-dispatch drain must
+continue until the actual XL queue-empty result, with a bound and fault latch;
+a benign controller event followed by bus-off must inhibit dispatch. Check
+vendor submission counts separately from API return, ECU response and motion.

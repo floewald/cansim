@@ -1,5 +1,24 @@
 # Cansim backlog
 
+## Vector/ARXML work-laptop priority — 2026-11-02
+
+The user now requests preparation for the colleague's working ECU case on
+Windows with a VN1640A; this overrides the earlier ordering that deferred that
+case until the servo demo. Actual ARXML and behavior are available only there.
+
+- **VXL1 — Portable integration tracer:** [implementation/acceptance](plans/vector-arxml-demo.md),
+  [guide](user-guide/vector-arxml-demo.md). ARXML catalogue and conservative
+  one-message encoding, immutable input hash, virtual rehearsal, explicit
+  Vector monitoring/single submission, required audit and structured CLI.
+  Software preparation only; Windows and real ECU acceptance remain pending.
+- **VXL2 — Native shared integration:** bring accepted matrix/action/provider
+  semantics into Bench/Run and the shared application/API owner after Windows
+  acceptance. No native Vector provider or MCP physical capability claimed now.
+- **VXL3 — Real ECU behavior:** inspect approved local matrix and known-good
+  CANoe traffic; implement only the required startup, cyclic rest-bus,
+  counter/E2E, NM or diagnostic behavior with explicit policy and fixtures.
+  Do not infer a simulation or periodic transmission from ARXML alone.
+
 ## Current ordering — 2026-10-29
 
 **Demo success priority — 2026-10-30:** the user wants a convincing and

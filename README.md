@@ -48,6 +48,10 @@ long-running capture remain future work.
 6. Keep experiments virtual by default. The ESP32 bench is isolated and
    opt-in; do not use Cansim on a vehicle or safety-relevant network.
 
+For the separately prepared VN1640A/ARXML Windows integration, see the
+[portable Vector demo guide](docs/user-guide/vector-arxml-demo.md). This opt-in
+CLI is separate from the native workbench and has software-only acceptance.
+
 ## Learn more
 
 - [Documentation map](docs/README.md)
