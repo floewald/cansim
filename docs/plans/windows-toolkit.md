@@ -63,6 +63,18 @@ against the real background owner: same instance/revision, all owner/client
 grant combinations, mutation, revocation and retained owner after detach.
 The targeted review's missing packaged-attachment check is addressed by running
 that same test against the extracted EXE on Windows; closure awaits that job.
-Core/native integration gates are running. Windows artifacts and runtime checks
-remain pending. Next: run the branch-scoped build, resolve platform findings,
+Local core integration passed (920 test executions), all135 native desktop tests
+passed, and native/automation strict Clippy passed. Windows artifacts and runtime
+checks remain pending. Next: run the branch-scoped build, resolve platform findings,
 verify/download artifacts, upload both ZIPs and provide direct links.
+
+### Windows checkout finding
+
+First Windows run41481365821 built frontend/CLI/MCP but failed the ARXML bridge
+fixture builder's LF-specific anchor. Git's Windows CRLF conversion reproduces
+that failure locally and would also change the packaged demo's pinned ARXML
+digest. `.gitattributes` now preserves ARXML bytes on every platform. A real Git
+filter regression was red before the fix and green after it; both LF and CRLF
+ARXML remain byte-exact while ordinary text still follows `core.autocrlf`.
+No parser normalization or imported artifact transformation is introduced.
+The next Windows run must pass the original bridge test and packaging gates.

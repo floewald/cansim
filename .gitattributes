@@ -1,0 +1,3 @@
+# ARXML identity is its original bytes, including line endings. Do not let a
+# platform checkout rewrite fixture digests or imported network definitions.
+*.arxml -text

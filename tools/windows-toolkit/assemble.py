@@ -30,7 +30,7 @@ def check_windows_executable(path):
 def write_workspace(out):
     generate = "${workspaceFolder}/examples/motor-workspace/generate.py"
     panel = "${workspaceFolder}/examples/motor-workspace/rich-servo"
-    document = "${workspaceFolder}/examples/motor-workspace/copilot.workspace.json"
+    document = "${input:panelOutput}"
     tasks = [
         {
             "label": "Cansim: Open desktop",
@@ -76,7 +76,19 @@ def write_workspace(out):
             "search.exclude": {"source": True},
         },
         "extensions": {"recommendations": ["GitHub.copilot", "ms-python.python"]},
-        "tasks": {"version": "2.0.0", "tasks": tasks},
+        "tasks": {
+            "version": "2.0.0",
+            "tasks": tasks,
+            "options": {"cwd": "${workspaceFolder}"},
+            "inputs": [
+                {
+                    "id": "panelOutput",
+                    "type": "promptString",
+                    "description": "Panel JSON path (generation requires a NEW filename; validation/rehearsal uses that same file)",
+                    "default": "examples/motor-workspace/copilot.workspace.json",
+                }
+            ],
+        },
     }
     (out / "Cansim.code-workspace").write_text(json.dumps(workspace, indent=2) + "\n")
     (out / ".vscode").mkdir()

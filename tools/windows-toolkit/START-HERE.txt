@@ -51,10 +51,14 @@ Requires Python 3.11; no Python package installation is needed for authoring.
 Edit examples/motor-workspace/rich-servo/config/workspace.py (setup) and
 examples/motor-workspace/rich-servo/panels/main.py (panel).
 Run the VS Code tasks Generate Python panel, then Validate generated panel.
+Each task asks for the JSON path. Generation requires a new filename; use the
+same path for validation, rehearsal and import. Keep earlier versions or choose
+a new name when regenerating. The generator never overwrites an existing file.
 Generate explicitly executes those trusted Python files. Do not generate an
 unreviewed downloaded script. The app itself only imports inert JSON.
 In Cansim: Project > Configuration source > Import JSON; choose
-examples/motor-workspace/copilot.workspace.json, review, Apply, then save.
+your generated JSON (default examples/motor-workspace/copilot.workspace.json),
+review, Apply, then save.
 The Rehearse task is a SEPARATE finite CLI virtual run, not the desktop run.
 
 VECTOR / ARXML

@@ -4,6 +4,15 @@ name: Windows toolkit review build
 on:
   push:
     branches: [codex/windows-toolkit]
+    paths:
+      - '.github/workflows/windows-toolkit.yml'
+      - '.gitattributes'
+      - 'Cargo.*'
+      - 'rust-toolchain*'
+      - 'crates/**'
+      - 'apps/**'
+      - 'examples/**'
+      - 'tools/**'
   workflow_dispatch:
 
 permissions:

@@ -2,14 +2,52 @@
 
 import json
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from assemble import check_windows_executable, write_workspace
+from assemble import ROOT, check_windows_executable, write_workspace
 
 
 class PackageContract(unittest.TestCase):
+    def test_git_windows_checkout_preserves_exact_arxml_bytes(self):
+        # Exercise Git's real conversion, not just an attribute-text assertion.
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root)
+            subprocess.run(["git", "init", "--quiet", root], check=True)
+            attrs = ROOT / ".gitattributes"
+            if attrs.exists():
+                (out / ".gitattributes").write_bytes(attrs.read_bytes())
+            fixtures = {
+                "lf.arxml": b"<AUTOSAR>\n</AUTOSAR>\n",
+                "crlf.arxml": b"<AUTOSAR>\r\n</AUTOSAR>\r\n",
+                "ordinary.txt": b"ordinary\ntext\n",
+            }
+            for name, content in fixtures.items():
+                (out / name).write_bytes(content)
+            subprocess.run(
+                ["git", "-c", "core.autocrlf=false", "add", "."], cwd=out, check=True
+            )
+            for name, content in fixtures.items():
+                result = subprocess.check_output(
+                    [
+                        "git",
+                        "-c",
+                        "core.autocrlf=true",
+                        "cat-file",
+                        "--filters",
+                        f":{name}",
+                    ],
+                    cwd=out,
+                )
+                expected = (
+                    content
+                    if name.endswith(".arxml")
+                    else content.replace(b"\n", b"\r\n")
+                )
+                self.assertEqual(result, expected, name)
+
     def test_refuse_macos_or_wrong_architecture(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "Cansim.exe"
