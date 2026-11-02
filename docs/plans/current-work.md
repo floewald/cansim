@@ -6,7 +6,13 @@ The user requested the full desktop plus MCP and a VS Code/Copilot variant.
 The [Windows toolkit plan](windows-toolkit.md) supersedes the adapter-only
 download as the active outcome. `codex/windows-toolkit` combines the existing
 UI and Vector checkpoints in a separate worktree; preserve all original trees.
-Build/package verification is pending. The historical no-push statements below
+The final `d76defb` Windows build passed frontend/MCP/Vector software checks,
+native startup, extracted-folder Python/CLI rehearsal, shared-owner packaged
+MCP and portable-runtime dependency checks. Both ZIPs are uploaded to the
+[private review download](https://github.com/floewald/cansim/releases/tag/untagged-deac7b691c422e60fdb4);
+the plan records final download verification. Vector remains a separate CLI,
+not a native Run provider. Interactive laptop/Copilot and hardware acceptance
+remain pending. The historical no-push statements below
 describe earlier UI checkpoints; the current request includes GitHub delivery
 of these combined review artifacts, not a main merge or physical action.
 

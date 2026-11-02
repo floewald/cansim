@@ -56,21 +56,42 @@ source-only ZIP as though it contains the requested Windows executables.
 
 ## Checkpoint
 
-Packaging implementation is prepared. Local reference frontend build and full
-regressions pass, including client-format grant preservation. Packaging PE/
-workspace tests and Ruff pass. A new actual-process MCP composition test passes
-against the real background owner: same instance/revision, all owner/client
-grant combinations, mutation, revocation and retained owner after detach.
-The targeted review's missing packaged-attachment check is addressed by running
-that same test against the extracted EXE on Windows; closure awaits that job.
-Local core integration passed (920 test executions), all135 native desktop tests
-passed, and native/automation strict Clippy passed. Windows artifacts and runtime
-checks remain pending. Next: run the branch-scoped build, resolve platform findings,
-verify/download artifacts, upload both ZIPs and provide direct links.
+The final source checkpoint is `d76defb150b671f2f6a75b883a8372fc5ea2f2f5`.
+The [final Windows job](https://github.com/floewald/cansim/actions/runs/41486800159)
+passed all stages. Both editions are uploaded to the private
+[Windows toolkit draft release](https://github.com/floewald/cansim/releases/tag/untagged-deac7b691c422e60fdb4).
+All three assets were downloaded again from that release and match the Windows
+artifacts byte for byte; ZIP/member hashes and PE dependencies passed again.
+Download delivery is complete. Resume with the user's laptop walkthrough or a
+separately scoped native Vector provider slice; do not repeat this packaging job.
+
+Local reference frontend build and full regressions passed, including client
+configuration/grant preservation. Core integration passed (920 test executions),
+all 135 native desktop tests passed, and native/automation strict Clippy passed.
+Three packaging tests, Ruff, docs and diff checks passed. The Git conversion
+regression was red before the ARXML byte-preservation fix and green afterward.
+
+The actual-process MCP composition covers the same owner instance/revision,
+owner/client grant intersection, mutation, revocation and retained owner after
+detach. The final Windows job exercised it against the extracted release EXE.
+Targeted packaging review and the static-runtime follow-up have no open findings.
+
+Windows evidence includes the full frontend and MCP suites, 37 Vector software
+tests on Python 3.11, three package contracts, both relocated-folder Python →
+native CLI rehearsals, real packaged shared-owner MCP access and native window
+startup/close. `dumpbin` verified all three EXEs need no separate Visual C++
+runtime DLL. Downloaded artifact ZIP checksums and all 1,219 manifest file hashes
+passed locally; a second PE import inspection confirms that runtime fix.
+
+No interactive Windows/Copilot walkthrough, work-laptop policy acceptance,
+ARXML/ECU compatibility or physical behavior is claimed. The Vector CLI remains
+separate from native Run and physical MCP. The system WebView2 runtime is still
+required. Main and original UI/Vector/HIL worktrees are unchanged; the primary
+worktree retains its two modified HIL documents and untracked PulseView config.
 
 ### Windows checkout finding
 
-First Windows run41481365821 built frontend/CLI/MCP but failed the ARXML bridge
+First Windows run 41481365821 built frontend/CLI/MCP but failed the ARXML bridge
 fixture builder's LF-specific anchor. Git's Windows CRLF conversion reproduces
 that failure locally and would also change the packaged demo's pinned ARXML
 digest. `.gitattributes` now preserves ARXML bytes on every platform. A real Git
@@ -79,14 +100,15 @@ ARXML remain byte-exact while ordinary text still follows `core.autocrlf`.
 No parser normalization or imported artifact transformation is introduced.
 The next Windows run must pass the original bridge test and packaging gates.
 
-Run41483189546 passed every Windows build/test/package gate, including real
-native window startup, both extracted-folder rehearsals,37 Vector tests and
-the packaged shared-owner MCP regression. Downloaded ZIPs and all1219 manifest
+Run 41483189546 passed every Windows build/test/package gate, including real
+native window startup, both extracted-folder rehearsals, 37 Vector tests and
+the packaged shared-owner MCP regression. Downloaded ZIPs and all 1,219 manifest
 file entries matched their hashes; both editions contain identical executables.
 Post-build PE inspection nevertheless exposed `VCRUNTIME140.dll` imports in
 the CLI/MCP binaries (the Tauri desktop already includes that runtime). This
 could prevent AI access on a laptop without the Visual C++ redistributable.
 The portable CLI/MCP build now links its CRT statically with an explicit Windows
 target. A new Windows `dumpbin /DEPENDENTS` gate rejects separate VC runtime
-dependencies before packaging. Re-run the full Windows job before delivery;
-the previously green artifacts are retained as evidence, not the final download.
+dependencies before packaging. Final run41486800159 passed this gate and all
+execution checks. The earlier artifacts are retained as diagnostic evidence;
+the release uses only the final `d76defb` binaries.

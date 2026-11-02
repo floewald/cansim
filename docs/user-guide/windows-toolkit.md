@@ -1,5 +1,9 @@
 # Windows Cansim review toolkit
 
+The [current private review download](https://github.com/floewald/cansim/releases/tag/untagged-deac7b691c422e60fdb4)
+provides both editions built from `d76defb`. Sign into the repository's GitHub
+account to access the draft release assets.
+
 The desktop ZIP contains `Cansim.exe`, its sibling `cansim-automation.exe`, the
 CLI, Python panel examples and the experimental Vector tools. The VS Code ZIP
 contains those same binaries plus `Cansim.code-workspace`, authoring tasks and
@@ -7,6 +11,8 @@ the complete source snapshot. Read the included `START-HERE.txt`; extract the
 entire folder rather than moving only the executable. These are unsigned x64
 review builds requiring the system WebView2 runtime. Corporate installation
 policy and a permitted AI account remain the laptop owner's responsibility.
+The three native executables include their Visual C++ runtime; no separate
+Visual C++ redistributable is needed for them.
 
 Launch opens the [current Bench/Run workbench](workbench-reset.md). Launching
 does not open hardware. The virtual example works without Python, Rust or Node.
@@ -21,6 +27,8 @@ separate virtual session. See [MCP ownership and grants](virtual-ai-automation.m
 The VS Code tasks launch the included desktop, explicitly generate Python panel
 JSON, validate it with the included CLI, and optionally run an isolated virtual
 rehearsal. Generate needs Python 3.11 and executes the selected trusted source.
+Each task asks for a JSON path: generation requires a new filename, and
+validation/rehearsal use that same path. Existing generated files are preserved.
 Import its output through Project → Configuration source → Import JSON. The
 CLI rehearsal is separate from the desktop run; shared MCP is the way to inspect
 or operate that same desktop run. `source/` contains application source for code
