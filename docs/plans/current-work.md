@@ -11,8 +11,9 @@ The [portable tracer plan](vector-arxml-demo.md) and [laptop guide](../user-guid
 cover the opt-in CLI: inspect, separate action JSON, preview, real two-endpoint
 virtual rehearsal, explicit monitor and one-shot Vector submission. No native
 provider registration, cyclic rest-bus, CAPL, firmware or physical action.
-Software checks pass:37 package tests on Python3.12/3.14, packaged CLI smoke,
-offline Windows dependency resolution and `cargo xtask check`. Bundle and review
+Software checks pass:37 package tests on Python3.11/3.12/3.14, packaged CLI smoke,
+offline Windows dependency resolution for separate Python3.11 and3.12 bundles,
+and the prior `cargo xtask check`. Bundle and review
 closures are recorded in the plan. Windows/DLL, actual
 ARXML/ECU mapping and isolated HIL acceptance remain pending. This checkpoint
 has no push/merge instruction and does not integrate the unfinished UI trial.

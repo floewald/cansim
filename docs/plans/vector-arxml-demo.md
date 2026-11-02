@@ -99,8 +99,19 @@ cyclic traffic, E2E, NM or diagnostics requires a new reviewed behavior slice.
 
 ## Remaining acceptance and resume action
 
-Copy the prepared `target/cansim-vector-windows-py312.zip` to the work laptop.
-Use64-bit Python3.12 and `setup-windows.cmd`, then the package guide's `example`,
+Python 3.11 compatibility follow-up (2026-11-02): all 37 package tests and
+installed CLI example/preview/rehearsal pass on Python 3.11.15 on macOS. The
+bundle builder now accepts `--python-version 3.11` or `3.12` (default), selecting
+matching Windows x64 wheels and the matching installer interpreter. The 3.11
+ZIP passes integrity and offline Windows/cp311 dependency resolution checks.
+This packaging-only checkpoint leaves application/transport behavior and
+AI/API authority unchanged; Windows execution and hardware remain unverified.
+Ruff, Markdown and diff checks cover the small build/docs change; the earlier
+full core gate is not repeated for unchanged Rust/desktop sources.
+
+Copy `target/cansim-vector-windows-py311.zip` for 64-bit Python 3.11, or
+`target/cansim-vector-windows-py312.zip` for 64-bit Python 3.12, to the work laptop.
+Use the matching bundle's `setup-windows.cmd`, then the package guide's `example`,
 `preview` and `rehearse` commands. Inspect the actual ARXML there. Select the
 real message, every signal value and exact VN1640A serial/channel/bitrates;
 compare the preview with the working CANoe case before any physical access.

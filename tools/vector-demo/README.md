@@ -10,7 +10,9 @@ embedded in imported projects.
 
 ## Windows setup
 
-Use **64-bit Python 3.12**. The prepared Windows bundle includes pinned wheels;
+Use **64-bit Python 3.11 or 3.12**, with the matching `py311` or `py312`
+Windows bundle. Each includes pinned wheels and an installer for that Python
+minor version; the two bundles' binary wheels are not interchangeable.
 Vector's driver/XL runtime must be installed separately from Vector. No CANoe
 runtime is required for this adapter. Do not copy a Mac app binary to Windows.
 
@@ -31,8 +33,9 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt .
 ```
 
-Run these source commands inside `tools/vector-demo`. All commands below use
-the same `.venv\Scripts\cansim-vector.exe`; `cansim-vector` is shorthand if the
+Run these source commands inside `tools/vector-demo`; substitute `py -3.11`
+above when using Python 3.11. All commands below use the same
+`.venv\Scripts\cansim-vector.exe`; `cansim-vector` is shorthand if the
 venv is activated. macOS/Linux can run every offline command; hardware commands
 refuse those platforms.
 
@@ -175,3 +178,13 @@ No test opens hardware. Tests cover identity/offset/conversion near misses,
 missing values, stale review, audit/open/send faults, controller events, queue
 exhaustion and latest-value provenance. Native rendering and Windows/HIL are
 separate acceptance, not implied by this suite.
+
+To prepare an offline Windows bundle from a source checkout, with pip available:
+
+```text
+python build_bundle.py --python-version 3.11 --output ../../target/cansim-vector-windows-py311
+```
+
+Use `3.12` and an output ending in `py312` for the other supported bundle.
+The output directory must be new. Building downloads Windows x64 wheels; it
+does not run them or verify the Vector driver.
