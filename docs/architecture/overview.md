@@ -1213,3 +1213,27 @@ typed data. See [ADR 0003](../adr/0003-protocol-family-boundary.md).
 - Capture losslessly in the engine and render a controlled view of that stream.
 - Treat imported DBC/ARXML and Cansim workspace configuration as distinct.
 - Add a new external protocol only with a named acceptance contract and tests.
+
+
+## Portable Vector / ARXML integration tracer
+
+The opt-in [portable package](../../tools/vector-demo/README.md) is a separate
+experimental CLI composition: pure application policy and immutable CAN values,
+with inward ports implemented by cantools, python-can/XL and create-new JSONL
+audit adapters. It owns one process-local, one-use command scope and does not
+attach to the native desktop/ESP session or advertise an installed UI provider.
+The native Rust importer, recordings and guarded policy are unchanged.
+
+External ARXML is immutable and SHA256-bound. A Cansim action supplies all signal
+values and exact serial/channel/bitrate/format. A reviewed token plus fresh
+physical declaration permits one submission only after durable intent and final
+fault/expiry checks. Required audit failure inhibits dispatch; uncertain dispatch
+never retries. Driver queue acceptance, RX/TX-echo observations and ECU effect
+remain distinct. Monitor/latest projections retain original references and a
+labelled failure prefix. This private tracer JSON is not canonical native
+recording or cross-device time correlation.
+
+This probes external parser/driver boundaries before selecting a native adapter
+implementation. Matrix size limits are admission bounds, not performance proof.
+Windows/DLL, real-file compatibility, cyclic/diagnostic behavior and ECU/HIL
+acceptance remain open. Native shared UI/API integration is VXL2 in the backlog.

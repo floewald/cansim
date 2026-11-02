@@ -1,5 +1,22 @@
 # Current work — compact working document
 
+## Vector / ARXML Windows preparation — 2026-11-02
+
+User requests a VN1640A ECU demo on a Windows work laptop. The actual ARXML,
+known-good CANoe case and target function remain on that laptop, unavailable
+here. `codex/vector-arxml-demo` starts independently from synchronized main
+`b077bdb`; preserve the UI trial, primary edits and all HIL worktrees.
+
+The [portable tracer plan](vector-arxml-demo.md) and [laptop guide](../user-guide/vector-arxml-demo.md)
+cover the opt-in CLI: inspect, separate action JSON, preview, real two-endpoint
+virtual rehearsal, explicit monitor and one-shot Vector submission. No native
+provider registration, cyclic rest-bus, CAPL, firmware or physical action.
+Software checks pass:37 package tests on Python3.12/3.14, packaged CLI smoke,
+offline Windows dependency resolution and `cargo xtask check`. Bundle and review
+closures are recorded in the plan. Windows/DLL, actual
+ARXML/ECU mapping and isolated HIL acceptance remain pending. This checkpoint
+has no push/merge instruction and does not integrate the unfinished UI trial.
+
 ## Disconnected-servo policy wording — 2026-10-31
 
 On `codex/clarify-disconnected-actuator`, clarify the existing UI declaration:
