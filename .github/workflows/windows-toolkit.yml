@@ -22,6 +22,9 @@ jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 40
+    env:
+      # Avoid partial/conflicting toolchains preinstalled on hosted images.
+      RUSTUP_HOME: ${{ runner.temp }}/cansim-rustup
     defaults:
       run:
         shell: pwsh
