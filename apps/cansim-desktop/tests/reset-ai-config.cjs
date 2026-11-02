@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
+const exports_={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/aiConfig.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:exports_});
+const native={mcpServers:{cansim:{command:'C:\\Cansim folder\\cansim-automation.exe',args:['--desktop-endpoint','127.0.0.1:1234'],env:{CANSIM_DESKTOP_TOKEN:'test-only-secret'}}}};
+const format=exports_.formatAiConfig;
+const vscode=JSON.parse(format(JSON.stringify(native),'vscode'));
+assert.deepEqual(vscode,{servers:{cansim:{type:'stdio',...native.mcpServers.cansim}}});
+assert.ok(!vscode.servers.cansim.args.includes('--allow-virtual-control'),'formatting must not widen the grant');
+native.mcpServers.cansim.args.push('--allow-virtual-control');
+assert.deepEqual(JSON.parse(format(JSON.stringify(native),'vscode')).servers.cansim.args,native.mcpServers.cansim.args);
+assert.deepEqual(JSON.parse(format(JSON.stringify(native),'generic')),native);
+assert.equal(format(null,'vscode'),'');
+assert.throws(()=>format('{broken','vscode'));
+assert.throws(()=>format('{"mcpServers":{}}','vscode'));
+console.log('MCP client format preserves the shared owner, credential and exact grant.');

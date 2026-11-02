@@ -1,0 +1,80 @@
+CANSIM — WINDOWS REVIEW BUILD
+Source: @COMMIT@
+
+START THE TOOL
+1. Extract the entire ZIP into a new writable folder on your Windows x64 laptop.
+2. Open Cansim.exe. Keep cansim-automation.exe beside it.
+3. Bench contains the setup; Run contains panel, signals, nodes and trace.
+   In Virtual mode, Start and Step advance the software example. Stop, then
+   Save recording. No hardware is needed or opened by launch.
+
+No Rust, Node or Python installation is needed to start the desktop or MCP.
+The desktop needs Microsoft Edge WebView2 Runtime (normally present on Windows
+11). If absent, obtain it through your company's approved software installation:
+https://developer.microsoft.com/microsoft-edge/webview2/
+This private trial is unsigned. If corporate policy blocks it, ask IT to approve
+the build; do not disable protection or run it as administrator to bypass policy.
+Saved projects and recordings use the current user's app data, not this folder.
+
+USE AI WITH THE SAME DESKTOP RUN
+1. In Cansim open Project > Settings > AI / API access.
+2. Select Read only first, then Enable access.
+3. Select your client format and copy the displayed configuration into the
+   client's MCP settings. It references the included cansim-automation.exe.
+4. Ask: "Inspect Cansim's current session and capabilities. Report the current
+   phase and source. Do not start, replace or modify the run."
+5. For virtual operation, disable access, choose Virtual control, re-enable,
+   and replace the client configuration. Inspect the latest revision before
+   each mutation. Client settings cannot widen the desktop grant.
+
+The configuration contains a temporary credential. Keep it local; do not paste
+it in chat, commit it or share it. Disable access revokes it; an already admitted
+operation may finish. MCP disconnect does not stop the desktop's run. There is
+no physical hardware MCP control. Your chosen AI client may send project data
+to its model provider; use your employer's approved client and account.
+
+VS CODE / GITHUB COPILOT VERSION
+Open Cansim.code-workspace from the vscode ZIP. It contains the SAME desktop and
+MCP executables plus the complete source snapshot under source/. To inspect the
+application source, open source/ separately or disable its Explorer exclusion.
+You need VS Code with a permitted Copilot account/extension for chat.
+Use Terminal > Run Task > Cansim: Open desktop.
+Enable desktop AI access as above, choose VS Code / Copilot, and save the copied
+JSON into .vscode/mcp.json. That local credential file is ignored by Git.
+Use MCP: List Servers to start cansim, then select its tools in Copilot chat.
+The generated configuration uses the current executable path and credential;
+replace it after moving this folder or re-enabling access. No auto-approval,
+independent simulation fallback, extension installation or AI login is configured.
+
+EDIT PYTHON PANELS
+Requires Python 3.11; no Python package installation is needed for authoring.
+Edit examples/motor-workspace/rich-servo/config/workspace.py (setup) and
+examples/motor-workspace/rich-servo/panels/main.py (panel).
+Run the VS Code tasks Generate Python panel, then Validate generated panel.
+Generate explicitly executes those trusted Python files. Do not generate an
+unreviewed downloaded script. The app itself only imports inert JSON.
+In Cansim: Project > Configuration source > Import JSON; choose
+examples/motor-workspace/copilot.workspace.json, review, Apply, then save.
+The Rehearse task is a SEPARATE finite CLI virtual run, not the desktop run.
+
+VECTOR / ARXML
+vector-tools/ contains the experimental Windows/Python 3.11 adapter and offline
+dependency wheels. Run its setup-windows.cmd once and follow its README.md.
+It can inspect supported ARXML, preview/rehearse an exact command, monitor and
+explicitly submit one reviewed physical frame through Vector XL. The vendor
+driver must be installed separately. Nothing here automatically connects.
+The VN1640A is NOT yet a provider in the desktop Run view. Its CLI does not
+share desktop panels, traces, recordings or MCP authority. Cyclic rest-bus,
+NM/UDS, E2E/SecOC and general CANoe project compatibility are not implemented.
+
+CURRENT LIMITS
+This combines the current workbench trial, real application engine, shared MCP
+and experimental Vector tools. Bench remains a bounded motor profile, not a
+general arbitrary-ECU editor. The existing physical desktop path is the guarded
+ESP profile. Real ARXML/ECU behavior, Windows laptop integration and physical
+bench acceptance still require review. Software checks do not prove ECU motion.
+
+Documentation for this exact source:
+https://github.com/floewald/cansim/tree/@COMMIT@/docs/user-guide
+BUILD.json records source identity and file hashes. SHA256SUMS.txt accompanies
+the downloadable ZIPs. Source and build tools are in the vscode package.

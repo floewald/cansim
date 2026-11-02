@@ -1,5 +1,15 @@
 # Current work — compact working document
 
+## Windows toolkit delivery — 2026-11-02
+
+The user requested the full desktop plus MCP and a VS Code/Copilot variant.
+The [Windows toolkit plan](windows-toolkit.md) supersedes the adapter-only
+download as the active outcome. `codex/windows-toolkit` combines the existing
+UI and Vector checkpoints in a separate worktree; preserve all original trees.
+Build/package verification is pending. The historical no-push statements below
+describe earlier UI checkpoints; the current request includes GitHub delivery
+of these combined review artifacts, not a main merge or physical action.
+
 ## Fresh workbench UI experiment — 2026-11-01
 
 The user requested a fresh UI trial because the previous shell remained too

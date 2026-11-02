@@ -22,8 +22,10 @@ your MCP client's settings. The config contains an absolute executable path,
 It is a temporary credential: treat the copied configuration as a secret. It is
 not automatically saved, exported or copied. The adapter binary must exist;
 development lookup uses its sibling path or this checkout's debug build, not
-an unverified executable from PATH. This is development integration, not an
-installer/packaged-sidecar promise.
+an unverified executable from PATH. The [Windows review toolkit](windows-toolkit.md)
+packages that sibling binary; source checkouts still require the build above.
+In the fresh workbench use **Project → Settings → AI/API access** and choose
+the client configuration format.
 
 On macOS, loading a definition from Documents may pause for the app's folder
 permission prompt. This is separate from simulation state or AI access. Grant

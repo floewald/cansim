@@ -26,6 +26,7 @@ protocol semantics or authority do.
 
 | If you want to… | Start here |
 | --- | --- |
+| Run the packaged Windows desktop with MCP or VS Code/Copilot | [Windows toolkit](user-guide/windows-toolkit.md): same desktop/MCP binaries, Python authoring examples and separate experimental Vector tools. |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
 | Try the new Bench → Run workflow | [Fresh workbench trial](user-guide/workbench-reset.md): separate launch, gateway wizard, project versions, panel editing within Run, Python source view and guarded operation. |

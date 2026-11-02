@@ -17,6 +17,7 @@
 /apps/cansim-desktop/src-tauri/icons/StoreLogo.png
 
 # Test, coverage, and tooling output
+**/__pycache__/
 /coverage/
 /playwright-report/
 /test-results/

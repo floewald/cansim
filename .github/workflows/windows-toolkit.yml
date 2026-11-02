@@ -1,0 +1,85 @@
+name: Windows toolkit review build
+
+# Explicit branch-scoped artifact delivery, not activation of general PR CI.
+on:
+  push:
+    branches: [codex/windows-toolkit]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: apps/cansim-desktop/.node-version
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Reference frontend runtime and build
+        working-directory: apps/cansim-desktop
+        run: |
+          npm install --global npm@11.19.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run test:frontend
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build CLI and MCP; exercise real Windows MCP boundary
+        run: |
+          cargo build --locked --release -p cansim-cli -p cansim-automation
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p cansim-automation
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build Windows workbench
+        working-directory: apps/cansim-desktop
+        run: |
+          npm run tauri -- build --config tauri.windows.conf.json --no-bundle
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Vector software checks and offline dependency bundle
+        run: |
+          python -m pip install -r tools/vector-demo/requirements-lock.txt ./tools/vector-demo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tools/vector-demo/tests
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/vector-demo/build_bundle.py --python-version 3.11 --output target/vector-py311
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Assemble and verify extracted folders
+        run: |
+          python -m unittest discover -s tools/windows-toolkit -p 'test_*.py'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/windows-toolkit/assemble.py --binaries target/release --vector target/vector-py311 --output target/toolkit
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive target/toolkit/cansim-desktop-windows-x64.zip 'target/Extracted Desktop'
+          python tools/windows-toolkit/smoke.py 'target/Extracted Desktop'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:CANSIM_TEST_PACKAGED_AUTOMATION = (Resolve-Path 'target/Extracted Desktop/cansim-automation.exe').Path
+          cargo test --locked -p cansim-automation --test packaged_shared_stdio
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item Env:CANSIM_TEST_PACKAGED_AUTOMATION
+          ./tools/windows-toolkit/window-smoke.ps1 -Folder 'target/Extracted Desktop'
+          Expand-Archive target/toolkit/cansim-vscode-windows-x64.zip 'target/Extracted Copilot'
+          python tools/windows-toolkit/smoke.py 'target/Extracted Copilot'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Upload verified downloads
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cansim-windows-toolkit-${{ github.sha }}
+          path: |
+            target/toolkit/*.zip
+            target/toolkit/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

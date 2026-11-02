@@ -1,0 +1,12 @@
+{
+  "productName": "Cansim",
+  "identifier": "io.github.floewald.cansim.workbench-reset",
+  "app": {
+    "windows": [{
+      "label": "main", "title": "Cansim workbench", "url": "workbench-reset.html",
+      "width": 1280, "height": 820, "minWidth": 960, "minHeight": 600,
+      "dragDropEnabled": false
+    }]
+  },
+  "bundle": {"active": false}
+}
