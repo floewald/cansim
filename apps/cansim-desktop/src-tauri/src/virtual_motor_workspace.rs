@@ -55,6 +55,7 @@ pub(crate) enum Control {
     Stop {},
     Advance { delta_ms: u64 },
     Target { action_id: String },
+    Input { input_id: String, value: u16 },
     NewRun {},
     SaveRecording {},
     DiscardRecording {},
@@ -69,6 +70,17 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    fn load_bench(&self, document: &str, expected_revision: &str) -> Result<Snapshot, String> {
+        let expected = decimal(expected_revision, true)?;
+        let bench = cansim_workspace_local::parse_servo_workbench_json(document.as_bytes())?;
+        let definition = bench.virtual_workspace()?;
+        let snapshot = self
+            .0
+            .lock()
+            .map_err(|_| "virtual workspace lock unavailable")?
+            .open(definition, Some(expected))?;
+        Ok(Snapshot::from_application(snapshot))
+    }
     fn arxml_watch(
         &self,
         instance_id: &str,
@@ -266,6 +278,9 @@ impl NativeVirtualMotorWorkspace {
             Control::Stop {} => VirtualAutomationOperation::Stop,
             Control::Advance { delta_ms } => VirtualAutomationOperation::Advance { delta_ms },
             Control::Target { action_id } => VirtualAutomationOperation::Action { action_id },
+            Control::Input { input_id, value } => {
+                VirtualAutomationOperation::Input { input_id, value }
+            }
             Control::NewRun {} => VirtualAutomationOperation::NewRun,
             Control::SaveRecording {} => unreachable!(),
             Control::DiscardRecording {} => unreachable!(),
@@ -811,6 +826,22 @@ pub(crate) async fn load_virtual_motor_workspace(
     .await
     .map_err(|e| e.to_string())?
 }
+#[tauri::command]
+pub(crate) async fn load_servo_workbench_virtual(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    document: String,
+    expected_revision: String,
+) -> Result<Snapshot, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        state.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        state.load_bench(&document, &expected_revision)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ServoPanelDraftInput {
@@ -961,6 +992,17 @@ pub(crate) fn open_virtual_recording(
     recording_id: String,
 ) -> Result<Job, String> {
     state.open_recording(&recording_id)
+}
+#[tauri::command]
+pub(crate) fn close_virtual_recording_inspection(
+    state: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    inspection_id: String,
+) -> Result<(), String> {
+    state
+        .0
+        .lock()
+        .map_err(|_| "virtual workspace lock unavailable")?
+        .close_recording_inspection(&inspection_id)
 }
 #[tauri::command]
 pub(crate) fn read_virtual_recording(
@@ -2314,6 +2356,185 @@ mod tests {
         assert_eq!(recovered.token, fresh.token);
         assert_eq!(recovered.virtual_time_ns, "0");
         assert_eq!(recovered.phase, "ready");
+    }
+
+    #[test]
+    fn python_import_preview_to_bench_to_native_owner_uses_the_generated_panel() {
+        use std::{fs, process::Command};
+        let temp =
+            std::env::temp_dir().join(format!("cansim-native-import-{}", std::process::id()));
+        fs::create_dir(&temp).unwrap();
+        fs::create_dir(temp.join("config")).unwrap();
+        fs::create_dir(temp.join("panels")).unwrap();
+        fs::write(temp.join("config/workspace.py"), "low = TargetAction(id='low', target_ticks=400)\nhigh = TargetAction(id='custom-high', target_ticks=550)\nworkspace = MotorWorkspace(name='Python import bench', status_period_ms=50, actions=(low, high))\n").unwrap();
+        fs::write(temp.join("panels/main.py"), "panel = Panel(title='Python controls')\npanel.button('Move from Python', action=actions['custom-high'])\npanel.value('Position', source=motor.reported_actual_ticks)\n").unwrap();
+        let path = temp.join("generated.json");
+        let generated = Command::new("python3")
+            .arg(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../../examples/motor-workspace/generate.py"),
+            )
+            .args([
+                "--workspace",
+                temp.to_str().unwrap(),
+                "--output",
+                path.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            generated.status.success(),
+            "{}",
+            String::from_utf8_lossy(&generated.stderr)
+        );
+        let document = include_str!("../../../../examples/servo-workbench/servo.bench.json");
+        let native = NativeVirtualMotorWorkspace::default();
+        let preview = crate::servo_workbench::prepare_servo_workbench(
+            document.into(),
+            Some(fs::read_to_string(path).unwrap()),
+        )
+        .unwrap();
+        assert!(
+            native.current().is_err(),
+            "preview cannot create a native run"
+        );
+        let json = serde_json::to_value(preview).unwrap();
+        let imported = json["document"].as_str().unwrap();
+        let ready = native.load_bench(imported, "0").unwrap();
+        assert_eq!(ready.name, "Python import bench");
+        assert_eq!(ready.phase, "ready");
+        let panel = serde_json::to_value(&ready.panel).unwrap();
+        assert_eq!(panel["title"], "Python controls");
+        assert_eq!(panel["widgets"][0]["label"], "Move from Python");
+        native.control(&ready.token, Control::Start {}).unwrap();
+        assert!(
+            native
+                .load_bench(imported, &native.current().unwrap().revision)
+                .is_err()
+        );
+        native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "custom-high".into(),
+                },
+            )
+            .unwrap();
+        native
+            .control(&ready.token, Control::Advance { delta_ms: 50 })
+            .unwrap();
+        let observed = native.current().unwrap();
+        assert_eq!(observed.latest_status.as_ref().unwrap().target_ticks, 550);
+        assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 5);
+        assert!(!observed.observations.is_empty());
+        fs::remove_dir_all(temp).unwrap();
+    }
+
+    #[test]
+    fn servo_workbench_load_copies_edited_panel_and_uses_the_real_owner() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let mut document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../examples/servo-workbench/servo.bench.json"
+        ))
+        .unwrap();
+        document["name"] = "Edited servo bench".into();
+        document["workspace"]["actions"][1]["target_ticks"] = 550.into();
+        let ready = native.load_bench(&document.to_string(), "0").unwrap();
+        assert_eq!(ready.name, "Edited servo bench");
+        assert!(ready.cyclic_command.is_none());
+        assert!(ready.panel.is_some());
+        assert!(native.load_bench(&document.to_string(), "0").is_err());
+        native.control(&ready.token, Control::Start {}).unwrap();
+        document["workspace"]["actions"][1]["target_ticks"] = 600.into();
+        assert!(
+            native
+                .load_bench(&document.to_string(), &native.current().unwrap().revision)
+                .is_err()
+        );
+        native
+            .control(
+                &ready.token,
+                Control::Target {
+                    action_id: "high".into(),
+                },
+            )
+            .unwrap();
+        native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let observed = native.current().unwrap();
+        assert_eq!(observed.latest_status.as_ref().unwrap().target_ticks, 550);
+        assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 10);
+    }
+
+    #[test]
+    fn rich_panel_input_native_dto_uses_the_frozen_owner_and_original_status() {
+        let native = NativeVirtualMotorWorkspace::default();
+        let mut document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../examples/servo-workbench/servo.bench.json"
+        ))
+        .unwrap();
+        document["workspace"] = serde_json::from_str(include_str!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        let ready = native.load_bench(&document.to_string(), "0").unwrap();
+        let panel = serde_json::to_value(&ready.panel).unwrap();
+        assert_eq!(panel["widgets"][0]["kind"], "targetInput");
+        assert_eq!(panel["widgets"][0]["step"], 5);
+        assert!(panel["widgets"][3]["value"].is_null());
+        let mut running = native.control(&ready.token, Control::Start {}).unwrap();
+        for value in [399, 552, 601] {
+            assert!(
+                native
+                    .control_at(
+                        &running.token,
+                        &running.revision,
+                        Control::Input {
+                            input_id: "target".into(),
+                            value
+                        }
+                    )
+                    .is_err()
+            );
+            // Refusals keep an operation receipt/revision, but no engine command or time.
+            running = native.current().unwrap();
+            assert!(running.requested_target_ticks.is_none());
+            assert_eq!(running.virtual_time_ns, "0");
+            assert!(running.observations.is_empty());
+        }
+        native
+            .control_at(
+                &running.token,
+                &running.revision,
+                Control::Input {
+                    input_id: "target".into(),
+                    value: 550,
+                },
+            )
+            .unwrap();
+        assert!(
+            native
+                .control_at(
+                    &running.token,
+                    &running.revision,
+                    Control::Input {
+                        input_id: "target".into(),
+                        value: 500
+                    }
+                )
+                .is_err(),
+            "old input revision cannot issue another command"
+        );
+        let observed = native
+            .control(&ready.token, Control::Advance { delta_ms: 100 })
+            .unwrap();
+        let panel = serde_json::to_value(&observed.panel).unwrap();
+        assert_eq!(panel["widgets"][0]["value"], 550);
+        assert_eq!(panel["widgets"][3]["kind"], "gauge");
+        assert_eq!(panel["widgets"][3]["value"], 10);
+        assert_eq!(observed.latest_status.as_ref().unwrap().target_ticks, 550);
+        assert_eq!(observed.latest_status.as_ref().unwrap().actual_ticks, 10);
     }
 
     #[test]

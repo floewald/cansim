@@ -34,6 +34,61 @@ fn tool(server: &mut McpServer, id: u64, name: &str, args: Value) -> Value {
 const DOCUMENT: &str = include_str!("../../../examples/motor-workspace/bench.workspace.json");
 
 #[test]
+fn servo_bench_prepare_reuses_shared_validation_without_starting_a_source() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let mut server =
+        McpServer::shared(owner.clone(), Arc::new(AtomicBool::new(true)), false).unwrap();
+    init(&mut server);
+    let document = include_str!("../../../examples/servo-workbench/servo.bench.json");
+    let response = tool(
+        &mut server,
+        2,
+        "cansim_servo_bench_prepare",
+        json!({"document":document}),
+    );
+    let content = &response["result"]["structuredContent"];
+    assert_eq!(content["ownership"], "inert_draft");
+    let bench = cansim_workspace_local::parse_servo_workbench_json(
+        content["document"].as_str().unwrap().as_bytes(),
+    )
+    .unwrap();
+    let virtual_input = cansim_workspace_local::parse_motor_workspace_json(
+        content["virtual_document"].as_str().unwrap().as_bytes(),
+    )
+    .unwrap();
+    assert_eq!(virtual_input, bench.virtual_workspace().unwrap());
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    assert!(owner.lock().unwrap().current().is_err());
+
+    let mut workspace: Value = serde_json::from_str(document).unwrap();
+    workspace = workspace["workspace"].take();
+    workspace["name"] = "API import".into();
+    workspace["actions"][1]["target_ticks"] = 550.into();
+    let imported = tool(
+        &mut server,
+        3,
+        "cansim_servo_bench_prepare",
+        json!({"document":document,"workspace_document":workspace.to_string()}),
+    );
+    let prepared = &imported["result"]["structuredContent"];
+    let bench = cansim_workspace_local::parse_servo_workbench_json(
+        prepared["document"].as_str().unwrap().as_bytes(),
+    )
+    .unwrap();
+    assert_eq!(bench.spec().name, "API import");
+    assert_eq!(bench.spec().workspace.spec().actions[1].target_ticks, 550);
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    let bad = tool(
+        &mut server,
+        4,
+        "cansim_servo_bench_prepare",
+        json!({"document":document,"workspace_document":"{}"}),
+    );
+    assert_eq!(bad["result"]["isError"], true);
+    assert!(owner.lock().unwrap().current().is_err());
+}
+
+#[test]
 fn servo_panel_draft_is_read_only_structured_and_uses_the_same_validated_bytes() {
     let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
     let mut bridge = DesktopBridge::start(owner.clone(), false).unwrap();
@@ -293,7 +348,7 @@ fn shared_read_only_and_revocation_refuse_without_engine_mutation() {
             .as_array()
             .unwrap()
             .len(),
-        10
+        11
     );
     assert!(
         tool(
@@ -365,7 +420,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 24 } else { 10 }
+            if writable { 26 } else { 11 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(

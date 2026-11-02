@@ -174,6 +174,36 @@ fn actual_socket_jobs_share_recording_identity_and_original_reader_facts() {
     let historical = wait(&mut reader, &opened["id"]);
     assert_eq!(historical["page"]["facts"], read["page"]["facts"]);
     assert_eq!(historical["page"]["profile"], "motor-target-v1");
+    // A read-only socket client owns reader lifetime, never file deletion or a run.
+    assert!(
+        reader
+            .call_tool(
+                "cansim_recording_close",
+                &raw(json!({"inspection_id":"foreign"}))
+            )
+            .unwrap()["isError"]
+            .as_bool()
+            .unwrap()
+    );
+    for _ in 0..2 {
+        let released = call(
+            &mut reader,
+            "cansim_recording_close",
+            json!({"inspection_id":historical["inspection_id"]}),
+        );
+        assert_eq!(released["closed"], true);
+    }
+    assert!(reader.call_tool("cansim_recording_page", &raw(json!({"inspection_id":historical["inspection_id"],"first_sequence":"1","limit":1}))).unwrap()["isError"].as_bool().unwrap());
+    let reopened = call(
+        &mut reader,
+        "cansim_recording_catalog_open",
+        json!({"recording_id":candidates[0]["id"]}),
+    );
+    let reopened = wait(&mut reader, &reopened["id"]);
+    assert_eq!(
+        reopened["page"]["facts"], historical["page"]["facts"],
+        "release leaves saved evidence unchanged"
+    );
     assert_eq!(
         call(&mut reader, "cansim_session_inspect", json!({}))["has_workspace"],
         false
@@ -359,7 +389,7 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
     // connection notification to establish any permission.
     let meta = json!({"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{"virtualControl":true}});
     let listed = request("tools/list", json!({"_meta":meta}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 16);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 18);
     for name in ["cansim_recording_discover", "cansim_recording_catalog_open"] {
         assert!(
             listed["result"]["tools"]

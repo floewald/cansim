@@ -23,6 +23,8 @@ pub fn serialize_motor_panel_workspace_json(
         .widgets
         .iter()
         .map(|widget| match widget {
+            MotorWorkspaceWidget::TargetInput { label, input_id, minimum, maximum, step, initial } => json!({"kind":"target_input","label":label,"input_id":input_id,"minimum":minimum,"maximum":maximum,"step":step,"initial":initial}),
+            MotorWorkspaceWidget::Gauge { label, source, minimum, maximum } => json!({"kind":"gauge","label":label,"source":source.id(),"minimum":minimum,"maximum":maximum}),
             MotorWorkspaceWidget::Button { label, action_id } => {
                 json!({"kind":"button","label":label,"action_id":action_id})
             }

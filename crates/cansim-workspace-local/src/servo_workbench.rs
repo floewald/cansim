@@ -1,0 +1,148 @@
+//! Bounded Cansim-owned bench data. Direct nested parsing preserves duplicate keys.
+use crate::{parse_motor_workspace_json, serialize_motor_panel_workspace_json};
+use cansim_application::{
+    BenchPlacement, CanChannelBinding, ServoWorkbenchDefinition, ServoWorkbenchSpec,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
+
+pub const MAX_SERVO_WORKBENCH_BYTES: usize = 32_768;
+
+/// Shared desktop/API authoring composition. Both documents remain inert data.
+pub fn prepare_servo_workbench_json(
+    bytes: &[u8],
+    workspace: Option<&[u8]>,
+) -> Result<ServoWorkbenchDefinition, String> {
+    let bench = parse_servo_workbench_json(bytes)?;
+    match workspace {
+        Some(bytes) => bench.with_imported_workspace(parse_motor_workspace_json(bytes)?),
+        None => Ok(bench),
+    }
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Document {
+    version: u32,
+    kind: String,
+    name: String,
+    network: String,
+    controller: String,
+    ecu: String,
+    gateway: Option<Gateway>,
+    virtual_cycle_ms: Option<u64>,
+    placement: Vec<Placement>,
+    workspace: Box<RawValue>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Gateway {
+    provider: String,
+    endpoint: String,
+    channel: u8,
+    nominal_bitrate_bps: u32,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Placement {
+    id: String,
+    x: u8,
+    y: u8,
+}
+
+pub fn parse_servo_workbench_json(bytes: &[u8]) -> Result<ServoWorkbenchDefinition, String> {
+    if bytes.len() > MAX_SERVO_WORKBENCH_BYTES {
+        return Err("bench exceeds 32768 bytes".into());
+    }
+    let d: Document = serde_json::from_slice(bytes).map_err(|e| format!("bench JSON: {e}"))?;
+    if d.version != 1 || d.kind != "servo-workbench" {
+        return Err("expected version 1 servo-workbench".into());
+    }
+    let gateway = d
+        .gateway
+        .map(|g| {
+            CanChannelBinding::new(
+                &d.network,
+                g.provider,
+                g.endpoint,
+                g.channel,
+                g.nominal_bitrate_bps,
+            )
+            .map_err(|e| e.to_string())
+        })
+        .transpose()?;
+    ServoWorkbenchDefinition::validate(ServoWorkbenchSpec {
+        name: d.name,
+        network: d.network,
+        controller: d.controller,
+        ecu: d.ecu,
+        gateway,
+        virtual_cycle_ms: d.virtual_cycle_ms,
+        placement: d
+            .placement
+            .into_iter()
+            .map(|p| BenchPlacement {
+                id: p.id,
+                x: p.x,
+                y: p.y,
+            })
+            .collect(),
+        workspace: parse_motor_workspace_json(d.workspace.get().as_bytes())?,
+    })
+}
+
+pub fn serialize_servo_workbench_json(bench: &ServoWorkbenchDefinition) -> Result<Vec<u8>, String> {
+    let s = bench.spec();
+    let workspace = String::from_utf8(serialize_motor_panel_workspace_json(&s.workspace)?)
+        .map_err(|e| e.to_string())?;
+    let d = Document {
+        version: 1,
+        kind: "servo-workbench".into(),
+        name: s.name.clone(),
+        network: s.network.clone(),
+        controller: s.controller.clone(),
+        ecu: s.ecu.clone(),
+        virtual_cycle_ms: s.virtual_cycle_ms,
+        gateway: s.gateway.as_ref().map(|g| Gateway {
+            provider: g.provider_key().into(),
+            endpoint: g.endpoint().into(),
+            channel: g.channel(),
+            nominal_bitrate_bps: g.nominal_bitrate_bps(),
+        }),
+        placement: s
+            .placement
+            .iter()
+            .map(|p| Placement {
+                id: p.id.clone(),
+                x: p.x,
+                y: p.y,
+            })
+            .collect(),
+        workspace: RawValue::from_string(workspace).map_err(|e| e.to_string())?,
+    };
+    let bytes = serde_json::to_vec_pretty(&d).map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_SERVO_WORKBENCH_BYTES {
+        return Err("bench exceeds 32768 bytes".into());
+    }
+    Ok(bytes)
+}
+
+/// Explicit virtual projection for API clients using the existing workspace owner.
+pub fn servo_workbench_virtual_json(bench: &ServoWorkbenchDefinition) -> Result<String, String> {
+    let definition = bench.virtual_workspace()?;
+    let mut value: serde_json::Value = serde_json::from_slice(
+        &serialize_motor_panel_workspace_json(&bench.spec().workspace)?,
+    )
+    .map_err(|e| e.to_string())?;
+    value["name"] = bench.spec().name.clone().into();
+    if let Some(c) = definition.spec().cyclic_command.as_ref() {
+        value["version"] = 3.into();
+        value["cyclic_command"] = serde_json::json!({"name":c.name,"can_id":c.can_id,"extended":c.extended,
+            "frame_form":c.frame_form,"dlc":c.dlc,"period_ms":c.period_ms,
+            "signal":{"name":c.signal.name,"start_bit":c.signal.start_bit,"bit_length":c.signal.bit_length,
+            "byte_order":c.signal.byte_order,"minimum":c.signal.minimum,"maximum":c.signal.maximum}});
+    }
+    let text = serde_json::to_string(&value).map_err(|e| e.to_string())?;
+    // Do not return a projection that the ordinary strict owner input cannot consume.
+    parse_motor_workspace_json(text.as_bytes())?;
+    Ok(text)
+}

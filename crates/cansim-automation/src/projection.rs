@@ -150,6 +150,16 @@ pub(crate) fn snapshot(instance: &str, snapshot: VirtualAutomationSnapshot) -> V
         "limits":{"raw_window":64,"operation_receipts":64,"duration_ms":60000,"input_actions":256},
         "evidence":"Original virtual observations; display omission is not bus loss. Latest status may reference an evicted row. Model position is not measured hardware. No durable recording/audit."
     });
+    if let Some(panel) = s.panel {
+        let inputs: Vec<_> = panel.widgets.iter().filter_map(|widget| {
+            if let cansim_application::MotorWorkspaceWidget::TargetInput { label, input_id, minimum, maximum, step, initial }=widget {
+                Some(json!({"id":input_id,"label":label,"source":"motor.requested_target_ticks","unit":"ticks","minimum":minimum,"maximum":maximum,"step":step,"initial":initial}))
+            } else {None}
+        }).collect();
+        if !inputs.is_empty() {
+            value["inputs"] = json!(inputs);
+        }
+    }
     // Legacy synchronous projections retain their exact previous shape.
     if recording_available || current_job.is_some() || current_recording.is_some() {
         value["recording_available"] = json!(recording_available);

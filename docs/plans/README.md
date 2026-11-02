@@ -9,6 +9,10 @@ slice plan. Use the [MVP milestone roadmap](mvp-milestone-roadmap.md) for the
 broader delivery sketch. The [backlog](../backlog.md) remains the authoritative
 item index; do not read every historical plan before a bounded change.
 
+The [servo workbench cycle](servo-workbench-cycle.md) is the current fresh UI
+trial: one inert project through gateway setup, panel authoring, virtual
+rehearsal and guarded panel-driven physical operation.
+
 The [Python-defined servo-panel slice](python-defined-servo-panel.md)
 implements separate config/panel authoring, inert native validation and a small
 configurable renderer. Host-owned lifecycle and physical authority remain

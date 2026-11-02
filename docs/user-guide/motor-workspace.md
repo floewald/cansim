@@ -82,7 +82,7 @@ The example authoring workspace now separates behavior and layout:
 ```text
 examples/motor-workspace/servo/
   config/workspace.py    # workspace, status period, two fixed presets
-  panels/main.py         # ordered buttons, numeric values and indicators
+  panels/main.py         # ordered controls and readouts
 ```
 
 The generator supplies `MotorWorkspace`/`TargetAction` to the config file, and
@@ -159,6 +159,8 @@ Supported Python signatures:
 | --- | --- |
 | `Panel(title)` | Nonblank title, at most120 UTF-8 bytes, no control characters |
 | `panel.button(label, action=actions.low)` | Existing configured action object; host Start/Stop remain separate |
+| `panel.target_input(label, id="target", minimum=400, maximum=600, step=5, initial=500)` | Number/slider plus explicit Send in the fresh workbench; native frozen bounds/step validation; model ticks |
+| `panel.gauge(label, source=motor.reported_actual_ticks, minimum=0, maximum=1000)` | Read-only bounded gauge; unavailable until receipt |
 | `panel.value(label, source=motor.requested_target_ticks)` | Latest admitted intent; `None` before a target, not dispatch/controller proof |
 | `motor.reported_target_ticks` / `motor.reported_actual_ticks` | Numeric value sources from actual supported simulated status; unavailable before receipt, never fabricated zero |
 | `panel.indicator(label, source=motor.status_available)` | Whether supported status has been received; retained historical evidence, not freshness/health |
@@ -169,8 +171,10 @@ declaration order; labels obey the title bounds. Numeric units and raw status
 sequence/virtual-clock provenance remain host-owned. UI refresh/navigation do
 not advance time. Stopped runs retain historical readouts; New run clears them.
 After an uncertain reply the same Refresh/Stop recovery rules apply to custom
-buttons. No lifecycle widget, executable expression, arbitrary HTML, editable
-target or hardware endpoint is accepted.
+controls. No lifecycle widget, executable expression, arbitrary HTML, unbound
+input or hardware endpoint is accepted. Target input limits/step/initial and
+unique identifiers are validated by the generator and native owner; see the
+[rich panel constraints](python-panel-quickstart.md#bounded-inputs-and-gauges-in-the-fresh-workbench).
 
 Examples of actionable errors: `actions.missing: no configured action with this
 ID`, `button.action: use the exact configured action object`, or

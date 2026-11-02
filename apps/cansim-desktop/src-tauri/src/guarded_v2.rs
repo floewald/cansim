@@ -341,6 +341,11 @@ pub enum NativeAction {
         #[serde(rename = "targetTicks")]
         target_ticks: u16,
     },
+    WorkspaceInput {
+        #[serde(rename = "inputId")]
+        input_id: String,
+        value: u16,
+    },
     WorkspaceTarget {
         #[serde(rename = "actionId")]
         action_id: String,
@@ -356,7 +361,7 @@ impl NativeAction {
                 GuardedMotorSessionV2Action::Target(target_ticks)
             }
             Self::Target { .. } => return Err("target must be 0..1000 ticks".into()),
-            Self::WorkspaceTarget { .. } => {
+            Self::WorkspaceTarget { .. } | Self::WorkspaceInput { .. } => {
                 return Err("named target requires a bound workspace".into());
             }
             Self::Neutral {} => {
@@ -380,10 +385,13 @@ impl NativeAction {
             Self::Target { .. } if servo_policy.is_some() => {
                 Err("powered servo uses explicit neutral500 or bound reduced-range names, not numeric targets".into())
             }
-            Self::WorkspaceTarget { .. }
+            Self::WorkspaceTarget { .. } | Self::WorkspaceInput { .. }
                 if servo_policy.is_some_and(|p| p != GuardedMotorTargetPolicyV2::ServoReducedRange) => {
                     Err("send the separate neutral500 action before any named servo target".into())
                 }
+            Self::WorkspaceInput { input_id, value } => Ok(GuardedMotorSessionV2Action::Target(
+                binding.ok_or("no workspace inputs bound to this attempt")?.input_target_for(input_id, *value).map_err(|e|e.to_string())?
+            )),
             Self::WorkspaceTarget { action_id } => Ok(GuardedMotorSessionV2Action::Target(
                 binding
                     .ok_or("no workspace actions bound to this attempt")?
@@ -1303,6 +1311,39 @@ impl NativeGuardedV2 {
                 .map_err(|error| error.to_string())?,
         )
     }
+    fn bind_bench(
+        &self,
+        id: &str,
+        token: &str,
+        document: &str,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        self.check_workspace_binding(id, token)?;
+        let bench = cansim_workspace_local::parse_servo_workbench_json(document.as_bytes())?;
+        let gateway = bench
+            .spec()
+            .gateway
+            .as_ref()
+            .ok_or("bench has no gateway")?;
+        cansim_application::CanSetupProvider::validate_intent(
+            &cansim_esp32_serial::Esp32GuardedSetupProvider,
+            gateway,
+        )
+        .map_err(|e| e.to_string())?;
+        {
+            let rows = self.lock()?;
+            let r = rows.get(id).ok_or("unknown guarded attempt")?;
+            if r.port != gateway.endpoint()
+                || r.configured_network.as_ref() != Some(&bench.spec().network)
+            {
+                return Err("bench gateway does not match this attempt".into());
+            }
+        }
+        // Only the explicitly panel-driven physical definition is copied. The
+        // separately named virtual rehearsal schedule never enters this owner.
+        let binding = GuardedWorkspaceActions::from_definition(&bench.spec().workspace)
+            .map_err(|e| e.to_string())?;
+        self.install_workspace(id, token, binding)
+    }
     fn install_workspace(
         &self,
         id: &str,
@@ -1577,6 +1618,20 @@ pub async fn bind_guarded_v2_workspace_actions(
             &selection_token,
             Path::new(&path),
         )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn bind_guarded_v2_servo_workbench(
+    app: tauri::AppHandle,
+    attempt_id: String,
+    selection_token: String,
+    document: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>()
+            .bind_bench(&attempt_id, &selection_token, &document)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1919,6 +1974,62 @@ mod tests {
     }
 
     #[test]
+    fn declared_input_cannot_alias_neutral_or_escape_frozen_bounds() {
+        let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        let map = GuardedWorkspaceActions::from_definition(&definition).unwrap();
+        let preflight = servo_preflight().validate().unwrap();
+        preflight.validate_actions(&map).unwrap();
+        let mut wide: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        wide["panel"]["widgets"][0]["maximum"] = 1000.into();
+        let wide =
+            cansim_workspace_local::parse_motor_workspace_json(&serde_json::to_vec(&wide).unwrap())
+                .unwrap();
+        let wide_map = GuardedWorkspaceActions::from_definition(&wide).unwrap();
+        assert!(
+            preflight.validate_actions(&wide_map).is_err(),
+            "a valid virtual input must not widen powered authority"
+        );
+        let action = NativeAction::WorkspaceInput {
+            input_id: "target".into(),
+            value: 550,
+        };
+        assert!(action.resolve(None, None).is_err());
+        assert!(
+            action
+                .resolve(
+                    Some(&map),
+                    Some(GuardedMotorTargetPolicyV2::ServoNeutralRequired)
+                )
+                .is_err()
+        );
+        assert_eq!(
+            action
+                .resolve(
+                    Some(&map),
+                    Some(GuardedMotorTargetPolicyV2::ServoReducedRange)
+                )
+                .unwrap(),
+            GuardedMotorSessionV2Action::Target(550)
+        );
+        for value in [399, 552, 601] {
+            assert!(
+                NativeAction::WorkspaceInput {
+                    input_id: "target".into(),
+                    value
+                }
+                .resolve(Some(&map), None)
+                .is_err()
+            );
+        }
+    }
+
+    #[test]
     fn guarded_v2_servo_neutral_is_canonical_not_numeric_or_named_alias() {
         assert!(
             serde_json::from_str::<NativeAction>(r#"{"kind":"neutral","targetTicks":600}"#)
@@ -1970,12 +2081,12 @@ mod tests {
 
     #[test]
     fn guarded_v2_servo_neutral_and_named_targets_share_one_restricted_audited_owner() {
-        servo_workspace_cycle(false);
+        servo_workspace_cycle(false, false);
     }
 
     #[test]
     fn guarded_v2_defined_panel_uses_the_same_restricted_owner_and_retains_staged_intent() {
-        servo_workspace_cycle(true);
+        servo_workspace_cycle(true, false);
     }
 
     fn generated_panel(directory: &Path) -> PathBuf {
@@ -2002,7 +2113,12 @@ mod tests {
         path
     }
 
-    fn servo_workspace_cycle(defined_panel: bool) {
+    #[test]
+    fn guarded_v2_servo_workbench_binds_exact_endpoint_then_uses_the_same_neutral_cycle() {
+        servo_workspace_cycle(true, true);
+    }
+
+    fn servo_workspace_cycle(defined_panel: bool, bench_document: bool) {
         let state = NativeGuardedV2::default();
         let leases = GatewayLeases::default();
         let (dir, settings) = fixture();
@@ -2015,6 +2131,9 @@ mod tests {
         let mut req = request();
         req.servo_disconnected = false;
         req.servo_preflight = Some(servo_preflight());
+        if bench_document {
+            req.configured_network = Some("Motor CAN".into());
+        }
         let live = state
             .start_with(
                 &leases,
@@ -2076,9 +2195,80 @@ mod tests {
         } else {
             safe_path
         };
-        let bound = state
-            .bind_workspace(&live.attempt_id, token, &safe_path)
+        let bound = if bench_document {
+            let mut document: serde_json::Value = serde_json::from_str(include_str!(
+                "../../../../examples/servo-workbench/servo.bench.json"
+            ))
             .unwrap();
+            document["gateway"] = serde_json::json!({"provider":"esp32-guarded-v2","endpoint":"wrong-endpoint","channel":0,"nominal_bitrate_bps":500000});
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            document["gateway"]["endpoint"] = "fake-endpoint".into();
+            state
+                .lock()
+                .unwrap()
+                .get_mut(&live.attempt_id)
+                .unwrap()
+                .configured_network = None;
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            state
+                .lock()
+                .unwrap()
+                .get_mut(&live.attempt_id)
+                .unwrap()
+                .configured_network = Some("Motor CAN".into());
+            for (field, bad) in [
+                ("provider", serde_json::json!("other")),
+                ("channel", serde_json::json!(1)),
+                ("nominal_bitrate_bps", serde_json::json!(250000)),
+            ] {
+                let original = document["gateway"][field].clone();
+                document["gateway"][field] = bad;
+                assert!(
+                    state
+                        .bind_bench(&live.attempt_id, token, &document.to_string())
+                        .is_err()
+                );
+                document["gateway"][field] = original;
+            }
+
+            document["workspace"]["actions"][0]["target_ticks"] = 399.into();
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            document["workspace"]["actions"][0]["target_ticks"] = 400.into();
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, "stale", &document.to_string())
+                    .is_err()
+            );
+            let bound = state
+                .bind_bench(&live.attempt_id, token, &document.to_string())
+                .unwrap();
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            assert!(
+                peer.lock().unwrap().controls.is_empty(),
+                "binding sends no control"
+            );
+            bound
+        } else {
+            state
+                .bind_workspace(&live.attempt_id, token, &safe_path)
+                .unwrap()
+        };
         let ready_binding =
             serde_json::to_value(bound.workspace_actions.as_ref().unwrap()).unwrap();
         // Subsequent edits are not executable input, nor a new binding.

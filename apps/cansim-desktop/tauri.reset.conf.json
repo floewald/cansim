@@ -1,0 +1,6 @@
+{
+  "productName": "Cansim Fresh Workbench",
+  "identifier": "io.github.floewald.cansim.workbench-reset",
+  "build": {"beforeDevCommand": "npm run dev:reset", "devUrl": "http://127.0.0.1:1424"},
+  "app": {"windows": [{"label": "main", "title": "Cansim · Fresh workbench", "url": "workbench-reset.html", "width": 1280, "height": 820, "minWidth": 960, "minHeight": 600, "dragDropEnabled": false}]}
+}
