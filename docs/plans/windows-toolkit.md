@@ -56,7 +56,7 @@ source-only ZIP as though it contains the requested Windows executables.
 
 ## Checkpoint
 
-### First laptop feedback repair — in progress
+### First laptop feedback repair
 
 Resume the same unmerged delivery branch at `d3ef14c`; this repairs the delivered
 toolkit rather than introducing a native Vector provider. The supplied synthetic
@@ -87,15 +87,42 @@ Final gates: package Python tests, setup/assembly contracts, Ruff, docs/diff;
 Windows build plus extracted-folder checks for corrected downloads. Reuse the
 unchanged Rust/native implementation evidence below; no physical access.
 
-Local checkpoint:50 Vector/package tests pass on Python3.11 (one Windows CMD
-process test skipped on macOS), three assembly contracts pass, Ruff and docs/diff
+Local checkpoint:49 Vector/package tests pass on Python3.11, with one Windows CMD
+process test skipped on macOS; three assembly contracts pass, Ruff and docs/diff
 pass. The red-first tests exposed the former missing error codes/raw diagnostics,
 concealed discovery failure and absent explicit-interpreter route before repair.
 The supplied repeat/unique fixture reproduces in both actual parsers; this
 establishes the rejection mechanism, not private-input compatibility. Targeted
-read-only review passed with no P1/P2 findings. Next: Windows CMD route tests,
-actual isolated offline install from the built wheel in a folder with spaces,
-installed preview/rehearsal and refusal checks, then corrected toolkit downloads.
+read-only review passed with no P1/P2 findings. Windows subsequently passed all50
+tests, the actual isolated offline install from the built wheel in a folder with
+spaces, installed preview/rehearsal and existing-environment/wrong-ABI refusals.
+
+Windows run41497887993 passed all50 tests, the actual explicit-interpreter offline
+install and installed-wheel preview/rehearsal, plus the frontend gate. It then
+failed before Rust compilation because the hosted image's existing toolchain
+conflicted at `cargo-clippy.exe`. The first isolation edit used an unavailable
+workflow context and was rejected before a job started (run41498360793). The
+corrected workflow sets `RUSTUP_HOME` through the initialized runner environment.
+[Run41498518090](https://github.com/floewald/cansim/actions/runs/41498518090) at
+`84eef5815295fdf8d56defd4f7bdc9d383033b78` passed every stage: Python and frontend
+checks, CLI/MCP build/tests, native build/startup, runtime dependencies, packaged
+shared-owner MCP and both extracted-folder panel rehearsals. Both ZIPs passed
+local integrity checks and all1,244 file hashes; executables match across editions.
+No physical test ran.
+
+Corrected full-tool editions are in the
+[new private review download](https://github.com/floewald/cansim/releases/tag/untagged-afeae98c8f801e3216a9).
+All three release assets were downloaded again; their checksums match the built
+artifacts and both ZIP/member manifests passed again. The desktop ZIP SHA256 is
+`f9f3a73c7ab5c306917e1516b5f43ee3263f89bd8925fb7274015874139ee242`;
+the VS Code ZIP SHA256 is
+`ed9e7b50cf818f3bee645539802c7f7aa5b6d7838ecae4a69b150ae8aa5a9d7b`.
+The previous release remains intact. Repeated metadata paths remain unsupported
+with a safe diagnostic: private-file compatibility, driver repair and ECU/HIL
+acceptance are still open. Do not label the original ECU workflow unblocked or
+strip metadata without a separately validated compatibility approach.
+
+### Earlier toolkit delivery
 
 The previous delivered source checkpoint is `d76defb150b671f2f6a75b883a8372fc5ea2f2f5`.
 The [final Windows job](https://github.com/floewald/cansim/actions/runs/41486800159)

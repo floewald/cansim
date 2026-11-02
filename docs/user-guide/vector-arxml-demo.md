@@ -13,7 +13,7 @@ PowerShell commands and the supported subset. The original ARXML remains
 unchanged; no confidential artifact needs to be copied to this repository.
 
 The first laptop trial found three software gaps now covered by the related
-[toolkit repair](../plans/windows-toolkit.md#first-laptop-feedback-repair--in-progress):
+[toolkit repair](../plans/windows-toolkit.md#first-laptop-feedback-repair):
 explicit Python selection during offline setup, honest driver discovery failures,
 and private-name-free ARXML compatibility errors. `doctor` checks XL runtime and
 configuration discovery without activating a channel; it omits hardware identity.

@@ -16,11 +16,16 @@ remain pending. The historical no-push statements below
 describe earlier UI checkpoints; the current request includes GitHub delivery
 of these combined review artifacts, not a main merge or physical action.
 
-First laptop feedback is being repaired on the same branch: safe ARXML errors
-with the supplied synthetic repeated-caption regression, strict non-activating
-XL discovery/doctor, and explicit-interpreter offline setup. The private ARXML
-and actual driver/ECU remain unverified; no deduplication or hardware access.
-See the toolkit plan for acceptance and the next Windows package gate.
+First laptop feedback repairs are now verified on the same branch: safe ARXML
+errors with the supplied synthetic repeated-caption regression, strict
+non-activating XL discovery/doctor, and explicit-interpreter offline setup.
+Build `84eef58` passed all50 Python tests and every Windows/package gate; both
+complete editions are in the
+[corrected review download](https://github.com/floewald/cansim/releases/tag/untagged-afeae98c8f801e3216a9).
+The private ARXML and actual driver/ECU remain unverified; repeated named paths
+remain unsupported, with no deduplication or hardware access. See the toolkit
+plan for receipts. Next is local approved driver repair and compatible export
+assessment on the laptop, not another speculative parser relaxation.
 
 ## Fresh workbench UI experiment — 2026-11-01
 

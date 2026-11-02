@@ -66,7 +66,8 @@ record this boundary. Validate names/references in the source tool and export a
 separate resolved system extract; do not delete or rename referenced content to
 force an import. No automatic deduplication or metadata-stripping is performed.
 
-Import failures return `state: failed`, a stable `code`, `stage`, safe `error`
+XML parsing, reference-index and vendor-parser failures return `state: failed`,
+a stable `code`, `stage`, safe `error`
 and `next_step` on stderr with exit status 1. Examples are
 `arxml_repeated_metadata_path`, `arxml_ambiguous_path`, `arxml_invalid_xml` and
 `arxml_parser_unsupported`. Source paths/names and vendor parser exceptions are
