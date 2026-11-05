@@ -1,5 +1,12 @@
 # Current work — compact working document
 
+## C5 FD and LIN capture preparation — 2026-11-05
+
+The [two-board handoff](../../hil/docs/c5-fd-lin-preparation.md) covers
+public host fixtures, build-only inactive roles, optional receive-only
+monitors and offline capture readers. The active FD policy is fake-only.
+Both physical two-board exchanges and any deployment remain pending.
+
 ## C5 reference firmware — 2026-11-05
 
 The [six-item C5 firmware plan](c5-fd-reference.md) has its own independent

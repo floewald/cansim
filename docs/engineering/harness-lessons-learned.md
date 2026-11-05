@@ -1036,3 +1036,11 @@ Place and label the filter at its actual table, explicitly name unaffected linke
 views, and test both at once. A selected row hidden by a filter is different
 from a row that has left the loaded window; test both transitions without
 changing the underlying selection or evidence.
+
+## Capture readers must enforce the producer's record boundaries
+
+For a finite console or debugger export, a matching count alone can combine a
+previous boot's record with the next capture, or hide an omitted error event.
+Start at the actual summary, validate ordered record indexes and retained byte
+counts, and retain the original log. Exercise a truncated capture joined to
+the next boot and an omitted interrupting record as near misses.

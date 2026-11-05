@@ -1,6 +1,6 @@
 idf_component_register(
-    SRCS app_main.c rehearsal.c ../core/c5_fd.c
-    PRIV_INCLUDE_DIRS ../core
+    SRCS app_main.c rehearsal.c ../core/c5_fd.c ../active/policy.c
+    PRIV_INCLUDE_DIRS ../core ../active
     PRIV_REQUIRES esp_driver_twai freertos log
 )
 

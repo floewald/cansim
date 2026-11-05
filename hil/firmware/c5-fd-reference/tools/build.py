@@ -19,7 +19,20 @@ def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def build(role):
+def profile(role, rx_gpio):
+    monitor = role == "monitor"
+    if monitor and (rx_gpio is None or not 0 <= rx_gpio <= 28):
+        raise ValueError("monitor requires --rx-gpio in 0..28, verified for the board")
+    if not monitor and rx_gpio is not None:
+        raise ValueError("--rx-gpio applies only to the monitor")
+    return {"monitor": monitor, "role": "gateway" if monitor else role,
+            "name": f"gateway_monitor_rx{rx_gpio}" if monitor else role}
+
+
+def build(role, rx_gpio=None):
+    selected = profile(role, rx_gpio)
+    monitor = selected["monitor"]
+    role = selected["role"]
     local_tools = REPO / "hil/.toolchains"
     sdk = Path(os.getenv("IDF_PATH", local_tools / "esp-idf-v5.5.5")).resolve()
     tools = Path(os.getenv("IDF_TOOLS_PATH", local_tools / "espressif")).resolve()
@@ -44,9 +57,9 @@ def build(role):
     if not (rom_dir / "esp32c5_rev0_rom.elf").is_file():
         raise ValueError("install esp-rom-elfs 20241011 under the selected IDF_TOOLS_PATH")
 
-    build_dir = REPO / "target/c5-fd-reference" / role
+    build_dir = REPO / "target/c5-fd-reference" / selected["name"]
     config = build_dir / "sdkconfig"
-    defaults = PROJECT / "sdkconfig.defaults"
+    defaults = PROJECT / ("sdkconfig.monitor" if monitor else "sdkconfig.defaults")
     env = dict(os.environ, IDF_PATH=str(sdk), IDF_TOOLS_PATH=str(tools),
                IDF_PYTHON_ENV_PATH=str(venv), ESP_ROM_ELF_DIR=str(rom_dir), IDF_TARGET="esp32c5",
                PATH=os.pathsep.join([str(gcc_bin), str(venv / "bin"), os.environ["PATH"]]),
@@ -56,11 +69,13 @@ def build(role):
     env.pop("IDF_EXTRA_ACTIONS_PATH", None)
     command = [venv / "bin/python", sdk / "tools/idf.py", "-B", build_dir,
                "-D", "IDF_TARGET=esp32c5", "-D", f"C5_REFERENCE_ROLE={role}",
-               "-D", "C5_REFERENCE_LISTEN_ONLY=OFF",
+               "-D", f"C5_REFERENCE_LISTEN_ONLY={'ON' if monitor else 'OFF'}",
+               *(["-D", f"C5_REFERENCE_RX_GPIO={rx_gpio}", "-D", "C5_REFERENCE_NOMINAL_BITRATE=500000",
+                  "-D", "C5_REFERENCE_DATA_BITRATE=2000000"] if monitor else []),
                "-D", f"SDKCONFIG={config}", "-D", f"SDKCONFIG_DEFAULTS={defaults}", "build"]
     subprocess.run(command, cwd=PROJECT, env=env, check=True)
 
-    name = f"c5_fd_{role}"
+    name = f"c5_fd_{role}" + ("_monitor" if monitor else "")
     description = json.loads((build_dir / "project_description.json").read_text())
     expected = {"project_name": name, "app_bin": name + ".bin", "target": "esp32c5",
                 "idf_path": str(sdk), "git_revision": "v5.5.5", "build_dir": str(build_dir),
@@ -73,21 +88,28 @@ def build(role):
         raise ValueError("build selected a different C compiler")
     lines = set(config.read_text().splitlines())
     required = {'CONFIG_IDF_TARGET="esp32c5"', "CONFIG_APP_REPRODUCIBLE_BUILD=y",
-                "CONFIG_ESP_CONSOLE_NONE=y", "CONFIG_ESP_CONSOLE_SECONDARY_NONE=y"}
+                ("CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y" if monitor else "CONFIG_ESP_CONSOLE_NONE=y"),
+                "CONFIG_ESP_CONSOLE_SECONDARY_NONE=y"}
     if required - lines:
         raise ValueError("missing required sdkconfig entries: " + ", ".join(sorted(required - lines)))
     symbols = output(gcc_bin / "riscv32-esp-elf-nm", "--defined-only", build_dir / (name + ".elf"))
     linked = {line.split()[-1] for line in symbols.splitlines() if line.split()}
-    if linked & {"twai_new_node_onchip", "twai_node_enable", "twai_node_transmit"}:
-        raise ValueError("inactive role linked TWAI initialization or transmit")
+    if "twai_node_transmit" in linked:
+        raise ValueError("reference linked TWAI transmit")
+    if not monitor and linked & {"twai_new_node_onchip", "twai_node_enable"}:
+        raise ValueError("inactive role linked TWAI initialization")
+    if monitor and not {"twai_new_node_onchip", "twai_node_enable"} <= linked:
+        raise ValueError("monitor is missing TWAI initialization")
     image = build_dir / (name + ".bin")
     print(f"{role}: {image} ({image.stat().st_size} bytes) sha256={hashlib.sha256(image.read_bytes()).hexdigest()}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("role", choices=("gateway", "ecu"))
+    parser.add_argument("role", choices=("gateway", "ecu", "monitor"))
+    parser.add_argument("--rx-gpio", type=int, help="verified monitor RX GPIO (0..28)")
     try:
-        build(parser.parse_args().role)
+        args = parser.parse_args()
+        build(args.role, args.rx_gpio)
     except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))

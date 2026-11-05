@@ -89,23 +89,51 @@ Each role uses its own SDK configuration and image output directory in
 `target/c5-fd-reference/`. A successful invocation prints the application
 image path, size and SHA-256 hash. The helper has no flash command.
 
-The optional finite monitor is a separate CMake configuration. It requires
-an explicitly selected RX GPIO and the proposed 500 kbit/s nominal / 2 Mbit/s
-data timing. TX is unassigned. It stores up to 16 callback frames and records
-callbacks omitted after capacity, read errors and controller state/error flags.
-Loss before the callback remains unknown. The one-second capture window
-starts after controller enable returns. The pinned SDK can wait indefinitely
-during enable. Both console routes are disabled; the self-check result,
-monitor phase, first error, cleanup error and capture records stay in RAM.
-Read them with a separately reviewed debugger procedure. The SDK RX timestamp
-can fall back to the host timer inside the chip, and the RX pull-up can persist
-after node deletion. The ordinary helper builds only the inactive profiles.
+## Build and extract a finite passive capture
 
-Run the monitor regression against the SDK's public TWAI types and a fake driver:
+Build-only example (GPIO 4 is synthetic, **not a board mapping**):
 
 ```sh
+python3 hil/firmware/c5-fd-reference/tools/build.py monitor --rx-gpio 4
+python3 hil/firmware/c5-fd-reference/main/tests/test_build_profile.py
 python3 hil/firmware/c5-fd-reference/main/tests/test_monitor.py --sdk "$IDF_PATH"
+python3 hil/firmware/c5-fd-reference/main/tests/test_extract.py
 ```
+
+The separate image uses USB Serial/JTAG console output, listen-only with TWAI
+TX unassigned, fixed candidate 500 kbit/s nominal / 2 Mbit/s data, and stores
+up to 16 received frames. The helper pins the SDK and compiler, checks the
+console configuration and linked symbols, and prints the image hash. The pin
+argument only checks the numeric range: verify board mapping, reserved pins,
+USB, transceiver standby, electrical levels and timing before deployment.
+Builds do not access a board. The normal gateway and ECU remain console-free
+and inactive.
+
+For a separately authorized physical capture, preserve the complete original
+USB console output in a local UTF-8 file, including the summary and every
+frame. The capture starts automatically at boot; whether a host can attach in
+time and whether opening its port resets this board are **not yet verified**.
+A missing summary or missing record is incomplete evidence, not an empty
+capture. Once a log has been saved, this offline command opens no device:
+
+```sh
+python3 hil/firmware/c5-fd-reference/tools/extract.py capture.log > capture.json
+```
+
+The extractor accepts at most 1 MiB of UTF-8, exactly one complete summary,
+and the declared number of immediately following ordered records. It rejects
+prior records, recognizable repeated boot markers, interruption, malformed
+frames, invalid DLC/length combinations, and later output other than the IDF
+app-main return line. A truncated log may omit a boot marker, so also retain
+and inspect the original; parsing cannot establish board or boot identity. JSON
+preserves node timestamps, IDs, flags, DLC, bytes and capture counters. Save
+both original and JSON; parser success does not validate electrical or CAN wire
+correctness. Zero omitted callbacks does not prove no hardware FIFO loss. The
+one-second window begins after enable returns; the pinned SDK may wait
+indefinitely during enable. Error messages may identify failed startup or
+cleanup, but no successful summary is emitted on a failure. The RX pull-up can
+persist after node deletion. USB delivery, board mapping and capture on real
+hardware remain unverified.
 
 ## Board verification still required
 
@@ -124,3 +152,9 @@ observer. Compare raw IDs, FD flags, DLC, data and capture omissions against an
 independent trace. Record bus ACK, controller completion and the correlated ECU
 response as three distinct observations. Deployment and any first physical
 transmission require their separate bench procedure.
+
+The experimental [active policy prototype](../../../docs/plans/c5-fd-reference.md#active-policy-prototype--no-physical-runner)
+is host-testable but has no controller or serial integration. Its fake session
+writes preauthorization and terminal records; failed terminal persistence is
+reported separately and the durable state may be incomplete. It cannot send
+physical traffic and must not be used as a physical-run procedure.

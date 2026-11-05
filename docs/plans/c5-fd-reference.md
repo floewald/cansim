@@ -92,3 +92,84 @@ operator guide. The next engineering item is a bounded host session and
 audited physical FD exchange before offering the C5 gateway in Run. The
 initial on-board evidence can instead be gathered using the passive monitor
 after the boards arrive and the isolated setup is freshly verified.
+
+
+## Passive export preparation — software only
+
+Outcome: an explicit RX-pin monitor build emits the bounded capture over USB
+Serial/JTAG, and an offline script converts one complete saved log to JSON.
+No physical operation, flashing, session, outbound traffic or Cansim Run
+provider is included. Numeric GPIO acceptance does not validate the board.
+
+| Claim | Evidence and near miss | Still unproven |
+| --- | --- | --- |
+| Explicit RX and no CAN TX | Profile admission tests; pinned C5 build checks listen-only linkage and absence of transmit. Invalid or omitted pin rejected. | Pin/electrical suitability, USB access and wire behavior. |
+| Bounded records, error counters | Ten fake-driver tests, including stop failure; actual firmware output feeds the offline extractor. Partial/duplicate, interleaved-boot and invalid frame logs rejected; input is capped at 1 MiB. | FIFO loss and capture during potentially unbounded enable. |
+| Script access | Saved text converts to JSON without device access; original remains available. | Automatic capture, live API, physical authority and audit. |
+
+Automation impact: covered for offline extraction; physical control has no
+product capability change. A later active two-board pair requires a host-owned
+explicit port/role and isolated bus selection with matching timing and full
+identity, expiring one-use authorization, durable audit admission before each
+request and response, one request and at most one correlated reply, finite
+read/write and shutdown deadlines with no retries, and failure/cancellation
+semantics that report uncertain in-flight TX. Report controller completion,
+independent bus observation and matched application reply separately. Verify
+actual SDK completion semantics and quiescence with fake-driver tests plus
+pinned cross-build before a freshly authorized physical attempt. These are
+missing software deliverables, not claims of hardware acceptance.
+
+On this Mac, the SDK v5.5.5 / `esp-14.2.0_20260121` monitor build with
+synthetic RX GPIO 4 produced a 174896-byte application image, SHA-256
+`f42188beaa38f80b02f4400881943f8f84444bc4bd1ebfcb6da803447a410a65`.
+Profile admission and extraction tests, ten fake-driver cases with actual
+firmware-to-extractor composition, and `cargo xtask docs` pass. No hardware
+was opened. The image is not a board-approved deployment bundle.
+
+## Active policy prototype — no physical runner
+
+A separate pure C policy now fixes one role, sequence, value and a maximum
+five-second monotonic interval per boot. The gateway can construct one request;
+the ECU admits at most one byte-for-byte scoped request and constructs one
+reply; the gateway matches only its pending reply. A check at or after expiry, a time before the declared start, or explicit
+revoke latches the policy closed. It does not call the controller or implement a
+serial session. This policy cannot cancel a frame admitted by a driver.
+The prototype Python coordinator uses fake peers, creates a new audit file and
+syncs its preauthorization before asking either fake peer to arm, and makes at
+most one fake send. It appends and syncs a terminal record with simulated peer
+results, whether a send was attempted (whose outcome remains uncertain), and
+both cleanup outcomes. It exposes the original exception, cleanup exceptions
+and terminal-write failure separately; a failed terminal sync cannot prove what
+bytes reached storage. Only arm-attempted peers receive cleanup. These are
+fake-only records and cleanup is not proof of device quiescence. It is
+not an operator tool: peer identity, bounded transport operations, physical
+result audit and actual firmware integration are missing.
+
+The pinned C5 driver calls the HAL start inside `twai_node_enable`; the C5 HAL
+can wait indefinitely. Host timeouts cannot cancel that call, and the API's
+`twai_node_transmit` reports queue admission while `on_tx_done` reports the
+controller outcome. An active-controller startup and shutdown design must
+establish bounded fault handling, including loss while TX is in flight, before
+this policy can be connected to physical outputs. Investigate a bounded driver
+or an independently reviewed external inhibit; simply cancelling a host task
+is insufficient. Tests do not establish hardware behavior.
+
+The C policy's host test runs under address/undefined sanitizers and exercises
+wrong BRS/value, one-use, expiry, clock reversal and revoke. The pinned SDK
+cross-build compiles the policy into the inactive gateway component; the linker
+eliminates the unused policy and the resulting inactive image retains the
+previous SHA-256. Fake coordinator tests cover audit-before-arm, no mutation on audit failure,
+timeout after send, both cleanup failures and terminal-audit failure. Neither test authorizes or implements an FD exchange.
+
+## Companion LIN and capture evidence
+
+The same C5 pair now has a [LIN reference](../../hil/firmware/c5-lin-reference/README.md)
+and a [first-session guide](../../hil/docs/c5-fd-lin-preparation.md).
+The host C roles and Rust fixture agree on the protected identifier,
+payload and checksum. Both inactive LIN roles and a finite opt-in RX-only
+image cross-built against pinned IDF v5.5.5. Fake-driver tests and
+independent 2 MHz / 19,200 baud sampled-CSV cases cover the offline
+inspection route. Independent review found ambiguous mixed-boot FD logs
+and potentially incomplete LIN transcripts. Red-first regressions now
+enforce the FD capture order and LIN stored-event/retained-byte counts.
+No hardware operation or deployment was performed.

@@ -1,5 +1,6 @@
 """Run the passive firmware on the Mac against a fake driver and the real SDK types."""
 import argparse
+import importlib.util
 import os
 import subprocess
 import tempfile
@@ -16,7 +17,7 @@ typedef int esp_err_t;
 const char *esp_err_to_name(esp_err_t result);
 """,
     "esp_log.h": """#include <stdio.h>
-#define ESP_LOGI(tag, ...) do { printf("%s ", tag); printf(__VA_ARGS__); puts(""); } while (0)
+#define ESP_LOGI(tag, ...) do { printf("%s: ", tag); printf(__VA_ARGS__); puts(""); } while (0)
 #define ESP_LOGE ESP_LOGI
 """,
     "soc/soc_caps.h": "#define SOC_TWAI_SUPPORT_FD 1\n",
@@ -55,6 +56,13 @@ def main():
             result = subprocess.run([binary, case], check=True, capture_output=True, text=True)
             if case == "frames":
                 samples = result.stdout
+                extract_path = TEST_DIR.parents[1] / "tools/extract.py"
+                spec = importlib.util.spec_from_file_location("extract", extract_path)
+                extractor = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(extractor)
+                parsed = extractor.extract(samples)
+                assert parsed["stored"] == 16 and parsed["over_capacity"] == 1
+                assert parsed["records"][0]["data"] == "01" * 12
                 for fragment in (
                         "stored=16 over_capacity=1 read_errors=1 error_callbacks=2",
                         "bus_error_flags=0x4", "hardware_loss=unknown",
