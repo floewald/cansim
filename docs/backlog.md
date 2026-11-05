@@ -1,6 +1,20 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-29
+## Firmware reference items — 2026-11-05
+
+The separate [C5 reference plan](plans/c5-fd-reference.md) covers L1 and a
+first portion of L4: implement the two-role wire contract, portable codec,
+ECU build, gateway build, two-node host rehearsal and pinned cross-build.
+Its [operator guide](../hil/firmware/c5-fd-reference/README.md) distinguishes
+software exchange, inactive board images, and the optional listen-only build.
+
+Still open: a reviewed C5 board profile, real passive capture, a host session
+and audited one-shot physical exchange, Rust gateway parity, and separately
+scheduled LIN publisher/responder firmware. The wider Mac UI/editor ordering
+is recorded on the independent `codex/arxml-fd-matrix` branch at `e48ae61`.
+This firmware work does not require the Windows Vector track.
+
+## Previous ordering — 2026-10-29
 
 **Demo success priority — 2026-10-30:** the user wants a convincing and
 intuitive end-to-end servo engineering workflow that a colleague might actually

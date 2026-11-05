@@ -1,5 +1,15 @@
 # Harness lessons learned
 
+## 2026-11: Count driver error events and verify source shutdown
+
+The C5 TWAI monitor review found that the v5.5.5 driver can deliver an
+error callback with a zero flag mask. Count callback events independently
+of their flags. If the driver partially starts and disable fails, preserve
+the node and its callback storage until shutdown is confirmed. A console-free
+image needs retained phase/error state to distinguish a setup failure from
+a clean capture with zero samples. Check these cases with a fake driver
+before attributing any result to the wire.
+
 ## 2026-10: First-fault preservation must not keep an uncertain writer open
 
 The Rust guarded gateway review found that preserving an initial Source fault

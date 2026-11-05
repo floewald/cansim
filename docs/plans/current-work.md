@@ -1,5 +1,14 @@
 # Current work — compact working document
 
+## C5 reference firmware — 2026-11-05
+
+The [six-item C5 firmware plan](c5-fd-reference.md) has its own independent
+worktree from synchronized main b077bdb. The gateway and ECU roles share a
+synthetic FD codec with a host rehearsal. The [operator guide](../../hil/firmware/c5-fd-reference/README.md)
+covers expected modes and the pending hardware checks.
+The Mac workbench plan and wide ARXML importer live separately on
+`codex/arxml-fd-matrix` at e48ae61.
+
 ## Disconnected-servo policy wording — 2026-10-31
 
 On `codex/clarify-disconnected-actuator`, clarify the existing UI declaration:
