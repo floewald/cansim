@@ -1,0 +1,122 @@
+{
+  "version": 2,
+  "kind": "servo-workbench",
+  "name": "Body CAN bench",
+  "network": "Body CAN",
+  "controller": "Controller",
+  "ecu": "Motor ECU",
+  "gateway": null,
+  "virtual_cycle_ms": null,
+  "placement": [
+    {
+      "id": "controller",
+      "x": 8,
+      "y": 30
+    },
+    {
+      "id": "gateway",
+      "x": 38,
+      "y": 30
+    },
+    {
+      "id": "ecu",
+      "x": 72,
+      "y": 30
+    },
+    {
+      "id": "door_ecu",
+      "x": 8,
+      "y": 74
+    },
+    {
+      "id": "lamp_ecu",
+      "x": 39,
+      "y": 74
+    },
+    {
+      "id": "diagnostic_monitor",
+      "x": 72,
+      "y": 74
+    }
+  ],
+  "workspace": {
+    "version": 2,
+    "profile": "motor-target-v1",
+    "mode": "virtual",
+    "name": "Servo panel bench",
+    "status_period_ms": 100,
+    "actions": [
+      {
+        "id": "low",
+        "target_ticks": 400
+      },
+      {
+        "id": "high",
+        "target_ticks": 600
+      }
+    ],
+    "panel": {
+      "title": "Servo controls",
+      "widgets": [
+        {
+          "kind": "button",
+          "label": "Low preset",
+          "action_id": "low"
+        },
+        {
+          "kind": "button",
+          "label": "High preset",
+          "action_id": "high"
+        },
+        {
+          "kind": "value",
+          "label": "Requested target",
+          "source": "motor.requested_target_ticks"
+        },
+        {
+          "kind": "value",
+          "label": "Reported target",
+          "source": "motor.reported_target_ticks"
+        },
+        {
+          "kind": "value",
+          "label": "ECU-reported model position",
+          "source": "motor.reported_actual_ticks"
+        },
+        {
+          "kind": "indicator",
+          "label": "Status received",
+          "source": "motor.status_available"
+        }
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "door_ecu",
+      "name": "Door ECU",
+      "message": {
+        "can_id": 769,
+        "data": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "lamp_ecu",
+      "name": "Lamp ECU",
+      "message": {
+        "can_id": 770,
+        "data": [
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "diagnostic_monitor",
+      "name": "Diagnostic monitor",
+      "message": null
+    }
+  ]
+}

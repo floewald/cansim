@@ -45,7 +45,8 @@ pub use virtual_project::{
     VirtualProjectDefinition, VirtualProjectSpec,
 };
 pub use virtual_project_probe::{
-    ProjectProbeDelivery, ProjectProbeObservation, ProjectProbeReport, VirtualProjectProbe,
+    ProjectProbeDelivery, ProjectProbeObservation, ProjectProbeReport, ServoWorkbenchNetworkReport,
+    VirtualProjectProbe,
 };
 
 use cansim_core::{
@@ -141,7 +142,10 @@ mod servo_panel_draft;
 mod servo_workbench;
 pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
 pub use servo_panel_draft::{ServoPanelDraft, build_servo_panel};
-pub use servo_workbench::{BenchPlacement, ServoWorkbenchDefinition, ServoWorkbenchSpec};
+pub use servo_workbench::{
+    BenchPlacement, ServoWorkbenchDefinition, ServoWorkbenchMessage, ServoWorkbenchNode,
+    ServoWorkbenchSpec,
+};
 mod interactive_motor_workspace;
 pub use guarded_workspace_actions::GuardedWorkspaceActions;
 mod latest_message;

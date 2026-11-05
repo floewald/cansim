@@ -1,7 +1,11 @@
 //! Inert single-motor bench, panel and virtual rehearsal settings. No authority.
+use std::collections::BTreeSet;
+
 use crate::{
     CanChannelBinding, MotorWorkspaceCyclicCommand, MotorWorkspaceDefinition, MotorWorkspaceSignal,
 };
+use cansim_core::{CanFrame, CanIdentifier};
+use cansim_motor_target_v1::{MOTOR_COMMAND_ID, MOTOR_HEARTBEAT_ID, MOTOR_STATUS_CLASSIC_ID};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BenchPlacement {
@@ -11,7 +15,27 @@ pub struct BenchPlacement {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServoWorkbenchMessage {
+    pub can_id: u16,
+    pub data: Vec<u8>,
+}
+impl ServoWorkbenchMessage {
+    pub(super) fn frame(&self) -> Result<CanFrame, String> {
+        let id = CanIdentifier::standard(u32::from(self.can_id)).map_err(|e| e.to_string())?;
+        CanFrame::classic_data(id, &self.data).map_err(|e| e.to_string())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServoWorkbenchNode {
+    pub id: String,
+    pub name: String,
+    pub message: Option<ServoWorkbenchMessage>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServoWorkbenchSpec {
+    pub version: u32,
     pub name: String,
     pub network: String,
     pub controller: String,
@@ -20,11 +44,78 @@ pub struct ServoWorkbenchSpec {
     /// Virtual rehearsal only. Physical execution uses explicitly selected targets.
     pub virtual_cycle_ms: Option<u64>,
     pub placement: Vec<BenchPlacement>,
+    pub nodes: Vec<ServoWorkbenchNode>,
     pub workspace: MotorWorkspaceDefinition,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServoWorkbenchDefinition(ServoWorkbenchSpec);
+
+fn validate_label(field: &str, label: &str, limit: usize) -> Result<(), String> {
+    if label.is_empty()
+        || label.trim() != label
+        || label.len() > limit
+        || label.chars().any(char::is_control)
+    {
+        return Err(format!(
+            "bench {field}: use 1..{limit} bytes without surrounding whitespace or control characters"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_nodes_and_placement(spec: &ServoWorkbenchSpec) -> Result<(), String> {
+    match spec.version {
+        1 if !spec.nodes.is_empty() => {
+            return Err("version 1 bench cannot contain additional nodes".into());
+        }
+        1 | 2 => (),
+        _ => return Err("expected version 1 or 2 servo-workbench".into()),
+    }
+    if spec.nodes.len() > 8 {
+        return Err("bench supports up to eight additional nodes".into());
+    }
+    let mut remaining = BTreeSet::from(["controller", "gateway", "ecu"]);
+    let mut message_ids = BTreeSet::from([
+        MOTOR_COMMAND_ID,
+        MOTOR_STATUS_CLASSIC_ID,
+        MOTOR_HEARTBEAT_ID,
+    ]);
+    for node in &spec.nodes {
+        if !crate::virtual_project::valid_id(&node.id) || !remaining.insert(&node.id) {
+            return Err(format!(
+                "bench node ID {:?} is invalid, reserved or duplicated",
+                node.id
+            ));
+        }
+        validate_label("node name", &node.name, 120)?;
+        if let Some(message) = &node.message {
+            message
+                .frame()
+                .map_err(|e| format!("bench node {} message: {e}", node.id))?;
+            if !message_ids.insert(u32::from(message.can_id)) {
+                return Err(format!(
+                    "bench node {} CAN ID {:#x} is reserved or duplicated",
+                    node.id, message.can_id
+                ));
+            }
+        }
+    }
+    // Removing each expected ID rejects both duplicate and missing tile placements.
+    for position in &spec.placement {
+        if !remaining.remove(position.id.as_str()) || position.x > 100 || position.y > 100 {
+            return Err(format!(
+                "invalid or duplicate bench placement for {:?}; use coordinates 0..100",
+                position.id
+            ));
+        }
+    }
+    if !remaining.is_empty() {
+        return Err(format!("missing bench placement for {remaining:?}"));
+    }
+    Ok(())
+}
+
 impl ServoWorkbenchDefinition {
     pub fn validate(spec: ServoWorkbenchSpec) -> Result<Self, String> {
         for (field, value, limit) in [
@@ -33,15 +124,7 @@ impl ServoWorkbenchDefinition {
             ("controller", &spec.controller, 120),
             ("ecu", &spec.ecu, 120),
         ] {
-            if value.is_empty()
-                || value.trim() != value
-                || value.len() > limit
-                || value.chars().any(char::is_control)
-            {
-                return Err(format!(
-                    "bench {field}: use 1..{limit} bytes without surrounding whitespace or control characters"
-                ));
-            }
+            validate_label(field, value, limit)?;
         }
         if spec.workspace.spec().version != 2 || spec.workspace.spec().cyclic_command.is_some() {
             return Err("bench requires a version 2 panel; periodic rehearsal is a separate virtual-only setting".into());
@@ -53,17 +136,7 @@ impl ServoWorkbenchDefinition {
         {
             return Err("gateway binding must name this bench network".into());
         }
-        let mut ids = std::collections::BTreeSet::new();
-        if spec.placement.len() != 3
-            || spec.placement.iter().any(|p| {
-                !["controller", "gateway", "ecu"].contains(&p.id.as_str())
-                    || p.x > 100
-                    || p.y > 100
-                    || !ids.insert(&p.id)
-            })
-        {
-            return Err("placement requires controller, gateway and ecu exactly once with coordinates 0..100".into());
-        }
+        validate_nodes_and_placement(&spec)?;
         let result = Self(spec);
         result.virtual_workspace()?;
         Ok(result)
@@ -89,7 +162,8 @@ impl ServoWorkbenchDefinition {
         Self::validate(spec)
     }
 
-    /// Derive a fresh validated simulation input; this never opens an owner or port.
+    /// Derive the servo fixture input; extra check-only nodes do not join its motor scenario.
+    /// This never opens an owner or port.
     pub fn virtual_workspace(&self) -> Result<MotorWorkspaceDefinition, String> {
         let mut spec = self.0.workspace.spec().clone();
         spec.name = self.0.name.clone();
@@ -97,7 +171,7 @@ impl ServoWorkbenchDefinition {
             spec.version = 3;
             spec.cyclic_command = Some(MotorWorkspaceCyclicCommand {
                 name: "Controller target".into(),
-                can_id: 0x100,
+                can_id: MOTOR_COMMAND_ID,
                 extended: false,
                 frame_form: "classic_data".into(),
                 dlc: 3,

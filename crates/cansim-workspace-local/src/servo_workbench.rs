@@ -1,7 +1,8 @@
 //! Bounded Cansim-owned bench data. Direct nested parsing preserves duplicate keys.
 use crate::{parse_motor_workspace_json, serialize_motor_panel_workspace_json};
 use cansim_application::{
-    BenchPlacement, CanChannelBinding, ServoWorkbenchDefinition, ServoWorkbenchSpec,
+    BenchPlacement, CanChannelBinding, ServoWorkbenchDefinition, ServoWorkbenchMessage,
+    ServoWorkbenchNode, ServoWorkbenchSpec,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -30,9 +31,34 @@ struct Document {
     ecu: String,
     gateway: Option<Gateway>,
     virtual_cycle_ms: Option<u64>,
+    #[serde(
+        default,
+        deserialize_with = "present_nodes",
+        skip_serializing_if = "Option::is_none"
+    )]
+    nodes: Option<Vec<Node>>,
     placement: Vec<Placement>,
     workspace: Box<RawValue>,
 }
+// Absence identifies v1. An explicit null is invalid in either version.
+fn present_nodes<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<Node>>, D::Error> {
+    Vec::<Node>::deserialize(d).map(Some)
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Node {
+    id: String,
+    name: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    message: Option<Message>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Message {
+    can_id: u16,
+    data: Vec<u8>,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Gateway {
@@ -54,9 +80,26 @@ pub fn parse_servo_workbench_json(bytes: &[u8]) -> Result<ServoWorkbenchDefiniti
         return Err("bench exceeds 32768 bytes".into());
     }
     let d: Document = serde_json::from_slice(bytes).map_err(|e| format!("bench JSON: {e}"))?;
-    if d.version != 1 || d.kind != "servo-workbench" {
-        return Err("expected version 1 servo-workbench".into());
+    if d.kind != "servo-workbench" {
+        return Err("expected servo-workbench".into());
     }
+    let nodes = match (d.version, d.nodes) {
+        (1, None) => Vec::new(),
+        (2, Some(nodes)) => nodes
+            .into_iter()
+            .map(|node| ServoWorkbenchNode {
+                id: node.id,
+                name: node.name,
+                message: node.message.map(|m| ServoWorkbenchMessage {
+                    can_id: m.can_id,
+                    data: m.data,
+                }),
+            })
+            .collect(),
+        (1, _) => return Err("version 1 bench cannot contain a nodes field".into()),
+        (2, _) => return Err("version 2 bench requires a nodes array".into()),
+        _ => return Err("expected version 1 or 2 servo-workbench".into()),
+    };
     let gateway = d
         .gateway
         .map(|g| {
@@ -71,6 +114,8 @@ pub fn parse_servo_workbench_json(bytes: &[u8]) -> Result<ServoWorkbenchDefiniti
         })
         .transpose()?;
     ServoWorkbenchDefinition::validate(ServoWorkbenchSpec {
+        version: d.version,
+        nodes,
         name: d.name,
         network: d.network,
         controller: d.controller,
@@ -95,7 +140,20 @@ pub fn serialize_servo_workbench_json(bench: &ServoWorkbenchDefinition) -> Resul
     let workspace = String::from_utf8(serialize_motor_panel_workspace_json(&s.workspace)?)
         .map_err(|e| e.to_string())?;
     let d = Document {
-        version: 1,
+        version: s.version,
+        nodes: (s.version == 2).then(|| {
+            s.nodes
+                .iter()
+                .map(|n| Node {
+                    id: n.id.clone(),
+                    name: n.name.clone(),
+                    message: n.message.as_ref().map(|m| Message {
+                        can_id: m.can_id,
+                        data: m.data.clone(),
+                    }),
+                })
+                .collect()
+        }),
         kind: "servo-workbench".into(),
         name: s.name.clone(),
         network: s.network.clone(),

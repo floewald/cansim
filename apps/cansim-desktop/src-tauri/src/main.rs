@@ -1591,6 +1591,7 @@ fn main() {
             source_folder::inspect_workbench_source_folder,
             source_folder::reveal_workbench_source_folder,
             servo_workbench::prepare_servo_workbench,
+            servo_workbench::check_servo_bench_network,
             servo_workbench::save_servo_workbench,
             servo_workbench::list_servo_workbenches,
             servo_workbench::open_servo_workbench,

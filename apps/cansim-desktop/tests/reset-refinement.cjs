@@ -6,7 +6,14 @@ const example = require('../../../examples/servo-workbench/servo.bench.json');
 function load(name, dependencies={}) {
  const exports={};
  const code=ts.transpileModule(fs.readFileSync(`src/reset/${name}`,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- vm.runInNewContext(code,{exports,require:n=>dependencies[n]??require(n)}); return exports;
+ function resolve(n) {
+   if(dependencies[n])return dependencies[n];
+   if(n.startsWith('./')){
+     const base=n.slice(2);return load(base+(fs.existsSync('src/reset/'+base+'.ts')?'.ts':'.tsx'),dependencies);
+   }
+   return require(n);
+ }
+ vm.runInNewContext(code,{exports,require:resolve}); return exports;
 }
 const {projectPython}=load('pythonSource.ts');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'cansim-source-roundtrip-'));

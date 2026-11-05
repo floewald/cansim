@@ -1,6 +1,24 @@
 # Cansim backlog
 
-## Current ordering — 2026-10-29
+## Mac workbench delivery order — 2026-11-05
+
+For the fresh Mac shell, prioritize workflows an engineer can finish without
+hardware. Existing matrix inspection, multi-network simulation and CAN/LIN
+examples provide the building blocks.
+
+| Order | Work item | What an engineer should be able to verify |
+| --- | --- | --- |
+| 1 | [Add a node and check its CAN message](plans/bench-node-network-check.md) | Add two publishers and a listener on Bench, save/open, run an isolated virtual exchange and inspect original frames and per-node receipt counts. |
+| 2 | Repair the eight-closed-attempt limit found during the Mac demo | Release an eligible closed attempt while retaining recording files. Eight closes followed by a ninth fake opening succeed, and stale handles still fail. |
+| 3 | Open a portable project folder with its ARXML and panel definitions | Move the folder, reopen it, pick a named message and inspect its raw-linked signal. Store relative references plus source identity. Report missing or changed files; a failed import preserves the prior usable binding. |
+| 4 | Run additional ECUs during a normal virtual measurement | Attach added nodes to the shared run clock. Configure a periodic status publication or an on-demand message explicitly. Stop cancels pending activity and the recording includes source, time and bytes. |
+| 5 | Connect Python panels, trace and tests to those named signals | Bind a widget to a specific node/message/signal, inspect its original frame, then run a script that sends a request and awaits a matching response or timeout. Keep the same operations available to the UI and API. |
+
+The C5 firmware reference and Windows Vector provider are separate tracks.
+The current Mac node check uses Classic CAN; C5 board acceptance and Windows
+driver retesting require their respective equipment.
+
+## Previous ordering — 2026-10-29
 
 **Demo success priority — 2026-10-30:** the user wants a convincing and
 intuitive end-to-end servo engineering workflow that a colleague might actually

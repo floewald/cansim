@@ -1,6 +1,7 @@
 use cansim_application::{SharedVirtualWorkspace, VirtualAutomationOperation};
 use cansim_automation::{DesktopBridge, McpServer};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
@@ -89,6 +90,133 @@ fn servo_bench_prepare_reuses_shared_validation_without_starting_a_source() {
 }
 
 #[test]
+fn servo_bench_network_check_round_trips_prepared_nodes_without_touching_a_running_owner() {
+    const BENCH: &str = include_str!("../../../examples/servo-workbench/body-can.bench.json");
+    const CHECK: &str = "cansim_servo_bench_network_check";
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let definition =
+        cansim_workspace_local::parse_motor_workspace_json(DOCUMENT.as_bytes()).unwrap();
+    {
+        let mut active = owner.lock().unwrap();
+        let ready = active.open(definition, Some(0)).unwrap();
+        active
+            .control(
+                ready.token,
+                Some(ready.revision),
+                VirtualAutomationOperation::Start,
+            )
+            .unwrap();
+    }
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut reader = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    let mut writer = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
+    init(&mut reader);
+    init(&mut writer);
+    let before = tool(&mut reader, 2, "cansim_session_inspect", json!({}));
+    assert_eq!(before["result"]["structuredContent"]["phase"], "running");
+
+    // The read-only client may prepare this exact draft but cannot transmit even virtually.
+    let prepared = tool(
+        &mut reader,
+        3,
+        "cansim_servo_bench_prepare",
+        json!({"document":BENCH}),
+    );
+    assert_eq!(prepared["result"]["isError"], false, "{prepared}");
+    let document = prepared["result"]["structuredContent"]["document"]
+        .as_str()
+        .unwrap();
+    let canonical: Value = serde_json::from_str(document).unwrap();
+    let original: Value = serde_json::from_str(BENCH).unwrap();
+    assert_eq!(canonical["nodes"], original["nodes"]);
+    assert_eq!(canonical["placement"], original["placement"]);
+    assert!(tool(&mut reader, 4, CHECK, json!({"document":document}))["error"].is_object());
+
+    let result = tool(&mut writer, 2, CHECK, json!({"document":document}));
+    assert_eq!(result["result"]["isError"], false, "{result}");
+    let report = &result["result"]["structuredContent"];
+    assert_eq!(report["ownership"], "isolated_bench_check");
+    assert_eq!(report["network"], "Body CAN");
+    assert_eq!(report["clock"], "session_virtual_nanoseconds");
+    assert_eq!(report["name"], "Body CAN bench");
+    assert_eq!(report["network_id"], "bench-can");
+    assert!(report.get("project_id").is_none() && report.get("project_revision").is_none());
+    // These inputs have the same name and observations. Exact supplied bytes,
+    // including whitespace, identify the document behind each independent check.
+    let equivalent = format!("{document}\n");
+    let second = tool(&mut writer, 7, CHECK, json!({"document":equivalent}));
+    let second = &second["result"]["structuredContent"];
+    assert_eq!(report["observations"], second["observations"]);
+    assert_ne!(report["document_sha256"], second["document_sha256"]);
+    assert_eq!(
+        report["document_sha256"],
+        format!("{:x}", Sha256::digest(document.as_bytes()))
+    );
+    assert_eq!(
+        second["document_sha256"],
+        format!("{:x}", Sha256::digest(equivalent.as_bytes()))
+    );
+    let observations = report["observations"].as_array().unwrap();
+    assert_eq!(observations.len(), 2);
+    for (row, (source, id, data, sequence, at_ns)) in observations.iter().zip([
+        ("door_ecu", 0x301, json!([1]), "3", "1000000"),
+        ("lamp_ecu", 0x302, json!([2, 0]), "7", "2000000"),
+    ]) {
+        assert_eq!(row["source_participant"], source);
+        assert_eq!(row["source_port"], "can");
+        assert_eq!(row["network_id"], "bench-can");
+        assert_eq!(row["sequence"], sequence);
+        assert_eq!(row["at_ns"], at_ns);
+        assert_eq!(
+            row["frame"],
+            json!({
+                "identifier":id, "extended":false, "form":"classic_data",
+                "dlc":data.as_array().unwrap().len(), "data":data, "fd_flags":null
+            })
+        );
+    }
+    let deliveries = report["deliveries"].as_array().unwrap();
+    assert_eq!(deliveries.len(), 5);
+    for (id, count) in [
+        ("controller", 2),
+        ("ecu", 2),
+        ("door_ecu", 1),
+        ("lamp_ecu", 1),
+        ("diagnostic_monitor", 2),
+    ] {
+        assert!(deliveries.contains(&json!({
+            "network_id":"bench-can", "participant_id":id, "port_id":"can", "received_frames":count
+        })));
+    }
+
+    let mut invalid = original;
+    invalid["nodes"][0]["message"]["can_id"] = json!(0x100);
+    assert_eq!(
+        tool(
+            &mut writer,
+            3,
+            CHECK,
+            json!({"document":invalid.to_string()})
+        )["result"]["isError"],
+        true
+    );
+    // A document-only isolated check never accepts an active run's stale revision.
+    assert!(
+        tool(
+            &mut writer,
+            4,
+            CHECK,
+            json!({"document":document,"expected_revision":"0"})
+        )["error"]
+            .is_object()
+    );
+    let after = tool(&mut writer, 5, "cansim_session_inspect", json!({}));
+    assert_eq!(after["result"], before["result"]);
+    bridge.close().unwrap();
+    assert!(tool(&mut writer, 6, CHECK, json!({"document":document}))["error"].is_object());
+}
+
+#[test]
 fn servo_panel_draft_is_read_only_structured_and_uses_the_same_validated_bytes() {
     let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
     let mut bridge = DesktopBridge::start(owner.clone(), false).unwrap();
@@ -148,6 +276,7 @@ fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
         .iter()
         .filter(|t| {
             t["annotations"]["readOnlyHint"] == false
+                && t["name"] != "cansim_servo_bench_network_check"
                 && t["name"] != "cansim_virtual_project_probe"
                 && t["name"] != "cansim_virtual_motor_project_run"
                 && t["name"] != "cansim_virtual_two_motor_demo"
@@ -420,7 +549,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 26 } else { 11 }
+            if writable { 27 } else { 11 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(

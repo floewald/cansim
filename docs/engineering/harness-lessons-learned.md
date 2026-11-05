@@ -1,5 +1,15 @@
 # Harness lessons learned
 
+## 2026-11: Guard late project replies across measurement transitions
+
+A desktop Open can be pending while an attached virtual client starts and
+stops a measurement. Checking only the latest running flag on completion
+would accept that old reply. The project store records the observed run
+epoch and checks it before replacing a draft or rebinding a saved version.
+The regression delays Open through both transitions and verifies that the
+original draft, saved ID and baseline survive. For Save, a completed disk
+write and applying its reply to the current editor are separate outcomes.
+
 ## 2026-10: First-fault preservation must not keep an uncertain writer open
 
 The Rust guarded gateway review found that preserving an initial Source fault

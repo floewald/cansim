@@ -142,7 +142,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ),
         tool(
             "cansim_servo_bench_prepare",
-            "Validate an inert servo bench and return its canonical project plus virtual workspace document. Optional workspace_document imports a version 2 on-demand panel: replaces name/presets/status period/panel and clears virtual_cycle_ms, preserving topology and gateway. No files, Python execution, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission.",
+            "Validate an inert v1 or v2 servo bench and return its canonical project including configured nodes, plus the motor-only virtual workspace document. Optional workspace_document imports a version 2 on-demand panel: replaces name/presets/status period/panel and clears virtual_cycle_ms, preserving topology and gateway. No files, Python execution, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission.",
             json!({"document":{"type":"string","maxLength":32768,"examples":[include_str!("../../../examples/servo-workbench/servo.bench.json")]},"workspace_document":{"type":"string","maxLength":16384,"description":"Optional complete generated version 2 motor workspace JSON, not a path. At most 16384 UTF-8 bytes; the whole encoded MCP request must fit 65536 bytes."}}),
             &["document"],
             true,
@@ -205,6 +205,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         list.extend([
             tool("cansim_arxml_select", "Explicitly bind validated inline ARXML to the current virtual run. Requires virtual-control grant and exact run/selection revisions. This interpretation does not configure an ECU, advance time or grant physical authority.", json!({"document":{"type":"string","maxLength":32768,"description":"Bounded UTF-8 ARXML source text, not a path. Existing 65536-byte encoded request limit also applies.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]},"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["document","session_token","expected_revision","expected_selection_revision"], false),
             tool("cansim_arxml_clear", "Explicitly clear the current run's ARXML interpretation with exact run and selection revisions. Does not change the simulation or its evidence.", json!({"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["session_token","expected_revision","expected_selection_revision"], false),
+            tool("cansim_servo_bench_network_check", "Run a finite check of the supplied servo bench on a private virtual CAN network. Each configured publisher sends one Classic frame. Returns SHA-256 of the supplied UTF-8 document, network label, original observations with source IDs, raw bytes, journal sequence and virtual nanoseconds, plus per-port received counts. Requires virtual-control permission. The current workspace, servo measurement, physical gateway and files are outside this check.", json!({"document":{"type":"string","maxLength":32768,"description":"Complete v1 or v2 servo bench JSON text, up to 32768 UTF-8 bytes. The encoded MCP request must fit 65536 bytes.","examples":[include_str!("../../../examples/servo-workbench/body-can.bench.json")]}}), &["document"], false),
             tool("cansim_virtual_project_probe", "Run a bounded fixed-frame probe in an isolated virtual session made from a validated v1 CAN project. Requires virtual-control permission. Does not start or change the current workspace; no ECU behavior, LIN or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete v1 virtual project JSON, at most 49152 UTF-8 bytes.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}), &["document"], false),
             tool("cansim_virtual_motor_project_run", "Run an inline validated motor-target-v1 virtual project for exactly 100 ms in a private session. Requires virtual-control permission. Returns the complete frozen topology and bindings with network/source-labelled original observations. One command per motor, one motor per network; no recording, CAN FD behavior, LIN, filesystem or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual motor project JSON, at most 49152 UTF-8 bytes; encoded request must also fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}), &["document"], false),
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
@@ -270,6 +271,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         // nor mutates the shared workspace and must not pretend its revision
         // guards the isolated probe's input.
         if entry["annotations"]["readOnlyHint"] == false
+            && entry["name"] != "cansim_servo_bench_network_check"
             && entry["name"] != "cansim_virtual_project_probe"
             && entry["name"] != "cansim_virtual_motor_project_run"
             && entry["name"] != "cansim_virtual_two_motor_demo"
@@ -675,7 +677,7 @@ impl McpServer {
                 "session_ownership":if shared {"shared_desktop"} else {"standalone"},
                 "workspace_versions":[1,2,3],"profile":"motor-target-v1","same_engine_as":if shared {"desktop Bench; exact shared application owner"} else {"desktop Bench MotorWorkspaceSession; independent owner"},
                 "tools":allowed_tools.iter().map(|t| t["name"].clone()).collect::<Vec<_>>(),
-                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"motor_project_document_bytes":49152,"arxml_document_bytes":32768,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
+                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"servo_bench_document_bytes":cansim_workspace_local::MAX_SERVO_WORKBENCH_BYTES,"motor_project_document_bytes":49152,"arxml_document_bytes":32768,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
                 "unavailable": if shared { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","real-time pacing","asynchronous tasks"] } else { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","GUI session attachment","real-time pacing","asynchronous tasks"] },
                 "privacy":if shared {"Explicitly enabled authenticated loopback bridge to the desktop; MCP remains stdio. Client may send results to its model provider. No server upload."} else {"Only stdio to the launching client. That client may send results to its provider. No server network listener or upload."},
                 "cancellation":if shared {"Serialized bounded synchronous calls; cancellation cannot preempt or roll back completed work. EOF leaves the desktop run intact. Inspect after lost replies; never automatically retry mutations. Unique request IDs are required."} else {"Serialized bounded synchronous calls; cancellation does not preempt or roll back completed work. EOF drops this in-memory session. No automatic retries; request IDs must be unique within connection."}
@@ -774,6 +776,13 @@ impl McpServer {
                 Err(error) => execution_error(error),
             });
         }
+        if name == "cansim_servo_bench_network_check" {
+            let input: Document = params(Some(raw))?;
+            return Ok(match crate::check_servo_bench_network(&input.document) {
+                Ok(report) => result(report),
+                Err(error) => execution_error(error),
+            });
+        }
         if name == "cansim_virtual_project_probe" {
             let input: Document = params(Some(raw))?;
             let report =
@@ -784,15 +793,8 @@ impl McpServer {
                 Ok(report) => result(json!({
                     "api_version":1,"ownership":"isolated_probe","project_id":report.project_id,
                     "project_revision":report.project_revision.to_string(),"clock":"session_virtual_nanoseconds",
-                    "observations":report.observations.iter().map(|observation| {
-                        let frame = &observation.frame;
-                        json!({"sequence":observation.sequence.to_string(),"at_ns":observation.at_ns.to_string(),
-                            "network_id":observation.network_id,"source_participant":observation.source_participant,"source_port":observation.source_port,
-                            "frame":{"identifier":frame.identifier().raw(),"extended":frame.identifier().is_extended(),
-                                "form":match frame.form(){cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},
-                                "dlc":frame.data_length_code(),"data":frame.payload(),"fd_flags":frame.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))}})
-                    }).collect::<Vec<_>>(),
-                    "deliveries":report.deliveries.iter().map(|port|json!({"network_id":port.network_id,"participant_id":port.participant_id,"port_id":port.port_id,"received_frames":port.received_frames})).collect::<Vec<_>>(),
+                    "observations":projection::probe_observations(&report.observations),
+                    "deliveries":projection::probe_deliveries(&report.deliveries),
                     "empty_networks":report.empty_networks,"evidence":"Fixed virtual probe facts, not ECU behavior, a shared run, replay, wire arbitration or hardware capture."
                 })),
                 Err(error) => execution_error(error),

@@ -1,7 +1,8 @@
 use cansim_application::{
     ArxmlMatrix, ArxmlSelectionInfo, ArxmlTraceProjection, FrameDecodeOutcome,
-    LocalRecordingAnalysisPage, MotorWorkspacePhase, MotorWorkspaceStatus,
-    VirtualAutomationSnapshot, VirtualRecordingSnapshot, VirtualWorkspaceJobSnapshot,
+    LocalRecordingAnalysisPage, MotorWorkspacePhase, MotorWorkspaceStatus, ProjectProbeDelivery,
+    ProjectProbeObservation, VirtualAutomationSnapshot, VirtualRecordingSnapshot,
+    VirtualWorkspaceJobSnapshot,
 };
 use cansim_core::{
     CanCapturePoint, CanFrame, CanFrameForm, CanJournalPayload, CanObservationProvenance,
@@ -216,7 +217,48 @@ fn decoded_status(fact: &RecordedCanJournalFact, profile: Option<&str>) -> Optio
     Some(status(&sample))
 }
 pub(crate) fn frame(value: &CanFrame) -> Value {
-    json!({"identifier":value.identifier().raw(),"extended":value.identifier().is_extended(),"frame_form":form(value.form()),"dlc":value.data_length_code(),"data":value.payload(),"fd_flags":value.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))})
+    frame_with_form_field(value, "frame_form")
+}
+
+// Project probes use "form"; recording and ARXML clients use "frame_form".
+fn frame_with_form_field(value: &CanFrame, form_field: &str) -> Value {
+    let flags = value.fd_flags().map(|flags| {
+        let indicator = match flags.error_state_indicator() {
+            cansim_core::ErrorStateIndicator::ErrorActive => "error_active",
+            cansim_core::ErrorStateIndicator::ErrorPassive => "error_passive",
+        };
+        json!({"bit_rate_switch":flags.bit_rate_switch(), "error_state_indicator":indicator})
+    });
+    json!({
+        "identifier": value.identifier().raw(), "extended": value.identifier().is_extended(),
+        (form_field): form(value.form()), "dlc": value.data_length_code(),
+        "data": value.payload(), "fd_flags": flags
+    })
+}
+
+pub(crate) fn probe_observations(observations: &[ProjectProbeObservation]) -> Vec<Value> {
+    observations
+        .iter()
+        .map(|row| {
+            json!({
+                "sequence": row.sequence.to_string(), "at_ns": row.at_ns.to_string(),
+                "network_id": row.network_id, "source_participant": row.source_participant,
+                "source_port": row.source_port, "frame": frame_with_form_field(&row.frame, "form")
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn probe_deliveries(deliveries: &[ProjectProbeDelivery]) -> Vec<Value> {
+    deliveries
+        .iter()
+        .map(|port| {
+            json!({
+                "network_id": port.network_id, "participant_id": port.participant_id,
+                "port_id": port.port_id, "received_frames": port.received_frames
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn form(value: CanFrameForm) -> &'static str {

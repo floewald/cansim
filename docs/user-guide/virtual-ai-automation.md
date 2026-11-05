@@ -679,12 +679,31 @@ panel designer or an editor for arbitrary existing or imported files.
 ## Prepare a servo bench project
 
 `cansim_servo_bench_prepare` is read-only and accepts `document`, the complete
-version 1 `servo-workbench` JSON (32768 UTF-8 bytes maximum). Start from the
+version 1 or 2 `servo-workbench` JSON (32768 UTF-8 bytes maximum). Start from the
 [servo bench example](../../examples/servo-workbench/servo.bench.json). The shared
-strict parser validates topology placement, the typed gateway binding and panel.
+strict parser validates node/message identities, topology placement, the typed gateway binding and panel.
 The returned `document` is canonical inert project data; `virtual_document`
 can be supplied to the existing workspace-open tool under a virtual-control
 grant. Preparing a project does not select or start a run, enumerate devices,
 save a file, advance time or grant physical permission. Native provider limits
 are checked separately by the desktop adapter. Physical control is not exposed
 by this API. See the [new workbench guide](workbench-reset.md).
+
+## Check a bench with added nodes
+
+Call `cansim_servo_bench_prepare` with a `document` string containing the
+[body CAN example](../../examples/servo-workbench/body-can.bench.json).
+A read-only client can inspect its canonical project, node IDs, CAN IDs,
+payloads and layout. Use the project document for the next call; the
+`virtual_document` is the motor-only input for normal Run.
+
+With virtual-control access, call `cansim_servo_bench_network_check` with
+the same `document`. Each configured publisher emits one frame in an isolated
+virtual CAN session. Inspect the original observations and per-port delivery
+counts. The example has one frame from door_ecu and one from lamp_ecu;
+diagnostic_monitor receives both. Labels can change, so use the stable
+participant IDs to identify publishers. The returned `document_sha256`
+identifies the exact submitted UTF-8 text, including whitespace; it is
+separate from saved-version identity. A new check is a new simulation.
+An invalid document is refused before execution. There is no physical
+channel or saved recording associated with this result.

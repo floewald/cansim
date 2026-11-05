@@ -1,5 +1,14 @@
 # Current work — compact working document
 
+## Mac bench node authoring — 2026-11-05
+
+Continue the existing Mac UI worktree at `b4fdecc` with the
+[node authoring slice](bench-node-network-check.md). Add extra CAN
+participants to the saved project and explicitly test their one-shot traffic
+in an isolated virtual network. The ordinary servo measurement keeps its own
+bounded motor profile. The [Mac queue](../backlog.md) records the session-limit
+repair, matrix binding, normal-run node behavior and Python-driven tests.
+
 ## Fresh workbench UI experiment — 2026-11-01
 
 The user requested a fresh UI trial because the previous shell remained too

@@ -42,8 +42,8 @@ its own run; this window does not attach to another running Cansim instance.
    project** reopens a selected version. The active run uses a frozen copy;
    the UI pauses editing while it is active. Opening/saving does not run it.
 
-The saved version contains the bench, gateway binding, widget order/bindings
-and canvas positions. It never contains an Arm grant, preflight confirmations,
+The saved version contains the bench, its added nodes, gateway binding,
+widget order/bindings and canvas positions. It never contains an Arm grant, preflight confirmations,
 serial handles or a live run. Versions are in the app-local `servo-workbenches`
 folder, with at most 128 saved versions in this trial. Existing files are never
 overwritten. An invalid/incomplete file is reported instead of silently skipped.
@@ -51,6 +51,30 @@ overwritten. An invalid/incomplete file is reported instead of silently skipped.
 The top **Project** menu is available from either workspace: New from motor
 example, Open, Save version, Configuration source, Saved recordings and Settings.
 Bench and Run are working areas, not substitutes for file/project operations.
+
+## Add another ECU and check its CAN message
+
+On **Bench**, choose **Add node**. Give the ECU a name and select a listener
+or a publisher with one test frame. Publishers use a standard Classic CAN
+identifier and up to eight bytes on the current bench network. The project
+already owns IDs 0x100–0x102 for the motor fixture. Each additional publisher
+needs its own ID. Rename or remove a selected node through its properties,
+or drag its tile to arrange the bench.
+
+A small rehearsal:
+
+1. Add **Door ECU** with CAN ID **0x301** and data **01**.
+2. Add **Lamp ECU** with **0x302** and **02 00**.
+3. Add **Diagnostic monitor** as a listener. Save the project, reopen that
+   saved version, and choose the virtual network check on Bench.
+4. Inspect the two observations. Each should identify its publisher and bytes.
+   The listener should receive both frames and publish none.
+
+The [example document](../../examples/servo-workbench/body-can.bench.json)
+contains this setup. Node IDs stay stable when their labels or canvas positions
+change. Each check creates an isolated software session. Extra nodes participate
+in this check; normal **Run** still operates the motor fixture. Timed ECU
+behavior, hardware output and recorded measurements are separate operations.
 
 ## Show the Python configuration
 
@@ -219,5 +243,6 @@ It never changes the owner's current run, even with virtual-control access.
 See [virtual AI automation](virtual-ai-automation.md).
 
 The [concept and evidence](../plans/servo-workbench-cycle.md) records the scope.
-This is a single-controller/single-ECU CAN tracer, not arbitrary participants,
-other physical protocols, a general model editor, or physical HIL proof.
+Normal Run operates one controller and one motor fixture. Additional Bench
+nodes can publish and receive one-shot Classic CAN test frames in the
+separate virtual network check. Physical acceptance remains a bench task.

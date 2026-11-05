@@ -39,7 +39,7 @@ pub struct VirtualProjectDefinition {
     spec: VirtualProjectSpec,
 }
 
-fn valid_id(value: &str) -> bool {
+pub(super) fn valid_id(value: &str) -> bool {
     let mut bytes = value.bytes();
     value.len() <= 64
         && bytes.next().is_some_and(|byte| byte.is_ascii_alphabetic())

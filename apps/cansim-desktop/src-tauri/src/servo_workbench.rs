@@ -1,4 +1,4 @@
-//! Inert project catalogue, separate from simulation and guarded device owners.
+//! Bench project catalogue and isolated virtual check, separate from active run owners.
 use cansim_application::CanSetupProvider;
 use cansim_workspace_local::{
     MAX_SERVO_WORKBENCH_BYTES, parse_servo_workbench_json, prepare_servo_workbench_json,
@@ -43,6 +43,11 @@ pub(crate) fn prepare_servo_workbench(
             .map_err(|e| e.to_string())?,
         physical_issue,
     })
+}
+
+#[tauri::command]
+pub(crate) fn check_servo_bench_network(document: String) -> Result<serde_json::Value, String> {
+    cansim_automation::check_servo_bench_network(&document)
 }
 
 #[derive(Serialize)]
@@ -182,6 +187,35 @@ pub(crate) async fn open_servo_workbench(
 mod tests {
     use super::*;
     const EXAMPLE: &str = include_str!("../../../../examples/servo-workbench/servo.bench.json");
+    #[test]
+    fn saved_node_project_reopens_and_checks_its_own_virtual_network() {
+        const BODY_CAN: &str =
+            include_str!("../../../../examples/servo-workbench/body-can.bench.json");
+        let root =
+            std::env::temp_dir().join(format!("cansim-servo-node-project-{}", std::process::id()));
+        let saved = save(&root, BODY_CAN).unwrap();
+        let entries = list(&root).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "Body CAN bench");
+        let reopened = read(&root, &entries[0].id).unwrap();
+        assert_eq!(reopened, saved.document);
+        let original: serde_json::Value = serde_json::from_str(BODY_CAN).unwrap();
+        let document: serde_json::Value = serde_json::from_str(&reopened).unwrap();
+        assert_eq!(document["nodes"], original["nodes"]);
+        assert_eq!(document["placement"], original["placement"]);
+        let report = check_servo_bench_network(reopened).unwrap();
+        assert_eq!(report["network"], "Body CAN");
+        assert_eq!(report["observations"][0]["source_participant"], "door_ecu");
+        assert_eq!(
+            report["observations"][1]["frame"]["data"],
+            serde_json::json!([2, 0])
+        );
+        let mut invalid = original;
+        invalid["placement"][3]["id"] = serde_json::json!("stale_node");
+        assert!(check_servo_bench_network(invalid.to_string()).is_err());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn saved_versions_are_inert_distinct_and_regular_files_only() {
         let root =
