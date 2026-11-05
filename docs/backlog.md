@@ -18,6 +18,16 @@ The C5 firmware reference and Windows Vector provider are separate tracks.
 The current Mac node check uses Classic CAN; C5 board acceptance and Windows
 driver retesting require their respective equipment.
 
+The closed-attempt repair archives eligible joined attempts before releasing
+their slots. Fault, writer and uncertain-command guards continue to apply.
+The [configured measurement batch](plans/configured-measurement-preparation.md)
+delivers the virtual node run, deadline/replay test and a bounded portable
+project with a Python-generated panel and one ARXML signal. Next physical
+work is an audited, one-use CAN FD session with bounded controller startup
+and shutdown, and an independently verified LIN header/response engine for
+the two ESPs. Desktop physical FD/LIN providers follow acceptance on isolated
+boards. Full SecOC/OEM integration requires a selected real profile.
+
 ## Previous ordering — 2026-10-29
 
 **Demo success priority — 2026-10-30:** the user wants a convincing and

@@ -12,6 +12,12 @@ struct Document {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ConfiguredMeasurement {
+    document: String,
+    operations: Vec<cansim_workspace_local::ConfiguredOperation>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ServoBenchDraft {
     document: String,
     workspace_document: Option<String>,
@@ -142,7 +148,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ),
         tool(
             "cansim_servo_bench_prepare",
-            "Validate an inert v1 or v2 servo bench and return its canonical project including configured nodes, plus the motor-only virtual workspace document. Optional workspace_document imports a version 2 on-demand panel: replaces name/presets/status period/panel and clears virtual_cycle_ms, preserving topology and gateway. No files, Python execution, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission.",
+            "Validate an inert v1, v2 or v3 servo bench and return its canonical project including configured nodes, plus the motor-only virtual workspace document. For a bench with additional nodes use its canonical document with cansim_configured_measurement_run. Optional workspace_document imports a version 2 on-demand panel: replaces name/presets/status period/panel and clears virtual_cycle_ms, preserving topology and gateway. No files, Python execution, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission.",
             json!({"document":{"type":"string","maxLength":32768,"examples":[include_str!("../../../examples/servo-workbench/servo.bench.json")]},"workspace_document":{"type":"string","maxLength":16384,"description":"Optional complete generated version 2 motor workspace JSON, not a path. At most 16384 UTF-8 bytes; the whole encoded MCP request must fit 65536 bytes."}}),
             &["document"],
             true,
@@ -205,6 +211,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         list.extend([
             tool("cansim_arxml_select", "Explicitly bind validated inline ARXML to the current virtual run. Requires virtual-control grant and exact run/selection revisions. This interpretation does not configure an ECU, advance time or grant physical authority.", json!({"document":{"type":"string","maxLength":32768,"description":"Bounded UTF-8 ARXML source text, not a path. Existing 65536-byte encoded request limit also applies.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]},"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["document","session_token","expected_revision","expected_selection_revision"], false),
             tool("cansim_arxml_clear", "Explicitly clear the current run's ARXML interpretation with exact run and selection revisions. Does not change the simulation or its evidence.", json!({"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["session_token","expected_revision","expected_selection_revision"], false),
+            tool("cansim_configured_measurement_run", "Run explicit operations in an isolated, finite configured-node virtual measurement. Requires virtual-control permission. Returns original observations, receiver counts, security decisions and exact document SHA-256. Does not alter the active workspace, open files or access physical hardware. Oversized results are refused.", json!({"document":{"type":"string","maxLength":32768,"description":"Complete inline servo bench JSON, at most 32768 UTF-8 bytes; encoded request limit is 65536 bytes."},"operations":{"type":"array","maxItems":1024,"items":{"oneOf":[{"type":"object","properties":{"kind":{"const":"send"},"nodeId":{"type":"string"}},"required":["kind","nodeId"],"additionalProperties":false},{"type":"object","properties":{"kind":{"const":"advance"},"deltaMs":{"type":"integer","minimum":0,"maximum":1000}},"required":["kind","deltaMs"],"additionalProperties":false}]}}}), &["document","operations"], false),
             tool("cansim_servo_bench_network_check", "Run a finite check of the supplied servo bench on a private virtual CAN network. Each configured publisher sends one Classic frame. Returns SHA-256 of the supplied UTF-8 document, network label, original observations with source IDs, raw bytes, journal sequence and virtual nanoseconds, plus per-port received counts. Requires virtual-control permission. The current workspace, servo measurement, physical gateway and files are outside this check.", json!({"document":{"type":"string","maxLength":32768,"description":"Complete v1 or v2 servo bench JSON text, up to 32768 UTF-8 bytes. The encoded MCP request must fit 65536 bytes.","examples":[include_str!("../../../examples/servo-workbench/body-can.bench.json")]}}), &["document"], false),
             tool("cansim_virtual_project_probe", "Run a bounded fixed-frame probe in an isolated virtual session made from a validated v1 CAN project. Requires virtual-control permission. Does not start or change the current workspace; no ECU behavior, LIN or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete v1 virtual project JSON, at most 49152 UTF-8 bytes.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}), &["document"], false),
             tool("cansim_virtual_motor_project_run", "Run an inline validated motor-target-v1 virtual project for exactly 100 ms in a private session. Requires virtual-control permission. Returns the complete frozen topology and bindings with network/source-labelled original observations. One command per motor, one motor per network; no recording, CAN FD behavior, LIN, filesystem or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual motor project JSON, at most 49152 UTF-8 bytes; encoded request must also fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}), &["document"], false),
@@ -272,6 +279,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         // guards the isolated probe's input.
         if entry["annotations"]["readOnlyHint"] == false
             && entry["name"] != "cansim_servo_bench_network_check"
+            && entry["name"] != "cansim_configured_measurement_run"
             && entry["name"] != "cansim_virtual_project_probe"
             && entry["name"] != "cansim_virtual_motor_project_run"
             && entry["name"] != "cansim_virtual_two_motor_demo"
@@ -773,6 +781,34 @@ impl McpServer {
                 Ok(document) => result(
                     json!({"api_version":1,"ownership":"inert_draft","profile":"motor-target-v1","document":document}),
                 ),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_configured_measurement_run" {
+            let input: ConfiguredMeasurement = params(Some(raw))?;
+            let report =
+                cansim_workspace_local::parse_servo_workbench_json(input.document.as_bytes())
+                    .and_then(|bench| {
+                        cansim_workspace_local::run_configured_operations(&bench, &input.operations)
+                    })
+                    .map(|report| {
+                        cansim_workspace_local::configured_measurement_json(
+                            &report,
+                            &cansim_workspace_local::configured_document_sha256(
+                                input.document.as_bytes(),
+                            ),
+                        )
+                    });
+            return Ok(match report {
+                Ok(report) => {
+                    let response = result(report);
+                    // The bridge serializes this object again. Reserve ample envelope and escaping space.
+                    if response.to_string().len() > 120_000 {
+                        execution_error("configured measurement result exceeds 120000-byte limit; reduce operations or traffic".into())
+                    } else {
+                        response
+                    }
+                }
                 Err(error) => execution_error(error),
             });
         }

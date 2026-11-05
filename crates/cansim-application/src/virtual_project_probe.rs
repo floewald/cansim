@@ -213,6 +213,11 @@ impl ServoWorkbenchDefinition {
     pub fn check_network(&self) -> Result<ServoWorkbenchNetworkReport, String> {
         const NETWORK_ID: &str = "bench-can";
         let spec = self.spec();
+        if spec.version >= 3 {
+            return Err(
+                "Use a configured measurement to execute this bench's node behaviors.".into(),
+            );
+        }
         let endpoint = CanEndpointId::new(1);
         let mut probe = ProbeSession::default();
         probe.session.add_bus(endpoint).map_err(|e| e.to_string())?;

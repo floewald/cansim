@@ -23,6 +23,7 @@ fn bench() -> ServoWorkbenchSpec {
         virtual_cycle_ms: Some(20),
         nodes: vec![
             ServoWorkbenchNode {
+                behavior: cansim_application::ServoNodeBehavior::OnDemand,
                 id: "tx_A".into(),
                 name: "Door ECU".into(),
                 message: Some(ServoWorkbenchMessage {
@@ -31,11 +32,13 @@ fn bench() -> ServoWorkbenchSpec {
                 }),
             },
             ServoWorkbenchNode {
+                behavior: cansim_application::ServoNodeBehavior::Monitor,
                 id: "scope".into(),
                 name: "Monitor".into(),
                 message: None,
             },
             ServoWorkbenchNode {
+                behavior: cansim_application::ServoNodeBehavior::OnDemand,
                 id: "tx_B".into(),
                 name: "Second ECU".into(),
                 message: Some(ServoWorkbenchMessage {
@@ -128,6 +131,7 @@ fn listeners_and_v1_have_zero_traffic_even_with_a_periodic_servo_rehearsal() {
     let mut draft = bench();
     for node in &mut draft.nodes {
         node.message = None;
+        node.behavior = cansim_application::ServoNodeBehavior::Monitor;
     }
     let report = ServoWorkbenchDefinition::validate(draft.clone())
         .unwrap()

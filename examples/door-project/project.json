@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "bench": {
+    "path": "bench.json",
+    "sha256": "ab6a778c1caae5848122919c7c6a4f1860b4b2d43f0187d2e5bdaea842570dc4"
+  },
+  "arxml": {
+    "path": "door.arxml",
+    "sha256": "4f532ff118e74f92465e3abceece707e1c5ee7d60a72f532dc398c70637a1270"
+  },
+  "panel_source": {
+    "path": "panel.py",
+    "sha256": "99d296295aae401f55139d212437c65c392a9c4f799516c261b588e3ecc5f76f"
+  },
+  "signal": {
+    "message": "Door",
+    "name": "LockState",
+    "source": "door_ecu"
+  },
+  "panel": {
+    "path": "panel.json",
+    "sha256": "c03ace511b90a1f5c9d121392a74bac6dc60b824bbfcc588696d19369cf63e96"
+  }
+}

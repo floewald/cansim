@@ -277,6 +277,7 @@ fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
         .filter(|t| {
             t["annotations"]["readOnlyHint"] == false
                 && t["name"] != "cansim_servo_bench_network_check"
+                && t["name"] != "cansim_configured_measurement_run"
                 && t["name"] != "cansim_virtual_project_probe"
                 && t["name"] != "cansim_virtual_motor_project_run"
                 && t["name"] != "cansim_virtual_two_motor_demo"
@@ -549,7 +550,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 27 } else { 11 }
+            if writable { 28 } else { 11 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(
@@ -683,4 +684,109 @@ fn attached_isolated_probe_requires_control_and_preserves_desktop_owner() {
         )["error"]
             .is_object()
     );
+}
+
+#[test]
+fn configured_measurement_bridge_matches_shared_runner_and_never_changes_active_workspace() {
+    const DOC: &str =
+        include_str!("../../../examples/servo-workbench/body-can-authenticated.bench.json");
+    const NAME: &str = "cansim_configured_measurement_run";
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let definition =
+        cansim_workspace_local::parse_motor_workspace_json(DOCUMENT.as_bytes()).unwrap();
+    {
+        let mut active = owner.lock().unwrap();
+        let ready = active.open(definition, Some(0)).unwrap();
+        active
+            .control(
+                ready.token,
+                Some(ready.revision),
+                VirtualAutomationOperation::Start,
+            )
+            .unwrap();
+    }
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut reader = McpServer::attach(&bridge.endpoint(), bridge.token(), false).unwrap();
+    let mut writer = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
+    init(&mut reader);
+    init(&mut writer);
+    let before = tool(&mut reader, 2, "cansim_session_inspect", json!({}));
+    let ops =
+        json!([{"kind":"send","nodeId":"lock_switch"},{"kind":"send","nodeId":"lock_switch"}]);
+    assert!(
+        tool(
+            &mut reader,
+            3,
+            NAME,
+            json!({"document":DOC,"operations":ops})
+        )["error"]
+            .is_object()
+    );
+    let response = tool(
+        &mut writer,
+        2,
+        NAME,
+        json!({"document":DOC,"operations":ops}),
+    );
+    assert_eq!(response["result"]["isError"], false, "{response}");
+    let actual = &response["result"]["structuredContent"];
+    let bench = cansim_workspace_local::parse_servo_workbench_json(DOC.as_bytes()).unwrap();
+    let operations: Vec<cansim_workspace_local::ConfiguredOperation> =
+        serde_json::from_value(ops).unwrap();
+    let report = cansim_workspace_local::run_configured_operations(&bench, &operations).unwrap();
+    let expected = cansim_workspace_local::configured_measurement_json(
+        &report,
+        &cansim_workspace_local::configured_document_sha256(DOC.as_bytes()),
+    );
+    assert_eq!(actual, &expected);
+    assert_eq!(actual["observations"].as_array().unwrap().len(), 3);
+    assert_ne!(
+        actual["decisions"][0]["verdict"],
+        actual["decisions"][1]["verdict"]
+    );
+    assert_eq!(
+        actual["decisions"][1]["last_accepted_sequence"],
+        actual["observations"][0]["sequence"]
+    );
+    assert!(
+        actual["receivers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["received"].as_u64().unwrap() > 0)
+    );
+    let after = tool(&mut reader, 4, "cansim_session_inspect", json!({}));
+    assert_eq!(before["result"], after["result"]);
+    let bad = tool(
+        &mut writer,
+        3,
+        NAME,
+        json!({"document":DOC,"operations":[{"kind":"send","nodeId":"missing"}]}),
+    );
+    assert_eq!(bad["result"]["isError"], true);
+    let too_many = tool(
+        &mut writer,
+        4,
+        NAME,
+        json!({"document":DOC,"operations":vec![json!({"kind":"advance","deltaMs":0}); 1025]}),
+    );
+    assert_eq!(too_many["result"]["isError"], true);
+    let large = tool(
+        &mut writer,
+        5,
+        NAME,
+        json!({"document":DOC,"operations":vec![json!({"kind":"send","nodeId":"lock_switch"}); 800]}),
+    );
+    assert_eq!(large["result"]["isError"], true, "{large}");
+    assert!(
+        large["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("result exceeds")
+    );
+    assert_eq!(
+        before["result"],
+        tool(&mut reader, 5, "cansim_session_inspect", json!({}))["result"]
+    );
+    bridge.close().unwrap();
 }

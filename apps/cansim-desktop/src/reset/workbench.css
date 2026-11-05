@@ -312,3 +312,10 @@ details[open]>summary>.node-expander::before {content:'−';}
 @media(max-width:800px){.bench-editor{grid-template-columns:minmax(0,1fr) 210px;}.reset-commandbar{overflow-x:auto;}.reset-commandbar>button{white-space:nowrap;flex-shrink:0;}}
 
 @media(max-width:1100px){.bench-node-name{font-size:17px;}.bench-node-role{font-size:13px;}}
+
+.configured-trace tr[data-selected="true"] { background: var(--selection); }
+.configured-trace .receiver-verdict { display: block; }
+.configured-trace .receiver-verdict.rejected { color: var(--colorPaletteDarkOrangeForeground1); }
+.portable-preview { margin-block: 14px; }
+.portable-preview details { margin-block: 10px; }
+.portable-preview code { overflow-wrap: anywhere; }

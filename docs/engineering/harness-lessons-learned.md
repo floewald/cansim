@@ -1046,3 +1046,12 @@ validating its page. Settle that job before another admission; close the handle
 explicitly without deleting evidence. Regression tests cover delayed completion,
 lost polls and malformed pages, plus repeated native open/release beyond the
 concurrent-reader limit. UI dismissal is not cancellation or resource release.
+
+## 2026-11: Release closed owners without losing their only evidence
+
+A joined attempt can still own the only copy of a failed setup receipt or of
+bounded raw history. Write, sync and verify the archive before removing its
+handle. Preserve the attempt if archival fails, and never release an uncertain
+operation to manufacture capacity. Test eight failures, release, then a ninth
+fake opening. Also test an archive write failure and a stale handle after the
+replacement opens.

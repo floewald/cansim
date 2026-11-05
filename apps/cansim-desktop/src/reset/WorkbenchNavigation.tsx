@@ -1,12 +1,14 @@
 import {Button,Menu,MenuDivider,MenuItem,MenuList,MenuPopover,MenuTrigger,Tab,TabList} from '@fluentui/react-components';
-export function WorkbenchNavigation({name,dirty,workspace,disabled,onWorkspace,onNew,onOpen,onSave,onSource,onSettings,onRecordings}:{
+export function WorkbenchNavigation({name,dirty,workspace,disabled,onWorkspace,onNew,onDemo,onOpen,onFolder,onSave,onSource,onSettings,onRecordings}:{
  name:string;dirty:boolean;workspace:string;disabled:boolean;onWorkspace:(name:string)=>void;
- onRecordings?:()=>void;onNew:()=>void;onOpen:()=>void;onSave:()=>void;onSource:()=>void;onSettings:()=>void;
+ onRecordings?:()=>void;onNew:()=>void;onDemo?:()=>void;onOpen:()=>void;onFolder:()=>void;onSave:()=>void;onSource:()=>void;onSettings:()=>void;
 }) {
  return <header className="reset-title"><strong>CANSIM</strong>
   <Menu><MenuTrigger disableButtonEnhancement><Button appearance="subtle">Project ▾</Button></MenuTrigger><MenuPopover><MenuList>
    <MenuItem disabled={disabled} onClick={onNew}>New from motor example</MenuItem>
-   <MenuItem disabled={disabled} onClick={onOpen}>Open project…</MenuItem>
+   <MenuItem disabled={disabled||!onDemo} onClick={onDemo}>Open signed CAN demo</MenuItem>
+   <MenuItem disabled={disabled} onClick={onFolder}>Open project folder…</MenuItem>
+   <MenuItem disabled={disabled} onClick={onOpen}>Open saved version…</MenuItem>
    <MenuItem disabled={disabled} onClick={onSave}>Save project version</MenuItem>
    <MenuDivider/><MenuItem onClick={onSource}>Configuration source…</MenuItem>
    <MenuItem disabled={disabled||!onRecordings} onClick={onRecordings}>Saved recordings…</MenuItem><MenuDivider/><MenuItem onClick={onSettings}>Settings…</MenuItem>

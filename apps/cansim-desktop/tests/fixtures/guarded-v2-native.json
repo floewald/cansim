@@ -1,4 +1,5 @@
 {
+  "releasable": false,
   "armed": false,
   "attemptId": "guarded-v2-1",
   "auditFinished": false,

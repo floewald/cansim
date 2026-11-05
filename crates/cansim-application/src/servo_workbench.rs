@@ -27,10 +27,20 @@ impl ServoWorkbenchMessage {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ServoNodeBehavior {
+    Monitor,
+    OnDemand,
+    Periodic { period_ms: u64 },
+    Receive { trigger_can_id: u16 },
+    AuthenticatedReceive { trigger_can_id: u16 },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServoWorkbenchNode {
     pub id: String,
     pub name: String,
     pub message: Option<ServoWorkbenchMessage>,
+    pub behavior: ServoNodeBehavior,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,8 +79,8 @@ fn validate_nodes_and_placement(spec: &ServoWorkbenchSpec) -> Result<(), String>
         1 if !spec.nodes.is_empty() => {
             return Err("version 1 bench cannot contain additional nodes".into());
         }
-        1 | 2 => (),
-        _ => return Err("expected version 1 or 2 servo-workbench".into()),
+        1..=3 => (),
+        _ => return Err("expected version 1, 2 or 3 servo-workbench".into()),
     }
     if spec.nodes.len() > 8 {
         return Err("bench supports up to eight additional nodes".into());
@@ -89,6 +99,41 @@ fn validate_nodes_and_placement(spec: &ServoWorkbenchSpec) -> Result<(), String>
             ));
         }
         validate_label("node name", &node.name, 120)?;
+        match (&node.behavior, &node.message) {
+            (ServoNodeBehavior::Monitor, None) | (ServoNodeBehavior::OnDemand, Some(_)) => (),
+            (
+                ServoNodeBehavior::Periodic {
+                    period_ms: 1..=60_000,
+                },
+                Some(_),
+            ) => (),
+            (
+                ServoNodeBehavior::Receive {
+                    trigger_can_id: 0..=0x7ff,
+                },
+                Some(_),
+            ) => (),
+            (
+                ServoNodeBehavior::AuthenticatedReceive {
+                    trigger_can_id: 0x301,
+                },
+                Some(_),
+            ) => (),
+            _ => {
+                return Err(format!(
+                    "bench node {} has invalid behavior/message",
+                    node.id
+                ));
+            }
+        }
+        if spec.version < 3
+            && !matches!(
+                node.behavior,
+                ServoNodeBehavior::Monitor | ServoNodeBehavior::OnDemand
+            )
+        {
+            return Err("legacy bench cannot specify timed or triggered behavior".into());
+        }
         if let Some(message) = &node.message {
             message
                 .frame()
@@ -162,7 +207,7 @@ impl ServoWorkbenchDefinition {
         Self::validate(spec)
     }
 
-    /// Derive the servo fixture input; extra check-only nodes do not join its motor scenario.
+    /// Derive the motor fixture input. Additional nodes run under the configured measurement profile.
     /// This never opens an owner or port.
     pub fn virtual_workspace(&self) -> Result<MotorWorkspaceDefinition, String> {
         let mut spec = self.0.workspace.spec().clone();

@@ -1,8 +1,8 @@
 //! Bounded Cansim-owned bench data. Direct nested parsing preserves duplicate keys.
 use crate::{parse_motor_workspace_json, serialize_motor_panel_workspace_json};
 use cansim_application::{
-    BenchPlacement, CanChannelBinding, ServoWorkbenchDefinition, ServoWorkbenchMessage,
-    ServoWorkbenchNode, ServoWorkbenchSpec,
+    BenchPlacement, CanChannelBinding, ServoNodeBehavior, ServoWorkbenchDefinition,
+    ServoWorkbenchMessage, ServoWorkbenchNode, ServoWorkbenchSpec,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -51,6 +51,24 @@ struct Node {
     name: String,
     #[serde(deserialize_with = "Option::deserialize")]
     message: Option<Message>,
+    #[serde(
+        default,
+        deserialize_with = "present_behavior",
+        skip_serializing_if = "Option::is_none"
+    )]
+    behavior: Option<Behavior>,
+}
+fn present_behavior<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Behavior>, D::Error> {
+    Behavior::deserialize(d).map(Some)
+}
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Behavior {
+    Monitor,
+    OnDemand,
+    Periodic { period_ms: u64 },
+    Receive { trigger_can_id: u16 },
+    AuthenticatedReceive { trigger_can_id: u16 },
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -85,20 +103,39 @@ pub fn parse_servo_workbench_json(bytes: &[u8]) -> Result<ServoWorkbenchDefiniti
     }
     let nodes = match (d.version, d.nodes) {
         (1, None) => Vec::new(),
-        (2, Some(nodes)) => nodes
+        (2 | 3, Some(nodes)) => nodes
             .into_iter()
-            .map(|node| ServoWorkbenchNode {
-                id: node.id,
-                name: node.name,
-                message: node.message.map(|m| ServoWorkbenchMessage {
-                    can_id: m.can_id,
-                    data: m.data,
-                }),
+            .map(|node| {
+                let behavior = match (d.version, node.behavior, node.message.is_some()) {
+                    (2, None, true) => Ok(ServoNodeBehavior::OnDemand),
+                    (2, None, false) => Ok(ServoNodeBehavior::Monitor),
+                    (3, Some(Behavior::Monitor), _) => Ok(ServoNodeBehavior::Monitor),
+                    (3, Some(Behavior::OnDemand), _) => Ok(ServoNodeBehavior::OnDemand),
+                    (3, Some(Behavior::Periodic { period_ms }), _) => {
+                        Ok(ServoNodeBehavior::Periodic { period_ms })
+                    }
+                    (3, Some(Behavior::Receive { trigger_can_id }), _) => {
+                        Ok(ServoNodeBehavior::Receive { trigger_can_id })
+                    }
+                    (3, Some(Behavior::AuthenticatedReceive { trigger_can_id }), _) => {
+                        Ok(ServoNodeBehavior::AuthenticatedReceive { trigger_can_id })
+                    }
+                    _ => Err("invalid node behavior for bench version".to_string()),
+                }?;
+                Ok(ServoWorkbenchNode {
+                    id: node.id,
+                    name: node.name,
+                    behavior,
+                    message: node.message.map(|m| ServoWorkbenchMessage {
+                        can_id: m.can_id,
+                        data: m.data,
+                    }),
+                })
             })
-            .collect(),
+            .collect::<Result<Vec<_>, String>>()?,
         (1, _) => return Err("version 1 bench cannot contain a nodes field".into()),
-        (2, _) => return Err("version 2 bench requires a nodes array".into()),
-        _ => return Err("expected version 1 or 2 servo-workbench".into()),
+        (2 | 3, _) => return Err("version 2 or 3 bench requires a nodes array".into()),
+        _ => return Err("expected version 1, 2 or 3 servo-workbench".into()),
     };
     let gateway = d
         .gateway
@@ -141,12 +178,25 @@ pub fn serialize_servo_workbench_json(bench: &ServoWorkbenchDefinition) -> Resul
         .map_err(|e| e.to_string())?;
     let d = Document {
         version: s.version,
-        nodes: (s.version == 2).then(|| {
+        nodes: (s.version >= 2).then(|| {
             s.nodes
                 .iter()
                 .map(|n| Node {
                     id: n.id.clone(),
                     name: n.name.clone(),
+                    behavior: (s.version == 3).then_some(match n.behavior {
+                        ServoNodeBehavior::Monitor => Behavior::Monitor,
+                        ServoNodeBehavior::OnDemand => Behavior::OnDemand,
+                        ServoNodeBehavior::Periodic { period_ms } => {
+                            Behavior::Periodic { period_ms }
+                        }
+                        ServoNodeBehavior::Receive { trigger_can_id } => {
+                            Behavior::Receive { trigger_can_id }
+                        }
+                        ServoNodeBehavior::AuthenticatedReceive { trigger_can_id } => {
+                            Behavior::AuthenticatedReceive { trigger_can_id }
+                        }
+                    }),
                     message: n.message.as_ref().map(|m| Message {
                         can_id: m.can_id,
                         data: m.data.clone(),

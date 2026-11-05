@@ -13,6 +13,7 @@ mod virtual_automation;
 mod virtual_can_lin;
 mod virtual_fd_arxml;
 mod virtual_lin_demo;
+mod virtual_lock;
 mod virtual_motor_project;
 mod virtual_project;
 mod virtual_project_probe;
@@ -143,8 +144,8 @@ mod servo_workbench;
 pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
 pub use servo_panel_draft::{ServoPanelDraft, build_servo_panel};
 pub use servo_workbench::{
-    BenchPlacement, ServoWorkbenchDefinition, ServoWorkbenchMessage, ServoWorkbenchNode,
-    ServoWorkbenchSpec,
+    BenchPlacement, ServoNodeBehavior, ServoWorkbenchDefinition, ServoWorkbenchMessage,
+    ServoWorkbenchNode, ServoWorkbenchSpec,
 };
 mod interactive_motor_workspace;
 pub use guarded_workspace_actions::GuardedWorkspaceActions;
@@ -1594,4 +1595,10 @@ pub use live_motor_h2::LiveMotorH2Reader;
 pub use virtual_motor_project::{
     MotorProjectBinding, ProjectMotorResult, VirtualMotorProjectDefinition,
     VirtualMotorProjectReport, VirtualMotorProjectRun, bundled_two_motor_project,
+};
+
+mod configured_node_measurement;
+pub use configured_node_measurement::{
+    ConfiguredNodeDecision, ConfiguredNodeMeasurement, ConfiguredNodeObservation,
+    ConfiguredNodeReceiver, ConfiguredNodeReport,
 };

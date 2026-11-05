@@ -70,7 +70,7 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
     const render=dialog();
     input(render(),'Node name',name);
     input(render(),'Behavior',role);
-    if(role==='publish') {
+    if(role==='on_demand') {
       input(render(),'CAN ID (hex)',id);
       input(render(),'Data bytes (hex)',data);
     }
@@ -78,14 +78,20 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
     return store.state.draft.nodes.find(n=>n.id===selected);
   }
   assert.equal(store.state.draft.version,1);assert.equal(store.state.draft.nodes,undefined);
-  const first = await add('Emitter A','publish','300','01 A0');
-  const second = await add('Emitter B','publish','301','');
-  const listener = await add('Monitor','listen');
-  assert.equal(store.state.draft.version,2);
+  const first = await add('Emitter A','on_demand','300','01 A0');
+  const second = await add('Emitter B','on_demand','301','');
+  const listener = await add('Monitor','monitor');
+  assert.equal(store.state.draft.version,3);
   assert.deepEqual(JSON.parse(JSON.stringify(first.message)),{can_id:768,data:[1,160]});
   assert.equal(second.message.data.length,0,'empty input is an intentional zero-byte frame');
   assert.equal(listener.message,null);
   assert.equal(new Set(store.state.draft.nodes.map(n=>n.id)).size,3);
+  const periodic=dialog(first); input(periodic(),'Behavior','periodic'); input(periodic(),'Period (ms)','250');
+  byText(periodic(),'Apply changes').props.onClick(); await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(store.state.draft.nodes[0].behavior)),{kind:'periodic',period_ms:250});
+  const response=dialog(store.state.draft.nodes[0]); input(response(),'Behavior','receive'); input(response(),'Trigger CAN ID (hex)','302');
+  byText(response(),'Apply changes').props.onClick(); await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(store.state.draft.nodes[0].behavior)),{kind:'receive',trigger_can_id:770});
 
   const edit = dialog(first);
   input(edit(),'Node name','Renamed emitter');
@@ -134,7 +140,7 @@ const tick = () => new Promise(resolve=>setImmediate(resolve));
   const toolbar=disabled=>all(BenchCommands({store,disabled,onAdd:()=>{},onGateway:()=>{},onRun:()=>{}}));
   assert.equal(toolbar(false).filter(n=>n.props.children==='Add node').length,1);
   assert.ok(byText(toolbar(true),'Add node').props.disabled);
-  assert.ok(byText(toolbar(true),'Check network · Virtual').props.disabled);
+  assert.ok(!toolbar(false).some(n=>n.props.children==='Check network · Virtual'),'v3 uses the real measurement');
   const lockedCheck=store.checkNetwork();store.setRunLock(true);
   const current=store.state.draft;store.reset(example);
   const count=calls.length;await store.checkNetwork();assert.equal(calls.length,count);assert.equal(store.state.draft,current);

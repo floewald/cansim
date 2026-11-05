@@ -3,6 +3,11 @@
 //! Local adapter for Cansim-owned workspace files, shared by CLI and desktop.
 //! Imported DBC material remains separate in `cansim-definition`.
 
+mod configured_measurement;
+pub use configured_measurement::{
+    ConfiguredOperation, MAX_CONFIGURED_OPERATIONS, configured_document_sha256,
+    configured_measurement_json, run_configured_operations,
+};
 mod panel_authoring;
 mod servo_workbench;
 pub use servo_workbench::{
@@ -212,3 +217,6 @@ pub fn parse_motor_workspace_json(bytes: &[u8]) -> Result<MotorWorkspaceDefiniti
     })
     .map_err(|error| error.to_string())
 }
+
+mod portable_project;
+pub use portable_project::{PortableProject, load_portable_project};

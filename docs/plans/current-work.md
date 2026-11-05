@@ -1,5 +1,16 @@
 # Current work — compact working document
 
+## Configured engineering bench and HIL preparation — 2026-11-05
+
+The local Mac trial continues at 604c751 with the
+[configured measurement](configured-measurement-preparation.md). Normal Run,
+CLI and isolated MCP can exercise configured classic-CAN nodes, a public
+authenticated Door example and receiver decisions. The
+[walkthrough](../user-guide/engineering-bench-preparation.md) covers the
+portable Python/ARXML project and offline FD/LIN rehearsals. Physical C5
+capture preparation lives on the separate C5 reference branch. Hardware
+acceptance and active two-board transmit remain open.
+
 ## Mac bench node authoring — 2026-11-05
 
 Continue the existing Mac UI worktree at `b4fdecc` with the

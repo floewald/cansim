@@ -52,31 +52,24 @@ The top **Project** menu is available from either workspace: New from motor
 example, Open, Save version, Configuration source, Saved recordings and Settings.
 Bench and Run are working areas, not substitutes for file/project operations.
 
-## Add another ECU and check its CAN message
+## Add a CAN node and run the bench
 
-On **Bench**, choose **Add node**. Give the ECU a name and select a listener
-or a publisher with one test frame. Publishers use a standard Classic CAN
-identifier and up to eight bytes on the current bench network. The project
-already owns IDs 0x100–0x102 for the motor fixture. Each additional publisher
-needs its own ID. Rename or remove a selected node through its properties,
-or drag its tile to arrange the bench.
+Choose **Bench → Add node**, name its participant and select **On demand**,
+**Periodic**, **Respond to CAN ID**, or **Listen only**. Each publisher owns
+one standard Classic CAN ID and up to eight data bytes. IDs 0x100–0x102 are
+reserved. The normal virtual **Run → Start** freezes the bench definition.
+Press a panel control to send an on-demand message, or use **Step** to advance
+time. A receive-triggered rule publishes its reply on the same virtual bus.
+The trace retains original sequences and timing. Stop ends the measurement.
 
-A small rehearsal:
-
-1. Add **Door ECU** with CAN ID **0x301** and data **01**.
-2. Add **Lamp ECU** with **0x302** and **02 00**.
-3. Add **Diagnostic monitor** as a listener. Save the project, reopen that
-   saved version, and choose the virtual network check on Bench.
-4. Inspect the two observations. Each should identify its publisher and bytes.
-   The listener should receive both frames and publish none.
-
-The check advances the virtual clock by 1 ms before each configured
-publication. These times describe the check sequence. ECU periods and wire
-latency require their own evidence. The
-[example document](../../examples/servo-workbench/body-can.bench.json) contains this setup. Node IDs stay stable when their labels or canvas positions
-change. Each check creates an isolated software session. Extra nodes participate
-in this check; normal **Run** still operates the motor fixture. Timed ECU
-behavior, hardware output and recorded measurements are separate operations.
+Projects with additional nodes run the configured-node profile. The fixed
+controller and ECU are passive participants in this profile; the physical
+gateway stays outside the virtual bus. With no added nodes, Run selects
+the servo fixture. Projects saved in the earlier v2 format also support
+the one-shot network check on Bench. See the
+[engineering bench walkthrough](engineering-bench-preparation.md) for the
+Door project, named signal, Python panel, security receiver and terminal
+tests.
 
 ## Show the Python configuration
 
@@ -220,6 +213,19 @@ closed sessions** checks fresh inventory before permitting a new review. It
 cannot clear a previous command fault or automatically reconnect. If no attempt
 can be identified, the connection outcome remains unresolved.
 
+The owner retains at most eight attempts. **Release** removes an eligible closed
+attempt from the in-memory Sessions list to make room; saved audit, trace and
+diagnostic files remain at their original destination. Release requires a joined,
+idle source, completed writers and no uncertain command. Session evidence is archived in the app data `guarded-release-archives` directory before release;
+the displayed private archive includes the bounded source receipt, raw record details and faults. If
+archiving fails, the attempt remains available. Faulted active-owner attempts
+remain available for review because some evidence exists only in memory. A locally uncertain
+operation cannot be released until its existing guards permit it. Release does
+not finish files, clear faults, grant permission or prove actuator stop. Once
+released, the old attempt ID no longer addresses a session; inspect or export
+any needed session-bound report before release. This is a native desktop owner
+operation, not a CLI or MCP physical-control capability.
+
 Physical Node rows show latest native-decoded values. Model position is an ECU
 report, not measured shaft angle; a controller transmit result alone does not
 prove ECU acceptance or servo motion. The pending hardware investigation is
@@ -245,6 +251,5 @@ It never changes the owner's current run, even with virtual-control access.
 See [virtual AI automation](virtual-ai-automation.md).
 
 The [concept and evidence](../plans/servo-workbench-cycle.md) records the scope.
-Normal Run operates one controller and one motor fixture. Additional Bench
-nodes can publish and receive one-shot Classic CAN test frames in the
-separate virtual network check. Physical acceptance remains a bench task.
+Configured-node and motor measurements use separate virtual owners. See the
+[engineering bench walkthrough](engineering-bench-preparation.md) for their boundaries.

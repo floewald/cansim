@@ -36,7 +36,7 @@ export interface Snapshot {
   };
   attemptId: string; port: string; destination: string; operation: string;
   configuredNetwork?: string;
-  connected: boolean; joined: boolean; sourceState: string | null;
+  connected: boolean; joined: boolean; releasable: boolean; sourceState: string | null;
   armed: boolean; disarmConfirmed: boolean; auditFinished: boolean;
   captureStopConfirmed: boolean | null; sourceOmittedRecords: string | null;
   sourceOmittedBytes: string | null; receiptKind: string;

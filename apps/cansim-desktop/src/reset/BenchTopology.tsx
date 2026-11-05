@@ -34,7 +34,7 @@ export function BenchTopology({project,store,selected,onSelect,disabled,onGatewa
   function tile(p:Placement) {
     const {id}=p,point=coords(p),extra=project.nodes?.find(n=>n.id===id);
     const name=extra?.name??(id==='controller'?project.controller:id==='ecu'?project.ecu:project.gateway?'ESP32 gateway':'Add gateway');
-    const role=extra?(extra.message?'One-shot · 0x'+extra.message.can_id.toString(16).toUpperCase():'Listener')
+    const role=extra?(extra.message?(extra.behavior?.kind??'On demand')+' · 0x'+extra.message.can_id.toString(16).toUpperCase():'Listener')
       :id==='controller'?'PC · simulated controller':id==='gateway'?(project.gateway?'USB → CAN · configured':'Optional gateway'):'Motor target v1 · ECU';
     return <g key={id} role="button" tabIndex={0} aria-label={`Select ${name}; arrow keys move`} aria-pressed={selected===id}
       className={`bench-node ${selected===id?'selected':''} ${id==='gateway'&&!project.gateway?'placeholder':''}`}

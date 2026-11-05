@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
+mod portable_project;
 
 mod browser_preview;
 #[cfg(test)]
 #[path = "../build_provenance.rs"]
 mod build_provenance;
+mod configured_measurement;
 mod connection_diagnostics;
 mod device_inventory;
 mod finite_recordings;
@@ -1568,6 +1570,7 @@ fn main() {
         return;
     }
     tauri::Builder::default()
+        .manage(configured_measurement::NativeConfiguredMeasurement::default())
         .manage(recording_settings::RecordingSettingsIo::default())
         .manage(finite_recordings::NativeFiniteRecordings::default())
         .manage(h1_recordings::NativeH1Recordings::default())
@@ -1588,8 +1591,15 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            portable_project::preview_portable_project,
+            portable_project::release_portable_project,
             source_folder::inspect_workbench_source_folder,
             source_folder::reveal_workbench_source_folder,
+            configured_measurement::start_configured_measurement,
+            configured_measurement::operate_configured_measurement,
+            configured_measurement::stop_configured_measurement,
+            configured_measurement::get_configured_measurement,
+            configured_measurement::current_configured_measurement,
             servo_workbench::prepare_servo_workbench,
             servo_workbench::check_servo_bench_network,
             servo_workbench::save_servo_workbench,
@@ -1642,6 +1652,7 @@ fn main() {
             support_report::export_guarded_v2_support_report,
             guarded_v2::start_guarded_v2_monitor,
             guarded_v2::list_guarded_v2_monitors,
+            guarded_v2::release_guarded_v2_monitor,
             guarded_v2::get_guarded_v2_monitor,
             guarded_v2::stop_guarded_v2_capture,
             guarded_v2::stop_guarded_v2_measurement,

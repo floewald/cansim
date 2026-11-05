@@ -27,12 +27,14 @@ protocol semantics or authority do.
 | If you want to… | Start here |
 | --- | --- |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
+| Run the engineering bench or prepare FD and LIN HIL | [Engineering bench walkthrough](user-guide/engineering-bench-preparation.md), virtual-only commands, expected trace and physical gates. |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
 | Try the new Bench → Run workflow | [Fresh workbench trial](user-guide/workbench-reset.md): separate launch, gateway wizard, project versions, panel editing within Run, Python source view and guarded operation. |
 | Test the virtual servo demo and its UI | [Servo demo user test](user-guide/servo-demo-user-test.md): step-by-step matrix, run, trace, save/reopen and feedback checklist. |
 | Complete one beginner engineering workflow | [First engineering exercise](user-guide/first-engineering-exercise.md): Python panel→Start/target/Advance→chart/raw reference→Stop/Save→original facts, with shared-desktop AI equivalents; no hardware. |
 | Start/stop the ESP measurement and find its charts | [Measurement workspace](user-guide/measurement-workspace.md): configured Start review, live panes, development evidence defaults and independent completion outcomes. |
 | Define and run the first saved virtual motor workspace | [Python-defined workspace](user-guide/motor-workspace.md): explicit generation, native validation, finite CLI execution and a manually stepped Bench panel; physical servo remains separate. |
+| Open the portable Door CAN project | [Portable Door project](user-guide/portable-door-project.md): validated relative sources, virtual execution and raw-linked signal evidence. |
 | Create your first config and panel in Python | [Panel quickstart](user-guide/python-panel-quickstart.md): complete no-import config/layout example, generate, validate and run virtually without hardware. |
 | Arrange virtual panes and detach graphics | [Workbench layout](user-guide/workbench-layout.md): presentation-only docking, exact source identity and close/re-dock semantics; no hardware authority. |
 | Try the fresh, smaller desktop UI branch | [Fresh workbench trial](user-guide/workbench-reset.md): separate native entry, Controls/Signals/Nodes, real virtual data and light/dark themes. Experimental; not the ordinary app entry. |

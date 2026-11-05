@@ -679,7 +679,7 @@ panel designer or an editor for arbitrary existing or imported files.
 ## Prepare a servo bench project
 
 `cansim_servo_bench_prepare` is read-only and accepts `document`, the complete
-version 1 or 2 `servo-workbench` JSON (32768 UTF-8 bytes maximum). Start from the
+version 1, 2 or 3 `servo-workbench` JSON (32768 UTF-8 bytes maximum). Start from the
 [servo bench example](../../examples/servo-workbench/servo.bench.json). The shared
 strict parser validates node/message identities, topology placement, the typed gateway binding and panel.
 The returned `document` is canonical inert project data; `virtual_document`
@@ -707,3 +707,26 @@ identifies the exact submitted UTF-8 text, including whitespace; it is
 separate from saved-version identity. A new check is a new simulation.
 An invalid document is refused before execution. There is no physical
 channel or saved recording associated with this result.
+
+
+## Run configured nodes through MCP
+
+With virtual-control access, `cansim_configured_measurement_run` accepts a
+complete inline `document` and an `operations` array. For the
+[authenticated example](../../examples/servo-workbench/body-can-authenticated.bench.json),
+use `[{"kind":"send","nodeId":"lock_switch"},{"kind":"send","nodeId":"lock_switch"}]`.
+The first command is accepted and emits a response; the repeated command is
+reported as replay. The result contains original `observations`, `receivers`,
+linked `decisions`, and `document_sha256` for the exact submitted UTF-8 bytes.
+Time is virtual: `time_ms` is milliseconds and observation `time_ns` is
+nanoseconds. `{"kind":"advance","deltaMs":100}` advances this isolated run;
+each advance is at most 1000 ms. Operations are capped at 1024, the document at
+32768 bytes, and the complete MCP request at 65536 bytes. A result whose
+encoded tool response exceeds 120000 bytes is refused; reduce traffic rather
+than assuming a truncated report. Invalid operations fail explicitly.
+
+This tool uses the same configured-node engine and report as the desktop and
+CLI. It starts and stops a separate finite virtual session, does not mutate an
+active workspace, read files, access hardware or create a recording, and does
+not establish physical CAN timing or actuator behavior. Read-only clients
+cannot call it.

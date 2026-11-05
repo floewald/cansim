@@ -20,6 +20,11 @@ const clone=x=>JSON.parse(JSON.stringify(x));
  responder=null;current={...current,joined:true,connected:false};session.state={...session.state,unknownStart:true};
  await session.refresh();assert.equal(session.state.unknownStart,true);
  await session.acknowledgeClosed();assert.equal(session.state.unknownStart,false);assert.equal(session.canStart(),true);assert.equal(session.state.blocked,true,'old command uncertainty is not acknowledged away');
+ // A release removes only a confirmed eligible row and never acknowledges a lost Start.
+ const releasedCalls=[];const closed={...clone(base),attemptId:'closed-1',joined:true,connected:false,operation:'idle',releasable:true};
+ const releaseSession=new PhysicalSession(async(command,args)=>{releasedCalls.push({command,args});if(command==='list_guarded_v2_monitors')return [clone(closed)];if(command==='get_guarded_v2_monitor')return clone(closed);if(command==='release_guarded_v2_monitor')return null;throw Error(command);});
+ await releaseSession.refresh();await releaseSession.select(closed.attemptId);releaseSession.state={...releaseSession.state,unknownStart:true};await releaseSession.release(closed.attemptId);assert.equal(releasedCalls.filter(c=>c.command==='release_guarded_v2_monitor').length,0);
+ releaseSession.state={...releaseSession.state,unknownStart:false};await releaseSession.release(closed.attemptId);assert.equal(releaseSession.state.snapshot,null);assert.equal(releaseSession.state.inventory.length,0);
  // Exercise the actual start composition, including saved-binding CAS and a copied panel.
  const bench=JSON.parse(fs.readFileSync('../../examples/servo-workbench/servo.bench.json','utf8'));
  bench.gateway={provider:'esp32-guarded-v2',endpoint:'fake-endpoint',channel:0,nominal_bitrate_bps:500000};
