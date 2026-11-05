@@ -74,3 +74,22 @@ Python execution, hardware behavior or physical state is established.
   component and native evidence. The four software rehearsals require no
   credentials, bus access or AI provider. Physical FD/LIN exchange and
   workstation acceptance by a colleague remain pending.
+
+## Packaged Mac receipt
+
+The local Downloads kit contains the app and both companions built from
+`fa8486c`, complete source archives for that head and C5 head `16f93dc`,
+the editable Door example, a VS Code process task and self-contained guides.
+All 28 file hashes matched the receipt and the macOS bundle signature verified.
+The launcher's four checks passed with the packaged binaries. The command
+from the VS Code task returned Door.LockState = 2 from original frame #7,
+bytes 02 00. Moving a copy of the example and changing its Python panel
+refused the changed source until the operator regenerated the JSON and
+updated its manifest. The new panel label then appeared in the report.
+
+The native window walkthrough was attempted. The Mac was locked and automatic
+unlock failed. To complete visual acceptance, open the packaged app and use
+Project → Open project folder… → Use Door example → Open project, then
+Run → Start → Lock → Step → Lock. Inspect original frame #7, the replay
+decision and Project → Configuration source. Software tests, the packaged
+terminal and MCP runs do not establish this visual result or physical HIL.

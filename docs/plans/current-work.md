@@ -2,7 +2,7 @@
 
 ## Configured engineering bench and HIL preparation — 2026-11-05
 
-The local Mac trial continues at 604c751 with the
+Local implementation fa8486c includes the
 [configured measurement](configured-measurement-preparation.md). Normal Run,
 CLI and isolated MCP can exercise configured classic-CAN nodes, a public
 authenticated Door example and receiver decisions. The
