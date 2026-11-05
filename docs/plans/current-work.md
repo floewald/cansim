@@ -3,9 +3,10 @@
 ## Mac bench node authoring — 2026-11-05
 
 Continue the existing Mac UI worktree at `b4fdecc` with the
-[node authoring slice](bench-node-network-check.md). Add extra CAN
-participants to the saved project and explicitly test their one-shot traffic
-in an isolated virtual network. The ordinary servo measurement keeps its own
+[node authoring slice](bench-node-network-check.md). Implemented at `9b79dc2`: add extra CAN
+participants to a saved project and explicitly test their one-shot traffic
+in an isolated virtual network. The native app reopened the Body CAN walkthrough
+and confirmed that its listener received both frames. The ordinary servo measurement keeps its own
 bounded motor profile. The [Mac queue](../backlog.md) records the session-limit
 repair, matrix binding, normal-run node behavior and Python-driven tests.
 

@@ -70,8 +70,10 @@ A small rehearsal:
 4. Inspect the two observations. Each should identify its publisher and bytes.
    The listener should receive both frames and publish none.
 
-The [example document](../../examples/servo-workbench/body-can.bench.json)
-contains this setup. Node IDs stay stable when their labels or canvas positions
+The check advances the virtual clock by 1 ms before each configured
+publication. These times describe the check sequence. ECU periods and wire
+latency require their own evidence. The
+[example document](../../examples/servo-workbench/body-can.bench.json) contains this setup. Node IDs stay stable when their labels or canvas positions
 change. Each check creates an isolated software session. Extra nodes participate
 in this check; normal **Run** still operates the motor fixture. Timed ECU
 behavior, hardware output and recorded measurements are separate operations.

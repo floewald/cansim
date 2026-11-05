@@ -56,3 +56,15 @@ walkthrough. Review identity, scope, stale results and physical boundaries.
   frame, invalid native replies, and stale checks. Independent review found
   an Open reply could replace a draft after an externally started and stopped
   measurement. A run-epoch guard and a deferred-open regression close it.
+
+At code commit `9b79dc2` the relevant software gates passed: core
+`cargo xtask check`, 136 native desktop tests, strict native Clippy,
+frontend build and regressions (including the final reset UI suite).
+The separately packaged Mac app opened its bundled frontend. In the native
+window the operator flow added Door ECU (0x301, 01), Lamp ECU (0x302, 02 00)
+and a Diagnostic monitor on Body CAN. Save and Project → Open restored all
+three nodes. Check network showed both original frames, controller/ECU/monitor
+counts of two, and publisher counts of one each. The packaged automation
+companion verified the example digest and delivery count over stdio.
+The browser layout review covered eight added nodes in light and dark themes.
+No serial, physical CAN or servo operation entered these checks.
