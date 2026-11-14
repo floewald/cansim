@@ -8,6 +8,14 @@ it must not own capture, timing, or protocol truth.
 
 ## Current implementation boundary
 
+The software-only [wire3 finite receive owner](gateway-receive-owner-v3.md)
+adds explicit selected-profile discovery/capture/Stop, bounded original I/O and
+immutable full-FD receipts with private post-close save/reopen. It reserves the
+shared application connection before opening, has no retries or TX, and keeps
+late/faulted evidence separate from readiness. Product C5 firmware, background
+recording and desktop/MCP activation remain pending; the installed one-shot
+bench reference uses a different private protocol.
+
 The bounded [virtual project checkpoint](../plans/multi-network-workspace-architecture.md#definition-checkpoint-evidence)
 validates a separate v1 CAN topology document with multiple networks, participants,
 ports and explicit connections. A bounded isolated virtual probe composes that

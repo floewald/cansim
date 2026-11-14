@@ -1,7 +1,8 @@
 # Gateway receive wire 3.0
 
-Status: pure portable C and Rust codecs; no deployed firmware, serial adapter,
-session owner or desktop/MCP activation. See the [slice plan](../plans/c5-fd-wire-v3.md).
+Status: portable C and Rust codecs with a separate software-only
+[finite host owner/serial/archive](gateway-receive-owner-v3.md). No deployed
+product wire3 firmware or desktop/MCP activation. See the [slice plan](../plans/c5-fd-wire-v3.md).
 The private C5 bench ASCII exchange remains a separate reference protocol.
 
 ## E1: explicit envelope selection and bounds

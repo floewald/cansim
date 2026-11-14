@@ -110,6 +110,8 @@ pub use session_v2_recorder_worker::{
     RxSessionV2RecordingSink,
 };
 mod session_v2_rx;
+mod session_v3_recording;
+mod session_v3_rx;
 pub use session_v2_background::{
     BackgroundRxSessionV2Owner, BackgroundRxSessionV2Settings, RxSessionV2LiveCursor,
     RxSessionV2LiveHandle, RxSessionV2LivePage, RxSessionV2LiveSnapshot,
@@ -124,6 +126,11 @@ pub use session_v2_rx::{
     GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot, GuardedMotorTargetPolicyV2,
     RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
     RxSessionV2State, RxSessionV2WriteOutcome,
+};
+pub use session_v3_recording::{open_rx_session_v3_archive, save_rx_session_v3_archive};
+pub use session_v3_rx::{
+    RxSessionV3Config, RxSessionV3Owner, RxSessionV3Port, RxSessionV3Receipt, RxSessionV3Record,
+    RxSessionV3State, RxSessionV3WriteOutcome,
 };
 mod can_hardware_setup;
 mod device_discovery;

@@ -1,5 +1,17 @@
 # Current work — compact working document
 
+## C5 telemetry-first integration — 2026-11-14
+
+PR150 is merged at `a260a8c`. The user accepted telemetry/recording first and
+autonomous implementation through routine ordering choices. Active branch
+`codex/c5-fd-recorded-receive` follows the [recorded receive plan](c5-fd-recorded-receive.md):
+bounded shared owner, serial profile and offline receipt persistence first.
+No hardware action; deployed C5 firmware remains the one-shot bench reference.
+Twelve owner/archive regressions, the serial boundary test, bounded review,
+strict lint and the full core gate pass. Integration is next, then the matching
+portable firmware runtime. Product UI/MCP, continuous recording and the SDK
+binding remain pending.
+
 ## C5 receive admission — 2026-11-14
 
 PR149 is merged. The [admission slice](c5-fd-receive-admission.md) validates

@@ -41,6 +41,7 @@ pub mod recording;
 pub mod recording_size;
 /// Finite historical RX-v2 evidence, distinct from live authority and v1 facts.
 pub mod session_v2_recording;
+pub mod session_v3_recording;
 
 pub use bench_lease::{
     BenchGrant, BenchGrantId, BenchGrantScope, BenchLease, BenchLeaseAdmission, BenchLeaseError,

@@ -19,8 +19,10 @@ Product prerequisites now include merged [wire3 framing/evidence](architecture/g
 and [session-control codecs](architecture/gateway-session-payload-v3.md).
 [Pure receive admission](plans/c5-fd-receive-admission.md) adds selected-profile,
 identity/order checks and first-fault retention; it is not a connection owner.
-The next workspace choice is periodic ECU telemetry first or a fixed
-request/reply Send workflow, before choosing the product firmware profile.
+The accepted order is telemetry/recording first, then explicit fixed request/reply.
+The [finite receive owner and archive](plans/c5-fd-recorded-receive.md) add bounded
+source ownership, dispatch/deadline fences and offline FD receipt persistence;
+continuous/background product integration remains open.
 
 Still open: the shared C5 transport/session provider, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,
