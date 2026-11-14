@@ -83,3 +83,26 @@ foreign cursors, worker panic and slow/failing/panicking storage. No physical
 reliability, UI rendering or public MCP transport acceptance follows from these
 application tests. The next named slice supplies the native provider/tool/UI
 composition; virtual remains the default environment.
+
+## Configured C5 composition
+
+`C5ReceiveSelection` in the serial adapter resolves one exact network and setup
+revision into immutable endpoint/channel/profile intent. Its distinct provider
+key `esp32-c5-wire3-rx` accepts channel 0, 500000 nominal and 2000000 data bit/s.
+Classic bindings retain no data rate; guarded-v2 rejects FD bindings. Validation
+is configuration-only, not proof of connected firmware, identity or permission.
+
+Explicit production start uses a fresh correlation nonce, monotonic clock,
+750 ms intake settlement, 1500 ms reply deadline, 8192 records and 262144 raw
+bytes. The caller supplies a maximum lifetime and the same reservation registry
+used by other physical providers. Start revalidates the copied profile and
+claims the lease before its single opener; no retry, reset or protocol fallback.
+Later setup edits cannot retarget the copy. The handshake still validates the
+observed device profile. Nonces correlate replies; they do not authenticate a
+device. An injected-source entry point exercises this exact composition offline.
+
+The current native setup is intentionally still Classic-only: its private store
+admits only the guarded provider, and all DTO input constructs Classic bindings.
+Consequently an FD binding cannot reach its nominal-only output conversion.
+Before registering C5 there, the next slice must preserve the data bitrate in
+DTOs/storage and route both human and AI capture through explicit physical scope.

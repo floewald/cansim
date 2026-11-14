@@ -228,3 +228,17 @@ fn whole_setup_replacement_is_atomic_and_invalidates_previous_selection_once() {
     assert!(setup.bindings().is_empty());
     assert_eq!(setup.revision(), 3);
 }
+
+#[test]
+fn fd_intent_preserves_both_rates_and_does_not_change_classic_construction() {
+    let classic = binding("CAN", "example", "opaque", 0, 500_000);
+    assert_eq!(classic.data_bitrate_bps(), None);
+    let fd = CanChannelBinding::new_fd("FD", "example", "opaque", 0, 500_000, 2_000_000).unwrap();
+    assert_eq!(fd.nominal_bitrate_bps(), 500_000);
+    assert_eq!(fd.data_bitrate_bps(), Some(2_000_000));
+    assert_eq!(
+        CanChannelBinding::new_fd("FD", "example", "opaque", 0, 500_000, 0),
+        Err(CanSetupError::InvalidField("data bitrate"))
+    );
+    assert!(CanChannelBinding::new_fd("FD", "example", "opaque", 0, 0, 2_000_000).is_err());
+}

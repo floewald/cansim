@@ -14,10 +14,12 @@ immutable full-FD receipts with private post-close save/reopen. It reserves the
 shared application connection before opening, has no retries or TX, and keeps
 late/faulted evidence separate from readiness. The
 [background operations](gateway-background-receive-v3.md) add non-blocking
-lifecycle/status/pages and independent finite export jobs. C5 SDK images have
-software acceptance but remain separately deployed. Native desktop/MCP provider
-activation and continuous recording remain pending; the installed one-shot
-bench reference uses a different private protocol.
+lifecycle/status/pages and independent finite export jobs. A separately authorized
+[twenty-frame physical receipt](../plans/c5-wire3-first-capture.md) now verifies
+finite FD64 byte preservation; it does not establish long-running reliability.
+The [configured C5 provider](../plans/c5-configured-receive-provider.md) resolves
+explicit FD intent into that same worker. Native desktop/MCP activation and
+continuous recording remain pending; the commissioning command is available.
 
 The bounded [virtual project checkpoint](../plans/multi-network-workspace-architecture.md#definition-checkpoint-evidence)
 validates a separate v1 CAN topology document with multiple networks, participants,

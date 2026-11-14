@@ -34,7 +34,11 @@ provider and continuous recording integration remain open. The original sigrok
 decoder has a demonstrated FD CRC-field alignment problem; retain its warning
 and temporary offline experiment separately, with general decoder repair pending.
 
-Still open: the shared C5 transport/session provider, Rust gateway parity,
+The [configured C5 receive provider](plans/c5-configured-receive-provider.md)
+now preserves explicit nominal/data rates and resolves immutable selected intent
+into the shared worker; native DTO/storage and UI/MCP activation remain pending.
+
+Still open: native/UI/MCP C5 provider integration, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,
 and separately scheduled physical LIN publisher/responder firmware. The wider
 Mac UI/editor ordering is recorded on the independent `codex/arxml-fd-matrix`
