@@ -152,3 +152,24 @@ walkthrough. The current integrated binary is staged in
 The slice is a software-verified checkpoint, not ready to merge until that
 explicit native acceptance completes. PR170/main7f25661 is already integrated;
 this pending Jira slice does not undo or replace that new default UI.
+
+
+## Final native acceptance — 2026-11-15
+
+Verified the combined executable at code checkpoint `499c7c4` over main
+`7f25661`: Bench → Tickets → Jira import; load owned DEMO-1 response; inspect;
+prepare exact authored result text; observe original SHA256/update token and
+Prepared locally / not published result. Returning through Bench → Tickets
+preserves the selected subview and draft. Editing authored text clears the old
+preview. Opening/navigation never started a measurement; footer stayed Ready,
+Virtual mode, Hardware disconnected. No hardware, account or external write.
+
+A native accessibility snapshot omitted the dynamically revealed ticket form
+controls even though the form rendered and mouse interaction succeeded. Used
+screenshot-based clicks to complete this walkthrough. `UI-A11Y-TICKETS` tracks
+this separately; no VoiceOver or complete keyboard-accessibility claim. MCP
+access and permission boundaries have independent passing protocol evidence.
+
+All required slice checks are complete. This receipt updates docs only; source
+and dependency tree are unchanged from the tested checkpoint. Ready for normal
+PR merge under the agreed scope. Live Jira JIRA2 still requires site/auth choices.

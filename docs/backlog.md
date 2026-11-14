@@ -55,6 +55,12 @@ workbench exposes these functions in optional Bench → Tickets → Run navigati
 guidance, examples and capability-aware availability without a repository.
 Installer registration and live Jira authentication remain separate work.
 
+**UI-A11Y-TICKETS:** Native accessibility snapshots omit the dynamically shown
+Jira controls although mouse interaction and rendering work. Reproduce and
+repair the accessibility exposure, then verify keyboard/VoiceOver navigation
+and retained drafts across tabs. The native walkthrough is visual/mouse evidence;
+MCP has separate passing coverage and is not a substitute for accessibility.
+
 ## Firmware reference items — 2026-11-05
 
 The separate [C5 reference plan](plans/c5-fd-reference.md) covers L1 and a

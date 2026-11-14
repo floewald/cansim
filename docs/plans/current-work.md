@@ -9,13 +9,12 @@ Core check (392 docs), native156 tests/strict lint/build and frontend checks
 passed; the obsolete two-tab expectation was corrected and its entire suite
 rechecked. Bounded reviews closed. No hardware or live Jira.
 
-**Only remaining acceptance:** Mac locked; unlock question outstanding. Restart
-the owned Vite server on1434 from this worktree, open the staged
-`/tmp/Cansim Integration Test.app`, verify Tickets → Jira example/inspect/draft,
-retention across Bench/Tickets and stale-preview clearing on edit. Then receipt,
-PR/merge under standing scope and sync main in `cansim-workbench-reset`. Do not
-repeat completed gates without a source/base change. Follow
-[the Jira plan](jira-cloud-ticket-foundation.md). This Jira slice is not merged.
+Native acceptance completed2026-11-15 on `499c7c4`: owned Jira example, local
+draft, retained inputs across navigation and stale-preview clearing all passed.
+Only a docs receipt follows that tested code. Next: PR/merge under standing
+scope and sync main in `cansim-workbench-reset`. See
+[the Jira plan](jira-cloud-ticket-foundation.md). Live Jira site/auth remains
+JIRA2; native accessibility snapshot omissions are `UI-A11Y-TICKETS`.
 
 ## Workbench integration — 2026-11-14
 
