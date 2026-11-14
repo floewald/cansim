@@ -1,8 +1,13 @@
 idf_component_register(
-    SRCS app_main.c rehearsal.c ../core/c5_fd.c ../active/policy.c
-    PRIV_INCLUDE_DIRS ../core ../active
-    PRIV_REQUIRES esp_driver_twai freertos log
+    SRCS ../core/c5_fd.c ../active/policy.c
+    PRIV_INCLUDE_DIRS ../core ../active ../bench
+    PRIV_REQUIRES esp_driver_twai esp_driver_uart esp_timer esp_app_format esp_hw_support freertos log
 )
+if(C5_REFERENCE_BENCH)
+    target_sources(${COMPONENT_LIB} PRIVATE ../bench/app_main.c ../bench/protocol.c)
+else()
+    target_sources(${COMPONENT_LIB} PRIVATE app_main.c rehearsal.c)
+endif()
 
 if(C5_REFERENCE_ROLE STREQUAL "gateway")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE C5_REFERENCE_GATEWAY=1)

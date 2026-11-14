@@ -1,5 +1,17 @@
 # Current work — compact working document
 
+## C5 first physical FD exchange — 2026-11-14
+
+On `codex/c5-fd-reference`, the separate audited bench profile has now flashed
+both new C5 boards and completed one independently captured request/reply at
+500k/2M. The [bench guide](../../hil/firmware/c5-fd-reference/bench/README.md)
+records ports/pins, image hashes, startup-intake correction, offline checks,
+measured result and non-claims. Both sessions reported CLOSED/revoked with no
+controller errors; no further physical run is authorized by this handoff.
+The product Run/MCP C5 transport remains unimplemented. LIN remains software-only.
+The older Classic CAN fault remains unresolved. Continue with a shared C5
+transport/session provider after integrating this bounded reference slice.
+
 ## C5 FD and LIN capture preparation — 2026-11-05
 
 The [two-board handoff](../../hil/docs/c5-fd-lin-preparation.md) covers

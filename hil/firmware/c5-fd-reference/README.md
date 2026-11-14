@@ -158,3 +158,9 @@ is host-testable but has no controller or serial integration. Its fake session
 writes preauthorization and terminal records; failed terminal persistence is
 reported separately and the durable state may be incomplete. It cannot send
 physical traffic and must not be used as a physical-run procedure.
+
+## Physical first exchange
+
+The separate [audited bench profile](bench/README.md) now has one measured C5
+request/reply at 500k/2M, plus a reusable offline capture verifier. Ordinary
+rehearsal images remain inactive. This is not the product C5 Run adapter.

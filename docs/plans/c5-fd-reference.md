@@ -173,3 +173,65 @@ inspection route. Independent review found ambiguous mixed-boot FD logs
 and potentially incomplete LIN transcripts. Red-first regressions now
 enforce the FD capture order and LIN stored-event/retained-byte counts.
 No hardware operation or deployment was performed.
+
+## Authorized isolated bring-up — 2026-11-14
+
+User requests flash, one test, then related implementation. New Waveshare C5
+pair only; servo absent. Gateway UART serial 5B90037250, ECU 5B90037242;
+GPIO4 -> Click RX (TCAN TXD), GPIO5 <- Click TX (TCAN RXD), STB grounded,
+3.3 V VIO, shared ground, local supply rails, measured termination 59.8 ohms.
+Both ports are UART bridges, not native USB Serial/JTAG. Default inactive
+profiles remain unchanged; a separate bench profile is opt-in.
+
+One private JSON-reporting CLI verifies role, MAC, boot token, ELF identity,
+pins and timing before durable scoped authorization for both boards. Each
+boot admits one five-second session, one 0x510 FD+BRS request and at most one
+byte-matched 0x511 response at 500k/2M. No motor commands, retries, recovery,
+re-enable or automatic traffic after reset. Controller callbacks and matched
+application reply are separate evidence; a short raw analyser capture is
+independent evidence, not automatically decoded FD proof.
+
+SDK review permits this isolated non-actuating experiment conditionally:
+application admission and host observation are bounded, but the unmodified
+SDK's controller enable and clock-ready waits can hang. Retain watchdogs and
+CAN-inactive reboot behavior. STB grounded means protocol ACK/error signaling
+starts at enable, before GO. Expiry/revoke prevents further app admission but
+cannot cancel an in-flight frame. Disable returning is not independent proof
+of physical quiescence. On timeout/fault, stop and report uncertain controller
+state; require operator power-off before another physical attempt. This limited
+experiment does not satisfy the future production hard-quiescence requirement.
+
+Deep-lane gate: parser and policy negative tests, host preaudit/order/timeout
+checks, actual firmware cross-build and scoped independent review before flash.
+Automation coverage is the private explicit-port CLI and its JSON/audit; no
+new product MCP capability or desktop transport is claimed.
+
+### First exchange completed
+
+The [audited bench implementation](../../hil/firmware/c5-fd-reference/bench/README.md)
+is built and measured. Both writes verified; identity checking exposed a startup
+race in the new host helper (ID sent during bridge-triggered boot). A fixed
+750 ms boot intake with retained bytes resolved that before any CAN enable.
+One 500k/2M FD+BRS request/reply passed, with successful TX callbacks, matching
+application results, zero reported errors/drops and normal CLOSED receipts.
+The 10-second, 24 MHz analyser recording independently decoded both exact
+12-byte payloads and ACKs. No second physical exchange followed.
+
+Independent review caught unchecked short audit writes and worker priority
+starvation; both were fixed before flash. Thirteen host/offline-verifier tests,
+parser and active-policy sanitizer checks, seven prior coordinator tests,
+fourteen actual-worker fake-driver cases and both pinned bench cross-builds
+passed. These do not prove real watchdog/reset scheduling or guaranteed
+physical quiescence. A reusable offline verifier now compares the saved
+annotations with the command audit; hashes preserve input identity, not an
+unverified provenance claim. All physical artifacts remain local.
+
+The remaining product integration is the C5 shared transport/session provider:
+Run UI and automation must share discovery, ownership, capture, fault reporting
+and audit authority. Do not connect this private text protocol to arbitrary
+production TX or claim the old Classic CAN issue is solved.
+
+Final regression: the ordinary inactive gateway cross-build remains byte-for-byte
+identical to the previous 145056-byte image and contains no TWAI initialization
+or transmit symbols. Documentation/whitespace checks passed. No raw physical
+trace or generated binary is included in the commit.
