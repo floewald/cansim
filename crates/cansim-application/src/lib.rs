@@ -1613,3 +1613,8 @@ pub use trace_interchange::{
     CanTraceCodec, CanTraceExport, ImportedCanTrace, MAX_TRACE_FRAMES, MAX_TRACE_SOURCE_BYTES,
     ParsedCanTrace, TraceDirection, TraceLoss, TraceRecord, export_can_trace, inspect_can_trace,
 };
+
+pub use trace_interchange::{
+    BinaryCanTraceCodec, BinaryCanTraceExport, TraceSource, export_binary_can_trace,
+    inspect_binary_can_trace,
+};

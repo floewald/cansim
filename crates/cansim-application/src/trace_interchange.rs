@@ -10,8 +10,29 @@ pub enum TraceDirection {
     Tx,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TraceSource {
+    Line(usize),
+    BinaryHeader {
+        byte_offset: usize,
+    },
+    ContainerObject {
+        container_file_offset: usize,
+        uncompressed_offset: usize,
+        object_index: usize,
+    },
+}
+impl TraceSource {
+    pub fn text_line(&self) -> Option<usize> {
+        if let Self::Line(line) = self {
+            Some(*line)
+        } else {
+            None
+        }
+    }
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraceRecord {
-    pub source_line: usize,
+    pub source: TraceSource,
     pub at_ns: u64,
     pub channel: u16,
     pub direction: TraceDirection,
@@ -19,7 +40,7 @@ pub struct TraceRecord {
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraceLoss {
-    pub source_line: usize,
+    pub source: TraceSource,
     pub description: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,6 +103,56 @@ pub fn export_can_trace(
         return Err("export exceeds bounded document size".into());
     }
     Ok(CanTraceExport {
+        document,
+        source_digest: trace.source_digest,
+        losses: trace.losses,
+        synthetic_metadata: true,
+    })
+}
+
+pub trait BinaryCanTraceCodec {
+    fn profile(&self) -> &'static str;
+    fn read(&self, source: &[u8]) -> Result<ParsedCanTrace, String>;
+    fn write_frames(&self, frames: &[TraceRecord]) -> Result<Vec<u8>, String>;
+}
+pub struct BinaryCanTraceExport {
+    pub document: Vec<u8>,
+    pub source_digest: String,
+    pub losses: Vec<TraceLoss>,
+    pub synthetic_metadata: bool,
+}
+pub fn inspect_binary_can_trace(
+    codec: &dyn BinaryCanTraceCodec,
+    source: &[u8],
+) -> Result<ImportedCanTrace, String> {
+    if source.len() > MAX_TRACE_SOURCE_BYTES {
+        return Err("binary trace exceeds 32768 bytes".into());
+    }
+    let parsed = codec.read(source)?;
+    if parsed.records.len() > MAX_TRACE_FRAMES {
+        return Err("trace exceeds 64 frames".into());
+    }
+    Ok(ImportedCanTrace {
+        profile: codec.profile(),
+        source_digest: format!("{:x}", Sha256::digest(source)),
+        records: parsed.records,
+        losses: parsed.losses,
+    })
+}
+pub fn export_binary_can_trace(
+    codec: &dyn BinaryCanTraceCodec,
+    source: &[u8],
+    accept_metadata_loss: bool,
+) -> Result<BinaryCanTraceExport, String> {
+    let trace = inspect_binary_can_trace(codec, source)?;
+    if !accept_metadata_loss && !trace.losses.is_empty() {
+        return Err("inspect and explicitly accept frames-only metadata losses".into());
+    }
+    let document = codec.write_frames(&trace.records)?;
+    if document.len() > MAX_TRACE_SOURCE_BYTES {
+        return Err("binary export exceeds 32768 bytes".into());
+    }
+    Ok(BinaryCanTraceExport {
         document,
         source_digest: trace.source_digest,
         losses: trace.losses,

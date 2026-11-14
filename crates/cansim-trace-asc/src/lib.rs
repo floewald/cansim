@@ -1,4 +1,5 @@
 //! Strict, bounded ASC frames-only profile. Unsupported events fail the whole import.
+use cansim_application::TraceSource;
 use cansim_application::{
     CanTraceCodec, MAX_TRACE_FRAMES, MAX_TRACE_SOURCE_BYTES, ParsedCanTrace, TraceDirection,
     TraceLoss, TraceRecord,
@@ -36,7 +37,7 @@ impl CanTraceCodec for AscCodec {
                 continue;
             }
             let loss = |description: String| TraceLoss {
-                source_line: n,
+                source: TraceSource::Line(n),
                 description,
             };
             if text.starts_with("//") {
@@ -289,7 +290,7 @@ fn parse_record(
             let value = number(token, if index <= 1 { 10 } else { 16 })?;
             if value != 0 {
                 losses.push(TraceLoss {
-                    source_line,
+                    source: TraceSource::Line(source_line),
                     description: format!("FD trailer field {index} omitted: {token}"),
                 });
             }
@@ -311,7 +312,7 @@ fn parse_record(
         (channel, dir, frame)
     };
     Ok(TraceRecord {
-        source_line,
+        source: TraceSource::Line(source_line),
         at_ns,
         channel,
         direction,

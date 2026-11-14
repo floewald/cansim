@@ -257,11 +257,13 @@ dependencies = [
 name = "cansim-automation"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "cansim-application",
  "cansim-core",
  "cansim-motor-target-v1",
  "cansim-recording-local",
  "cansim-trace-asc",
+ "cansim-trace-blf",
  "cansim-workspace-local",
  "getrandom 0.4.3",
  "serde",
@@ -364,6 +366,15 @@ version = "0.1.0"
 dependencies = [
  "cansim-application",
  "cansim-core",
+]
+
+[[package]]
+name = "cansim-trace-blf"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+ "cansim-core",
+ "flate2",
 ]
 
 [[package]]

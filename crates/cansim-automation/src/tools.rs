@@ -7,6 +7,18 @@ use serde_json::{Value, json, value::RawValue};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct BinaryDocument {
+    data_base64: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryExport {
+    data_base64: String,
+    accept_metadata_loss: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct TraceExport {
     document: String,
     accept_metadata_loss: bool,
@@ -107,6 +119,20 @@ struct Page {
 
 pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Vec<Value> {
     let mut list = vec![
+        tool(
+            "cansim_blf_inspect",
+            "Inspect bounded base64 BLF bytes. One v1 container (plain/zlib), objects1/100, 64 frames, 32768 input and8192 decoded-container bytes; unknown objects, damage or size mismatches refuse. Exact nanosecond offsets, source digest and container/object references. External fidelity unknown; no files, session mutation or hardware. UI import is a pending follow-up.",
+            json!({"data_base64":{"type":"string","maxLength":43692}}),
+            &["data_base64"],
+            true,
+        ),
+        tool(
+            "cansim_blf_export",
+            "Return normalized uncompressed frames-only BLF in data_base64; no file write. Same bounded input as inspect. Inspect losses first, then explicitly accept omission of source origin/producer/measured metadata. Generated origin is unspecified, timing zeroes placeholders; exact frame data and offsets retained. No replay/transmission.",
+            json!({"data_base64":{"type":"string","maxLength":43692},"accept_metadata_loss":{"type":"boolean"}}),
+            &["data_base64", "accept_metadata_loss"],
+            true,
+        ),
         tool(
             "cansim_asc_inspect",
             "Inspect inline bounded ASC Classic/FD frames. Hex, absolute microsecond offsets, one trigger block, 64 frames/256 lines/32768 ASCII bytes. Unsupported events refuse; external Rx/Tx labels do not prove acknowledgement or completeness. Returns original line references, source digest and export losses. No files, owner mutation or hardware.",
@@ -541,6 +567,23 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if name == "cansim_blf_inspect" {
+            let input: BinaryDocument = params(Some(raw))?;
+            return Ok(match crate::inspect_blf_json(&input.data_base64) {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_blf_export" {
+            let input: BinaryExport = params(Some(raw))?;
+            return Ok(
+                match crate::export_blf_json(&input.data_base64, input.accept_metadata_loss) {
+                    Ok(value) => result(value),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+
         if name == "cansim_asc_inspect" {
             let input: Document = params(Some(raw))?;
             return Ok(match crate::inspect_asc_json(&input.document) {
