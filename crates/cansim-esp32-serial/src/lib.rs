@@ -18,7 +18,7 @@ mod c5_receive_provider;
 mod device_discovery;
 mod hardware_setup;
 pub use c5_receive_provider::{
-    C5_RECEIVE_SETUP_PROVIDER, C5ReceiveSelection, C5ReceiveSetupProvider,
+    C5_RECEIVE_SETUP_PROVIDER, C5CaptureSourceProvider, C5ReceiveSelection, C5ReceiveSetupProvider,
 };
 pub use device_discovery::SerialDeviceDiscovery;
 pub use hardware_setup::{ESP32_GUARDED_SETUP_PROVIDER, Esp32GuardedSetupProvider};

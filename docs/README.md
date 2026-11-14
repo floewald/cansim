@@ -104,3 +104,5 @@ reviewable.
 - [Native bounded ASC import/export](user-guide/asc-interchange.md) — offline frames, source identity and explicit export losses.
 
 - [Native bounded BLF import/export](user-guide/blf-interchange.md) — binary codec and AI access; UI/save follow-up remains pending.
+
+Capture workspace runtime: [authority and evidence owner](architecture/capture-workspace-owner.md).

@@ -5,7 +5,9 @@ in workspace settings rather than a single application-wide grant lifetime.
 Physical UI/MCP capture activation is not implemented by this document. The
 existing virtual-only grants and physical controls remain unchanged. The
 [inert definition codec and MCP/CLI inspection](../user-guide/capture-workspace-definition.md)
-are implemented; native settings and runtime grants remain pending C5-CAPTURE-OWNER.
+are implemented. The [shared runtime owner](capture-workspace-owner.md) now
+enforces grants and evidence lifecycle in offline composition; native settings
+and public physical tools remain pending C5-CAPTURE-INTEGRATION.
 
 Clarification: AI operation covers all supported product workflows, including
 configuration, panels, scenarios, analysis, file interchange and authorized

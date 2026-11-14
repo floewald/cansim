@@ -2,16 +2,16 @@
 
 ## Autonomous ticket/interchange batch — 2026-11-14
 
-User authorized continued implementation without routine feedback. PR161–165
-are integrated: owned ticket regression, native ASC/BLF interchange and native
-trace file UI/save. Active `codex/capture-workspace-definition` from `25309fd`
-follows the [inert definition plan](capture-workspace-definition.md). Next:
-strict policy/target codec and read-only MCP/CLI are verified by the full core
-gate, actual bridge/CLI and affected native fixture. Integrate, then
-C5-CAPTURE-OWNER for settings and shared native/API grant lifecycle. No hardware
-actions.
-
-
+User authorized continued implementation without routine feedback. PR161–166
+are integrated: owned ticket regression, ASC/BLF interchange, native file UI/save
+and inert capture definition. Active `codex/capture-workspace-owner` from
+`c3a3abe` follows the [shared owner plan](capture-workspace-owner.md). Nine
+focused authority/actual SDK composition tests and full core/docs gate pass.
+Integrate the verified owner, then continue the native/API composition.
+The runtime separates host approval from client operations, preserves fault and
+original target, and explicitly releases bounded evidence. Next named slice
+C5-CAPTURE-INTEGRATION adds native settings and equivalent physical MCP tools;
+no public activation or HIL claim yet. No hardware actions.
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

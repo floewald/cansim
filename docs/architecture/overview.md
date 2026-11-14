@@ -1259,3 +1259,9 @@ JSON, with provider validation supplied by the composition root. The read-only
 MCP/CLI inspector supplies the existing C5 receive provider; no adapter-specific
 rate rules move inward and no parser constructs a live grant or source owner.
 Native settings/runtime activation follows under [the policy contract](workspace-automation-policy.md).
+
+The [capture workspace runtime](capture-workspace-owner.md) supplies a shared
+application authority/evidence owner, with a host-only approval capability and
+client capture operations. The serial adapter implements its inward provider
+port using the existing C5 selection/background worker. Native/MCP activation
+remains a separate composition step; saved definitions never create authority.

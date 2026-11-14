@@ -127,3 +127,23 @@ impl C5ReceiveSelection {
         )
     }
 }
+
+/// Production provider for the shared workspace authority owner. Scheduling is
+/// non-blocking; C5ReceiveSelection puts every serial operation on its worker.
+pub struct C5CaptureSourceProvider;
+impl cansim_application::CaptureSourceProvider for C5CaptureSourceProvider {
+    fn start(
+        &self,
+        target: &CanChannelBinding,
+        registry: &ConnectionReservationRegistry,
+        lifetime: Duration,
+    ) -> Result<BackgroundRxSessionV3Owner, String> {
+        let mut setup = CanHardwareSetup::default();
+        setup
+            .set(0, target.clone(), &[&C5ReceiveSetupProvider])
+            .map_err(|e| e.to_string())?;
+        C5ReceiveSelection::resolve(&setup, setup.revision(), target.network())
+            .map_err(|e| e.to_string())?
+            .start(registry, lifetime)
+    }
+}
