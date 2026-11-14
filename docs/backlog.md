@@ -25,8 +25,10 @@ source ownership, dispatch/deadline fences and offline FD receipt persistence;
 the [portable firmware owner](plans/c5-fd-receive-runtime.md) now composes with
 that host path using runtime-produced FD64 and failed-state transcripts.
 The [explicit SDK receive profile](plans/c5-wire3-sdk-receive.md) now binds the
-runtime in a software-tested gateway image. Deployment, finite ECU telemetry and
-continuous/background product integration remain open.
+runtime in a software-tested gateway image. The finite ECU fixture and shared
+background owner are implemented offline. The [commissioning command](user-guide/c5-wire3-commissioning.md)
+captures and strictly reopens finite receipts with full FD64 JSON inspection.
+Deployment and native/MCP provider/continuous recording integration remain open.
 
 Still open: the shared C5 transport/session provider, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,

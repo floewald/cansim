@@ -172,7 +172,9 @@ runtime to this C5 gateway with inactive boot, supervised controller operations,
 full FD receive evidence and a bounded capture lifetime. It has offline platform
 and cross-build evidence, not deployment or product UI/MCP acceptance. Select
 `gateway --receive` explicitly; ordinary roles, monitor and the one-shot bench
-remain separate. The ECU periodic telemetry profile is still pending.
+remain separate. The finite ECU telemetry profile is described below.
+Use the [shared commissioning command](../../../docs/user-guide/c5-wire3-commissioning.md)
+for offline rehearsal and separately authorized finite gateway capture.
 
 ## Finite ECU telemetry profile
 

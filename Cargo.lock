@@ -316,6 +316,7 @@ dependencies = [
  "cansim-core",
  "cansim-motor-target-v1",
  "cansim-physical",
+ "serde_json",
  "serialport",
 ]
 
