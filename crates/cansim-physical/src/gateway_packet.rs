@@ -406,12 +406,12 @@ impl GatewayPacketStreamDecoder {
 // Sharing byte collection does not share version admission: each public
 // decoder applies its own strict validator after the same bounded framing.
 #[derive(Debug, Default)]
-pub(crate) struct GatewayFrameScanner {
+pub(crate) struct GatewayFrameScanner<const MAX: usize = 129> {
     encoded: Vec<u8>,
     discarding_until_delimiter: bool,
 }
 
-impl GatewayFrameScanner {
+impl<const MAX: usize> GatewayFrameScanner<MAX> {
     /// Creates an empty bounded encoded-frame collector.
     #[must_use]
     pub const fn new() -> Self {
@@ -449,11 +449,11 @@ impl GatewayFrameScanner {
                 continue;
             }
 
-            if self.encoded.len() == GatewayPacketCodec::MAX_ENCODED_PACKET_BYTES {
+            if self.encoded.len() == MAX {
                 self.encoded.clear();
                 self.discarding_until_delimiter = true;
                 completed.push(Err(GatewayPacketDecodeError::EncodedPacketTooLarge {
-                    max: GatewayPacketCodec::MAX_ENCODED_PACKET_BYTES,
+                    max: MAX,
                 }));
                 continue;
             }

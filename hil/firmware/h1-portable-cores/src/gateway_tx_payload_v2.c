@@ -78,7 +78,7 @@ h1_v2_payload_result_t
 h1_gateway_v2_tx_request_encode(const h1_v2_tx_request_t *value,
                                 h1_gateway_packet_v2_t *out_packet) {
   h1_gateway_packet_v2_t p = {0};
-  writer_t w = {p.payload, 0U, true};
+  writer_t w = {p.payload, 0U, true, sizeof(p.payload)};
   if (value == NULL || out_packet == NULL || !valid_request(value)) {
     return H1_V2_PAYLOAD_INVALID;
   }
@@ -141,7 +141,7 @@ h1_v2_payload_result_t
 h1_gateway_v2_tx_result_encode(const h1_v2_tx_result_t *value,
                                h1_gateway_packet_v2_t *out_packet) {
   h1_gateway_packet_v2_t p = {0};
-  writer_t w = {p.payload, 0U, true};
+  writer_t w = {p.payload, 0U, true, sizeof(p.payload)};
   if (value == NULL || out_packet == NULL || !valid_result(value)) {
     return H1_V2_PAYLOAD_INVALID;
   }
