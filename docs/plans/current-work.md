@@ -17,14 +17,14 @@ hardware permission and does not override another session's uncommitted work.
 - Main is checked out in `cansim-workbench-reset`. The merged Jira branch remains
   in `cansim-c5-fd-reference`. Do not delete or reset worktrees automatically.
 
-## Current delivery and next candidate
+## Documentation receipt and next candidate
 
-The authorized documentation consolidation uses `codex/docs-current-roadmap`,
-base `99ae425`; see [its acceptance plan](documentation-consolidation.md).
-Only documentation changes: validate links/whitespace and status provenance,
-then integrate under the existing Git workflow. No application/HIL tests needed.
+[PR172](https://github.com/floewald/cansim/pull/172) consolidates current docs
+from base `99ae425`; see [its acceptance and evidence](documentation-consolidation.md).
+Documentation checks passed for 397 files; four historical snapshots retain
+their original payloads. No runtime or HIL changes. Inspect Git for merge status.
 
-After integration, start from synchronized main. The recommended next feature
+Start subsequent work from synchronized main. The recommended next feature
 is the [backlog's first row](../backlog.md#recommended-next-delivery-order):
 shared configured-run recording and AI access to the same live measurement.
 First define a bounded ownership/recording/API slice against

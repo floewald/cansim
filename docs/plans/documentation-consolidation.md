@@ -48,3 +48,7 @@ not a new implementation/architecture authorization.
 The documentation gate passed for 397 Markdown files; diff whitespace and
 targeted stale-current-route searches passed. No runtime, hardware, account or
 permission change, so no Rust/frontend/HIL suite was repeated.
+
+Delivery: [PR172](https://github.com/floewald/cansim/pull/172), documentation
+checkpoint `24503c6` against `99ae425`. The final handoff receipt changes prose
+only and passes the same Markdown/diff gate. Git records the merged revision.
