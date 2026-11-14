@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+cansim-ticket-jira = { path = "../cansim-ticket-jira" }
 cansim-physical = { path = "../cansim-physical" }
 cansim-esp32-serial = { path = "../cansim-esp32-serial" }
 cansim-trace-blf = { path = "../cansim-trace-blf" }

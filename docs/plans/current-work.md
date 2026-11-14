@@ -1,12 +1,32 @@
 # Current work — compact working document
 
+## Optional Tickets and packaged AI workflow — 2026-11-14
+
+PR170 merged the reworked default workbench at `7f25661`. Active branch
+`codex/jira-cloud-ticket-foundation` in `cansim-c5-fd-reference` integrates that
+main with optional Tickets and the executable-embedded MCP workflow guide.
+Core check (392 docs), native156 tests/strict lint/build and frontend checks
+passed; the obsolete two-tab expectation was corrected and its entire suite
+rechecked. Bounded reviews closed. No hardware or live Jira.
+
+Native acceptance completed 2026-11-15 on `499c7c4`: owned Jira example, local
+draft, retained inputs across navigation and stale-preview clearing all passed.
+Delivery receipt: [PR171](https://github.com/floewald/cansim/pull/171), with only
+documentation after that tested code. See
+[the Jira plan](jira-cloud-ticket-foundation.md). No further implementation is
+pending in this slice. The next live-Jira step is JIRA2 (site/auth choice and
+production HTTP transport); native accessibility snapshot omissions are
+`UI-A11Y-TICKETS`. Installer packaging/registration and real user reviews remain
+separate acceptance work. Check GitHub merge state and synchronize main before
+starting the next bounded slice; do not repeat unchanged completed gates.
+
 ## Workbench integration — 2026-11-14
 
 The [integration plan](workbench-main-integration.md) records verified code
 9102693 over main570baa5: combined core check, native155 tests (153 first pass
 plus two regenerated producer-fixture rechecks), native strict lint, reference
 frontend build/aggregate and native virtual Door walkthrough. User authorizes
-GitHub merge. Normal native launch now uses the engineering Bench/Run entry;
+GitHub merge completed as PR170/main7f25661. Normal native launch now uses the engineering Bench/Run entry;
 legacy tools remain explicit. Next: synchronize main after merge, then resume
 preserved Jira code in the C5 worktree and integrate optional Tickets plus
 binary-embedded AI workflow discovery. No hardware or live Jira action.
@@ -91,19 +111,6 @@ See the [launch and workflow guide](../user-guide/workbench-reset.md). No physic
 hardware access, flash or servo motion was performed or authorized by this UI
 work. No push/merge approval applies to this trial; preserve other worktrees.
 The historical handoffs below are not new hardware permission.
-## Autonomous ticket/interchange batch — 2026-11-14
-
-User authorized continued implementation without routine feedback. PR161–168
-are integrated; main `3ca96ab` matches the verified capture integration tree.
-Active `codex/local-ticket-batch-comparison` follows the
-[bounded batch plan](local-ticket-batch-comparison.md). Application comparisons,
-shared native/MCP results and UI are implemented. Focused tests, bounded review,
-140 native tests/strict lint, reference frontend build/aggregate and 380-doc
-validation and full core gate pass. Native comparison walkthrough now passes:
-default improvements, reversed regressions, inconclusive preserved, selection
-clears stale result. Integrate PR169, then synchronize main and continue the
-fixture-backed Jira adapter. No hardware was accessed; real authentication and
-joint hardware acceptance remain external gates.
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

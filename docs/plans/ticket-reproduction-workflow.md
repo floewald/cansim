@@ -73,8 +73,9 @@ now use the shared application path through native UI and MCP. Native ASC/BLF
 interchange and C5 workspace capture composition are integrated. Batches select
 up to seven owned cases, run each side once, preserve original reports and keep
 inconclusive distinct. This is not arbitrary ticket compilation or comparison of
-historical builds. Next autonomous slice: fixture-backed Jira adapter; live
-site/authentication and representative external artifacts remain joint work.
+historical builds. The [Jira foundation](jira-cloud-ticket-foundation.md) adds fixture-backed
+adapter tests and shared offline native/MCP import/drafts. Live site/authentication
+and representative external artifacts remain joint work.
 
 ## Native Jira direction
 
@@ -93,7 +94,8 @@ before implementing authentication, never embed a shared client secret.
 Keep credentials outside workspace exports. Reports/comments/attachments and
 status transitions are explicit external writes, separate from running a test;
 uncertain writes must not be automatically duplicated. UI and AI use the same
-adapter operations and access checks. No Jira connection exists yet.
+adapter operations and access checks. The offline import/draft and controlled adapter are implemented; no live Jira
+connection exists yet. See the [offline guide](../user-guide/jira-ticket.md).
 
 AI/API impact: these are planned shared application operations, including
 configuration, scenario authoring/execution, analysis and supported hardware

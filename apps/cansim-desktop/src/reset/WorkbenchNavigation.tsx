@@ -14,6 +14,6 @@ export function WorkbenchNavigation({name,dirty,workspace,disabled,onWorkspace,o
    <MenuItem disabled={disabled||!onRecordings} onClick={onRecordings}>Saved recordings…</MenuItem><MenuDivider/><MenuItem onClick={onSettings}>Settings…</MenuItem>
   </MenuList></MenuPopover></Menu>
   <span className="reset-title-divider"/><span className="project-title" title={name}>{name}</span><span className="project-save-state">{dirty?'Unsaved changes':'Saved'}</span>
-  <TabList selectedValue={workspace} onTabSelect={(_,data)=>onWorkspace(String(data.value))} aria-label="Workspace"><Tab value="bench">Bench</Tab><Tab value="run">Run</Tab></TabList>
+  <TabList selectedValue={workspace} onTabSelect={(_,data)=>onWorkspace(String(data.value))} aria-label="Workspace"><Tab value="bench">Bench</Tab><Tab value="tickets">Tickets</Tab><Tab value="run">Run</Tab></TabList>
  </header>;
 }

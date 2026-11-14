@@ -15,6 +15,8 @@ pub use capture_workspace_owner::{
     CaptureStartRequest, CaptureWorkspaceClient, CaptureWorkspaceHost, CaptureWorkspaceSnapshot,
 };
 mod background_virtual_workspace;
+mod ticket;
+pub use ticket::*;
 mod local_ticket;
 mod local_ticket_batch;
 pub use local_ticket_batch::{

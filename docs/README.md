@@ -33,6 +33,7 @@ protocol semantics or authority do.
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run the engineering bench or prepare FD and LIN HIL | [Engineering bench walkthrough](user-guide/engineering-bench-preparation.md), virtual-only commands, expected trace and physical gates. |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
+| Use packaged AI workflows | [Executable workflow guide](user-guide/packaged-ai-workflows.md): MCP discovery, embedded examples, connection scope and stop conditions without a source checkout. |
 | Try the new Bench → Run workflow | [Fresh workbench trial](user-guide/workbench-reset.md): separate launch, gateway wizard, project versions, panel editing within Run, Python source view and guarded operation. |
 | Test the virtual servo demo and its UI | [Servo demo user test](user-guide/servo-demo-user-test.md): step-by-step matrix, run, trace, save/reopen and feedback checklist. |
 | Complete one beginner engineering workflow | [First engineering exercise](user-guide/first-engineering-exercise.md): Python panel→Start/target/Advance→chart/raw reference→Stop/Save→original facts, with shared-desktop AI equivalents; no hardware. |
@@ -46,6 +47,7 @@ protocol semantics or authority do.
 | Operate a finite C5 capture with UI or AI | [C5 capture workspace](user-guide/c5-capture-workspace.md): saved settings, separate operator approval, common native/MCP owner and bounded evidence/export; physical acceptance pending. |
 | Plan workspace AI permission and ticket reproduction | [Workspace automation policy](architecture/workspace-automation-policy.md) and [ticket workflow](plans/ticket-reproduction-workflow.md): approved target; settings are policy, not a live hardware grant. |
 | Open or save an offline ASC/BLF trace | [Offline trace files](user-guide/offline-trace-files.md): small native profiles, original source references and explicit frames-only loss acceptance. |
+| Inspect Jira response data and prepare a result | [Offline Jira ticket](user-guide/jira-ticket.md): owned example, native/MCP import and inert comment drafts; no live connection or publication. |
 | Run an owned failure/regression example | [LOCAL-001 timeout ticket](user-guide/local-ticket.md): finite virtual fail/pass/inconclusive reports and bounded profile comparisons through Bench, command line or MCP; no Jira or hardware required. |
 | Let an AI client inspect or operate a virtual workspace | [Local MCP automation](user-guide/virtual-ai-automation.md): explicit shared-desktop or separate standalone mode, read-only default, revocable virtual-control access and bounded raw-linked results; no physical tools. |
 | Present the physical CAN learning demo | [Presenter checklist](user-guide/live-can-demo.md): code tour, expected telemetry, gateway probes, bounded live acquisition and labelled historical fallback. Fresh operator confirmation required. |

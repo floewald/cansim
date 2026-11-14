@@ -8,6 +8,19 @@ it must not own capture, timing, or protocol truth.
 
 ## Current implementation boundary
 
+The [offline Jira foundation](../user-guide/jira-ticket.md) keeps local ticket
+snapshots and one-shot publication state in the application. An outward
+`cansim-ticket-jira` adapter owns Cloud v3 JSON and fixed request paths through an
+injected, host-bound HTTP port. No production HTTP/auth implementation exists.
+Native/MCP expose only offline import and draft preparation through one shared
+projection, with imported prose separate from executable scenarios. Live
+publication remains an explicit future authority/integration boundary. The optional
+Tickets workspace uses those shared operations without creating a measurement.
+The executable embeds an inert, versioned `cansim_workflow_guide`; it projects
+workflow availability from the effective connection catalogue and never enables
+access or executes imported instructions. See the
+[packaged workflow contract](../user-guide/packaged-ai-workflows.md).
+
 The software-only [wire3 finite receive owner](gateway-receive-owner-v3.md)
 adds explicit selected-profile discovery/capture/Stop, bounded original I/O and
 immutable full-FD receipts with private post-close save/reopen. It reserves the

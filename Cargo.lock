@@ -265,6 +265,7 @@ dependencies = [
  "cansim-motor-target-v1",
  "cansim-physical",
  "cansim-recording-local",
+ "cansim-ticket-jira",
  "cansim-trace-asc",
  "cansim-trace-blf",
  "cansim-workspace-local",
@@ -368,6 +369,15 @@ version = "0.1.0"
 dependencies = [
  "cansim-core",
  "cansim-physical",
+]
+
+[[package]]
+name = "cansim-ticket-jira"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

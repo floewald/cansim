@@ -5,12 +5,15 @@
 //! and managed receipt export, never arbitrary device or filesystem access.
 
 mod capture_runtime;
+mod workflow_guide;
 pub use capture_runtime::{
     CaptureApi, CaptureScopeDto, CaptureTargetDto, capture_definition_json, capture_snapshot_json,
 };
 mod capture_workspace;
 pub use capture_workspace::inspect_capture_workspace_json;
 mod bridge;
+mod jira_ticket;
+pub use jira_ticket::{jira_owned_example, jira_ticket_prepare};
 mod local_ticket;
 mod owner;
 mod projection;
@@ -441,13 +444,13 @@ impl McpServer {
 
     fn instructions(&self) -> &'static str {
         if self.has_capture() {
-            "Cansim API v1. Shared desktop virtual and optional finite physical capture workspace. Capture tools require separate host capability, client --allow-physical-capture and current operator-reviewed workspace grant. Never self-enable, reset, flash or retry a lost request. Inspect exact capture scope/target/ordinal; Start admission is not Ready, Stop request is not confirmation, export is separate. EOF leaves admitted work intact; revocation prevents new admission. No application TX or arbitrary filesystem paths."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Shared desktop virtual and optional finite physical capture workspace. Capture tools require separate host capability, client --allow-physical-capture and current operator-reviewed workspace grant. Never self-enable, reset, flash or retry a lost request. Inspect exact capture scope/target/ordinal; Start admission is not Ready, Stop request is not confirmation, export is separate. EOF leaves admitted work intact; revocation prevents new admission. No application TX or arbitrary filesystem paths."
         } else if self.recording_jobs() {
-            "Cansim API v1. Shared desktop virtual workspace with bounded Cansim application jobs, not MCP tasks. Inspect exact session/revision before mutation. A running job is admission, not completion; poll its ID and never retry blindly. Busy refuses competing mutation including Stop; Stop cannot preempt storage writes. Only host-owned recording/inspection IDs, no paths. Revocation blocks new admission; admitted jobs and desktop runs survive client EOF. No physical authority or runtime Python."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Shared desktop virtual workspace with bounded Cansim application jobs, not MCP tasks. Inspect exact session/revision before mutation. A running job is admission, not completion; poll its ID and never retry blindly. Busy refuses competing mutation including Stop; Stop cannot preempt storage writes. Only host-owned recording/inspection IDs, no paths. Revocation blocks new admission; admitted jobs and desktop runs survive client EOF. No physical authority or runtime Python."
         } else if matches!(self.backend, Backend::Standalone(_)) {
-            "Cansim API v1. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
         } else {
-            "Cansim API v1. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
         }
     }
 

@@ -319,3 +319,29 @@ details[open]>summary>.node-expander::before {content:'−';}
 .portable-preview { margin-block: 14px; }
 .portable-preview details { margin-block: 10px; }
 .portable-preview code { overflow-wrap: anywhere; }
+
+/* Optional engineering tools use the shell's typography and quiet surfaces. */
+.ticket-workarea { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px; background: var(--surface); }
+.ticket-workarea[hidden], .reset-workarea[hidden], .ticket-workspace [hidden] { display: none; }
+.ticket-workspace { max-width: 1180px; margin: 0 auto; color: var(--ink); font-size: 13px; }
+.ticket-tabs { display: flex; gap: 6px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.ticket-workspace button, .ticket-workspace input, .ticket-workspace select, .ticket-workspace textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 7px 10px; }
+.ticket-workspace button { cursor: pointer; }
+.ticket-workspace button:hover:not(:disabled) { background: var(--header); }
+.ticket-workspace button:disabled { opacity: .5; cursor: default; }
+.ticket-workspace button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+.ticket-workspace :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ticket-workspace h3 { font-size: 18px; margin: 0 0 12px; font-weight: 600; }
+.ticket-workspace h4 { font-size: 15px; }
+.ticket-workspace p { line-height: 1.5; }
+.ticket-workspace label { display: flex; flex-direction: column; gap: 5px; margin: 12px 0; }
+.ticket-workspace .controls { display: flex; flex-wrap: wrap; gap: 16px; }
+.ticket-workspace .controls label { flex: 1; min-width: 160px; }
+.ticket-workspace table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.ticket-workspace th, .ticket-workspace td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+.ticket-workspace th { background: var(--header); font-weight: 600; }
+.ticket-workspace details { margin: 12px 0; }
+.ticket-workspace summary { cursor: pointer; }
+.ticket-workspace pre, .ticket-workspace code { overflow-wrap: anywhere; white-space: pre-wrap; }
+.ticket-workspace [role="alert"] { color: var(--danger, #b42318); }
+.ticket-workspace section[aria-label="Prepared Jira draft"] { margin-top: 16px; border-top: 1px solid var(--border); }

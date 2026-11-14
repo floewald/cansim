@@ -57,7 +57,7 @@ const {WorkbenchNavigation}=load('WorkbenchNavigation.tsx');
 const fluent=require('@fluentui/react-components'),actions=[];
 const navigation=all(WorkbenchNavigation({name:'Bench',dirty:false,workspace:'run',disabled:true,
  onWorkspace:id=>actions.push(id),onNew:()=>actions.push('new'),onOpen:()=>actions.push('open'),onSave:()=>actions.push('save'),onSource:()=>actions.push('source'),onSettings:()=>actions.push('settings')}));
-assert.deepEqual(navigation.filter(n=>n.type===fluent.Tab).map(n=>n.props.value),['bench','run']);
+assert.deepEqual(navigation.filter(n=>n.type===fluent.Tab).map(n=>n.props.value),['bench','tickets','run']);
 assert.ok(navigation.filter(n=>n.type===fluent.MenuItem&&['New from motor example','Open project…','Save project version'].includes(n.props.children)).every(n=>n.props.disabled),'project mutation remains disabled during operations');
 navigation.find(n=>n.type===fluent.TabList).props.onTabSelect(null,{value:'bench'});assert.deepEqual(actions,['bench'],'navigation has no execution side effect');
 navigation.find(n=>n.props?.children==='Configuration source…').props.onClick();assert.deepEqual(actions,['bench','source']);
