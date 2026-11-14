@@ -1615,6 +1615,7 @@ fn main() {
             matrix_explorer::inspect_virtual_fd_example_matrix,
             virtual_fd_arxml::run_virtual_fd_arxml_demo,
             local_ticket::run_local_ticket,
+            local_ticket::compare_local_ticket,
             trace_interchange::inspect_blf_trace,
             trace_interchange::export_blf_trace,
             trace_interchange::save_trace_export,

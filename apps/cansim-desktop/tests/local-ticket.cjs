@@ -4,7 +4,7 @@ const {createRoot}=require('react-dom/client');
 const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/local-ticket.json'),'utf8'));
 const compiled=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/LocalTicket.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 let resolve,reject,calls=0;const out={};
-vm.runInNewContext(compiled,{exports:out,require(name){if(name==='./desktopBridge')return{invoke(command,args){assert.equal(command,'run_local_ticket');assert.equal(args.model,'faulty');assert.equal(args.case,'missing');calls++;return new Promise((a,b)=>{resolve=a;reject=b;});}};return require(name);}});
+vm.runInNewContext(compiled,{exports:out,require(name){if(name==='./TicketComparison')return{TicketComparison:()=>null};if(name==='./desktopBridge')return{invoke(command,args){assert.equal(command,'run_local_ticket');assert.equal(args.model,'faulty');assert.equal(args.case,'missing');calls++;return new Promise((a,b)=>{resolve=a;reject=b;});}};return require(name);}});
 const root=createRoot(host.root),props=n=>n[Object.keys(n).find(k=>k.startsWith('__reactProps'))];
 const button=()=>host.all().find(n=>n.tagName==='BUTTON'&&n.textContent==='Run ticket regression');
 const flush=async()=>{await Promise.resolve();await Promise.resolve();};

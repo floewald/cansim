@@ -66,6 +66,16 @@ C5 integration is not a prerequisite for an offline ticket runner.
    Windows hardware and any scoped physical stimulus. Do not label fixture-only
    checks as this acceptance.
 
+## Implemented bounded foundation
+
+LOCAL-001 single runs and [bounded profile comparisons](../user-guide/local-ticket.md)
+now use the shared application path through native UI and MCP. Native ASC/BLF
+interchange and C5 workspace capture composition are integrated. Batches select
+up to seven owned cases, run each side once, preserve original reports and keep
+inconclusive distinct. This is not arbitrary ticket compilation or comparison of
+historical builds. Next autonomous slice: fixture-backed Jira adapter; live
+site/authentication and representative external artifacts remain joint work.
+
 ## Native Jira direction
 
 Jira is an optional application adapter, not the ticket/scenario engine and not

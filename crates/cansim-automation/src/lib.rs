@@ -14,7 +14,7 @@ mod bridge;
 mod local_ticket;
 mod owner;
 mod projection;
-pub use local_ticket::local_ticket_report_json;
+pub use local_ticket::{local_ticket_batch_json, local_ticket_report_json};
 mod protocol;
 mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};

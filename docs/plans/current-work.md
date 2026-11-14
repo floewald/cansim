@@ -2,18 +2,17 @@
 
 ## Autonomous ticket/interchange batch — 2026-11-14
 
-User authorized continued implementation without routine feedback. PR161–167
-are integrated through the shared capture authority/evidence owner; main3859eba
-matches the verified tree. Active `codex/capture-workspace-integration` follows
-[the native/MCP integration plan](capture-workspace-integration.md). Shared
-revocable client access, native settings/save and finite UI/MCP capture/evidence
-are implemented. Actual bridge revocation/SDK receipt tests, 139 native tests,
-strict native lint, reference frontend build/aggregate and final core gate
-(379 docs) pass.
-The inert native walkthrough now passes: load/apply remains disabled, Save cancel
-and new-file save work, and saved JSON matches the original definition. Integrate
-the verified capture slice next. No physical action is authorized/inferred.
-Scenario/report batches and Jira fixtures remain subsequent eligible work.
+User authorized continued implementation without routine feedback. PR161–168
+are integrated; main `3ca96ab` matches the verified capture integration tree.
+Active `codex/local-ticket-batch-comparison` follows the
+[bounded batch plan](local-ticket-batch-comparison.md). Application comparisons,
+shared native/MCP results and UI are implemented. Focused tests, bounded review,
+140 native tests/strict lint, reference frontend build/aggregate and 380-doc
+validation and full core gate pass. The Mac relocked before the native
+comparison walkthrough; unlock requested. Resume that check in Bench → Isolated
+protocol examples → LOCAL-001 → Compare receiver models, then integrate.
+Jira fixtures follow integration; real authentication and joint hardware remain
+external gates. No hardware was accessed.
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

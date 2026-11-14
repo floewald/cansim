@@ -90,3 +90,76 @@ fn real_mcp_bridge_preserves_verdicts_and_requires_control_without_touching_work
             .is_err()
     );
 }
+
+#[test]
+fn comparison_bridge_requires_control_preserves_full_reports_and_fits_reply_bound() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let cases = [
+        "missing",
+        "at_deadline",
+        "wrong_bus",
+        "extended_id",
+        "wrong_form",
+        "wrong_length",
+        "evidence_gap",
+    ];
+    let input = args(json!({"baseline":"faulty","candidate":"corrected","cases":cases}));
+    let mut read = DesktopBridge::start(owner.clone(), false).unwrap();
+    let mut client = DesktopClient::connect(&read.endpoint(), read.token()).unwrap();
+    assert!(
+        client
+            .call_tool("cansim_local_ticket_compare", &input)
+            .is_err()
+    );
+    read.close().unwrap();
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let result = client
+        .call_tool("cansim_local_ticket_compare", &input)
+        .unwrap();
+    assert_eq!(result["isError"], false);
+    assert_eq!(
+        result["structuredContent"],
+        cansim_automation::local_ticket_batch_json(
+            &cansim_application::compare_local_ticket_named("faulty", "corrected", &cases).unwrap()
+        )
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(result["content"][0]["text"].as_str().unwrap()).unwrap(),
+        result["structuredContent"]
+    );
+    assert!(serde_json::to_vec(&result).unwrap().len() < 262144);
+    assert_eq!(
+        result["structuredContent"]["rows"][6]["comparison"],
+        "inconclusive"
+    );
+    for bad in [
+        r#"{"baseline":"faulty","candidate":"corrected","cases":[],"extra":true}"#,
+        r#"{"baseline":"faulty","baseline":"corrected","candidate":"corrected","cases":["missing"]}"#,
+    ] {
+        assert!(
+            client
+                .call_tool(
+                    "cansim_local_ticket_compare",
+                    &RawValue::from_string(bad.into()).unwrap()
+                )
+                .is_err()
+        );
+    }
+    for bad_cases in [json!([]), json!(["missing", "missing"]), json!(["unknown"])] {
+        let reply = client
+            .call_tool(
+                "cansim_local_ticket_compare",
+                &args(json!({"baseline":"faulty","candidate":"corrected","cases":bad_cases})),
+            )
+            .unwrap();
+        assert_eq!(reply["isError"], true);
+    }
+    assert!(owner.lock().unwrap().current().is_err());
+    bridge.close().unwrap();
+    assert!(
+        client
+            .call_tool("cansim_local_ticket_compare", &input)
+            .is_err()
+    );
+}

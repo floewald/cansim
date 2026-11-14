@@ -1,0 +1,4394 @@
+{
+  "api_version": 1,
+  "comparison_scope": "built_in_profiles_same_build",
+  "comparison_version": 1,
+  "ownership": "isolated_virtual_ticket_batch",
+  "recording": "in_memory_report_only",
+  "reference_scope": "row_index/side/sequence; each side has its own virtual clock",
+  "rows": [
+    {
+      "baseline": {
+        "api_version": 1,
+        "case": "missing",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": null,
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "faulty",
+        "model_timeout_ns": "400000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "reproduced",
+        "ticket_id": "LOCAL-001",
+        "verdict": "fail"
+      },
+      "candidate": {
+        "api_version": 1,
+        "case": "missing",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": null,
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "corrected",
+        "model_timeout_ns": "300000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "not_observed",
+        "ticket_id": "LOCAL-001",
+        "verdict": "pass"
+      },
+      "comparison": "improvement",
+      "row_index": 0
+    },
+    {
+      "baseline": {
+        "api_version": 1,
+        "case": "at_deadline",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "23",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "23",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "23",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "faulty",
+        "model_timeout_ns": "400000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "not_observed",
+        "ticket_id": "LOCAL-001",
+        "verdict": "pass"
+      },
+      "candidate": {
+        "api_version": 1,
+        "case": "at_deadline",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "23",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "23",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "23",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "corrected",
+        "model_timeout_ns": "300000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "not_observed",
+        "ticket_id": "LOCAL-001",
+        "verdict": "pass"
+      },
+      "comparison": "unchanged_pass",
+      "row_index": 1
+    },
+    {
+      "baseline": {
+        "api_version": 1,
+        "case": "wrong_bus",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "2",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "faulty",
+        "model_timeout_ns": "400000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "reproduced",
+        "ticket_id": "LOCAL-001",
+        "verdict": "fail"
+      },
+      "candidate": {
+        "api_version": 1,
+        "case": "wrong_bus",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "2",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "corrected",
+        "model_timeout_ns": "300000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "not_observed",
+        "ticket_id": "LOCAL-001",
+        "verdict": "pass"
+      },
+      "comparison": "improvement",
+      "row_index": 2
+    },
+    {
+      "baseline": {
+        "api_version": 1,
+        "case": "extended_id",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": true,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "faulty",
+        "model_timeout_ns": "400000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "reproduced",
+        "ticket_id": "LOCAL-001",
+        "verdict": "fail"
+      },
+      "candidate": {
+        "api_version": 1,
+        "case": "extended_id",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": true,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "corrected",
+        "model_timeout_ns": "300000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "not_observed",
+        "ticket_id": "LOCAL-001",
+        "verdict": "pass"
+      },
+      "comparison": "improvement",
+      "row_index": 3
+    },
+    {
+      "baseline": {
+        "api_version": 1,
+        "case": "wrong_form",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": {
+                "bit_rate_switch": false,
+                "error_state_indicator": "error_active"
+              },
+              "frame_form": "fd_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "faulty",
+        "model_timeout_ns": "400000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "reproduced",
+        "ticket_id": "LOCAL-001",
+        "verdict": "fail"
+      },
+      "candidate": {
+        "api_version": 1,
+        "case": "wrong_form",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": {
+                "bit_rate_switch": false,
+                "error_state_indicator": "error_active"
+              },
+              "frame_form": "fd_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "corrected",
+        "model_timeout_ns": "300000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "not_observed",
+        "ticket_id": "LOCAL-001",
+        "verdict": "pass"
+      },
+      "comparison": "improvement",
+      "row_index": 4
+    },
+    {
+      "baseline": {
+        "api_version": 1,
+        "case": "wrong_length",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100
+              ],
+              "dlc": 7,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "faulty",
+        "model_timeout_ns": "400000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "reproduced",
+        "ticket_id": "LOCAL-001",
+        "verdict": "fail"
+      },
+      "candidate": {
+        "api_version": 1,
+        "case": "wrong_length",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "400000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "499999999",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "500000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "600000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": true,
+        "evidence_gap": null,
+        "fault": {
+          "exception_at_ns": "500000000",
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "400000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "5",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "19",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "500000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "6",
+            "decoded_model_position": null,
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100
+              ],
+              "dlc": 7,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "23",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "600000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "7",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "27",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "corrected",
+        "model_timeout_ns": "300000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "not_observed",
+        "ticket_id": "LOCAL-001",
+        "verdict": "pass"
+      },
+      "comparison": "improvement",
+      "row_index": 5
+    },
+    {
+      "baseline": {
+        "api_version": 1,
+        "case": "evidence_gap",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": false,
+        "evidence_gap": {
+          "from_ns": "400000000",
+          "omitted_evaluations": 4,
+          "omitted_frames": 3,
+          "through_ns": "600000000"
+        },
+        "fault": {
+          "exception_at_ns": null,
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "faulty",
+        "model_timeout_ns": "400000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "unknown",
+        "ticket_id": "LOCAL-001",
+        "verdict": "inconclusive"
+      },
+      "candidate": {
+        "api_version": 1,
+        "case": "evidence_gap",
+        "channel_path": "/Clusters/VirtualServo/VirtualCAN",
+        "clock": "session_virtual_nanoseconds",
+        "definition_digest": "02bbaef071a491079954d38020beb4b3cb644f2df08e58702eb0e240f427e854",
+        "end_ns": "700000000",
+        "endpoint": "1",
+        "evaluations": [
+          {
+            "at_ns": "0",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "3",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "100000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "7",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "200000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "300000000",
+            "expected_healthy": true,
+            "healthy": true,
+            "last_sequence": "11",
+            "last_value": "10"
+          },
+          {
+            "at_ns": "700000000",
+            "expected_healthy": false,
+            "healthy": false,
+            "last_sequence": "11",
+            "last_value": "10"
+          }
+        ],
+        "evidence_complete": false,
+        "evidence_gap": {
+          "from_ns": "400000000",
+          "omitted_evaluations": 4,
+          "omitted_frames": 3,
+          "through_ns": "600000000"
+        },
+        "fault": {
+          "exception_at_ns": null,
+          "from_ns": "300000000",
+          "kind": "suppress_delivery",
+          "layer": "receiver",
+          "through_ns": "700000000"
+        },
+        "frames": [
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "0",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "1",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "3",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "100000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "2",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "7",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": true,
+            "at_ns": "200000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "3",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": true,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "11",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "300000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "4",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "15",
+            "source_actor": "1"
+          },
+          {
+            "accepted_by_receiver": false,
+            "at_ns": "700000000",
+            "capture_point": "virtual_bus_monitor",
+            "caused_by_tx": "8",
+            "decoded_model_position": "10",
+            "delivered_to_receiver": false,
+            "endpoint": "1",
+            "frame": {
+              "data": [
+                10,
+                0,
+                88,
+                2,
+                3,
+                0,
+                100,
+                0
+              ],
+              "dlc": 8,
+              "extended": false,
+              "fd_flags": null,
+              "frame_form": "classic_data",
+              "identifier": 257
+            },
+            "sequence": "31",
+            "source_actor": "1"
+          }
+        ],
+        "implementation": {
+          "digest": "50354d31936e4e693b9de53b3473c7c21b83c7e74069459bd729c006d27f47d9",
+          "executable_hash": null,
+          "kind": "source_profile_sha256",
+          "package_version": "0.1.0"
+        },
+        "model": "corrected",
+        "model_timeout_ns": "300000000",
+        "model_version": 1,
+        "network_id": "VirtualCAN",
+        "ownership": "isolated_virtual_ticket",
+        "recording": "in_memory_report_only",
+        "required_timeout_ns": "300000000",
+        "scenario_version": 1,
+        "symptom": "unknown",
+        "ticket_id": "LOCAL-001",
+        "verdict": "inconclusive"
+      },
+      "comparison": "inconclusive",
+      "row_index": 6
+    }
+  ],
+  "runs_per_case": 2,
+  "ticket_id": "LOCAL-001"
+}
