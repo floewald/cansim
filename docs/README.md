@@ -27,6 +27,7 @@ protocol semantics or authority do.
 | If you want to… | Start here |
 | --- | --- |
 | Extend the C5 CAN FD receive wire | [Wire 3.0 contract](architecture/gateway-packet-v3.md) and [codec slice](plans/c5-fd-wire-v3.md): offline C/Rust composition; the [finite receive owner](architecture/gateway-receive-owner-v3.md) and [portable receive runtime](architecture/gateway-receive-runtime-v3.md) adds source/recording seams, no product or hardware activation. |
+| Run finite C5 capture without blocking clients | [Shared background operations](architecture/gateway-background-receive-v3.md) and [slice plan](plans/c5-background-receive.md): cooperative source lifecycle and independent archive jobs; native/UI/MCP composition pending. |
 | Prepare finite C5 ECU telemetry | [Fixture guide](../hil/firmware/c5-fd-reference/telemetry/README.md) and [finite fixture plan](plans/c5-finite-ecu-telemetry.md): explicit twenty-frame authorization, offline-tested firmware and host runner; physical deployment separate. |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |

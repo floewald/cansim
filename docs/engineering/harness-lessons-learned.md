@@ -1068,3 +1068,11 @@ still reach the SDK or bus after revocation. Count software reservations, SDK
 acceptance and completion separately; keep buffers alive through uncertainty.
 Test closure before reservation, after reservation and inside the driver call.
 Never solve this by disabling interrupts around a potentially blocking SDK call.
+
+## 2026-11: Recheck cancellation between blocking operations
+
+A loop-level cancellation check does not fence every operation within that loop.
+A Stop write can block while Shutdown or a lifetime deadline arrives; recheck
+after it returns before starting a separate read. Test with the exact write
+blocked, then cancel, release it and assert no additional I/O or invented Stop
+confirmation. Keep already-entered operations distinct from unstarted ones.
