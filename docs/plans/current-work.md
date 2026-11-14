@@ -1,5 +1,13 @@
 # Current work — compact working document
 
+## C5 receive admission — 2026-11-14
+
+PR149 is merged. The [admission slice](c5-fd-receive-admission.md) validates
+selected FD profile, capture scope and ordering using pure state transitions.
+Eleven focused tests, bounded review and the full core gate pass. No hardware
+change. Next workspace choice is pending: periodic telemetry first or fixed
+request/reply. Runtime, recording and desktop/MCP integration remain open.
+
 ## C5 FD session grammar — 2026-11-14
 
 PR148 merged at `c3f584e`. The [session grammar plan](c5-fd-session-grammar.md)

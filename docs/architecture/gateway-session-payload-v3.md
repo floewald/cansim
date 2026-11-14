@@ -69,6 +69,7 @@ boundary provenance, refusal combinations and forbidden TX dispositions.
 V1/v2 behavior and prior v3 evidence fixtures remain regression gates.
 
 This foundation performs no physical I/O and changes no product/API capability.
-Next: receive admission, bounded firmware/host ownership, recording and shared
+[Pure receive admission](gateway-capture-admission-v3.md) is the next boundary.
+Bounded firmware/host ownership, recording and shared
 application integration for desktop and MCP. Those need their own evidence;
 codec correctness does not establish live reliability or solve the old fault.

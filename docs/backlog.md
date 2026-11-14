@@ -15,6 +15,13 @@ completion and independent decoded wire bytes. This is a bench reference, not
 an installed Cansim Run provider. The private Python runner and offline verifier
 provide script access; product UI/MCP parity remains the next named integration.
 
+Product prerequisites now include merged [wire3 framing/evidence](architecture/gateway-packet-v3.md)
+and [session-control codecs](architecture/gateway-session-payload-v3.md).
+[Pure receive admission](plans/c5-fd-receive-admission.md) adds selected-profile,
+identity/order checks and first-fault retention; it is not a connection owner.
+The next workspace choice is periodic ECU telemetry first or a fixed
+request/reply Send workflow, before choosing the product firmware profile.
+
 Still open: the shared C5 transport/session provider, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,
 and separately scheduled physical LIN publisher/responder firmware. The wider
