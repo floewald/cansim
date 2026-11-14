@@ -1,7 +1,8 @@
 # LOCAL-001 — Receiver keeps stale status healthy after telemetry stops
 
-Status: owned synthetic ticket and acceptance specification, not an observed
-product defect or an implemented/passing regression. No Jira account required.
+Status: owned synthetic ticket; its fixed executable tracer is implemented in
+[LOCAL-001](local-ticket-timeout-implementation.md), with verification tracked
+there. Not an observed product defect. No Jira account required.
 This does not reproduce or explain the intermittent physical gateway incident.
 
 ## Ticket behavior and failure condition
@@ -49,5 +50,5 @@ must operate the same application owner and expose equivalent results.
 
 Implementation should use failing tests first at the behavior boundary, then
 one actual scenario-to-report composition test including the evidence-gap case.
-Existing virtual scheduling and ARXML code are the starting point; the generic
-fault/scenario runner and freshness model are still to be implemented.
+The fixed tracer uses existing virtual scheduling and ARXML code plus a
+freshness model. A general editable fault/scenario runner remains future work.

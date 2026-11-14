@@ -7,6 +7,7 @@ import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./d
 import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
 import { MatrixExplorer } from "./MatrixExplorer";
 import { VirtualMotorProject } from "./VirtualMotorProject";
+import { LocalTicket } from "./LocalTicket";
 import { VirtualFdArxmlDemo } from "./VirtualFdArxmlDemo";
 import { VirtualCanLinDemo } from "./VirtualCanLinDemo";
 import { VirtualArxmlWatch, type WatchFocusIdentity } from "./VirtualArxmlWatch";
@@ -213,6 +214,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [discardConfirmation, setDiscardConfirmation] = useState<Snapshot | null>(null);
   const [matrixStatus, setMatrixStatus] = useState<string | null>(null);
   const [projectStatus, setProjectStatus] = useState<string | null>(null);
+  const [ticketStatus, setTicketStatus] = useState<string | null>(null);
   const [fdStatus, setFdStatus] = useState<string | null>(null);
   const [mixedStatus, setMixedStatus] = useState<string | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
@@ -570,7 +572,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       {draftSavedPath && <p role="status">{draftSavedPath.earlier ? `Saved earlier draft: ${draftSavedPath.path}; current draft or destination has changed.` : `Saved new workspace: ${draftSavedPath.path}`}</p>}
     </section>
       </details>
-      <details aria-label="Isolated protocol examples"><summary>Isolated protocol examples <span role="status">{[fdStatus, mixedStatus, linBusy ? "LIN example: running" : linError ? `LIN example: ${linError}` : null, demoBusy ? "Two-motor example: running" : demoError ? `Two-motor example: ${demoError}` : null].filter(Boolean).join(" · ")}</span></summary>
+      <details aria-label="Isolated protocol examples"><summary>Isolated protocol examples <span role="status">{[ticketStatus, fdStatus, mixedStatus, linBusy ? "LIN example: running" : linError ? `LIN example: ${linError}` : null, demoBusy ? "Two-motor example: running" : demoError ? `Two-motor example: ${demoError}` : null].filter(Boolean).join(" · ")}</span></summary>
+        <LocalTicket onStatusChange={setTicketStatus} />
         <VirtualFdArxmlDemo onStatusChange={setFdStatus} />
         <VirtualCanLinDemo onStatusChange={setMixedStatus} />
     <section aria-label="Virtual LIN demonstration">

@@ -64,7 +64,7 @@ fn modern_discovery_and_tools_operate_without_initialize_on_the_same_owner() {
     assert_eq!(listed["result"]["resultType"], "complete");
     assert_eq!(listed["result"]["ttlMs"], 0);
     assert_eq!(listed["result"]["cacheScope"], "private");
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 24);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 25);
     assert!(
         listed["result"]["tools"]
             .as_array()
@@ -80,6 +80,13 @@ fn modern_discovery_and_tools_operate_without_initialize_on_the_same_owner() {
             .iter()
             .any(|item| item["name"] == "cansim_virtual_can_lin_demo")
     );
+    let ticket = tool(
+        &mut server,
+        107,
+        "cansim_local_ticket_run",
+        json!({"model":"corrected", "case":"missing"}),
+    );
+    assert_eq!(ticket["result"]["structuredContent"]["verdict"], "pass");
     let mixed = tool(&mut server, 106, "cansim_virtual_can_lin_demo", json!({}));
     assert_eq!(
         mixed["result"]["structuredContent"]["events"]
