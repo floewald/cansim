@@ -20,5 +20,15 @@ class ProfileTest(unittest.TestCase):
             module.profile('gateway', 4)
         self.assertFalse(module.profile('ecu', None)['monitor'])
 
+class ReceiveProfileTest(unittest.TestCase):
+    def test_receive_is_explicit_gateway_only_and_cannot_mix_profiles(self):
+        self.assertEqual(module.profile('gateway', None, receive=True)['name'], 'gateway_receive')
+        for role in ('ecu', 'monitor'):
+            with self.assertRaises(ValueError):
+                module.profile(role, None, receive=True)
+        with self.assertRaises(ValueError):
+            module.profile('gateway', None, receive=True, bench=True)
+        self.assertEqual(module.profile('gateway', None)['name'], 'gateway')
+
 if __name__ == '__main__':
     unittest.main()

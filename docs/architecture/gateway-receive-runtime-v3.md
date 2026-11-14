@@ -2,8 +2,8 @@
 
 The production portable C owner `h1_v3_rx_runtime_t` implements the
 [wire3 session grammar](gateway-session-payload-v3.md) and full CAN FD evidence.
-It pairs with the shared [host owner](gateway-receive-owner-v3.md). It is not yet
-bound to an ESP SDK task, controller or deployed firmware. V1/v2 are unchanged.
+It pairs with the shared [host owner](gateway-receive-owner-v3.md). An explicit [C5 SDK binding](../../hil/firmware/c5-fd-reference/receive/README.md)
+now has software acceptance; it is not deployed or enabled in the product. V1/v2 are unchanged.
 
 ## One serialized owner
 
@@ -87,5 +87,5 @@ FD64 after its Stop request, and saves/reopens both clean and failed receipts.
 
 This establishes software composition only. No controller timing, sustained
 throughput, electrical behavior, hardware reliability or resolution of the older
-Classic CAN incident follows. SDK profiles, live recording jobs, desktop and MCP
+Classic CAN incident follows. Physical SDK-profile acceptance, live recording jobs, desktop and MCP
 activation remain pending; all clients must share the application owner.

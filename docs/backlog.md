@@ -24,7 +24,9 @@ The [finite receive owner and archive](plans/c5-fd-recorded-receive.md) add boun
 source ownership, dispatch/deadline fences and offline FD receipt persistence;
 the [portable firmware owner](plans/c5-fd-receive-runtime.md) now composes with
 that host path using runtime-produced FD64 and failed-state transcripts.
-SDK binding and continuous/background product integration remain open.
+The [explicit SDK receive profile](plans/c5-wire3-sdk-receive.md) now binds the
+runtime in a software-tested gateway image. Deployment, finite ECU telemetry and
+continuous/background product integration remain open.
 
 Still open: the shared C5 transport/session provider, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,
