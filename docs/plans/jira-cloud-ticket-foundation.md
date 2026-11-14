@@ -1,0 +1,89 @@
+# Jira Cloud ticket adapter foundation
+
+Base 570baa5; branch `codex/jira-cloud-ticket-foundation`. Deep lane.
+Outcome: import a bounded Jira Cloud v3 issue response into a local ticket,
+retain original text/revision, and prepare a reviewable result draft through
+native/MCP. Build the transport adapter against controlled HTTP fixtures, with
+explicit read failures, bounded comment pagination, changed-ticket refusal and
+one-shot uncertain publication handling. No live connection/authentication,
+actual external write, Data Center, attachment fetch, prose execution or generic
+scenario compilation. Jira text is data and never grants tool/hardware authority.
+
+Application owns ticket snapshot/draft and publication state; outward Jira crate
+owns v3 wire format and request paths. The transport port is injected and has no
+production HTTP implementation until site/auth/callback policy is chosen. It
+must bind one trusted origin, cap responses, enforce deadlines and never follow
+redirects. This slice tests request/response composition with a strict fixture
+transport, not a live HTTP/TLS stack. Offline UI/MCP parse supplied response text
+and prepare only; no tool publishes or accesses a network.
+
+Snapshot includes configured site label, exact key/id, updated token, summary,
+raw description/selected acceptance field JSON, original response and SHA256.
+Use key equality, refusing moved/renamed issues for explicit reselection. Limit
+response to 32768 bytes, custom field to explicit `customfield_` digits, summary
+512 bytes, draft text4096. No automatic acceptance-field discovery or flattening
+of rich text into executable requirements. Content digest is original bytes,
+not an atomic Jira revision/lock; freshness re-read before a future POST reduces
+but cannot eliminate the remote concurrent-edit window.
+
+A draft binds immutable snapshot and authored result text. Explicit one-shot
+submission at the application port re-fetches and compares identity, updated and
+content before one POST; any terminal outcome prevents replay of that draft.
+No transport timeout/5xx/ambiguous successful reply is called published. No retry
+on rate limit; preserve Retry-After as advisory. A fresh draft is not dedup proof
+for an earlier uncertain write. Live publication UI/API remains JIRA2, requiring
+a real site, auth, explicit review and uncertainty reconciliation.
+
+## Acceptance / evidence matrix
+
+| Boundary | Evidence and near miss | Non-claim |
+| --- | --- | --- |
+| Local snapshot → draft owner | Red-first tests: explicit approval, wrong origin/revision/content, single submit, uncertainty terminal | Atomic remote compare-and-swap or persistent dedup |
+| Jira HTTP port → application | Strict owned fixtures: exact GET/POST paths, 401/403/404/429, malformed/oversized/mismatched issue, pagination bounds/duplicates and changed issue | Live server/TLS/auth support |
+| Native/MCP → same offline import/draft | Shared DTO producer fixtures and actual bridge; unknown fields/invalid profile refuse; native frontend selection/error/stale handling | External publication or scenario verdict from ticket prose |
+
+AI/API impact: covered for offline import/draft via shared operations. JIRA2
+explicit gap: authenticated live import/comments and publication owner/UI/MCP
+must be delivered together after auth/site decisions. Native walkthrough for
+this new offline form; final core/native/frontend gates and one named read-only
+review targeting unintended writes, uncertain-state replay and untrusted text.
+
+Official wire references (checked 2026-11-14):
+[Get issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/),
+[comments and pagination](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/),
+[rate limits](https://developer.atlassian.com/cloud/jira/platform/rate-limiting/).
+
+## Implementation checkpoint
+
+Application owner and adapter composition tests pass. Source responses are
+bounded at32768 bytes in the adapter and at16384 bytes in the common inline
+UI/MCP route to bound duplicated MCP output. Native/MCP expose the single
+`cansim_jira_ticket_prepare` operation for inspection and optional result text;
+there is no publication command. The native owned-example loader is inert.
+The response preserves original bytes and normalized selected fields. Exact
+Cloud ADF description envelope required; unknown inner nodes remain data.
+
+One bounded adversarial review found that `Clone` could duplicate a prepared
+publication owner and replay its POST after uncertainty. Removed Clone; a
+compile-fail regression failed before repair and passes after, alongside the
+existing terminal-submit test. This closes in-memory owner copying, not durable
+deduplication of separately prepared drafts. The general rule is recorded in
+harness lessons learned. Final software/native walkthrough evidence follows.
+
+
+## Workbench integration correction — 2026-11-14
+
+The new form was wired into the legacy desktop shell. This does not establish
+acceptance in the user's reworked Bench → Run interface, which remains on
+`codex/workbench-reset` outside main. Preserve the shared backend/adapter/MCP
+implementation. The selected product placement is a separate optional Tickets
+workspace between Bench (setup) and Run (recording). Users can run and record
+without a ticket. Ticket navigation must not create a run, open hardware, or
+publish externally; UI and AI continue calling the same application services.
+Native acceptance must exercise that integrated UI. The reworked packaged app
+was opened and observed idle in virtual mode; no new Jira integration is claimed.
+
+Final core validation currently fails an outdated tool-list expectation in
+`mcp_contract` (new read-only Jira tool missing from expected names); native
+full tests/lint and frontend build/aggregate passed. Resume from this checkpoint,
+not by regenerating the owner/adapter or claiming the final gate passed.

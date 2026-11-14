@@ -9,6 +9,7 @@ import { CaptureWorkspace } from "./CaptureWorkspace";
 import { AscInspector } from "./AscInspector";
 import { MatrixExplorer } from "./MatrixExplorer";
 import { VirtualMotorProject } from "./VirtualMotorProject";
+import { JiraTicket } from "./JiraTicket";
 import { LocalTicket } from "./LocalTicket";
 import { VirtualFdArxmlDemo } from "./VirtualFdArxmlDemo";
 import { VirtualCanLinDemo } from "./VirtualCanLinDemo";
@@ -576,6 +577,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       {draftSavedPath && <p role="status">{draftSavedPath.earlier ? `Saved earlier draft: ${draftSavedPath.path}; current draft or destination has changed.` : `Saved new workspace: ${draftSavedPath.path}`}</p>}
     </section>
       </details>
+      <details aria-label="Offline Jira ticket"><summary>Offline Jira ticket</summary><JiraTicket/></details>
       <details aria-label="Isolated protocol examples"><summary>Isolated protocol examples <span role="status">{[ticketStatus, fdStatus, mixedStatus, linBusy ? "LIN example: running" : linError ? `LIN example: ${linError}` : null, demoBusy ? "Two-motor example: running" : demoError ? `Two-motor example: ${demoError}` : null].filter(Boolean).join(" · ")}</span></summary>
         <LocalTicket onStatusChange={setTicketStatus} />
         <VirtualFdArxmlDemo onStatusChange={setFdStatus} />

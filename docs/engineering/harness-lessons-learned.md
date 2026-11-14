@@ -1096,3 +1096,12 @@ Also test the inverse ordering: work already admitted stays attributable and
 revocation must not fabricate Stop. Passive UI polling may update observations,
 but must not acknowledge uncertainty from a lost control reply; only an explicit
 recovery action clears that presentation latch.
+
+## One-shot attempt owners cannot be copied — 2026-11-14
+
+The Jira publication review found that deriving `Clone` on a prepared attempt
+copied its state, allowing a second copy to submit after the first completed or
+became uncertain. Keep inert snapshots/DTOs copyable, but make submission owners
+non-cloneable unless every copy shares the same admission and terminal state.
+A compile-fail regression plus the original repeated-submit test closes this
+boundary; it does not claim persistent deduplication across newly prepared drafts.

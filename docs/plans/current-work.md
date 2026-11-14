@@ -2,17 +2,24 @@
 
 ## Autonomous ticket/interchange batch — 2026-11-14
 
-User authorized continued implementation without routine feedback. PR161–168
-are integrated; main `3ca96ab` matches the verified capture integration tree.
-Active `codex/local-ticket-batch-comparison` follows the
-[bounded batch plan](local-ticket-batch-comparison.md). Application comparisons,
-shared native/MCP results and UI are implemented. Focused tests, bounded review,
-140 native tests/strict lint, reference frontend build/aggregate and 380-doc
-validation and full core gate pass. Native comparison walkthrough now passes:
-default improvements, reversed regressions, inconclusive preserved, selection
-clears stale result. Integrate PR169, then synchronize main and continue the
-fixture-backed Jira adapter. No hardware was accessed; real authentication and
-joint hardware acceptance remain external gates.
+PR161–169 are integrated; main `570baa5` matches the verified comparison tree.
+Active `codex/jira-cloud-ticket-foundation` follows the
+[Jira foundation plan](jira-cloud-ticket-foundation.md). Implementation and
+focused adapter/owner/UI/MCP checks exist; native tests/lint and frontend gates
+passed. The final core gate found an outdated expected read-only tool list in
+`mcp_contract`; acceptance is incomplete. The native Jira walkthrough is paused.
+
+The user identified that this branch still launches the old shell. The reworked
+Bench → Run UI remains intact on `codex/workbench-reset` at `708e518`, outside
+remote main as verified on 2026-11-14. Opened the packaged Cansim Node Workbench
+and visually confirmed the new Bench view, idle virtual mode, hardware
+disconnected. No rework merge or new-feature native acceptance is claimed.
+User-selected integration direction: Bench → Tickets (optional) → Run. Ticket
+inspection/drafts are independent of recording; native and AI callers use the
+same application operations. Reconcile the workbench branch before declaring
+these capabilities integrated into the intended product UI. Preserve both
+worktrees and the uncommitted Jira implementation. No hardware/live Jira action;
+authentication/site and publication access remain JIRA2 joint decisions.
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

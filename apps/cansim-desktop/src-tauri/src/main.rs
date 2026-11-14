@@ -15,6 +15,7 @@ mod guarded_v2;
 mod h1_recordings;
 mod hardware_setup;
 mod hardware_setup_storage;
+mod jira_ticket;
 mod latest_messages;
 mod local_ticket;
 mod matrix_explorer;
@@ -1614,6 +1615,8 @@ fn main() {
             matrix_explorer::inspect_servo_arxml_matrix,
             matrix_explorer::inspect_virtual_fd_example_matrix,
             virtual_fd_arxml::run_virtual_fd_arxml_demo,
+            jira_ticket::jira_ticket_example,
+            jira_ticket::prepare_jira_ticket,
             local_ticket::run_local_ticket,
             local_ticket::compare_local_ticket,
             trace_interchange::inspect_blf_trace,

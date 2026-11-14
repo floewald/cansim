@@ -1,0 +1,25 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ts=require('typescript'),React=require('react'),host=require('./react-host.cjs').install(),{createRoot}=require('react-dom/client');
+const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/jira-ticket.json'),'utf8'));
+const compiled=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/JiraTicket.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+let calls=[],resolve,reject;const out={};vm.runInNewContext(compiled,{exports:out,require(name){if(name==='./desktopBridge')return{invoke(command,args){calls.push({command,args});if(command==='jira_ticket_example')return Promise.resolve(fixture.ticket.original_response);assert.equal(command,'prepare_jira_ticket');return new Promise((a,b)=>{resolve=a;reject=b;});}};return require(name);}});
+const props=n=>n[Object.keys(n).find(k=>k.startsWith('__reactProps'))],root=createRoot(host.root);
+const button=text=>host.all().find(n=>n.tagName==='BUTTON'&&n.textContent===text);
+const field=label=>host.all().find(n=>props(n)?.['aria-label']===label);
+const flush=async()=>{await Promise.resolve();await Promise.resolve();};
+(async()=>{
+ await React.act(async()=>{root.render(React.createElement(out.JiraTicket));await flush();});assert.equal(calls.length,0);
+ await React.act(async()=>{props(button('Load owned example')).onClick();await flush();});
+ assert.equal(props(field('Issue response JSON')).value,fixture.ticket.original_response);
+ await React.act(async()=>{const click=props(button('Inspect ticket')).onClick;click();click();await flush();});assert.equal(calls.length,2);assert.equal(calls[1].args.resultText,null);
+ await React.act(async()=>{resolve({...fixture,draft:null});await flush();});
+ assert.match(host.root.textContent,/Telemetry remains healthy/);assert.match(host.root.textContent,/Not checked against a live Jira site/);
+ await React.act(async()=>{props(field('Authored result summary')).onChange({target:{value:fixture.draft.text}});await flush();});
+ assert.doesNotMatch(host.root.textContent,/Telemetry remains healthy/,'changing draft clears old preview');
+ await React.act(async()=>{props(button('Prepare result draft')).onClick();await flush();});assert.equal(calls[2].args.resultText,fixture.draft.text);
+ await React.act(async()=>{resolve(fixture);await flush();});assert.match(host.root.textContent,/Prepared locally · not published/);assert.match(host.root.textContent,/inconclusive/);
+ assert.ok(!host.all().some(n=>n.tagName==='BUTTON'&&n.textContent==='Publish'));
+ await React.act(async()=>{props(button('Inspect ticket')).onClick();await flush();});
+ await React.act(async()=>{reject(new Error('invalid issue'));await flush();});assert.match(host.root.textContent,/invalid issue/);assert.doesNotMatch(host.root.textContent,/Prepared locally/);
+ await React.act(async()=>root.unmount());console.log('Offline Jira native producer, inert draft, stale/error and duplicate checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

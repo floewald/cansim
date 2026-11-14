@@ -18,8 +18,11 @@ application, UI and MCP implementation; its final verification is tracked in the
 plan. The [bounded batch comparison](plans/local-ticket-batch-comparison.md)
 adds selected-case baseline/candidate results with full original reports through
 native and MCP. General editable ticket/scenario execution remains a target;
-the next autonomous item is the fixture-backed Jira adapter, with live site and
-authentication acceptance separate.
+the [Jira foundation](plans/jira-cloud-ticket-foundation.md) adds controlled
+HTTP adapter tests and offline native/MCP import/drafts. **JIRA2** remains open:
+real site/profile/authentication decisions, bounded live HTTP, authenticated
+native/MCP import/comments and explicit publication with uncertainty handling.
+No live Jira connection or external publication is implemented.
 
 ## Firmware reference items — 2026-11-05
 

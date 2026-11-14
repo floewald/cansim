@@ -67,6 +67,7 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
     }
     if (name === './CaptureWorkspace') return {CaptureWorkspace:()=>null};
     if (name === './AscInspector') return {AscInspector:()=>null};
+    if (name === './JiraTicket') return {JiraTicket:()=>null};
     if (name === './LocalTicket') {
       if (!benchTools) return {LocalTicket:()=>null};
       const module = {};

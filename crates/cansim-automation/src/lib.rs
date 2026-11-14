@@ -11,6 +11,8 @@ pub use capture_runtime::{
 mod capture_workspace;
 pub use capture_workspace::inspect_capture_workspace_json;
 mod bridge;
+mod jira_ticket;
+pub use jira_ticket::{jira_owned_example, jira_ticket_prepare};
 mod local_ticket;
 mod owner;
 mod projection;
