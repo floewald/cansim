@@ -10,7 +10,7 @@ not a current capability or an assumption that all project files are binary.
 | Artifact | Initial direction | Notes |
 | --- | --- | --- |
 | DBC | Bounded import exists; export follow-up | Publish supported decoding/writing semantics separately. |
-| ASC | First new native import/export profile | Human-readable traces; include Classic/FD identities, channels, time and explicit unsupported events. |
+| ASC | Bounded native import/export implemented | [First profile](../user-guide/asc-interchange.md): 64 Classic/FD frames, exact offsets, original source references and explicit frames-only export losses. Full variants, large traces and CANoe acceptance pending. |
 | ARXML | Bounded import implemented; export/extension follow-up | Existing reference validation, scaling/units, named values and limited FD profile; no arbitrary AUTOSAR claim. |
 | BLF | Native read/write after ASC | Binary is not inherently inaccessible; select object types, versions and licensed independent fixtures. |
 | MF4 | Native read/write follow-up | ASAM standardized binary measurement format; select bus/signal profile and metadata. |

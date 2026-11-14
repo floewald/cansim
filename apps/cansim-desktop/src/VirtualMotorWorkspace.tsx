@@ -5,6 +5,7 @@ import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
 import { VirtualWorkspaceRecordings, recordingWriteCount, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
+import { AscInspector } from "./AscInspector";
 import { MatrixExplorer } from "./MatrixExplorer";
 import { VirtualMotorProject } from "./VirtualMotorProject";
 import { LocalTicket } from "./LocalTicket";
@@ -544,6 +545,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     <p className="signal-source">This active servo topology is fixed. The separate project and protocol examples below have their own virtual-only setup.</p>
     <div className="virtual-bench-tools" aria-label="More virtual setup tools">
       <p>Explore definitions or prepare separate virtual examples. These tools do not change the active run.</p>
+      <details aria-label="Offline ASC traces"><summary>Offline ASC traces</summary><AscInspector /></details>
       <details aria-label="Matrix explorer"><summary>Matrix explorer <span role="status">{matrixStatus}</span></summary>
         <MatrixExplorer onStatusChange={setMatrixStatus} />
       </details>

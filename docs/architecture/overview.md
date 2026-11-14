@@ -1232,3 +1232,15 @@ bounded firmware-side capture ownership, full FD evidence and passive Failed
 state reporting with first-fault retention. Actual C runtime transcripts compose
 with the shared host owner and offline archives. SDK binding and physical
 acceptance remain pending; this is not a deployed C5 product transport.
+
+
+## Passive ASC interchange
+
+The application owns the imported trace records and `CanTraceCodec` port;
+`cansim-trace-asc` is an outward adapter using validated core CAN frames.
+Automation/native composition roots provide it to the same inspect/export
+services. Imported external frames retain source digest and line numbers and
+are never fabricated into live session journal observations. UI/MCP share
+strict profile validation and explicit export-loss acceptance. There is no
+filesystem, engine or hardware mutation in these operations. See the
+[bounded profile and non-claims](../user-guide/asc-interchange.md).

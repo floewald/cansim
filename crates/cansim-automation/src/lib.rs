@@ -496,3 +496,6 @@ pub fn serve(
         "4096-message connection limit reached; start a fresh process",
     ))
 }
+
+mod trace_interchange;
+pub use trace_interchange::{export_asc_json, inspect_asc_json};

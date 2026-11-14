@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+cansim-trace-asc = { path = "../cansim-trace-asc" }
 cansim-application = { path = "../cansim-application" }
 cansim-core = { path = "../cansim-core" }
 cansim-workspace-local = { path = "../cansim-workspace-local" }
