@@ -1,78 +1,43 @@
-# Open fundamental decisions
+# Feature decisions and external gates
 
-This project is intentionally not ready for a desktop application scaffold.
-A narrow virtual transport foundation is implemented; the first section below
-now identifies the remaining decision before the virtual **motor** tracer
-bullet. The later section identifies decisions that gate their corresponding
-feature. The point is to reduce expensive corrections later—not to turn
-planning into an attempt to predict every future feature.
+Updated 2026-11-15. The virtual engine, native desktop and MCP are implemented;
+there is no remaining decision blocking a first desktop scaffold or motor tracer.
+Use the [capability map](../product/capability-and-decision-map.md) for supported
+profiles and the [backlog](../backlog.md) for priority. This dashboard lists
+choices only when they affect a forthcoming feature.
 
-## Resolved foundation
+## Existing choices to reuse
 
-- **Protocol-family boundary:** [ADR 0003](../adr/0003-protocol-family-boundary.md)
-  separates shared session/recording/clock coordination from typed CAN and
-  future LIN semantics. It does not commit Cansim to implementing LIN yet.
-- **Rust-core toolchain and local validation (F6a):**
-  [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md)
-  selects pinned Rust, Cargo workspace/commands, deterministic tests, and
-  offline docs checks. F6b remains a later UI/Node, coverage, desktop-test,
-  and hardware/CI decision; it does not block the core-only virtual tracer.
-- **Virtual CAN transport (F1b.2a):**
-  [ADR 0007](../adr/0007-virtual-can-journal-and-logical-transport.md)
-  implements a typed in-memory virtual journal, logical delivery, exact virtual
-  provenance, one default monitor observation, and honest rejection behavior.
-  Physical adapter vocabulary remains F1b.2b.
-- **Initial virtual time (F2a):**
-  [ADR 0008](../adr/0008-initial-discrete-virtual-time.md) implements a
-  session-wide integer clock that only moves when explicitly advanced. It does
-  not yet decide scheduling or replay.
+- Rust core, typed protocol boundaries, immutable facts and deterministic
+  scheduling: [ADR index](../adr/README.md) and
+  [simulation contract](../architecture/simulation-contract.md).
+- Tauri/React is the implemented native workbench. Performance and platform
+  validation remain open; selecting a replacement shell is not current work.
+- Python generates bounded validated definitions/panels; it is not arbitrary
+  code automatically executed from an imported project or ticket.
+- Shared desktop/standalone MCP modes, scoped access, background recording jobs
+  and inert saved capture policies already exist. Extend their contracts instead
+  of reopening basic transport/authority choices.
+- Recording has multiple implemented profiles. Select the fitting existing
+  service for a new source; do not imply that every profile records every run.
+- ARXML/DBC and ASC/BLF have explicit bounded profiles; broader support is not
+  implied. Imported Vector artifacts stay separate from owned configuration.
 
-## Ready for the virtual motor tracer bullet
+## Resolve when the feature is selected
 
-The necessary scheduling/causal-ordering subset is now implemented by
-[ADR 0009](../adr/0009-session-owned-virtual-scheduler.md): explicit phases,
-registration tie-breaks, past-time rejection, no-drift recurrence, and a
-single session clock. The motor tracer may now start with failing plant/ECU
-tests.
+| Choice / prerequisite | Needed for | Concrete next decision |
+| --- | --- | --- |
+| Configured-run ownership and recording integration | Shared live configured UI/MCP run and saved evidence | Select the existing owner/recording seam; preserve identity, job and error semantics in a slice plan. |
+| Scenario schema and behavior limits | User-defined ticket regressions | Choose a bounded set of stimulus/fault/assertion operations, timing and verdict rules; reject ambiguity rather than execute prose. |
+| Workload and storage budget | Performance and soak acceptance | Declare rates/bursts, retention and loss criteria; separate software load from physical acceptance. |
+| Live Jira site/profile/auth | JIRA2 | Cloud versus Data Center, credentials/callback storage, data-sharing and explicit publication/uncertainty behavior. |
+| Distribution profile | Clean-machine installation | Target OS/build signing/version compatibility, app plus MCP companion/examples, client registration and upgrade behavior. |
+| Real external artifacts | Broader CANoe/ARXML/BLF/MF4 compatibility | Select versions/content and lawful fixtures; distinguish inspection, lossy export and executable behavior. |
+| Vector device/SDK/Windows | Professional provider | Inventory exact interface/piggybacks, driver/licence and capabilities; receive first, separately scoped active operation. |
+| Additional simulation fidelity or runtime scripting | A demonstrated unmet engineering case | Justify arbitration/load modeling or runtime callbacks against current deterministic native behaviors; no universal-frame or own-language project by default. |
+| New physical profile | C5 active operation, LIN or servo | Define current target, capabilities, authority and acceptance; fresh bench checks remain mandatory. |
 
-Physical adapter capability, capture/echo, controller/loss, and hardware-clock
-vocabulary remain an F1b.2b feature gate. They do not block the virtual motor
-fixture and must not be inferred from the virtual path. Replay modes, seed
-policy, and real hardware time remain F2b.2 work and likewise do not block the
-nominal virtual motor fixture.
-
-## Must resolve before the corresponding feature
-
-- **Recording truth.** Define what “lossless” guarantees, how overload and
-  disk failure are represented, bounded-memory behavior, file finalization,
-  provenance, and initial measurable traffic/load targets before recording or
-  replay features.
-- **Configuration ownership.** Choose a human-authored workspace/simulation
-  format, schema validation and migrations, asset-path rules, and provenance
-  for imported DBC/ARXML/trace fixtures before owned configuration or imports.
-- **Physical/automation safety.** Define the first physical-transmit policy:
-  selected adapter/bus binding, session expiry, disarm behavior, rate limits,
-  ID allowlists, automation separation, and audit record before hardware
-  transmission or automation control.
-- **Desktop stack:** keep Tauri/React provisional until a trace-rendering
-  tracer bullet tests a representative capture load.
-- **Interchange:** DBC/ASC semantic support profile, error behavior, fixture
-  licence/provenance, and whether “round trip” means semantic or byte equality.
-- **ESP32 bench:** exact board/controller, transceiver, pinout, power,
-  termination, bitrate, gateway serial protocol, timestamp source, and HIL
-  timing tolerances.
-- **Automation/scripting:** local API transport/authentication, scoped
-  capabilities, workspace trust, cancellation/time limits, and the role of
-  Python relative to declarative panels.
-
-## Risks to keep visible
-
-- A virtual simulator can validate domain behavior but cannot prove physical
-  arbitration, ACK, controller error counters, USB latency, or gateway buffers.
-- Exact host timestamps are not a realistic HIL assertion. Hardware tests must
-  normally check causal ordering and content with specified tolerances.
-- Imported fixtures can carry licensing and confidentiality constraints.
-- A busy trace UI must never be allowed to define recording completeness.
-
-Each resolved item becomes a short ADR with its context, decision,
-consequences, and revisit trigger.
+These gates do not block unrelated virtual work. No current account or hardware
+access is inferred from their presence. Historical foundation questions are
+preserved in [the decision archive](foundation-decisions-history-2026-11-15.md);
+resolved contracts live in their owning ADR/architecture documents.

@@ -1,4 +1,11 @@
-# Decision walkthrough
+# Historical foundation decision walkthrough
+
+This records the original decision sequence, not today's open prerequisites.
+Use [feature decisions](open-fundamental-decisions.md) and the
+[capability map](../product/capability-and-decision-map.md) for current status.
+The decision format below remains useful; do not reopen resolved choices solely
+because their original question is listed here.
+
 
 ## Purpose
 

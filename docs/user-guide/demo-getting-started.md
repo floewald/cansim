@@ -1,4 +1,10 @@
-# Cansim demo: getting started
+# Legacy demo reference
+
+The normal app now opens the [engineering workbench](workbench-reset.md).
+Use that guide or the [portable Door walkthrough](portable-door-project.md)
+for current Bench → Tickets → Run operation. This page retains the older shell's
+example and diagnostic procedures; its activity bar, menus and physical options
+must not be assumed to describe the default UI or grant a new hardware attempt.
 
 The first demo is a **software-only virtual servo**, shown from a source
 checkout on your Mac. It needs no ESP, debugger, CAN adapter or servo. It uses
@@ -19,7 +25,7 @@ need network access to obtain the toolchain and dependencies. Then run:
 ```sh
 cd apps/cansim-desktop
 npm ci
-npm run tauri -- dev
+npm run tauri -- dev --config tauri.legacy.conf.json
 ```
 
 Keep the terminal running while presenting. The native window starts in

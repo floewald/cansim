@@ -1,59 +1,42 @@
 # Cansim user guide
 
-For the shared language around the workstation, gateway adapter, CAN channel,
-ECU, fixture, trace, and recording, start with the
-[Cansim glossary](../learning/glossary.md).
+Start with the [engineering workbench](workbench-reset.md), the default native
+Bench → Tickets (optional) → Run interface. Virtual operation needs no ESP,
+servo or Jira account. The [capability map](../product/capability-and-decision-map.md)
+separates implemented profiles from remaining work; the
+[glossary](../learning/glossary.md) explains the shared engineering vocabulary.
 
-## Current starting point
+## Choose a workflow
 
-Cansim has a small runnable virtual tracer and an early native desktop shell;
-it is not a general workbench yet. An explicit-port ESP32 receive path and a
-strictly guarded motor-target HIL panel exist for the isolated bench, but their
-complete HIL acceptance run remains open. Normal use therefore does not require
-hardware. This guide grows alongside the product so every delivered feature has
-clear, task-oriented instructions.
+| Goal | Guide |
+| --- | --- |
+| Start, edit a bench/panel and inspect a run | [Engineering workbench](workbench-reset.md) |
+| Open an example portable project with named signals | [Door project](portable-door-project.md) and [engineering walkthrough](engineering-bench-preparation.md) |
+| Write separate Python config and panel definitions | [Panel quickstart](python-panel-quickstart.md) |
+| Run a known failing/corrected test | [Local ticket checks](local-ticket.md) in Tickets |
+| Inspect a saved Jira response and draft a result | [Offline Jira](jira-ticket.md) in Tickets; no live connection/publication |
+| Connect an AI client | [Packaged workflows](packaged-ai-workflows.md), then [shared/standalone MCP details](virtual-ai-automation.md) |
+| Learn raw Classic/FD traffic without the desktop | [Virtual motor CLI tracer](virtual-motor-tracer.md) |
+| Inspect/export external ASC/BLF files | [Offline trace files](offline-trace-files.md), currently in the legacy tool shell |
+| Prepare finite C5 capture | [C5 capture workspace](c5-capture-workspace.md), currently in the legacy tool shell; separate HIL acceptance/authority |
 
-The first tutorial is a fully virtual motor network. It does not require ESP32
-hardware, a vehicle, a DBC, or external CAN tooling.
+The default workbench exposes motor recording and saved recording review.
+Configured additional-node runs currently do not record, and their MCP execution
+is isolated from the live configured Run view. A chart is not proof of saved
+capture completeness. The relevant guides describe each profile separately.
 
-For a short colleague-ready walkthrough combining the virtual workbench and
-the isolated two-ESP physical CAN proof, see
-[Demo getting started](demo-getting-started.md).
+## Legacy guides
 
-## First tutorial: virtual motor tracer
+The [older demo reference](demo-getting-started.md) explains how to launch the
+explicit `tauri.legacy.conf.json` shell. Older Operate/Analysis navigation,
+[first exercise](first-engineering-exercise.md), [pane layout](workbench-layout.md)
+and [servo review checklist](servo-demo-user-test.md) remain labelled references;
+they are not the default workbench's click path. Do not transfer live authority
+or assume a second native app attaches to the first app's run.
 
-Follow [Run the virtual motor tracer](virtual-motor-tracer.md) to:
+## Hardware boundary
 
-1. Open a virtual CAN session containing a controller and a motor ECU.
-2. Send a forward, stop, or reverse motor command.
-3. Advance deterministic virtual time without waiting for real time.
-4. Inspect Classic-CAN command frames and CAN-FD motor-status frames in a
-   trace.
-5. Observe position and end-stop state, then repeat the same scenario and get
-   the same result.
-
-The [motor tracer-bullet plan](../plans/motor-virtual-ecu-tracer-bullet.md)
-defines what this first tutorial does and does not prove.
-
-Before the UI exists, see
-[from CAN frames to signal analysis](../learning/trace-and-signal-analysis.md)
-for the mental model behind trace rows, latest values, charts, simulation views,
-and panel feedback.
-
-## Guide sections that will grow with delivered behavior
-
-- Virtual sessions, trace filtering, and deterministic replay.
-- Sending one-off and cyclic frames.
-- Message and signal definitions from Cansim-owned configuration and supported
-  imported artifacts such as DBC/ARXML profiles.
-- Simulation fixtures, scenarios, tests, and later declarative panels.
-- Local automation clients and their virtual-versus-hardware capabilities.
-- Recording/export and compatibility profiles.
-- Opt-in physical adapters and HIL.
-
-## Safety boundary
-
-Virtual networks are the default environment. Physical transmission will always
-require deliberate adapter selection and arming, and the ESP32 bench is only an
-isolated learning setup. Cansim is not currently a vehicle or safety-critical
-network tool. See [physical-bus and automation safety](../safety/physical-bus-and-automation.md).
+Physical work requires the current selected target, capabilities, ownership and
+explicit authority under the [HIL procedures](../../hil/README.md). Historical
+servo/CAN evidence is not permission for a new attempt. Cansim is not a
+production-vehicle or safety-critical tool; ordinary development stays virtual.

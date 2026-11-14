@@ -1,47 +1,28 @@
 # Plans
 
-Store short, reviewable plans for non-trivial or risky implementation slices in
-this directory. Plans describe the contract before code; execution history
-belongs in commits, pull requests, and issue discussions.
+Plans define bounded implementation contracts and record their acceptance.
+Use [current work](current-work.md) to resume, the [backlog](../backlog.md) for
+priority, and the [capability map](../product/capability-and-decision-map.md)
+for supported behavior. Do not load every historical plan for a bounded task.
 
-Resume through the [current-work handoff](current-work.md), then its selected
-slice plan. Use the [MVP milestone roadmap](mvp-milestone-roadmap.md) for the
-broader delivery sketch. The [backlog](../backlog.md) remains the authoritative
-item index; do not read every historical plan before a bounded change.
+## Current routes
 
-The [servo workbench cycle](servo-workbench-cycle.md) is the current fresh UI
-trial: one inert project through gateway setup, panel authoring, virtual
-rehearsal and guarded panel-driven physical operation.
+| Task | Owning plan / contract |
+| --- | --- |
+| Default engineering workbench | [Main integration](workbench-main-integration.md), [configured measurement](configured-measurement-preparation.md) and [portable project guide](../user-guide/portable-door-project.md) |
+| Tickets, Jira and bundled AI workflows | [Jira foundation](jira-cloud-ticket-foundation.md), [ticket direction](ticket-reproduction-workflow.md), [local comparisons](local-ticket-batch-comparison.md) |
+| Shared runtime and recording | [Managed virtual recording](modern-mcp-and-managed-virtual-recording.md), [shared-session foundations](shared-live-session.md) and [R2L acceptance](mvp-milestone-roadmap.md#long-running-recording-milestone-r2l) |
+| C5 capture composition | [Capture workspace integration](capture-workspace-integration.md), [physical receipt evidence](c5-wire3-first-capture.md) and [authority contract](../architecture/capture-workspace-owner.md) |
+| Unresolved Classic connection incident | [Native handshake investigation](native-handshake-diagnostics.md); historical evidence is not new HIL permission |
+| Current documentation cleanup | [Consolidation acceptance](documentation-consolidation.md) |
+| Broader direction / feature gates | [Milestones](mvp-milestone-roadmap.md), [decision dashboard](open-fundamental-decisions.md) and [format profiles](../compatibility/vector-interoperability.md) |
 
-The [Python-defined servo-panel slice](python-defined-servo-panel.md)
-implements separate config/panel authoring, inert native validation and a small
-configurable renderer. Host-owned lifecycle and physical authority remain
-separate; a general editor and arbitrary model execution remain later work.
+## History and status discipline
 
-The [first virtual automation/MCP tracer](virtual-automation-mcp.md) adds a
-separate process-owned virtual session over local stdio, read-only by default.
-It does not attach to the desktop owner or expose any hardware operation.
-
-The active [shared-session track](shared-live-session.md) now includes the
-[connection ownership/stress checkpoint](connection-ownership-foundation.md)
-before duplex workers, followed by the
-[incremental H2 state prerequisite](incremental-h2-state.md) and the supplied-port
-[background duplex component](background-duplex-owner.md) and its
-[ESP binding/early HIL checkpoint](esp-h2-duplex-binding.md). It also records the user-selected recording size and
-rotation direction; neither a reservation nor a plan proves native multi-device
-or long-duration recording support.
-
-The [demo delivery checkpoint](demo-delivery-checkpoint.md) separates the fixed
-TX/RX/recording demo from long-running recording and later panels/rest-bus
-authoring, with effort ranges and the next audit-failure decision. Inspect
-current-work/Git before treating its implementation estimates as ready work.
-
-The [startup evidence-readiness checkpoint](startup-evidence-readiness.md)
-records the current HIL finding, harness correction and return to that track.
-Diagnostic repairs and synthetic containment checks do not close its root cause.
-The [bounded serial diagnostic slice](bounded-serial-diagnostics.md) adds
-opt-in original I/O evidence to the existing bench before that next capture.
-
-The [workbench window shell](workbench-window-shell.md) records the accepted
-workspace grouping, theme hierarchy and multi-monitor requirement, plus the
-first presentation-only checkpoint and remaining chart/detachment slices.
+Earlier [handoffs](current-work-history-2026-11-15.md),
+[roadmaps](mvp-milestone-roadmap-history-2026-11-15.md) and
+[foundation questions](foundation-decisions-history-2026-11-15.md) are snapshots,
+not the current queue. Their linked slice plans and diagnostic records remain
+intact. Read a plan's final receipt and current Git state before interpreting an
+earlier “next” or “pending” paragraph. New evidence belongs in the owning plan;
+current handoff and backlog should link to it rather than copy the history.

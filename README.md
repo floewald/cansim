@@ -7,13 +7,13 @@ hardware necessary for normal development.
 
 ## Quick start
 
-Cansim currently includes a small, tested Rust CAN-domain library and a
-runnable virtual motor tracer: immutable Classic/FD frames, an explicitly
-clocked/scheduled virtual CAN session with typed transport facts, and a
-synthetic motor ECU that uses both Classic CAN and CAN FD. An experimental
-Tauri/React desktop tracer can display the same fixed virtual report. It also
-supports finite recording/reopen and an opt-in ESP gateway. General replay and
-long-running capture remain future work.
+Cansim includes a Tauri/React engineering workbench, deterministic virtual CAN
+models, Python-generated panels, supported recording profiles, bounded ARXML/DBC
+and ASC/BLF handling, local ticket regressions and an MCP automation companion.
+The normal UI is **Bench → Tickets (optional) → Run**. See the
+[current capability map](docs/product/capability-and-decision-map.md) for exact
+profile limits: configured-node recording, complete shared AI coverage, live
+Jira and general CANoe compatibility are not yet implemented.
 
 1. Install Rustup; the pinned Rust toolchain is selected automatically from
    `rust-toolchain.toml`.
@@ -26,23 +26,22 @@ long-running capture remain future work.
 
    Add `--trace` to print all 11 raw observed frames and payload bytes. Add
    `--html target/cansim/motor-v1-demo.html` to generate a self-contained,
-   read-only workbench snapshot with timeline and frame-form filters—without
-   choosing a desktop framework. Add `--preset forward-stop-reverse` to run
-   the built-in three-command virtual sequence.
+   read-only workbench snapshot with timeline and frame-form filters. Add
+   `--preset forward-stop-reverse` to run the built-in three-command sequence.
 3. Run `cargo xtask check` to verify formatting, linting, deterministic tests,
    and local documentation links.
-4. Optionally open the experimental desktop workbench (starts with virtual analysis):
+4. Open the native workbench (starts in Bench, with virtual mode selected):
 
    ```text
    cd apps/cansim-desktop
    npm ci
-   npm run tauri dev
+   npm run tauri -- dev
    ```
 
    Use the verified Node/npm versions from the
    [developer guide](docs/development/getting-started.md#frontend-runtime-and-validation).
    For recording and separately guarded ESP steps, see the
-   [demo guide](docs/user-guide/demo-getting-started.md). Hardware never connects automatically.
+   [engineering workbench guide](docs/user-guide/workbench-reset.md). Hardware never connects automatically.
 5. Read the [virtual motor tracer tutorial](docs/user-guide/virtual-motor-tracer.md)
    and the [user guide](docs/user-guide/README.md).
 6. Keep experiments virtual by default. The ESP32 bench is isolated and

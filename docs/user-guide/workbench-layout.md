@@ -1,5 +1,11 @@
 # Arrange the virtual workbench
 
+**UI route:** this guide describes the explicit legacy tool shell, launched with
+`npm run tauri -- dev --config tauri.legacy.conf.json` from `apps/cansim-desktop`.
+For the default Bench → Tickets → Run UI, use the
+[engineering workbench guide](workbench-reset.md). Each native process has its
+own runtime; opening this shell grants no hardware access.
+
 The first dockable workbench is virtual-only. It rearranges views of the same
 application run; it does not connect an ESP, grant control or create another
 simulation. Hardware measurement layout remains a separate follow-up.

@@ -24,24 +24,30 @@ must be honest about what each layer proves.
 
 ## Capability map
 
-| Capability | User value | Technical background | Status / decision point |
-| --- | --- | --- | --- |
-| Raw CAN/CAN FD frames | Send, inspect, filter, and replay real message bytes. | A frame has an identifier, legal CAN form/flags, and payload; DBC/ARXML decoding is a separate layer. | The Rust core validates the three v1 forms and implements virtual intent/observation/completion facts. Physical adapter capability/capture details remain F1b.2b. |
-| Deterministic virtual network | Learn and test without wiring or waiting in real time. | Virtual time and fixed scheduling make the same inputs yield the same trace and ECU state. | Session clock, scheduler, logical virtual transport, motor ECU fixture, local CLI tracer, and read-only visual report are implemented. |
-| Trace, recording, and replay | See what happened and reproduce it later. | Recorder health and provenance must be independent from the UI. | F1a journal shape is decided; recording truth/performance remains F3. |
-| ECU/rest-bus simulation | Let absent ECUs behave predictably around a real or virtual component. | State models generate new frames over virtual time; they do not mutate history. | Nominal virtual motor is implemented; declarative network definitions later (M4). |
-| Controlled virtual faults | Test missing, late, wrong, or offline behavior repeatably. | Faults target a named layer and create/suppress/newly derive events with provenance. | Planned after nominal simulation (M6). |
-| Panels and tests | Build a useful operator/test interface without CAPL expertise. | Declarative layouts and scenario rules should use the same engine contract as the UI. | Python-defined fixed motor panels and bounded virtual execution are implemented. General rules, editors and models remain later work; no CAPL clone. |
-| Local automation | Let scripts or compatible AI clients inspect/control virtual scenarios safely. | Application-owned virtual API and local MCP adapter; bounded facts, read-only default and explicit virtual-control permission. | Standalone has a separate memory-only session; an explicitly enabled desktop attachment shares the displayed owner and supports bounded managed recording and original-fact inspection. Broader authoring remains open; a separate [finite C5 capture profile](../user-guide/c5-capture-workspace.md) provides operator-granted native/MCP receive and archive export, with physical acceptance pending. See the [client guide](../user-guide/virtual-ai-automation.md). Embedded chat remains later. |
-| Physical CAN/HIL | Prove the electrical/controller/adapter parts that a simulator cannot. | Adapter-specific capabilities, arming, timestamp quality, and audit are required. | Original ESP32 Classic-CAN lane; the separate C5 pair has [one measured FD request/reply](../../hil/firmware/c5-fd-reference/bench/README.md). [Wire3 codecs, finite receive owner and offline archive](../plans/c5-fd-recorded-receive.md) and the [portable firmware owner](../plans/c5-fd-receive-runtime.md) are software foundations; the [finite ECU telemetry fixture](../../hil/firmware/c5-fd-reference/telemetry/README.md) has offline firmware/authorization evidence. One [physical twenty-frame FD64 receipt](../plans/c5-wire3-first-capture.md) now matches the ECU audit through strict host archive reopen. The finite C5 desktop/MCP composition is implemented and tested offline; its physical acceptance and continuous recording remain pending. |
-| Vector interoperability | Use selected real artifacts alongside Cansim-owned projects. | DBC/ASC, then other formats, each need an explicit compatibility profile. | Discovery and F7; no arbitrary CANoe project compatibility promise. |
+Status reconciled against main `99ae425`, 2026-11-15. Implemented means the
+stated profile and evidence, not general compatibility. Priorities belong only
+in the [backlog](../backlog.md); exact checks remain in linked slice plans.
+
+| Capability | Implemented / evidenced | Remaining boundary |
+| --- | --- | --- |
+| CAN and deterministic simulation | Typed Classic/FD frames, journal, shared virtual clock and scheduler; motor, configured Classic-CAN nodes, and separate bounded FD/LIN examples. | Logical simulation is not electrical/arbitration truth; general cross-protocol projects remain open. |
+| Engineering workbench | Default Tauri/React Bench → Tickets (optional) → Run, movable/dockable views, node/panel editing and portable Door project. [Guide](../user-guide/workbench-reset.md). | Real-user/platform/accessibility acceptance; C5 capture and ASC/BLF file tools still use the legacy shell (UI-TOOLS). |
+| Definitions and panels | Python-generated bounded definitions/panels, configured-node behavior and portable ARXML-bound signal views. | Arbitrary ECU behavior, general runtime scripting, broad AUTOSAR support and CAPL execution are not implemented. |
+| Recording and analysis | Shared motor recording jobs, saved-recording discovery/reopen, guarded segmented recording and finite C5 archives exist as distinct profiles. | Configured-node Run has no recording; continuous C5 FD and representative performance/soak remain open. Reopening facts is not deterministic model replay. |
+| Controlled faults and tests | LOCAL-001 missing/invalid/deadline/evidence-gap cases and faulty/corrected profile comparisons through UI/MCP. [Guide](../user-guide/local-ticket.md). | General editable scenarios, arbitrary ticket execution and historical-build comparisons remain open. |
+| AI/API | Local MCP supports explicit shared motor-workspace attachment, isolated virtual operations and separately granted finite C5 capture. Built-in workflow guide/examples work outside the repository. [Packaged guide](../user-guide/packaged-ai-workflows.md). | Configured-network MCP runs are isolated, not control of the live configured desktop run. Complete workflow parity and installer registration remain open. |
+| Jira | Offline issue-response import and authored result drafts in Tickets and MCP; adapter tests use controlled HTTP fixtures. [Guide](../user-guide/jira-ticket.md). | No production HTTP/auth, real-site import or external publication tool. Ticket prose never runs a test by itself. |
+| C5 physical CAN FD | One audited request/reply and one [twenty-frame FD64 capture/reopen](../plans/c5-wire3-first-capture.md); finite native/MCP owner composition has software acceptance. | Physical acceptance of that UI/API composition, continuous reception, third-node observation and active operation remain separately gated. |
+| Classic CAN bench | Guarded control/recording and historical servo demonstrations with retained diagnostics. | [Incident86](https://github.com/floewald/cansim/issues/86) remains unresolved; clean runs do not establish root cause or recovery. |
+| Interchange | Bounded DBC/ARXML import, native ASC/BLF read/write and offline inspection. [Supported profiles](../compatibility/vector-interoperability.md). | Larger/full format variants, broader exports, MF4/LDF/ODX and CANoe project/panel migration need selected profiles and acceptance. |
+| Other providers and distribution | Adapter boundaries and source-run Mac examples exist. | Vector XL/Windows and other providers need discovery/acceptance; clean-machine installer, signing/version compatibility and colleague use remain open. |
 
 ## Fidelity is a ladder, not a switch
 
 | Level | What it gives us | Main limitation | When it is worth building |
 | --- | --- | --- | --- |
 | 1. Nominal deterministic simulation | ECUs, periodic frames, panels later, tests, rest-bus behavior, exact deterministic reruns. | Not electrical CAN or bus-load truth. | Implemented first proof: the virtual motor tracer. |
-| 2. Controlled virtual faults | Missing/late/wrong signals, stuck plant state, offline controllers, reproducible timeout tests. | Must state whether the fault is plant, ECU, receiver, or logical transport. | Next high-value simulation layer. |
+| 2. Controlled virtual faults | Missing/late/wrong signals, stuck plant state, offline controllers, reproducible timeout tests. | Must state whether the fault is plant, ECU, receiver, or logical transport. | Bounded owned timeout/fault cases exist; general scenario authoring is next. |
 | 3. Bus-aware logical simulation | Contention, identifier arbitration, queues, approximate frame duration and load. | Requires documented assumptions; still does not prove a controller/transceiver. | Only if a real load/latency use case needs it. |
 | 4. Wire/controller fidelity and HIL | Adapter behavior, ACK/retry/error state, physical wiring, controller recovery, and adapter-provided timestamp quality. | Expensive and hardware-specific; hardware timestamps require an adapter that actually supports them, and the original ESP32 bench cannot validate CAN FD; the separate C5 reference has only bounded exchange evidence. | Opt-in HIL and later professional hardware. |
 
@@ -72,40 +78,20 @@ for the technical background and realistic fault examples.
   no-drift periodic timing ([ADR 0009](../adr/0009-session-owned-virtual-scheduler.md)).
 - No early CAPL clone, general plugin framework, embedded chat, or physical
   transmission by default.
-- Python definition/code generation is the selected first authoring tracer;
-  WT1 now implements the finite virtual CLI checkpoint on the local demo branch:
-  generated, validated target-motor definitions execute through Rust without
-  runtime Python callbacks. General authoring, desktop panel and physical-servo
-  support are not proved by that checkpoint. See the [workspace tracer](../plans/python-defined-motor-workspace.md)
-  and WT1–WT6 in the [backlog](../backlog.md).
+- Python definition generation and bounded native panels are implemented. The
+  user controls explicit generation/import; imported files do not run arbitrary
+  callbacks. See the [panel guide](../user-guide/python-panel-quickstart.md).
+- Tauri/React is the implemented workbench; a new shell/framework is not a
+  prerequisite for the next useful engineering workflow.
 
-## Decisions still genuinely open
+## Remaining choices and product route
 
-| Decision | Viable choices | Why your choice matters |
-| --- | --- | --- |
-| Physical adapter semantics (F1b.2b) | Different capture/echo, capability, timestamp, and diagnostic vocabularies. | Determines what future adapters can claim honestly without changing the virtual transport truth. |
-| Replay semantics (F2b.2) | Deterministic re-run, analysis replay, seed policy, and hardware-clock correlation. | Determines what a replay means without weakening the implemented scheduler order. |
-| Simulation fidelity | Stop at controlled logical faults; add bus-aware load/arbitration; pursue wire/controller fidelity. | Controls effort, realism, and what the tool may truthfully claim. |
-| CAPL extension path beyond the selected definition generator | Extend supported native building blocks; later evaluate a native-model or runtime-scripting SDK against unmet behavior. | Python generation is the initial authoring target; live scripting, C/Rust ABI and any own DSL remain unselected. |
-| UI shell | Tauri/React; Electron/React; Qt/QML. | Affects desktop integration and trace performance; the tracer bullet must measure it. |
-| Artifact priorities | DBC/ASC first; ARXML; BLF/MF4; LDF/LIN later. | Controls which real workflows become useful earliest. |
-| Hardware path | ESP32 learning bench; SocketCAN; professional CAN/CAN FD interfaces. | Controls physical proof, timestamp quality, and cost. |
+The [feature-decision dashboard](../plans/open-fundamental-decisions.md) owns
+open choices: scenario limits, selected workloads, live Jira auth, distribution,
+representative external artifacts, professional adapters and any deeper fidelity.
+Do not treat the historical first-tracer questions as unresolved prerequisites.
 
-The [decision walkthrough](../plans/decision-walkthrough.md) keeps these choices
-in a deliberate order. A recommendation is never a hidden commitment: an item
-becomes an ADR only after we discuss it and decide it.
-
-## A pragmatic route to a valuable product
-
-```text
-Foundation contracts
-    → motor simulation with a trace
-    → recording/replay and DBC signal views
-    → declarative ECU/panel/test scenarios
-    → controlled virtual faults and local automation
-    → optional ESP32 / professional-adapter HIL
-```
-
-That route gives a usable virtual workbench early. It leaves room to deepen
-fidelity where it pays off, rather than trying to build an entire CANoe clone
-before anyone can use the tool.
+The [milestones](../plans/mvp-milestone-roadmap.md) describe the next useful
+outcome: a reusable project with one shared UI/AI measurement, saved original
+evidence and repeatable regression scenarios. Hardware and account integrations
+extend that path under their own acceptance; they do not block virtual delivery.
