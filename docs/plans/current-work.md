@@ -2,7 +2,14 @@
 
 ## Workbench integration — 2026-11-14
 
-User now authorizes merging the reworked UI into main. The [integration plan](workbench-main-integration.md) supersedes older no-merge trial notes below. Merge main570baa5 into workbench708e518, preserve both operation sets, make the new native entry the default, and verify the combined tree. Jira implementation remains uncommitted and preserved in the C5 worktree; port it to an optional Tickets workspace after this integration. No hardware action.
+The [integration plan](workbench-main-integration.md) records verified code
+9102693 over main570baa5: combined core check, native155 tests (153 first pass
+plus two regenerated producer-fixture rechecks), native strict lint, reference
+frontend build/aggregate and native virtual Door walkthrough. User authorizes
+GitHub merge. Normal native launch now uses the engineering Bench/Run entry;
+legacy tools remain explicit. Next: synchronize main after merge, then resume
+preserved Jira code in the C5 worktree and integrate optional Tickets plus
+binary-embedded AI workflow discovery. No hardware or live Jira action.
 
 ## Configured engineering bench and HIL preparation — 2026-11-05
 

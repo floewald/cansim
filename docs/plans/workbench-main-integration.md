@@ -61,4 +61,7 @@ initially passed153/155: the two ticket fixtures included the older dependency
 fingerprint. Regenerated from the real current producer, and both failed tests
 then passed. The rest of the native code was unchanged. Combined MCP catalogue
 checks passed after preserving all35 standalone-control /16 read-only tools.
-Final core and native lint status will be recorded before merge.
+Final core `cargo xtask check` passed, including389 Markdown documents. Native
+all-target strict Clippy passed. Code checkpoint9102693 is the verified combined
+tree (base570baa5); this receipt changes documentation only. The full frontend
+aggregate passed, with the two regenerated ticket consumers rechecked afterward.
