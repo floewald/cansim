@@ -11,6 +11,7 @@ use cansim_physical::gateway_session_payload_v2::{CaptureProposalV2, CaptureStat
 use cansim_physical::gateway_session_payload_v3::{DiscoveryReportV3, SessionPayloadV3};
 pub use cansim_physical::session_v3_recording::*;
 use cansim_physical::{GatewayRequestId, HostReceiptTimeUs};
+use std::sync::Arc;
 
 const DISCOVER: u32 = 2;
 const START: u32 = 1;
@@ -71,7 +72,7 @@ fn detail(value: impl Into<String>) -> String {
 }
 pub struct RxSessionV3Owner<P: RxSessionV3Port, C: FnMut() -> u64> {
     port: Option<P>,
-    _lease: ConnectionReservation,
+    _lease: Arc<ConnectionReservation>,
     clock: C,
     config: RxSessionV3Config,
     state: RxSessionV3State,
@@ -101,6 +102,16 @@ impl<P: RxSessionV3Port, C: FnMut() -> u64> RxSessionV3Owner<P, C> {
                 "wire3 receive owner",
             )
             .map_err(|e| e.to_string())?;
+        Self::open_reserved(Arc::new(lease), config, open, clock)
+    }
+    // Shared background wrapper claims before spawning. Never re-claim a lease
+    // already held by that same wrapper; retain it through opener/port teardown.
+    pub(crate) fn open_reserved(
+        lease: Arc<ConnectionReservation>,
+        config: RxSessionV3Config,
+        open: impl FnOnce() -> Result<P, String>,
+        clock: C,
+    ) -> Result<Self, String> {
         let port = open().map_err(detail)?;
         Ok(Self {
             port: Some(port),

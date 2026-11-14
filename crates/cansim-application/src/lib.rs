@@ -110,6 +110,12 @@ pub use session_v2_recorder_worker::{
     RxSessionV2RecordingSink,
 };
 mod session_v2_rx;
+mod session_v3_background;
+pub use session_v3_background::{
+    BackgroundRxSessionV3Owner, RxSessionV3CloseReason, RxSessionV3Closed, RxSessionV3ExportJob,
+    RxSessionV3ExportStatus, RxSessionV3LiveCursor, RxSessionV3LiveHandle, RxSessionV3LivePage,
+    RxSessionV3LiveSnapshot,
+};
 mod session_v3_recording;
 mod session_v3_rx;
 pub use session_v2_background::{

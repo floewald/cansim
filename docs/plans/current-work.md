@@ -1,5 +1,15 @@
 # Current work — compact working document
 
+## C5 shared background receive — 2026-11-14
+
+PR154 merged at `5e24a4d`; synchronized main tree matches reviewed `123df5e`.
+Active `codex/c5-background-receive` follows the
+[shared background plan](c5-background-receive.md): non-blocking source lifecycle,
+passive status/pages and independent finite archive export. Nine background
+regressions, fourteen owner tests, strict lint/docs and review closure pass.
+Full core gate passes; integrate this slice. Native/UI/API composition follows this shared
+boundary. No hardware or firmware changes.
+
 ## C5 finite ECU telemetry — 2026-11-14
 
 PR153 merged at `5ede414`; synchronized tree matches `8a82f12` (only test-harness

@@ -901,3 +901,11 @@ durable exact-payload authorization helper. Software checks and cross-build do
 not establish physical acceptance. Next: shared background wire3 capture, archive
 result/status and equivalent desktop/API access. Product activation remains
 explicit and virtual remains default; no general ECU transmit automation added.
+
+### C5 shared background receive — 2026-11-14
+
+[Shared application operations](architecture/gateway-background-receive-v3.md)
+provide asynchronous source lifecycle, passive bounded pages and separate finite
+archive jobs. Next acceptance: native provider and equivalent UI/MCP operations
+using this owner, with selected target/fresh nonce and shared registry. No second
+receive engine, automatic physical connection or live-journal claim.
