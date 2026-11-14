@@ -13,6 +13,7 @@ members = [
     "crates/cansim-physical",
     "crates/cansim-recording-local",
     "crates/cansim-trace-asc",
+    "crates/cansim-trace-blf",
     "crates/cansim-workspace-local",
     "xtask",
 ]

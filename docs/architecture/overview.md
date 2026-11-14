@@ -1244,3 +1244,11 @@ are never fabricated into live session journal observations. UI/MCP share
 strict profile validation and explicit export-loss acceptance. There is no
 filesystem, engine or hardware mutation in these operations. See the
 [bounded profile and non-claims](../user-guide/asc-interchange.md).
+
+
+The sibling `cansim-trace-blf` adapter implements the application-owned binary
+trace port. The common source-reference enum distinguishes text lines from
+binary header bytes and decompressed container/object offsets; existing ASC
+JSON retains source-line fields. Native BLF has no filesystem or hardware
+access. Read-only MCP/CLI compose the same strict application service; UI/save
+is explicitly pending [TRACE-BLF-UI](../user-guide/blf-interchange.md).

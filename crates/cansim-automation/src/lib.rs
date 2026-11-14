@@ -499,3 +499,6 @@ pub fn serve(
 
 mod trace_interchange;
 pub use trace_interchange::{export_asc_json, inspect_asc_json};
+
+mod blf_interchange;
+pub use blf_interchange::{export_blf_json, inspect_blf_json};

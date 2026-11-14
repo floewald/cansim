@@ -15,7 +15,7 @@ fn independent_writer_import_and_native_export_preserve_frame_semantics() {
     assert_eq!(report.records[3].at_ns, 1_234_567_000);
     assert_eq!(report.records[3].frame.payload().unwrap().len(), 64);
     assert_eq!(report.records[3].channel, 2);
-    assert_eq!(report.records[3].source_line, 9);
+    assert_eq!(report.records[3].source.text_line(), Some(9));
     assert_eq!(report.source_digest.len(), 64);
     assert!(export_can_trace(&AscCodec, SOURCE, false).is_err());
     let export = export_can_trace(&AscCodec, SOURCE, true).unwrap();
