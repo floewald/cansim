@@ -9,12 +9,16 @@ Core check (392 docs), native156 tests/strict lint/build and frontend checks
 passed; the obsolete two-tab expectation was corrected and its entire suite
 rechecked. Bounded reviews closed. No hardware or live Jira.
 
-Native acceptance completed2026-11-15 on `499c7c4`: owned Jira example, local
+Native acceptance completed 2026-11-15 on `499c7c4`: owned Jira example, local
 draft, retained inputs across navigation and stale-preview clearing all passed.
-Only a docs receipt follows that tested code. Next: PR/merge under standing
-scope and sync main in `cansim-workbench-reset`. See
-[the Jira plan](jira-cloud-ticket-foundation.md). Live Jira site/auth remains
-JIRA2; native accessibility snapshot omissions are `UI-A11Y-TICKETS`.
+Delivery receipt: [PR171](https://github.com/floewald/cansim/pull/171), with only
+documentation after that tested code. See
+[the Jira plan](jira-cloud-ticket-foundation.md). No further implementation is
+pending in this slice. The next live-Jira step is JIRA2 (site/auth choice and
+production HTTP transport); native accessibility snapshot omissions are
+`UI-A11Y-TICKETS`. Installer packaging/registration and real user reviews remain
+separate acceptance work. Check GitHub merge state and synchronize main before
+starting the next bounded slice; do not repeat unchanged completed gates.
 
 ## Workbench integration — 2026-11-14
 
