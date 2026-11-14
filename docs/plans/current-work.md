@@ -1,5 +1,16 @@
 # Current work — compact working document
 
+## C5 wire3 physical tracer — 2026-11-14
+
+PR156 merged at `997adf8`, exact verified tree `9a8af37`; main synchronized clean
+before starting `codex/c5-wire3-first-capture`. Follow the
+[first physical receipt plan](c5-wire3-first-capture.md). Images and source-bound
+package are ready; current operator bench-state confirmation is pending. No
+flash, serial open, ECU transmission or analyser capture has been performed in
+this implementation batch. Next: recheck current ownership and package hashes,
+then one approved twenty-frame capture/receipt comparison. Native Run/MCP
+provider composition follows the physical tracer; no new product capability yet.
+
 ## C5 wire3 commissioning command — 2026-11-14
 
 PR155 merged at `ae7e1f0`, matching verified `186b52f`. Active branch
