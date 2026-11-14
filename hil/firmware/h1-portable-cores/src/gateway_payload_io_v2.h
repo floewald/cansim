@@ -2,7 +2,7 @@
 #define CANSIM_GATEWAY_PAYLOAD_IO_V2_H
 #include "h1/gateway_evidence_payload_v2.h"
 
-/* Private bounded cursors shared by receive evidence and TX results. One R1
+/* Private bounded cursors shared by receive evidence (v2/v3) and v2 TX results. One R1
  * metadata layout/provenance implementation prevents drift between the lanes.
  */
 typedef struct {
@@ -14,6 +14,7 @@ typedef struct {
   uint8_t *bytes;
   size_t position;
   bool valid;
+  size_t capacity;
 } writer_t;
 static uint8_t get_byte(reader_t *r) {
   if (!r->valid || r->position >= r->length) {
@@ -31,7 +32,7 @@ static uint64_t get_integer(reader_t *r, size_t width) {
   return value;
 }
 static void put_byte(writer_t *w, uint8_t value) {
-  if (!w->valid || w->position >= H1_GATEWAY_MAX_PAYLOAD_BYTES) {
+  if (!w->valid || w->position >= w->capacity) {
     w->valid = false;
     return;
   }

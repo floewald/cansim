@@ -1,5 +1,14 @@
 # Current work — compact working document
 
+## C5 product receive transport — 2026-11-14
+
+PR147 is merged at `0a1baf2`. The [wire 3.0 plan](c5-fd-wire-v3.md)
+records a verified bounded codec slice from synchronized main: full FD payloads,
+explicit version selection and C/Rust composition evidence. No new hardware run
+or product session admission is implied. All 33 portable C tests, Rust composition
+tests, bounded review and core gate pass. Next is wire3 session-control grammar,
+then the shared C5 receive owner.
+
 ## C5 first physical FD exchange — 2026-11-14
 
 On `codex/c5-fd-reference`, the separate audited bench profile has now flashed

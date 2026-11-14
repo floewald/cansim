@@ -30,7 +30,7 @@ h1_v2_payload_result_t
 h1_gateway_v2_evidence_encode(const h1_v2_evidence_t *value,
                               h1_gateway_packet_v2_t *out_packet) {
   h1_gateway_packet_v2_t p = {0};
-  writer_t w = {p.payload, 0U, true};
+  writer_t w = {p.payload, 0U, true, sizeof(p.payload)};
   size_t i;
   if (value == NULL || out_packet == NULL || !valid(value)) {
     return H1_V2_PAYLOAD_INVALID;
