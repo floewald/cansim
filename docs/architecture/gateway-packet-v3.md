@@ -31,7 +31,8 @@ parser reset discards pending input, but does not reset a session or fault.
 
 Recognized tags: `01 Discover`, `02 DiscoveryReport`, `03 Evidence`, `20 Start`,
 `21 Ready`, `22 Stop`, `23 Stopped`, `24 Refused`. These are vocabulary only;
-except Evidence, payloads remain opaque in this slice. **No TX tags or grammar**.
+Evidence and [session control](gateway-session-payload-v3.md) have separate exact
+grammars. Envelope recognition alone admits neither. **No TX tags or grammar**.
 Unknown tags, versions, reserved bits, invalid lengths/CRC/COBS are rejected.
 C encoders/decoders publish output bytes/object/length only after all checks.
 

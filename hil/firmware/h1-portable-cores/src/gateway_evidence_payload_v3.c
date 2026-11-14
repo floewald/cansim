@@ -1,6 +1,6 @@
 #include "h1/gateway_evidence_payload_v3.h"
 
-#include "gateway_payload_io_v2.h"
+#include "gateway_capabilities_io_v3.h"
 static size_t data_length(const h1_v3_can_frame_t *f) {
   static const uint8_t lengths[16] = {0,1,2,3,4,5,6,7,8,12,16,20,24,32,48,64};
   return f->is_remote ? 0U : lengths[f->dlc]; /* caller validates DLC first */
@@ -19,9 +19,7 @@ static bool valid(const h1_v3_evidence_t *v) {
            f->identifier <= (f->is_extended ? 0x1fffffffU : 0x7ffU);
   }
   case H1_V2_EVIDENCE_CAPABILITIES:
-    return v->body.capabilities.nominal_bitrate_bps != 0U &&
-           v->body.capabilities.supports_classic_can &&
-           v->body.capabilities.supports_can_fd == (v->body.capabilities.data_bitrate_bps != 0U);
+    return h1_v3_capabilities_valid(v->body.capabilities);
   case H1_V2_EVIDENCE_HEALTH:
     return (unsigned)v->body.health <= 2U;
   case H1_V2_EVIDENCE_CONTROLLER:
@@ -65,9 +63,7 @@ h1_gateway_v3_evidence_encode(const h1_v3_evidence_t *value,
     break;
   }
   case H1_V2_EVIDENCE_CAPABILITIES:
-    put_integer(&w, value->body.capabilities.nominal_bitrate_bps, 4U);
-    put_byte(&w, value->body.capabilities.supports_can_fd ? 3U : 1U);
-    put_integer(&w, value->body.capabilities.data_bitrate_bps, 4U);
+    put_capabilities_v3(&w,value->body.capabilities);
     break;
   case H1_V2_EVIDENCE_HEALTH:
     put_byte(&w, (uint8_t)value->body.health);
@@ -135,15 +131,9 @@ h1_gateway_v3_evidence_decode(const h1_gateway_packet_v3_t *packet,
     }
     break;
   }
-  case H1_V2_EVIDENCE_CAPABILITIES: {
-    v.body.capabilities.nominal_bitrate_bps = (uint32_t)get_integer(&r, 4U);
-    uint8_t modes = get_byte(&r);
-    if (modes != 1U && modes != 3U) r.valid = false;
-    v.body.capabilities.supports_classic_can = (modes & 1U) != 0U;
-    v.body.capabilities.supports_can_fd = (modes & 2U) != 0U;
-    v.body.capabilities.data_bitrate_bps = (uint32_t)get_integer(&r, 4U);
+  case H1_V2_EVIDENCE_CAPABILITIES:
+    v.body.capabilities=get_capabilities_v3(&r);
     break;
-  }
   case H1_V2_EVIDENCE_HEALTH:
     v.body.health = (h1_v2_health_t)get_byte(&r);
     break;
