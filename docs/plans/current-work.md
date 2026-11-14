@@ -8,11 +8,11 @@ Active `codex/local-ticket-batch-comparison` follows the
 [bounded batch plan](local-ticket-batch-comparison.md). Application comparisons,
 shared native/MCP results and UI are implemented. Focused tests, bounded review,
 140 native tests/strict lint, reference frontend build/aggregate and 380-doc
-validation and full core gate pass. The Mac relocked before the native
-comparison walkthrough; unlock requested. Resume that check in Bench → Isolated
-protocol examples → LOCAL-001 → Compare receiver models, then integrate.
-Jira fixtures follow integration; real authentication and joint hardware remain
-external gates. No hardware was accessed.
+validation and full core gate pass. Native comparison walkthrough now passes:
+default improvements, reversed regressions, inconclusive preserved, selection
+clears stale result. Integrate PR169, then synchronize main and continue the
+fixture-backed Jira adapter. No hardware was accessed; real authentication and
+joint hardware acceptance remain external gates.
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

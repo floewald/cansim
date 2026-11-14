@@ -53,19 +53,19 @@ projection and control/revocation boundary. The frontend aggregate caught its
 nested component loader missing the new component; the harness now loads the
 actual comparison component and the aggregate passes.
 
-Native walkthrough pending: the Mac locked again before the new comparison
-view could be opened. User unlock requested; no hardware was accessed.
+Native walkthrough passed after unlock: the default seven-case run showed five
+improvements, one unchanged pass and one inconclusive. Reversed models showed
+five regressions with the same unchanged/inconclusive cases. Changing baseline
+cleared the preceding result. Native screenshot inspection confirmed readable
+controls and all seven result rows. No hardware was accessed.
 
 Software gate receipt: 140 native tests and strict all-target native lint pass.
 Reference Node24.21.0 npm clean install, build and complete frontend aggregate
 pass. Documentation check passes for 380 Markdown files. Full `cargo xtask check` passes (format, strict lint, workspace tests and docs).
-Native acceptance pending
-unlock as above; no physical or Jira acceptance claimed.
+Native visual acceptance passes on this Mac; no physical or Jira acceptance
+claimed. Code checkpoint `c8167ef` was used for the walkthrough. This receipt
+changes no executable code, so existing software gates remain applicable.
 
-Checkpoint: software accepted, native visual acceptance blocked by locked Mac.
-Resume by starting the existing reference preview on port1433 and opening
-`/tmp/Cansim Capture Test.app` (this slice's built binary), then Bench → Isolated
-protocol examples → LOCAL-001 → Compare receiver models. Check default seven-case
-summary, reversed models and selection clearing. No hardware access is needed.
-Integrate only after that check; no full software rerun for an unchanged visual
-receipt. Local logs: `target/cansim/ticket-batch-comparison/`.
+Checkpoint: software and native acceptance complete. Integrate PR169 and
+synchronize main, then start the agreed fixture-backed Jira adapter. Local logs:
+`target/cansim/ticket-batch-comparison/`.
