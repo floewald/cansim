@@ -1,5 +1,19 @@
 # Current work — compact working document
 
+## C5 wire3 physical tracer — 2026-11-14
+
+Active `codex/c5-wire3-first-capture`, synchronized base `997adf8` (PR156).
+The [physical receipt plan/result](c5-wire3-first-capture.md) now records one
+measured twenty-frame FD64 pass: exact ECU-audit/host-archive payload equality,
+confirmed Stop and strict reopen. Both prepared images flashed with verified
+writes; no repeated burst/reset after the run. Both serial ports are released.
+An original sigrok CRC-delimiter/NACK warning was traced offline to its Classic
+stuffing logic inside the FD CRC field; raw ACK pulses and a temporary decoder
+copy corroborate the label shift. Original warning retained; no independent
+CRC validation or installed decoder repair claimed. Finish bounded evidence
+review/docs and integrate, then shared native/AI C5 capture-provider work. No
+new hardware mutation is required for that software implementation.
+
 ## C5 wire3 commissioning command — 2026-11-14
 
 PR155 merged at `ae7e1f0`, matching verified `186b52f`. Active branch

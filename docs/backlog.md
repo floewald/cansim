@@ -28,7 +28,11 @@ The [explicit SDK receive profile](plans/c5-wire3-sdk-receive.md) now binds the
 runtime in a software-tested gateway image. The finite ECU fixture and shared
 background owner are implemented offline. The [commissioning command](user-guide/c5-wire3-commissioning.md)
 captures and strictly reopens finite receipts with full FD64 JSON inspection.
-Deployment and native/MCP provider/continuous recording integration remain open.
+[One physical twenty-frame FD64 receipt](plans/c5-wire3-first-capture.md) now
+passes through the gateway, shared host owner and saved archive. Native/MCP
+provider and continuous recording integration remain open. The original sigrok
+decoder has a demonstrated FD CRC-field alignment problem; retain its warning
+and temporary offline experiment separately, with general decoder repair pending.
 
 Still open: the shared C5 transport/session provider, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,
