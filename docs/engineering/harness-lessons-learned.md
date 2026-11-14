@@ -1,5 +1,18 @@
 # Harness lessons learned
 
+## 2026-11: Durable admission and supervision need real failure boundaries
+
+The active C5 bench review found that an unbuffered audit write can be short
+without raising. Write the entire authorization and verify sync before enabling
+either peer; preserve original, cleanup and later transcript-write failures
+without reporting success early. Inject partial/zero writes and sync failures.
+A second finding showed that a priority-4 controller worker could starve its
+priority-1 UART supervisor during an SDK spin. Verify actual task priorities,
+not just the existence of separate tasks. A higher-priority supervisor still
+cannot preempt an IRQ-disabled SDK wait or prove physical quiescence; watchdog
+and startup-timeout claims remain separate from application expiry.
+
+
 ## 2026-11: Count driver error events and verify source shutdown
 
 The C5 TWAI monitor review found that the v5.5.5 driver can deliver an

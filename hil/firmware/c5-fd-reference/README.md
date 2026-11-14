@@ -135,7 +135,7 @@ cleanup, but no successful summary is emitted on a failure. The RX pull-up can
 persist after node deletion. USB delivery, board mapping and capture on real
 hardware remain unverified.
 
-## Board verification still required
+## Remaining monitor and product verification
 
 The default gateway and ECU images leave CAN inactive. This C reference
 provides a software exchange and a separate build-time monitor option. A
@@ -144,9 +144,9 @@ operator action, audit, timeouts and one-shot TX completion handling before it
 can become a Cansim Run provider. The existing Classic ESP/servo profile is
 a different protocol.
 
-When hardware arrives, record the actual board and Click variants, supply/VIO,
-standby control, RX/TX polarity, termination, verified pins, and both configured
-rates. Start with an isolated known FD network with two active peers already
+The two-board identity, pinout and first exchange are recorded in the bench
+guide below. The optional monitor still needs its separate acceptance: start
+with an isolated known FD network with two active peers already
 exchanging approved traffic, then verify the C5 listen-only image as a third
 observer. Compare raw IDs, FD flags, DLC, data and capture omissions against an
 independent trace. Record bus ACK, controller completion and the correlated ECU

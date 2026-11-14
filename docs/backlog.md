@@ -8,10 +8,18 @@ ECU build, gateway build, two-node host rehearsal and pinned cross-build.
 Its [operator guide](../hil/firmware/c5-fd-reference/README.md) distinguishes
 software exchange, inactive board images, and the optional listen-only build.
 
-Still open: a reviewed C5 board profile, real passive capture, a host session
-and audited one-shot physical exchange, Rust gateway parity, and separately
-scheduled LIN publisher/responder firmware. The wider Mac UI/editor ordering
-is recorded on the independent `codex/arxml-fd-matrix` branch at `e48ae61`.
+The [audited C5 bench profile](../hil/firmware/c5-fd-reference/bench/README.md)
+now has one measured physical request/reply on the new Waveshare/Click pair,
+with explicit role/ELF identity, durable one-shot authorization, controller
+completion and independent decoded wire bytes. This is a bench reference, not
+an installed Cansim Run provider. The private Python runner and offline verifier
+provide script access; product UI/MCP parity remains the next named integration.
+
+Still open: the shared C5 transport/session provider, Rust gateway parity,
+continuous raw-linked FD capture/recording, a third-node passive-observer test,
+and separately scheduled physical LIN publisher/responder firmware. The wider
+Mac UI/editor ordering is recorded on the independent `codex/arxml-fd-matrix`
+branch at `e48ae61`. The older Classic CAN incident remains unresolved.
 This firmware work does not require the Windows Vector track.
 
 ## Previous ordering — 2026-10-29
