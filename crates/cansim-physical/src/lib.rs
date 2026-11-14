@@ -10,6 +10,7 @@ pub mod fake_gateway;
 pub mod gateway_capabilities_v3;
 /// Pure v2 evidence admission; explicit guarded-evidence mode grants no TX authority.
 pub mod gateway_capture_admission_v2;
+pub mod gateway_capture_admission_v3;
 /// Strict H1.4a receive-side device payloads; no serial or transmit capability.
 pub mod gateway_device_payload;
 /// Pure v2 session-tagged receive grammar; no current-session admission.
