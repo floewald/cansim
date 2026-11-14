@@ -2,8 +2,8 @@
 
 This is a **document-only** preparation tool. It validates saved intent and
 returns canonical JSON; it does not install a workspace, enable access, open a
-port or start capture. Native workspace settings and the shared runtime grant
-are the next C5-CAPTURE-OWNER step.
+port or start capture. The shared runtime grant owner is implemented and tested offline; native
+workspace settings and public physical tools remain C5-CAPTURE-INTEGRATION.
 
 Start with the owned [C5 example](../../examples/capture-workspace/c5-receive.json).
 It has a stable workspace ID, display name, one explicit channel binding and an
@@ -60,5 +60,5 @@ The example reads at most8193 bytes and refuses oversized input before parsing;
 success writes structured JSON to stdout, failure to stderr. This validates
 configuration only, with the same provider/service as MCP. See the complete
 [workspace policy contract](../architecture/workspace-automation-policy.md) for
-live-grant binding, revocation, fault and teardown requirements still awaiting
-runtime/UI integration. No HIL acceptance follows from these offline tests.
+live-grant binding, revocation, fault and teardown requirements and the [runtime owner](../architecture/capture-workspace-owner.md);
+native UI/MCP activation remains pending. No HIL acceptance follows from these offline tests.

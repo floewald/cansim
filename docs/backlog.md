@@ -982,3 +982,12 @@ shared read-only MCP/CLI inspection. It never installs a workspace or grants
 hardware access. Next C5-CAPTURE-OWNER supplies native settings, shared runtime
 grant lifetime/revocation and finite source lifecycle under the approved policy;
 virtual tests precede any separately authorized physical acceptance.
+
+### C5 capture runtime owner implemented — 2026-11-14
+
+The [shared owner](architecture/capture-workspace-owner.md) enforces reviewed
+workspace/target scope, one-use/repeated explicit grants, revocation, fault review
+and bounded receipt release. Actual SDK fixture bytes cross the C5 provider and
+existing background worker through saved archive reopen. Public native settings
+and MCP physical actions are the next C5-CAPTURE-INTEGRATION slice; no UI or
+physical acceptance is implied by the offline owner tests.

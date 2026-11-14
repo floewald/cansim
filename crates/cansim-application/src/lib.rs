@@ -9,6 +9,11 @@
 use std::collections::BTreeMap;
 mod capture_workspace;
 pub use capture_workspace::{CaptureWorkspaceDefinition, PhysicalCapturePolicy};
+mod capture_workspace_owner;
+pub use capture_workspace_owner::{
+    CaptureAttemptSnapshot, CaptureFault, CaptureGrantState, CaptureScope, CaptureSourceProvider,
+    CaptureStartRequest, CaptureWorkspaceClient, CaptureWorkspaceHost, CaptureWorkspaceSnapshot,
+};
 mod background_virtual_workspace;
 mod local_ticket;
 mod virtual_arxml;
