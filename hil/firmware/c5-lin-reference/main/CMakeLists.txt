@@ -1,0 +1,11 @@
+idf_component_register(SRCS app_main.c ../core/lin.c PRIV_INCLUDE_DIRS ../core PRIV_REQUIRES esp_driver_uart)
+if(C5_LIN_ROLE STREQUAL "commander")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LIN_ROLE=1)
+else()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE LIN_ROLE=2)
+endif()
+
+if(C5_LIN_MONITOR)
+    target_sources(${COMPONENT_LIB} PRIVATE monitor.c)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE C5_LIN_MONITOR=1 C5_LIN_RX_GPIO=${C5_LIN_RX_GPIO} C5_LIN_BAUD=${C5_LIN_BAUD})
+endif()

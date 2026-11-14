@@ -18,6 +18,7 @@ Choose the procedure for the claim being checked; do not run every profile.
 
 | Task | Read next |
 | --- | --- |
+| Prepare the isolated C5 FD or LIN capture | [First C5 FD and LIN session](docs/c5-fd-lin-preparation.md), with build-only roles and pending physical checks. |
 | Identify parts or plan wiring | [Hardware inventory](docs/hardware-inventory.md), then [bench plan](docs/bench-plan.md). |
 | Build/flash a selected gateway or ECU role | [Firmware/tooling guide](firmware/README.md), then the selected role's guide. |
 | Verify the initial independent wiring tracer | [H0 ping/pong guide](docs/bringup-pingpong.md). This is not the Cansim gateway protocol. |

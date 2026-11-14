@@ -1,5 +1,28 @@
 # Harness lessons learned
 
+## 2026-11: Durable admission and supervision need real failure boundaries
+
+The active C5 bench review found that an unbuffered audit write can be short
+without raising. Write the entire authorization and verify sync before enabling
+either peer; preserve original, cleanup and later transcript-write failures
+without reporting success early. Inject partial/zero writes and sync failures.
+A second finding showed that a priority-4 controller worker could starve its
+priority-1 UART supervisor during an SDK spin. Verify actual task priorities,
+not just the existence of separate tasks. A higher-priority supervisor still
+cannot preempt an IRQ-disabled SDK wait or prove physical quiescence; watchdog
+and startup-timeout claims remain separate from application expiry.
+
+
+## 2026-11: Count driver error events and verify source shutdown
+
+The C5 TWAI monitor review found that the v5.5.5 driver can deliver an
+error callback with a zero flag mask. Count callback events independently
+of their flags. If the driver partially starts and disable fails, preserve
+the node and its callback storage until shutdown is confirmed. A console-free
+image needs retained phase/error state to distinguish a setup failure from
+a clean capture with zero samples. Check these cases with a fake driver
+before attributing any result to the wire.
+
 ## 2026-10: First-fault preservation must not keep an uncertain writer open
 
 The Rust guarded gateway review found that preserving an initial Source fault
@@ -1026,3 +1049,11 @@ Place and label the filter at its actual table, explicitly name unaffected linke
 views, and test both at once. A selected row hidden by a filter is different
 from a row that has left the loaded window; test both transitions without
 changing the underlying selection or evidence.
+
+## Capture readers must enforce the producer's record boundaries
+
+For a finite console or debugger export, a matching count alone can combine a
+previous boot's record with the next capture, or hide an omitted error event.
+Start at the actual summary, validate ordered record indexes and retained byte
+counts, and retain the original log. Exercise a truncated capture joined to
+the next boot and an omitted interrupting record as near misses.

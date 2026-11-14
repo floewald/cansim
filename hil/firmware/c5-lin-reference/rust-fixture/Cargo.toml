@@ -1,0 +1,7 @@
+[package]
+name = "c5-lin-fixture-bridge"
+version = "0.1.0"
+edition = "2024"
+[workspace]
+[dependencies]
+cansim-lin = { path = "../../../../crates/cansim-lin" }

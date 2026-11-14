@@ -1,5 +1,33 @@
 # Current work — compact working document
 
+## C5 first physical FD exchange — 2026-11-14
+
+On `codex/c5-fd-reference`, the separate audited bench profile has now flashed
+both new C5 boards and completed one independently captured request/reply at
+500k/2M. The [bench guide](../../hil/firmware/c5-fd-reference/bench/README.md)
+records ports/pins, image hashes, startup-intake correction, offline checks,
+measured result and non-claims. Both sessions reported CLOSED/revoked with no
+controller errors; no further physical run is authorized by this handoff.
+The product Run/MCP C5 transport remains unimplemented. LIN remains software-only.
+The older Classic CAN fault remains unresolved. Continue with a shared C5
+transport/session provider after integrating this bounded reference slice.
+
+## C5 FD and LIN capture preparation — 2026-11-05
+
+The [two-board handoff](../../hil/docs/c5-fd-lin-preparation.md) covers
+public host fixtures, build-only inactive roles, optional receive-only
+monitors and offline capture readers. The active FD policy is fake-only.
+Both physical two-board exchanges and any deployment remain pending.
+
+## C5 reference firmware — 2026-11-05
+
+The [six-item C5 firmware plan](c5-fd-reference.md) has its own independent
+worktree from synchronized main b077bdb. The gateway and ECU roles share a
+synthetic FD codec with a host rehearsal. The [operator guide](../../hil/firmware/c5-fd-reference/README.md)
+covers expected modes and the pending hardware checks.
+The Mac workbench plan and wide ARXML importer live separately on
+`codex/arxml-fd-matrix` at e48ae61.
+
 ## Disconnected-servo policy wording — 2026-10-31
 
 On `codex/clarify-disconnected-actuator`, clarify the existing UI declaration:
