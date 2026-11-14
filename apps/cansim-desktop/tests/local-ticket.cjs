@@ -1,0 +1,28 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ts=require('typescript'),React=require('react'),host=require('./react-host.cjs').install();
+const {createRoot}=require('react-dom/client');
+const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/local-ticket.json'),'utf8'));
+const compiled=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/LocalTicket.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+let resolve,reject,calls=0;const out={};
+vm.runInNewContext(compiled,{exports:out,require(name){if(name==='./TicketComparison')return{TicketComparison:()=>null};if(name==='./desktopBridge')return{invoke(command,args){assert.equal(command,'run_local_ticket');assert.equal(args.model,'faulty');assert.equal(args.case,'missing');calls++;return new Promise((a,b)=>{resolve=a;reject=b;});}};return require(name);}});
+const root=createRoot(host.root),props=n=>n[Object.keys(n).find(k=>k.startsWith('__reactProps'))];
+const button=()=>host.all().find(n=>n.tagName==='BUTTON'&&n.textContent==='Run ticket regression');
+const flush=async()=>{await Promise.resolve();await Promise.resolve();};
+(async()=>{
+ await React.act(async()=>{root.render(React.createElement(out.LocalTicket));await flush();});
+ assert.equal(calls,0,'render does not run a ticket');
+ await React.act(async()=>{const click=props(button()).onClick;click();click();await flush();});
+ assert.equal(calls,1);
+ await React.act(async()=>{resolve(fixture);await flush();});
+ assert.match(host.root.textContent,/FAIL.*reproduced/);assert.match(host.root.textContent,/Stale/);assert.match(host.root.textContent,/Suppressed/);
+ assert.ok(host.root.textContent.includes(fixture.definition_digest));
+ await React.act(async()=>{props(button()).onClick();await flush();});
+ assert.doesNotMatch(host.root.textContent,/FAIL.*reproduced/,'old result removed during rerun');
+ await React.act(async()=>{reject(new Error('run unavailable'));await flush();});
+ assert.match(host.root.textContent,/Ticket run failed: Error: run unavailable/);
+ await React.act(async()=>{props(button()).onClick();await flush();});
+ await React.act(async()=>{resolve({...fixture,verdict:'inconclusive',symptom:'unknown',evidence_complete:false,evidence_gap:{from_ns:'400000000',through_ns:'600000000',omitted_frames:3,omitted_evaluations:4}});await flush();});
+ assert.match(host.root.textContent,/INCONCLUSIVE.*unknown/);assert.match(host.root.textContent,/Incomplete evidence/);assert.match(host.root.textContent,/Evidence gap: 400–600 ms/);assert.match(host.root.textContent,/3 frames and 4 evaluations/);assert.match(host.root.textContent,/Fault layer: receiver/);
+ await React.act(async()=>root.unmount());
+ console.log('Local ticket verdict, raw evidence, duplicate and error checks passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

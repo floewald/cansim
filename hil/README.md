@@ -18,6 +18,7 @@ Choose the procedure for the claim being checked; do not run every profile.
 
 | Task | Read next |
 | --- | --- |
+| Prepare the isolated C5 FD or LIN capture | [First C5 FD and LIN session](docs/c5-fd-lin-preparation.md), with build-only roles and pending physical checks. |
 | Identify parts or plan wiring | [Hardware inventory](docs/hardware-inventory.md), then [bench plan](docs/bench-plan.md). |
 | Build/flash a selected gateway or ECU role | [Firmware/tooling guide](firmware/README.md), then the selected role's guide. |
 | Verify the initial independent wiring tracer | [H0 ping/pong guide](docs/bringup-pingpong.md). This is not the Cansim gateway protocol. |
@@ -44,8 +45,10 @@ records establish only their stated evidence, not readiness for a new action.
 
 ## Scope
 
-The current parts support a self-contained **Classic CAN** bench only. Cansim's
-virtual simulator supports CAN FD, but physical CAN FD validation needs later,
-separate FD-capable hardware.
+The separate Classic CAN and ESP32-C5 CAN FD learning benches have different
+firmware/protocol profiles. The [C5 reference](firmware/c5-fd-reference/bench/README.md)
+has one measured FD request/reply; product C5 capture/recording integration
+and sustained physical validation remain pending. Do not mix the networks or
+infer product support from that reference exchange.
 
 Do not connect this non-isolated learning bench to a vehicle or company bus.

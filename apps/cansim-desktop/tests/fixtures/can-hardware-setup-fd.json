@@ -1,0 +1,39 @@
+{
+  "bindings": [
+    {
+      "network": "C5 FD",
+      "providerKey": "esp32-c5-wire3-rx",
+      "endpoint": "fake-c5",
+      "channel": 0,
+      "nominalBitrateBps": 500000,
+      "dataBitrateBps": 2000000
+    }
+  ],
+  "providers": [
+    {
+      "detail": "Backend profile: Classic CAN, channel 0, 500000 bit/s; required session-v2-guarded firmware. Device/firmware unverified until connection handshake.",
+      "installed": true,
+      "key": "esp32-guarded-v2",
+      "label": "ESP32 guarded v2"
+    },
+    {
+      "key": "esp32-c5-wire3-rx",
+      "label": "ESP32-C5 CAN FD receive",
+      "installed": true,
+      "detail": "Configuration only: CAN FD, channel 0, 500000 nominal / 2000000 data bit/s. Product capture UI is pending; commissioning uses the explicit wire3 command. Device/firmware unverified."
+    },
+    {
+      "detail": "Not implemented. Exact interface, SDK and operating-system compatibility must be selected.",
+      "installed": false,
+      "key": "vector",
+      "label": "Vector"
+    },
+    {
+      "detail": "No driver installed. A specific adapter must implement the CAN contracts; not necessarily the ESP protocol.",
+      "installed": false,
+      "key": "custom",
+      "label": "Third-party / custom"
+    }
+  ],
+  "revision": "1"
+}

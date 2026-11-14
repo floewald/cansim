@@ -7,11 +7,27 @@
 //! same application operation instead of owning simulation timing or CAN truth.
 
 use std::collections::BTreeMap;
+mod capture_workspace;
+pub use capture_workspace::{CaptureWorkspaceDefinition, PhysicalCapturePolicy};
+mod capture_workspace_owner;
+pub use capture_workspace_owner::{
+    CaptureAttemptSnapshot, CaptureFault, CaptureGrantState, CaptureScope, CaptureSourceProvider,
+    CaptureStartRequest, CaptureWorkspaceClient, CaptureWorkspaceHost, CaptureWorkspaceSnapshot,
+};
 mod background_virtual_workspace;
+mod local_ticket;
+mod local_ticket_batch;
+pub use local_ticket_batch::{
+    LocalTicketBatch, TicketComparison, TicketComparisonRow, compare_local_ticket_named,
+};
 mod virtual_arxml;
 mod virtual_automation;
 mod virtual_can_lin;
 mod virtual_fd_arxml;
+pub use local_ticket::{
+    LocalTicketReport, TicketCase, TicketEvaluation, TicketFrame, TicketModel, TicketVerdict,
+    run_local_ticket, run_local_ticket_named,
+};
 mod virtual_lin_demo;
 mod virtual_lock;
 mod virtual_motor_project;
@@ -112,6 +128,14 @@ pub use session_v2_recorder_worker::{
     RxSessionV2RecordingSink,
 };
 mod session_v2_rx;
+mod session_v3_background;
+pub use session_v3_background::{
+    BackgroundRxSessionV3Owner, RxSessionV3CloseReason, RxSessionV3Closed, RxSessionV3ExportJob,
+    RxSessionV3ExportStatus, RxSessionV3LiveCursor, RxSessionV3LiveHandle, RxSessionV3LivePage,
+    RxSessionV3LiveSnapshot,
+};
+mod session_v3_recording;
+mod session_v3_rx;
 pub use session_v2_background::{
     BackgroundRxSessionV2Owner, BackgroundRxSessionV2Settings, RxSessionV2LiveCursor,
     RxSessionV2LiveHandle, RxSessionV2LivePage, RxSessionV2LiveSnapshot,
@@ -126,6 +150,11 @@ pub use session_v2_rx::{
     GuardedMotorSessionV2Owner, GuardedMotorSessionV2Snapshot, GuardedMotorTargetPolicyV2,
     RxSessionV2Limits, RxSessionV2Owner, RxSessionV2Port, RxSessionV2Receipt, RxSessionV2Record,
     RxSessionV2State, RxSessionV2WriteOutcome,
+};
+pub use session_v3_recording::{open_rx_session_v3_archive, save_rx_session_v3_archive};
+pub use session_v3_rx::{
+    RxSessionV3Config, RxSessionV3Owner, RxSessionV3Port, RxSessionV3Receipt, RxSessionV3Record,
+    RxSessionV3State, RxSessionV3WriteOutcome,
 };
 mod can_hardware_setup;
 mod device_discovery;
@@ -1601,4 +1630,15 @@ mod configured_node_measurement;
 pub use configured_node_measurement::{
     ConfiguredNodeDecision, ConfiguredNodeMeasurement, ConfiguredNodeObservation,
     ConfiguredNodeReceiver, ConfiguredNodeReport,
+};
+
+mod trace_interchange;
+pub use trace_interchange::{
+    CanTraceCodec, CanTraceExport, ImportedCanTrace, MAX_TRACE_FRAMES, MAX_TRACE_SOURCE_BYTES,
+    ParsedCanTrace, TraceDirection, TraceLoss, TraceRecord, export_can_trace, inspect_can_trace,
+};
+
+pub use trace_interchange::{
+    BinaryCanTraceCodec, BinaryCanTraceExport, TraceSource, export_binary_can_trace,
+    inspect_binary_can_trace,
 };

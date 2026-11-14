@@ -1,5 +1,9 @@
 # Current work — compact working document
 
+## Workbench integration — 2026-11-14
+
+User now authorizes merging the reworked UI into main. The [integration plan](workbench-main-integration.md) supersedes older no-merge trial notes below. Merge main570baa5 into workbench708e518, preserve both operation sets, make the new native entry the default, and verify the combined tree. Jira implementation remains uncommitted and preserved in the C5 worktree; port it to an optional Tickets workspace after this integration. No hardware action.
+
 ## Configured engineering bench and HIL preparation — 2026-11-05
 
 Local implementation fa8486c includes the
@@ -80,6 +84,207 @@ See the [launch and workflow guide](../user-guide/workbench-reset.md). No physic
 hardware access, flash or servo motion was performed or authorized by this UI
 work. No push/merge approval applies to this trial; preserve other worktrees.
 The historical handoffs below are not new hardware permission.
+## Autonomous ticket/interchange batch — 2026-11-14
+
+User authorized continued implementation without routine feedback. PR161–168
+are integrated; main `3ca96ab` matches the verified capture integration tree.
+Active `codex/local-ticket-batch-comparison` follows the
+[bounded batch plan](local-ticket-batch-comparison.md). Application comparisons,
+shared native/MCP results and UI are implemented. Focused tests, bounded review,
+140 native tests/strict lint, reference frontend build/aggregate and 380-doc
+validation and full core gate pass. Native comparison walkthrough now passes:
+default improvements, reversed regressions, inconclusive preserved, selection
+clears stale result. Integrate PR169, then synchronize main and continue the
+fixture-backed Jira adapter. No hardware was accessed; real authentication and
+joint hardware acceptance remain external gates.
+
+
+## Testable ticket and interoperability priorities — 2026-11-14
+
+Base `9bbc82d`, branch `codex/ticket-interoperability-priorities`. Docs-only
+clarification: owned [LOCAL-001](ticket-001-status-timeout.md), local-first
+ticket runner, optional native Jira, bidirectional native interchange and broad
+AI capabilities with separate hardware grants. Correct the stale L2 status.
+Acceptance: a ticket with falsifiable failure/pass/near-miss/inconclusive cases;
+explicit autonomous versus joint acceptance order; format losses and current
+implementation limits; valid links and whitespace. AI/API impact: no product
+capability change in this documentation slice; future slices require shared
+application/UI/MCP coverage. No hardware or external ticket action.
+Next implementation: LOCAL-001 behavior/scenario-to-report tracer using the
+existing virtual engine and supported ARXML, with a reviewed deep-lane plan.
+C5 UI/MCP work remains pending but is not an offline-ticket prerequisite.
+Validation: documentation gate (365 Markdown files) and diff checks passed;
+no executable regression, Jira adapter or interchange implementation is claimed.
+
+## Workspace AI policy decision — 2026-11-14
+
+PR159 is integrated at `9c107cc`. The user resolved grant lifetime as a
+[workspace-selectable policy](../architecture/workspace-automation-policy.md):
+read-only default, one-capture approval or selected-channel access until revoked.
+Persist policy, never live authority; opening a workspace grants nothing.
+[Ticket reproduction](ticket-reproduction-workflow.md) is a named follow-up using
+ARXML plus explicit stimuli, timing, assertions and original evidence. This is
+approved direction, not an implemented workspace setting or ticket runner. Next
+is the integrated C5 workspace definition/owner, settings and shared UI/MCP
+receive path; no remaining grant-lifetime decision or new HIL permission.
+The decision-contract diff passed bounded independent review and docs validation.
+
+## Native FD configuration — 2026-11-14
+
+PR158 is merged at `7939bc3`, matching the verified tree. Active
+`codex/c5-native-fd-configuration` follows the
+[native FD configuration plan](c5-native-fd-configuration.md). Preserve both
+rates in native/editor/storage and refuse C5 from the legacy Classic connection.
+Red/green regressions, bounded review, 131 native tests/strict lint and reference
+frontend build/aggregate pass. Integrate, then await the pending AI physical
+grant-lifetime choice before capture UI/MCP activation. No hardware action in
+this slice. C5 remains unavailable from the legacy Classic Connect route.
+
+## Configured C5 receive provider — 2026-11-14
+
+PR157 is integrated; physical twenty-frame proof and decoder caveat are recorded.
+Active `codex/c5-configured-receive-provider` follows the
+[configured provider plan](c5-configured-receive-provider.md): FD-aware immutable
+intent and exact selected C5 start through the existing shared worker. Focused
+profile/selection/SDK/archive tests, bounded review and full core/docs gate pass.
+Integrate this slice, then preserve FD configuration through native storage/UI.
+AI physical-capture grant lifetime is a pending product choice; no hardware or
+product UI/API activation yet.
+
+## C5 wire3 physical tracer — 2026-11-14
+
+Active `codex/c5-wire3-first-capture`, synchronized base `997adf8` (PR156).
+The [physical receipt plan/result](c5-wire3-first-capture.md) now records one
+measured twenty-frame FD64 pass: exact ECU-audit/host-archive payload equality,
+confirmed Stop and strict reopen. Both prepared images flashed with verified
+writes; no repeated burst/reset after the run. Both serial ports are released.
+An original sigrok CRC-delimiter/NACK warning was traced offline to its Classic
+stuffing logic inside the FD CRC field; raw ACK pulses and a temporary decoder
+copy corroborate the label shift. Original warning retained; no independent
+CRC validation or installed decoder repair claimed. Finish bounded evidence
+review/docs and integrate, then shared native/AI C5 capture-provider work. No
+new hardware mutation is required for that software implementation.
+
+## C5 wire3 commissioning command — 2026-11-14
+
+PR155 merged at `ae7e1f0`, matching verified `186b52f`. Active branch
+`codex/c5-wire3-commissioning` follows the
+[commissioning plan](c5-wire3-commissioning.md): a finite structured demo/physical
+capture entry point using the shared owner. Five focused tests, actual CLI
+demo/inspect, strict lint and bounded review pass. Full core formatting/lint/tests
+pass; its documentation-link failure was repaired and the docs gate passes.
+Both firmware builds match prior verified hashes; a source/image manifest is
+prepared under ignored `target/c5-fd-reference/commissioning-wire3-20261114/`.
+Current bridge ports are present and no owner was reported. Operator bench-state
+confirmation is pending before flash and one 20-frame proof; no hardware action
+has run. Integrate the software slice while waiting. Product native Run/MCP
+provider integration remains pending.
+
+## C5 shared background receive — 2026-11-14
+
+PR154 merged at `5e24a4d`; synchronized main tree matches reviewed `123df5e`.
+Active `codex/c5-background-receive` follows the
+[shared background plan](c5-background-receive.md): non-blocking source lifecycle,
+passive status/pages and independent finite archive export. Nine background
+regressions, fourteen owner tests, strict lint/docs and review closure pass.
+Full core gate passes; integrate this slice. Native/UI/API composition follows this shared
+boundary. No hardware or firmware changes.
+
+## C5 finite ECU telemetry — 2026-11-14
+
+PR153 merged at `5ede414`; synchronized tree matches `8a82f12` (only test-harness
+whitespace after the verified implementation). Active branch
+`codex/c5-finite-ecu-telemetry` follows the
+[finite fixture plan](c5-finite-ecu-telemetry.md). Build an explicitly started
+bounded FD64 ECU source and durable authorization helper: 39 CTests, 19 actual
+SDK fake cases, 10 host tests, four profile tests, pinned cross-build and bounded
+review and final core/docs gates pass. Integrate this verified slice, then shared host
+background/UI/API integration. No new flash or physical action.
+
+## C5 SDK receive binding — 2026-11-14
+
+PR152 merged at `439612b`; its tree matches reviewed `e07b4c6`.
+Active `codex/c5-wire3-sdk-receive` follows the
+[SDK binding plan](c5-wire3-sdk-receive.md): explicit inactive-at-boot gateway
+profile, supervised controller worker and full wire3 capture. Sixteen actual
+SDK-binding fake scenarios (ASan/UBSan), fourteen Rust owner tests, three profile
+tests, pinned cross-build, bounded review and the full core gate pass. Integrate
+this verified slice next. No flash or HIL; finite ECU telemetry and common
+background/UI/API integration follow.
+
+## C5 portable receive runtime — 2026-11-14
+
+PR151 merged at `d1f98f4`; synchronized tree matches reviewed `04e8708`.
+Active branch `codex/c5-fd-receive-runtime` follows the
+[portable runtime plan](c5-fd-receive-runtime.md). Next is the portable firmware
+owner and real C-to-Rust receipt composition: 37 CTests, 13 Rust owner tests,
+ASan/UBSan, bounded review and the full core gate pass. Integrate this slice,
+then SDK and shared background integration. No new physical action; deployed images remain the bench reference.
+
+## C5 telemetry-first integration — 2026-11-14
+
+PR150 is merged at `a260a8c`. The user accepted telemetry/recording first and
+autonomous implementation through routine ordering choices. Active branch
+`codex/c5-fd-recorded-receive` follows the [recorded receive plan](c5-fd-recorded-receive.md):
+bounded shared owner, serial profile and offline receipt persistence first.
+No hardware action; deployed C5 firmware remains the one-shot bench reference.
+Twelve owner/archive regressions, the serial boundary test, bounded review,
+strict lint and the full core gate pass. Integration is next, then the matching
+portable firmware runtime. Product UI/MCP, continuous recording and the SDK
+binding remain pending.
+
+## C5 receive admission — 2026-11-14
+
+PR149 is merged. The [admission slice](c5-fd-receive-admission.md) validates
+selected FD profile, capture scope and ordering using pure state transitions.
+Eleven focused tests, bounded review and the full core gate pass. No hardware
+change. Next workspace choice is pending: periodic telemetry first or fixed
+request/reply. Runtime, recording and desktop/MCP integration remain open.
+
+## C5 FD session grammar — 2026-11-14
+
+PR148 merged at `c3f584e`. The [session grammar plan](c5-fd-session-grammar.md)
+continues the product receive integration batch with pure wire3 control payloads
+and shared FD capabilities. Its 35 C tests, C/Rust composition, sanitizer, review
+and core gate pass. No firmware or hardware change. Receive admission,
+shared runtime, recording, desktop and MCP integration remain pending.
+
+## C5 product receive transport — 2026-11-14
+
+PR147 is merged at `0a1baf2`. The [wire 3.0 plan](c5-fd-wire-v3.md)
+records a verified bounded codec slice from synchronized main: full FD payloads,
+explicit version selection and C/Rust composition evidence. No new hardware run
+or product session admission is implied. All 33 portable C tests, Rust composition
+tests, bounded review and core gate pass. Next is wire3 session-control grammar,
+then the shared C5 receive owner.
+
+## C5 first physical FD exchange — 2026-11-14
+
+On `codex/c5-fd-reference`, the separate audited bench profile has now flashed
+both new C5 boards and completed one independently captured request/reply at
+500k/2M. The [bench guide](../../hil/firmware/c5-fd-reference/bench/README.md)
+records ports/pins, image hashes, startup-intake correction, offline checks,
+measured result and non-claims. Both sessions reported CLOSED/revoked with no
+controller errors; no further physical run is authorized by this handoff.
+The product Run/MCP C5 transport remains unimplemented. LIN remains software-only.
+The older Classic CAN fault remains unresolved. Continue with a shared C5
+transport/session provider after integrating this bounded reference slice.
+
+## C5 FD and LIN capture preparation — 2026-11-05
+
+The [two-board handoff](../../hil/docs/c5-fd-lin-preparation.md) covers
+public host fixtures, build-only inactive roles, optional receive-only
+monitors and offline capture readers. The active FD policy is fake-only.
+Both physical two-board exchanges and any deployment remain pending.
+
+## C5 reference firmware — 2026-11-05
+
+The [six-item C5 firmware plan](c5-fd-reference.md) has its own independent
+worktree from synchronized main b077bdb. The gateway and ECU roles share a
+synthetic FD codec with a host rehearsal. The [operator guide](../../hil/firmware/c5-fd-reference/README.md)
+covers expected modes and the pending hardware checks.
+The Mac workbench plan and wide ARXML importer live separately on
+`codex/arxml-fd-matrix` at e48ae61.
 
 ## Disconnected-servo policy wording — 2026-10-31
 

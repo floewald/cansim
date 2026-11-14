@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { browserPreview, invoke } from "./desktopBridge";
 
-interface Binding { network: string; providerKey: string; endpoint: string; channel: number; nominalBitrateBps: number; }
+interface Binding { network: string; providerKey: string; endpoint: string; channel: number; nominalBitrateBps: number; dataBitrateBps?: number; }
 interface Provider { key: string; label: string; installed: boolean; detail: string; }
 interface Setup { revision: string; bindings: Binding[]; providers: Provider[]; }
 export interface ConfiguredCanSelection { network: string; setupRevision: string; description?: string; }
 const decimal = (s: unknown): s is string => typeof s === "string" && /^(0|[1-9]\d{0,19})$/.test(s) && BigInt(s) <= 0xffffffffffffffffn;
 const text = (s: unknown, max: number): s is string => typeof s === "string" && s.length > 0 && s.length <= max && s.trim() === s && !/[\x00-\x1f\x7f]/.test(s);
 const uint = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max;
-const validBinding = (b: Binding) => b && text(b.network, 64) && text(b.providerKey, 64) && text(b.endpoint, 256) && uint(b.channel, 255) && uint(b.nominalBitrateBps, 0xffffffff) && b.nominalBitrateBps > 0;
+const validBinding = (b: Binding) => b && text(b.network, 64) && text(b.providerKey, 64) && text(b.endpoint, 256) && uint(b.channel, 255) && uint(b.nominalBitrateBps, 0xffffffff) && b.nominalBitrateBps > 0 && (b.dataBitrateBps === undefined || (uint(b.dataBitrateBps, 0xffffffff) && b.dataBitrateBps > 0));
 function checked(value: Setup): Setup {
   if (!value || !decimal(value.revision) || !Array.isArray(value.bindings) || value.bindings.length > 16 || !value.bindings.every(validBinding)
     || new Set(value.bindings.map(b => b.network)).size !== value.bindings.length
@@ -82,10 +82,11 @@ export function SerialEndpointPicker({disabled, value, onChange}: {disabled:bool
 
 export function CanHardwareSetup() {
   const model = useSetup();
-  const [draft, setDraft] = useState({ network: "CAN1", providerKey: "", endpoint: "", channel: "0", bitrate: "500000" });
-  const binding: Binding = { network: draft.network, providerKey: draft.providerKey, endpoint: draft.endpoint, channel: Number(draft.channel), nominalBitrateBps: Number(draft.bitrate) };
+  const [draft, setDraft] = useState({ network: "CAN1", providerKey: "", endpoint: "", channel: "0", bitrate: "500000", dataBitrate: "2000000" });
+  const fd = draft.providerKey === "esp32-c5-wire3-rx";
+  const binding: Binding = { ...(fd ? {dataBitrateBps: Number(draft.dataBitrate)} : {}), network: draft.network, providerKey: draft.providerKey, endpoint: draft.endpoint, channel: Number(draft.channel), nominalBitrateBps: Number(draft.bitrate) };
   const provider = model.view?.providers.find(p => p.key === draft.providerKey);
-  const valid = /^\d+$/.test(draft.channel) && /^\d+$/.test(draft.bitrate) && validBinding(binding) && provider?.installed;
+  const valid = /^\d+$/.test(draft.channel) && /^\d+$/.test(draft.bitrate) && (!fd || /^\d+$/.test(draft.dataBitrate)) && validBinding(binding) && provider?.installed;
   const disabled = browserPreview || model.busy || !model.view;
   return <section className="card" aria-label="CAN hardware setup">
     <h2>CAN network / hardware bindings</h2>
@@ -106,6 +107,7 @@ export function CanHardwareSetup() {
       <label>Endpoint <input aria-label="CAN endpoint" value={draft.endpoint} disabled={disabled} onChange={e => setDraft({ ...draft, endpoint: e.target.value })}/></label>
       <label>Channel <input aria-label="CAN channel" inputMode="numeric" value={draft.channel} disabled={disabled} onChange={e => setDraft({ ...draft, channel: e.target.value })}/></label>
       <label>Nominal bit/s <input aria-label="CAN nominal bitrate" inputMode="numeric" value={draft.bitrate} disabled={disabled} onChange={e => setDraft({ ...draft, bitrate: e.target.value })}/></label>
+      {fd && <label>Data bit/s <input aria-label="CAN data bitrate" inputMode="numeric" value={draft.dataBitrate} disabled={disabled} onChange={e => setDraft({ ...draft, dataBitrate: e.target.value })}/></label>}
       <button disabled={disabled || !valid} onClick={() => valid && model.view ? model.run("save_can_hardware_binding", { expectedRevision: model.view.revision, binding }) : undefined}>Save CAN binding</button>
     </div>
     {provider && <p className="signal-source">{provider.detail}</p>}
@@ -114,9 +116,9 @@ export function CanHardwareSetup() {
       <p>Setup revision {model.view.revision} · {model.view.bindings.length}/16 bindings</p>
       {model.view.providers.filter(p => !p.installed).map(p => <p key={p.key} className="signal-source">{p.label}: {p.detail}</p>)}
       <div className="table-wrap"><table><caption>Configured intent — not live hardware status</caption>
-        <thead><tr><th>Network</th><th>Provider</th><th>Endpoint</th><th>Channel</th><th>Nominal bit/s</th><th>Actions</th></tr></thead>
-        <tbody>{model.view.bindings.map(b => <tr key={b.network}><td>{b.network}</td><td>{b.providerKey}</td><td>{b.endpoint}</td><td>{b.channel}</td><td>{b.nominalBitrateBps}</td><td>
-          <button onClick={() => setDraft({ network: b.network, providerKey: b.providerKey, endpoint: b.endpoint, channel: String(b.channel), bitrate: String(b.nominalBitrateBps) })}>Edit {b.network}</button>
+        <thead><tr><th>Network</th><th>Provider</th><th>Endpoint</th><th>Channel</th><th>Nominal bit/s</th><th>Data bit/s</th><th>Actions</th></tr></thead>
+        <tbody>{model.view.bindings.map(b => <tr key={b.network}><td>{b.network}</td><td>{b.providerKey}</td><td>{b.endpoint}</td><td>{b.channel}</td><td>{b.nominalBitrateBps}</td><td>{b.dataBitrateBps ?? "— (Classic CAN)"}</td><td>
+          <button onClick={() => setDraft({ network: b.network, providerKey: b.providerKey, endpoint: b.endpoint, channel: String(b.channel), bitrate: String(b.nominalBitrateBps), dataBitrate: String(b.dataBitrateBps ?? 2000000) })}>Edit {b.network}</button>
           <button disabled={model.busy} onClick={() => model.view && model.run("remove_can_hardware_binding", { expectedRevision: model.view.revision, network: b.network })}>Remove {b.network}</button>
         </td></tr>)}</tbody>
       </table></div>
@@ -131,8 +133,11 @@ export function ConfiguredCanConnection({ disabled, locked = false, connectAllow
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const inFlight = useRef(false), currentAllowed = useRef(connectAllowed && !locked); currentAllowed.current = connectAllowed && !locked;
   const binding = model.view?.bindings.find(b => b.network === network && model.view?.providers.some(p => p.key === b.providerKey && p.installed));
+  // This component dispatches only the existing guarded-v2 owner. A configured
+  // FD provider is not permission to send its endpoint into that Classic path.
+  const guarded = binding?.providerKey === "esp32-guarded-v2" && binding.dataBitrateBps === undefined;
   const connect = async () => {
-    if (browserPreview || disabled || !model.allowed.current || !currentAllowed.current || !model.mounted.current || inFlight.current || !binding || !model.view || model.latest.current !== model.view) return;
+    if (browserPreview || disabled || !model.allowed.current || !currentAllowed.current || !model.mounted.current || inFlight.current || !guarded || !binding || !model.view || model.latest.current !== model.view) return;
     inFlight.current = true; setConnecting(true); setConnectionError(null);
     try { await onConnect({ network: binding.network, setupRevision: model.view.revision,
       description:`${binding.network} · ${binding.endpoint} · channel ${binding.channel} · ${binding.nominalBitrateBps} bit/s` }); }
@@ -145,9 +150,10 @@ export function ConfiguredCanConnection({ disabled, locked = false, connectAllow
       <select aria-label="Configured CAN channel" value={network} disabled={browserPreview || disabled || locked || model.busy || connecting} onChange={e => setNetwork(e.target.value)}>
         <option value="">Choose a configured channel</option>{model.view?.bindings.map(b => <option key={b.network} value={b.network}>{b.network} · {b.providerKey} · {b.endpoint} / {b.channel}</option>)}
       </select>
-      <button className="wb-command-primary wb-command-start" aria-label="Start configured measurement" disabled={browserPreview || disabled || locked || !connectAllowed || model.busy || connecting || !binding} onClick={connect}>Start measurement</button>
+      <button className="wb-command-primary wb-command-start" aria-label="Start configured measurement" disabled={browserPreview || disabled || locked || !connectAllowed || model.busy || connecting || !binding || !guarded} onClick={connect}>Start measurement</button>
     </div>
-    {binding && <p className="signal-source">Next connection intent: {binding.network} · {binding.endpoint} · channel {binding.channel} · Classic CAN {binding.nominalBitrateBps} bit/s</p>}
+    {binding && <p className="signal-source">Next connection intent: {binding.network} · {binding.endpoint} · channel {binding.channel} · {binding.dataBitrateBps === undefined ? `Classic CAN ${binding.nominalBitrateBps} bit/s` : `CAN FD ${binding.nominalBitrateBps} nominal / ${binding.dataBitrateBps} data bit/s`}</p>}
+    {binding && !guarded && <p role="status">C5 capture is not available in this Classic CAN view. Its configuration is saved; use the explicit wire3 commissioning command until product capture is integrated.</p>}
     {model.error && <p role="alert" className="error">CAN setup only: {model.error}</p>}
     {connectionError && <p role="alert" className="error">Connection request failed: {connectionError}. No completion assumed; inspect owned attempts before reconnecting.</p>}
     {!binding && <p className="signal-source">Choose a channel from Hardware, then Start. Refresh and selection never connect or grant TX.</p>}

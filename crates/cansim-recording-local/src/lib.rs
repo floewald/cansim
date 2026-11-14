@@ -28,6 +28,8 @@ use cansim_core::{
 mod guarded_audit;
 mod physical_snapshot;
 mod session_v2_archive;
+mod session_v3_archive;
+pub use session_v3_archive::{read_rx_v3_archive, save_rx_v3_archive};
 mod virtual_catalog;
 pub use guarded_audit::{
     GuardedAuditAckV1, GuardedAuditWriterIdV1, GuardedAuditWriterV1, read_guarded_audit_page,

@@ -5,6 +5,7 @@ mod browser_preview;
 #[cfg(test)]
 #[path = "../build_provenance.rs"]
 mod build_provenance;
+mod capture_workspace;
 mod configured_measurement;
 mod connection_diagnostics;
 mod device_inventory;
@@ -17,12 +18,14 @@ mod h1_recordings;
 mod hardware_setup;
 mod hardware_setup_storage;
 mod latest_messages;
+mod local_ticket;
 mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
 mod servo_workbench;
 mod source_folder;
 mod support_report;
+mod trace_interchange;
 mod virtual_can_lin;
 mod virtual_fd_arxml;
 mod virtual_motor_project;
@@ -57,7 +60,7 @@ use cansim_physical::{
     GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
 };
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 
 const TRACE_PAGE_SIZE: usize = 4;
 const RECORDING_FACT_PAGE_SIZE: usize = 16;
@@ -1569,8 +1572,18 @@ fn main() {
         }
         return;
     }
+    let gateway_leases = gateway_lease::GatewayLeases::default();
+    let capture_leases = gateway_leases.clone();
     tauri::Builder::default()
         .manage(configured_measurement::NativeConfiguredMeasurement::default())
+        .setup(move |app| {
+            let root = app.path().app_data_dir()?.join("capture-recordings");
+            app.manage(capture_workspace::NativeCaptureWorkspace::new(
+                capture_leases.registry(),
+                root,
+            )?);
+            Ok(())
+        })
         .manage(recording_settings::RecordingSettingsIo::default())
         .manage(finite_recordings::NativeFiniteRecordings::default())
         .manage(h1_recordings::NativeH1Recordings::default())
@@ -1581,7 +1594,7 @@ fn main() {
         .manage(virtual_motor_workspace::NativeGraphics::default())
         .manage(virtual_motor_workspace::NativeVirtualAiAccess::default())
         .manage(DesktopState {
-            gateway_leases: gateway_lease::GatewayLeases::default(),
+            gateway_leases,
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
             recording_workspace: Mutex::new(DevelopmentRecordingInspectionWorkspace::new(
                 development_recording_fixture_path(),
@@ -1607,9 +1620,28 @@ fn main() {
             servo_workbench::open_servo_workbench,
             guarded_v2::bind_guarded_v2_servo_workbench,
             virtual_motor_workspace::load_servo_workbench_virtual,
+            capture_workspace::get_capture_workspace,
+            capture_workspace::inspect_capture_workspace_definition,
+            capture_workspace::configure_capture_workspace,
+            capture_workspace::enable_capture_workspace,
+            capture_workspace::disable_capture_workspace,
+            capture_workspace::review_capture_fault,
+            capture_workspace::close_capture_source,
+            capture_workspace::capture_workspace_operation,
+            capture_workspace::get_capture_ai_access,
+            capture_workspace::enable_capture_ai_access,
+            capture_workspace::disable_capture_ai_access,
+            capture_workspace::save_capture_workspace_definition,
             matrix_explorer::inspect_servo_arxml_matrix,
             matrix_explorer::inspect_virtual_fd_example_matrix,
             virtual_fd_arxml::run_virtual_fd_arxml_demo,
+            local_ticket::run_local_ticket,
+            local_ticket::compare_local_ticket,
+            trace_interchange::inspect_blf_trace,
+            trace_interchange::export_blf_trace,
+            trace_interchange::save_trace_export,
+            trace_interchange::inspect_asc_trace,
+            trace_interchange::export_asc_trace,
             virtual_can_lin::run_virtual_can_lin_demo,
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,

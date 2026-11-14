@@ -50,6 +50,9 @@
 /hil/firmware/h1-motor-ecu/build*/
 /hil/firmware/h1-motor-ecu/sdkconfig*
 !/hil/firmware/h1-motor-ecu/sdkconfig.defaults
+/hil/firmware/c5-fd-reference/build*/
+/hil/firmware/c5-fd-reference/sdkconfig
+/hil/firmware/c5-fd-reference/sdkconfig.old
 /hil/host/target/
 /hil/artifacts/
 

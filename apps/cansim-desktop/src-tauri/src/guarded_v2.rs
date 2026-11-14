@@ -3166,6 +3166,31 @@ mod tests {
     }
 
     #[test]
+    fn guarded_v2_configured_request_cannot_open_an_fd_binding() {
+        let setup = crate::hardware_setup::NativeCanSetup::default();
+        setup
+            .save(
+                "0",
+                serde_json::from_value(serde_json::json!({
+                    "network":"C5 FD","providerKey":"esp32-c5-wire3-rx","endpoint":"never-open",
+                    "channel":0,"nominalBitrateBps":500000,"dataBitrateBps":2000000
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+        let request = ConfiguredGuardedRequest {
+            setup_revision: "1".into(),
+            network: "C5 FD".into(),
+            isolated_bench: true,
+            servo_disconnected: true,
+            servo_preflight: None,
+            record_traffic: false,
+            serial_diagnostics: false,
+        };
+        assert!(configured_request(&setup, request).is_err());
+    }
+
+    #[test]
     fn guarded_v2_configured_binding_resolves_before_open_and_attempt_keeps_its_intent() {
         use crate::hardware_setup::{NativeCanSetup, SetupBinding};
         let setup = NativeCanSetup::default();
@@ -3175,6 +3200,7 @@ mod tests {
             endpoint: "fake-endpoint".into(),
             channel: 0,
             nominal_bitrate_bps: 500_000,
+            data_bitrate_bps: None,
         };
         let saved = setup.save("0", row.clone()).unwrap();
         let request = |revision: &str, network: &str| ConfiguredGuardedRequest {

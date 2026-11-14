@@ -27,6 +27,77 @@ work is an audited, one-use CAN FD session with bounded controller startup
 and shutdown, and an independently verified LIN header/response engine for
 the two ESPs. Desktop physical FD/LIN providers follow acceptance on isolated
 boards. Full SecOC/OEM integration requires a selected real profile.
+## Current priority clarification — 2026-11-14
+
+Prioritize autonomously testable behavior, then other independent implementation,
+then work needing shared hardware/accounts/company artifacts. Start with the owned
+[LOCAL-001 ticket](plans/ticket-001-status-timeout.md): controlled missing telemetry,
+known failing/correct models, exact-deadline and inconclusive regressions. The
+[ticket workflow](plans/ticket-reproduction-workflow.md) owns the delivery order:
+local scenario first, native ASC then BLF interchange, offline C5 UI/MCP integration
+and bounded reports, optional Jira adapter, then joint external/HIL acceptance.
+Jira is not required; ticket behavior and failure criteria are the input. All
+supported workflows target UI/AI parity; physical permission is a separate gate.
+The [interoperability profile](compatibility/vector-interoperability.md) targets
+native reading and writing, including selective CANoe project discovery later.
+The fixed [LOCAL-001 tracer](plans/local-ticket-timeout-implementation.md) now has
+application, UI and MCP implementation; its final verification is tracked in the
+plan. The [bounded batch comparison](plans/local-ticket-batch-comparison.md)
+adds selected-case baseline/candidate results with full original reports through
+native and MCP. General editable ticket/scenario execution remains a target;
+the next autonomous item is the fixture-backed Jira adapter, with live site and
+authentication acceptance separate.
+
+## Firmware reference items — 2026-11-05
+
+The separate [C5 reference plan](plans/c5-fd-reference.md) covers L1 and a
+first portion of L4: implement the two-role wire contract, portable codec,
+ECU build, gateway build, two-node host rehearsal and pinned cross-build.
+Its [operator guide](../hil/firmware/c5-fd-reference/README.md) distinguishes
+software exchange, inactive board images, and the optional listen-only build.
+
+The [audited C5 bench profile](../hil/firmware/c5-fd-reference/bench/README.md)
+now has one measured physical request/reply on the new Waveshare/Click pair,
+with explicit role/ELF identity, durable one-shot authorization, controller
+completion and independent decoded wire bytes. This is a bench reference, not
+an installed Cansim Run provider. The private Python runner and offline verifier
+provide script access; product UI/MCP parity remains the next named integration.
+
+Product prerequisites now include merged [wire3 framing/evidence](architecture/gateway-packet-v3.md)
+and [session-control codecs](architecture/gateway-session-payload-v3.md).
+[Pure receive admission](plans/c5-fd-receive-admission.md) adds selected-profile,
+identity/order checks and first-fault retention; it is not a connection owner.
+The accepted order is telemetry/recording first, then explicit fixed request/reply.
+The [finite receive owner and archive](plans/c5-fd-recorded-receive.md) add bounded
+source ownership, dispatch/deadline fences and offline FD receipt persistence;
+the [portable firmware owner](plans/c5-fd-receive-runtime.md) now composes with
+that host path using runtime-produced FD64 and failed-state transcripts.
+The [explicit SDK receive profile](plans/c5-wire3-sdk-receive.md) now binds the
+runtime in a software-tested gateway image. The finite ECU fixture and shared
+background owner are implemented offline. The [commissioning command](user-guide/c5-wire3-commissioning.md)
+captures and strictly reopens finite receipts with full FD64 JSON inspection.
+[One physical twenty-frame FD64 receipt](plans/c5-wire3-first-capture.md) now
+passes through the gateway, shared host owner and saved archive. Native/MCP
+finite capture composition is integrated; continuous recording remains open. The original sigrok
+decoder has a demonstrated FD CRC-field alignment problem; retain its warning
+and temporary offline experiment separately, with general decoder repair pending.
+
+The [configured C5 receive provider](plans/c5-configured-receive-provider.md)
+now preserves explicit nominal/data rates and resolves immutable selected intent
+into the shared worker. The [native FD configuration](plans/c5-native-fd-configuration.md)
+now retains both rates in the editor, strict DTO and saved setup; the legacy
+Classic connection refuses C5. The [C5 capture workspace](plans/capture-workspace-integration.md) now provides
+native settings and finite receive/evidence through shared native/MCP access.
+Grant lifetime is selected by [workspace automation settings](architecture/workspace-automation-policy.md).
+Saved policy does not restore live access; physical acceptance of this UI/API
+composition remains separate from its completed software/native settings tests.
+
+Still open: physical acceptance of native/UI/MCP C5 capture, Rust gateway parity,
+continuous raw-linked FD capture/recording, a third-node passive-observer test,
+and separately scheduled physical LIN publisher/responder firmware. The wider
+Mac UI/editor ordering is recorded on the independent `codex/arxml-fd-matrix`
+branch at `e48ae61`. The older Classic CAN incident remains unresolved.
+This firmware work does not require the Windows Vector track.
 
 ## Previous ordering — 2026-10-29
 
@@ -826,11 +897,12 @@ use are stable enough to reveal a concrete need.
 | A2 | **Receive-intent assessment and local setup implemented:** desired adapter/channel/nonzero nominal bitrate stay separate from observed capability; missing/wrong evidence has typed results. A historical match grants no live readiness or TX. [CAN setup](plans/provider-neutral-hardware-setup.md) adds revision-guarded network/provider/endpoint/channel bindings, a Hardware editor and explicit Operate selection through the existing fixed ESP guarded profile. [Explicit local Save/Load](plans/saved-can-bindings.md) retains one validated setup across restarts without automatic load or connection; it is not a portable full-project format. A simulated non-USB provider verifies independence; Vector/custom backends remain unavailable. Full projects, discovered identity, device reconfiguration, concurrent physical adapters and FD negotiation remain open. Settings/import/reconnect never auto-arm. | A1, F4, W2; generic TX remains H2a |
 | A2a | **Read-only candidate inventory and Hardware list implemented:** application-owned discovery port, serial OS metadata provider, `devices serial` CLI and manual desktop Refresh/inspection. Missing/duplicate USB serial numbers stay explicit; empty, failed, ambiguous and oversized results are distinct. Refresh clears previous selection; stale replies cannot restore it. No automatic probe, role/capability inference, connection or TX. macOS CLI listing checked; native walkthrough, Windows/Linux enumeration, real-board identity and general provider binding remain open. The separate A2 process-local binding editor does not infer targets from discovery. See the [discovery checkpoint](plans/read-only-device-discovery.md) and [Hardware slice](plans/hardware-device-list.md). | A2 discovery subset; professional providers remain L4 |
 | L1 | Physical CAN FD, then CAN XL, adapter and HIL validation—one explicit capability profile at a time, only with suitable controller/transceiver hardware. | M1, a suitable FD/XL-capable interface/bench |
-| L2 | **Requested priority: ARXML CAN definition import and trace/chart analysis**, independent of the selected CAN adapter. First specify a supported release/content profile using an approved anonymized or owned toy example, including reference/unsupported-content diagnostics and raw-linked decoding. Not implemented; not full AUTOSAR-project execution. BLF and MF4 remain separate later compatibility profiles. | D1, F7; first servo demo does not depend on this importer |
+| L2 | **Bounded ARXML import and virtual analysis implemented:** reference validation, named values, scaling/units, matrix inspection and limited FD support. See the [importer profile](plans/arxml-virtual-trace.md) and its extensions. Broader company-matrix compatibility and export remain explicit follow-ups; no general AUTOSAR claim. A bounded BLF read/write profile is implemented; broader BLF and MF4 remain planned. | D1, F7; existing importer supports owned ticket examples |
 | L3a | Declarative panels and declarative ECU/scenario rules. Start with a small versioned Cansim-owned panel definition and typed signal/action bindings; later add a drag-and-drop editor with explicit wiring. Keep the editor and running panel separate from the rest-bus engine. Panel actions use application commands and existing authority/audit policy, never direct adapter access. | M4, M5 |
 | L3b | Later runtime scripting/custom-model extension evaluation, separate from WT1's selected Python definition generator. Common panels/periodic/receive rules execute natively and saved generated definitions run without Python. Choose an extension against one concrete unmet behavior; no live Python runtime or native ABI selected. | F5, M5, L3i, WT6 |
 | L3i | CAPL-replacement authoring experience: WT1–WT4 use Python as a definition/generation frontend and Rust as the behavior engine. No Python-to-native translator; no user async requirement for basic definitions or panels. Validate the small generated definition and native semantics through one virtual tracer before expanding its vocabulary. | D6, L3a; see WT1–WT6 above. |
 | L3c | MCP-style local AI diagnostic and artifact review/preview workflow. | F5, M5 | A model can query typed, bounded Cansim facts—workspace configuration, adapter capabilities, command/audit state, recording health, trace ranges, and diagnostic run summaries—without scraping the GUI or treating console logs as protocol truth. Virtual actions remain separate from explicitly authorized physical actions. |
+| L3k | Workspace-driven ticket reproduction: supported ARXML identities plus explicit scenario stimuli/timing/assertions, virtual-first execution, original-evidence reports and a saved regression test. Human and MCP clients use the same owner and verdict semantics. Workspace-selectable physical capture policy does not authorize scenario TX or external ticket updates. [Workflow and acceptance](plans/ticket-reproduction-workflow.md). | L2 supported importer profile, L3a/L3c/L3i, M2/M4/M5; physical stimulus separately scoped |
 | L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |
 | L3f | Optional CAN arbitration/load/timing model with documented assumptions and a concrete latency/load use case. | M6, D3 |
@@ -900,3 +972,82 @@ no customer ECU project or proprietary CANoe configuration is required.
   corpus/privacy policy. Promote demonstrated Cansim defects to focused
   regressions in separately scoped repairs. Completion covers only the selected
   scenario and semantics, not general CANoe equivalence or HIL acceptance.
+
+### C5 finite telemetry fixture — 2026-11-14
+
+[Finite fixture](plans/c5-finite-ecu-telemetry.md): separate ECU profile and
+durable exact-payload authorization helper. Software checks and cross-build do
+not establish physical acceptance. Next: shared background wire3 capture, archive
+result/status and equivalent desktop/API access. Product activation remains
+explicit and virtual remains default; no general ECU transmit automation added.
+
+### C5 shared background receive — 2026-11-14
+
+[Shared application operations](architecture/gateway-background-receive-v3.md)
+provide asynchronous source lifecycle, passive bounded pages and separate finite
+archive jobs. Next acceptance: native provider and equivalent UI/MCP operations
+using this owner, with selected target/fresh nonce and shared registry. No second
+receive engine, automatic physical connection or live-journal claim.
+
+
+### Native trace interchange checkpoint — 2026-11-14
+
+ASC first bounded profile implemented through shared UI/MCP services: 64
+Classic/FD frames, native read/write, source-line provenance and explicit
+metadata-loss receipts. Independent owned fixture and malformed input checks;
+see [profile](user-guide/asc-interchange.md). Pending: large traces, additional
+ASC variants, `.csrs` journal export/loss mapping and native save integration.
+Next eligible interchange slice: native bounded BLF read/write. Actual CANoe
+acceptance requires the selected version and remains a separate joint check.
+
+
+### BLF first profile and TRACE-BLF-UI — 2026-11-14
+
+Native one-container BLF import/export and read-only MCP/CLI are implemented;
+[profile](user-guide/blf-interchange.md) states exact object/version and bounds.
+Next immediate autonomous slice TRACE-BLF-UI: binary file selection and shared
+trace inspection in the desktop, plus an explicit native export-save workflow
+for ASC/BLF with cancellation, stale-selection and no-overwrite tests. Existing
+MCP returns bytes for client-managed saving. More objects/multi-container and
+large traces follow separately; actual CANoe acceptance still needs joint access.
+
+### TRACE-BLF-UI implemented — 2026-11-14
+
+[Offline trace files](user-guide/offline-trace-files.md) now opens binary BLF
+and ASC, shows shared native inspection, and saves a new normalized file with
+explicit metadata loss acceptance. Cancellation and no-overwrite publication
+are tested; the MCP client retains responsibility for saving returned bytes.
+Larger/multi-container BLF and independent CANoe-version acceptance remain open.
+Next approved software slice: C5 workspace receive owner and shared UI/MCP policy.
+
+### C5 capture definition implemented — 2026-11-14
+
+The [inert workspace definition](user-guide/capture-workspace-definition.md)
+roundtrips target and saved physical-capture policy with strict validation and
+shared read-only MCP/CLI inspection. It never installs a workspace or grants
+hardware access. Next C5-CAPTURE-OWNER supplies native settings, shared runtime
+grant lifetime/revocation and finite source lifecycle under the approved policy;
+virtual tests precede any separately authorized physical acceptance.
+
+### C5 capture runtime owner implemented — 2026-11-14
+
+The [shared owner](architecture/capture-workspace-owner.md) enforces reviewed
+workspace/target scope, one-use/repeated explicit grants, revocation, fault review
+and bounded receipt release. Actual SDK fixture bytes cross the C5 provider and
+existing background worker through saved archive reopen. Public native settings
+and MCP physical actions are the next C5-CAPTURE-INTEGRATION slice; no UI or
+physical acceptance is implied by the offline owner tests.
+
+### C5-CAPTURE-INTEGRATION software implementation — 2026-11-14
+
+The [finite capture workspace](user-guide/c5-capture-workspace.md) now supplies
+native definition/load/create-new save, operator approval, common UI/MCP status,
+Start/Stop, raw evidence pages, archive jobs and explicit receipt release. The
+authenticated optional capture bridge cannot self-enable or widen scope; queued
+revocation has deterministic actual-bridge coverage. See the
+[integration receipt](plans/capture-workspace-integration.md) for final checks.
+Physical integrated-route acceptance, live charts, growing capture and capture
+archive catalogue/reopen remain pending; no TX or incident closure is claimed.
+Next eligible agreed software work: scenario/report batches and fixture-first
+native Jira import. Real Jira authentication, CANoe-version acceptance and HIL
+remain joint checks; do not invent missing credentials or customer fixtures.

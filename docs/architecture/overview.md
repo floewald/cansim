@@ -8,6 +8,21 @@ it must not own capture, timing, or protocol truth.
 
 ## Current implementation boundary
 
+The software-only [wire3 finite receive owner](gateway-receive-owner-v3.md)
+adds explicit selected-profile discovery/capture/Stop, bounded original I/O and
+immutable full-FD receipts with private post-close save/reopen. It reserves the
+shared application connection before opening, has no retries or TX, and keeps
+late/faulted evidence separate from readiness. The
+[background operations](gateway-background-receive-v3.md) add non-blocking
+lifecycle/status/pages and independent finite export jobs. A separately authorized
+[twenty-frame physical receipt](../plans/c5-wire3-first-capture.md) now verifies
+finite FD64 byte preservation; it does not establish long-running reliability.
+The [configured C5 provider](../plans/c5-configured-receive-provider.md) resolves
+explicit FD intent into that same worker. The separate
+[finite capture workspace](../user-guide/c5-capture-workspace.md) adds native
+settings and optional MCP access through one authority/evidence owner. Continuous
+recording and physical acceptance of the integrated route remain pending.
+
 The bounded [virtual project checkpoint](../plans/multi-network-workspace-architecture.md#definition-checkpoint-evidence)
 validates a separate v1 CAN topology document with multiple networks, participants,
 ports and explicit connections. A bounded isolated virtual probe composes that
@@ -1245,3 +1260,44 @@ replacing it and leaves the saved baseline and active-run copy untouched.
 Original Python stays external and is never executed by open/import.
 See the [servo workbench concept](../plans/servo-workbench-cycle.md) and
 [workflow guide](../user-guide/workbench-reset.md) for boundaries and evidence.
+The [wire3 portable receive runtime](gateway-receive-runtime-v3.md) now provides
+bounded firmware-side capture ownership, full FD evidence and passive Failed
+state reporting with first-fault retention. Actual C runtime transcripts compose
+with the shared host owner and offline archives. SDK binding and physical
+acceptance remain pending; this is not a deployed C5 product transport.
+
+
+## Passive ASC interchange
+
+The application owns the imported trace records and `CanTraceCodec` port;
+`cansim-trace-asc` is an outward adapter using validated core CAN frames.
+Automation/native composition roots provide it to the same inspect/export
+services. Imported external frames retain source digest and line numbers and
+are never fabricated into live session journal observations. UI/MCP share
+strict profile validation and explicit export-loss acceptance. There is no
+filesystem, engine or hardware mutation in these operations. See the
+[bounded profile and non-claims](../user-guide/asc-interchange.md).
+
+
+The sibling `cansim-trace-blf` adapter implements the application-owned binary
+trace port. The common source-reference enum distinguishes text lines from
+binary header bytes and decompressed container/object offsets; existing ASC
+JSON retains source-line fields. Native BLF has no filesystem or hardware
+access. Read-only MCP/CLI compose the same strict application service. The
+[native file view](../user-guide/offline-trace-files.md) adds explicit file
+selection and create-new save without changing imported evidence.
+
+The separate `CaptureWorkspaceDefinition` holds saved identity, target and
+physical-capture policy only. `cansim-workspace-local` provides strict bounded
+JSON, with provider validation supplied by the composition root. The read-only
+MCP/CLI inspector supplies the existing C5 receive provider; no adapter-specific
+rate rules move inward and no parser constructs a live grant or source owner.
+Native settings use that same codec under [the policy contract](workspace-automation-policy.md).
+
+The [capture workspace runtime](capture-workspace-owner.md) supplies a shared
+application authority/evidence owner, with a host-only approval capability and
+client capture operations. The serial adapter implements its inward provider
+port using the existing C5 selection/background worker. Native settings and
+optional authenticated MCP capture use that same owner and host-managed archive
+export. Per-connection revocation is checked under its admission lock; host
+approval never becomes a client tool. Saved definitions never create authority.

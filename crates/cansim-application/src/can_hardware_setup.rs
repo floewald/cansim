@@ -11,6 +11,7 @@ pub struct CanChannelBinding {
     endpoint: String,
     channel: u8,
     nominal_bitrate_bps: u32,
+    data_bitrate_bps: Option<u32>,
 }
 impl CanChannelBinding {
     pub fn new(
@@ -49,7 +50,30 @@ impl CanChannelBinding {
             endpoint,
             channel,
             nominal_bitrate_bps,
+            data_bitrate_bps: None,
         })
+    }
+    /// Explicit FD intent. This does not negotiate or configure a controller.
+    /// Each installed provider must still validate both desired bitrates.
+    pub fn new_fd(
+        network: impl Into<String>,
+        provider: impl Into<String>,
+        endpoint: impl Into<String>,
+        channel: u8,
+        nominal_bitrate_bps: u32,
+        data_bitrate_bps: u32,
+    ) -> Result<Self, CanSetupError> {
+        if data_bitrate_bps == 0 {
+            return Err(CanSetupError::InvalidField("data bitrate"));
+        }
+        let mut binding = Self::new(network, provider, endpoint, channel, nominal_bitrate_bps)?;
+        binding.data_bitrate_bps = Some(data_bitrate_bps);
+        Ok(binding)
+    }
+    /// None is Classic-only intent; Some retains the selected FD data rate.
+    #[must_use]
+    pub const fn data_bitrate_bps(&self) -> Option<u32> {
+        self.data_bitrate_bps
     }
     #[must_use]
     pub fn network(&self) -> &str {

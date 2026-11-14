@@ -7,22 +7,27 @@ pub mod bench_lease;
 pub mod events;
 /// Deterministic in-memory gateway stream for physical-adapter contract tests.
 pub mod fake_gateway;
+pub mod gateway_capabilities_v3;
 /// Pure v2 evidence admission; explicit guarded-evidence mode grants no TX authority.
 pub mod gateway_capture_admission_v2;
+pub mod gateway_capture_admission_v3;
 /// Strict H1.4a receive-side device payloads; no serial or transmit capability.
 pub mod gateway_device_payload;
 /// Pure v2 session-tagged receive grammar; no current-session admission.
 pub mod gateway_evidence_payload_v2;
+pub mod gateway_evidence_payload_v3;
 /// Optional, read-only first-fault snapshots; no recovery or session authority.
 pub mod gateway_fault_payload_v2;
 /// Bounded COBS/CRC-32C envelope codec for a future ESP32 gateway stream.
 pub mod gateway_packet;
 /// Explicit v2 envelope codec only; no session, serial or transmit authority.
 pub mod gateway_packet_v2;
+pub mod gateway_packet_v3;
 /// Explicit schema2 reset/previous-boot diagnostics, never live health evidence.
 pub mod gateway_restart_payload_v2;
 /// Pure v2 session-control grammar; no lifecycle, transport or authority.
 pub mod gateway_session_payload_v2;
+pub mod gateway_session_payload_v3;
 pub mod gateway_tx_control;
 /// Pure scoped v2 H2 request/result grammar; no grant or controller action.
 pub mod gateway_tx_payload_v2;
@@ -36,6 +41,7 @@ pub mod recording;
 pub mod recording_size;
 /// Finite historical RX-v2 evidence, distinct from live authority and v1 facts.
 pub mod session_v2_recording;
+pub mod session_v3_recording;
 
 pub use bench_lease::{
     BenchGrant, BenchGrantId, BenchGrantScope, BenchLease, BenchLeaseAdmission, BenchLeaseError,

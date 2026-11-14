@@ -5,8 +5,11 @@ import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
 import { VirtualWorkspaceRecordings, recordingWriteCount, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
+import { CaptureWorkspace } from "./CaptureWorkspace";
+import { AscInspector } from "./AscInspector";
 import { MatrixExplorer } from "./MatrixExplorer";
 import { VirtualMotorProject } from "./VirtualMotorProject";
+import { LocalTicket } from "./LocalTicket";
 import { VirtualFdArxmlDemo } from "./VirtualFdArxmlDemo";
 import { VirtualCanLinDemo } from "./VirtualCanLinDemo";
 import { VirtualArxmlWatch, type WatchFocusIdentity } from "./VirtualArxmlWatch";
@@ -213,6 +216,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
   const [discardConfirmation, setDiscardConfirmation] = useState<Snapshot | null>(null);
   const [matrixStatus, setMatrixStatus] = useState<string | null>(null);
   const [projectStatus, setProjectStatus] = useState<string | null>(null);
+  const [ticketStatus, setTicketStatus] = useState<string | null>(null);
   const [fdStatus, setFdStatus] = useState<string | null>(null);
   const [mixedStatus, setMixedStatus] = useState<string | null>(null);
   const [selectedRaw, setSelectedRaw] = useState<string | null>(null);
@@ -540,8 +544,10 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       </ol><p className="signal-source">Configuration view of the fixed virtual model. No physical connection or ECU presence is inferred.</p>
     </section> : <p className="virtual-topology-empty">Open a virtual workspace to see its network setup.</p>}
     <p className="signal-source">This active servo topology is fixed. The separate project and protocol examples below have their own virtual-only setup.</p>
+    <details aria-label="Physical C5 capture"><summary>Physical C5 capture workspace</summary><CaptureWorkspace /></details>
     <div className="virtual-bench-tools" aria-label="More virtual setup tools">
       <p>Explore definitions or prepare separate virtual examples. These tools do not change the active run.</p>
+      <details aria-label="Offline trace files"><summary>Offline trace files</summary><AscInspector /></details>
       <details aria-label="Matrix explorer"><summary>Matrix explorer <span role="status">{matrixStatus}</span></summary>
         <MatrixExplorer onStatusChange={setMatrixStatus} />
       </details>
@@ -570,7 +576,8 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       {draftSavedPath && <p role="status">{draftSavedPath.earlier ? `Saved earlier draft: ${draftSavedPath.path}; current draft or destination has changed.` : `Saved new workspace: ${draftSavedPath.path}`}</p>}
     </section>
       </details>
-      <details aria-label="Isolated protocol examples"><summary>Isolated protocol examples <span role="status">{[fdStatus, mixedStatus, linBusy ? "LIN example: running" : linError ? `LIN example: ${linError}` : null, demoBusy ? "Two-motor example: running" : demoError ? `Two-motor example: ${demoError}` : null].filter(Boolean).join(" · ")}</span></summary>
+      <details aria-label="Isolated protocol examples"><summary>Isolated protocol examples <span role="status">{[ticketStatus, fdStatus, mixedStatus, linBusy ? "LIN example: running" : linError ? `LIN example: ${linError}` : null, demoBusy ? "Two-motor example: running" : demoError ? `Two-motor example: ${demoError}` : null].filter(Boolean).join(" · ")}</span></summary>
+        <LocalTicket onStatusChange={setTicketStatus} />
         <VirtualFdArxmlDemo onStatusChange={setFdStatus} />
         <VirtualCanLinDemo onStatusChange={setMixedStatus} />
     <section aria-label="Virtual LIN demonstration">

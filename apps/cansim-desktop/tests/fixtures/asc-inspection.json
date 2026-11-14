@@ -1,0 +1,188 @@
+{
+  "api_version": 1,
+  "capture_fidelity": "unknown_external",
+  "clock": "asc_absolute_offset_ns",
+  "frames": [
+    {
+      "at_ns": "0",
+      "channel": 1,
+      "direction": "Rx",
+      "frame": {
+        "data": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "dlc": 8,
+        "extended": false,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 257
+      },
+      "source_line": 6
+    },
+    {
+      "at_ns": "100000000",
+      "channel": 2,
+      "direction": "Tx",
+      "frame": {
+        "data": null,
+        "dlc": 8,
+        "extended": true,
+        "fd_flags": null,
+        "frame_form": "classic_remote",
+        "identifier": 257
+      },
+      "source_line": 7
+    },
+    {
+      "at_ns": "200000000",
+      "channel": 1,
+      "direction": "Rx",
+      "frame": {
+        "data": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "dlc": 9,
+        "extended": false,
+        "fd_flags": {
+          "bit_rate_switch": false,
+          "error_state_indicator": "error_passive"
+        },
+        "frame_form": "fd_data",
+        "identifier": 258
+      },
+      "source_line": 8
+    },
+    {
+      "at_ns": "1234567000",
+      "channel": 2,
+      "direction": "Tx",
+      "frame": {
+        "data": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63
+        ],
+        "dlc": 15,
+        "extended": true,
+        "fd_flags": {
+          "bit_rate_switch": true,
+          "error_state_indicator": "error_passive"
+        },
+        "frame_form": "fd_data",
+        "identifier": 536870911
+      },
+      "source_line": 9
+    },
+    {
+      "at_ns": "1234567000",
+      "channel": 1,
+      "direction": "Rx",
+      "frame": {
+        "data": [],
+        "dlc": 0,
+        "extended": false,
+        "fd_flags": null,
+        "frame_form": "classic_data",
+        "identifier": 0
+      },
+      "source_line": 10
+    }
+  ],
+  "losses": [
+    {
+      "description": "Original origin label replaced by nominal epoch: date Sat Nov 14 00:00:00.0 2026",
+      "source_line": 1
+    },
+    {
+      "description": "Internal-event declaration normalized; completeness unknown: internal events logged",
+      "source_line": 3
+    },
+    {
+      "description": "Original origin label replaced by nominal epoch: Begin Triggerblock Thu Jan 01 00:00:00.0 1970",
+      "source_line": 4
+    }
+  ],
+  "ownership": "isolated_import",
+  "profile": "asc-hex-absolute-can-v1",
+  "source_digest": "231be22d2bfdbfa784d8ec75e6a03dc844d6bdac6ee3ff92eacb3de90e19eaba",
+  "timestamp_precision_ns": "1000"
+}

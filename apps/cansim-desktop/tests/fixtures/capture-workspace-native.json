@@ -1,0 +1,34 @@
+{
+  "api_version": 1,
+  "attempt": null,
+  "authority": "Finite capture only; no application TX, reset, flash or automatic retry. A request or resource close is not confirmed device Stop.",
+  "definition": {
+    "id": "c5-receive-example",
+    "name": "C5 receive workspace",
+    "policy": "read_only",
+    "target": {
+      "channel": 0,
+      "data_bitrate_bps": 2000000,
+      "endpoint": "/dev/REPLACE-ME",
+      "network": "CAN FD",
+      "nominal_bitrate_bps": 500000,
+      "provider": "esp32-c5-wire3-rx"
+    }
+  },
+  "fault": null,
+  "grant": "disabled",
+  "limits": {
+    "lifetime_ms": [
+      1,
+      30000
+    ],
+    "page_records": 32,
+    "retained_attempts": 1
+  },
+  "next_attempt": "1",
+  "scope": {
+    "grant_epoch": "1",
+    "instance": "1",
+    "revision": "1"
+  }
+}

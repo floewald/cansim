@@ -2,6 +2,10 @@
 
 ESP32 firmware belongs here, isolated from desktop/simulator code.
 
+The [C5 CAN FD reference](c5-fd-reference/README.md) separates a synthetic
+gateway/ECU exchange on the Mac from ESP32-C5 image builds. Its board and
+wire acceptance are pending.
+
 The separate [Rust gateway experiment](rust-gateway/README.md) has standalone
 Rust-on-ESP-IDF RX and explicit guarded-target profiles, not a replacement
 default for the C gateway. Its build-only tooling never flashes or opens

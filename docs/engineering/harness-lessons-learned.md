@@ -9,6 +9,28 @@ epoch and checks it before replacing a draft or rebinding a saved version.
 The regression delays Open through both transitions and verifies that the
 original draft, saved ID and baseline survive. For Save, a completed disk
 write and applying its reply to the current editor are separate outcomes.
+## 2026-11: Durable admission and supervision need real failure boundaries
+
+The active C5 bench review found that an unbuffered audit write can be short
+without raising. Write the entire authorization and verify sync before enabling
+either peer; preserve original, cleanup and later transcript-write failures
+without reporting success early. Inject partial/zero writes and sync failures.
+A second finding showed that a priority-4 controller worker could starve its
+priority-1 UART supervisor during an SDK spin. Verify actual task priorities,
+not just the existence of separate tasks. A higher-priority supervisor still
+cannot preempt an IRQ-disabled SDK wait or prove physical quiescence; watchdog
+and startup-timeout claims remain separate from application expiry.
+
+
+## 2026-11: Count driver error events and verify source shutdown
+
+The C5 TWAI monitor review found that the v5.5.5 driver can deliver an
+error callback with a zero flag mask. Count callback events independently
+of their flags. If the driver partially starts and disable fails, preserve
+the node and its callback storage until shutdown is confirmed. A console-free
+image needs retained phase/error state to distinguish a setup failure from
+a clean capture with zero samples. Check these cases with a fake driver
+before attributing any result to the wire.
 
 ## 2026-10: First-fault preservation must not keep an uncertain writer open
 
@@ -1055,3 +1077,49 @@ handle. Preserve the attempt if archival fails, and never release an uncertain
 operation to manufacture capacity. Test eight failures, release, then a ninth
 fake opening. Also test an archive write failure and a stale handle after the
 replacement opens.
+## Capture readers must enforce the producer's record boundaries
+
+For a finite console or debugger export, a matching count alone can combine a
+previous boot's record with the next capture, or hide an omitted error event.
+Start at the actual summary, validate ordered record indexes and retained byte
+counts, and retain the original log. Exercise a truncated capture joined to
+the next boot and an omitted interrupting record as near misses.
+
+## 2026-11: Linearize revocation against software admission
+
+A final boolean check before a driver call leaves a check-to-call race: another
+thread or interrupt can revoke between the two. For a finite operation, use one
+atomic gate to order reservation against closure, and preserve closure when
+releasing the reservation. Name the limit precisely: a call reserved first can
+still reach the SDK or bus after revocation. Count software reservations, SDK
+acceptance and completion separately; keep buffers alive through uncertainty.
+Test closure before reservation, after reservation and inside the driver call.
+Never solve this by disabling interrupts around a potentially blocking SDK call.
+
+## 2026-11: Recheck cancellation between blocking operations
+
+A loop-level cancellation check does not fence every operation within that loop.
+A Stop write can block while Shutdown or a lifetime deadline arrives; recheck
+after it returns before starting a separate read. Test with the exact write
+blocked, then cancel, release it and assert no additional I/O or invented Stop
+confirmation. Keep already-entered operations distinct from unstarted ones.
+
+## 2026-11: Make regression reports independently interpretable
+
+A ticket verdict needs usable implementation identity and explicit fault/evidence
+intervals in both machine and human views. An optional unset build field is not
+identity. Label source-profile hashes separately from executable hashes, and
+show omitted ranges/counts beside an inconclusive verdict. Test the producer's
+real report through the frontend and API rather than relying on a plausible
+handwritten report fixture.
+
+## 2026-11: Test queued client revocation at actual admission
+
+The capture integration review required more than launch-flag checks: an
+already-queued request can cross a later access change. Pause an actual bridge
+Start immediately before the application admission lock, revoke its connection
+or replace/disable the workspace, then release and assert zero provider opens.
+Also test the inverse ordering: work already admitted stays attributable and
+revocation must not fabricate Stop. Passive UI polling may update observations,
+but must not acknowledge uncertainty from a lost control reply; only an explicit
+recovery action clears that presentation latch.

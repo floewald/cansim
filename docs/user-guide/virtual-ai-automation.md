@@ -5,6 +5,11 @@ motor workspace**, or run a separate standalone workspace. Both reuse the same
 Rust application owner and simulation rules. Neither accesses ESPs, controls
 the servo, or fixes the parked gateway fault.
 
+This guide covers the virtual-only profile. The separately enabled
+[C5 capture profile](c5-capture-workspace.md) adds finite physical receive through
+the same desktop owner used by its native view, with a distinct operator grant.
+Virtual permission never widens to that profile.
+
 ## Attach to the desktop workspace
 
 Build the adapter once from the repository root:

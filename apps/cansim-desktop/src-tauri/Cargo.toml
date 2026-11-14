@@ -20,3 +20,7 @@ serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 serialport = { version = "4.10.1", default-features = false }
 tauri = { version = "2", features = [] }
+
+base64 = "0.22"
+rfd = "0.17.2"
+tempfile = "3"

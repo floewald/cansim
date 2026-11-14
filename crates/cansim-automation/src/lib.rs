@@ -1,11 +1,20 @@
 #![forbid(unsafe_code)]
 
-//! Local stdio adapter for the version1 virtual application API. No device or
-//! filesystem tool is exposed. See docs/plans/virtual-automation-mcp.md.
+//! Local stdio adapter for shared application services. Virtual-only by default;
+//! an explicitly attached capture profile exposes finite, host-approved receive
+//! and managed receipt export, never arbitrary device or filesystem access.
 
+mod capture_runtime;
+pub use capture_runtime::{
+    CaptureApi, CaptureScopeDto, CaptureTargetDto, capture_definition_json, capture_snapshot_json,
+};
+mod capture_workspace;
+pub use capture_workspace::inspect_capture_workspace_json;
 mod bridge;
+mod local_ticket;
 mod owner;
 mod projection;
+pub use local_ticket::{local_ticket_batch_json, local_ticket_report_json};
 mod protocol;
 mod tools;
 pub use bridge::{BridgeInfo, DesktopBridge, DesktopClient};
@@ -248,6 +257,8 @@ struct Empty {}
 pub struct McpServer {
     pub(crate) backend: Backend,
     pub(crate) allow_control: bool,
+    pub(crate) capture: Option<CaptureApi>,
+    pub(crate) allow_physical_capture: bool,
     pub(crate) instance: String,
     initialized: bool,
     ready: bool,
@@ -295,20 +306,29 @@ impl McpServer {
     /// Attach only to an explicitly enabled desktop. Failure never creates an
     /// independent engine, and a client flag cannot widen desktop permission.
     pub fn attach(endpoint: &str, token: &str, allow_control: bool) -> Result<Self, String> {
+        Self::attach_with_capture(endpoint, token, allow_control, false)
+    }
+    pub fn attach_with_capture(
+        endpoint: &str,
+        token: &str,
+        allow_control: bool,
+        allow_physical_capture: bool,
+    ) -> Result<Self, String> {
         let client = DesktopClient::connect(endpoint, token)?;
         let instance = client.info().instance_id.clone();
         let allow_control = allow_control && client.info().allow_control;
-        Ok(Self::from_backend(
-            Backend::Desktop(client),
-            allow_control,
-            instance,
-        ))
+        let allow_physical_capture = allow_physical_capture && client.info().allow_physical_capture;
+        let mut server = Self::from_backend(Backend::Desktop(client), allow_control, instance);
+        server.allow_physical_capture = allow_physical_capture;
+        Ok(server)
     }
 
     fn from_backend(backend: Backend, allow_control: bool, instance: String) -> Self {
         Self {
             backend,
             allow_control,
+            capture: None,
+            allow_physical_capture: false,
             instance,
             initialized: false,
             ready: false,
@@ -408,9 +428,7 @@ impl McpServer {
             }
             "tools/list" => {
                 params::<protocol::ModernEmpty>(request.params.as_deref()).map_err(invalid)?;
-                Ok(
-                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_)),self.recording_jobs()),"ttlMs":0,"cacheScope":"private"}),
-                )
+                Ok(json!({"tools":self.tool_catalogue(),"ttlMs":0,"cacheScope":"private"}))
             }
             "tools/call" => {
                 let call: protocol::ModernToolCall =
@@ -422,7 +440,9 @@ impl McpServer {
     }
 
     fn instructions(&self) -> &'static str {
-        if self.recording_jobs() {
+        if self.has_capture() {
+            "Cansim API v1. Shared desktop virtual and optional finite physical capture workspace. Capture tools require separate host capability, client --allow-physical-capture and current operator-reviewed workspace grant. Never self-enable, reset, flash or retry a lost request. Inspect exact capture scope/target/ordinal; Start admission is not Ready, Stop request is not confirmation, export is separate. EOF leaves admitted work intact; revocation prevents new admission. No application TX or arbitrary filesystem paths."
+        } else if self.recording_jobs() {
             "Cansim API v1. Shared desktop virtual workspace with bounded Cansim application jobs, not MCP tasks. Inspect exact session/revision before mutation. A running job is admission, not completion; poll its ID and never retry blindly. Busy refuses competing mutation including Stop; Stop cannot preempt storage writes. Only host-owned recording/inspection IDs, no paths. Revocation blocks new admission; admitted jobs and desktop runs survive client EOF. No physical authority or runtime Python."
         } else if matches!(self.backend, Backend::Standalone(_)) {
             "Cansim API v1. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
@@ -462,9 +482,7 @@ impl McpServer {
         match request.method.as_str() {
             "tools/list" => {
                 params::<Empty>(request.params.as_deref()).map_err(invalid)?;
-                Ok(
-                    json!({"tools":tools::catalogue(self.allow_control, !matches!(self.backend, Backend::Standalone(_)),self.recording_jobs())}),
-                )
+                Ok(json!({"tools":self.tool_catalogue()}))
             }
             "tools/call" => {
                 let call: ToolCall = params(request.params.as_deref()).map_err(invalid)?;
@@ -511,3 +529,9 @@ pub fn serve(
         "4096-message connection limit reached; start a fresh process",
     ))
 }
+
+mod trace_interchange;
+pub use trace_interchange::{export_asc_json, inspect_asc_json};
+
+mod blf_interchange;
+pub use blf_interchange::{export_blf_json, inspect_blf_json};

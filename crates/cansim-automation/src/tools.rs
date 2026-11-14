@@ -7,6 +7,40 @@ use serde_json::{Value, json, value::RawValue};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct BinaryDocument {
+    data_base64: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryExport {
+    data_base64: String,
+    accept_metadata_loss: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TraceExport {
+    document: String,
+    accept_metadata_loss: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LocalTicketBatch {
+    baseline: String,
+    candidate: String,
+    cases: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LocalTicket {
+    model: String,
+    case: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Document {
     document: String,
 }
@@ -119,6 +153,41 @@ struct Page {
 pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Vec<Value> {
     let mut list = vec![
         tool(
+            "cansim_capture_workspace_inspect",
+            "Validate a bounded Cansim-owned physical-capture workspace proposal and return canonical JSON, policy and target. Current provider: C5 receive channel0, nominal500k/data2M. Optional policy defaults read_only; unknown/duplicate or live-grant fields refuse. Document only: no install, port open, live grant, capture or filesystem write. Live finite capture requires the separately enabled desktop capture profile; this inspector never activates it.",
+            json!({"document":{"type":"string","maxLength":8192}}),
+            &["document"],
+            true,
+        ),
+        tool(
+            "cansim_blf_inspect",
+            "Inspect bounded base64 BLF bytes. One v1 container (plain/zlib), objects1/100, 64 frames, 32768 input and8192 decoded-container bytes; unknown objects, damage or size mismatches refuse. Exact nanosecond offsets, source digest and container/object references. External fidelity unknown; no files, session mutation or hardware. Desktop offline import uses this same service.",
+            json!({"data_base64":{"type":"string","maxLength":43692}}),
+            &["data_base64"],
+            true,
+        ),
+        tool(
+            "cansim_blf_export",
+            "Return normalized uncompressed frames-only BLF in data_base64; no file write. Same bounded input as inspect. Inspect losses first, then explicitly accept omission of source origin/producer/measured metadata. Generated origin is unspecified, timing zeroes placeholders; exact frame data and offsets retained. No replay/transmission.",
+            json!({"data_base64":{"type":"string","maxLength":43692},"accept_metadata_loss":{"type":"boolean"}}),
+            &["data_base64", "accept_metadata_loss"],
+            true,
+        ),
+        tool(
+            "cansim_asc_inspect",
+            "Inspect inline bounded ASC Classic/FD frames. Hex, absolute microsecond offsets, one trigger block, 64 frames/256 lines/32768 ASCII bytes. Unsupported events refuse; external Rx/Tx labels do not prove acknowledgement or completeness. Returns original line references, source digest and export losses. No files, owner mutation or hardware.",
+            json!({"document":{"type":"string","maxLength":32768}}),
+            &["document"],
+            true,
+        ),
+        tool(
+            "cansim_asc_export",
+            "Return normalized frames-only ASC text from the same bounded input profile; no file write. Preserves frame identities/channels/directions/offsets, replaces date context with nominal epoch and timing/CRC with placeholders. Inspect losses first; accept_metadata_loss must explicitly allow omitted metadata. No replay or transmission.",
+            json!({"document":{"type":"string","maxLength":32768},"accept_metadata_loss":{"type":"boolean"}}),
+            &["document", "accept_metadata_loss"],
+            true,
+        ),
+        tool(
             "cansim_capabilities",
             "Read API version, policy, bounds and non-capabilities. No device access or time advance.",
             json!({}),
@@ -217,6 +286,8 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_virtual_motor_project_run", "Run an inline validated motor-target-v1 virtual project for exactly 100 ms in a private session. Requires virtual-control permission. Returns the complete frozen topology and bindings with network/source-labelled original observations. One command per motor, one motor per network; no recording, CAN FD behavior, LIN, filesystem or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual motor project JSON, at most 49152 UTF-8 bytes; encoded request must also fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}), &["document"], false),
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
             tool("cansim_virtual_lin_demo", "Run a finite, isolated logical LIN schedule for 50 ms of virtual time. Requires virtual-control permission and does not change the CAN workspace. Returns separate original header and enhanced-checksum response facts; no LDF, shared CAN clock, recording or hardware.", json!({}), &[], false),
+            tool("cansim_local_ticket_compare", "Compare 1–7 unique owned LOCAL-001 cases in selection order, once per baseline/candidate built-in model. Requires virtual control. Independent finite sessions; no active workspace mutation, files, Jira or hardware. Returns both original reports per row; references/clocks are row-and-side local. Inconclusive is never pass. No retries/cancellation; disconnect does not undo admitted work.", json!({"baseline":{"type":"string","enum":["faulty","corrected"]},"candidate":{"type":"string","enum":["faulty","corrected"]},"cases":{"type":"array","minItems":1,"maxItems":7,"uniqueItems":true,"items":{"type":"string","enum":["missing","at_deadline","wrong_bus","extended_id","wrong_form","wrong_length","evidence_gap"]}}}), &["baseline","candidate","cases"], false),
+            tool("cansim_local_ticket_run", "Run owned LOCAL-001 in an isolated finite virtual session. Choose a faulty/corrected model and a controlled input case; returns original frames, delivery decisions, freshness checks and pass/fail/inconclusive verdict. Requires virtual control; does not alter the active workspace, access files, publish tickets or touch hardware.", json!({"model":{"type":"string","enum":["faulty","corrected"]},"case":{"type":"string","enum":["missing","at_deadline","wrong_bus","extended_id","wrong_form","wrong_length","evidence_gap"]}}), &["model","case"], false),
             tool("cansim_virtual_fd_arxml_demo", "Run one isolated virtual CAN FD observation and decode it using the owned ARXML example. Requires virtual-control permission; returns original raw identity, flags and bytes plus source-identified interpretation; no current-workspace change, file access, recording, hardware or wire timing.", json!({}), &[], false),
             tool("cansim_virtual_can_lin_demo", "Run existing CAN motor and LIN slot fixtures on one shared deterministic scheduler for 50 ms. Requires virtual-control permission. Returns ordered typed original facts with protocol-local sequences and source identities; no active-workspace change, forwarding, recording, LDF, hardware or wire timing.", json!({}), &[], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement and an unsaved recording; Save or explicitly discard it first. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
@@ -285,6 +356,8 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             && entry["name"] != "cansim_virtual_two_motor_demo"
             && entry["name"] != "cansim_virtual_lin_demo"
             && entry["name"] != "cansim_virtual_fd_arxml_demo"
+            && entry["name"] != "cansim_local_ticket_run"
+            && entry["name"] != "cansim_local_ticket_compare"
             && entry["name"] != "cansim_virtual_can_lin_demo"
             && entry["name"] != "cansim_arxml_select"
             && entry["name"] != "cansim_arxml_clear"
@@ -533,13 +606,14 @@ impl McpServer {
     }
 
     pub(crate) fn call_tool(&mut self, name: &str, raw: &RawValue) -> Result<Value, String> {
-        if !catalogue(self.allow_control, self.is_shared(), self.recording_jobs())
+        if !self
+            .tool_catalogue()
             .iter()
             .any(|tool| tool["name"] == name)
         {
             return Err("tool unavailable under this launch policy".into());
         }
-        let allowed_tools = catalogue(self.allow_control, self.is_shared(), self.recording_jobs());
+        let allowed_tools = self.tool_catalogue();
         if let Backend::Desktop(client) = &mut self.backend {
             let mut response = client.call_tool(name, raw)?;
             if name == "cansim_capabilities"
@@ -547,7 +621,9 @@ impl McpServer {
             {
                 // Desktop grant and local launch restriction both apply. Do
                 // not report write permission merely because the host has it.
-                capabilities["read_only"] = json!(!self.allow_control);
+                capabilities["read_only"] =
+                    json!(!self.allow_control && !self.allow_physical_capture);
+                capabilities["physical_capture_control"] = json!(self.allow_physical_capture);
                 capabilities["tools"] = json!(
                     allowed_tools
                         .iter()
@@ -559,6 +635,59 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if name.starts_with("cansim_capture_") && name != "cansim_capture_workspace_inspect" {
+            let api = self
+                .capture
+                .as_ref()
+                .ok_or("physical capture capability unavailable")?;
+            return Ok(match api.call(name, raw) {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_capture_workspace_inspect" {
+            let input: Document = params(Some(raw))?;
+            return Ok(
+                match crate::inspect_capture_workspace_json(&input.document) {
+                    Ok(value) => result(value),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+        if name == "cansim_blf_inspect" {
+            let input: BinaryDocument = params(Some(raw))?;
+            return Ok(match crate::inspect_blf_json(&input.data_base64) {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_blf_export" {
+            let input: BinaryExport = params(Some(raw))?;
+            return Ok(
+                match crate::export_blf_json(&input.data_base64, input.accept_metadata_loss) {
+                    Ok(value) => result(value),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+
+        if name == "cansim_asc_inspect" {
+            let input: Document = params(Some(raw))?;
+            return Ok(match crate::inspect_asc_json(&input.document) {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_asc_export" {
+            let input: TraceExport = params(Some(raw))?;
+            return Ok(
+                match crate::export_asc_json(&input.document, input.accept_metadata_loss) {
+                    Ok(value) => result(value),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+
         if name == "cansim_arxml_inspect" {
             params::<Empty>(Some(raw))?;
             let info = match &mut self.backend {
@@ -708,6 +837,24 @@ impl McpServer {
                 capabilities["cancellation"] = json!(
                     "One application job/no queue; Busy refuses all competing mutations including Stop. Admission is not completion. Inspect retained jobs after lost replies. Revocation prevents new admissions but admitted work may finish. EOF does not cancel, Stop or Save. No automatic retry or OS-write preemption."
                 );
+            }
+            if self.has_capture() {
+                capabilities["mode"] = json!("virtual_and_physical_capture");
+                capabilities["read_only"] =
+                    json!(!self.allow_control && !self.allow_physical_capture);
+                capabilities["physical_capture_control"] = json!(self.allow_physical_capture);
+                capabilities["capture_grant"] = json!(
+                    "Inspect cansim_capture_status: tool availability is not an enabled workspace grant."
+                );
+                capabilities["unavailable"] = json!([
+                    "application transmission",
+                    "reset/flash",
+                    "AI self-approval",
+                    "arbitrary filesystem paths",
+                    "runtime Python"
+                ]);
+                capabilities["limits"]["capture_page_records"] = json!(32);
+                capabilities["limits"]["capture_lifetime_ms"] = json!([1, 30000]);
             }
             return Ok(result(capabilities));
         }
@@ -864,6 +1011,29 @@ impl McpServer {
                 Err(error) => execution_error(error),
             });
         }
+        if name == "cansim_local_ticket_compare" {
+            let input: LocalTicketBatch = params(Some(raw))?;
+            let cases: Vec<_> = input.cases.iter().map(String::as_str).collect();
+            return Ok(
+                match cansim_application::compare_local_ticket_named(
+                    &input.baseline,
+                    &input.candidate,
+                    &cases,
+                ) {
+                    Ok(report) => result(crate::local_ticket_batch_json(&report)),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+        if name == "cansim_local_ticket_run" {
+            let input: LocalTicket = params(Some(raw))?;
+            return Ok(
+                match cansim_application::run_local_ticket_named(&input.model, &input.case) {
+                    Ok(report) => result(crate::local_ticket_report_json(&report)),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
         if name == "cansim_virtual_fd_arxml_demo" {
             let _: Empty = params(Some(raw))?;
             return Ok(match cansim_application::virtual_fd_arxml_demo() {
@@ -980,5 +1150,59 @@ impl McpServer {
                 Err(error) => execution_error(error),
             },
         )
+    }
+}
+
+impl McpServer {
+    pub(crate) fn has_capture(&self) -> bool {
+        match &self.backend {
+            Backend::Desktop(c) => c.info().capture_available,
+            _ => self.capture.is_some(),
+        }
+    }
+    pub(crate) fn tool_catalogue(&self) -> Vec<Value> {
+        let mut list = catalogue(self.allow_control, self.is_shared(), self.recording_jobs());
+        if !self.has_capture() {
+            return list;
+        }
+        let decimal = json!({"type":"string","maxLength":20,"pattern":"^[0-9]+$"});
+        let scope = json!({"type":"object","additionalProperties":false,"properties":{"instance":decimal,"revision":decimal,"grant_epoch":decimal},"required":["instance","revision","grant_epoch"]});
+        let attempt = json!({"scope":scope,"attempt":decimal});
+        list.push(tool("cansim_capture_status","Inspect the exact shared finite capture workspace, reviewed target, grant, retained attempt, source fault, Stop confirmation and independent archive job. No source opening or permission change.",json!({}),&[],true));
+        list.push(tool("cansim_capture_page","Read at most32 original/classified records from the retained attempt. Full admitted CAN/FD identity is separate from raw bytes, diagnostic and unadmitted data. Host/device software clocks are not wire time. No port open.",json!({"scope":scope,"attempt":decimal,"cursor":{"type":["object","null"],"properties":{"session":decimal,"next":{"type":"integer","minimum":0}},"required":["session","next"],"additionalProperties":false},"limit":{"type":"integer","minimum":1,"maximum":32}}),&["scope","attempt","limit"],true));
+        if self.allow_physical_capture {
+            let target = json!({"type":"object","additionalProperties":false,"properties":{"network":{"type":"string","maxLength":64},"provider":{"type":"string","maxLength":64},"endpoint":{"type":"string","maxLength":256},"channel":{"type":"integer","minimum":0,"maximum":255},"nominal_bitrate_bps":{"type":"integer","minimum":1},"data_bitrate_bps":{"type":["integer","null"],"minimum":1}},"required":["network","provider","endpoint","channel","nominal_bitrate_bps"]});
+            list.push(tool("cansim_capture_start","Request one finite physical receive attempt only under an existing operator grant. Exact scope/target/next ordinal required. Single-use grant is consumed before scheduling; failure is not refunded. Maximum lifetime is a hard resource bound, not automatic confirmed Stop. No application TX/reset/retry. Inspect after uncertain reply.",json!({"scope":scope,"target":target,"attempt":decimal,"lifetime_ms":{"type":"integer","minimum":1,"maximum":30000}}),&["scope","target","attempt","lifetime_ms"],false));
+            for (name, description) in [
+                (
+                    "cansim_capture_stop",
+                    "Request Stop for the exact retained attempt under its still-live grant. Request acceptance is not Stop confirmation; inspect status. Revocation/fault refuses. No retry, reset or actuator-stop claim.",
+                ),
+                (
+                    "cansim_capture_export",
+                    "Start one archive job for the collected receipt in the host-owned recording directory. No client path or overwrite. Source origin is host supplied. Poll capture status; complete storage never restores source health.",
+                ),
+                (
+                    "cansim_capture_release",
+                    "Explicitly release the exact collected in-memory receipt. Pending source/export refuses. Saved files and fault latch remain; this does not enable the next capture.",
+                ),
+            ] {
+                list.push(tool(
+                    name,
+                    description,
+                    attempt.clone(),
+                    &["scope", "attempt"],
+                    false,
+                ));
+            }
+        }
+        for entry in &mut list {
+            if entry["name"].as_str().is_some_and(|n| {
+                n.starts_with("cansim_capture_") && n != "cansim_capture_workspace_inspect"
+            }) {
+                entry["annotations"]["openWorldHint"] = json!(true);
+            }
+        }
+        list
     }
 }

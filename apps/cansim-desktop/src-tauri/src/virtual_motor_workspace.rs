@@ -81,6 +81,9 @@ impl NativeVirtualMotorWorkspace {
             .open(definition, Some(expected))?;
         Ok(Snapshot::from_application(snapshot))
     }
+    pub(crate) fn automation_owner(&self) -> Arc<Mutex<BackgroundVirtualWorkspace>> {
+        self.0.clone()
+    }
     fn arxml_watch(
         &self,
         instance_id: &str,
@@ -1039,7 +1042,7 @@ pub(crate) struct AiAccessSnapshot {
     config: Option<String>,
 }
 
-fn automation_binary() -> Result<PathBuf, String> {
+pub(crate) fn automation_binary() -> Result<PathBuf, String> {
     let name = if cfg!(windows) {
         "cansim-automation.exe"
     } else {

@@ -10,13 +10,22 @@ permission to transmit.
 1. Open **Hardware** and select **Refresh CAN bindings** in the binding editor.
    This reads local configuration only; it does not scan USB or open a device.
 2. Enter a logical network name, choose an installed provider and enter its
-   endpoint, channel and desired nominal bitrate. Select **Save CAN binding**.
+   endpoint, channel and desired nominal bitrate. For C5, also enter the FD data
+   bitrate. Select **Save CAN binding**.
    Saving the same network name replaces its previous binding. Edit or Remove
    affects configuration only, not running attempts.
 3. The installed **ESP32 guarded v2** backend currently accepts only Classic
    CAN, channel `0`, nominal `500000` bit/s and the existing guarded firmware
    profile. These are backend limits, not measured device capabilities. Changing
    the form cannot reprogram or configure the controller.
+4. **ESP32-C5 CAN FD receive** accepts channel `0`, nominal `500000` and data
+   `2000000` bit/s as configuration only. Both rates remain visible after Edit
+   and Save/Load. The separate [C5 capture workspace](c5-capture-workspace.md)
+   provides finite native/MCP capture with its own saved definition and explicit
+   operator grant; it does not automatically import this binding table. The
+   [commissioning command](c5-wire3-commissioning.md) also remains available. Saving never flashes or
+   opens a C5 board. Switching the provider to Classic explicitly removes the FD
+   data rate from that binding; switching back shows the C5 data-rate field.
 
 A matching connection handshake checks protocol expectations; it is not proof
 of an exact flashed firmware image/hash or physical wiring quality.
@@ -45,6 +54,11 @@ the OS application-config directory. It contains desired bindings only, not
 live connection state, saved revisions, grants or audit data. Endpoints can be
 machine-specific/private; this is not a shareable full-project format.
 
+Classic entries omit `dataBitrateBps`; C5 entries retain the explicit positive
+data rate. Existing Classic version-1 files still load. Older Cansim binaries
+reject an FD-bearing file as unsupported fields instead of silently loading it
+as Classic. Missing, null or unsupported data rates on a C5 entry are refused.
+
 After restarting, Refresh the empty current setup, then select **Load saved
 setup (replace current)**. Loading validates all entries against installed
 providers before replacing the table and advancing the current revision once.
@@ -61,6 +75,10 @@ uses a synced staging file and rename, preserving the previous file if publish
 fails. No recording or hardware files are moved/deleted by these actions.
 
 ## Operate
+
+The existing guarded connection view supports Classic CAN only. It displays
+both rates for a selected C5 binding but disables Start with an explanation.
+The native boundary also rejects a forged C5 request through this Classic path.
 
 1. In the existing guarded monitor, select **Refresh CAN bindings** and explicitly
    choose the network/channel. Refresh never auto-selects or connects.
@@ -86,4 +104,7 @@ retained for existing development workflows; it is not a generic driver route.
 No native hardware operation is available in browser preview. Software tests
 use a simulated non-USB second provider, not a Vector SDK or physical interface.
 Portable full projects, second-driver integration, simultaneous hardware sessions,
-CAN FD/LIN settings and general physical transmit are separate slices.
+LIN settings and general physical transmit remain separate slices. Existing
+native setup operations use the same FD-aware validation as the editor. MCP
+can inspect/propose the separate capture definition and operate an explicitly
+granted C5 capture; it cannot install or approve its own physical target.

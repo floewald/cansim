@@ -8,6 +8,11 @@ pub use configured_measurement::{
     ConfiguredOperation, MAX_CONFIGURED_OPERATIONS, configured_document_sha256,
     configured_measurement_json, run_configured_operations,
 };
+
+mod capture_workspace;
+pub use capture_workspace::{
+    MAX_CAPTURE_WORKSPACE_BYTES, parse_capture_workspace_json, serialize_capture_workspace_json,
+};
 mod panel_authoring;
 mod servo_workbench;
 pub use servo_workbench::{

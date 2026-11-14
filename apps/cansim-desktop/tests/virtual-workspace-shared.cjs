@@ -65,6 +65,24 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
         return require(child);
       }}); return module;
     }
+    if (name === './CaptureWorkspace') return {CaptureWorkspace:()=>null};
+    if (name === './AscInspector') return {AscInspector:()=>null};
+    if (name === './LocalTicket') {
+      if (!benchTools) return {LocalTicket:()=>null};
+      const module = {};
+      vm.runInNewContext(compile('LocalTicket.tsx'), {exports:module, window, require(child) {
+        if(child === './desktopBridge') return {invoke};
+        if(child === './TicketComparison') {
+          const comparison = {};
+          vm.runInNewContext(compile('TicketComparison.tsx'), {exports:comparison, require(dependency) {
+            if(dependency === './desktopBridge') return {invoke};
+            return require(dependency);
+          }});
+          return comparison;
+        }
+        return require(child);
+      }}); return module;
+    }
     if (name === './VirtualFdArxmlDemo') {
       if (!benchTools) return {VirtualFdArxmlDemo:()=>null};
       const module = {};

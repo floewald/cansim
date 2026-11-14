@@ -1,7 +1,7 @@
 # Fresh workbench trial
 
-This is the separate `codex/workbench-reset` entry: **Bench → Run** over
-the existing Rust owners. It does not replace the ordinary Cansim entry. The
+This is the normal native **Bench → Run** workbench over the existing Rust
+owners. The older tool shell remains available with `tauri.legacy.conf.json`. The
 complete first profile sends a target when Send or a panel preset is operated.
 The ECU continues toward that target and publishes status; repeated target requests are
 not required. “Rest-bus controller” means Cansim supplies that missing controller
@@ -15,11 +15,13 @@ Rust/Tauri prerequisites, from this worktree:
 ```sh
 cd apps/cansim-desktop
 npm ci
-npm run tauri -- dev --config tauri.reset.conf.json
+npm run tauri -- dev
 ```
 
-The window is **Cansim · Fresh workbench**, on port 1424 with a separate app
-identifier. A browser URL alone has no native backend. Each native process owns
+The normal window is **Cansim workbench**, on port 1420. The optional
+`tauri.reset.conf.json` retains the earlier trial identifier and port 1424.
+Projects saved in the trial remain in its separate app storage; they are not
+automatically migrated. A browser URL alone has no native backend. Each native process owns
 its own run; this window does not attach to another running Cansim instance.
 
 ## Create a bench and panel

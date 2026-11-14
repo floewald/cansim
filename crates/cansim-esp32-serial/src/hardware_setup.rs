@@ -13,6 +13,7 @@ impl CanSetupProvider for Esp32GuardedSetupProvider {
         if binding.provider_key() != ESP32_GUARDED_SETUP_PROVIDER
             || binding.channel() != 0
             || binding.nominal_bitrate_bps() != 500_000
+            || binding.data_bitrate_bps().is_some()
         {
             Err(CanSetupError::UnsupportedProfile)
         } else {

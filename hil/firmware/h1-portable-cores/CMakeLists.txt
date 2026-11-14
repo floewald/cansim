@@ -256,3 +256,59 @@ add_executable(h1_fault_bench_tests tests/h1_fault_bench_tests.c)
 target_link_libraries(h1_fault_bench_tests PRIVATE h1_fault_bench_policy h1_gateway_core h1_motor_ecu_core)
 target_compile_options(h1_fault_bench_tests PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME h1_fault_bench_tests COMMAND h1_fault_bench_tests)
+
+# Explicit v3 receive grammar and portable owner. No deployed firmware profile.
+add_library(h1_gateway_v3_codec STATIC src/gateway_packet_v3.c src/gateway_evidence_payload_v3.c)
+target_link_libraries(h1_gateway_v3_codec PUBLIC h1_gateway_core)
+target_compile_options(h1_gateway_v3_codec PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_gateway_v3_tests tests/gateway_v3_tests.c)
+target_link_libraries(h1_gateway_v3_tests PRIVATE h1_gateway_v3_codec h1_gateway_v2_codec)
+target_compile_options(h1_gateway_v3_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v3_tests COMMAND h1_gateway_v3_tests)
+add_test(NAME h1_gateway_v3_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v3_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-receive-v3.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
+add_library(h1_gateway_v3_session_codec STATIC src/gateway_session_payload_v3.c)
+target_link_libraries(h1_gateway_v3_session_codec PUBLIC h1_gateway_v3_codec)
+target_compile_options(h1_gateway_v3_session_codec PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_gateway_v3_session_tests tests/gateway_v3_session_tests.c)
+target_link_libraries(h1_gateway_v3_session_tests PRIVATE h1_gateway_v3_session_codec)
+target_compile_options(h1_gateway_v3_session_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v3_session_tests COMMAND h1_gateway_v3_session_tests)
+add_test(NAME h1_gateway_v3_session_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v3_session_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-session-payload-v3.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
+add_library(h1_gateway_v3_rx_runtime STATIC src/gateway_rx_runtime_v3.c)
+target_link_libraries(h1_gateway_v3_rx_runtime PUBLIC h1_gateway_v3_session_codec)
+target_compile_options(h1_gateway_v3_rx_runtime PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_gateway_v3_rx_runtime_tests tests/gateway_v3_rx_runtime_tests.c)
+target_link_libraries(h1_gateway_v3_rx_runtime_tests PRIVATE h1_gateway_v3_rx_runtime)
+target_compile_options(h1_gateway_v3_rx_runtime_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v3_rx_runtime_tests COMMAND h1_gateway_v3_rx_runtime_tests)
+add_test(NAME h1_gateway_v3_rx_runtime_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v3_rx_runtime_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-rx-runtime-v3.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
+# Finite non-actuating C5 fixture policy, without ESP-IDF or physical access.
+add_executable(c5_telemetry_policy_tests
+    ../c5-fd-reference/telemetry/telemetry.c
+    ../c5-fd-reference/telemetry/tests/policy_test.c)
+target_include_directories(c5_telemetry_policy_tests PRIVATE ../c5-fd-reference/telemetry)
+target_compile_options(c5_telemetry_policy_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME c5_telemetry_policy_tests COMMAND c5_telemetry_policy_tests)
+add_test(NAME c5_telemetry_payloads_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:c5_telemetry_policy_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/c5-telemetry-payloads.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake)
