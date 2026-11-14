@@ -2,6 +2,8 @@
 
 `python-can-4.6.1.asc` contains five synthetic messages, produced by the pinned
 independent writer using `TZ=UTC python generate.py` with python-can4.6.1.
+The exact writer output includes trailing spaces on empty payloads; the
+path-specific Git whitespace attribute preserves those original bytes.
 No vehicle or hardware evidence is included. Timestamp origin is nominal;
 expected tuples are asserted by Rust and independently compared after export.
 Classic standard data, extended remote, FD12/FD64 with BRS/ESI, two channels,

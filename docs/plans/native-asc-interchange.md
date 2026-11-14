@@ -65,4 +65,12 @@ Current implementation returns generated text rather than writing a file; native
 save integration is a named follow-up. The original imported source is never
 modified. The known independent-reader zero-byte FD discrepancy is not copied
 into the implementation. Plan review findings are closed; focused parser, UI
-and real bridge tests and independent reader checks pass. Final gates pending.
+and real bridge tests and independent reader checks pass.
+
+Final verification on code `e19397a` against `fc3e809`: `cargo xtask check`
+passes (369 Markdown files), full automation package passes, native desktop
+133 tests and strict Clippy pass; reference Node24.21.0 frontend build and full
+aggregate pass. Only documentation/Git fixture attributes followed that code.
+The independent writer leaves trailing spaces on empty payload lines; preserve
+its exact bytes with a path-specific whitespace/line-ending attribute.
+No native visual or CANoe acceptance was performed. Logs: local `/tmp/asc-*`.

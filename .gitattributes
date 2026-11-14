@@ -1,0 +1,2 @@
+# Preserve the independent writer's exact bytes, including empty-payload trailing spaces.
+crates/cansim-trace-asc/tests/fixtures/python-can-4.6.1.asc -text whitespace=-blank-at-eol

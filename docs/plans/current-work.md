@@ -6,8 +6,8 @@ User authorized continued implementation of eligible backlog work without routin
 feedback. PR161 and PR162 are integrated; LOCAL-001 shared UI/MCP regression is
 verified. Active `codex/native-asc-interchange` from `fc3e809` implements the
 [bounded ASC profile](native-asc-interchange.md). Plan review and focused red/green parser/composition checks pass, as do
-independent export validation and full frontend build/tests. Core/native final
-gates are running; finish receipts and integrate before the next branch.
+independent export validation and full frontend build/tests. Full core gate, 133 native tests and strict native lint also pass.
+Code `e19397a` is ready for integration; finish receipt and merge before BLF.
 Next after integration: bounded native BLF profile; then C5 shared UI/MCP and
 scenario batch/report improvements. Jira live access, CANoe version acceptance
 and fresh HIL require external input. No hardware or external ticket publication.
