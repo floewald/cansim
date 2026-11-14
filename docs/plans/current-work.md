@@ -1,5 +1,20 @@
 # Current work — compact working document
 
+## C5 wire3 commissioning command — 2026-11-14
+
+PR155 merged at `ae7e1f0`, matching verified `186b52f`. Active branch
+`codex/c5-wire3-commissioning` follows the
+[commissioning plan](c5-wire3-commissioning.md): a finite structured demo/physical
+capture entry point using the shared owner. Five focused tests, actual CLI
+demo/inspect, strict lint and bounded review pass. Full core formatting/lint/tests
+pass; its documentation-link failure was repaired and the docs gate passes.
+Both firmware builds match prior verified hashes; a source/image manifest is
+prepared under ignored `target/c5-fd-reference/commissioning-wire3-20261114/`.
+Current bridge ports are present and no owner was reported. Operator bench-state
+confirmation is pending before flash and one 20-frame proof; no hardware action
+has run. Integrate the software slice while waiting. Product native Run/MCP
+provider integration remains pending.
+
 ## C5 shared background receive — 2026-11-14
 
 PR154 merged at `5e24a4d`; synchronized main tree matches reviewed `123df5e`.
