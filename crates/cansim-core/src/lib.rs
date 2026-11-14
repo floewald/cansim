@@ -2,6 +2,8 @@
 
 //! Deterministic, transport-independent CAN domain types for Cansim.
 
+/// Monotonic freshness for explicitly admitted observations.
+pub mod freshness;
 /// Typed, append-only facts produced by the virtual CAN transport.
 pub mod journal;
 /// Recording-facing access to complete canonical journal facts.

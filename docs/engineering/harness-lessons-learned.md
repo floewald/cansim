@@ -1076,3 +1076,12 @@ A Stop write can block while Shutdown or a lifetime deadline arrives; recheck
 after it returns before starting a separate read. Test with the exact write
 blocked, then cancel, release it and assert no additional I/O or invented Stop
 confirmation. Keep already-entered operations distinct from unstarted ones.
+
+## 2026-11: Make regression reports independently interpretable
+
+A ticket verdict needs usable implementation identity and explicit fault/evidence
+intervals in both machine and human views. An optional unset build field is not
+identity. Label source-profile hashes separately from executable hashes, and
+show omitted ranges/counts beside an inconclusive verdict. Test the producer's
+real report through the frontend and API rather than relying on a plausible
+handwritten report fixture.

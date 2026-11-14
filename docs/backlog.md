@@ -13,7 +13,10 @@ Jira is not required; ticket behavior and failure criteria are the input. All
 supported workflows target UI/AI parity; physical permission is a separate gate.
 The [interoperability profile](compatibility/vector-interoperability.md) targets
 native reading and writing, including selective CANoe project discovery later.
-These are priorities and acceptance targets, not newly implemented features.
+The fixed [LOCAL-001 tracer](plans/local-ticket-timeout-implementation.md) now has
+application, UI and MCP implementation; its final verification is tracked in the
+plan. General editable ticket/scenario execution and the remaining items are
+still acceptance targets.
 
 ## Firmware reference items — 2026-11-05
 

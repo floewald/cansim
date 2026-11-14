@@ -7,6 +7,13 @@ use serde_json::{Value, json, value::RawValue};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct LocalTicket {
+    model: String,
+    case: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Document {
     document: String,
 }
@@ -183,6 +190,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_virtual_motor_project_run", "Run an inline validated motor-target-v1 virtual project for exactly 100 ms in a private session. Requires virtual-control permission. Returns the complete frozen topology and bindings with network/source-labelled original observations. One command per motor, one motor per network; no recording, CAN FD behavior, LIN, filesystem or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual motor project JSON, at most 49152 UTF-8 bytes; encoded request must also fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}), &["document"], false),
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
             tool("cansim_virtual_lin_demo", "Run a finite, isolated logical LIN schedule for 50 ms of virtual time. Requires virtual-control permission and does not change the CAN workspace. Returns separate original header and enhanced-checksum response facts; no LDF, shared CAN clock, recording or hardware.", json!({}), &[], false),
+            tool("cansim_local_ticket_run", "Run owned LOCAL-001 in an isolated finite virtual session. Choose a faulty/corrected model and a controlled input case; returns original frames, delivery decisions, freshness checks and pass/fail/inconclusive verdict. Requires virtual control; does not alter the active workspace, access files, publish tickets or touch hardware.", json!({"model":{"type":"string","enum":["faulty","corrected"]},"case":{"type":"string","enum":["missing","at_deadline","wrong_bus","extended_id","wrong_form","wrong_length","evidence_gap"]}}), &["model","case"], false),
             tool("cansim_virtual_fd_arxml_demo", "Run one isolated virtual CAN FD observation and decode it using the owned ARXML example. Requires virtual-control permission; returns original raw identity, flags and bytes plus source-identified interpretation; no current-workspace change, file access, recording, hardware or wire timing.", json!({}), &[], false),
             tool("cansim_virtual_can_lin_demo", "Run existing CAN motor and LIN slot fixtures on one shared deterministic scheduler for 50 ms. Requires virtual-control permission. Returns ordered typed original facts with protocol-local sequences and source identities; no active-workspace change, forwarding, recording, LDF, hardware or wire timing.", json!({}), &[], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement and an unsaved recording; Save or explicitly discard it first. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
@@ -242,6 +250,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             && entry["name"] != "cansim_virtual_two_motor_demo"
             && entry["name"] != "cansim_virtual_lin_demo"
             && entry["name"] != "cansim_virtual_fd_arxml_demo"
+            && entry["name"] != "cansim_local_ticket_run"
             && entry["name"] != "cansim_virtual_can_lin_demo"
             && entry["name"] != "cansim_arxml_select"
             && entry["name"] != "cansim_arxml_clear"
@@ -775,6 +784,15 @@ impl McpServer {
                 Ok(report) => result(crate::virtual_lin_demo_json(&report)),
                 Err(error) => execution_error(error),
             });
+        }
+        if name == "cansim_local_ticket_run" {
+            let input: LocalTicket = params(Some(raw))?;
+            return Ok(
+                match cansim_application::run_local_ticket_named(&input.model, &input.case) {
+                    Ok(report) => result(crate::local_ticket_report_json(&report)),
+                    Err(error) => execution_error(error),
+                },
+            );
         }
         if name == "cansim_virtual_fd_arxml_demo" {
             let _: Empty = params(Some(raw))?;

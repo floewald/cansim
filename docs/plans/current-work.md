@@ -1,5 +1,19 @@
 # Current work — compact working document
 
+## Autonomous ticket/interchange batch — 2026-11-14
+
+User authorized continued implementation of eligible backlog work without routine
+feedback. PR161 merged at `d95a94d`. Active `codex/local-ticket-timeout` implements
+the [owned timeout tracer](local-ticket-timeout-implementation.md): real virtual
+session, receiver-layer fault, independent deadline assertion, original evidence,
+shared native/UI/MCP report. Focused tests, required review, full core gate, native checks and frontend
+aggregate pass. Ready for integration under standing verified-slice approval.
+Next: finish/integrate this slice, then native ASC import/export with independent
+fixture verification. Continue eligible offline work under the ticket workflow;
+Jira live access, CANoe version acceptance and fresh HIL require external input.
+No hardware mutation or external ticket publication is part of this batch.
+
+
 ## Testable ticket and interoperability priorities — 2026-11-14
 
 Base `9bbc82d`, branch `codex/ticket-interoperability-priorities`. Docs-only

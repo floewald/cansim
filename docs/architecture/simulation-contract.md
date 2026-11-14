@@ -17,7 +17,10 @@ recording-health facts. A private local adapter can persist a small managed
 virtual attempt and recover its finalization state or verified contiguous
 prefix; its application-owned inspection path returns bounded immutable typed
 historical facts. It does not re-run a fixture, mutate a session, or transmit.
-There is still no replay-as-simulation or faults. A receive-only ESP32 serial
+There is still no replay-as-simulation or generic fault engine. The owned
+[LOCAL-001 tracer](../plans/local-ticket-timeout-implementation.md) adds a finite
+receiver-layer suppression example using this same virtual session scheduler;
+its explicit fault/delivery evidence does not alter original bus observations. A receive-only ESP32 serial
 adapter can produce typed physical facts after an explicit host selects a port;
 the desktop can render its bounded raw trace and loss-segmented motor chart.
 The separate guarded `motor-target-v1` application/USB/CAN/ECU loop has

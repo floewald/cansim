@@ -8,10 +8,15 @@
 
 use std::collections::BTreeMap;
 mod background_virtual_workspace;
+mod local_ticket;
 mod virtual_arxml;
 mod virtual_automation;
 mod virtual_can_lin;
 mod virtual_fd_arxml;
+pub use local_ticket::{
+    LocalTicketReport, TicketCase, TicketEvaluation, TicketFrame, TicketModel, TicketVerdict,
+    run_local_ticket, run_local_ticket_named,
+};
 mod virtual_lin_demo;
 mod virtual_motor_project;
 mod virtual_project;

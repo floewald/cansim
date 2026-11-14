@@ -98,6 +98,7 @@ fn shared_empty_discovery_exact_revisions_and_native_mutations_are_one_owner() {
                 && t["name"] != "cansim_virtual_two_motor_demo"
                 && t["name"] != "cansim_virtual_lin_demo"
                 && t["name"] != "cansim_virtual_fd_arxml_demo"
+                && t["name"] != "cansim_local_ticket_run"
                 && t["name"] != "cansim_virtual_can_lin_demo"
         })
     {
@@ -365,7 +366,7 @@ fn attached_mcp_permissions_are_the_intersection_and_revocation_never_falls_back
         let listed = call(&mut server, 2, "tools/list", json!({}));
         assert_eq!(
             listed["result"]["tools"].as_array().unwrap().len(),
-            if writable { 24 } else { 10 }
+            if writable { 25 } else { 10 }
         );
         let capabilities = tool(&mut server, 3, "cansim_capabilities", json!({}));
         assert_eq!(

@@ -15,6 +15,7 @@ mod h1_recordings;
 mod hardware_setup;
 mod hardware_setup_storage;
 mod latest_messages;
+mod local_ticket;
 mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
@@ -1589,6 +1590,7 @@ fn main() {
             matrix_explorer::inspect_servo_arxml_matrix,
             matrix_explorer::inspect_virtual_fd_example_matrix,
             virtual_fd_arxml::run_virtual_fd_arxml_demo,
+            local_ticket::run_local_ticket,
             virtual_can_lin::run_virtual_can_lin_demo,
             guarded_v2::bind_guarded_v2_workspace_actions,
             virtual_motor_workspace::load_virtual_motor_workspace,
