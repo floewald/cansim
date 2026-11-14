@@ -61,3 +61,46 @@ is not established by the software tests.
 
 See the [ticket specification](../plans/ticket-001-status-timeout.md) and
 [future ticket/Jira workflow](../plans/ticket-reproduction-workflow.md).
+
+## Compare a bounded set of cases
+
+In the same LOCAL-001 section, use **Compare receiver models**. Select a baseline,
+candidate and 1–7 cases, then **Compare selected cases**. Nothing runs on opening
+the view. Each case runs once per side in selection order; inputs stay disabled
+until completion. Changing a selection clears the previous comparison.
+
+The default faulty → corrected comparison has five improvements, one unchanged
+pass (valid message at the deadline) and one inconclusive (evidence gap).
+Reversing the models exposes five regressions. Comparing the same model gives
+unchanged pass/fail rows; an evidence gap remains inconclusive. There is no
+aggregate green verdict that hides unknown cases. Expand **Original reports**
+for both complete reports, including raw frames, evaluations and identities.
+This compares built-in profiles in the current build, not historical binaries.
+
+MCP virtual-control clients use `cansim_local_ticket_compare`:
+
+```json
+{"baseline":"faulty","candidate":"corrected","cases":["missing","at_deadline","evidence_gap"]}
+```
+
+Or use the same application operation from the command line:
+
+```text
+cargo run -p cansim-automation --example local-ticket-compare -- faulty corrected missing at_deadline evidence_gap
+```
+
+All model/case names are the same as the single run. Empty, duplicate, unknown
+or over-seven selections are refused as a whole before execution; extra or
+duplicate JSON fields refuse. The result contains `rows` in selection order,
+each with `row_index`, `comparison`, `baseline` and `candidate`. Comparison values
+are `regression`, `improvement`, `unchanged_pass`, `unchanged_fail`, `inconclusive`.
+Raw sequence references and virtual clocks belong to one row and side, never a
+combined chronological trace. Both original reports retain their source and
+ARXML identities; the comparison adds no evidence of its own.
+
+Maximum 14 finite runs, 112 frames and 126 evaluations; the full MCP reply stays
+below 262144 bytes. This synchronous operation has no cancellation or retry loop.
+Losing a client connection does not undo an admitted run. Results are in memory,
+with no active-workspace changes, hardware access or publication. Read-only or
+revoked clients cannot start a comparison. Script exit success still means that
+a report was produced, not that every modeled behavior passed.

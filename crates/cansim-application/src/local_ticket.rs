@@ -69,12 +69,21 @@ pub struct LocalTicketReport {
 
 /// Fixed IDs map to owned scenarios only; they are not scripts or file paths.
 pub fn run_local_ticket_named(model: &str, case: &str) -> Result<LocalTicketReport, String> {
-    let model = match model {
+    let model = parse_ticket_model(model)?;
+    let case = parse_ticket_case(case)?;
+    run_local_ticket(model, case)
+}
+
+pub(crate) fn parse_ticket_model(model: &str) -> Result<TicketModel, String> {
+    Ok(match model {
         "faulty" => TicketModel::Faulty,
         "corrected" => TicketModel::Corrected,
         _ => return Err("unknown LOCAL-001 model".into()),
-    };
-    let case = match case {
+    })
+}
+
+pub(crate) fn parse_ticket_case(case: &str) -> Result<TicketCase, String> {
+    Ok(match case {
         "missing" => TicketCase::Missing,
         "at_deadline" => TicketCase::AtDeadline,
         "wrong_bus" => TicketCase::WrongBus,
@@ -83,8 +92,7 @@ pub fn run_local_ticket_named(model: &str, case: &str) -> Result<LocalTicketRepo
         "wrong_length" => TicketCase::WrongLength,
         "evidence_gap" => TicketCase::EvidenceGap,
         _ => return Err("unknown LOCAL-001 case".into()),
-    };
-    run_local_ticket(model, case)
+    })
 }
 
 pub fn run_local_ticket(model: TicketModel, case: TicketCase) -> Result<LocalTicketReport, String> {

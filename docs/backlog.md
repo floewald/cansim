@@ -15,8 +15,11 @@ The [interoperability profile](compatibility/vector-interoperability.md) targets
 native reading and writing, including selective CANoe project discovery later.
 The fixed [LOCAL-001 tracer](plans/local-ticket-timeout-implementation.md) now has
 application, UI and MCP implementation; its final verification is tracked in the
-plan. General editable ticket/scenario execution and the remaining items are
-still acceptance targets.
+plan. The [bounded batch comparison](plans/local-ticket-batch-comparison.md)
+adds selected-case baseline/candidate results with full original reports through
+native and MCP. General editable ticket/scenario execution remains a target;
+the next autonomous item is the fixture-backed Jira adapter, with live site and
+authentication acceptance separate.
 
 ## Firmware reference items — 2026-11-05
 
@@ -48,7 +51,7 @@ background owner are implemented offline. The [commissioning command](user-guide
 captures and strictly reopens finite receipts with full FD64 JSON inspection.
 [One physical twenty-frame FD64 receipt](plans/c5-wire3-first-capture.md) now
 passes through the gateway, shared host owner and saved archive. Native/MCP
-provider and continuous recording integration remain open. The original sigrok
+finite capture composition is integrated; continuous recording remains open. The original sigrok
 decoder has a demonstrated FD CRC-field alignment problem; retain its warning
 and temporary offline experiment separately, with general decoder repair pending.
 
@@ -56,11 +59,13 @@ The [configured C5 receive provider](plans/c5-configured-receive-provider.md)
 now preserves explicit nominal/data rates and resolves immutable selected intent
 into the shared worker. The [native FD configuration](plans/c5-native-fd-configuration.md)
 now retains both rates in the editor, strict DTO and saved setup; the legacy
-Classic connection refuses C5. C5 capture UI/MCP activation remains pending,
-with grant lifetime now selected by [workspace automation settings](architecture/workspace-automation-policy.md)
-rather than a fixed global choice. Saved policy does not restore live access.
+Classic connection refuses C5. The [C5 capture workspace](plans/capture-workspace-integration.md) now provides
+native settings and finite receive/evidence through shared native/MCP access.
+Grant lifetime is selected by [workspace automation settings](architecture/workspace-automation-policy.md).
+Saved policy does not restore live access; physical acceptance of this UI/API
+composition remains separate from its completed software/native settings tests.
 
-Still open: native/UI/MCP C5 provider integration, Rust gateway parity,
+Still open: physical acceptance of native/UI/MCP C5 capture, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,
 and separately scheduled physical LIN publisher/responder firmware. The wider
 Mac UI/editor ordering is recorded on the independent `codex/arxml-fd-matrix`

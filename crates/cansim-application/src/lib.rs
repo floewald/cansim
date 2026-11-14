@@ -16,6 +16,10 @@ pub use capture_workspace_owner::{
 };
 mod background_virtual_workspace;
 mod local_ticket;
+mod local_ticket_batch;
+pub use local_ticket_batch::{
+    LocalTicketBatch, TicketComparison, TicketComparisonRow, compare_local_ticket_named,
+};
 mod virtual_arxml;
 mod virtual_automation;
 mod virtual_can_lin;

@@ -36,3 +36,24 @@ pub fn local_ticket_report_json(report: &LocalTicketReport) -> Value {
         "evaluations":report.evaluations.iter().map(|e|json!({"at_ns":e.at_ns.to_string(),"healthy":e.healthy,
             "expected_healthy":e.expected_healthy,"last_value":e.last_value.map(|v|v.to_string()),"last_sequence":e.last_sequence.map(|v|v.to_string())})).collect::<Vec<_>>()})
 }
+
+/// Reports are nested, never merged: raw sequence and virtual time are local
+/// to one row/side. There is deliberately no aggregate pass/fail verdict.
+pub fn local_ticket_batch_json(batch: &cansim_application::LocalTicketBatch) -> Value {
+    use cansim_application::TicketComparison;
+    json!({"api_version":1,"ticket_id":"LOCAL-001","comparison_version":1,
+        "ownership":"isolated_virtual_ticket_batch","comparison_scope":"built_in_profiles_same_build",
+        "recording":"in_memory_report_only","runs_per_case":2,
+        "reference_scope":"row_index/side/sequence; each side has its own virtual clock",
+        "rows":batch.rows.iter().enumerate().map(|(index, row)|json!({
+            "row_index":index,"comparison":match row.comparison {
+                TicketComparison::Regression => "regression",
+                TicketComparison::Improvement => "improvement",
+                TicketComparison::UnchangedPass => "unchanged_pass",
+                TicketComparison::UnchangedFail => "unchanged_fail",
+                TicketComparison::Inconclusive => "inconclusive",
+            },
+            "baseline":local_ticket_report_json(&row.baseline),
+            "candidate":local_ticket_report_json(&row.candidate)
+        })).collect::<Vec<_>>()})
+}

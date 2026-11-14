@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {invoke} from './desktopBridge';
+import {TicketComparison} from './TicketComparison';
 
 type Report = {
   ticket_id: string; ownership: string; model: string; case: string; verdict: string;
@@ -44,5 +45,6 @@ export function LocalTicket({onStatusChange}: {onStatusChange?: (status: string 
       <table><thead><tr><th>Virtual time (ms)</th><th>Receiver</th><th>Expected</th><th>Last value</th><th>Raw reference</th></tr></thead><tbody>{report.evaluations.map(e=><tr key={e.at_ns}><td>{Number(e.at_ns)/1e6}</td><td>{e.healthy?'Healthy':'Stale'}</td><td>{e.expected_healthy?'Healthy':'Stale'}</td><td>{e.last_value ?? 'Unavailable'}</td><td>{e.last_sequence == null ? 'None' : `#${e.last_sequence}`}</td></tr>)}</tbody></table>
       <details><summary>Original frames and receiver delivery</summary><table><thead><tr><th>Raw reference</th><th>Time (ms)</th><th>Bus</th><th>Frame</th><th>Bytes</th><th>Receiver delivery</th></tr></thead><tbody>{report.frames.map(f=><tr key={f.sequence}><td>#{f.sequence}</td><td>{Number(f.at_ns)/1e6}</td><td>{f.endpoint}</td><td>{f.frame.identifier_format} 0x{f.frame.identifier.toString(16)} {f.frame.frame_form}</td><td>{f.frame.data.map(b=>b.toString(16).padStart(2,'0')).join(' ')}</td><td>{!f.delivered_to_receiver?'Suppressed':f.accepted_by_receiver?'Accepted':'Ignored identity'}</td></tr>)}</tbody></table></details>
     </div>}
+    <TicketComparison/>
   </section>;
 }

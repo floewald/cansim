@@ -72,6 +72,14 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
       const module = {};
       vm.runInNewContext(compile('LocalTicket.tsx'), {exports:module, window, require(child) {
         if(child === './desktopBridge') return {invoke};
+        if(child === './TicketComparison') {
+          const comparison = {};
+          vm.runInNewContext(compile('TicketComparison.tsx'), {exports:comparison, require(dependency) {
+            if(dependency === './desktopBridge') return {invoke};
+            return require(dependency);
+          }});
+          return comparison;
+        }
         return require(child);
       }}); return module;
     }
