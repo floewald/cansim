@@ -38,6 +38,7 @@ protocol semantics or authority do.
 | Define and run the first saved virtual motor workspace | [Python-defined workspace](user-guide/motor-workspace.md): explicit generation, native validation, finite CLI execution and a manually stepped Bench panel; physical servo remains separate. |
 | Create your first config and panel in Python | [Panel quickstart](user-guide/python-panel-quickstart.md): complete no-import config/layout example, generate, validate and run virtually without hardware. |
 | Arrange virtual panes and detach graphics | [Workbench layout](user-guide/workbench-layout.md): presentation-only docking, exact source identity and close/re-dock semantics; no hardware authority. |
+| Validate a capture workspace proposal | [Inert capture definition](user-guide/capture-workspace-definition.md): strict JSON, three saved policies, shared read-only MCP/CLI; no live grant or port open. |
 | Plan workspace AI permission and ticket reproduction | [Workspace automation policy](architecture/workspace-automation-policy.md) and [ticket workflow](plans/ticket-reproduction-workflow.md): approved target; settings are policy, not a live hardware grant. |
 | Open or save an offline ASC/BLF trace | [Offline trace files](user-guide/offline-trace-files.md): small native profiles, original source references and explicit frames-only loss acceptance. |
 | Run an owned failure/regression example | [LOCAL-001 timeout ticket](user-guide/local-ticket.md): finite virtual fail/pass/inconclusive report through Bench, command line or MCP; no Jira or hardware required. |

@@ -7,6 +7,8 @@
 //! same application operation instead of owning simulation timing or CAN truth.
 
 use std::collections::BTreeMap;
+mod capture_workspace;
+pub use capture_workspace::{CaptureWorkspaceDefinition, PhysicalCapturePolicy};
 mod background_virtual_workspace;
 mod local_ticket;
 mod virtual_arxml;

@@ -260,6 +260,7 @@ dependencies = [
  "base64 0.22.1",
  "cansim-application",
  "cansim-core",
+ "cansim-esp32-serial",
  "cansim-motor-target-v1",
  "cansim-recording-local",
  "cansim-trace-asc",

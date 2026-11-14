@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "physical-capture-workspace",
+  "id": "c5-receive-example",
+  "name": "C5 receive workspace",
+  "target": {
+    "network": "CAN FD",
+    "provider": "esp32-c5-wire3-rx",
+    "endpoint": "/dev/REPLACE-ME",
+    "channel": 0,
+    "nominal_bitrate_bps": 500000,
+    "data_bitrate_bps": 2000000
+  },
+  "automation": { "physical_capture": "read_only" }
+}

@@ -52,6 +52,7 @@ fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
     assert_eq!(
         names,
         [
+            "cansim_capture_workspace_inspect",
             "cansim_blf_inspect",
             "cansim_blf_export",
             "cansim_asc_inspect",

@@ -3,6 +3,8 @@
 //! Local stdio adapter for the version1 virtual application API. No device or
 //! filesystem tool is exposed. See docs/plans/virtual-automation-mcp.md.
 
+mod capture_workspace;
+pub use capture_workspace::inspect_capture_workspace_json;
 mod bridge;
 mod local_ticket;
 mod owner;

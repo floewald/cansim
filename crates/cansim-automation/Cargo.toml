@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+cansim-esp32-serial = { path = "../cansim-esp32-serial" }
 cansim-trace-blf = { path = "../cansim-trace-blf" }
 base64 = "0.22"
 cansim-trace-asc = { path = "../cansim-trace-asc" }

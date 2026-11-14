@@ -2,14 +2,15 @@
 
 ## Autonomous ticket/interchange batch — 2026-11-14
 
-User authorized continued implementation without routine feedback. PR161–164
-are integrated: owned ticket regression and bounded ASC/BLF interchange.
-Active `codex/offline-trace-files` from `8302a71` follows the
-[offline files plan](offline-trace-files.md). Plan review passed for stale save
-and overwrite risks. Native 136 tests/strict lint, reference frontend full gate and actual macOS
-BLF open/cancel/save walkthrough pass. Independent reopen preserves all six
-frames and original input hash. Next: integrate this verified slice. C5 shared UI/MCP and scenario batches follow. No hardware
-or external publication in this batch; broad CANoe acceptance remains pending.
+User authorized continued implementation without routine feedback. PR161–165
+are integrated: owned ticket regression, native ASC/BLF interchange and native
+trace file UI/save. Active `codex/capture-workspace-definition` from `25309fd`
+follows the [inert definition plan](capture-workspace-definition.md). Next:
+strict policy/target codec and read-only MCP/CLI are verified by the full core
+gate, actual bridge/CLI and affected native fixture. Integrate, then
+C5-CAPTURE-OWNER for settings and shared native/API grant lifecycle. No hardware
+actions.
+
 
 
 
