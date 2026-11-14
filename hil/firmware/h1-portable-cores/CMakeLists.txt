@@ -257,7 +257,7 @@ target_link_libraries(h1_fault_bench_tests PRIVATE h1_fault_bench_policy h1_gate
 target_compile_options(h1_fault_bench_tests PRIVATE -Wall -Wextra -Werror -pedantic)
 add_test(NAME h1_fault_bench_tests COMMAND h1_fault_bench_tests)
 
-# Explicit v3 receive grammar only. No firmware profile or runtime changes.
+# Explicit v3 receive grammar and portable owner. No deployed firmware profile.
 add_library(h1_gateway_v3_codec STATIC src/gateway_packet_v3.c src/gateway_evidence_payload_v3.c)
 target_link_libraries(h1_gateway_v3_codec PUBLIC h1_gateway_core)
 target_compile_options(h1_gateway_v3_codec PRIVATE -Wall -Wextra -Werror -pedantic)
@@ -283,5 +283,19 @@ add_test(NAME h1_gateway_v3_session_vectors_consistency
     COMMAND ${CMAKE_COMMAND}
         -DPRODUCER=$<TARGET_FILE:h1_gateway_v3_session_tests>
         -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-session-payload-v3.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)
+
+add_library(h1_gateway_v3_rx_runtime STATIC src/gateway_rx_runtime_v3.c)
+target_link_libraries(h1_gateway_v3_rx_runtime PUBLIC h1_gateway_v3_session_codec)
+target_compile_options(h1_gateway_v3_rx_runtime PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_gateway_v3_rx_runtime_tests tests/gateway_v3_rx_runtime_tests.c)
+target_link_libraries(h1_gateway_v3_rx_runtime_tests PRIVATE h1_gateway_v3_rx_runtime)
+target_compile_options(h1_gateway_v3_rx_runtime_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v3_rx_runtime_tests COMMAND h1_gateway_v3_rx_runtime_tests)
+add_test(NAME h1_gateway_v3_rx_runtime_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v3_rx_runtime_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-rx-runtime-v3.hex
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )

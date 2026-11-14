@@ -1,5 +1,14 @@
 # Current work — compact working document
 
+## C5 portable receive runtime — 2026-11-14
+
+PR151 merged at `d1f98f4`; synchronized tree matches reviewed `04e8708`.
+Active branch `codex/c5-fd-receive-runtime` follows the
+[portable runtime plan](c5-fd-receive-runtime.md). Next is the portable firmware
+owner and real C-to-Rust receipt composition: 37 CTests, 13 Rust owner tests,
+ASan/UBSan, bounded review and the full core gate pass. Integrate this slice,
+then SDK and shared background integration. No new physical action; deployed images remain the bench reference.
+
 ## C5 telemetry-first integration — 2026-11-14
 
 PR150 is merged at `a260a8c`. The user accepted telemetry/recording first and

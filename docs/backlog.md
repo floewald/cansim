@@ -22,7 +22,9 @@ identity/order checks and first-fault retention; it is not a connection owner.
 The accepted order is telemetry/recording first, then explicit fixed request/reply.
 The [finite receive owner and archive](plans/c5-fd-recorded-receive.md) add bounded
 source ownership, dispatch/deadline fences and offline FD receipt persistence;
-continuous/background product integration remains open.
+the [portable firmware owner](plans/c5-fd-receive-runtime.md) now composes with
+that host path using runtime-produced FD64 and failed-state transcripts.
+SDK binding and continuous/background product integration remain open.
 
 Still open: the shared C5 transport/session provider, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,

@@ -1221,3 +1221,9 @@ typed data. See [ADR 0003](../adr/0003-protocol-family-boundary.md).
 - Capture losslessly in the engine and render a controlled view of that stream.
 - Treat imported DBC/ARXML and Cansim workspace configuration as distinct.
 - Add a new external protocol only with a named acceptance contract and tests.
+
+The [wire3 portable receive runtime](gateway-receive-runtime-v3.md) now provides
+bounded firmware-side capture ownership, full FD evidence and passive Failed
+state reporting with first-fault retention. Actual C runtime transcripts compose
+with the shared host owner and offline archives. SDK binding and physical
+acceptance remain pending; this is not a deployed C5 product transport.
