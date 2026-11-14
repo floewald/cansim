@@ -1,5 +1,16 @@
 # Current work — compact working document
 
+## Configured C5 receive provider — 2026-11-14
+
+PR157 is integrated; physical twenty-frame proof and decoder caveat are recorded.
+Active `codex/c5-configured-receive-provider` follows the
+[configured provider plan](c5-configured-receive-provider.md): FD-aware immutable
+intent and exact selected C5 start through the existing shared worker. Focused
+profile/selection/SDK/archive tests, bounded review and full core/docs gate pass.
+Integrate this slice, then preserve FD configuration through native storage/UI.
+AI physical-capture grant lifetime is a pending product choice; no hardware or
+product UI/API activation yet.
+
 ## C5 wire3 physical tracer — 2026-11-14
 
 Active `codex/c5-wire3-first-capture`, synchronized base `997adf8` (PR156).
