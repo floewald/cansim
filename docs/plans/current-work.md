@@ -10,9 +10,9 @@ revocable client access, native settings/save and finite UI/MCP capture/evidence
 are implemented. Actual bridge revocation/SDK receipt tests, 139 native tests,
 strict native lint, reference frontend build/aggregate and final core gate
 (379 docs) pass.
-The inert native walkthrough is blocked by the locked Mac; unlock was requested.
-Resume with the isolated capture test wrapper and settings/save/cancel only,
-then integrate after final evidence. No physical action is authorized/inferred.
+The inert native walkthrough now passes: load/apply remains disabled, Save cancel
+and new-file save work, and saved JSON matches the original definition. Integrate
+the verified capture slice next. No physical action is authorized/inferred.
 Scenario/report batches and Jira fixtures remain subsequent eligible work.
 
 

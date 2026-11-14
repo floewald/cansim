@@ -104,3 +104,16 @@ Logs are local under `target/cansim/capture-workspace-integration/`: core gate,
 red/green polling regression. No HIL, long-running capture, native rendering or
 complete-backlog claim follows from the automated checks. Next after integration:
 bounded scenario/report comparison, then Jira controlled HTTP fixtures.
+
+## Native acceptance — 2026-11-14
+
+The Mac was unlocked and the isolated native walkthrough passed at code0148efe.
+Loaded the owned read-only example, applied it, observed disabled access with
+Enable/Start/Stop disabled, cancelled Save and observed its explicit cancellation
+receipt, then saved a new JSON file. The saved
+`/private/tmp/cansim-capture-native-verified-20261114.json` equals the original
+input structurally, including read-only policy and placeholder endpoint. Native
+controls/status rendered legibly. No hardware grant, Start, AI access enable or
+serial action occurred. This closes the earlier Mac-lock blocker; live data
+layout, other platforms and physical integration remain unproven. All required
+software and native acceptance is complete; integrate this bounded slice next.
