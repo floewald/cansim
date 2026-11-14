@@ -21,6 +21,10 @@ const IO_TIMEOUT: Duration = Duration::from_millis(500);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_REPLY_BYTES: usize = 262_144;
 
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BridgeInfo {
@@ -28,6 +32,10 @@ pub struct BridgeInfo {
     pub allow_control: bool,
     #[serde(default)]
     pub recording_jobs: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub capture_available: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub allow_physical_capture: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -196,11 +204,30 @@ pub struct DesktopBridge {
     owner: DesktopOwner,
     lease: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
+    capture: Option<crate::CaptureApi>,
 }
 
 impl DesktopBridge {
     pub fn start(owner: impl Into<DesktopOwner>, allow_control: bool) -> Result<Self, String> {
-        let owner = owner.into();
+        Self::start_inner(owner.into(), allow_control, None)
+    }
+    pub fn start_with_capture(
+        owner: impl Into<DesktopOwner>,
+        allow_control: bool,
+        capture: crate::CaptureApi,
+        allow_physical_capture: bool,
+    ) -> Result<Self, String> {
+        Self::start_inner(
+            owner.into(),
+            allow_control,
+            Some((capture.connection()?, allow_physical_capture)),
+        )
+    }
+    fn start_inner(
+        owner: DesktopOwner,
+        allow_control: bool,
+        physical: Option<(crate::CaptureApi, bool)>,
+    ) -> Result<Self, String> {
         let token = random_secret()?;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
             .map_err(|_| "cannot bind desktop loopback bridge")?;
@@ -213,7 +240,13 @@ impl DesktopBridge {
             .to_string();
         let lease = Arc::new(AtomicBool::new(true));
         let mut facade = McpServer::shared(owner.clone(), lease.clone(), allow_control)?;
+        let (capture, allow_physical_capture) =
+            physical.map_or((None, false), |(api, allowed)| (Some(api), allowed));
+        facade.capture = capture.clone();
+        facade.allow_physical_capture = allow_physical_capture;
         let info = BridgeInfo {
+            capture_available: capture.is_some(),
+            allow_physical_capture,
             instance_id: owner.access(&lease, |guard| Ok(guard.instance_id().to_owned()))?,
             allow_control,
             recording_jobs: owner.recording_jobs(),
@@ -254,6 +287,7 @@ impl DesktopBridge {
             owner,
             lease,
             worker: Some(worker),
+            capture,
         })
     }
 
@@ -269,7 +303,8 @@ impl DesktopBridge {
     pub fn close(&mut self) -> Result<(), String> {
         // Same lock as every shared tool. Requests waiting behind this barrier
         // must recheck lease after obtaining the lock. No network I/O under it.
-        let poisoned = self.owner.revoke(&self.lease).is_err();
+        let physical_poisoned = self.capture.as_ref().is_some_and(|c| c.revoke().is_err());
+        let poisoned = self.owner.revoke(&self.lease).is_err() || physical_poisoned;
         let failed = self
             .worker
             .take()
@@ -373,6 +408,8 @@ impl DesktopClient {
                 instance_id: String::new(),
                 allow_control: false,
                 recording_jobs: false,
+                capture_available: false,
+                allow_physical_capture: false,
             },
             compact_reply: false,
         };
@@ -611,6 +648,8 @@ mod tests {
             instance_id: owner.lock().unwrap().instance_id().into(),
             allow_control: false,
             recording_jobs: false,
+            capture_available: false,
+            allow_physical_capture: false,
         };
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         listener.set_nonblocking(true).unwrap();
@@ -761,6 +800,8 @@ mod tests {
             instance_id: owner.lock().unwrap().instance_id().into(),
             allow_control: true,
             recording_jobs: false,
+            capture_available: false,
+            allow_physical_capture: false,
         };
         let mut seen: HashSet<String> = (0..MAX_MESSAGES).map(|i| i.to_string()).collect();
         // Feed through the actual socket framing/dispatch path, not a second
@@ -805,3 +846,7 @@ mod tests {
         assert!(endpoint("127.0.0.1:1234").is_ok());
     }
 }
+
+#[cfg(test)]
+#[path = "capture_bridge_tests.rs"]
+mod capture_tests;

@@ -1,0 +1,62 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ts=require('typescript'),React=require('react'),host=require('./react-host.cjs').install(),{createRoot}=require('react-dom/client');
+const compiled=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/CaptureWorkspace.tsx'),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const calls=[],out={};let poll;
+vm.runInNewContext(compiled,{exports:out,setInterval:callback=>{poll=callback;return 1;},clearInterval(){},require(n){if(n==='./desktopBridge')return{invoke(command,args){return new Promise((resolve,reject)=>calls.push({command,args,resolve,reject}));}};return require(n);}});
+const root=createRoot(host.root),props=n=>n[Object.keys(n).find(k=>k.startsWith('__reactProps'))],button=t=>host.all().find(n=>n.tagName==='BUTTON'&&n.textContent===t),flush=async()=>{await Promise.resolve();await Promise.resolve();};
+const click=async t=>React.act(async()=>{props(button(t)).onClick();await flush();});
+const native=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/capture-workspace-native.json'),'utf8'));
+const scope=native.scope,target=native.definition.target;
+const snapshot={...native,definition:{...native.definition,policy:'one_capture_per_approval'}};
+(async()=>{
+ await React.act(async()=>{root.render(React.createElement(out.CaptureWorkspace));await flush();});
+ assert.deepEqual(calls.map(c=>c.command).sort(),['get_capture_ai_access','get_capture_workspace']);
+ await React.act(async()=>{calls.find(c=>c.command==='get_capture_workspace').resolve(native);calls.find(c=>c.command==='get_capture_ai_access').resolve({enabled:false,config:null});await flush();});
+ assert.ok(props(button('Start capture')).disabled);
+ assert.ok(props(button('Bench ready — enable capture')).disabled,'native read-only policy refuses enable');
+ await React.act(async()=>{const select=host.all().find(n=>n.tagName==='SELECT'&&props(n)['aria-label']==='Physical capture policy');props(select).onChange({target:{value:'one_capture_per_approval'}});await flush();});
+ await click('Apply capture settings');assert.equal(calls.at(-1).command,'configure_capture_workspace');
+ await React.act(async()=>{calls.at(-1).resolve(snapshot);await flush();});
+
+ await click('Bench ready — enable capture');
+ assert.equal(calls.at(-1).command,'enable_capture_workspace');assert.equal(calls.at(-1).args.benchReady,true);
+ await React.act(async()=>{calls.at(-1).resolve({...snapshot,scope:{...scope,grant_epoch:'2'},grant:'enabled'});await flush();});
+ await React.act(async()=>{props(button('Start capture')).onClick();props(button('Start capture')).onClick();await flush();});
+ assert.equal(calls.filter(c=>c.command==='capture_workspace_operation').length,1);
+ assert.equal(calls.at(-1).args.operation,'cansim_capture_start');
+ assert.equal(JSON.parse(calls.at(-1).args.arguments).target.endpoint,target.endpoint);
+ await React.act(async()=>{calls.at(-1).reject(new Error('reply lost'));await flush();});
+ assert.ok(props(button('Start capture')).disabled);assert.match(host.root.textContent,/Refresh before/);
+ await click('Refresh capture');
+ const fault={attempt:'1',message:'source failure'};
+ await React.act(async()=>{calls.at(-1).resolve({...snapshot,grant:'faulted',fault});await flush();});
+ assert.ok(props(button('Start capture')).disabled);assert.match(host.root.textContent,/source failure/);
+ await click('Review fault — keep disabled');assert.equal(calls.at(-1).command,'review_capture_fault');
+ await React.act(async()=>{calls.at(-1).resolve(snapshot);await flush();});
+ assert.ok(props(button('Start capture')).disabled);
+
+ await click('Refresh capture');const oldRefresh=calls.at(-1);
+ await click('Bench ready — enable capture');const newGrant=calls.at(-1);
+ await React.act(async()=>{newGrant.resolve({...snapshot,scope:{...scope,grant_epoch:'9'},grant:'enabled'});await flush();oldRefresh.resolve(snapshot);await flush();});
+ assert.equal(props(button('Start capture')).disabled,false,'old refresh cannot overwrite a newer grant reply');
+ await click('Refresh capture');
+ await React.act(async()=>{calls.at(-1).resolve({...snapshot,grant:'consumed',attempt:{attempt:'1',definition:snapshot.definition,source:{phase:'Stopped',frames:'2',records:10,closed:true,first_fault:null,reason:'SourceEnded'},collected:true,stop_confirmed:true,export:{state:'writing'}}});await flush();});
+ assert.ok(props(button('Release in-memory receipt')).disabled,'pending export keeps receipt');
+ assert.ok(props(button('Start capture')).disabled,'consumed approval cannot start again');
+ assert.match(host.root.textContent,/Device Stop: confirmed/);
+ // Passive export/source polling must not acknowledge an uncertain reply.
+ await click('Read next evidence page');
+ await React.act(async()=>{calls.at(-1).reject(new Error('page reply lost'));await flush();});
+ assert.match(host.root.textContent,/Refresh before/);
+ await React.act(async()=>{poll();await flush();});
+ assert.equal(calls.at(-1).command,'get_capture_workspace');
+ await React.act(async()=>{calls.at(-1).resolve({...snapshot,grant:'enabled'});await flush();});
+ assert.match(host.root.textContent,/Refresh before/,'passive polling preserves uncertainty');
+ assert.ok(props(button('Start capture')).disabled);
+ await click('Refresh capture');
+ await React.act(async()=>{calls.at(-1).resolve({...snapshot,grant:'enabled'});await flush();});
+ assert.doesNotMatch(host.root.textContent,/Refresh before/);
+
+ await React.act(async()=>root.unmount());
+ console.log('Capture UI: passive mount, explicit review, duplicate refusal, uncertainty and fault controls passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

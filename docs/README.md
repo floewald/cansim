@@ -27,7 +27,7 @@ protocol semantics or authority do.
 | If you want to… | Start here |
 | --- | --- |
 | Extend the C5 CAN FD receive wire | [Wire 3.0 contract](architecture/gateway-packet-v3.md) and [codec slice](plans/c5-fd-wire-v3.md): offline C/Rust composition; the [finite receive owner](architecture/gateway-receive-owner-v3.md) and [portable receive runtime](architecture/gateway-receive-runtime-v3.md) adds source/recording seams, no product or hardware activation. |
-| Run finite C5 capture without blocking clients | [Shared background operations](architecture/gateway-background-receive-v3.md) and [slice plan](plans/c5-background-receive.md): cooperative source lifecycle and independent archive jobs; native/UI/MCP composition pending. |
+| Run finite C5 capture without blocking clients | [Shared background operations](architecture/gateway-background-receive-v3.md) and [slice plan](plans/c5-background-receive.md): cooperative source lifecycle and independent archive jobs; shared native/MCP composition through the capture workspace. |
 | Capture/reopen a finite C5 commissioning receipt | [Commissioning command](user-guide/c5-wire3-commissioning.md): offline demo and strict historical JSON; physical execution requires separate current HIL preflight. |
 | Prepare finite C5 ECU telemetry | [Fixture guide](../hil/firmware/c5-fd-reference/telemetry/README.md) and [finite fixture plan](plans/c5-finite-ecu-telemetry.md): explicit twenty-frame authorization, offline-tested firmware and host runner; physical deployment separate. |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
@@ -39,6 +39,7 @@ protocol semantics or authority do.
 | Create your first config and panel in Python | [Panel quickstart](user-guide/python-panel-quickstart.md): complete no-import config/layout example, generate, validate and run virtually without hardware. |
 | Arrange virtual panes and detach graphics | [Workbench layout](user-guide/workbench-layout.md): presentation-only docking, exact source identity and close/re-dock semantics; no hardware authority. |
 | Validate a capture workspace proposal | [Inert capture definition](user-guide/capture-workspace-definition.md): strict JSON, three saved policies, shared read-only MCP/CLI; no live grant or port open. |
+| Operate a finite C5 capture with UI or AI | [C5 capture workspace](user-guide/c5-capture-workspace.md): saved settings, separate operator approval, common native/MCP owner and bounded evidence/export; physical acceptance pending. |
 | Plan workspace AI permission and ticket reproduction | [Workspace automation policy](architecture/workspace-automation-policy.md) and [ticket workflow](plans/ticket-reproduction-workflow.md): approved target; settings are policy, not a live hardware grant. |
 | Open or save an offline ASC/BLF trace | [Offline trace files](user-guide/offline-trace-files.md): small native profiles, original source references and explicit frames-only loss acceptance. |
 | Run an owned failure/regression example | [LOCAL-001 timeout ticket](user-guide/local-ticket.md): finite virtual fail/pass/inconclusive report through Bench, command line or MCP; no Jira or hardware required. |
@@ -55,7 +56,7 @@ protocol semantics or authority do.
 | Investigate a failure without guessing its cause | [Diagnostic analysis workflow](engineering/diagnostic-analysis.md), with the [gateway startup example](plans/gateway-startup-diagnostics.md). |
 | Read native connection timing and app identity | [Native connection diagnostics](development/native-connection-diagnostics.md): optional companion, separate clocks and explicit limits; inspection opens no hardware. |
 | Export a private diagnostic bundle | [Local support report](user-guide/local-support-report.md): closed native attempt, sanitized defaults and explicit sensitive attachments; no upload or hardware action. |
-| Configure a CAN network/channel | [Hardware bindings](user-guide/can-hardware-setup.md): provider/endpoint/channel intent with explicit local Save/Load; Classic and fixed C5 FD configuration; C5 capture UI remains pending, no implicit connection or authority. |
+| Configure a CAN network/channel | [Hardware bindings](user-guide/can-hardware-setup.md): provider/endpoint/channel intent with explicit local Save/Load; Classic and fixed C5 FD configuration; C5 has a separate finite capture workspace, no implicit connection or authority. |
 | Understand an accepted architectural boundary | [Architecture overview](architecture/overview.md), [simulation contract](architecture/simulation-contract.md), and the [ADR index](adr/README.md). |
 | Understand the first end-to-end slice | [Contract stack and tracer bullets](plans/contract-stack-and-tracer-bullets.md), then the [motor fixture](fixtures/motor-v1.md). |
 | Learn how bits, payloads, ESP code and architecture fit together | [From bits to Cansim](learning/from-bits-to-cansim.md): UART/CAN timing, pins, one motor payload, code-reading exercises and concrete replacement boundaries. |
@@ -103,6 +104,6 @@ reviewable.
 
 - [Native bounded ASC import/export](user-guide/asc-interchange.md) — offline frames, source identity and explicit export losses.
 
-- [Native bounded BLF import/export](user-guide/blf-interchange.md) — binary codec and AI access; UI/save follow-up remains pending.
+- [Native bounded BLF import/export](user-guide/blf-interchange.md) — binary codec and AI access, with a separate native file/save view.
 
 Capture workspace runtime: [authority and evidence owner](architecture/capture-workspace-owner.md).

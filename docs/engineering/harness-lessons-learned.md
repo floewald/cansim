@@ -1085,3 +1085,14 @@ identity. Label source-profile hashes separately from executable hashes, and
 show omitted ranges/counts beside an inconclusive verdict. Test the producer's
 real report through the frontend and API rather than relying on a plausible
 handwritten report fixture.
+
+## 2026-11: Test queued client revocation at actual admission
+
+The capture integration review required more than launch-flag checks: an
+already-queued request can cross a later access change. Pause an actual bridge
+Start immediately before the application admission lock, revoke its connection
+or replace/disable the workspace, then release and assert zero provider opens.
+Also test the inverse ordering: work already admitted stays attributable and
+revocation must not fabricate Stop. Passive UI polling may update observations,
+but must not acknowledge uncertainty from a lost control reply; only an explicit
+recovery action clears that presentation latch.

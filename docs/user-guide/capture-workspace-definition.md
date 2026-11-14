@@ -2,8 +2,8 @@
 
 This is a **document-only** preparation tool. It validates saved intent and
 returns canonical JSON; it does not install a workspace, enable access, open a
-port or start capture. The shared runtime grant owner is implemented and tested offline; native
-workspace settings and public physical tools remain C5-CAPTURE-INTEGRATION.
+port or start capture. The separate [native/MCP capture workspace](c5-capture-workspace.md)
+uses the same definition with an explicit operator grant.
 
 Start with the owned [C5 example](../../examples/capture-workspace/c5-receive.json).
 It has a stable workspace ID, display name, one explicit channel binding and an
@@ -14,9 +14,9 @@ firmware readiness, connection availability or permission.
 Supported physical-capture policy values:
 
 - `read_only`: the default when the automation object or policy is absent.
-- `one_capture_per_approval`: proposed one-attempt lifetime after separate
+- `one_capture_per_approval`: one-attempt lifetime after separate
   operator approval; failure must not refund an admitted attempt.
-- `selected_channel_until_revoked`: proposed successive explicit captures after
+- `selected_channel_until_revoked`: successive explicit captures after
   separate approval, never automatic retries or a campaign.
 
 All three are saved **policy**, not live authority. The document cannot contain
@@ -61,4 +61,5 @@ success writes structured JSON to stdout, failure to stderr. This validates
 configuration only, with the same provider/service as MCP. See the complete
 [workspace policy contract](../architecture/workspace-automation-policy.md) for
 live-grant binding, revocation, fault and teardown requirements and the [runtime owner](../architecture/capture-workspace-owner.md);
-native UI/MCP activation remains pending. No HIL acceptance follows from these offline tests.
+the separate integration does not change this inspector into an activation tool.
+No HIL acceptance follows from these offline tests.

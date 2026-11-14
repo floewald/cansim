@@ -1,0 +1,124 @@
+# Finite C5 capture from the desktop and MCP
+
+This separate capture workspace uses the same application owner for native and
+AI operations. It is a finite receive workflow, not the Classic servo Connect
+route or a continuous recorder. Software composition tests use actual SDK
+fixture bytes; physical acceptance of this integrated UI/MCP route is pending.
+The earlier commissioning receipt does not prove this new route on hardware.
+
+## Prepare settings without opening a device
+
+In **Bench**, expand **Physical C5 capture workspace**. Loading the view only
+reads state. Enter the workspace identity, display name and reviewed endpoint,
+or load the [owned example](../../examples/capture-workspace/c5-receive.json).
+The example's `/dev/REPLACE-ME` is deliberately not a device choice. This profile
+supports C5 channel 0 at nominal 500,000 bit/s and data 2,000,000 bit/s.
+
+Choose Read-only, One capture per approval, or Selected channel until revoked.
+**Apply capture settings** installs the definition with access disabled. **Save new
+workspace…** writes a new file through the native picker; cancellation writes
+nothing and an existing file is never replaced. The strict 8 KiB JSON contains
+policy and target only, never a live grant, credential or retained receipt.
+Loading it later does not restore approval. See the
+[definition format](capture-workspace-definition.md).
+
+## Deliberately capture and preserve evidence
+
+Before physical use, follow the [bench procedure](../../hil/README.md) and review
+the exact provider, endpoint, channel, both rates and current bench state. A
+matching port name alone is not device identity. With a non-read-only policy,
+**Bench ready — enable capture** grants access to that reviewed definition.
+It does not open the port. **Start capture** is a separate operation.
+
+The maximum lifetime is 1–30,000 ms from scheduling, including opening and
+handshake. Request **Stop capture** while capturing, before that limit expires.
+The limit closes resources without inventing a confirmed device Stop. Blocking
+OS I/O may outlive cooperative cancellation; this is not an emergency stop.
+Receive operation may ACK CAN traffic; it is not electrically silent listening.
+No application CAN transmit, motor command, reset or flash is exposed here.
+
+Status separates source phase, received frames, resource closure, confirmed
+protocol Stop and archive completion. **Read next evidence page** pages at most 32 original
+records. Raw read/write bytes and outcomes remain separate from parsed frames;
+frames with admission concerns are labelled rejected/concerned, not accepted.
+Device microseconds describe software observation, not wire time. Host
+microseconds are a separate clock; do not subtract the two as latency.
+
+After source collection, **Save capture archive** starts one background export.
+Poll its status; only `complete` establishes that writer's successful receipt.
+The destination is host-managed application data under `capture-recordings`,
+with a random run directory and create-new `.csrx` file. It uses the existing
+private CSRXV301 format and strict write/read-back checks. An archive can preserve
+a source fault or unconfirmed Stop; successful storage does not make capture
+healthy. The snapshot's path identifies the attempted destination even on failure.
+No automatic retry, overwrite or partial-file deletion occurs.
+
+One attempt stays in memory until **Release in-memory receipt** after collection
+and any export job finish. Release removes that in-memory receipt, not saved
+files or a fault latch. Export first if you need it. A new attempt requires
+release; one-capture policy also needs a new operator approval. After a fault,
+review/release the evidence and explicitly review the exact fault. Review leaves
+access disabled and does not reset hardware or prove recovery.
+
+Disabling workspace access prevents new admission. **Close source resources**
+is the operator's separate cooperative cleanup action, not confirmed Stop.
+Replacing settings revokes access and requests resource closure while preserving
+the old attempt's identity. Switching panes does not replace the owner.
+
+## Attach an AI client to the same capture owner
+
+Build `cansim-automation` as described in the
+[virtual client guide](virtual-ai-automation.md). In the C5 workspace, explicitly
+share capture access with AI and copy the displayed private client configuration.
+It launches the stdio adapter with `--desktop-endpoint` and
+`--allow-physical-capture`, and puts the temporary credential in
+`CANSIM_DESKTOP_TOKEN`. Keep that configuration private. The server does not
+upload evidence; the client may send results to its model provider.
+
+Sharing exposes the owner but never enables the workspace's physical grant.
+Both the host bridge scope and client launch opt-in must permit capture actions;
+virtual-control permission alone cannot do so. Without the physical opt-in,
+an attached client can inspect the exposed capture status and pages only.
+Standalone clients and legacy virtual-only bridges have no capture capability.
+No tool enables access, changes its target, clears faults, resets or flashes.
+An AI can prepare a proposal with `cansim_capture_workspace_inspect`; installation
+and physical approval remain explicit operator actions.
+
+| Tool | Arguments and result |
+| --- | --- |
+| `cansim_capture_status` | `{}` returns current scope, definition, grant, next attempt, retained source/export/fault and limits. |
+| `cansim_capture_start` | Exact `scope`, full `target`, decimal-string `attempt` from `next_attempt`, integer `lifetime_ms`; returns a snapshot after admission, not handshake completion. |
+| `cansim_capture_page` | Current `scope`, retained `attempt`, `cursor: null` initially or the returned `next` cursor, and `limit` 1–32; original records plus next cursor. |
+| `cansim_capture_stop` | Current `scope` and retained `attempt`; requests Stop, never claims confirmation from admission alone. |
+| `cansim_capture_export` | Current `scope` and retained `attempt`; starts one host-managed archive job after collection. Inspect status until terminal. |
+| `cansim_capture_release` | Current `scope` and retained `attempt`; explicitly releases collected evidence after any export job finishes. |
+
+`scope` contains decimal-string `instance`, `revision` and `grant_epoch`.
+`target` contains `network`, `provider`, `endpoint`, `channel`,
+`nominal_bitrate_bps` and `data_bitrate_bps`. Copy these objects from the current
+snapshot, rather than reconstructing or guessing a device. The attempt retains
+its original definition/scope separately if settings change. IDs are correlation
+fences, not authentication. Unknown/duplicate fields and stale targets refuse.
+
+For example, after an operator has enabled the reviewed workspace, a client
+should inspect, copy its `scope`, `definition.target` and `next_attempt` into one
+Start with `lifetime_ms: 10000`, inspect until Capturing, then explicitly Stop
+before expiry. Inspect until collected, export once, inspect until complete,
+and release only after retaining the evidence it needs. A fault or uncertain
+reply interrupts this sequence: inspect and report, never automatically retry.
+All six schemas are available in `tools/list`; this sequence is not automatic
+permission to execute a physical test.
+
+The authenticated loopback transport retains its existing bounded requests and
+4096-request budget. Capture pages use 32 records to bound replies. Start admission
+and connection revocation serialize on the same owner lock. Disabling AI access
+revokes queued/new AI requests but leaves the workspace grant and already-admitted
+source intact; native Stop remains available. Closing a client also does not Stop
+or Save. App exit requests resource cleanup; old credentials and process-local
+identities cannot authorize the next app instance.
+
+Current limits: no arbitrary file path API, capture archive catalogue/reopen UI,
+continuous recording, live charts, scenario TX or physical reliability claim.
+The [owner contract](../architecture/capture-workspace-owner.md) and
+[integration receipt](../plans/capture-workspace-integration.md) record exact
+semantics and verification.

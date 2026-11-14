@@ -4,6 +4,7 @@ mod browser_preview;
 #[cfg(test)]
 #[path = "../build_provenance.rs"]
 mod build_provenance;
+mod capture_workspace;
 mod connection_diagnostics;
 mod device_inventory;
 mod finite_recordings;
@@ -55,7 +56,7 @@ use cansim_physical::{
     GatewayRequestId, HostReceiptTimeUs, PhysicalChannelId, PhysicalGatewayEvent,
 };
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 
 const TRACE_PAGE_SIZE: usize = 4;
 const RECORDING_FACT_PAGE_SIZE: usize = 16;
@@ -1567,7 +1568,17 @@ fn main() {
         }
         return;
     }
+    let gateway_leases = gateway_lease::GatewayLeases::default();
+    let capture_leases = gateway_leases.clone();
     tauri::Builder::default()
+        .setup(move |app| {
+            let root = app.path().app_data_dir()?.join("capture-recordings");
+            app.manage(capture_workspace::NativeCaptureWorkspace::new(
+                capture_leases.registry(),
+                root,
+            )?);
+            Ok(())
+        })
         .manage(recording_settings::RecordingSettingsIo::default())
         .manage(finite_recordings::NativeFiniteRecordings::default())
         .manage(h1_recordings::NativeH1Recordings::default())
@@ -1578,7 +1589,7 @@ fn main() {
         .manage(virtual_motor_workspace::NativeGraphics::default())
         .manage(virtual_motor_workspace::NativeVirtualAiAccess::default())
         .manage(DesktopState {
-            gateway_leases: gateway_lease::GatewayLeases::default(),
+            gateway_leases,
             motor_workspace: Mutex::new(MotorDemoWorkspace::default()),
             recording_workspace: Mutex::new(DevelopmentRecordingInspectionWorkspace::new(
                 development_recording_fixture_path(),
@@ -1588,6 +1599,18 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            capture_workspace::get_capture_workspace,
+            capture_workspace::inspect_capture_workspace_definition,
+            capture_workspace::configure_capture_workspace,
+            capture_workspace::enable_capture_workspace,
+            capture_workspace::disable_capture_workspace,
+            capture_workspace::review_capture_fault,
+            capture_workspace::close_capture_source,
+            capture_workspace::capture_workspace_operation,
+            capture_workspace::get_capture_ai_access,
+            capture_workspace::enable_capture_ai_access,
+            capture_workspace::disable_capture_ai_access,
+            capture_workspace::save_capture_workspace_definition,
             matrix_explorer::inspect_servo_arxml_matrix,
             matrix_explorer::inspect_virtual_fd_example_matrix,
             virtual_fd_arxml::run_virtual_fd_arxml_demo,

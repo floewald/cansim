@@ -262,6 +262,7 @@ dependencies = [
  "cansim-core",
  "cansim-esp32-serial",
  "cansim-motor-target-v1",
+ "cansim-physical",
  "cansim-recording-local",
  "cansim-trace-asc",
  "cansim-trace-blf",

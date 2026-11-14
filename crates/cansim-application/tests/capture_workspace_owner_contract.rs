@@ -181,3 +181,25 @@ fn concurrent_duplicate_and_revocation_have_at_most_one_admission() {
         assert!(client.start(request(&s)).is_err());
     }
 }
+
+#[test]
+fn connection_revocation_does_not_revoke_local_grant_or_allow_redelegation() {
+    let (host, calls) = make_host();
+    let local = host.client();
+    host.install(
+        local.snapshot().unwrap().scope,
+        Some(definition(
+            PhysicalCapturePolicy::SelectedChannelUntilRevoked,
+        )),
+    )
+    .unwrap();
+    let s = enable(&host);
+    let connection = local.connection().unwrap();
+    assert_eq!(connection.snapshot().unwrap().scope, s.scope);
+    assert!(connection.connection().is_err());
+    connection.revoke().unwrap();
+    assert!(connection.snapshot().is_err());
+    assert!(connection.start(request(&s)).is_err());
+    assert_eq!(local.snapshot().unwrap().grant, CaptureGrantState::Enabled);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
