@@ -38,7 +38,7 @@ This recommendation is not an implemented feature or an approved new contract.
   real-user acceptance remain open. `UI-A11Y-TICKETS` tracks native snapshot gaps.
 - C5 native/MCP capture has software acceptance; its physical acceptance and
   continuous capture remain separate. Historical HIL authorization is not fresh.
-- Classic incident86 remains unresolved. No reset, flash, serial open, actuator
+- Classic incident #86 remains unresolved. No reset, flash, serial open, actuator
   action or diagnostic campaign follows from this handoff.
 - Preserve the primary worktree's user HIL/PulseView changes and all unrelated
   session work. Verify current state instead of relying on an old dirty-file list.

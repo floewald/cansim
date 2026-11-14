@@ -35,7 +35,7 @@ and source routing. Integration follows the existing verified-slice policy.
 The four archive payloads match their original `99ae425` files byte for byte
 after the new historical notices. Old incoming triage/servo/October-roadmap
 anchors have forwarding targets; the R2L anchor remains on the current roadmap.
-The active handoff shrank from1092 to48 lines and the backlog from1066 to71;
+The active handoff shrank from 1,092 to 48 lines and the backlog from 1,066 to 72;
 all historical item IDs and investigation details remain in their snapshots.
 
 Checked product status against PR170/171, configured measurement, ticket and
@@ -45,6 +45,6 @@ Settings. Added UI-TOOLS to expose the remaining shell migration instead of
 claiming those backends absent. Recommended feature order is labelled as such,
 not a new implementation/architecture authorization.
 
-The documentation gate passed for397 Markdown files; diff whitespace and
+The documentation gate passed for 397 Markdown files; diff whitespace and
 targeted stale-current-route searches passed. No runtime, hardware, account or
 permission change, so no Rust/frontend/HIL suite was repeated.
