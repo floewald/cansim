@@ -5,6 +5,13 @@ in workspace settings rather than a single application-wide grant lifetime.
 Physical UI/MCP capture activation is not implemented by this document. The
 existing virtual-only grants and physical controls remain unchanged.
 
+Clarification: AI operation covers all supported product workflows, including
+configuration, panels, scenarios, analysis, file interchange and authorized
+hardware control. This document specifies only the first physical-capture grant
+profile, not a permanent AI capability ceiling. Hardware access remains a
+separate authorization boundary shared with human operation; future supported
+TX/control workflows need equivalent UI/API access and their own scoped grants.
+
 ## Saved workspace settings
 
 The first settings surface is **Workspace settings → Automation → Physical
