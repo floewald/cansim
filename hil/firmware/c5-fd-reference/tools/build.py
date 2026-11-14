@@ -19,23 +19,25 @@ def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def profile(role, rx_gpio):
+def profile(role, rx_gpio, receive=False, bench=False):
+    if role not in ("gateway", "ecu", "monitor"):
+        raise ValueError("unknown C5 reference role")
     monitor = role == "monitor"
+    if receive and (role != "gateway" or bench):
+        raise ValueError("receive is a separate gateway-only profile")
+    if bench and monitor:
+        raise ValueError("bench and monitor are separate")
     if monitor and (rx_gpio is None or not 0 <= rx_gpio <= 28):
         raise ValueError("monitor requires --rx-gpio in 0..28, verified for the board")
     if not monitor and rx_gpio is not None:
         raise ValueError("--rx-gpio applies only to the monitor")
     return {"monitor": monitor, "role": "gateway" if monitor else role,
-            "name": f"gateway_monitor_rx{rx_gpio}" if monitor else role}
+            "name": f"gateway_monitor_rx{rx_gpio}" if monitor else role + ("_receive" if receive else "_bench" if bench else "")}
 
 
-def build(role, rx_gpio=None, bench=False):
-    selected = profile(role, rx_gpio)
+def build(role, rx_gpio=None, bench=False, receive=False):
+    selected = profile(role, rx_gpio, receive=receive, bench=bench)
     monitor = selected["monitor"]
-    if bench and monitor:
-        raise ValueError("bench and monitor are separate")
-    if bench:
-        selected["name"] += "_bench"
     role = selected["role"]
     local_tools = REPO / "hil/.toolchains"
     sdk = Path(os.getenv("IDF_PATH", local_tools / "esp-idf-v5.5.5")).resolve()
@@ -63,7 +65,7 @@ def build(role, rx_gpio=None, bench=False):
 
     build_dir = REPO / "target/c5-fd-reference" / selected["name"]
     config = build_dir / "sdkconfig"
-    defaults = PROJECT / ("sdkconfig.bench" if bench else "sdkconfig.monitor" if monitor else "sdkconfig.defaults")
+    defaults = PROJECT / ("sdkconfig.bench" if bench or receive else "sdkconfig.monitor" if monitor else "sdkconfig.defaults")
     env = dict(os.environ, IDF_PATH=str(sdk), IDF_TOOLS_PATH=str(tools),
                IDF_PYTHON_ENV_PATH=str(venv), ESP_ROM_ELF_DIR=str(rom_dir), IDF_TARGET="esp32c5",
                PATH=os.pathsep.join([str(gcc_bin), str(venv / "bin"), os.environ["PATH"]]),
@@ -74,13 +76,14 @@ def build(role, rx_gpio=None, bench=False):
     command = [venv / "bin/python", sdk / "tools/idf.py", "-B", build_dir,
                "-D", "IDF_TARGET=esp32c5", "-D", f"C5_REFERENCE_ROLE={role}",
                "-D", f"C5_REFERENCE_BENCH={'ON' if bench else 'OFF'}",
+               "-D", f"C5_REFERENCE_RECEIVE={'ON' if receive else 'OFF'}",
                "-D", f"C5_REFERENCE_LISTEN_ONLY={'ON' if monitor else 'OFF'}",
                *(["-D", f"C5_REFERENCE_RX_GPIO={rx_gpio}", "-D", "C5_REFERENCE_NOMINAL_BITRATE=500000",
                   "-D", "C5_REFERENCE_DATA_BITRATE=2000000"] if monitor else []),
                "-D", f"SDKCONFIG={config}", "-D", f"SDKCONFIG_DEFAULTS={defaults}", "build"]
     subprocess.run(command, cwd=PROJECT, env=env, check=True)
 
-    name = f"c5_fd_{role}" + ("_bench" if bench else "_monitor" if monitor else "")
+    name = f"c5_fd_{role}" + ("_receive" if receive else "_bench" if bench else "_monitor" if monitor else "")
     description = json.loads((build_dir / "project_description.json").read_text())
     expected = {"project_name": name, "app_bin": name + ".bin", "target": "esp32c5",
                 "idf_path": str(sdk), "git_revision": "v5.5.5", "build_dir": str(build_dir),
@@ -99,15 +102,16 @@ def build(role, rx_gpio=None, bench=False):
         raise ValueError("missing required sdkconfig entries: " + ", ".join(sorted(required - lines)))
     symbols = output(gcc_bin / "riscv32-esp-elf-nm", "--defined-only", build_dir / (name + ".elf"))
     linked = {line.split()[-1] for line in symbols.splitlines() if line.split()}
-    if bench:
+    if bench or receive:
         required_bench = {"CONFIG_ESP_INT_WDT=y", "CONFIG_ESP_TASK_WDT_EN=y", "CONFIG_ESP_TASK_WDT_INIT=y", "CONFIG_ESP_TASK_WDT_PANIC=y", "CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=y"}
         if required_bench - lines:
             raise ValueError("missing bench watchdogs: " + str(required_bench - lines))
-        if not {"twai_node_transmit", "twai_node_enable"} <= linked:
-            raise ValueError("bench missing controller implementation")
+        required_symbols = {"twai_node_enable", "h1_v3_rx_runtime_receive" if receive else "twai_node_transmit"}
+        if not required_symbols <= linked:
+            raise ValueError("selected profile missing controller/runtime implementation")
     if not bench and "twai_node_transmit" in linked:
         raise ValueError("reference linked TWAI transmit")
-    if not bench and not monitor and linked & {"twai_new_node_onchip", "twai_node_enable"}:
+    if not bench and not monitor and not receive and linked & {"twai_new_node_onchip", "twai_node_enable"}:
         raise ValueError("inactive role linked TWAI initialization")
     if monitor and not {"twai_new_node_onchip", "twai_node_enable"} <= linked:
         raise ValueError("monitor is missing TWAI initialization")
@@ -119,9 +123,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=("gateway", "ecu", "monitor"))
     parser.add_argument("--bench", action="store_true", help="explicit isolated active bench profile")
+    parser.add_argument("--receive", action="store_true", help="explicit wire3 gateway capture profile")
     parser.add_argument("--rx-gpio", type=int, help="verified monitor RX GPIO (0..28)")
     try:
         args = parser.parse_args()
-        build(args.role, args.rx_gpio, args.bench)
+        build(args.role, args.rx_gpio, args.bench, args.receive)
     except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))

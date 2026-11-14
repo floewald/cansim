@@ -164,3 +164,12 @@ physical traffic and must not be used as a physical-run procedure.
 The separate [audited bench profile](bench/README.md) now has one measured C5
 request/reply at 500k/2M, plus a reusable offline capture verifier. Ordinary
 rehearsal images remain inactive. This is not the product C5 Run adapter.
+
+## Explicit wire3 capture profile
+
+The separate [SDK receive profile](receive/README.md) binds the portable wire3
+runtime to this C5 gateway with inactive boot, supervised controller operations,
+full FD receive evidence and a bounded capture lifetime. It has offline platform
+and cross-build evidence, not deployment or product UI/MCP acceptance. Select
+`gateway --receive` explicitly; ordinary roles, monitor and the one-shot bench
+remain separate. The ECU periodic telemetry profile is still pending.

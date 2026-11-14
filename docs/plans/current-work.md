@@ -1,5 +1,16 @@
 # Current work — compact working document
 
+## C5 SDK receive binding — 2026-11-14
+
+PR152 merged at `439612b`; its tree matches reviewed `e07b4c6`.
+Active `codex/c5-wire3-sdk-receive` follows the
+[SDK binding plan](c5-wire3-sdk-receive.md): explicit inactive-at-boot gateway
+profile, supervised controller worker and full wire3 capture. Sixteen actual
+SDK-binding fake scenarios (ASan/UBSan), fourteen Rust owner tests, three profile
+tests, pinned cross-build, bounded review and the full core gate pass. Integrate
+this verified slice next. No flash or HIL; finite ECU telemetry and common
+background/UI/API integration follow.
+
 ## C5 portable receive runtime — 2026-11-14
 
 PR151 merged at `d1f98f4`; synchronized tree matches reviewed `04e8708`.

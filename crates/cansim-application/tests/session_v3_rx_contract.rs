@@ -600,3 +600,52 @@ fn portable_runtime_transcript_drives_owner_and_reopens_both_outcomes() {
     }
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn actual_sdk_binding_uart_transcript_composes_with_shared_owner() {
+    let sdk = |name: &str| -> Vec<u8> {
+        let hex = include_str!("../../../hil/fixtures/c5-wire3-sdk-receive.hex")
+            .lines()
+            .find_map(|line| {
+                let (key, value) = line.split_once(' ')?;
+                (key == name).then_some(value)
+            })
+            .unwrap();
+        hex.as_bytes()
+            .chunks_exact(2)
+            .map(|s| u8::from_str_radix(std::str::from_utf8(s).unwrap(), 16).unwrap())
+            .collect()
+    };
+    let io = Rc::new(RefCell::new(Io::default()));
+    let mut owner = make(io.clone(), Rc::new(Cell::new(10)), config());
+    owner.poll();
+    push(&io, sdk("sdk_report"));
+    owner.poll();
+    assert_eq!(owner.state(), RxSessionV3State::AwaitingReady);
+    push(&io, sdk("sdk_ready"));
+    owner.poll();
+    assert_eq!(owner.state(), RxSessionV3State::Capturing);
+    owner.request_stop();
+    let original = [sdk("sdk_frame0"), sdk("sdk_frame1"), sdk("sdk_stopped")].concat();
+    push(&io, original.clone());
+    for _ in 0..3 {
+        owner.poll();
+    }
+    assert_eq!(owner.state(), RxSessionV3State::Stopped);
+    assert_eq!(owner.frames(), 2);
+    let receipt = owner.close();
+    assert!(receipt.stop_confirmed && receipt.first_fault.is_none());
+    let reads: Vec<u8> = receipt
+        .records
+        .iter()
+        .filter_map(|r| match r {
+            RxSessionV3Record::Read { bytes, .. } => Some(bytes.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(
+        reads,
+        [sdk("sdk_report"), sdk("sdk_ready"), original].concat()
+    );
+}
