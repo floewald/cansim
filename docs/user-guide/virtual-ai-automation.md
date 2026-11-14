@@ -119,6 +119,7 @@ on the desktop grant; use `tools/list` for the current complete inventory:
 | `cansim_job_inspect` | `job_id`; running/succeeded/failed, stage, error and any recording/page result. |
 | `cansim_recording_open` | `recording_id` from the owned list; returns a reader job, then an `inspection_id` and initial page. |
 | `cansim_recording_page` | `inspection_id`, `first_sequence` as a nonzero decimal string, `limit`1..256; returns a reader job for that immutable range. |
+| `cansim_recording_close` | `inspection_id`: releases a same-owner immutable reader. No file deletion or live-run change; refuses while a job is active. Repeated close of a previously issued handle is safe. |
 | `cansim_recording_save` | Virtual-control only: exact `session_token` and `expected_revision`; stopped/completed healthy recording required. |
 | `cansim_recording_discard` | Virtual-control only: exact current `session_token` and `expected_revision`; explicitly gives up clean Save for the current unsaved or failed attempt without deleting its files or replacing the run. Inspect the returned revision before later replacement. |
 
@@ -142,7 +143,11 @@ Limits are process-local:8 retained attempts,16 terminal job results and4
 retained reader inspections, with no automatic file deletion/overwrite or
 attempt/inspection eviction. Old terminal job results do expire. A newly
 opened reader consumes an inspection slot; reuse its
-ID for paging. There is no close/forget or arbitrary-file import UI yet.
+ID for paging, then release it with `cansim_recording_close`. There is no
+arbitrary-file recording import. The fresh workbench provides Project → Saved
+recordings and releases its reader when changing selection or choosing Done.
+If a read reply is delayed/lost, retain and poll the same job before admitting
+another read; a timeout is not completion or cancellation.
 After restart, enable shared-desktop AI access and call `cansim_recording_discover`
 with `{}`; poll the returned job with `cansim_job_inspect`, then pass an entry's
 `id` to `cansim_recording_catalog_open` and poll that job. Discovery needs no
@@ -394,10 +399,23 @@ workspace. It exposes these additional tools:
 | --- | --- |
 | `cansim_workspace_open` | `document`: complete inert JSON string, versions1–3. Installs Ready only; refuses replacement while Running. |
 | `cansim_virtual_start` | `session_token`: starts a fresh Ready run. |
+| `cansim_virtual_input` | `session_token`, `input_id`, integer `value`: validates declared range/step against the frozen panel; sends once in v2 or stages for the v3 deadline. Does not advance time. |
 | `cansim_virtual_action` | `session_token`, `action_id`: one declared action. V1/2 sends once; cyclic v3 stages latest input for the next deadline. |
 | `cansim_virtual_advance` | `session_token`, `delta_ms`:1..1000 virtual milliseconds per call. |
 | `cansim_virtual_stop` | `session_token`: freezes virtual execution; no CAN stop command or file save. |
 | `cansim_virtual_new_run` | `session_token`: fresh Ready copy when not Running. Discards previous in-memory history and invalidates its token. |
+
+A rich panel snapshot includes `inputs` with ID, label, minimum, maximum, step
+and initial value. For the [rich Python example](python-panel-quickstart.md#bounded-inputs-and-gauges-in-the-fresh-workbench),
+a Send of 550 uses `cansim_virtual_input` with arguments:
+
+```json
+{"session_token":"COPY_FROM_INSPECT","expected_revision":"COPY_FROM_INSPECT","input_id":"target","value":550}
+```
+
+It requires virtual-control permission and a Running run. Unknown IDs, off-step
+values and out-of-range values are refused without advancing time or recording
+a command. Desktop recording-backed input returns a job; inspect it once admitted.
 
 Always use the exact `session_token` from this connection's latest snapshot.
 Opening/new-run replaces it; a restarted server has a different instance token.
@@ -662,3 +680,58 @@ virtual-control operation. Before replacing a stopped run, finish saving any
 recording you need: replacement currently removes that run's clean-Save path.
 The first template fixes the action IDs and status sources; it is not a general
 panel designer or an editor for arbitrary existing or imported files.
+
+## Prepare a servo bench project
+
+`cansim_servo_bench_prepare` is read-only and accepts `document`, the complete
+version 1, 2 or 3 `servo-workbench` JSON (32768 UTF-8 bytes maximum). Start from the
+[servo bench example](../../examples/servo-workbench/servo.bench.json). The shared
+strict parser validates node/message identities, topology placement, the typed gateway binding and panel.
+The returned `document` is canonical inert project data; `virtual_document`
+can be supplied to the existing workspace-open tool under a virtual-control
+grant. Preparing a project does not select or start a run, enumerate devices,
+save a file, advance time or grant physical permission. Native provider limits
+are checked separately by the desktop adapter. Physical control is not exposed
+by this API. See the [new workbench guide](workbench-reset.md).
+
+## Check a bench with added nodes
+
+Call `cansim_servo_bench_prepare` with a `document` string containing the
+[body CAN example](../../examples/servo-workbench/body-can.bench.json).
+A read-only client can inspect its canonical project, node IDs, CAN IDs,
+payloads and layout. Use the project document for the next call; the
+`virtual_document` is the motor-only input for normal Run.
+
+With virtual-control access, call `cansim_servo_bench_network_check` with
+the same `document`. Each configured publisher emits one frame in an isolated
+virtual CAN session. Inspect the original observations and per-port delivery
+counts. The example has one frame from door_ecu and one from lamp_ecu;
+diagnostic_monitor receives both. Labels can change, so use the stable
+participant IDs to identify publishers. The returned `document_sha256`
+identifies the exact submitted UTF-8 text, including whitespace; it is
+separate from saved-version identity. A new check is a new simulation.
+An invalid document is refused before execution. There is no physical
+channel or saved recording associated with this result.
+
+
+## Run configured nodes through MCP
+
+With virtual-control access, `cansim_configured_measurement_run` accepts a
+complete inline `document` and an `operations` array. For the
+[authenticated example](../../examples/servo-workbench/body-can-authenticated.bench.json),
+use `[{"kind":"send","nodeId":"lock_switch"},{"kind":"send","nodeId":"lock_switch"}]`.
+The first command is accepted and emits a response; the repeated command is
+reported as replay. The result contains original `observations`, `receivers`,
+linked `decisions`, and `document_sha256` for the exact submitted UTF-8 bytes.
+Time is virtual: `time_ms` is milliseconds and observation `time_ns` is
+nanoseconds. `{"kind":"advance","deltaMs":100}` advances this isolated run;
+each advance is at most 1000 ms. Operations are capped at 1024, the document at
+32768 bytes, and the complete MCP request at 65536 bytes. A result whose
+encoded tool response exceeds 120000 bytes is refused; reduce traffic rather
+than assuming a truncated report. Invalid operations fail explicitly.
+
+This tool uses the same configured-node engine and report as the desktop and
+CLI. It starts and stops a separate finite virtual session, does not mutate an
+active workspace, read files, access hardware or create a recording, and does
+not establish physical CAN timing or actuator behavior. Read-only clients
+cannot call it.

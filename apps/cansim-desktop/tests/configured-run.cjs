@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
+const exports_={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/configuredSession.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exports_,require});
+const {ConfiguredSession}=exports_;
+(async()=>{
+ let release, calls=[];const report={document_sha256:'a'.repeat(64),network:'Body CAN',running:true,time_ms:0,observations:[],receivers:[]};
+ const session=new ConfiguredSession(async (command,args)=>{calls.push({command,args});if(command==='start_configured_measurement')return {sessionId:'opaque',state:report};if(command==='operate_configured_measurement')return new Promise(resolve=>{release=resolve;});if(command==='stop_configured_measurement')return {...report,running:false};throw Error(command);});
+ assert.equal(await session.start('{"version":3}'),true);
+ const send=session.operate({kind:'send',nodeId:'lock_switch'});
+ await session.operate({kind:'advance',deltaMs:100});await session.stop();
+ assert.equal(calls.length,2,'in-flight mutation excludes concurrent operations');
+ release({...report,observations:[{sequence:3,time_ns:1000000,source:'lock_switch',can_id:769,data:[1]}]});await send;
+ assert.equal(session.state.report.observations[0].source,'lock_switch');await session.stop();
+ assert.equal(session.state.report.running,false);assert.equal(calls[2].args.sessionId,'opaque');
+ let current={sessionId:'first',state:report};
+ const recovered=new ConfiguredSession(async command=>command==='start_configured_measurement'?{sessionId:'first',state:report}:current);
+ assert.equal(await recovered.start('document A'),true);
+ assert.equal(recovered.state.ownsDocument,true);
+ current={sessionId:'replaced',state:{...report,document_sha256:'b'.repeat(64)}};
+ await recovered.refresh();
+ assert.equal(recovered.state.ownsDocument,false,'a replacement session cannot reuse the old controls');
+ const before=current; await recovered.operate({kind:'send',nodeId:'sender'});
+ assert.equal(recovered.state.report,before.state);
+ console.log('Configured run: frozen document, serialized send/step/stop and observed frame passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

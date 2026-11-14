@@ -39,7 +39,7 @@ export function virtualJobOwner(id: string): string | null {
   return marker > 0 && /^[1-9]\d*$/.test(id.slice(marker + 5)) ? id.slice(0, marker) : null;
 }
 const decimal = (value: unknown): value is string => typeof value === "string" && /^[1-9]\d{0,19}$/.test(value) && BigInt(value) <= 0xffffffffffffffffn;
-function checkedPage(page: VirtualRecordingPage): VirtualRecordingPage {
+export function checkedPage(page: VirtualRecordingPage): VirtualRecordingPage {
   // The file's canonical writer ID is not its process-owned handle. The exact
   // submitted job + selected owned handle bind this page, not string equality
   // between two deliberately different identity domains.

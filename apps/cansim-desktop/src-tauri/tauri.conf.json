@@ -13,10 +13,12 @@
     "windows": [
       {
         "title": "Cansim workbench",
-        "width": 1180,
+        "width": 1280,
         "height": 820,
-        "minWidth": 880,
-        "minHeight": 640
+        "minWidth": 960,
+        "minHeight": 640,
+        "url": "workbench-reset.html",
+        "dragDropEnabled": false
       }
     ],
     "security": {

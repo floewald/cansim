@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
+function load(file,deps={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n]??require(n)});return exports;}
+const m=load('src/reset/chartPreferences.ts');
+const signal={id:'position',label:'Position',unit:'ticks',colour:'#00ffff',minimum:0,maximum:1000,interpolation:'step',samples:[{value:400,timeMs:0,rawSequence:'1',segment:'a'},{value:550,timeMs:100,rawSequence:'2',segment:'a'}]};
+assert.equal(m.parseChartPreferences('{broken').layout,'overlay');
+assert.equal(m.parseChartPreferences(JSON.stringify({version:1,layout:'stacked',colors:{position:'url(secret)',target:'#aabbcc'},ranges:{position:{mode:'manual',min:5,max:5}}})).colors.position,undefined);
+const saved=m.parseChartPreferences(JSON.stringify({version:1,layout:'stacked',colors:{position:'#123ABC'},ranges:{position:{mode:'manual',min:350,max:600}}}));
+assert.equal(saved.layout,'stacked');assert.equal(saved.colors.position,'#123ABC');assert.equal(saved.ranges.position.min,350);
+assert.equal(m.validRange({mode:'manual',min:0,max:Infinity}),false);assert.equal(m.validRange({mode:'manual',min:3,max:2}),false);
+let axes=m.chartAxes([signal],{},m.defaultChartPreferences());assert.equal(axes.length,1);assert.ok(axes[0].min<400&&axes[0].max>550);
+axes=m.chartAxes([signal],{},saved);assert.equal(axes[0].min,350);assert.equal(axes[0].max,600);assert.equal(axes[0].series[0].colour,'#123ABC');
+assert.equal(m.chartAxes([signal],{position:false},saved).length,0);
+const mixed=m.chartAxes([signal,{...signal,id:'voltage',unit:'V'}],{},m.defaultChartPreferences());assert.equal(mixed.length,2,'different units never share an axis');
+const flat=m.chartAxes([{...signal,samples:[{...signal.samples[0],value:0}]}],{},m.defaultChartPreferences())[0];assert.ok(flat.min<0&&flat.max>0);
+const invalid=m.chartAxes([{...signal,samples:[{value:NaN,timeMs:Infinity}]}],{},m.defaultChartPreferences())[0];assert.equal(invalid.min,0);assert.equal(invalid.max,1000);
+const geometry=load('src/chartModel.ts');
+const scaled={...signal,minimum:350,maximum:600};const lane=geometry.buildLane(scaled,800,1000);assert.equal(lane.points[0].y,92.8);assert.match(lane.paths[0],/M56,92.8/);
+const gap=geometry.buildLane({...scaled,samples:[signal.samples[0],{...signal.samples[1],segment:'b'}]},800,1000);assert.equal(gap.paths.length,2);
+const clipped=geometry.buildLane({...scaled,samples:[{...signal.samples[0],value:700}]},800,1000);assert.equal(clipped.points[0].outOfRange,true);
+console.log('Chart options: persisted validation, shared/stacked units, auto/manual ranges and original sample geometry passed.');

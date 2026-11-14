@@ -13,6 +13,7 @@ use std::{
 pub enum VirtualAutomationOperation {
     Start,
     Action { action_id: String },
+    Input { input_id: String, value: u16 },
     Advance { delta_ms: u64 },
     Stop,
     NewRun,
@@ -379,6 +380,7 @@ impl SharedVirtualWorkspace {
         let name = match &operation {
             VirtualAutomationOperation::Start => "start",
             VirtualAutomationOperation::Action { .. } => "action",
+            VirtualAutomationOperation::Input { .. } => "input",
             VirtualAutomationOperation::Advance { .. } => "advance",
             VirtualAutomationOperation::Stop => "stop",
             VirtualAutomationOperation::NewRun => unreachable!(),
@@ -387,6 +389,9 @@ impl SharedVirtualWorkspace {
         let result = match operation {
             VirtualAutomationOperation::Start => session.start(),
             VirtualAutomationOperation::Action { action_id } => session.apply_action(&action_id),
+            VirtualAutomationOperation::Input { input_id, value } => {
+                session.apply_input(&input_id, value)
+            }
             VirtualAutomationOperation::Advance { delta_ms } => session.advance_by_ms(delta_ms),
             VirtualAutomationOperation::Stop => session.stop(),
             VirtualAutomationOperation::NewRun => unreachable!(),

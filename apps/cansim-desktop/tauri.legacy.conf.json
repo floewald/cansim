@@ -1,0 +1,14 @@
+{
+  "productName": "Cansim Legacy Tools",
+  "identifier": "io.github.floewald.cansim.legacy-tools",
+  "app": {
+    "windows": [
+      {
+        "title": "Cansim \u00b7 Legacy tools",
+        "url": "index.html",
+        "width": 1180,
+        "height": 820
+      }
+    ]
+  }
+}

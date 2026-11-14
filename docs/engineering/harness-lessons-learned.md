@@ -1,5 +1,14 @@
 # Harness lessons learned
 
+## 2026-11: Guard late project replies across measurement transitions
+
+A desktop Open can be pending while an attached virtual client starts and
+stops a measurement. Checking only the latest running flag on completion
+would accept that old reply. The project store records the observed run
+epoch and checks it before replacing a draft or rebinding a saved version.
+The regression delays Open through both transitions and verifies that the
+original draft, saved ID and baseline survive. For Save, a completed disk
+write and applying its reply to the current editor are separate outcomes.
 ## 2026-11: Durable admission and supervision need real failure boundaries
 
 The active C5 bench review found that an unbuffered audit write can be short
@@ -1050,6 +1059,24 @@ views, and test both at once. A selected row hidden by a filter is different
 from a row that has left the loaded window; test both transitions without
 changing the underlying selection or evidence.
 
+## 2026-11: A timed-out read still owns its admitted resources
+
+Saved-recording review found that dropping an admission after a slow or lost
+reply could leak a bounded native inspection slot. Preserve the exact job
+through polling errors/timeouts and retain an acquired reader handle before
+validating its page. Settle that job before another admission; close the handle
+explicitly without deleting evidence. Regression tests cover delayed completion,
+lost polls and malformed pages, plus repeated native open/release beyond the
+concurrent-reader limit. UI dismissal is not cancellation or resource release.
+
+## 2026-11: Release closed owners without losing their only evidence
+
+A joined attempt can still own the only copy of a failed setup receipt or of
+bounded raw history. Write, sync and verify the archive before removing its
+handle. Preserve the attempt if archival fails, and never release an uncertain
+operation to manufacture capacity. Test eight failures, release, then a ninth
+fake opening. Also test an archive write failure and a stale handle after the
+replacement opens.
 ## Capture readers must enforce the producer's record boundaries
 
 For a finite console or debugger export, a matching count alone can combine a

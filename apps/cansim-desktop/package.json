@@ -10,13 +10,13 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test:frontend": "npm run test:guarded-v2 && npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:virtual-workspace && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:layout-preview && npm run test:tooling",
+    "test:frontend": "npm run test:guarded-v2 && npm run test:h2 && npm run test:h1 && npm run test:shell && npm run test:settings && npm run test:finite-recordings && npm run test:virtual-workspace && npm run test:hardware && npm run test:chart && npm run test:chart-viewport && npm run test:chart-gestures && npm run test:physical-chart && npm run test:bridge && npm run test:latest && npm run test:layout-preview && npm run test:tooling && npm run test:reset",
     "test:guarded-v2": "node tests/guarded-v2.cjs && node tests/guarded-saved-recording.cjs && node tests/guarded-reconciliation.cjs",
     "test:layout-preview": "node tests/layout-preview.cjs",
     "test:tooling": "node tests/devops-contract.cjs",
     "test:h2": "node tests/h2-observation.cjs",
     "test:h1": "node tests/h1-observation.cjs && node tests/physical-latest-messages.cjs && node tests/physical-message-app.cjs",
-    "test:shell": "node tests/workbench-shell.cjs",
+    "test:shell": "node tests/workbench-shell.cjs && node tests/default-entry.cjs",
     "test:settings": "node tests/recording-storage-settings.cjs",
     "test:finite-recordings": "node tests/finite-recordings.cjs",
     "test:virtual-workspace": "node tests/dock-layout.cjs && node tests/detached-entry.cjs && node tests/virtual-workspace.cjs && node tests/virtual-workspace-shared.cjs && node tests/virtual-trace-filter.cjs && node tests/virtual-workspace-recording.cjs && node tests/arxml-virtual.cjs && node tests/matrix-explorer.cjs && node tests/configurable-virtual-project.cjs && node tests/virtual-fd-arxml-demo.cjs && node tests/local-ticket.cjs && node tests/local-ticket-batch.cjs && node tests/asc-inspector.cjs && node tests/trace-files.cjs && node tests/virtual-can-lin-demo.cjs && node tests/virtual-arxml-watch.cjs && node tests/virtual-arxml-watch-navigation.cjs && node tests/servo-bench-hierarchy.cjs",
@@ -29,10 +29,14 @@
     "test:latest": "node tests/latest-messages.cjs && node tests/latest-message-app.cjs",
     "preview:data": "cargo run --offline -p cansim-desktop -- --export-browser-preview",
     "dev": "vite --host 127.0.0.1 --port 1420",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "dev:reset": "vite --host 127.0.0.1 --port 1424",
+    "test:reset": "node tests/workbench-reset.cjs && node tests/servo-workbench.cjs && node tests/reset-physical.cjs && node tests/reset-refinement.cjs && node tests/reset-import.cjs && node tests/reset-chart-options.cjs && node tests/reset-rich-panel.cjs && node tests/reset-recording-review.cjs && node tests/bench-node-network.cjs && node tests/configured-run.cjs && node tests/configured-views.cjs && node tests/portable-project.cjs && node tests/portable-source.cjs"
   },
   "dependencies": {
+    "@fluentui/react-components": "9.75.0",
     "@tauri-apps/api": "^2.0.0",
+    "dockview-react": "8.8.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -10,6 +10,20 @@ pub struct MotorWorkspacePanel {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MotorWorkspaceWidget {
+    TargetInput {
+        label: String,
+        input_id: String,
+        minimum: u16,
+        maximum: u16,
+        step: u16,
+        initial: u16,
+    },
+    Gauge {
+        label: String,
+        source: MotorWorkspaceValueSource,
+        minimum: u16,
+        maximum: u16,
+    },
     Button {
         label: String,
         action_id: String,
@@ -84,8 +98,59 @@ impl MotorWorkspacePanel {
         if !(1..=16).contains(&self.widgets.len()) {
             return Err(invalid("panel.widgets", "use 1..=16 widgets"));
         }
+        let mut inputs = std::collections::BTreeSet::new();
         for (index, widget) in self.widgets.iter().enumerate() {
             let label = match widget {
+                MotorWorkspaceWidget::TargetInput {
+                    label,
+                    input_id,
+                    minimum,
+                    maximum,
+                    step,
+                    initial,
+                } => {
+                    if input_id.is_empty()
+                        || input_id.len() > 64
+                        || !input_id.as_bytes()[0].is_ascii_alphabetic()
+                        || !input_id
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                        || !inputs.insert(input_id)
+                    {
+                        return Err(invalid(
+                            format!("panel.widgets[{index}].input_id"),
+                            "use a unique 1..64 byte ASCII identifier",
+                        ));
+                    }
+                    if minimum >= maximum
+                        || *maximum > 1000
+                        || *step == 0
+                        || !(maximum - minimum).is_multiple_of(*step)
+                        || initial < minimum
+                        || initial > maximum
+                        || !(initial - minimum).is_multiple_of(*step)
+                    {
+                        return Err(invalid(
+                            format!("panel.widgets[{index}]"),
+                            "use 0..1000 bounds, positive step dividing the range, and an initial value on that step",
+                        ));
+                    }
+                    label
+                }
+                MotorWorkspaceWidget::Gauge {
+                    label,
+                    minimum,
+                    maximum,
+                    ..
+                } => {
+                    if minimum >= maximum || *maximum > 1000 {
+                        return Err(invalid(
+                            format!("panel.widgets[{index}]"),
+                            "gauge limits must increase within 0..1000 ticks",
+                        ));
+                    }
+                    label
+                }
                 MotorWorkspaceWidget::Button { label, action_id } => {
                     if !actions.iter().any(|action| action.id == *action_id) {
                         return Err(invalid(
@@ -101,5 +166,35 @@ impl MotorWorkspacePanel {
             validate_text(label, &format!("panel.widgets[{index}].label"))?;
         }
         Ok(())
+    }
+}
+
+impl MotorWorkspacePanel {
+    /// Resolve only a declared bounded input. A UI value cannot create a binding.
+    pub fn input_target_for(&self, id: &str, value: u16) -> Result<u16, MotorWorkspaceError> {
+        for widget in &self.widgets {
+            if let MotorWorkspaceWidget::TargetInput {
+                input_id,
+                minimum,
+                maximum,
+                step,
+                ..
+            } = widget
+                && input_id == id
+            {
+                if value < *minimum
+                    || value > *maximum
+                    || *step == 0
+                    || !(value - minimum).is_multiple_of(*step)
+                {
+                    return Err(invalid(
+                        "input.value",
+                        "value is outside the declared range or step",
+                    ));
+                }
+                return Ok(value);
+            }
+        }
+        Err(invalid("input.id", "unknown declared target input"))
     }
 }

@@ -10,7 +10,7 @@ interface Observation {
   recordIndex: string; identifier: string; extended: boolean; frameForm: string;
   payload: number[] | null; deviceTimeUs: string;
 }
-interface ServoPreflight {
+export interface ServoPreflight {
   pwmGpio: number; ecuImageSha256: string;
   externalPowerVerified: boolean; connectorPinoutVerified: boolean; commonGroundVerified: boolean;
   independentPowerOffVerified: boolean; mechanicalClearanceVerified: boolean; ecuServoConfigVerified: boolean;
@@ -26,7 +26,7 @@ const servoChecks = [
 type ServoChecks = Record<(typeof servoChecks)[number][0], boolean>;
 const emptyServoChecks = (): ServoChecks => ({externalPowerVerified:false, connectorPinoutVerified:false,
   commonGroundVerified:false, independentPowerOffVerified:false, mechanicalClearanceVerified:false, ecuServoConfigVerified:false});
-interface Snapshot {
+export interface Snapshot {
   servoDemo?: {preflight: ServoPreflight; neutralRequired: boolean};
   workspaceActions?: { name: string; actions: { id: string; targetTicks: number }[];
     panel?: ProjectedWorkspacePanel;
@@ -36,7 +36,7 @@ interface Snapshot {
   };
   attemptId: string; port: string; destination: string; operation: string;
   configuredNetwork?: string;
-  connected: boolean; joined: boolean; sourceState: string | null;
+  connected: boolean; joined: boolean; releasable: boolean; sourceState: string | null;
   armed: boolean; disarmConfirmed: boolean; auditFinished: boolean;
   captureStopConfirmed: boolean | null; sourceOmittedRecords: string | null;
   sourceOmittedBytes: string | null; receiptKind: string;

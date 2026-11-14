@@ -14,3 +14,4 @@ cansim-motor-target-v1 = { path = "../cansim-motor-target-v1" }
 cansim-physical = { path = "../cansim-physical" }
 cansim-recording-local = { path = "../cansim-recording-local" }
 sha2 = "0.10.9"
+hmac = "0.12.1"

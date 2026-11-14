@@ -19,3 +19,4 @@ cansim-recording-local = { path = "../cansim-recording-local" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 getrandom = "0.4.3"
+sha2 = "0.10.9"

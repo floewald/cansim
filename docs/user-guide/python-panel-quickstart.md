@@ -59,6 +59,11 @@ Opening the resulting JSON never executes Python or opens hardware.
 
 ## 3. Open in Bench and operate
 
+Using the separate **Fresh workbench** trial? Choose **Project → Configuration
+source → Import JSON**, select the generated file, review and **Apply to draft**.
+See the [fresh-workbench round-trip](workbench-reset.md#edit-python-and-bring-it-back-into-the-workbench).
+The steps below describe the ordinary desktop entry.
+
 In the desktop app, open **Bench**. Expand
 **Open generated workspace**, enter the output file's absolute path, and choose
 **Open generated workspace**, then choose **Open virtual operation**.
@@ -93,6 +98,32 @@ automatic execution of edited Python.
 Unknown action/source names and unsupported fields produce validation errors.
 Start with this working example and change one thing at a time. See the
 [full reference](motor-workspace.md) for constraints and recovery.
+
+## Bounded inputs and gauges in the fresh workbench
+
+The richer example lives in `examples/motor-workspace/rich-servo/`. In the
+fresh workbench, Project → Configuration source → Workspace folder → Use example
+folder locates it. Its panel includes:
+
+```python
+panel.target_input("Target", id="target", minimum=400, maximum=600, step=5, initial=500)
+panel.gauge("Model position", source=motor.reported_actual_ticks, minimum=0, maximum=1000)
+```
+
+The input renders a number field and slider plus explicit **Send**. Moving or
+editing only stages a value; Send validates the declared ID, range and step
+against the frozen run definition. The gauge is read-only and shows no sample
+until evidence arrives. Ticks remain model units. The ordinary legacy panel
+entry does not render the input control; use the fresh workbench or the virtual
+input API. Existing buttons/values/indicators remain compatible.
+
+The native parser accepts these additive widget kinds in versions 2 and 3.
+Older Cansim builds reject unknown kinds rather than silently changing them.
+Input IDs are unique ASCII letters/digits/underscore/hyphen, 1–64 characters, beginning with a letter.
+Bounds are integers within 0–1000, minimum below maximum, with a positive step
+that divides the range; initial must align with that step. Gauge bounds are
+integers within 0–1000 and require a numeric catalogue source. Powered physical
+use additionally requires every input to stay within 400–600.
 
 ## Physical use and AI clients
 

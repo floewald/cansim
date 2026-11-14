@@ -111,6 +111,7 @@ pub struct NativeGuardedSnapshot {
     operation: &'static str,
     connected: bool,
     joined: bool,
+    releasable: bool,
     source_state: Option<String>,
     capture_stop_confirmed: Option<bool>,
     source_omitted_records: Option<String>,
@@ -341,6 +342,11 @@ pub enum NativeAction {
         #[serde(rename = "targetTicks")]
         target_ticks: u16,
     },
+    WorkspaceInput {
+        #[serde(rename = "inputId")]
+        input_id: String,
+        value: u16,
+    },
     WorkspaceTarget {
         #[serde(rename = "actionId")]
         action_id: String,
@@ -356,7 +362,7 @@ impl NativeAction {
                 GuardedMotorSessionV2Action::Target(target_ticks)
             }
             Self::Target { .. } => return Err("target must be 0..1000 ticks".into()),
-            Self::WorkspaceTarget { .. } => {
+            Self::WorkspaceTarget { .. } | Self::WorkspaceInput { .. } => {
                 return Err("named target requires a bound workspace".into());
             }
             Self::Neutral {} => {
@@ -380,10 +386,13 @@ impl NativeAction {
             Self::Target { .. } if servo_policy.is_some() => {
                 Err("powered servo uses explicit neutral500 or bound reduced-range names, not numeric targets".into())
             }
-            Self::WorkspaceTarget { .. }
+            Self::WorkspaceTarget { .. } | Self::WorkspaceInput { .. }
                 if servo_policy.is_some_and(|p| p != GuardedMotorTargetPolicyV2::ServoReducedRange) => {
                     Err("send the separate neutral500 action before any named servo target".into())
                 }
+            Self::WorkspaceInput { input_id, value } => Ok(GuardedMotorSessionV2Action::Target(
+                binding.ok_or("no workspace inputs bound to this attempt")?.input_target_for(input_id, *value).map_err(|e|e.to_string())?
+            )),
             Self::WorkspaceTarget { action_id } => Ok(GuardedMotorSessionV2Action::Target(
                 binding
                     .ok_or("no workspace actions bound to this attempt")?
@@ -443,6 +452,103 @@ fn hex_nonce() -> String {
     nonce().iter().map(|b| format!("{b:02x}")).collect()
 }
 impl Attempt {
+    fn releasable(&self) -> bool {
+        // An unconfirmed write remains an unresolved lifecycle fact, even
+        // after source join; releasing the row must not hide it.
+        let unresolved = |records: &[RxSessionV2Record]| {
+            records.iter().any(|r| {
+                matches!(
+                    r,
+                    RxSessionV2Record::Write {
+                        outcome: cansim_physical::session_v2_recording::RxSessionV2WriteOutcome::Pending
+                            | cansim_physical::session_v2_recording::RxSessionV2WriteOutcome::Uncertain(_),
+                        ..
+                    }
+                )
+            })
+        };
+        if unresolved(&self.setup_records)
+            || self
+                .setup_receipt
+                .as_ref()
+                .is_some_and(|r| unresolved(&r.records))
+            || self
+                .worker
+                .as_ref()
+                .and_then(|w| w.receipt())
+                .is_some_and(|r| unresolved(&r.records))
+        {
+            return false;
+        }
+        if self.joined
+            && self.operation == "setupFailed"
+            && self.worker.is_none()
+            && !self.command_waiting
+            && self.command_uncertain.is_none()
+            && self
+                .failed_setup_recording
+                .as_ref()
+                .is_none_or(|s| s.finished || s.closed)
+        {
+            return true;
+        }
+        if !self.joined
+            || self.operation != "idle"
+            || self.command_waiting
+            || self.command_uncertain.is_some()
+            || self.error.is_some()
+            || !self.audit_finished
+            || self.worker.as_ref().and_then(|w| w.receipt()).is_none()
+        {
+            return false;
+        }
+        // Faults and setup receipts can exist only in memory. Keep the row
+        // until a durable, reviewable fault archive is available.
+        let Some(handle) = self.handle.as_ref() else {
+            return false;
+        };
+        let Ok(view) = handle.snapshot() else {
+            return false;
+        };
+        if view.worker_failure.is_some()
+            || view.control.first_fault.is_some()
+            || view.control.audit_failure.is_some()
+            || self
+                .worker
+                .as_ref()
+                .and_then(|w| w.receipt())
+                .is_some_and(|r| r.first_fault.is_some())
+        {
+            return false;
+        }
+        // The background owner drains source records into its bounded view.
+        // Inspect the retained writes too before discarding the live handle.
+        let mut cursor = None;
+        loop {
+            let Ok(page) = handle.page(cursor, 256) else {
+                return false;
+            };
+            if page
+                .records
+                .iter()
+                .any(|r| unresolved(std::slice::from_ref(r.as_ref())))
+            {
+                return false;
+            }
+            if page.records.is_empty() {
+                break;
+            }
+            cursor = Some(page.next);
+        }
+        // A joined source can still own an unfinished traffic writer.
+        self.recording
+            .as_ref()
+            .is_none_or(|r| r.snapshot().is_ok_and(|s| s.finished || s.closed))
+            && self
+                .failed_setup_recording
+                .as_ref()
+                .is_none_or(|s| s.finished || s.closed)
+    }
     fn snapshot(&mut self, id: &str) -> Result<NativeGuardedSnapshot, String> {
         let page = self
             .handle
@@ -543,6 +649,7 @@ impl Attempt {
             operation: self.operation,
             connected: view.as_ref().is_some_and(|v| !v.closed),
             joined: self.joined,
+            releasable: self.releasable(),
             source_state: view
                 .as_ref()
                 .and_then(|v| v.control.source_state.map(|s| format!("{s:?}")))
@@ -959,7 +1066,15 @@ impl NativeGuardedV2 {
                     "join the existing source first; maximum eight retained attempts".into(),
                 );
             }
-            id = format!("guarded-v2-{}", rows.len() + 1);
+            static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            let sequence = NEXT_ID
+                .fetch_update(
+                    std::sync::atomic::Ordering::Relaxed,
+                    std::sync::atomic::Ordering::Relaxed,
+                    |n| n.checked_add(1),
+                )
+                .map_err(|_| "guarded attempt ID space exhausted")?;
+            id = format!("guarded-v2-{sequence}");
             rows.insert(
                 id.clone(),
                 Attempt {
@@ -1088,6 +1203,87 @@ impl NativeGuardedV2 {
             .iter_mut()
             .map(|(id, r)| r.snapshot(id))
             .collect()
+    }
+    fn release(&self, id: &str, archive_root: &Path) -> Result<Option<String>, String> {
+        let (archive, original_operation) = {
+            let mut rows = self.lock()?;
+            let row = rows.get_mut(id).ok_or("unknown guarded attempt")?;
+            if !row.releasable() {
+                return Err("release requires joined, idle resources and completed writers without uncertain commands".into());
+            }
+            // Receipt debug contains all bounded raw record values and the exact
+            // source state/fault; no synthetic Stop or successful receipt is made.
+            let view = row.snapshot(id)?;
+            let mut retained = Vec::new();
+            let mut omitted = 0;
+            if let Some(handle) = &row.handle {
+                let mut cursor = None;
+                loop {
+                    let page = handle.page(cursor, 256)?;
+                    omitted += page.omitted_before_page;
+                    if page.records.is_empty() {
+                        break;
+                    }
+                    retained.extend(page.records);
+                    cursor = Some(page.next);
+                }
+            }
+            let evidence = serde_json::json!({
+                "schema": "cansim-guarded-release-v1", "attemptId": id,
+                "snapshot": view, "retainedRecordsDebug": format!("{:#?}", retained),
+                "retainedRecordsOmitted": omitted, "setupRecordsDebug": format!("{:#?}", row.setup_records),
+                "setupReceiptDebug": format!("{:#?}", row.setup_receipt),
+                "sourceReceiptDebug": format!("{:#?}", row.worker.as_ref().and_then(|w| w.receipt())),
+                "recordingDebug": format!("{:#?}", row.failed_setup_recording),
+            });
+            let bytes = serde_json::to_vec_pretty(&evidence).map_err(|e| e.to_string())?;
+            let operation = row.operation;
+            row.operation = "archivingRelease";
+            (Some(bytes), operation)
+        };
+        let saved = if let Some(bytes) = archive {
+            let result = (|| -> Result<PathBuf, String> {
+                std::fs::create_dir_all(archive_root).map_err(|e| e.to_string())?;
+                let stem = format!("{}-{}", id, hex_nonce());
+                let pending = archive_root.join(format!(".{stem}.pending"));
+                let final_path = archive_root.join(format!("{stem}.json"));
+                let mut options = std::fs::OpenOptions::new();
+                options.write(true).create_new(true);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::OpenOptionsExt;
+                    options.mode(0o600);
+                }
+                let mut file = options.open(&pending).map_err(|e| e.to_string())?;
+                file.write_all(&bytes)
+                    .and_then(|()| file.sync_all())
+                    .map_err(|e| e.to_string())?;
+                if std::fs::read(&pending).map_err(|e| e.to_string())? != bytes {
+                    return Err("archive read-back mismatch".into());
+                }
+                // Hard-link publication is atomic and cannot replace existing evidence.
+                std::fs::hard_link(&pending, &final_path).map_err(|e| e.to_string())?;
+                std::fs::remove_file(&pending).map_err(|e| e.to_string())?;
+                std::fs::File::open(archive_root)
+                    .and_then(|f| f.sync_all())
+                    .map_err(|e| e.to_string())?;
+                Ok(final_path)
+            })();
+            match result {
+                Ok(path) => Some(path.to_string_lossy().into_owned()),
+                Err(e) => {
+                    if let Some(row) = self.lock()?.get_mut(id) {
+                        row.operation = original_operation;
+                    }
+                    return Err(format!("release archive failed; attempt retained: {e}"));
+                }
+            }
+        } else {
+            None
+        };
+        let removed = self.lock()?.remove(id).ok_or("unknown guarded attempt")?;
+        drop(removed);
+        Ok(saved)
     }
     fn stop(&self, id: &str) -> Result<NativeGuardedSnapshot, String> {
         let mut rows = self.lock()?;
@@ -1302,6 +1498,39 @@ impl NativeGuardedV2 {
             GuardedWorkspaceActions::from_definition(&definition)
                 .map_err(|error| error.to_string())?,
         )
+    }
+    fn bind_bench(
+        &self,
+        id: &str,
+        token: &str,
+        document: &str,
+    ) -> Result<NativeGuardedSnapshot, String> {
+        self.check_workspace_binding(id, token)?;
+        let bench = cansim_workspace_local::parse_servo_workbench_json(document.as_bytes())?;
+        let gateway = bench
+            .spec()
+            .gateway
+            .as_ref()
+            .ok_or("bench has no gateway")?;
+        cansim_application::CanSetupProvider::validate_intent(
+            &cansim_esp32_serial::Esp32GuardedSetupProvider,
+            gateway,
+        )
+        .map_err(|e| e.to_string())?;
+        {
+            let rows = self.lock()?;
+            let r = rows.get(id).ok_or("unknown guarded attempt")?;
+            if r.port != gateway.endpoint()
+                || r.configured_network.as_ref() != Some(&bench.spec().network)
+            {
+                return Err("bench gateway does not match this attempt".into());
+            }
+        }
+        // Only the explicitly panel-driven physical definition is copied. The
+        // separately named virtual rehearsal schedule never enters this owner.
+        let binding = GuardedWorkspaceActions::from_definition(&bench.spec().workspace)
+            .map_err(|e| e.to_string())?;
+        self.install_workspace(id, token, binding)
     }
     fn install_workspace(
         &self,
@@ -1522,6 +1751,22 @@ pub fn list_guarded_v2_monitors(
     state.list()
 }
 #[tauri::command]
+pub async fn release_guarded_v2_monitor(
+    app: tauri::AppHandle,
+    attempt_id: String,
+) -> Result<Option<String>, String> {
+    let root = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("guarded-release-archives");
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>().release(&attempt_id, &root)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 pub fn get_guarded_v2_monitor(
     state: tauri::State<'_, NativeGuardedV2>,
     attempt_id: String,
@@ -1577,6 +1822,20 @@ pub async fn bind_guarded_v2_workspace_actions(
             &selection_token,
             Path::new(&path),
         )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn bind_guarded_v2_servo_workbench(
+    app: tauri::AppHandle,
+    attempt_id: String,
+    selection_token: String,
+    document: String,
+) -> Result<NativeGuardedSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<NativeGuardedV2>()
+            .bind_bench(&attempt_id, &selection_token, &document)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1919,6 +2178,62 @@ mod tests {
     }
 
     #[test]
+    fn declared_input_cannot_alias_neutral_or_escape_frozen_bounds() {
+        let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        let map = GuardedWorkspaceActions::from_definition(&definition).unwrap();
+        let preflight = servo_preflight().validate().unwrap();
+        preflight.validate_actions(&map).unwrap();
+        let mut wide: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../../examples/motor-workspace/rich-servo.workspace.json"
+        ))
+        .unwrap();
+        wide["panel"]["widgets"][0]["maximum"] = 1000.into();
+        let wide =
+            cansim_workspace_local::parse_motor_workspace_json(&serde_json::to_vec(&wide).unwrap())
+                .unwrap();
+        let wide_map = GuardedWorkspaceActions::from_definition(&wide).unwrap();
+        assert!(
+            preflight.validate_actions(&wide_map).is_err(),
+            "a valid virtual input must not widen powered authority"
+        );
+        let action = NativeAction::WorkspaceInput {
+            input_id: "target".into(),
+            value: 550,
+        };
+        assert!(action.resolve(None, None).is_err());
+        assert!(
+            action
+                .resolve(
+                    Some(&map),
+                    Some(GuardedMotorTargetPolicyV2::ServoNeutralRequired)
+                )
+                .is_err()
+        );
+        assert_eq!(
+            action
+                .resolve(
+                    Some(&map),
+                    Some(GuardedMotorTargetPolicyV2::ServoReducedRange)
+                )
+                .unwrap(),
+            GuardedMotorSessionV2Action::Target(550)
+        );
+        for value in [399, 552, 601] {
+            assert!(
+                NativeAction::WorkspaceInput {
+                    input_id: "target".into(),
+                    value
+                }
+                .resolve(Some(&map), None)
+                .is_err()
+            );
+        }
+    }
+
+    #[test]
     fn guarded_v2_servo_neutral_is_canonical_not_numeric_or_named_alias() {
         assert!(
             serde_json::from_str::<NativeAction>(r#"{"kind":"neutral","targetTicks":600}"#)
@@ -1970,12 +2285,12 @@ mod tests {
 
     #[test]
     fn guarded_v2_servo_neutral_and_named_targets_share_one_restricted_audited_owner() {
-        servo_workspace_cycle(false);
+        servo_workspace_cycle(false, false);
     }
 
     #[test]
     fn guarded_v2_defined_panel_uses_the_same_restricted_owner_and_retains_staged_intent() {
-        servo_workspace_cycle(true);
+        servo_workspace_cycle(true, false);
     }
 
     fn generated_panel(directory: &Path) -> PathBuf {
@@ -2002,7 +2317,12 @@ mod tests {
         path
     }
 
-    fn servo_workspace_cycle(defined_panel: bool) {
+    #[test]
+    fn guarded_v2_servo_workbench_binds_exact_endpoint_then_uses_the_same_neutral_cycle() {
+        servo_workspace_cycle(true, true);
+    }
+
+    fn servo_workspace_cycle(defined_panel: bool, bench_document: bool) {
         let state = NativeGuardedV2::default();
         let leases = GatewayLeases::default();
         let (dir, settings) = fixture();
@@ -2015,6 +2335,9 @@ mod tests {
         let mut req = request();
         req.servo_disconnected = false;
         req.servo_preflight = Some(servo_preflight());
+        if bench_document {
+            req.configured_network = Some("Motor CAN".into());
+        }
         let live = state
             .start_with(
                 &leases,
@@ -2076,9 +2399,80 @@ mod tests {
         } else {
             safe_path
         };
-        let bound = state
-            .bind_workspace(&live.attempt_id, token, &safe_path)
+        let bound = if bench_document {
+            let mut document: serde_json::Value = serde_json::from_str(include_str!(
+                "../../../../examples/servo-workbench/servo.bench.json"
+            ))
             .unwrap();
+            document["gateway"] = serde_json::json!({"provider":"esp32-guarded-v2","endpoint":"wrong-endpoint","channel":0,"nominal_bitrate_bps":500000});
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            document["gateway"]["endpoint"] = "fake-endpoint".into();
+            state
+                .lock()
+                .unwrap()
+                .get_mut(&live.attempt_id)
+                .unwrap()
+                .configured_network = None;
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            state
+                .lock()
+                .unwrap()
+                .get_mut(&live.attempt_id)
+                .unwrap()
+                .configured_network = Some("Motor CAN".into());
+            for (field, bad) in [
+                ("provider", serde_json::json!("other")),
+                ("channel", serde_json::json!(1)),
+                ("nominal_bitrate_bps", serde_json::json!(250000)),
+            ] {
+                let original = document["gateway"][field].clone();
+                document["gateway"][field] = bad;
+                assert!(
+                    state
+                        .bind_bench(&live.attempt_id, token, &document.to_string())
+                        .is_err()
+                );
+                document["gateway"][field] = original;
+            }
+
+            document["workspace"]["actions"][0]["target_ticks"] = 399.into();
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            document["workspace"]["actions"][0]["target_ticks"] = 400.into();
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, "stale", &document.to_string())
+                    .is_err()
+            );
+            let bound = state
+                .bind_bench(&live.attempt_id, token, &document.to_string())
+                .unwrap();
+            assert!(
+                state
+                    .bind_bench(&live.attempt_id, token, &document.to_string())
+                    .is_err()
+            );
+            assert!(
+                peer.lock().unwrap().controls.is_empty(),
+                "binding sends no control"
+            );
+            bound
+        } else {
+            state
+                .bind_workspace(&live.attempt_id, token, &safe_path)
+                .unwrap()
+        };
         let ready_binding =
             serde_json::to_value(bound.workspace_actions.as_ref().unwrap()).unwrap();
         // Subsequent edits are not executable input, nor a new binding.
@@ -2282,6 +2676,126 @@ mod tests {
         )
     }
     #[test]
+    fn guarded_v2_release_closed_attempts_preserves_evidence_and_ids() {
+        let state = NativeGuardedV2::default();
+        let leases = GatewayLeases::default();
+        let (_dir, settings) = fixture();
+        let mut ids = Vec::new();
+        for n in 0..8 {
+            let s = if n == 1 {
+                let peer = Arc::new(Mutex::new(Peer {
+                    fail_read: true,
+                    ..Peer::default()
+                }));
+                state
+                    .start_with(&leases, &settings, request(), || Ok(open(peer)), [0x11; 16])
+                    .unwrap()
+            } else {
+                state
+                    .start_with(
+                        &leases,
+                        &settings,
+                        request(),
+                        || Err("synthetic open failure".into()),
+                        [0x11; 16],
+                    )
+                    .unwrap()
+            };
+            assert!(s.joined && s.error.is_some());
+            ids.push(s.attempt_id);
+        }
+        assert!(
+            state
+                .start_with(
+                    &leases,
+                    &settings,
+                    request(),
+                    || Err("must not open".into()),
+                    [1; 16]
+                )
+                .is_err()
+        );
+        let original_handshake = state.lock().unwrap()[&ids[1]]
+            .setup_receipt
+            .clone()
+            .unwrap();
+        {
+            let mut rows = state.lock().unwrap();
+            let receipt = rows
+                .get_mut(&ids[1])
+                .unwrap()
+                .setup_receipt
+                .as_mut()
+                .unwrap();
+            let write = receipt
+                .records
+                .iter_mut()
+                .find_map(|r| match r {
+                    RxSessionV2Record::Write { outcome, .. } => Some(outcome),
+                    _ => None,
+                })
+                .unwrap();
+            *write = cansim_physical::session_v2_recording::RxSessionV2WriteOutcome::Uncertain(
+                "lost write".into(),
+            );
+        }
+        assert!(state.release(&ids[1], &_dir.join("release")).is_err());
+        state
+            .lock()
+            .unwrap()
+            .get_mut(&ids[1])
+            .unwrap()
+            .setup_receipt = Some(original_handshake.clone());
+        let archive = state
+            .release(&ids[0], &_dir.join("release"))
+            .unwrap()
+            .unwrap();
+        let evidence = std::fs::read_to_string(archive).unwrap();
+        assert!(evidence.contains("synthetic open failure"));
+        assert!(evidence.contains(&ids[0]));
+        let archived_handshake = state
+            .release(&ids[1], &_dir.join("release"))
+            .unwrap()
+            .unwrap();
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(archived_handshake).unwrap()).unwrap();
+        assert_eq!(
+            saved["setupReceiptDebug"],
+            format!("{:#?}", Some(original_handshake))
+        );
+        assert!(state.status(&ids[1]).is_err());
+        assert!(state.status(&ids[0]).is_err());
+        let ninth = state
+            .start_with(
+                &leases,
+                &settings,
+                request(),
+                || Err("synthetic failure".into()),
+                [1; 16],
+            )
+            .unwrap();
+        assert!(!ids.contains(&ninth.attempt_id));
+        assert!(state.release(&ids[0], &_dir.join("release")).is_err());
+        let mut rows = state.lock().unwrap();
+        let row = rows.get_mut(&ids[2]).unwrap();
+        row.joined = false;
+        drop(rows);
+        assert!(state.release(&ids[2], &_dir.join("release")).is_err());
+        let mut rows = state.lock().unwrap();
+        let row = rows.get_mut(&ids[2]).unwrap();
+        row.joined = true;
+        row.operation = "joining";
+        drop(rows);
+        assert!(state.release(&ids[2], &_dir.join("release")).is_err());
+        let mut rows = state.lock().unwrap();
+        let row = rows.get_mut(&ids[2]).unwrap();
+        row.operation = "setupFailed";
+        row.command_uncertain = Some("unknown".into());
+        drop(rows);
+        assert!(state.release(&ids[2], &_dir.join("release")).is_err());
+    }
+
+    #[test]
     fn guarded_v2_connection_receipt_preserves_failed_open_without_fictitious_drop() {
         let state = NativeGuardedV2::default();
         let leases = GatewayLeases::default();
@@ -2338,6 +2852,7 @@ mod tests {
         let output = PathBuf::from(&export.path);
         let mut contract = serde_json::to_value(&export).unwrap();
         contract["path"] = serde_json::json!("<private-report>/support.json");
+        contract["attemptId"] = serde_json::json!("guarded-v2-1");
         assert_eq!(
             contract,
             serde_json::from_str::<serde_json::Value>(include_str!(
@@ -2824,6 +3339,16 @@ mod tests {
             )
             .unwrap();
         assert!(failed.joined && failed.error.is_some() && failed.serial_diagnostics.is_none());
+        let original_error = failed.error.clone();
+        assert!(
+            state
+                .release(&failed.attempt_id, &root.join("release"))
+                .is_err()
+        );
+        let retained = state.status(&failed.attempt_id).unwrap();
+        assert_eq!(retained.error, original_error);
+        assert_eq!(retained.source_state, failed.source_state);
+        assert_eq!(retained.observations.len(), failed.observations.len());
         assert_eq!(std::fs::read(&root).unwrap(), b"occupied storage root");
         assert!(leases.claim("preflight did not reserve serial").is_ok());
     }
@@ -2843,6 +3368,11 @@ mod tests {
             )
             .unwrap();
         assert!(first.connected);
+        assert!(
+            state
+                .release(&first.attempt_id, &dir.join("release"))
+                .is_err()
+        );
         assert!(!first.armed);
         assert_eq!(first.source_state.as_deref(), Some("Capturing"));
         assert!(leases.claim("H1 recording").is_err());
@@ -2882,6 +3412,7 @@ mod tests {
         let mut value =
             serde_json::to_value(observed.expect("native background admits C-produced CAN"))
                 .unwrap();
+        value["attemptId"] = serde_json::json!("guarded-v2-1");
         value["destination"] = serde_json::json!("/test-owned/guarded-v2-attempt");
         value["selectionToken"] = serde_json::json!("fixture-selection-not-live");
         // Normalize only random process-local values. Status, original record
@@ -2904,6 +3435,12 @@ mod tests {
         assert!(leases.claim("still awaiting explicit join").is_err());
         let closed = state.close(&first.attempt_id).unwrap();
         assert!(closed.joined && !closed.connected);
+        assert!(
+            state
+                .release(&first.attempt_id, &dir.join("release"))
+                .is_err(),
+            "joined audit is still unfinished"
+        );
         assert_eq!(closed.capture_stop_confirmed, Some(true));
         assert!(
             closed.error.is_none(),
@@ -2928,6 +3465,37 @@ mod tests {
                 .any(|e| matches!(e, GuardedAuditEntryV1::Intent { .. })),
             "no intent or implicit Disarm"
         );
+        assert_eq!(peer.lock().unwrap().writes.len(), 3);
+        let audit_path = std::path::Path::new(&finished.destination).join("commands.audit");
+        let audit_bytes = std::fs::read(&audit_path).unwrap();
+        let receipt = state.lock().unwrap()[&first.attempt_id]
+            .worker
+            .as_ref()
+            .unwrap()
+            .receipt()
+            .unwrap()
+            .clone();
+        let retained = state.lock().unwrap()[&first.attempt_id]
+            .handle
+            .as_ref()
+            .unwrap()
+            .page(None, 256)
+            .unwrap()
+            .records;
+        assert!(!retained.is_empty());
+        let archive = state
+            .release(&first.attempt_id, &dir.join("release"))
+            .unwrap()
+            .unwrap();
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(archive).unwrap()).unwrap();
+        assert_eq!(
+            saved["sourceReceiptDebug"],
+            format!("{:#?}", Some(&receipt))
+        );
+        assert_eq!(saved["retainedRecordsDebug"], format!("{:#?}", retained));
+        assert_eq!(std::fs::read(&audit_path).unwrap(), audit_bytes);
+        assert!(state.status(&first.attempt_id).is_err());
         assert_eq!(peer.lock().unwrap().writes.len(), 3);
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -3012,9 +3580,19 @@ mod tests {
         let rows = state.lock().unwrap();
         let receipt = rows[&result.attempt_id].setup_receipt.as_ref().unwrap();
         assert!(!receipt.records.is_empty() && receipt.first_fault.is_some());
+        let original_receipt = receipt.clone();
         assert!(peer.lock().unwrap().closed);
         assert!(leases.claim("failed setup source released").is_ok());
         drop(rows);
+        let archive = state
+            .release(&result.attempt_id, &dir.join("release"))
+            .unwrap()
+            .unwrap();
+        let evidence = std::fs::read_to_string(archive).unwrap();
+        assert!(evidence.contains(&format!("{:?}", original_receipt.state)));
+        assert!(evidence.contains(original_receipt.first_fault.as_ref().unwrap()));
+        assert!(evidence.contains("setupReceiptDebug"));
+        assert!(state.status(&result.attempt_id).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -3078,6 +3656,12 @@ mod tests {
         // Joining the source does not join the independent storage writer.
         assert!(state.inspect_recording(&live.attempt_id, "0").is_err());
         state.finish(&live.attempt_id).unwrap();
+        assert!(
+            state
+                .release(&live.attempt_id, &dir.join("release"))
+                .is_err(),
+            "traffic writer remains unfinished"
+        );
         let finished = state.finish_trace(&live.attempt_id).unwrap();
         assert!(finished.recording.unwrap().finished);
         let recorded = open_trace(std::path::Path::new(&live.destination).join("capture.csrs"));
@@ -4177,6 +4761,9 @@ mod tests {
         });
         let status = received.recv_timeout(Duration::from_secs(2));
         let held = leases.claim("blocked join still owns gateway").is_err();
+        let refused = state
+            .release(&live.attempt_id, &dir.join("release"))
+            .is_err();
         // Release before asserting, so a broken mutex implementation cannot
         // strand test threads/storage behind the deliberate external-I/O block.
         release.send(()).unwrap();
@@ -4184,6 +4771,7 @@ mod tests {
         let closed = closer.join().unwrap().unwrap();
         assert_eq!(status.unwrap().operation, "joining");
         assert!(held);
+        assert!(refused);
         assert!(closed.joined && peer.lock().unwrap().closed);
         assert!(leases.claim("explicit join released").is_ok());
         let _ = std::fs::remove_dir_all(dir);

@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
+mod portable_project;
 
 mod browser_preview;
 #[cfg(test)]
 #[path = "../build_provenance.rs"]
 mod build_provenance;
 mod capture_workspace;
+mod configured_measurement;
 mod connection_diagnostics;
 mod device_inventory;
 mod finite_recordings;
@@ -20,6 +22,8 @@ mod local_ticket;
 mod matrix_explorer;
 mod physical_latest_messages;
 mod recording_settings;
+mod servo_workbench;
+mod source_folder;
 mod support_report;
 mod trace_interchange;
 mod virtual_can_lin;
@@ -1571,6 +1575,7 @@ fn main() {
     let gateway_leases = gateway_lease::GatewayLeases::default();
     let capture_leases = gateway_leases.clone();
     tauri::Builder::default()
+        .manage(configured_measurement::NativeConfiguredMeasurement::default())
         .setup(move |app| {
             let root = app.path().app_data_dir()?.join("capture-recordings");
             app.manage(capture_workspace::NativeCaptureWorkspace::new(
@@ -1599,6 +1604,22 @@ fn main() {
             live_h2_gateway: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            portable_project::preview_portable_project,
+            portable_project::release_portable_project,
+            source_folder::inspect_workbench_source_folder,
+            source_folder::reveal_workbench_source_folder,
+            configured_measurement::start_configured_measurement,
+            configured_measurement::operate_configured_measurement,
+            configured_measurement::stop_configured_measurement,
+            configured_measurement::get_configured_measurement,
+            configured_measurement::current_configured_measurement,
+            servo_workbench::prepare_servo_workbench,
+            servo_workbench::check_servo_bench_network,
+            servo_workbench::save_servo_workbench,
+            servo_workbench::list_servo_workbenches,
+            servo_workbench::open_servo_workbench,
+            guarded_v2::bind_guarded_v2_servo_workbench,
+            virtual_motor_workspace::load_servo_workbench_virtual,
             capture_workspace::get_capture_workspace,
             capture_workspace::inspect_capture_workspace_definition,
             capture_workspace::configure_capture_workspace,
@@ -1649,6 +1670,7 @@ fn main() {
             virtual_motor_workspace::open_virtual_catalog_recording,
             virtual_motor_workspace::get_virtual_workspace_job,
             virtual_motor_workspace::open_virtual_recording,
+            virtual_motor_workspace::close_virtual_recording_inspection,
             virtual_motor_workspace::read_virtual_recording,
             virtual_motor_workspace::get_virtual_ai_access,
             virtual_motor_workspace::enable_virtual_ai_access,
@@ -1662,6 +1684,7 @@ fn main() {
             support_report::export_guarded_v2_support_report,
             guarded_v2::start_guarded_v2_monitor,
             guarded_v2::list_guarded_v2_monitors,
+            guarded_v2::release_guarded_v2_monitor,
             guarded_v2::get_guarded_v2_monitor,
             guarded_v2::stop_guarded_v2_capture,
             guarded_v2::stop_guarded_v2_measurement,

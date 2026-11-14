@@ -155,6 +155,22 @@ pub fn virtual_lin_demo_json(report: &cansim_application::VirtualLinReport) -> s
     })
 }
 
+/// Validate the submitted bench, run its private virtual check and project its
+/// original observations identically for Tauri and MCP. No active owner is involved.
+pub fn check_servo_bench_network(document: &str) -> Result<Value, String> {
+    let bench = cansim_workspace_local::parse_servo_workbench_json(document.as_bytes())?;
+    let report = bench.check_network()?;
+    Ok(json!({
+        "api_version": 1, "ownership": "isolated_bench_check",
+        "name": bench.spec().name, "document_sha256": format!("{:x}", Sha256::digest(document.as_bytes())),
+        "network": report.network_name, "network_id": report.network_id,
+        "clock": "session_virtual_nanoseconds",
+        "observations": projection::probe_observations(&report.observations),
+        "deliveries": projection::probe_deliveries(&report.deliveries),
+        "evidence": "Original virtual CAN observations and per-port mailbox counts from a finite check of the supplied bench document. Each configured publisher sends once. Regular servo measurement, recording and physical CAN are separate operations."
+    }))
+}
+
 /// Shared desktop/MCP projection of a bounded isolated motor demonstration.
 #[must_use]
 pub fn virtual_motor_project_report_json(
@@ -182,6 +198,7 @@ pub fn virtual_motor_project_report_json(
 use cansim_application::{MotorWorkspaceDefinition, VirtualAutomationWorkspace};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};
+use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
     io::{self, BufRead, Read, Write},
