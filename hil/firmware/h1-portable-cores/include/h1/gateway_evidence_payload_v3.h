@@ -2,6 +2,7 @@
 #define CANSIM_GATEWAY_EVIDENCE_PAYLOAD_V3_H
 #include "h1/gateway_evidence_payload_v2.h"
 #include "h1/gateway_packet_v3.h"
+#include "h1/gateway_capabilities_v3.h"
 
 /* Wire 3.0 uses the unchanged identity/clock/health/loss values, but a
  * separate FD-capable frame and explicit rate capability report. */
@@ -21,10 +22,7 @@ typedef struct {
        * struct storage, never serialized as zero padding. */
       h1_v3_can_frame_t frame;
     } observation;
-    struct {
-      bool supports_classic_can, supports_can_fd;
-      uint32_t nominal_bitrate_bps, data_bitrate_bps; /* zero data iff Classic-only */
-    } capabilities;
+    h1_v3_capabilities_t capabilities;
     h1_v2_health_t health;
     h1_v2_controller_t controller;
     struct {

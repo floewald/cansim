@@ -1,5 +1,13 @@
 # Current work — compact working document
 
+## C5 FD session grammar — 2026-11-14
+
+PR148 merged at `c3f584e`. The [session grammar plan](c5-fd-session-grammar.md)
+continues the product receive integration batch with pure wire3 control payloads
+and shared FD capabilities. Its 35 C tests, C/Rust composition, sanitizer, review
+and core gate pass. No firmware or hardware change. Receive admission,
+shared runtime, recording, desktop and MCP integration remain pending.
+
 ## C5 product receive transport — 2026-11-14
 
 PR147 is merged at `0a1baf2`. The [wire 3.0 plan](c5-fd-wire-v3.md)

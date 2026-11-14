@@ -2,6 +2,7 @@
 //! Values are session-tagged wire evidence, not admitted current physical facts.
 //! The later owner supplies the host clock/endpoint and validates Ready/order.
 use crate::GatewayRequestId;
+use crate::gateway_capabilities_v3::GatewayCapabilitiesV3;
 use crate::gateway_packet_v3::{GatewayPacketV3, GatewayPacketV3Type};
 
 use cansim_core::{
@@ -85,13 +86,14 @@ impl EvidencePayloadV3 {
                 supports_can_fd,
                 data_bitrate_bps,
             } => {
-                if *nominal_bitrate_bps == 0
-                    || !supports_classic_can
-                    || (*supports_can_fd != data_bitrate_bps.is_some())
-                    || *data_bitrate_bps == Some(0)
-                {
-                    return Err(Error::InvalidBody);
+                GatewayCapabilitiesV3 {
+                    nominal_bitrate_bps: *nominal_bitrate_bps,
+                    supports_classic_can: *supports_classic_can,
+                    supports_can_fd: *supports_can_fd,
+                    data_bitrate_bps: *data_bitrate_bps,
                 }
+                .validate()
+                .map_err(|_| Error::InvalidBody)?;
             }
             EvidenceBodyV3::Loss {
                 quantity: EvidenceLossQuantityV2::Exact(0),
@@ -139,9 +141,16 @@ impl EvidencePayloadV3 {
                 data_bitrate_bps,
             } => {
                 bytes.push(2);
-                bytes.extend_from_slice(&nominal_bitrate_bps.to_le_bytes());
-                bytes.push(u8::from(*supports_classic_can) | (u8::from(*supports_can_fd) << 1));
-                bytes.extend_from_slice(&data_bitrate_bps.unwrap_or(0).to_le_bytes());
+                bytes.extend_from_slice(
+                    &GatewayCapabilitiesV3 {
+                        nominal_bitrate_bps: *nominal_bitrate_bps,
+                        supports_classic_can: *supports_classic_can,
+                        supports_can_fd: *supports_can_fd,
+                        data_bitrate_bps: *data_bitrate_bps,
+                    }
+                    .encode()
+                    .map_err(|_| Error::InvalidBody)?,
+                );
             }
             EvidenceBodyV3::Health(value) => bytes.extend_from_slice(&[3, *value as u8]),
             EvidenceBodyV3::Controller(value) => bytes.extend_from_slice(&[5, *value as u8]),
@@ -225,17 +234,13 @@ impl EvidencePayloadV3 {
                 }
             }
             2 => {
-                let nominal_bitrate_bps = r.u32()?;
-                let modes = r.byte()?;
-                if modes != 1 && modes != 3 {
-                    return Err(Error::InvalidBody);
-                }
-                let data = r.u32()?;
+                let value =
+                    GatewayCapabilitiesV3::decode(r.take(9)?).map_err(|_| Error::InvalidBody)?;
                 EvidenceBodyV3::Capabilities {
-                    nominal_bitrate_bps,
-                    supports_classic_can: true,
-                    supports_can_fd: modes & 2 != 0,
-                    data_bitrate_bps: if data == 0 { None } else { Some(data) },
+                    nominal_bitrate_bps: value.nominal_bitrate_bps,
+                    supports_classic_can: value.supports_classic_can,
+                    supports_can_fd: value.supports_can_fd,
+                    data_bitrate_bps: value.data_bitrate_bps,
                 }
             }
             3 => EvidenceBodyV3::Health(match r.byte()? {

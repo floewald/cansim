@@ -271,3 +271,17 @@ add_test(NAME h1_gateway_v3_vectors_consistency
         -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-receive-v3.hex
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )
+
+add_library(h1_gateway_v3_session_codec STATIC src/gateway_session_payload_v3.c)
+target_link_libraries(h1_gateway_v3_session_codec PUBLIC h1_gateway_v3_codec)
+target_compile_options(h1_gateway_v3_session_codec PRIVATE -Wall -Wextra -Werror -pedantic)
+add_executable(h1_gateway_v3_session_tests tests/gateway_v3_session_tests.c)
+target_link_libraries(h1_gateway_v3_session_tests PRIVATE h1_gateway_v3_session_codec)
+target_compile_options(h1_gateway_v3_session_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME h1_gateway_v3_session_tests COMMAND h1_gateway_v3_session_tests)
+add_test(NAME h1_gateway_v3_session_vectors_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:h1_gateway_v3_session_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-session-payload-v3.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
+)

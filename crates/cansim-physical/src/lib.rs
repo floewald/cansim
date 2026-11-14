@@ -7,6 +7,7 @@ pub mod bench_lease;
 pub mod events;
 /// Deterministic in-memory gateway stream for physical-adapter contract tests.
 pub mod fake_gateway;
+pub mod gateway_capabilities_v3;
 /// Pure v2 evidence admission; explicit guarded-evidence mode grants no TX authority.
 pub mod gateway_capture_admission_v2;
 /// Strict H1.4a receive-side device payloads; no serial or transmit capability.
@@ -25,6 +26,7 @@ pub mod gateway_packet_v3;
 pub mod gateway_restart_payload_v2;
 /// Pure v2 session-control grammar; no lifecycle, transport or authority.
 pub mod gateway_session_payload_v2;
+pub mod gateway_session_payload_v3;
 pub mod gateway_tx_control;
 /// Pure scoped v2 H2 request/result grammar; no grant or controller action.
 pub mod gateway_tx_payload_v2;
