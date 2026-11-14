@@ -893,3 +893,11 @@ no customer ECU project or proprietary CANoe configuration is required.
   corpus/privacy policy. Promote demonstrated Cansim defects to focused
   regressions in separately scoped repairs. Completion covers only the selected
   scenario and semantics, not general CANoe equivalence or HIL acceptance.
+
+### C5 finite telemetry fixture — 2026-11-14
+
+[Finite fixture](plans/c5-finite-ecu-telemetry.md): separate ECU profile and
+durable exact-payload authorization helper. Software checks and cross-build do
+not establish physical acceptance. Next: shared background wire3 capture, archive
+result/status and equivalent desktop/API access. Product activation remains
+explicit and virtual remains default; no general ECU transmit automation added.

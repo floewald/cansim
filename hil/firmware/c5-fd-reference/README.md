@@ -173,3 +173,9 @@ full FD receive evidence and a bounded capture lifetime. It has offline platform
 and cross-build evidence, not deployment or product UI/MCP acceptance. Select
 `gateway --receive` explicitly; ordinary roles, monitor and the one-shot bench
 remain separate. The ECU periodic telemetry profile is still pending.
+
+## Finite ECU telemetry profile
+
+The separate [finite telemetry fixture](telemetry/README.md) produces twenty
+explicitly authorized synthetic FD64 samples. It is inactive at boot and is not
+the protocol-1 exchange image. Build, audit and physical deployment are separate.
