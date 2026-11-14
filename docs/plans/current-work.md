@@ -1,5 +1,18 @@
 # Current work — compact working document
 
+## Workspace AI policy decision — 2026-11-14
+
+PR159 is integrated at `9c107cc`. The user resolved grant lifetime as a
+[workspace-selectable policy](../architecture/workspace-automation-policy.md):
+read-only default, one-capture approval or selected-channel access until revoked.
+Persist policy, never live authority; opening a workspace grants nothing.
+[Ticket reproduction](ticket-reproduction-workflow.md) is a named follow-up using
+ARXML plus explicit stimuli, timing, assertions and original evidence. This is
+approved direction, not an implemented workspace setting or ticket runner. Next
+is the integrated C5 workspace definition/owner, settings and shared UI/MCP
+receive path; no remaining grant-lifetime decision or new HIL permission.
+The decision-contract diff passed bounded independent review and docs validation.
+
 ## Native FD configuration — 2026-11-14
 
 PR158 is merged at `7939bc3`, matching the verified tree. Active

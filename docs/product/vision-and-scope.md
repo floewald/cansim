@@ -30,6 +30,14 @@ its supported contract, tests and maintained documentation. Automation never
 creates permission: sensitive data and physical actions retain explicit scope,
 human approval where required, ownership, audit and fault guards.
 
+Workspace settings will select the physical capture approval policy; saved
+configuration never restores live hardware authority. A target workflow is
+[ticket reproduction](../plans/ticket-reproduction-workflow.md): turn an issue,
+supported ARXML definitions and explicit test behavior into a repeatable scenario
+and original-evidence report, usable through the UI or an authorized AI client.
+This remains planned, with virtual execution first and physical stimulus governed
+separately from receive-only capture.
+
 ## Initial product wedge
 
 - Connect to a virtual CAN bus and show a live trace.
