@@ -2,12 +2,12 @@
 
 Status: approved product direction, 2026-11-14. The user chose a policy selectable
 in workspace settings rather than a single application-wide grant lifetime.
-Physical UI/MCP capture activation is not implemented by this document. The
-existing virtual-only grants and physical controls remain unchanged. The
+The separate [finite capture UI/MCP profile](../user-guide/c5-capture-workspace.md)
+implements this policy; legacy virtual-only grants remain unchanged. The
 [inert definition codec and MCP/CLI inspection](../user-guide/capture-workspace-definition.md)
 are implemented. The [shared runtime owner](capture-workspace-owner.md) now
-enforces grants and evidence lifecycle in offline composition; native settings
-and public physical tools remain pending C5-CAPTURE-INTEGRATION.
+enforces grants and evidence lifecycle in native/API composition. Physical
+acceptance of that integrated route remains separately pending.
 
 Clarification: AI operation covers all supported product workflows, including
 configuration, panels, scenarios, analysis, file interchange and authorized
@@ -18,8 +18,8 @@ TX/control workflows need equivalent UI/API access and their own scoped grants.
 
 ## Saved workspace settings
 
-The first settings surface is **Workspace settings → Automation → Physical
-capture**. It offers:
+The first implemented settings surface is **Bench → Physical C5 capture
+workspace**. It offers:
 
 | Policy | Effect after an operator explicitly enables access |
 | --- | --- |
@@ -92,6 +92,7 @@ owner, then expose that same finite capture through UI and MCP. Test:
 - Actual SDK fixture bytes through the common worker, full FD receipt, Stop and
   saved reopen; source faults remain distinct from archive-job success.
 
-These are acceptance requirements, not passing tests or permission for another
-physical run. A native/HIL walkthrough remains separately scoped. This resolves
+The [integration receipt](../plans/capture-workspace-integration.md) records
+software evidence against these requirements, not permission for another
+physical run. A HIL walkthrough remains separately scoped. This resolves
 the grant-lifetime product choice; implementation order requires no new choice.

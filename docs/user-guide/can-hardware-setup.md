@@ -20,9 +20,10 @@ permission to transmit.
    the form cannot reprogram or configure the controller.
 4. **ESP32-C5 CAN FD receive** accepts channel `0`, nominal `500000` and data
    `2000000` bit/s as configuration only. Both rates remain visible after Edit
-   and Save/Load. The product capture view is not yet integrated; the
-   [wire3 commissioning command](c5-wire3-commissioning.md) is the current finite
-   capture route, with its separate physical preflight. Saving never flashes or
+   and Save/Load. The separate [C5 capture workspace](c5-capture-workspace.md)
+   provides finite native/MCP capture with its own saved definition and explicit
+   operator grant; it does not automatically import this binding table. The
+   [commissioning command](c5-wire3-commissioning.md) also remains available. Saving never flashes or
    opens a C5 board. Switching the provider to Classic explicitly removes the FD
    data rate from that binding; switching back shows the C5 data-rate field.
 
@@ -103,7 +104,7 @@ retained for existing development workflows; it is not a generic driver route.
 No native hardware operation is available in browser preview. Software tests
 use a simulated non-USB second provider, not a Vector SDK or physical interface.
 Portable full projects, second-driver integration, simultaneous hardware sessions,
-C5 capture UI/MCP activation, LIN settings and general physical transmit are
-separate slices. The existing structured native setup operations use the same
-FD-aware validation as the editor; public MCP configuration/capture support
-remains pending.
+LIN settings and general physical transmit remain separate slices. Existing
+native setup operations use the same FD-aware validation as the editor. MCP
+can inspect/propose the separate capture definition and operate an explicitly
+granted C5 capture; it cannot install or approve its own physical target.

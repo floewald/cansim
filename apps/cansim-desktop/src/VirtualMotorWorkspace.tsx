@@ -5,6 +5,7 @@ import { WorkspacePanel, type ProjectedWorkspacePanel } from "./WorkspacePanel";
 import { VirtualWorkspaceRecordings, recordingWriteCount, virtualJobOwner, type VirtualRecording, type VirtualWorkspaceJob } from "./VirtualWorkspaceRecordings";
 import { defaultLayout, movePane, parseLayout, resizePane, type Pane } from "./dockLayout";
 import { VirtualGraphics, retainedStatusSamples } from "./VirtualGraphics";
+import { CaptureWorkspace } from "./CaptureWorkspace";
 import { AscInspector } from "./AscInspector";
 import { MatrixExplorer } from "./MatrixExplorer";
 import { VirtualMotorProject } from "./VirtualMotorProject";
@@ -543,6 +544,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
       </ol><p className="signal-source">Configuration view of the fixed virtual model. No physical connection or ECU presence is inferred.</p>
     </section> : <p className="virtual-topology-empty">Open a virtual workspace to see its network setup.</p>}
     <p className="signal-source">This active servo topology is fixed. The separate project and protocol examples below have their own virtual-only setup.</p>
+    <details aria-label="Physical C5 capture"><summary>Physical C5 capture workspace</summary><CaptureWorkspace /></details>
     <div className="virtual-bench-tools" aria-label="More virtual setup tools">
       <p>Explore definitions or prepare separate virtual examples. These tools do not change the active run.</p>
       <details aria-label="Offline trace files"><summary>Offline trace files</summary><AscInspector /></details>

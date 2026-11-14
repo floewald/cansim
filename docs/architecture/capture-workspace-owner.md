@@ -1,8 +1,8 @@
 # Capture workspace runtime authority and evidence
 
-Implemented application boundary, tested offline. Native settings and public
-physical MCP tools remain **C5-CAPTURE-INTEGRATION**; neither the inert document
-inspector nor virtual automation permission activates this owner. The
+Implemented application boundary, with shared native/MCP composition described
+in the [capture guide](../user-guide/c5-capture-workspace.md). Neither the inert
+document inspector nor virtual automation permission activates this owner. The
 [policy contract](workspace-automation-policy.md) remains authoritative.
 
 `CaptureWorkspaceHost` owns approval, replacement, disable, explicit fault review
@@ -10,8 +10,11 @@ and cooperative shutdown. It gives consumers `CaptureWorkspaceClient`, which
 can inspect, start/stop under an existing grant, page evidence, export a collected
 receipt and explicitly release it. Clients cannot obtain a host from this handle.
 These Rust capabilities separate trusted composition, not OS users or hostile
-in-process code. Future native/API transports must enforce caller authentication
-and keep host approval operations unavailable to AI clients.
+in-process code. Native approval stays operator-only. The authenticated optional capture bridge
+exposes client operations with intersected host/client physical scope; it cannot
+approve access. Each bridge gets a revocable lease checked under the admission
+mutex. Revocation prevents queued admission but does not cancel admitted work
+or revoke the operator's workspace grant.
 
 One mutex serializes grant changes and source admission. A trusted provider's
 `start` must only validate, reserve and schedule the existing background owner;
@@ -65,5 +68,7 @@ through the real worker: two admitted FD frames, explicit Stop, original receipt
 export/reopen equality and subsequent explicit capture. Blocked opener replacement
 retains the old lease and scope; failure survives reload/release; slow/failed
 export does not change source health. Production unsupported-profile refusal is
-checked before any source can open. These tests do not establish native rendering,
-public MCP authorization, physical device identity, wiring or reliability.
+checked before any source can open. Actual bridge tests additionally cover native/API snapshot and full-FD receipt
+parity, export/reopen, physical flag intersection and deterministic queued Start
+revocation. These software tests do not establish physical device identity,
+wiring or reliability. See the integration receipt for native-rendering evidence.

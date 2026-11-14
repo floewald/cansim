@@ -10,7 +10,7 @@ use std::{
     path::Path,
     sync::{
         Arc, Mutex, MutexGuard,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -226,7 +226,10 @@ impl Drop for HostLifetime {
 /// Structured operations shared by native and future public physical API tools.
 /// No enable, replacement or fault-clear operation exists on this capability.
 #[derive(Clone)]
-pub struct CaptureWorkspaceClient(Arc<Mutex<State>>);
+pub struct CaptureWorkspaceClient {
+    state: Arc<Mutex<State>>,
+    lease: Option<Arc<AtomicBool>>,
+}
 fn lock(state: &Mutex<State>) -> Result<MutexGuard<'_, State>, String> {
     state
         .lock()
@@ -258,7 +261,10 @@ impl CaptureWorkspaceHost {
         })))
     }
     pub fn client(&self) -> CaptureWorkspaceClient {
-        CaptureWorkspaceClient(self.0.state.clone())
+        CaptureWorkspaceClient {
+            state: self.0.state.clone(),
+            lease: None,
+        }
     }
     pub fn install(
         &self,
@@ -339,11 +345,46 @@ impl CaptureWorkspaceHost {
     }
 }
 impl CaptureWorkspaceClient {
+    fn lock(&self) -> Result<MutexGuard<'_, State>, String> {
+        let guard = lock(&self.state)?;
+        if self
+            .lease
+            .as_ref()
+            .is_some_and(|lease| !lease.load(Ordering::Acquire))
+        {
+            return Err("capture connection revoked".into());
+        }
+        Ok(guard)
+    }
+    /// Only an unleased host-local client can create a separately revocable
+    /// connection. A remote connection cannot re-delegate around revocation.
+    pub fn connection(&self) -> Result<Self, String> {
+        let _guard = self.lock()?;
+        if self.lease.is_some() {
+            return Err("capture connection cannot delegate authority".into());
+        }
+        Ok(Self {
+            state: self.state.clone(),
+            lease: Some(Arc::new(AtomicBool::new(true))),
+        })
+    }
+    pub fn revoke(&self) -> Result<(), String> {
+        let lease = self
+            .lease
+            .as_ref()
+            .ok_or("host-local capture client has no connection lease")?;
+        let guard = lock(&self.state);
+        // Even poison must fail closed. Normal revocation is serialized with
+        // every admission; a waiter checks its lease after acquiring this lock.
+        lease.store(false, Ordering::Release);
+        guard.map(|_| ())
+    }
+
     pub fn snapshot(&self) -> Result<CaptureWorkspaceSnapshot, String> {
-        lock(&self.0)?.snapshot()
+        self.lock()?.snapshot()
     }
     pub fn start(&self, request: CaptureStartRequest) -> Result<CaptureWorkspaceSnapshot, String> {
-        let mut s = lock(&self.0)?;
+        let mut s = self.lock()?;
         s.refresh()?;
         s.exact(request.scope)?;
         let definition = s.definition.clone().ok_or("no capture workspace loaded")?;
@@ -400,7 +441,7 @@ impl CaptureWorkspaceClient {
         scope: CaptureScope,
         attempt: u64,
     ) -> Result<CaptureWorkspaceSnapshot, String> {
-        let mut s = lock(&self.0)?;
+        let mut s = self.lock()?;
         s.refresh()?;
         s.exact(scope)?;
         if !matches!(
@@ -423,14 +464,14 @@ impl CaptureWorkspaceClient {
         cursor: Option<RxSessionV3LiveCursor>,
         limit: usize,
     ) -> Result<RxSessionV3LivePage, String> {
-        lock(&self.0)?
+        self.lock()?
             .attempt_mut(attempt)?
             .worker
             .handle()
             .page(cursor, limit)
     }
     pub fn receipt(&self, attempt: u64) -> Result<Option<Arc<RxSessionV3Receipt>>, String> {
-        let mut s = lock(&self.0)?;
+        let mut s = self.lock()?;
         s.refresh()?;
         Ok(s.attempt_mut(attempt)?
             .closed
@@ -443,7 +484,7 @@ impl CaptureWorkspaceClient {
         path: impl AsRef<Path>,
         source: RxSessionV3ArchiveSource,
     ) -> Result<CaptureWorkspaceSnapshot, String> {
-        let mut s = lock(&self.0)?;
+        let mut s = self.lock()?;
         s.refresh()?;
         let a = s.attempt_mut(attempt)?;
         a.export = Some(a.worker.export(path, source)?);
@@ -454,7 +495,7 @@ impl CaptureWorkspaceClient {
         attempt: u64,
         writer: impl FnOnce(Arc<RxSessionV3Receipt>) -> Result<(), String> + Send + 'static,
     ) -> Result<CaptureWorkspaceSnapshot, String> {
-        let mut s = lock(&self.0)?;
+        let mut s = self.lock()?;
         s.refresh()?;
         let a = s.attempt_mut(attempt)?;
         a.export = Some(a.worker.export_with(writer)?);
@@ -463,7 +504,7 @@ impl CaptureWorkspaceClient {
     /// Explicit removal of this owner's in-memory evidence only. Saved files
     /// are untouched; faults and monotonic ordinals survive release.
     pub fn release(&self, attempt: u64) -> Result<CaptureWorkspaceSnapshot, String> {
-        let mut s = lock(&self.0)?;
+        let mut s = self.lock()?;
         s.refresh()?;
         let a = s.attempt_mut(attempt)?;
         if a.closed.is_none() {

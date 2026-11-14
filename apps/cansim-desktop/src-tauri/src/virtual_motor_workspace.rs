@@ -69,6 +69,9 @@ fn decimal(value: &str, allow_zero: bool) -> Result<u64, String> {
 }
 
 impl NativeVirtualMotorWorkspace {
+    pub(crate) fn automation_owner(&self) -> Arc<Mutex<BackgroundVirtualWorkspace>> {
+        self.0.clone()
+    }
     fn arxml_watch(
         &self,
         instance_id: &str,
@@ -997,7 +1000,7 @@ pub(crate) struct AiAccessSnapshot {
     config: Option<String>,
 }
 
-fn automation_binary() -> Result<PathBuf, String> {
+pub(crate) fn automation_binary() -> Result<PathBuf, String> {
     let name = if cfg!(windows) {
         "cansim-automation.exe"
     } else {

@@ -121,7 +121,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
     let mut list = vec![
         tool(
             "cansim_capture_workspace_inspect",
-            "Validate a bounded Cansim-owned physical-capture workspace proposal and return canonical JSON, policy and target. Current provider: C5 receive channel0, nominal500k/data2M. Optional policy defaults read_only; unknown/duplicate or live-grant fields refuse. Document only: no install, port open, live grant, capture or filesystem write. Runtime/UI activation remains pending C5-CAPTURE-OWNER.",
+            "Validate a bounded Cansim-owned physical-capture workspace proposal and return canonical JSON, policy and target. Current provider: C5 receive channel0, nominal500k/data2M. Optional policy defaults read_only; unknown/duplicate or live-grant fields refuse. Document only: no install, port open, live grant, capture or filesystem write. Live finite capture requires the separately enabled desktop capture profile; this inspector never activates it.",
             json!({"document":{"type":"string","maxLength":8192}}),
             &["document"],
             true,
@@ -548,13 +548,14 @@ impl McpServer {
     }
 
     pub(crate) fn call_tool(&mut self, name: &str, raw: &RawValue) -> Result<Value, String> {
-        if !catalogue(self.allow_control, self.is_shared(), self.recording_jobs())
+        if !self
+            .tool_catalogue()
             .iter()
             .any(|tool| tool["name"] == name)
         {
             return Err("tool unavailable under this launch policy".into());
         }
-        let allowed_tools = catalogue(self.allow_control, self.is_shared(), self.recording_jobs());
+        let allowed_tools = self.tool_catalogue();
         if let Backend::Desktop(client) = &mut self.backend {
             let mut response = client.call_tool(name, raw)?;
             if name == "cansim_capabilities"
@@ -562,7 +563,9 @@ impl McpServer {
             {
                 // Desktop grant and local launch restriction both apply. Do
                 // not report write permission merely because the host has it.
-                capabilities["read_only"] = json!(!self.allow_control);
+                capabilities["read_only"] =
+                    json!(!self.allow_control && !self.allow_physical_capture);
+                capabilities["physical_capture_control"] = json!(self.allow_physical_capture);
                 capabilities["tools"] = json!(
                     allowed_tools
                         .iter()
@@ -574,6 +577,16 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if name.starts_with("cansim_capture_") && name != "cansim_capture_workspace_inspect" {
+            let api = self
+                .capture
+                .as_ref()
+                .ok_or("physical capture capability unavailable")?;
+            return Ok(match api.call(name, raw) {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
         if name == "cansim_capture_workspace_inspect" {
             let input: Document = params(Some(raw))?;
             return Ok(
@@ -766,6 +779,24 @@ impl McpServer {
                 capabilities["cancellation"] = json!(
                     "One application job/no queue; Busy refuses all competing mutations including Stop. Admission is not completion. Inspect retained jobs after lost replies. Revocation prevents new admissions but admitted work may finish. EOF does not cancel, Stop or Save. No automatic retry or OS-write preemption."
                 );
+            }
+            if self.has_capture() {
+                capabilities["mode"] = json!("virtual_and_physical_capture");
+                capabilities["read_only"] =
+                    json!(!self.allow_control && !self.allow_physical_capture);
+                capabilities["physical_capture_control"] = json!(self.allow_physical_capture);
+                capabilities["capture_grant"] = json!(
+                    "Inspect cansim_capture_status: tool availability is not an enabled workspace grant."
+                );
+                capabilities["unavailable"] = json!([
+                    "application transmission",
+                    "reset/flash",
+                    "AI self-approval",
+                    "arbitrary filesystem paths",
+                    "runtime Python"
+                ]);
+                capabilities["limits"]["capture_page_records"] = json!(32);
+                capabilities["limits"]["capture_lifetime_ms"] = json!([1, 30000]);
             }
             return Ok(result(capabilities));
         }
@@ -993,5 +1024,59 @@ impl McpServer {
                 Err(error) => execution_error(error),
             },
         )
+    }
+}
+
+impl McpServer {
+    pub(crate) fn has_capture(&self) -> bool {
+        match &self.backend {
+            Backend::Desktop(c) => c.info().capture_available,
+            _ => self.capture.is_some(),
+        }
+    }
+    pub(crate) fn tool_catalogue(&self) -> Vec<Value> {
+        let mut list = catalogue(self.allow_control, self.is_shared(), self.recording_jobs());
+        if !self.has_capture() {
+            return list;
+        }
+        let decimal = json!({"type":"string","maxLength":20,"pattern":"^[0-9]+$"});
+        let scope = json!({"type":"object","additionalProperties":false,"properties":{"instance":decimal,"revision":decimal,"grant_epoch":decimal},"required":["instance","revision","grant_epoch"]});
+        let attempt = json!({"scope":scope,"attempt":decimal});
+        list.push(tool("cansim_capture_status","Inspect the exact shared finite capture workspace, reviewed target, grant, retained attempt, source fault, Stop confirmation and independent archive job. No source opening or permission change.",json!({}),&[],true));
+        list.push(tool("cansim_capture_page","Read at most32 original/classified records from the retained attempt. Full admitted CAN/FD identity is separate from raw bytes, diagnostic and unadmitted data. Host/device software clocks are not wire time. No port open.",json!({"scope":scope,"attempt":decimal,"cursor":{"type":["object","null"],"properties":{"session":decimal,"next":{"type":"integer","minimum":0}},"required":["session","next"],"additionalProperties":false},"limit":{"type":"integer","minimum":1,"maximum":32}}),&["scope","attempt","limit"],true));
+        if self.allow_physical_capture {
+            let target = json!({"type":"object","additionalProperties":false,"properties":{"network":{"type":"string","maxLength":64},"provider":{"type":"string","maxLength":64},"endpoint":{"type":"string","maxLength":256},"channel":{"type":"integer","minimum":0,"maximum":255},"nominal_bitrate_bps":{"type":"integer","minimum":1},"data_bitrate_bps":{"type":["integer","null"],"minimum":1}},"required":["network","provider","endpoint","channel","nominal_bitrate_bps"]});
+            list.push(tool("cansim_capture_start","Request one finite physical receive attempt only under an existing operator grant. Exact scope/target/next ordinal required. Single-use grant is consumed before scheduling; failure is not refunded. Maximum lifetime is a hard resource bound, not automatic confirmed Stop. No application TX/reset/retry. Inspect after uncertain reply.",json!({"scope":scope,"target":target,"attempt":decimal,"lifetime_ms":{"type":"integer","minimum":1,"maximum":30000}}),&["scope","target","attempt","lifetime_ms"],false));
+            for (name, description) in [
+                (
+                    "cansim_capture_stop",
+                    "Request Stop for the exact retained attempt under its still-live grant. Request acceptance is not Stop confirmation; inspect status. Revocation/fault refuses. No retry, reset or actuator-stop claim.",
+                ),
+                (
+                    "cansim_capture_export",
+                    "Start one archive job for the collected receipt in the host-owned recording directory. No client path or overwrite. Source origin is host supplied. Poll capture status; complete storage never restores source health.",
+                ),
+                (
+                    "cansim_capture_release",
+                    "Explicitly release the exact collected in-memory receipt. Pending source/export refuses. Saved files and fault latch remain; this does not enable the next capture.",
+                ),
+            ] {
+                list.push(tool(
+                    name,
+                    description,
+                    attempt.clone(),
+                    &["scope", "attempt"],
+                    false,
+                ));
+            }
+        }
+        for entry in &mut list {
+            if entry["name"].as_str().is_some_and(|n| {
+                n.starts_with("cansim_capture_") && n != "cansim_capture_workspace_inspect"
+            }) {
+                entry["annotations"]["openWorldHint"] = json!(true);
+            }
+        }
+        list
     }
 }

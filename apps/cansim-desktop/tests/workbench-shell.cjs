@@ -54,7 +54,8 @@ const load = file => {
       if (name === "./WorkspacePanel") return workspacePanel;
       if (name === "./VirtualArxmlWatch") return { VirtualArxmlWatch: () => null };
       if (name === "./VirtualCanLinDemo") return { VirtualCanLinDemo: () => null };
-      if (name === './AscInspector') return {AscInspector:()=>null};
+      if (name === './CaptureWorkspace') return {CaptureWorkspace:()=>null};
+    if (name === './AscInspector') return {AscInspector:()=>null};
       if (name === './LocalTicket') return {LocalTicket:()=>null};
       if (name === "./VirtualFdArxmlDemo") return { VirtualFdArxmlDemo: () => null };
       if (name === "./VirtualMotorProject") return { VirtualMotorProject: () => null };

@@ -2,16 +2,18 @@
 
 ## Autonomous ticket/interchange batch — 2026-11-14
 
-User authorized continued implementation without routine feedback. PR161–166
-are integrated: owned ticket regression, ASC/BLF interchange, native file UI/save
-and inert capture definition. Active `codex/capture-workspace-owner` from
-`c3a3abe` follows the [shared owner plan](capture-workspace-owner.md). Nine
-focused authority/actual SDK composition tests and full core/docs gate pass.
-Integrate the verified owner, then continue the native/API composition.
-The runtime separates host approval from client operations, preserves fault and
-original target, and explicitly releases bounded evidence. Next named slice
-C5-CAPTURE-INTEGRATION adds native settings and equivalent physical MCP tools;
-no public activation or HIL claim yet. No hardware actions.
+User authorized continued implementation without routine feedback. PR161–167
+are integrated through the shared capture authority/evidence owner; main3859eba
+matches the verified tree. Active `codex/capture-workspace-integration` follows
+[the native/MCP integration plan](capture-workspace-integration.md). Shared
+revocable client access, native settings/save and finite UI/MCP capture/evidence
+are implemented. Actual bridge revocation/SDK receipt tests, 139 native tests,
+strict native lint, reference frontend build/aggregate and final core gate
+(379 docs) pass.
+The inert native walkthrough now passes: load/apply remains disabled, Save cancel
+and new-file save work, and saved JSON matches the original definition. Integrate
+the verified capture slice next. No physical action is authorized/inferred.
+Scenario/report batches and Jira fixtures remain subsequent eligible work.
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

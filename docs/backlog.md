@@ -991,3 +991,17 @@ and bounded receipt release. Actual SDK fixture bytes cross the C5 provider and
 existing background worker through saved archive reopen. Public native settings
 and MCP physical actions are the next C5-CAPTURE-INTEGRATION slice; no UI or
 physical acceptance is implied by the offline owner tests.
+
+### C5-CAPTURE-INTEGRATION software implementation — 2026-11-14
+
+The [finite capture workspace](user-guide/c5-capture-workspace.md) now supplies
+native definition/load/create-new save, operator approval, common UI/MCP status,
+Start/Stop, raw evidence pages, archive jobs and explicit receipt release. The
+authenticated optional capture bridge cannot self-enable or widen scope; queued
+revocation has deterministic actual-bridge coverage. See the
+[integration receipt](plans/capture-workspace-integration.md) for final checks.
+Physical integrated-route acceptance, live charts, growing capture and capture
+archive catalogue/reopen remain pending; no TX or incident closure is claimed.
+Next eligible agreed software work: scenario/report batches and fixture-first
+native Jira import. Real Jira authentication, CANoe-version acceptance and HIL
+remain joint checks; do not invent missing credentials or customer fixtures.
