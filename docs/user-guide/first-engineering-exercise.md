@@ -1,5 +1,11 @@
 # First exercise: define, run, observe and save
 
+**UI route:** this guide describes the explicit legacy tool shell, launched with
+`npm run tauri -- dev --config tauri.legacy.conf.json` from `apps/cansim-desktop`.
+For the default Bench → Tickets → Run UI, use the
+[engineering workbench guide](workbench-reset.md). Each native process has its
+own runtime; opening this shell grants no hardware access.
+
 **Goal:** use one Python-defined panel to change a virtual motor target,
 inspect the received result and reopen its original recording. No ESP, servo,
 debugger or CAN interface is needed. This is manually stepped simulation,

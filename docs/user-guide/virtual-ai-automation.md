@@ -18,10 +18,11 @@ Build the adapter once from the repository root:
 cargo build -p cansim-automation
 ```
 
-In desktop **Bench**, load a generated definition if needed. Expand **AI access
-and workspace setup**, leave
-**Read-only inspection** selected initially, and explicitly
-enable access. Show/copy the client configuration only when ready to put it in
+In the default workbench, open **Project → Settings** for AI access.
+The legacy shell places these controls under **Bench → AI access and workspace
+setup**. Leave read-only access selected initially, and explicitly enable it.
+The attachment shares the motor-workspace owner; configured-node MCP runs are
+still isolated from the live configured Run view. Show/copy the client configuration only when ready to put it in
 your MCP client's settings. The config contains an absolute executable path,
 `--desktop-endpoint 127.0.0.1:PORT`, and `CANSIM_DESKTOP_TOKEN` in its environment.
 It is a temporary credential: treat the copied configuration as a secret. It is

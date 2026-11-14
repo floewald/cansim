@@ -1,5 +1,11 @@
 # Try the virtual servo demo on your Mac
 
+**UI route:** this guide describes the explicit legacy tool shell, launched with
+`npm run tauri -- dev --config tauri.legacy.conf.json` from `apps/cansim-desktop`.
+For the default Bench → Tickets → Run UI, use the
+[engineering workbench guide](workbench-reset.md). Each native process has its
+own runtime; opening this shell grants no hardware access.
+
 This is a practical walkthrough for checking both **what works** and **how the
 interface feels**. Allow roughly 15–25 minutes; stop whenever something is
 confusing and note what you expected. It is useful feedback, not an exam.
@@ -20,7 +26,7 @@ worktree used to prepare the test is `cansim-workspace-ui.UlbzIc` under
 ```sh
 cd "$HOME/Documents/01_git_projects/cansim-workspace-ui.UlbzIc/apps/cansim-desktop"
 npm ci
-npm run tauri -- dev
+npm run tauri -- dev --config tauri.legacy.conf.json
 ```
 
 Leave the terminal open. The first install/build can take a while and may need

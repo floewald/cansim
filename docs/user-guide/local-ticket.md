@@ -1,7 +1,7 @@
 # Run the owned timeout ticket
 
 LOCAL-001 is a synthetic regression example, available without Jira, hardware or
-company files. In **Bench → Isolated protocol examples → LOCAL-001**, choose a
+company files. In **Tickets → Local checks**, choose a
 receiver model and test case, then **Run ticket regression**. This creates an
 isolated finite virtual session and leaves the current workspace unchanged.
 

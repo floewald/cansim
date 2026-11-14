@@ -32,24 +32,23 @@ protocol semantics or authority do.
 | Prepare finite C5 ECU telemetry | [Fixture guide](../hil/firmware/c5-fd-reference/telemetry/README.md) and [finite fixture plan](plans/c5-finite-ecu-telemetry.md): explicit twenty-frame authorization, offline-tested firmware and host runner; physical deployment separate. |
 | Understand what Cansim will do | [Product vision](product/vision-and-scope.md), then the [capability map](product/capability-and-decision-map.md). |
 | Run the engineering bench or prepare FD and LIN HIL | [Engineering bench walkthrough](user-guide/engineering-bench-preparation.md), virtual-only commands, expected trace and physical gates. |
-| Run or show the current demo | [Demo getting started](user-guide/demo-getting-started.md), then the [virtual motor tracer tutorial](user-guide/virtual-motor-tracer.md). |
+| Run or show the current demo | [Engineering workbench](user-guide/workbench-reset.md), then the [portable Door project](user-guide/portable-door-project.md). The [legacy demo reference](user-guide/demo-getting-started.md) uses a separate shell. |
 | Use packaged AI workflows | [Executable workflow guide](user-guide/packaged-ai-workflows.md): MCP discovery, embedded examples, connection scope and stop conditions without a source checkout. |
-| Try the new Bench → Run workflow | [Fresh workbench trial](user-guide/workbench-reset.md): separate launch, gateway wizard, project versions, panel editing within Run, Python source view and guarded operation. |
 | Test the virtual servo demo and its UI | [Servo demo user test](user-guide/servo-demo-user-test.md): step-by-step matrix, run, trace, save/reopen and feedback checklist. |
 | Complete one beginner engineering workflow | [First engineering exercise](user-guide/first-engineering-exercise.md): Python panel→Start/target/Advance→chart/raw reference→Stop/Save→original facts, with shared-desktop AI equivalents; no hardware. |
 | Start/stop the ESP measurement and find its charts | [Measurement workspace](user-guide/measurement-workspace.md): configured Start review, live panes, development evidence defaults and independent completion outcomes. |
 | Define and run the first saved virtual motor workspace | [Python-defined workspace](user-guide/motor-workspace.md): explicit generation, native validation, finite CLI execution and a manually stepped Bench panel; physical servo remains separate. |
 | Open the portable Door CAN project | [Portable Door project](user-guide/portable-door-project.md): validated relative sources, virtual execution and raw-linked signal evidence. |
 | Create your first config and panel in Python | [Panel quickstart](user-guide/python-panel-quickstart.md): complete no-import config/layout example, generate, validate and run virtually without hardware. |
-| Arrange virtual panes and detach graphics | [Workbench layout](user-guide/workbench-layout.md): presentation-only docking, exact source identity and close/re-dock semantics; no hardware authority. |
-| Use the engineering workbench | [Fresh workbench trial](user-guide/workbench-reset.md): default native Bench/Run entry, Controls/Signals/Nodes, real virtual data and light/dark themes. |
+| Use the legacy pane/detachment controls | [Workbench layout](user-guide/workbench-layout.md): presentation-only docking, exact source identity and close/re-dock semantics; no hardware authority. |
+| Use the engineering workbench | [Engineering workbench](user-guide/workbench-reset.md): default Bench/Tickets/Run entry, Controls/Signals/Nodes, real virtual data and light/dark themes. |
 | Validate a capture workspace proposal | [Inert capture definition](user-guide/capture-workspace-definition.md): strict JSON, three saved policies, shared read-only MCP/CLI; no live grant or port open. |
 | Operate a finite C5 capture with UI or AI | [C5 capture workspace](user-guide/c5-capture-workspace.md): saved settings, separate operator approval, common native/MCP owner and bounded evidence/export; physical acceptance pending. |
 | Plan workspace AI permission and ticket reproduction | [Workspace automation policy](architecture/workspace-automation-policy.md) and [ticket workflow](plans/ticket-reproduction-workflow.md): approved target; settings are policy, not a live hardware grant. |
 | Open or save an offline ASC/BLF trace | [Offline trace files](user-guide/offline-trace-files.md): small native profiles, original source references and explicit frames-only loss acceptance. |
 | Inspect Jira response data and prepare a result | [Offline Jira ticket](user-guide/jira-ticket.md): owned example, native/MCP import and inert comment drafts; no live connection or publication. |
-| Run an owned failure/regression example | [LOCAL-001 timeout ticket](user-guide/local-ticket.md): finite virtual fail/pass/inconclusive reports and bounded profile comparisons through Bench, command line or MCP; no Jira or hardware required. |
-| Let an AI client inspect or operate a virtual workspace | [Local MCP automation](user-guide/virtual-ai-automation.md): explicit shared-desktop or separate standalone mode, read-only default, revocable virtual-control access and bounded raw-linked results; no physical tools. |
+| Run an owned failure/regression example | [LOCAL-001 timeout ticket](user-guide/local-ticket.md): finite virtual fail/pass/inconclusive reports and bounded profile comparisons through Tickets, command line or MCP; no Jira or hardware required. |
+| Let an AI client inspect or operate a virtual workspace | [Local MCP automation](user-guide/virtual-ai-automation.md): explicit shared-desktop or separate standalone mode, read-only default, revocable virtual-control access and bounded raw-linked results; finite C5 capture is a separate operator-granted profile. |
 | Present the physical CAN learning demo | [Presenter checklist](user-guide/live-can-demo.md): code tour, expected telemetry, gateway probes, bounded live acquisition and labelled historical fallback. Fresh operator confirmation required. |
 | Change future recording destination/size limits | [Recording storage settings](user-guide/recording-storage.md). Bound at guarded-v2 Connect; no change to active writers or command audit. |
 | Record/reopen the finite RX-v2 software demo | [RX-v2 recording commands](user-guide/session-v2-recording.md). Post-close archive or incremental synthetic stream, not hardware integration. |
@@ -94,11 +93,16 @@ document and route to it. Validate routing changes with the
 | [Capability and decision map](product/capability-and-decision-map.md) | Product-level value, current status, and major trade-offs. |
 | [Backlog](backlog.md) | Ordered work queue and dependencies. |
 | [Current-work handoff](plans/current-work.md) | One short resumption pointer: branch, checkpoint, next action and unresolved limits. Not hardware permission. |
-| [MVP milestone roadmap](plans/mvp-milestone-roadmap.md) | Proposed user-visible milestones, current evidence, cross-cutting boundaries and hardware feedback points. |
-| [Open fundamental decisions](plans/open-fundamental-decisions.md) | Gate dashboard: what must be decided before virtual core work or each later feature. |
-| [Decision walkthrough](plans/decision-walkthrough.md) | Suggested order and questions for making those decisions. |
+| [Milestone roadmap](plans/mvp-milestone-roadmap.md) | User-visible completion criteria; priority stays in the backlog. |
+| [Feature decisions](plans/open-fundamental-decisions.md) | Choices and external prerequisites for future features; completed foundation choices stay resolved. |
+| [Historical foundation walkthrough](plans/decision-walkthrough.md) | Earlier design questions; use the feature dashboard for current gates. |
 | [Architecture overview](architecture/overview.md) | Accepted current boundaries and dependency direction. |
 | [Plans](plans/README.md) | Reviewable plans for a particular risky or non-trivial slice. |
+
+Archived checkpoint narratives are retained in the
+[backlog history](backlog-history-2026-11-15.md) and
+[handoff history](plans/current-work-history-2026-11-15.md). They preserve evidence
+and legacy item IDs, not active priority or hardware permission.
 
 ## Documentation as a product artifact
 

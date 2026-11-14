@@ -1,5 +1,11 @@
 # Measurement workspace
 
+**UI route:** this guide describes the explicit legacy tool shell, launched with
+`npm run tauri -- dev --config tauri.legacy.conf.json` from `apps/cansim-desktop`.
+For the default Bench → Tickets → Run UI, use the
+[engineering workbench guide](workbench-reset.md). Each native process has its
+own runtime; opening this shell grants no hardware access.
+
 Operate now separates the normal working surface from recordings and detailed
 diagnostics. This is the fixed guarded-v2 ESP bench, not a general physical
 rest-bus scheduler or evidence that the intermittent gateway incident is fixed.

@@ -1,5 +1,11 @@
 # Finite C5 capture from the desktop and MCP
 
+**UI route:** this guide describes the explicit legacy tool shell, launched with
+`npm run tauri -- dev --config tauri.legacy.conf.json` from `apps/cansim-desktop`.
+For the default Bench → Tickets → Run UI, use the
+[engineering workbench guide](workbench-reset.md). Each native process has its
+own runtime; opening this shell grants no hardware access.
+
 This separate capture workspace uses the same application owner for native and
 AI operations. It is a finite receive workflow, not the Classic servo Connect
 route or a continuous recorder. Software composition tests use actual SDK

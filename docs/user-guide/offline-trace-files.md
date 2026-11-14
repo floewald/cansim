@@ -1,5 +1,11 @@
 # Open and save offline trace files
 
+**UI route:** this guide describes the explicit legacy tool shell, launched with
+`npm run tauri -- dev --config tauri.legacy.conf.json` from `apps/cansim-desktop`.
+For the default Bench → Tickets → Run UI, use the
+[engineering workbench guide](workbench-reset.md). Each native process has its
+own runtime; opening this shell grants no hardware access.
+
 In **Bench**, expand **Offline trace files**. Choose an `.asc` or `.blf` file,
 then select **Inspect ASC/BLF**. ASC can also be pasted as text. Loading a file
 selects its format; changing the format clears the previous source and results.

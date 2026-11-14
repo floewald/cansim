@@ -1,6 +1,6 @@
-# Fresh workbench trial
+# Engineering workbench
 
-This is the normal native **Bench → Run** workbench over the existing Rust
+This is the normal native **Bench → Tickets (optional) → Run** workbench over the existing Rust
 owners. The older tool shell remains available with `tauri.legacy.conf.json`. The
 complete first profile sends a target when Send or a panel preset is operated.
 The ECU continues toward that target and publishes status; repeated target requests are
@@ -50,9 +50,17 @@ serial handles or a live run. Versions are in the app-local `servo-workbenches`
 folder, with at most 128 saved versions in this trial. Existing files are never
 overwritten. An invalid/incomplete file is reported instead of silently skipped.
 
-The top **Project** menu is available from either workspace: New from motor
+The top **Project** menu is available from every workspace: New from motor
 example, Open, Save version, Configuration source, Saved recordings and Settings.
-Bench and Run are working areas, not substitutes for file/project operations.
+Bench, Tickets and Run are working areas, not substitutes for file/project operations.
+
+## Optional Tickets workspace
+
+**Tickets → Local checks** runs the owned timeout regression or bounded model
+comparison. **Tickets → Jira import** inspects a saved response and prepares
+an authored result draft. Inputs survive navigation; nothing runs on opening
+Tickets, and a ticket is not required for Start or recording. See
+[local checks](local-ticket.md) and [offline Jira](jira-ticket.md).
 
 ## Add a CAN node and run the bench
 
@@ -63,6 +71,9 @@ reserved. The normal virtual **Run → Start** freezes the bench definition.
 Press a panel control to send an on-demand message, or use **Step** to advance
 time. A receive-triggered rule publishes its reply on the same virtual bus.
 The trace retains original sequences and timing. Stop ends the measurement.
+This configured-node profile currently has no recording. Its MCP run is an
+isolated finite execution, not control of this live Run view; the shared motor
+recording mode is a separate supported path.
 
 Projects with additional nodes run the configured-node profile. The fixed
 controller and ECU are passive participants in this profile; the physical
