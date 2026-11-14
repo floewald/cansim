@@ -24,6 +24,15 @@ use std::time::{Duration, Instant};
 fn main() {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     match parse_arguments(&arguments) {
+        Ok(CliCommand::RunConfiguredMeasurement { input, operations }) => {
+            match cansim_cli::configured_measurement::run(&input, &operations) {
+                Ok(report) => println!("{report}"),
+                Err(error) => {
+                    eprintln!("Configured measurement failed: {error}");
+                    std::process::exit(1);
+                }
+            }
+        }
         Ok(CliCommand::ValidateMotorWorkspace { input }) => {
             match cansim_cli::read_motor_workspace(&input) {
                 Ok(definition) => println!(

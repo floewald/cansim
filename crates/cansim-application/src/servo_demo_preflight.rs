@@ -80,6 +80,10 @@ impl ServoDemoPreflight {
                 action.id
             ));
         }
+        if actions.panel().is_some_and(|panel| panel.widgets.iter().any(|widget| matches!(widget,
+            crate::MotorWorkspaceWidget::TargetInput { minimum, maximum, .. } if *minimum<400 || *maximum>600))) {
+            return Err("powered servo input range must remain within 400..600 ticks".into());
+        }
         Ok(())
     }
 }

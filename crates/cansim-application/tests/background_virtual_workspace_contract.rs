@@ -863,3 +863,39 @@ fn failed_background_advance_returns_partial_original_owner_and_unclean_prefix()
     assert_eq!(prefix.page.as_ref().unwrap().facts().len(), 9);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn closing_inspections_releases_capacity_without_changing_live_run_or_files() {
+    let root = directory();
+    let mut owner = BackgroundVirtualWorkspace::default();
+    owner.bind_recording_directory(root.clone()).unwrap();
+    owner.open(definition(), Some(0)).unwrap();
+    apply(&mut owner, VirtualAutomationOperation::Start);
+    apply(
+        &mut owner,
+        VirtualAutomationOperation::Advance { delta_ms: 100 },
+    );
+    let stopped = apply(&mut owner, VirtualAutomationOperation::Stop);
+    let save = owner
+        .save_recording(stopped.token, Some(stopped.revision))
+        .unwrap();
+    settle(&mut owner, &save.job.unwrap().id);
+    let original = owner.current().unwrap();
+    let id = original.recording.as_ref().unwrap().id.clone();
+    for _ in 0..6 {
+        let job = owner.open_recording(&id).unwrap();
+        let opened = settle(&mut owner, &job.id);
+        let inspection = opened.inspection_id.unwrap();
+        assert!(
+            owner
+                .close_recording_inspection("foreign:inspection:1")
+                .is_err()
+        );
+        owner.close_recording_inspection(&inspection).unwrap();
+        owner.close_recording_inspection(&inspection).unwrap();
+        assert!(owner.read_recording(&inspection, 1, 1).is_err());
+        assert_eq!(owner.current().unwrap(), original);
+    }
+    assert!(std::fs::read_dir(&root).unwrap().next().is_some());
+    std::fs::remove_dir_all(root).unwrap();
+}

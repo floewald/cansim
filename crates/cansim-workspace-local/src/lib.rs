@@ -3,11 +3,22 @@
 //! Local adapter for Cansim-owned workspace files, shared by CLI and desktop.
 //! Imported DBC material remains separate in `cansim-definition`.
 
+mod configured_measurement;
+pub use configured_measurement::{
+    ConfiguredOperation, MAX_CONFIGURED_OPERATIONS, configured_document_sha256,
+    configured_measurement_json, run_configured_operations,
+};
+
 mod capture_workspace;
 pub use capture_workspace::{
     MAX_CAPTURE_WORKSPACE_BYTES, parse_capture_workspace_json, serialize_capture_workspace_json,
 };
 mod panel_authoring;
+mod servo_workbench;
+pub use servo_workbench::{
+    MAX_SERVO_WORKBENCH_BYTES, parse_servo_workbench_json, prepare_servo_workbench_json,
+    serialize_servo_workbench_json, servo_workbench_virtual_json,
+};
 mod virtual_motor_project;
 mod virtual_project;
 pub use panel_authoring::{serialize_motor_panel_workspace_json, write_new_motor_panel_workspace};
@@ -102,15 +113,40 @@ struct PanelDocument {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum WidgetDocument {
-    Button { label: String, action_id: String },
-    Value { label: String, source: String },
-    Indicator { label: String, source: String },
+    TargetInput {
+        label: String,
+        input_id: String,
+        minimum: u16,
+        maximum: u16,
+        step: u16,
+        initial: u16,
+    },
+    Gauge {
+        label: String,
+        source: String,
+        minimum: u16,
+        maximum: u16,
+    },
+    Button {
+        label: String,
+        action_id: String,
+    },
+    Value {
+        label: String,
+        source: String,
+    },
+    Indicator {
+        label: String,
+        source: String,
+    },
 }
 impl PanelDocument {
     fn into_application(self) -> Result<MotorWorkspacePanel, String> {
         let widgets = self.widgets.into_iter().enumerate().map(|(index, widget)| {
             let unknown = || format!("panel.widgets[{index}].source: unknown source or wrong catalogue type; use motor.requested_target_ticks, motor.reported_target_ticks or motor.reported_actual_ticks for value; motor.status_available for indicator");
             Ok(match widget {
+                WidgetDocument::TargetInput { label, input_id, minimum, maximum, step, initial } => MotorWorkspaceWidget::TargetInput { label, input_id, minimum, maximum, step, initial },
+                WidgetDocument::Gauge { label, source, minimum, maximum } => MotorWorkspaceWidget::Gauge { label, source: MotorWorkspaceValueSource::from_id(&source).ok_or_else(unknown)?, minimum, maximum },
                 WidgetDocument::Button { label, action_id } => MotorWorkspaceWidget::Button { label, action_id },
                 WidgetDocument::Value { label, source } => MotorWorkspaceWidget::Value { label, source: MotorWorkspaceValueSource::from_id(&source).ok_or_else(unknown)? },
                 WidgetDocument::Indicator { label, source } => MotorWorkspaceWidget::Indicator { label, source: MotorWorkspaceIndicatorSource::from_id(&source).ok_or_else(unknown)? },
@@ -186,3 +222,6 @@ pub fn parse_motor_workspace_json(bytes: &[u8]) -> Result<MotorWorkspaceDefiniti
     })
     .map_err(|error| error.to_string())
 }
+
+mod portable_project;
+pub use portable_project::{PortableProject, load_portable_project};

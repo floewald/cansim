@@ -31,6 +31,7 @@ pub use local_ticket::{
     run_local_ticket, run_local_ticket_named,
 };
 mod virtual_lin_demo;
+mod virtual_lock;
 mod virtual_motor_project;
 mod virtual_project;
 mod virtual_project_probe;
@@ -63,7 +64,8 @@ pub use virtual_project::{
     VirtualProjectDefinition, VirtualProjectSpec,
 };
 pub use virtual_project_probe::{
-    ProjectProbeDelivery, ProjectProbeObservation, ProjectProbeReport, VirtualProjectProbe,
+    ProjectProbeDelivery, ProjectProbeObservation, ProjectProbeReport, ServoWorkbenchNetworkReport,
+    VirtualProjectProbe,
 };
 
 use cansim_core::{
@@ -169,8 +171,13 @@ pub use guarded_motor_panel::{
 };
 mod servo_demo_preflight;
 mod servo_panel_draft;
+mod servo_workbench;
 pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
 pub use servo_panel_draft::{ServoPanelDraft, build_servo_panel};
+pub use servo_workbench::{
+    BenchPlacement, ServoNodeBehavior, ServoWorkbenchDefinition, ServoWorkbenchMessage,
+    ServoWorkbenchNode, ServoWorkbenchSpec,
+};
 mod interactive_motor_workspace;
 pub use guarded_workspace_actions::GuardedWorkspaceActions;
 mod latest_message;
@@ -1619,6 +1626,12 @@ pub use live_motor_h2::LiveMotorH2Reader;
 pub use virtual_motor_project::{
     MotorProjectBinding, ProjectMotorResult, VirtualMotorProjectDefinition,
     VirtualMotorProjectReport, VirtualMotorProjectRun, bundled_two_motor_project,
+};
+
+mod configured_node_measurement;
+pub use configured_node_measurement::{
+    ConfiguredNodeDecision, ConfiguredNodeMeasurement, ConfiguredNodeObservation,
+    ConfiguredNodeReceiver, ConfiguredNodeReport,
 };
 
 mod trace_interchange;

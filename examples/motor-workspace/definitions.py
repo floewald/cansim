@@ -114,6 +114,31 @@ class Panel:
     def indicator(self, label: str, *, source: _Source) -> None:
         self._source("indicator", label, source)
 
+    def target_input(self, label: str, *, id: str, minimum: int = 400,
+                     maximum: int = 600, step: int = 1, initial: int = 500) -> None:
+        """Stage a target in ticks; only explicit Send requests native control."""
+        _text(label, "target_input.label")
+        if not isinstance(id, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", id, flags=re.ASCII):
+            raise ValueError("target_input.id: use a unique ASCII identifier")
+        if any(type(v) is not int for v in (minimum, maximum, step, initial)) or not (
+                0 <= minimum < maximum <= 1000 and step > 0 and
+                (maximum - minimum) % step == 0 and minimum <= initial <= maximum and
+                (initial - minimum) % step == 0):
+            raise ValueError("target_input: invalid range, step or initial value")
+        if any(kind == "target_input" and ref["input_id"] == id for kind, _, ref in self._widgets):
+            raise ValueError("target_input.id: duplicate input")
+        self._widgets.append(("target_input", label, dict(input_id=id, minimum=minimum,
+                              maximum=maximum, step=step, initial=initial)))
+
+    def gauge(self, label: str, *, source: _Source, minimum: int = 0, maximum: int = 1000) -> None:
+        """Read-only numeric source in ticks; no sample is distinct from zero."""
+        _text(label, "gauge.label")
+        if not any(source is entry for entry in vars(motor).values()) or source.kind != "value":
+            raise ValueError("gauge.source: use a numeric motor source")
+        if type(minimum) is not int or type(maximum) is not int or not 0 <= minimum < maximum <= 1000:
+            raise ValueError("gauge: use increasing limits within 0..1000 ticks")
+        self._widgets.append(("gauge", label, dict(source=source.id, minimum=minimum, maximum=maximum)))
+
     def _document(self, actions: tuple[TargetAction, TargetAction]) -> dict:
         _text(self.title, "panel.title")
         if not 1 <= len(self._widgets) <= 16:
@@ -121,6 +146,9 @@ class Panel:
         widgets = []
         for kind, label, reference in self._widgets:
             _text(label, "panel.widget.label")
+            if kind in ("target_input", "gauge"):
+                widgets.append({"kind": kind, "label": label, **reference})
+                continue
             if kind == "button" and not any(reference is action for action in actions):
                 raise ValueError("button.action: use the exact configured action object")
             widgets.append({"kind": kind, "label": label,

@@ -5,6 +5,7 @@
 //! and managed receipt export, never arbitrary device or filesystem access.
 
 mod capture_runtime;
+mod workflow_guide;
 pub use capture_runtime::{
     CaptureApi, CaptureScopeDto, CaptureTargetDto, capture_definition_json, capture_snapshot_json,
 };
@@ -157,6 +158,22 @@ pub fn virtual_lin_demo_json(report: &cansim_application::VirtualLinReport) -> s
     })
 }
 
+/// Validate the submitted bench, run its private virtual check and project its
+/// original observations identically for Tauri and MCP. No active owner is involved.
+pub fn check_servo_bench_network(document: &str) -> Result<Value, String> {
+    let bench = cansim_workspace_local::parse_servo_workbench_json(document.as_bytes())?;
+    let report = bench.check_network()?;
+    Ok(json!({
+        "api_version": 1, "ownership": "isolated_bench_check",
+        "name": bench.spec().name, "document_sha256": format!("{:x}", Sha256::digest(document.as_bytes())),
+        "network": report.network_name, "network_id": report.network_id,
+        "clock": "session_virtual_nanoseconds",
+        "observations": projection::probe_observations(&report.observations),
+        "deliveries": projection::probe_deliveries(&report.deliveries),
+        "evidence": "Original virtual CAN observations and per-port mailbox counts from a finite check of the supplied bench document. Each configured publisher sends once. Regular servo measurement, recording and physical CAN are separate operations."
+    }))
+}
+
 /// Shared desktop/MCP projection of a bounded isolated motor demonstration.
 #[must_use]
 pub fn virtual_motor_project_report_json(
@@ -184,6 +201,7 @@ pub fn virtual_motor_project_report_json(
 use cansim_application::{MotorWorkspaceDefinition, VirtualAutomationWorkspace};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};
+use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
     io::{self, BufRead, Read, Write},
@@ -426,13 +444,13 @@ impl McpServer {
 
     fn instructions(&self) -> &'static str {
         if self.has_capture() {
-            "Cansim API v1. Shared desktop virtual and optional finite physical capture workspace. Capture tools require separate host capability, client --allow-physical-capture and current operator-reviewed workspace grant. Never self-enable, reset, flash or retry a lost request. Inspect exact capture scope/target/ordinal; Start admission is not Ready, Stop request is not confirmation, export is separate. EOF leaves admitted work intact; revocation prevents new admission. No application TX or arbitrary filesystem paths."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Shared desktop virtual and optional finite physical capture workspace. Capture tools require separate host capability, client --allow-physical-capture and current operator-reviewed workspace grant. Never self-enable, reset, flash or retry a lost request. Inspect exact capture scope/target/ordinal; Start admission is not Ready, Stop request is not confirmation, export is separate. EOF leaves admitted work intact; revocation prevents new admission. No application TX or arbitrary filesystem paths."
         } else if self.recording_jobs() {
-            "Cansim API v1. Shared desktop virtual workspace with bounded Cansim application jobs, not MCP tasks. Inspect exact session/revision before mutation. A running job is admission, not completion; poll its ID and never retry blindly. Busy refuses competing mutation including Stop; Stop cannot preempt storage writes. Only host-owned recording/inspection IDs, no paths. Revocation blocks new admission; admitted jobs and desktop runs survive client EOF. No physical authority or runtime Python."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Shared desktop virtual workspace with bounded Cansim application jobs, not MCP tasks. Inspect exact session/revision before mutation. A running job is admission, not completion; poll its ID and never retry blindly. Busy refuses competing mutation including Stop; Stop cannot preempt storage writes. Only host-owned recording/inspection IDs, no paths. Revocation blocks new admission; admitted jobs and desktop runs survive client EOF. No physical authority or runtime Python."
         } else if matches!(self.backend, Backend::Standalone(_)) {
-            "Cansim API v1. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Separate finite virtual session, not the desktop owner. Read capabilities first. Never infer physical authority. No runtime Python, file access, recording save, tasks or real-time pacing. Use unique IDs; never automatically retry mutations."
         } else {
-            "Cansim API v1. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
+            "Cansim API v1. Read cansim_workflow_guide for bundled workflows and examples. Shared desktop virtual workspace; inspect current instance/session/revision before mutation. Every mutation requires exact expected_revision. Desktop exit/revocation ends access; EOF leaves its run intact. No fallback engine, physical authority, Python execution, file tools, recording save or real-time pacing. Never retry a lost mutation; inspect instead."
         }
     }
 

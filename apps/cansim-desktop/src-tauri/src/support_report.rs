@@ -222,8 +222,8 @@ fn report_bytes(
         .strip_prefix("guarded-v2-")
         .ok_or("invalid report attempt")?;
     if !suffix
-        .parse::<u8>()
-        .is_ok_and(|i| (1..=8).contains(&i) && i.to_string() == suffix)
+        .parse::<u64>()
+        .is_ok_and(|i| i > 0 && i.to_string() == suffix)
     {
         return Err("invalid report attempt".into());
     }
@@ -421,6 +421,17 @@ mod tests {
     }
     fn read(f: &Fixture, name: &str) -> serde_json::Value {
         serde_json::from_slice(&fs::read(f.0.join(name)).unwrap()).unwrap()
+    }
+    #[test]
+    fn support_report_accepts_non_reused_attempt_sequence_and_rejects_noncanonical_ids() {
+        let f = Fixture::new();
+        let mut s = source(&f);
+        s.attempt.id = "guarded-v2-9".into();
+        assert!(report_bytes(&s, ReportOptions::default()).is_ok());
+        for id in ["guarded-v2-0", "guarded-v2-01", "guarded-v2-../9"] {
+            s.attempt.id = id.into();
+            assert!(report_bytes(&s, ReportOptions::default()).is_err());
+        }
     }
     #[test]
     fn support_report_default_is_allowlisted_and_sensitive_choices_are_explicit() {

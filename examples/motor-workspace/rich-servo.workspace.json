@@ -1,0 +1,53 @@
+{
+  "version": 2,
+  "profile": "motor-target-v1",
+  "mode": "virtual",
+  "name": "Servo panel bench",
+  "status_period_ms": 100,
+  "actions": [
+    {
+      "id": "low",
+      "target_ticks": 400
+    },
+    {
+      "id": "high",
+      "target_ticks": 600
+    }
+  ],
+  "panel": {
+    "title": "Motor controls",
+    "widgets": [
+      {
+        "kind": "target_input",
+        "label": "Target",
+        "input_id": "target",
+        "minimum": 400,
+        "maximum": 600,
+        "step": 5,
+        "initial": 500
+      },
+      {
+        "kind": "button",
+        "label": "Low · 400",
+        "action_id": "low"
+      },
+      {
+        "kind": "button",
+        "label": "High · 600",
+        "action_id": "high"
+      },
+      {
+        "kind": "gauge",
+        "label": "ECU model position",
+        "source": "motor.reported_actual_ticks",
+        "minimum": 0,
+        "maximum": 1000
+      },
+      {
+        "kind": "value",
+        "label": "ECU reported target",
+        "source": "motor.reported_target_ticks"
+      }
+    ]
+  }
+}

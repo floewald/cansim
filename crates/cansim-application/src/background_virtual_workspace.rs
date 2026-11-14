@@ -409,6 +409,7 @@ impl BackgroundVirtualWorkspace {
             && matches!(
                 operation,
                 VirtualAutomationOperation::Action { .. }
+                    | VirtualAutomationOperation::Input { .. }
                     | VirtualAutomationOperation::Advance { .. }
             )
         {
@@ -422,6 +423,8 @@ impl BackgroundVirtualWorkspace {
                 .map(|attempt| attempt.snapshot.id.clone());
             let name = if matches!(operation, VirtualAutomationOperation::Action { .. }) {
                 "action"
+            } else if matches!(operation, VirtualAutomationOperation::Input { .. }) {
+                "input"
             } else {
                 "advance"
             };
@@ -610,6 +613,20 @@ impl BackgroundVirtualWorkspace {
                 discovered,
             },
         )
+    }
+
+    /// Release only this reader handle. Neither recording files nor live state change.
+    pub fn close_recording_inspection(&mut self, id: &str) -> Result<(), String> {
+        self.available()?;
+        let prefix = format!("{}:inspection:", self.instance_id);
+        let sequence = id
+            .strip_prefix(&prefix)
+            .and_then(|value| value.parse::<u64>().ok().filter(|n| n.to_string() == value))
+            .filter(|n| *n > 0 && *n <= self.next_inspection)
+            .ok_or("unknown virtual recording inspection")?;
+        let _ = sequence;
+        self.inspections.remove(id);
+        Ok(())
     }
 
     pub fn read_recording(

@@ -1,5 +1,32 @@
 # Cansim backlog
 
+## Mac workbench delivery order — 2026-11-05
+
+For the fresh Mac shell, prioritize workflows an engineer can finish without
+hardware. Existing matrix inspection, multi-network simulation and CAN/LIN
+examples provide the building blocks.
+
+| Order | Work item | What an engineer should be able to verify |
+| --- | --- | --- |
+| 1 | [Add a node and check its CAN message](plans/bench-node-network-check.md) | Add two publishers and a listener on Bench, save/open, run an isolated virtual exchange and inspect original frames and per-node receipt counts. |
+| 2 | Repair the eight-closed-attempt limit found during the Mac demo | Release an eligible closed attempt while retaining recording files. Eight closes followed by a ninth fake opening succeed, and stale handles still fail. |
+| 3 | Open a portable project folder with its ARXML and panel definitions | Move the folder, reopen it, pick a named message and inspect its raw-linked signal. Store relative references plus source identity. Report missing or changed files; a failed import preserves the prior usable binding. |
+| 4 | Run additional ECUs during a normal virtual measurement | Attach added nodes to the shared run clock. Configure a periodic status publication or an on-demand message explicitly. Stop cancels pending activity and the recording includes source, time and bytes. |
+| 5 | Connect Python panels, trace and tests to those named signals | Bind a widget to a specific node/message/signal, inspect its original frame, then run a script that sends a request and awaits a matching response or timeout. Keep the same operations available to the UI and API. |
+
+The C5 firmware reference and Windows Vector provider are separate tracks.
+The current Mac node check uses Classic CAN; C5 board acceptance and Windows
+driver retesting require their respective equipment.
+
+The closed-attempt repair archives eligible joined attempts before releasing
+their slots. Fault, writer and uncertain-command guards continue to apply.
+The [configured measurement batch](plans/configured-measurement-preparation.md)
+delivers the virtual node run, deadline/replay test and a bounded portable
+project with a Python-generated panel and one ARXML signal. Next physical
+work is an audited, one-use CAN FD session with bounded controller startup
+and shutdown, and an independently verified LIN header/response engine for
+the two ESPs. Desktop physical FD/LIN providers follow acceptance on isolated
+boards. Full SecOC/OEM integration requires a selected real profile.
 ## Current priority clarification — 2026-11-14
 
 Prioritize autonomously testable behavior, then other independent implementation,
@@ -22,7 +49,11 @@ the [Jira foundation](plans/jira-cloud-ticket-foundation.md) adds controlled
 HTTP adapter tests and offline native/MCP import/drafts. **JIRA2** remains open:
 real site/profile/authentication decisions, bounded live HTTP, authenticated
 native/MCP import/comments and explicit publication with uncertainty handling.
-No live Jira connection or external publication is implemented.
+No live Jira connection or external publication is implemented. The reworked
+workbench exposes these functions in optional Bench → Tickets → Run navigation.
+[Packaged AI workflows](user-guide/packaged-ai-workflows.md) provide embedded MCP
+guidance, examples and capability-aware availability without a repository.
+Installer registration and live Jira authentication remain separate work.
 
 ## Firmware reference items — 2026-11-05
 
@@ -805,6 +836,20 @@ The workbench foundation is the next product increment. It deliberately uses
 the current deterministic motor fixture to make the real engine understandable
 before adding a generic sender, rest-bus configuration, or a panel designer.
 See [the workbench-foundation plan](plans/workbench-foundation.md).
+
+User review of the [fresh UI trial](plans/servo-workbench-cycle.md) on
+2026-11-01 selects Bench for setup and Run for controls/live data, with panel
+editing inside Run and persistent project operations. The motor profile is an
+example, not the general application model. Follow-up under M4/W5/L3a: add
+participants, explicit physical/simulated roles per participant, multiple
+network bindings, and diagnostic rest-bus behavior. Message trees must scope
+identity by network and node before showing message/signals; a disconnected
+physical node must not silently acquire a simulated replacement. These runtime
+capabilities remain open; the trial currently shows only its known command/status
+bindings. The bounded Python-to-bench round-trip now previews/applies generated
+version-2 setup/panel JSON, with the same inert composition through the read-only
+API. Original Python editing stays external; rich widgets, cyclic imports and a
+persistent source-folder link remain later work.
 
 | ID | Outcome | Depends on | Done when |
 | --- | --- | --- | --- |

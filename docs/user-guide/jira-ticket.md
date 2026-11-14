@@ -1,6 +1,6 @@
 # Prepare a Jira ticket offline
 
-In **Bench → Offline Jira ticket**, choose **Load owned example**. No account is
+In **Tickets → Jira import**, choose **Load owned example**. No account is
 needed. The example is Cansim-owned synthetic input, not a real Jira ticket.
 Choose **Inspect ticket** to see its summary, update token, original response
 and selected acceptance data. Enter an authored result summary and choose
@@ -29,6 +29,10 @@ it actually establishes. An inconclusive or synthetic result is not evidence of
 a physical fix. Importing a ticket does not bind its prose to that scenario.
 
 ## AI and command line
+
+Call `cansim_workflow_guide` with `{}` for built-in steps and an owned example.
+It is available in the executable without the repository or an AGENTS file.
+See [packaged AI workflows](packaged-ai-workflows.md).
 
 Read-only MCP clients may call `cansim_jira_ticket_prepare`; this operation only
 processes supplied data and has no network, file or publication capability:

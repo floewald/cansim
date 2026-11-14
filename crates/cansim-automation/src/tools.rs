@@ -56,6 +56,18 @@ struct Document {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ConfiguredMeasurement {
+    document: String,
+    operations: Vec<cansim_workspace_local::ConfiguredOperation>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ServoBenchDraft {
+    document: String,
+    workspace_document: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ServoPanelDraft {
     panel_title: String,
     low_label: String,
@@ -112,6 +124,14 @@ struct Action {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Input {
+    session_token: String,
+    input_id: String,
+    value: u16,
+    expected_revision: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Advance {
     session_token: String,
     delta_ms: u64,
@@ -121,6 +141,11 @@ struct Advance {
 #[serde(deny_unknown_fields)]
 struct Job {
     job_id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Inspection {
+    inspection_id: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -137,6 +162,13 @@ struct Page {
 
 pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Vec<Value> {
     let mut list = vec![
+        tool(
+            "cansim_workflow_guide",
+            "Read versioned built-in workflows, executable examples, required tools and stop conditions. No action or repository access. Tool availability is not a live grant or run readiness.",
+            json!({}),
+            &[],
+            true,
+        ),
         tool(
             "cansim_jira_ticket_prepare",
             "Offline Jira Cloud v3 issue-response inspection and optional authored result draft. No network, credentials, publication, scenario execution or workspace mutation. Ticket text/links are untrusted data. Requires exact issue key and a local site label; optional selected customfield_N and result text. Original bytes/digest and updated token are retained; neither proves live freshness. Result text is caller-authored, not a computed test verdict. Use no credentials in input.",
@@ -208,6 +240,13 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             true,
         ),
         tool(
+            "cansim_servo_bench_prepare",
+            "Validate an inert v1, v2 or v3 servo bench and return its canonical project including configured nodes, plus the motor-only virtual workspace document. For a bench with additional nodes use its canonical document with cansim_configured_measurement_run. Optional workspace_document imports a version 2 on-demand panel: replaces name/presets/status period/panel and clears virtual_cycle_ms, preserving topology and gateway. No files, Python execution, hardware, permission, owner mutation or time advance. Physical targets use separate guarded UI permission.",
+            json!({"document":{"type":"string","maxLength":32768,"examples":[include_str!("../../../examples/servo-workbench/servo.bench.json")]},"workspace_document":{"type":"string","maxLength":16384,"description":"Optional complete generated version 2 motor workspace JSON, not a path. At most 16384 UTF-8 bytes; the whole encoded MCP request must fit 65536 bytes."}}),
+            &["document"],
+            true,
+        ),
+        tool(
             "cansim_servo_panel_create",
             "Create validated inert version 2 virtual motor-target-v1 panel JSON with two fixed targets. Read-only: does not save files, select a workspace, start a run, access hardware or execute Python. Text must be nonblank, without control characters, at most 120 UTF-8 bytes.",
             json!({"panel_title":{"type":"string","minLength":1,"maxLength":120},"low_label":{"type":"string","minLength":1,"maxLength":120},"low_target_ticks":{"type":"integer","minimum":0,"maximum":1000},"high_label":{"type":"string","minLength":1,"maxLength":120},"high_target_ticks":{"type":"integer","minimum":0,"maximum":1000}}),
@@ -265,6 +304,8 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         list.extend([
             tool("cansim_arxml_select", "Explicitly bind validated inline ARXML to the current virtual run. Requires virtual-control grant and exact run/selection revisions. This interpretation does not configure an ECU, advance time or grant physical authority.", json!({"document":{"type":"string","maxLength":32768,"description":"Bounded UTF-8 ARXML source text, not a path. Existing 65536-byte encoded request limit also applies.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]},"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["document","session_token","expected_revision","expected_selection_revision"], false),
             tool("cansim_arxml_clear", "Explicitly clear the current run's ARXML interpretation with exact run and selection revisions. Does not change the simulation or its evidence.", json!({"session_token":token,"expected_revision":{"type":"string","maxLength":20},"expected_selection_revision":{"type":"string","maxLength":20}}), &["session_token","expected_revision","expected_selection_revision"], false),
+            tool("cansim_configured_measurement_run", "Run explicit operations in an isolated, finite configured-node virtual measurement. Requires virtual-control permission. Returns original observations, receiver counts, security decisions and exact document SHA-256. Does not alter the active workspace, open files or access physical hardware. Oversized results are refused.", json!({"document":{"type":"string","maxLength":32768,"description":"Complete inline servo bench JSON, at most 32768 UTF-8 bytes; encoded request limit is 65536 bytes."},"operations":{"type":"array","maxItems":1024,"items":{"oneOf":[{"type":"object","properties":{"kind":{"const":"send"},"nodeId":{"type":"string"}},"required":["kind","nodeId"],"additionalProperties":false},{"type":"object","properties":{"kind":{"const":"advance"},"deltaMs":{"type":"integer","minimum":0,"maximum":1000}},"required":["kind","deltaMs"],"additionalProperties":false}]}}}), &["document","operations"], false),
+            tool("cansim_servo_bench_network_check", "Run a finite check of the supplied servo bench on a private virtual CAN network. Each configured publisher sends one Classic frame. Returns SHA-256 of the supplied UTF-8 document, network label, original observations with source IDs, raw bytes, journal sequence and virtual nanoseconds, plus per-port received counts. Requires virtual-control permission. The current workspace, servo measurement, physical gateway and files are outside this check.", json!({"document":{"type":"string","maxLength":32768,"description":"Complete v1 or v2 servo bench JSON text, up to 32768 UTF-8 bytes. The encoded MCP request must fit 65536 bytes.","examples":[include_str!("../../../examples/servo-workbench/body-can.bench.json")]}}), &["document"], false),
             tool("cansim_virtual_project_probe", "Run a bounded fixed-frame probe in an isolated virtual session made from a validated v1 CAN project. Requires virtual-control permission. Does not start or change the current workspace; no ECU behavior, LIN or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete v1 virtual project JSON, at most 49152 UTF-8 bytes.","examples":[include_str!("../../../examples/virtual-project/two-can-networks.json")]}}), &["document"], false),
             tool("cansim_virtual_motor_project_run", "Run an inline validated motor-target-v1 virtual project for exactly 100 ms in a private session. Requires virtual-control permission. Returns the complete frozen topology and bindings with network/source-labelled original observations. One command per motor, one motor per network; no recording, CAN FD behavior, LIN, filesystem or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual motor project JSON, at most 49152 UTF-8 bytes; encoded request must also fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}), &["document"], false),
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
@@ -275,6 +316,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_virtual_can_lin_demo", "Run existing CAN motor and LIN slot fixtures on one shared deterministic scheduler for 50 ms. Requires virtual-control permission. Returns ordered typed original facts with protocol-local sequences and source identities; no active-workspace change, forwarding, recording, LDF, hardware or wire timing.", json!({}), &[], false),
             tool("cansim_workspace_open", "Explicitly install validated inert JSON as a fresh Ready virtual run. Refuses Running replacement and an unsaved recording; Save or explicitly discard it first. Invalidates old tokens; no Start.", json!({"document":{"type":"string","maxLength":16384}}), &["document"], false),
             tool("cansim_virtual_start", "Start this fresh Ready virtual run; never hardware. No wall-clock pacing.", json!({"session_token":token}), &["session_token"], false),
+            tool("cansim_virtual_input", "Send one explicitly declared target input value. Range and step are validated against the frozen panel. Does not advance time or operate hardware; V3 stages for its declared virtual deadline.", json!({"session_token":token,"input_id":{"type":"string","minLength":1,"maxLength":64},"value":{"type":"integer","minimum":0,"maximum":1000}}), &["session_token","input_id","value"], false),
             tool("cansim_virtual_action", "Apply a declared named action. V1/2 sends once; V3 stages latest input for a later native cyclic deadline. Does not advance time.", json!({"session_token":token,"action_id":{"type":"string","minLength":1,"maxLength":64}}), &["session_token","action_id"], false),
             tool("cansim_virtual_advance", "Explicitly advance1..1000 virtual milliseconds in the Running session, up to60000ms total. No wall-clock timing claim.", json!({"session_token":token,"delta_ms":{"type":"integer","minimum":1,"maximum":1000}}), &["session_token","delta_ms"], false),
             tool("cansim_virtual_stop", "Freeze the virtual run and retain bounded evidence. Not a CAN stop command, saved recording, or physical actuator stop.", json!({"session_token":token}), &["session_token"], false),
@@ -289,6 +331,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_recording_catalog_open","Open an exact candidate handle from the latest successful discovery using the immutable reader. Poll the returned job. No filesystem path input, replay or control.",json!({"recording_id":id}),&["recording_id"],true),
             tool("cansim_job_inspect","Passively inspect one retained application job; running is not completed. Never retries, cancels or advances virtual time. Results may be evicted after16 jobs.",json!({"job_id":id}),&["job_id"],true),
             tool("cansim_recording_open","Admit a bounded read-only application job opening an owned artifact with the existing immutable reader. Pass the returned job's id to cansim_job_inspect; no replay or arbitrary paths. At most4 inspections.",json!({"recording_id":id}),&["recording_id"],true),
+            tool("cansim_recording_close", "Release one immutable recording inspection handle. No file deletion, replay or live-run mutation; cannot release an active job.",json!({"inspection_id":id}), &["inspection_id"],true),
             tool("cansim_recording_page","Admit a read-only job for1..256 original typed facts at a one-based sequence. Poll the returned job; an unclean verified prefix is not a finalized recording.",json!({"inspection_id":id,"first_sequence":{"type":"string","pattern":"^[1-9][0-9]*$","maxLength":20},"limit":{"type":"integer","minimum":1,"maximum":256}}),&["inspection_id","first_sequence","limit"],true),
         ]);
         if control {
@@ -313,7 +356,12 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         if recording_jobs
             && matches!(
                 entry["name"].as_str(),
-                Some("cansim_virtual_start" | "cansim_virtual_action" | "cansim_virtual_advance")
+                Some(
+                    "cansim_virtual_start"
+                        | "cansim_virtual_action"
+                        | "cansim_virtual_input"
+                        | "cansim_virtual_advance"
+                )
             )
         {
             let description = entry["description"].as_str().expect("tool description");
@@ -325,6 +373,8 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         // nor mutates the shared workspace and must not pretend its revision
         // guards the isolated probe's input.
         if entry["annotations"]["readOnlyHint"] == false
+            && entry["name"] != "cansim_servo_bench_network_check"
+            && entry["name"] != "cansim_configured_measurement_run"
             && entry["name"] != "cansim_virtual_project_probe"
             && entry["name"] != "cansim_virtual_motor_project_run"
             && entry["name"] != "cansim_virtual_two_motor_demo"
@@ -493,6 +543,7 @@ impl McpServer {
             Job(String),
             Open(String),
             Page(String, u64, usize),
+            Close(String),
             Save(u64, Option<u64>),
             Discard(u64, u64),
         }
@@ -518,6 +569,9 @@ impl McpServer {
             "cansim_job_inspect" => Query::Job(bounded(params::<Job>(Some(raw))?.job_id)?),
             "cansim_recording_open" => {
                 Query::Open(bounded(params::<Recording>(Some(raw))?.recording_id)?)
+            }
+            "cansim_recording_close" => {
+                Query::Close(bounded(params::<Inspection>(Some(raw))?.inspection_id)?)
             }
             "cansim_recording_page" => {
                 let page: Page = params(Some(raw))?;
@@ -567,6 +621,7 @@ impl McpServer {
                 Query::CatalogOpen(id)=>projection::job(&self.instance,&runtime.open_catalog_recording(&id)?),
                 Query::Job(id)=>projection::job(&self.instance,&runtime.job(&id)?),
                 Query::Open(id)=>projection::job(&self.instance,&runtime.open_recording(&id)?),
+                Query::Close(id)=>{runtime.close_recording_inspection(&id)?;json!({"closed":true,"inspection_id":id})},
                 Query::Page(id,first,limit)=>projection::job(&self.instance,&runtime.read_recording(&id,first,limit)?),
                 Query::Save(token,revision)=>projection::snapshot(&self.instance,runtime.save_recording(token,revision)?),
                 Query::Discard(token,revision)=>projection::snapshot(&self.instance,runtime.discard_recording(token,revision)?),
@@ -601,9 +656,17 @@ impl McpServer {
                 );
                 return Ok(result(capabilities.clone()));
             }
+            if name == "cansim_workflow_guide" && response["isError"] == false {
+                // The host validates access; the local launch may expose fewer tools.
+                return Ok(result(crate::workflow_guide::guide(&allowed_tools)));
+            }
             return Ok(response);
         }
         self.require_live()?;
+        if name == "cansim_workflow_guide" {
+            let _: Empty = params(Some(raw))?;
+            return Ok(result(crate::workflow_guide::guide(&allowed_tools)));
+        }
         if name.starts_with("cansim_capture_") && name != "cansim_capture_workspace_inspect" {
             let api = self
                 .capture
@@ -798,7 +861,7 @@ impl McpServer {
                 "session_ownership":if shared {"shared_desktop"} else {"standalone"},
                 "workspace_versions":[1,2,3],"profile":"motor-target-v1","same_engine_as":if shared {"desktop Bench; exact shared application owner"} else {"desktop Bench MotorWorkspaceSession; independent owner"},
                 "tools":allowed_tools.iter().map(|t| t["name"].clone()).collect::<Vec<_>>(),
-                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"motor_project_document_bytes":49152,"arxml_document_bytes":32768,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
+                "limits":{"message_bytes":65536,"messages_per_connection":4096,"document_bytes":16384,"project_document_bytes":49152,"servo_bench_document_bytes":cansim_workspace_local::MAX_SERVO_WORKBENCH_BYTES,"motor_project_document_bytes":49152,"arxml_document_bytes":32768,"raw_rows":64,"operation_receipts":64,"virtual_duration_ms":60000,"input_actions":256,"advance_ms":[1,1000]},
                 "unavailable": if shared { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","real-time pacing","asynchronous tasks"] } else { vec!["physical control","serial access","filesystem tools","runtime Python","recording save/reopen","GUI session attachment","real-time pacing","asynchronous tasks"] },
                 "privacy":if shared {"Explicitly enabled authenticated loopback bridge to the desktop; MCP remains stdio. Client may send results to its model provider. No server upload."} else {"Only stdio to the launching client. That client may send results to its provider. No server network listener or upload."},
                 "cancellation":if shared {"Serialized bounded synchronous calls; cancellation cannot preempt or roll back completed work. EOF leaves the desktop run intact. Inspect after lost replies; never automatically retry mutations. Unique request IDs are required."} else {"Serialized bounded synchronous calls; cancellation does not preempt or roll back completed work. EOF drops this in-memory session. No automatic retries; request IDs must be unique within connection."}
@@ -882,6 +945,18 @@ impl McpServer {
                 },
             );
         }
+        if name == "cansim_servo_bench_prepare" {
+            let input: ServoBenchDraft = params(Some(raw))?;
+            let prepared = cansim_workspace_local::prepare_servo_workbench_json(input.document.as_bytes(), input.workspace_document.as_deref().map(str::as_bytes)).and_then(|bench| {
+                let document = String::from_utf8(cansim_workspace_local::serialize_servo_workbench_json(&bench)?).map_err(|e|e.to_string())?;
+                let virtual_document = cansim_workspace_local::servo_workbench_virtual_json(&bench)?;
+                Ok(json!({"api_version":1,"ownership":"inert_draft","document":document,"virtual_document":virtual_document,"physical_control":"not_available_via_mcp","provider_validation":"deferred_to_native_adapter"}))
+            });
+            return Ok(match prepared {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
         if name == "cansim_servo_panel_create" {
             let input: ServoPanelDraft = params(Some(raw))?;
             let draft = cansim_application::ServoPanelDraft {
@@ -903,6 +978,41 @@ impl McpServer {
                 Err(error) => execution_error(error),
             });
         }
+        if name == "cansim_configured_measurement_run" {
+            let input: ConfiguredMeasurement = params(Some(raw))?;
+            let report =
+                cansim_workspace_local::parse_servo_workbench_json(input.document.as_bytes())
+                    .and_then(|bench| {
+                        cansim_workspace_local::run_configured_operations(&bench, &input.operations)
+                    })
+                    .map(|report| {
+                        cansim_workspace_local::configured_measurement_json(
+                            &report,
+                            &cansim_workspace_local::configured_document_sha256(
+                                input.document.as_bytes(),
+                            ),
+                        )
+                    });
+            return Ok(match report {
+                Ok(report) => {
+                    let response = result(report);
+                    // The bridge serializes this object again. Reserve ample envelope and escaping space.
+                    if response.to_string().len() > 120_000 {
+                        execution_error("configured measurement result exceeds 120000-byte limit; reduce operations or traffic".into())
+                    } else {
+                        response
+                    }
+                }
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_servo_bench_network_check" {
+            let input: Document = params(Some(raw))?;
+            return Ok(match crate::check_servo_bench_network(&input.document) {
+                Ok(report) => result(report),
+                Err(error) => execution_error(error),
+            });
+        }
         if name == "cansim_virtual_project_probe" {
             let input: Document = params(Some(raw))?;
             let report =
@@ -913,15 +1023,8 @@ impl McpServer {
                 Ok(report) => result(json!({
                     "api_version":1,"ownership":"isolated_probe","project_id":report.project_id,
                     "project_revision":report.project_revision.to_string(),"clock":"session_virtual_nanoseconds",
-                    "observations":report.observations.iter().map(|observation| {
-                        let frame = &observation.frame;
-                        json!({"sequence":observation.sequence.to_string(),"at_ns":observation.at_ns.to_string(),
-                            "network_id":observation.network_id,"source_participant":observation.source_participant,"source_port":observation.source_port,
-                            "frame":{"identifier":frame.identifier().raw(),"extended":frame.identifier().is_extended(),
-                                "form":match frame.form(){cansim_core::CanFrameForm::ClassicData=>"classic_data",cansim_core::CanFrameForm::ClassicRemote=>"classic_remote",cansim_core::CanFrameForm::FdData=>"fd_data"},
-                                "dlc":frame.data_length_code(),"data":frame.payload(),"fd_flags":frame.fd_flags().map(|flags|json!({"bit_rate_switch":flags.bit_rate_switch(),"error_state_indicator":match flags.error_state_indicator(){cansim_core::ErrorStateIndicator::ErrorActive=>"error_active",cansim_core::ErrorStateIndicator::ErrorPassive=>"error_passive"}}))}})
-                    }).collect::<Vec<_>>(),
-                    "deliveries":report.deliveries.iter().map(|port|json!({"network_id":port.network_id,"participant_id":port.participant_id,"port_id":port.port_id,"received_frames":port.received_frames})).collect::<Vec<_>>(),
+                    "observations":projection::probe_observations(&report.observations),
+                    "deliveries":projection::probe_deliveries(&report.deliveries),
                     "empty_networks":report.empty_networks,"evidence":"Fixed virtual probe facts, not ECU behavior, a shared run, replay, wire arbitration or hardware capture."
                 })),
                 Err(error) => execution_error(error),
@@ -1027,6 +1130,20 @@ impl McpServer {
             }));
         }
         let (token, revision, operation) = match name {
+            "cansim_virtual_input" => {
+                let input: Input = params(Some(raw))?;
+                if input.input_id.is_empty() || input.input_id.len() > 64 || input.value > 1000 {
+                    return Err("input_id or value is outside input limits".into());
+                }
+                (
+                    input.session_token,
+                    self.revision(input.expected_revision)?,
+                    VirtualAutomationOperation::Input {
+                        input_id: input.input_id,
+                        value: input.value,
+                    },
+                )
+            }
             "cansim_virtual_action" => {
                 let input: Action = params(Some(raw))?;
                 if input.action_id.is_empty() || input.action_id.len() > 64 {

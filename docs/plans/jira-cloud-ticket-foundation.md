@@ -87,3 +87,68 @@ Final core validation currently fails an outdated tool-list expectation in
 `mcp_contract` (new read-only Jira tool missing from expected names); native
 full tests/lint and frontend build/aggregate passed. Resume from this checkpoint,
 not by regenerating the owner/adapter or claiming the final gate passed.
+
+
+## Integrated product scope — 2026-11-14
+
+PR170 merged the reworked default workbench at7f25661. This branch now integrates
+that base, retaining the Jira application/adapter implementation. Tickets is an
+optional top-level workspace between Bench and Run; Local checks and Jira import
+use the existing common operations. Views retain in-memory inputs/results when
+switching; navigation never runs a check, publishes or grants access. Compact
+neutral controls use the workbench theme, without a chat feed or decorative cards.
+
+`cansim_workflow_guide` adds versioned inert guidance embedded in the executable:
+workflow order, prerequisites, required tools, explicit examples, evidence and
+stop conditions. Availability reflects the current exposed tool catalogue,
+not live session readiness or physical permission. Attached client launch limits
+remain narrower than host permission. Read-only clients can discover workflows
+but cannot gain execution access. No generic workflow engine or prose execution.
+The example tests call the actual imported ticket and isolated comparison tools;
+a real stdio subprocess from a non-repository directory checks bundled discovery.
+
+Additional acceptance: native Tickets navigation/owned Jira import/draft, no
+implicit execution, input-edit stale-result clearing; producer fixture/frontend
+checks; MCP strict arguments, read-only capability boundary and executable guide.
+A bounded extension review covers discovery permission claims and retained UI
+state, separate from the already closed publication-owner review.
+
+Bounded extension review found no P1/P2 issue in guide capability projection or
+Tickets navigation/retained drafts. Added a narrower read-only client against a
+writable host regression; discovery must not advertise inherited execution.
+
+
+## Integrated verification checkpoint
+
+The effective-client guide regression passes: a read-only attached client sees
+read-only availability even when its desktop host permits virtual execution.
+The first test attempt omitted MCP initialized notification and was corrected
+to exercise a valid protocol session; this was a test setup error, not a bypass.
+The guide's shared-recording prerequisites also include Stop/Advance/actions
+and inputs used by its instructions.
+
+Reference Node24 clean install/build passed. The frontend aggregate passed
+through every earlier group, then failed its final reset group on the obsolete
+two-tab expectation. Updated it to Bench/Tickets/Run; the entire reset group
+then passed, including the new retained-draft navigation test. All156 native
+tests and native all-target strict Clippy passed. The integrated native test
+executable built successfully. The full core `cargo xtask check` passed, including all tests/doc-tests and
+392 Markdown documents. Its run took about12 minutes; it was continued because
+this is the required combined integration boundary, without another broad rerun.
+
+The final native Tickets walkthrough is pending because the Mac locked. An
+unlock request is outstanding. Resume the isolated Cansim Integration Test
+wrapper with the current C5-worktree Vite server on port1434; inspect the owned
+Jira example, prepare a local draft, switch Bench/Tickets and check retained
+inputs, then edit input and verify stale-preview clearing. No hardware or
+account action. This is required acceptance, not covered by the browserless
+component tests or the earlier legacy-shell walkthrough.
+
+
+Final native attempt still reports the Mac locked. The owned Vite test server
+is stopped for the pause; restart it from this branch on port1434 before the
+walkthrough. The current integrated binary is staged in
+`/tmp/Cansim Integration Test.app`. No physical application was opened.
+The slice is a software-verified checkpoint, not ready to merge until that
+explicit native acceptance completes. PR170/main7f25661 is already integrated;
+this pending Jira slice does not undo or replace that new default UI.

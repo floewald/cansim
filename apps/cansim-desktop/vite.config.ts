@@ -6,7 +6,7 @@ export default defineConfig({
   clearScreen: false,
   build: {
     rollupOptions: {
-      input: { app: "index.html", proposal: "workbench-preview.html" },
+      input: { app: "index.html", proposal: "workbench-preview.html", reset: "workbench-reset.html" },
     },
   },
   server: {

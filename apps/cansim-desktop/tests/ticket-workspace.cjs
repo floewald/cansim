@@ -1,0 +1,21 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),ts=require('typescript'),React=require('react');
+const host=require('./react-host.cjs').install(),{createRoot}=require('react-dom/client');
+let effects=0;const exp={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/TicketWorkspace.tsx','utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exp,require(n){if(n==='../JiraTicket')return{JiraTicket:()=>React.createElement('input',{'aria-label':'Draft text',defaultValue:'retained draft'})};if(n==='../LocalTicket')return{LocalTicket:()=>React.createElement('button',{onClick:()=>effects++},'Explicit check')};return require(n);}});
+const props=n=>n[Object.keys(n).find(k=>k.startsWith('__reactProps'))];const root=createRoot(host.root);
+const button=t=>host.all().find(n=>n.tagName==='BUTTON'&&n.textContent===t);
+(async()=>{
+ await React.act(async()=>root.render(React.createElement(exp.TicketWorkspace)));
+ assert.equal(effects,0,'opening Tickets must not run a check');
+ assert.ok(button('Local checks'));assert.ok(button('Jira import'));
+ const draft=host.all().find(n=>props(n)?.['aria-label']==='Draft text');
+ await React.act(async()=>props(button('Local checks')).onClick());
+ await React.act(async()=>props(button('Jira import')).onClick());
+ assert.equal(host.all().find(n=>props(n)?.['aria-label']==='Draft text'),draft,'changing subviews preserves mounted draft state');
+ assert.equal(effects,0);assert.ok(!button('Start'));assert.ok(!button('Connect'));
+ const nav={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/WorkbenchNavigation.tsx','utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText,{exports:nav,require});
+ const flatten=t=>!t||typeof t!=='object'?[]:[t,...React.Children.toArray(t.props?.children).flatMap(flatten)];
+ const tabs=flatten(nav.WorkbenchNavigation({name:'Test',dirty:false,workspace:'tickets',disabled:false})).filter(n=>['bench','tickets','run'].includes(n.props?.value));
+ assert.deepEqual(tabs.map(n=>n.props.value),['bench','tickets','run']);
+ await React.act(async()=>root.unmount());console.log('Optional Tickets navigation, inert opening and retained subview drafts passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

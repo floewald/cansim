@@ -12,8 +12,9 @@ use cansim_application::{
 };
 
 /// Stable help text for the intentionally small local CLI surface.
-pub const HELP_TEXT: &str = "Cansim local commands:\n  workspace validate --input PATH\n    Validate an inert virtual motor workspace without starting a run\n  workspace run --input PATH --action NAME --duration-ms 1..60000\n    Execute one finite virtual motor action; no hardware access or runtime Python\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  inspect physical-stream-v1 --input PATH --summary-json\n    Emit one private v1 diagnostic JSON summary; no raw page, --limit, serial or TX\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
+pub const HELP_TEXT: &str = "Cansim local commands:\n  workspace validate --input PATH\n    Validate an inert virtual motor workspace without starting a run\n  workspace run --input PATH --action NAME --duration-ms 1..60000\n    Execute one finite virtual motor action; no hardware access or runtime Python\n  run configured-measurement --input PATH --operations PATH\n    Execute a bounded virtual configured-node measurement; emit JSON with exact input SHA-256 and virtual clock units\n  devices serial\n    List unverified OS serial candidates; never opens a port or probes firmware\n  demo motor-v1 [--preset forward|forward-stop-reverse] [--trace] [--html PATH]\n    Run a deterministic virtual motor tracer\n  demo recording-v1 --output PATH\n    Create and verify a private virtual Classic-CAN + CAN-FD recording\n  inspect recording-v1 --input PATH [--limit 1..256]\n    Read one bounded page of an existing private virtual recording\n  inspect physical-snapshot-v1 --input PATH [--limit 1..256]\n    Inspect a private physical snapshot offline; never opens serial\n  inspect physical-stream-v1 --input PATH [--limit 1..256]\n    Inspect a private incremental physical recording or verified unclean prefix offline\n  inspect physical-stream-v1 --input PATH --summary-json\n    Emit one private v1 diagnostic JSON summary; no raw page, --limit, serial or TX\n  receive gateway-h1 --port PATH --adapter ID --channel ID --duration-ms 1..60000 [--snapshot PATH | --record PATH] [--recording-id ID]\n    Capability-only receive on the named port; snapshot/record require recording-id and are mutually exclusive\n    Snapshot: export after intake, at most 256 facts; record: incremental file-sync, at most 4096 facts, low-rate only\n";
 
+pub mod configured_measurement;
 mod device_listing;
 mod html;
 mod motor_workspace;
@@ -42,6 +43,8 @@ pub enum CliCommand {
         action: String,
         duration_ms: u64,
     },
+    /// Execute configured nodes on a fresh virtual measurement.
+    RunConfiguredMeasurement { input: PathBuf, operations: PathBuf },
     /// Show the local CLI help text.
     Help,
     /// Enumerate unverified serial candidates; never open or probe a port.
@@ -87,6 +90,7 @@ pub enum CliCommand {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CliParseError {
     InvalidWorkspaceArguments,
+    InvalidConfiguredMeasurementArguments,
     /// Only the explicit read-only `devices serial` grammar is implemented.
     InvalidDeviceListing {
         value: String,
@@ -145,6 +149,10 @@ pub enum CliParseError {
 impl std::fmt::Display for CliParseError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::InvalidConfiguredMeasurementArguments => write!(
+                formatter,
+                "expected run configured-measurement --input PATH --operations PATH; no extra/duplicate options"
+            ),
             Self::InvalidWorkspaceArguments => write!(
                 formatter,
                 "expected workspace validate --input PATH, or workspace run --input PATH --action NAME --duration-ms 1..60000; virtual only, no extra/duplicate options"
@@ -209,6 +217,33 @@ pub fn parse_arguments(arguments: &[String]) -> Result<CliCommand, CliParseError
     };
     if matches!(first.as_str(), "--help" | "-h" | "help") && arguments.len() == 1 {
         return Ok(CliCommand::Help);
+    }
+    if first == "run" {
+        if arguments.get(1).map(String::as_str) != Some("configured-measurement")
+            || arguments.len() != 6
+        {
+            return Err(CliParseError::InvalidConfiguredMeasurementArguments);
+        }
+        let mut input = None;
+        let mut operations = None;
+        for pair in arguments[2..].chunks_exact(2) {
+            if pair[1].trim().is_empty() || pair[1].starts_with("--") {
+                return Err(CliParseError::InvalidConfiguredMeasurementArguments);
+            }
+            match pair[0].as_str() {
+                "--input" if input.is_none() => input = Some(PathBuf::from(&pair[1])),
+                "--operations" if operations.is_none() => {
+                    operations = Some(PathBuf::from(&pair[1]))
+                }
+                _ => return Err(CliParseError::InvalidConfiguredMeasurementArguments),
+            }
+        }
+        return match (input, operations) {
+            (Some(input), Some(operations)) => {
+                Ok(CliCommand::RunConfiguredMeasurement { input, operations })
+            }
+            _ => Err(CliParseError::InvalidConfiguredMeasurementArguments),
+        };
     }
     if first == "workspace" {
         return motor_workspace::parse_workspace_arguments(arguments);

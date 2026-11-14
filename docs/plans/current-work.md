@@ -1,25 +1,113 @@
 # Current work — compact working document
 
-## Autonomous ticket/interchange batch — 2026-11-14
+## Optional Tickets and packaged AI workflow — 2026-11-14
 
-PR161–169 are integrated; main `570baa5` matches the verified comparison tree.
-Active `codex/jira-cloud-ticket-foundation` follows the
-[Jira foundation plan](jira-cloud-ticket-foundation.md). Implementation and
-focused adapter/owner/UI/MCP checks exist; native tests/lint and frontend gates
-passed. The final core gate found an outdated expected read-only tool list in
-`mcp_contract`; acceptance is incomplete. The native Jira walkthrough is paused.
+PR170 merged the reworked default workbench at `7f25661`. Active branch
+`codex/jira-cloud-ticket-foundation` in `cansim-c5-fd-reference` integrates that
+main with optional Tickets and the executable-embedded MCP workflow guide.
+Core check (392 docs), native156 tests/strict lint/build and frontend checks
+passed; the obsolete two-tab expectation was corrected and its entire suite
+rechecked. Bounded reviews closed. No hardware or live Jira.
 
-The user identified that this branch still launches the old shell. The reworked
-Bench → Run UI remains intact on `codex/workbench-reset` at `708e518`, outside
-remote main as verified on 2026-11-14. Opened the packaged Cansim Node Workbench
-and visually confirmed the new Bench view, idle virtual mode, hardware
-disconnected. No rework merge or new-feature native acceptance is claimed.
-User-selected integration direction: Bench → Tickets (optional) → Run. Ticket
-inspection/drafts are independent of recording; native and AI callers use the
-same application operations. Reconcile the workbench branch before declaring
-these capabilities integrated into the intended product UI. Preserve both
-worktrees and the uncommitted Jira implementation. No hardware/live Jira action;
-authentication/site and publication access remain JIRA2 joint decisions.
+**Only remaining acceptance:** Mac locked; unlock question outstanding. Restart
+the owned Vite server on1434 from this worktree, open the staged
+`/tmp/Cansim Integration Test.app`, verify Tickets → Jira example/inspect/draft,
+retention across Bench/Tickets and stale-preview clearing on edit. Then receipt,
+PR/merge under standing scope and sync main in `cansim-workbench-reset`. Do not
+repeat completed gates without a source/base change. Follow
+[the Jira plan](jira-cloud-ticket-foundation.md). This Jira slice is not merged.
+
+## Workbench integration — 2026-11-14
+
+The [integration plan](workbench-main-integration.md) records verified code
+9102693 over main570baa5: combined core check, native155 tests (153 first pass
+plus two regenerated producer-fixture rechecks), native strict lint, reference
+frontend build/aggregate and native virtual Door walkthrough. User authorizes
+GitHub merge completed as PR170/main7f25661. Normal native launch now uses the engineering Bench/Run entry;
+legacy tools remain explicit. Next: synchronize main after merge, then resume
+preserved Jira code in the C5 worktree and integrate optional Tickets plus
+binary-embedded AI workflow discovery. No hardware or live Jira action.
+
+## Configured engineering bench and HIL preparation — 2026-11-05
+
+Local implementation fa8486c includes the
+[configured measurement](configured-measurement-preparation.md). Normal Run,
+CLI and isolated MCP can exercise configured classic-CAN nodes, a public
+authenticated Door example and receiver decisions. The
+[walkthrough](../user-guide/engineering-bench-preparation.md) covers the
+portable Python/ARXML project and offline FD/LIN rehearsals. Physical C5
+capture preparation lives on the separate C5 reference branch. Hardware
+acceptance and active two-board transmit remain open.
+
+## Mac bench node authoring — 2026-11-05
+
+Continue the existing Mac UI worktree at `b4fdecc` with the
+[node authoring slice](bench-node-network-check.md). Implemented at `9b79dc2`: add extra CAN
+participants to a saved project and explicitly test their one-shot traffic
+in an isolated virtual network. The native app reopened the Body CAN walkthrough
+and confirmed that its listener received both frames. The ordinary servo measurement keeps its own
+bounded motor profile. The [Mac queue](../backlog.md) records the session-limit
+repair, matrix binding, normal-run node behavior and Python-driven tests.
+
+## Fresh workbench UI experiment — 2026-11-01
+
+The user requested a fresh UI trial because the previous shell remained too
+cluttered. `codex/workbench-reset` starts independently from synchronized main
+`b077bdb` (PR #145 already merged), in `cansim-workbench-reset`. It does not build
+on the separate unmerged `codex/dockview-virtual-tracer` experiment. Preserve
+both that worktree and all primary/HIL user changes.
+
+The user authorized the [engineering usability batch](workbench-engineering-usability.md)
+after `a439bcd`: contextual chart settings, richer explicit-send Python panels,
+source-folder access and read-only saved recording review. Implementation and
+core/frontend/native software gates now pass, including135 native tests. No
+additional permanent navigation or hardware work. Final native visual checks
+are pending because the Mac locked; an unlock request is outstanding. The
+[batch checkpoint](workbench-engineering-usability.md#remaining-acceptance-and-exact-resume-action)
+records the exact rebuild/relaunch walkthrough. This remains a local trial with
+no push/merge permission.
+
+After `112740a`, the related Python round-trip slice adds Project → Configuration
+source → Import JSON: bounded generated v2 definitions are previewed then
+explicitly applied to the draft. Topology/gateway stay intact; imported setup
+and panel replace the draft fields and clear the optional virtual cycle.
+The same inert composition is available through `cansim_servo_bench_prepare`.
+No Python execution, source-folder link, active-run mutation or hardware access.
+See the [round-trip guide](../user-guide/workbench-reset.md#edit-python-and-bring-it-back-into-the-workbench)
+and the slice evidence in the concept plan. Full user workflow review is pending;
+the user is unavailable to test it today. No push/merge approval applies.
+
+The [servo cycle concept](servo-workbench-cycle.md) extends the verified
+`014f0b2` tracer into a complete workflow at `f0e668c`. User review then selected
+Bench → Run, with Edit panel inside Run, a persistent Project menu, expandable
+node/message values and a read-only current-draft Python/JSON source view.
+The related interface-list clipping repair uses nonshrinking, wrapping rows.
+Additional ECUs, per-participant physical/simulated behavior and diagnostic
+stubs are later general-bench work, not capabilities of this motor profile.
+Refinement verification passed: native navigation/source/message walkthrough,
+synthetic long-interface rendering in both themes, real Python-generation
+round-trip, reference frontend build/full regressions, docs and diff checks.
+No new Rust-owner or physical behavior was introduced or exercised.
+The user selected panel-driven target
+commands; a continuous physical sender is not in scope. The project owns the
+gateway wizard binding, fixed CAN topology positions, typed panel and virtual
+rehearsal setting. Native project versions and read-only MCP preparation share
+strict application validation. Physical Run uses the existing guarded owner,
+pre-Arm copied bindings and neutral-first powered policy, with exact endpoint,
+network, provider/channel/bitrate checks. No legacy tool view is embedded.
+
+Core check, 131 native desktop tests, desktop Clippy, frontend build and full
+frontend regressions passed. The native walkthrough verified wizard, topology,
+panel editing/reordering, saved versions, edited virtual targets, chart/raw
+selection and Stop/Save; physical review was cancelled with no attempts created.
+A final unreliable pane-tab drag was replaced with pointer-based docking;
+native grouping, splitting and retained layout checks then passed. The targeted
+identity/uncertainty review found two gaps, addressed with full gateway binding
+checks and explicit closed-session reconciliation after uncertain Start.
+See the [launch and workflow guide](../user-guide/workbench-reset.md). No physical
+hardware access, flash or servo motion was performed or authorized by this UI
+work. No push/merge approval applies to this trial; preserve other worktrees.
+The historical handoffs below are not new hardware permission.
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

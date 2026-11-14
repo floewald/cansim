@@ -1,0 +1,8 @@
+{
+  "title": "Door CAN",
+  "control_label": "Lock",
+  "control_node": "lock_switch",
+  "value_label": "Door lock reply",
+  "message": "Door",
+  "signal": "LockState"
+}

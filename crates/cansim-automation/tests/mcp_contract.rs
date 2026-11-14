@@ -52,6 +52,7 @@ fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
     assert_eq!(
         names,
         [
+            "cansim_workflow_guide",
             "cansim_jira_ticket_prepare",
             "cansim_capture_workspace_inspect",
             "cansim_blf_inspect",
@@ -62,6 +63,7 @@ fn read_only_default_lifecycle_strict_args_and_no_hidden_mutation() {
             "cansim_workspace_validate",
             "cansim_virtual_project_validate",
             "cansim_virtual_motor_project_validate",
+            "cansim_servo_bench_prepare",
             "cansim_servo_panel_create",
             "cansim_arxml_matrix_inspect",
             "cansim_session_inspect",
@@ -389,4 +391,67 @@ fn maximum_project_probe_reply_fits_existing_bridge_bounds() {
         serde_json::to_vec(&response).unwrap().len() < 262_000,
         "structured and text fallback must fit the bridge reply bound"
     );
+}
+
+#[test]
+fn declared_input_uses_shared_validation_and_never_grants_read_only_control() {
+    let definition = cansim_workspace_local::parse_motor_workspace_json(include_bytes!(
+        "../../../examples/motor-workspace/rich-servo.workspace.json"
+    ))
+    .unwrap();
+    for allowed in [false, true] {
+        let mut s = McpServer::new(definition.clone(), allowed);
+        initialize(&mut s);
+        let initial = tool(&mut s, 90, "cansim_session_inspect", json!({}));
+        let view = &initial["result"]["structuredContent"];
+        let token = view["session_token"].clone();
+        assert_eq!(view["inputs"][0]["id"], "target");
+        assert_eq!(view["inputs"][0]["minimum"], 400);
+        if !allowed {
+            assert!(
+                tool(
+                    &mut s,
+                    91,
+                    "cansim_virtual_input",
+                    json!({"session_token":token,"input_id":"target","value":550})
+                )["error"]
+                    .is_object()
+            );
+            continue;
+        }
+        let start = tool(
+            &mut s,
+            92,
+            "cansim_virtual_start",
+            json!({"session_token":token}),
+        );
+        assert_ne!(start["result"]["isError"], true);
+        let bad = tool(
+            &mut s,
+            93,
+            "cansim_virtual_input",
+            json!({"session_token":token,"input_id":"target","value":552}),
+        );
+        assert_eq!(bad["result"]["isError"], true);
+        let good = tool(
+            &mut s,
+            94,
+            "cansim_virtual_input",
+            json!({"session_token":token,"input_id":"target","value":550}),
+        );
+        assert_eq!(
+            good["result"]["structuredContent"]["requested_target_ticks"],
+            550
+        );
+        let later = tool(
+            &mut s,
+            95,
+            "cansim_virtual_advance",
+            json!({"session_token":token,"delta_ms":100}),
+        );
+        assert_eq!(
+            later["result"]["structuredContent"]["latest_status"]["target_ticks"],
+            550
+        );
+    }
 }

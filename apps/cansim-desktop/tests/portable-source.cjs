@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),React=require('react');
+const example=require('../../../examples/servo-workbench/servo.bench.json');
+const door=require('../../../examples/door-project/bench.json');
+let calls=0;
+function view(project,state){let value,initial=true;
+ const react={...React,useState(v){if(initial){value=v;initial=false;}return [value,v=>{value=v;}];},useSyncExternalStore(_s,get){return get();}};
+ const ex={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/ProjectSource.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:ex,require:n=>n==='react'?react:n==='./pythonSource'?{projectPython:()=>{calls++;return {config:'SERVO SETUP',panel:'SERVO PANEL'};}}:n==='./SourceFolder'?{SourceFolder:()=>null}:n==='./WorkspaceImport'?{WorkspaceImport:()=>null}:require(n)});
+ const store={subscribe:()=>()=>{},getSnapshot:()=>state};
+ const all=t=>!t||typeof t!=='object'?[]:[t,...React.Children.toArray(t.props?.children).flatMap(all)];
+ const render=()=>all(ex.ProjectSource({project,store,disabled:false,onClose:()=>{},onApplied:()=>{}}));
+ return {render,select(file){render().find(e=>e.props['aria-label']==='Configuration file').props.onTabSelect(null,{value:file});}};
+}
+const sources={panelSource:'ACTUAL PYTHON',benchSource:'ACTUAL BENCH',panelDocument:'ACTUAL PANEL JSON',benchSha256:'b',panelSha256:'p',panelDefinitionSha256:'d'};
+const portable=view(door,{portableToken:'token',portableSources:sources});
+assert.equal(portable.render().find(e=>e.type==='textarea').props.value,'ACTUAL PYTHON');
+portable.select('originalBench');assert.equal(portable.render().find(e=>e.type==='textarea').props.value,'ACTUAL BENCH');
+portable.select('panelDocument');assert.equal(portable.render().find(e=>e.type==='textarea').props.value,'ACTUAL PANEL JSON');
+const configured=view(door,{portableToken:null,portableSources:null});
+assert.equal(JSON.parse(configured.render().find(e=>e.type==='textarea').props.value).name,door.name);assert.equal(calls,0);
+const servo=view(example,{portableToken:null,portableSources:null});servo.render();assert.ok(calls>0);
+console.log('Source dialog selects validated portable source, configured bench, and servo authoring.');
