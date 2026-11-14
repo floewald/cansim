@@ -101,8 +101,10 @@ Later setup edits cannot retarget the copy. The handshake still validates the
 observed device profile. Nonces correlate replies; they do not authenticate a
 device. An injected-source entry point exercises this exact composition offline.
 
-The current native setup is intentionally still Classic-only: its private store
-admits only the guarded provider, and all DTO input constructs Classic bindings.
-Consequently an FD binding cannot reach its nominal-only output conversion.
-Before registering C5 there, the next slice must preserve the data bitrate in
-DTOs/storage and route both human and AI capture through explicit physical scope.
+The [native setup/editor](../plans/c5-native-fd-configuration.md) now preserves
+optional FD data bitrate through its strict DTO and version-1 storage: Classic
+omits the field; older readers reject FD-bearing files. Configuration registers
+both providers but does not activate C5 capture. The legacy native Connect
+resolver still accepts only guarded-v2, and its UI refuses C5 explicitly. Public
+C5 UI/MCP capture must add explicit physical scope rather than reusing virtual
+control permission or routing FD into the Classic owner.

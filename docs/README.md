@@ -51,7 +51,7 @@ protocol semantics or authority do.
 | Investigate a failure without guessing its cause | [Diagnostic analysis workflow](engineering/diagnostic-analysis.md), with the [gateway startup example](plans/gateway-startup-diagnostics.md). |
 | Read native connection timing and app identity | [Native connection diagnostics](development/native-connection-diagnostics.md): optional companion, separate clocks and explicit limits; inspection opens no hardware. |
 | Export a private diagnostic bundle | [Local support report](user-guide/local-support-report.md): closed native attempt, sanitized defaults and explicit sensitive attachments; no upload or hardware action. |
-| Configure a CAN network/channel | [Hardware bindings](user-guide/can-hardware-setup.md): provider/endpoint/channel intent with explicit local Save/Load; existing ESP profile only, no implicit connection or authority. |
+| Configure a CAN network/channel | [Hardware bindings](user-guide/can-hardware-setup.md): provider/endpoint/channel intent with explicit local Save/Load; Classic and fixed C5 FD configuration; C5 capture UI remains pending, no implicit connection or authority. |
 | Understand an accepted architectural boundary | [Architecture overview](architecture/overview.md), [simulation contract](architecture/simulation-contract.md), and the [ADR index](adr/README.md). |
 | Understand the first end-to-end slice | [Contract stack and tracer bullets](plans/contract-stack-and-tracer-bullets.md), then the [motor fixture](fixtures/motor-v1.md). |
 | Learn how bits, payloads, ESP code and architecture fit together | [From bits to Cansim](learning/from-bits-to-cansim.md): UART/CAN timing, pins, one motor payload, code-reading exercises and concrete replacement boundaries. |

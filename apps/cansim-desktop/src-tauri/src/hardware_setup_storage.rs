@@ -169,7 +169,69 @@ mod tests {
             endpoint: endpoint.into(),
             channel: 0,
             nominal_bitrate_bps: 500_000,
+            data_bitrate_bps: None,
         }
+    }
+
+    #[test]
+    fn mixed_fd_and_classic_storage_roundtrip_is_lossless_and_invalid_load_is_atomic() {
+        let directory = std::env::temp_dir().join(format!(
+            "cansim-fd-setup-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&directory).unwrap();
+        let path = directory.join("setup.json");
+        let state = NativeCanSetup::default();
+        state.save("0", row("classic")).unwrap();
+        let fd = serde_json::json!({"network":"C5 FD", "providerKey":"esp32-c5-wire3-rx",
+            "endpoint":"fake-c5", "channel":0, "nominalBitrateBps":500000,"dataBitrateBps":2000000});
+        state
+            .save("1", serde_json::from_value(fd).unwrap())
+            .unwrap();
+        let before = serde_json::to_value(store(&state, "2", &path).unwrap()).unwrap();
+        let bytes = fs::read(&path).unwrap();
+        let mut stored: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(stored["version"], 1);
+        assert!(stored["bindings"][0].get("dataBitrateBps").is_none());
+        assert_eq!(stored["bindings"][1]["dataBitrateBps"], 2000000);
+        let fresh = NativeCanSetup::default();
+        let after = serde_json::to_value(load(&fresh, "0", &path).unwrap()).unwrap();
+        assert_eq!(after["bindings"], before["bindings"]);
+        stored["bindings"][1]["dataBitrateBps"] = 0.into();
+        fs::write(&path, serde_json::to_vec(&stored).unwrap()).unwrap();
+        assert!(load(&fresh, "1", &path).is_err());
+        assert_eq!(
+            serde_json::to_value(fresh.export("1").unwrap()).unwrap(),
+            after
+        );
+        // The previous strict shape refuses FD rather than dropping its data rate.
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        struct LegacyBinding {
+            network: String,
+            provider_key: String,
+            endpoint: String,
+            channel: u8,
+            nominal_bitrate_bps: u32,
+        }
+        let legacy =
+            serde_json::from_value::<LegacyBinding>(stored["bindings"][0].clone()).unwrap();
+        assert_eq!(
+            (
+                legacy.network.as_str(),
+                legacy.provider_key.as_str(),
+                legacy.endpoint.as_str(),
+                legacy.channel,
+                legacy.nominal_bitrate_bps
+            ),
+            ("Bench CAN", "esp32-guarded-v2", "classic", 0, 500000)
+        );
+        assert!(serde_json::from_value::<LegacyBinding>(stored["bindings"][1].clone()).is_err());
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

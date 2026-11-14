@@ -16,6 +16,12 @@
       "label": "ESP32 guarded v2"
     },
     {
+      "key": "esp32-c5-wire3-rx",
+      "label": "ESP32-C5 CAN FD receive",
+      "installed": true,
+      "detail": "Configuration only: CAN FD, channel 0, 500000 nominal / 2000000 data bit/s. Product capture UI is pending; commissioning uses the explicit wire3 command. Device/firmware unverified."
+    },
+    {
       "detail": "Not implemented. Exact interface, SDK and operating-system compatibility must be selected.",
       "installed": false,
       "key": "vector",
