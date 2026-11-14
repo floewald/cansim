@@ -1,7 +1,9 @@
 # Gateway wire3 session-control payloads
 
 Status: pure C/Rust grammar inside [wire3 envelopes](gateway-packet-v3.md).
-No session owner, retries, firmware I/O or live admission is implemented here.
+The grammar itself performs no I/O or admission. Shared
+[host ownership](gateway-receive-owner-v3.md) and a
+[portable firmware owner](gateway-receive-runtime-v3.md) compose it separately.
 The [v2 identity and boundary rules](gateway-session-payload-v2.md) remain the
 semantic reference; v3 packets are not passed through a v2 envelope/admission
 path. Proposal, identity, capture-state and refusal values are shared types.
@@ -28,7 +30,7 @@ nominal bitrate u32, modes u8 (1 Classic-only / 3 Classic+FD), data bitrate u32.
 Classic-only requires zero data rate (absent); FD requires positive data rate.
 Both C and Rust use one shared capability codec/validator for evidence, Report
 and Ready. A valid reported profile need not match the selected target; the
-future owner must explicitly compare it. No readiness follows from this parse.
+owner must explicitly compare it. No readiness follows from this parse.
 
 ## S2: identity, epoch, state and refusal
 
@@ -41,7 +43,7 @@ Ready requires a checked `predecessor + 1` equal to its new epoch. Start with
 predecessor MAX is valid so a runtime can refuse Exhausted; no Ready can wrap or
 skip that boundary. Stop/Stopped require positive epoch and nonzero nonce.
 Matching request IDs, identity, configuration, timing/order and capture state
-is future owner work. A duplicate reply cannot itself reset a horizon.
+belongs to the owners. A duplicate reply cannot itself reset a horizon.
 
 Refused operations are only Discover, Start or Stop. Reasons 1 Malformed,
 2 StaleIdentity, 3 Busy, 4 Capacity, 5 Unsupported and 6 Exhausted are exact.
@@ -69,7 +71,7 @@ boundary provenance, refusal combinations and forbidden TX dispositions.
 V1/v2 behavior and prior v3 evidence fixtures remain regression gates.
 
 This foundation performs no physical I/O and changes no product/API capability.
-[Pure receive admission](gateway-capture-admission-v3.md) is the next boundary.
-Bounded firmware/host ownership, recording and shared
-application integration for desktop and MCP. Those need their own evidence;
+[Pure receive admission](gateway-capture-admission-v3.md), portable ownership
+and finite offline receipts now have separate software evidence. SDK binding,
+continuous recording and shared desktop/MCP activation remain pending;
 codec correctness does not establish live reliability or solve the old fault.

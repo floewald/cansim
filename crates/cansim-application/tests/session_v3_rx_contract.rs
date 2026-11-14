@@ -525,3 +525,78 @@ fn startup_settles_without_output_and_close_never_sends_stop() {
     assert!(!receipt.stop_confirmed);
     assert_eq!(io.borrow().writes.len(), 1);
 }
+
+#[test]
+fn portable_runtime_transcript_drives_owner_and_reopens_both_outcomes() {
+    use cansim_application::{open_rx_session_v3_archive, save_rx_session_v3_archive};
+    use cansim_physical::session_v3_recording::{
+        RxSessionV3ArchiveOrigin, RxSessionV3ArchiveSource,
+    };
+    fn runtime(name: &str) -> Vec<u8> {
+        let line = include_str!("../../../hil/fixtures/gateway-rx-runtime-v3.hex")
+            .lines()
+            .find_map(|line| {
+                let (key, value) = line.split_once(' ')?;
+                (key == name).then_some(value)
+            })
+            .unwrap();
+        line.as_bytes()
+            .chunks_exact(2)
+            .map(|s| u8::from_str_radix(std::str::from_utf8(s).unwrap(), 16).unwrap())
+            .collect()
+    }
+    let root = std::env::temp_dir().join(format!("cansim-v3-runtime-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    for failed in [false, true] {
+        let io = Rc::new(RefCell::new(Io::default()));
+        let mut owner = make(io.clone(), Rc::new(Cell::new(10)), config());
+        owner.poll();
+        assert_eq!(io.borrow().writes[0], runtime("runtime_discover"));
+        push(
+            &io,
+            runtime(if failed {
+                "runtime_failed_report"
+            } else {
+                "runtime_report"
+            }),
+        );
+        owner.poll();
+        if failed {
+            assert_eq!(owner.state(), RxSessionV3State::Failed);
+            assert_eq!(io.borrow().writes.len(), 1);
+        } else {
+            assert_eq!(owner.state(), RxSessionV3State::AwaitingReady);
+            assert_eq!(io.borrow().writes[1], runtime("runtime_start"));
+            push(&io, runtime("runtime_ready"));
+            owner.poll();
+            assert_eq!(owner.state(), RxSessionV3State::Capturing);
+            owner.request_stop();
+            assert_eq!(io.borrow().writes[2], runtime("runtime_stop"));
+            // The C owner queued a full FD64 frame before the Stop fence.
+            // Both that prefix and its final boundary arrive after host Stop.
+            push(
+                &io,
+                [runtime("runtime_fd64"), runtime("runtime_stopped")].concat(),
+            );
+            owner.poll();
+            assert_eq!(owner.state(), RxSessionV3State::Stopped);
+            assert_eq!(owner.frames(), 1);
+        }
+        let receipt = owner.close();
+        assert_eq!(receipt.stop_confirmed, !failed);
+        assert_eq!(receipt.first_fault.is_some(), failed);
+        let path = root.join(if failed {
+            "failed.csrs"
+        } else {
+            "healthy.csrs"
+        });
+        let source = RxSessionV3ArchiveSource {
+            origin: RxSessionV3ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        };
+        save_rx_session_v3_archive(&path, source, &receipt).unwrap();
+        assert_eq!(open_rx_session_v3_archive(&path).unwrap().receipt, receipt);
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
