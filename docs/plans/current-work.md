@@ -2,15 +2,14 @@
 
 ## Autonomous ticket/interchange batch — 2026-11-14
 
-User authorized continued implementation without routine feedback. PR161–163
-are integrated: local ticket regression and bounded ASC UI/MCP interchange.
-Active `codex/native-blf-interchange` from `b04fae7` follows the
-[reviewed BLF plan](native-blf-interchange.md). Codec, shared application/MCP composition and independent interoperability pass;
-the final core gate and existing ASC/native fixture and UI regressions pass.
-Next: integrate the verified BLF slice, then start TRACE-BLF-UI.
-UI file handling/save is the named immediate follow-up TRACE-BLF-UI. Then C5
-shared UI/MCP and scenario batches. External Jira/CANoe/HIL acceptance remains
-separate. No hardware or external publication in this batch.
+User authorized continued implementation without routine feedback. PR161–164
+are integrated: owned ticket regression and bounded ASC/BLF interchange.
+Active `codex/offline-trace-files` from `8302a71` follows the
+[offline files plan](offline-trace-files.md). Plan review passed for stale save
+and overwrite risks. Native 136 tests/strict lint, reference frontend full gate and actual macOS
+BLF open/cancel/save walkthrough pass. Independent reopen preserves all six
+frames and original input hash. Next: integrate this verified slice. C5 shared UI/MCP and scenario batches follow. No hardware
+or external publication in this batch; broad CANoe acceptance remains pending.
 
 
 

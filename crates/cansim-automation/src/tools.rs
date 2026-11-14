@@ -121,7 +121,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
     let mut list = vec![
         tool(
             "cansim_blf_inspect",
-            "Inspect bounded base64 BLF bytes. One v1 container (plain/zlib), objects1/100, 64 frames, 32768 input and8192 decoded-container bytes; unknown objects, damage or size mismatches refuse. Exact nanosecond offsets, source digest and container/object references. External fidelity unknown; no files, session mutation or hardware. UI import is a pending follow-up.",
+            "Inspect bounded base64 BLF bytes. One v1 container (plain/zlib), objects1/100, 64 frames, 32768 input and8192 decoded-container bytes; unknown objects, damage or size mismatches refuse. Exact nanosecond offsets, source digest and container/object references. External fidelity unknown; no files, session mutation or hardware. Desktop offline import uses this same service.",
             json!({"data_base64":{"type":"string","maxLength":43692}}),
             &["data_base64"],
             true,

@@ -964,3 +964,12 @@ trace inspection in the desktop, plus an explicit native export-save workflow
 for ASC/BLF with cancellation, stale-selection and no-overwrite tests. Existing
 MCP returns bytes for client-managed saving. More objects/multi-container and
 large traces follow separately; actual CANoe acceptance still needs joint access.
+
+### TRACE-BLF-UI implemented — 2026-11-14
+
+[Offline trace files](user-guide/offline-trace-files.md) now opens binary BLF
+and ASC, shows shared native inspection, and saves a new normalized file with
+explicit metadata loss acceptance. Cancellation and no-overwrite publication
+are tested; the MCP client retains responsibility for saving returned bytes.
+Larger/multi-container BLF and independent CANoe-version acceptance remain open.
+Next approved software slice: C5 workspace receive owner and shared UI/MCP policy.
