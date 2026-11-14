@@ -25,9 +25,11 @@ mod first_fault;
 mod session_v2_guarded;
 pub use first_fault::{FirstFaultCapture, FirstFaultSnapshot};
 mod session_v2_rx;
+mod session_v3_rx;
 pub use duplex::{Esp32H2Duplex, open_duplex_explicit};
 pub use session_v2_guarded::{SessionV2GuardedSerial, open_session_v2_guarded_explicit};
 pub use session_v2_rx::{SessionV2RxSerial, open_session_v2_rx_explicit};
+pub use session_v3_rx::{SessionV3RxSerial, open_session_v3_rx_explicit};
 mod diagnostics;
 pub use diagnostics::{
     CaptureLimits, CaptureSnapshot, CaptureTruncation, DiagnosticCapture, DiagnosticOperation,
