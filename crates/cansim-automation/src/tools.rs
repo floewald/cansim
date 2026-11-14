@@ -120,6 +120,13 @@ struct Page {
 pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Vec<Value> {
     let mut list = vec![
         tool(
+            "cansim_capture_workspace_inspect",
+            "Validate a bounded Cansim-owned physical-capture workspace proposal and return canonical JSON, policy and target. Current provider: C5 receive channel0, nominal500k/data2M. Optional policy defaults read_only; unknown/duplicate or live-grant fields refuse. Document only: no install, port open, live grant, capture or filesystem write. Runtime/UI activation remains pending C5-CAPTURE-OWNER.",
+            json!({"document":{"type":"string","maxLength":8192}}),
+            &["document"],
+            true,
+        ),
+        tool(
             "cansim_blf_inspect",
             "Inspect bounded base64 BLF bytes. One v1 container (plain/zlib), objects1/100, 64 frames, 32768 input and8192 decoded-container bytes; unknown objects, damage or size mismatches refuse. Exact nanosecond offsets, source digest and container/object references. External fidelity unknown; no files, session mutation or hardware. Desktop offline import uses this same service.",
             json!({"data_base64":{"type":"string","maxLength":43692}}),
@@ -567,6 +574,15 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if name == "cansim_capture_workspace_inspect" {
+            let input: Document = params(Some(raw))?;
+            return Ok(
+                match crate::inspect_capture_workspace_json(&input.document) {
+                    Ok(value) => result(value),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
         if name == "cansim_blf_inspect" {
             let input: BinaryDocument = params(Some(raw))?;
             return Ok(match crate::inspect_blf_json(&input.data_base64) {

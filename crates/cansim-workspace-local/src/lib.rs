@@ -3,6 +3,10 @@
 //! Local adapter for Cansim-owned workspace files, shared by CLI and desktop.
 //! Imported DBC material remains separate in `cansim-definition`.
 
+mod capture_workspace;
+pub use capture_workspace::{
+    MAX_CAPTURE_WORKSPACE_BYTES, parse_capture_workspace_json, serialize_capture_workspace_json,
+};
 mod panel_authoring;
 mod virtual_motor_project;
 mod virtual_project;

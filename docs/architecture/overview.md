@@ -1252,3 +1252,10 @@ binary header bytes and decompressed container/object offsets; existing ASC
 JSON retains source-line fields. Native BLF has no filesystem or hardware
 access. Read-only MCP/CLI compose the same strict application service; UI/save
 is explicitly pending [TRACE-BLF-UI](../user-guide/blf-interchange.md).
+
+The separate `CaptureWorkspaceDefinition` holds saved identity, target and
+physical-capture policy only. `cansim-workspace-local` provides strict bounded
+JSON, with provider validation supplied by the composition root. The read-only
+MCP/CLI inspector supplies the existing C5 receive provider; no adapter-specific
+rate rules move inward and no parser constructs a live grant or source owner.
+Native settings/runtime activation follows under [the policy contract](workspace-automation-policy.md).

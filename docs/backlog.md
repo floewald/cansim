@@ -973,3 +973,12 @@ explicit metadata loss acceptance. Cancellation and no-overwrite publication
 are tested; the MCP client retains responsibility for saving returned bytes.
 Larger/multi-container BLF and independent CANoe-version acceptance remain open.
 Next approved software slice: C5 workspace receive owner and shared UI/MCP policy.
+
+### C5 capture definition implemented — 2026-11-14
+
+The [inert workspace definition](user-guide/capture-workspace-definition.md)
+roundtrips target and saved physical-capture policy with strict validation and
+shared read-only MCP/CLI inspection. It never installs a workspace or grants
+hardware access. Next C5-CAPTURE-OWNER supplies native settings, shared runtime
+grant lifetime/revocation and finite source lifecycle under the approved policy;
+virtual tests precede any separately authorized physical acceptance.
