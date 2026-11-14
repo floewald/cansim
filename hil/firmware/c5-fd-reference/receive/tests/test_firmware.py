@@ -36,7 +36,7 @@ def main():
                 if args.write_fixture:
                     fixture.write_text(result.stdout)
                 else:
-                    assert fixture.read_text() == result.stdout, 'Actual binding transcript changed' 
+                    assert fixture.read_text() == result.stdout, 'Actual binding transcript changed'
     print('16 actual wire3 binding scenarios passed with ASan/UBSan; no hardware')
 
 if __name__ == '__main__':
