@@ -38,6 +38,14 @@ and original-evidence report, usable through the UI or an authorized AI client.
 This remains planned, with virtual execution first and physical stimulus governed
 separately from receive-only capture.
 
+Tickets may be Cansim-owned local examples; Jira is an optional future native
+adapter, not a prerequisite. The ticket supplies behavior and failure conditions
+for a validated scenario. Prioritize deterministic failure/pass regressions and
+autonomously testable interchange before milestones requiring company access.
+Native bidirectional CANoe-compatible artifact support is a product target,
+delivered as tested format profiles with explicit losses. Full project migration
+remains discovery work; exporting a recording does not export executable models.
+
 ## Initial product wedge
 
 - Connect to a virtual CAN bus and show a live trace.

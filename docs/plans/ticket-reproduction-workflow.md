@@ -1,10 +1,13 @@
 # Ticket reproduction through a workspace scenario
 
-Status: requested product direction, 2026-11-14; not yet an executable general
-ticket runner. The user wants an engineer or AI to turn an issue into a repeatable
-experiment once the relevant ARXML is available. Begin with owned toy data and
-the supported importer profile; a company file is not required to start design
-or virtual tests. Broader AUTOSAR coverage requires explicit importer support.
+Status: approved direction, clarified 2026-11-14; not yet an executable general
+ticket runner. The ticket supplies behavior and failure conditions. Translate
+these into validated scenario rules, surfacing missing or ambiguous details
+instead of inventing requirements. Start with the owned
+[LOCAL-001 ticket](ticket-001-status-timeout.md) and existing ARXML importer;
+neither Jira nor a company matrix is required. The importer already has bounded
+Classic/FD, scaling/unit and named-value support. Broader AUTOSAR coverage
+requires explicit importer support and representative inputs.
 
 ## One workflow for a human or an AI
 
@@ -36,20 +39,56 @@ or virtual tests. Broader AUTOSAR coverage requires explicit importer support.
 
 ## Delivery order and first acceptance
 
-1. Finish the C5 receive workspace/UI/MCP integration and its
-   [workspace automation policy](../architecture/workspace-automation-policy.md).
-2. Build one owned virtual ARXML-backed ticket example using the existing
-   virtual scenario/behavior engine, not a new scripting runtime. Pick a concrete controlled
-   missing/late response behavior, explicit deadline and a matching model.
-3. Prove a failing case, nearest passing case and inconclusive case with missing
-   evidence through the same structured UI/API operation. Link assertions to
-   original frames; signal charts alone are not evidence of frame absence.
-4. Add bounded batch runs and saved comparison reports only after the single
-   scenario result is trustworthy. Duration/count/storage/stop criteria stay
-   explicit; no uncontrolled retry-until-success loop.
-5. Select a real ticket/approved definition and supported physical stimulus
-   profile for the first HIL reproduction. No external ticket connector or
-   physical transmission is authorized by this roadmap.
+The user prioritizes work with autonomous, falsifiable acceptance first, then
+other independently implementable work, then work requiring joint access or HIL.
+C5 integration is not a prerequisite for an offline ticket runner.
+
+1. Implement LOCAL-001 using the existing virtual engine and supported ARXML.
+   Prove the intentionally faulty case, corrected case, exact-deadline near miss
+   and missing-evidence verdict through one structured UI/API operation. Link
+   assertions to original evidence; charts alone cannot prove frame absence.
+2. Add native ASC import/export and trace inspection, then a bounded BLF profile.
+   Test real writer-to-reader composition and an independent implementation,
+   malformed input and explicit export losses. Follow the
+   [interoperability direction](../compatibility/vector-interoperability.md).
+3. Finish C5 workspace/UI/MCP composition under its separate
+   [hardware policy](../architecture/workspace-automation-policy.md), with offline
+   source faults, cancellation and recording regressions. Physical acceptance
+   remains separate. Add bounded scenario batches and report comparisons once
+   a single verdict is trustworthy; no retry-until-success loops.
+4. Implement a native Jira adapter against controlled HTTP fixtures: import a
+   ticket into the same local representation, prepare a result for explicit
+   publication, and exercise denied access, pagination, rate limits, changed
+   tickets and uncertain writes. Live authentication and integration acceptance
+   require a real Jira site later. Cloud and Data Center are distinct profiles.
+5. Joint acceptance later: representative company matrices and CANoe project
+   versions, actual CANoe roundtrips, Jira credentials/admin policy, Vector
+   Windows hardware and any scoped physical stimulus. Do not label fixture-only
+   checks as this acceptance.
+
+## Native Jira direction
+
+Jira is an optional application adapter, not the ticket/scenario engine and not
+a required account. Local ticket files must remain fully usable without it.
+Import identity/revision, description and selected acceptance fields, retaining
+the original text separately from the validated executable scenario. Read only
+selected attachments; do not fetch arbitrary links from ticket prose or treat
+external content as instructions granting tools or hardware access.
+
+Jira Cloud exposes issue and attachment operations through its
+[REST API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/).
+Atlassian recommends OAuth 2.0 authorization-code grants for external
+integrations; choose credential/callback handling for a desktop application
+before implementing authentication, never embed a shared client secret.
+Keep credentials outside workspace exports. Reports/comments/attachments and
+status transitions are explicit external writes, separate from running a test;
+uncertain writes must not be automatically duplicated. UI and AI use the same
+adapter operations and access checks. No Jira connection exists yet.
+
+AI/API impact: these are planned shared application operations, including
+configuration, scenario authoring/execution, analysis and supported hardware
+control. Hardware authorization is an additional boundary, not a permanent
+AI-only restriction to capture/read-only operation.
 
 This extends [ECU evidence and replay](ecu-record-and-replay-direction.md):
 historical playback, scenario reproduction and deterministic software execution

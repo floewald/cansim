@@ -1,5 +1,22 @@
 # Current work — compact working document
 
+## Testable ticket and interoperability priorities — 2026-11-14
+
+Base `9bbc82d`, branch `codex/ticket-interoperability-priorities`. Docs-only
+clarification: owned [LOCAL-001](ticket-001-status-timeout.md), local-first
+ticket runner, optional native Jira, bidirectional native interchange and broad
+AI capabilities with separate hardware grants. Correct the stale L2 status.
+Acceptance: a ticket with falsifiable failure/pass/near-miss/inconclusive cases;
+explicit autonomous versus joint acceptance order; format losses and current
+implementation limits; valid links and whitespace. AI/API impact: no product
+capability change in this documentation slice; future slices require shared
+application/UI/MCP coverage. No hardware or external ticket action.
+Next implementation: LOCAL-001 behavior/scenario-to-report tracer using the
+existing virtual engine and supported ARXML, with a reviewed deep-lane plan.
+C5 UI/MCP work remains pending but is not an offline-ticket prerequisite.
+Validation: documentation gate (365 Markdown files) and diff checks passed;
+no executable regression, Jira adapter or interchange implementation is claimed.
+
 ## Workspace AI policy decision — 2026-11-14
 
 PR159 is integrated at `9c107cc`. The user resolved grant lifetime as a

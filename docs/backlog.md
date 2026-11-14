@@ -1,5 +1,20 @@
 # Cansim backlog
 
+## Current priority clarification — 2026-11-14
+
+Prioritize autonomously testable behavior, then other independent implementation,
+then work needing shared hardware/accounts/company artifacts. Start with the owned
+[LOCAL-001 ticket](plans/ticket-001-status-timeout.md): controlled missing telemetry,
+known failing/correct models, exact-deadline and inconclusive regressions. The
+[ticket workflow](plans/ticket-reproduction-workflow.md) owns the delivery order:
+local scenario first, native ASC then BLF interchange, offline C5 UI/MCP integration
+and bounded reports, optional Jira adapter, then joint external/HIL acceptance.
+Jira is not required; ticket behavior and failure criteria are the input. All
+supported workflows target UI/AI parity; physical permission is a separate gate.
+The [interoperability profile](compatibility/vector-interoperability.md) targets
+native reading and writing, including selective CANoe project discovery later.
+These are priorities and acceptance targets, not newly implemented features.
+
 ## Firmware reference items — 2026-11-05
 
 The separate [C5 reference plan](plans/c5-fd-reference.md) covers L1 and a
@@ -833,7 +848,7 @@ use are stable enough to reveal a concrete need.
 | A2 | **Receive-intent assessment and local setup implemented:** desired adapter/channel/nonzero nominal bitrate stay separate from observed capability; missing/wrong evidence has typed results. A historical match grants no live readiness or TX. [CAN setup](plans/provider-neutral-hardware-setup.md) adds revision-guarded network/provider/endpoint/channel bindings, a Hardware editor and explicit Operate selection through the existing fixed ESP guarded profile. [Explicit local Save/Load](plans/saved-can-bindings.md) retains one validated setup across restarts without automatic load or connection; it is not a portable full-project format. A simulated non-USB provider verifies independence; Vector/custom backends remain unavailable. Full projects, discovered identity, device reconfiguration, concurrent physical adapters and FD negotiation remain open. Settings/import/reconnect never auto-arm. | A1, F4, W2; generic TX remains H2a |
 | A2a | **Read-only candidate inventory and Hardware list implemented:** application-owned discovery port, serial OS metadata provider, `devices serial` CLI and manual desktop Refresh/inspection. Missing/duplicate USB serial numbers stay explicit; empty, failed, ambiguous and oversized results are distinct. Refresh clears previous selection; stale replies cannot restore it. No automatic probe, role/capability inference, connection or TX. macOS CLI listing checked; native walkthrough, Windows/Linux enumeration, real-board identity and general provider binding remain open. The separate A2 process-local binding editor does not infer targets from discovery. See the [discovery checkpoint](plans/read-only-device-discovery.md) and [Hardware slice](plans/hardware-device-list.md). | A2 discovery subset; professional providers remain L4 |
 | L1 | Physical CAN FD, then CAN XL, adapter and HIL validation—one explicit capability profile at a time, only with suitable controller/transceiver hardware. | M1, a suitable FD/XL-capable interface/bench |
-| L2 | **Requested priority: ARXML CAN definition import and trace/chart analysis**, independent of the selected CAN adapter. First specify a supported release/content profile using an approved anonymized or owned toy example, including reference/unsupported-content diagnostics and raw-linked decoding. Not implemented; not full AUTOSAR-project execution. BLF and MF4 remain separate later compatibility profiles. | D1, F7; first servo demo does not depend on this importer |
+| L2 | **Bounded ARXML import and virtual analysis implemented:** reference validation, named values, scaling/units, matrix inspection and limited FD support. See the [importer profile](plans/arxml-virtual-trace.md) and its extensions. Broader company-matrix compatibility and export remain explicit follow-ups; no general AUTOSAR claim. BLF/MF4 read/write profiles remain planned. | D1, F7; existing importer supports owned ticket examples |
 | L3a | Declarative panels and declarative ECU/scenario rules. Start with a small versioned Cansim-owned panel definition and typed signal/action bindings; later add a drag-and-drop editor with explicit wiring. Keep the editor and running panel separate from the rest-bus engine. Panel actions use application commands and existing authority/audit policy, never direct adapter access. | M4, M5 |
 | L3b | Later runtime scripting/custom-model extension evaluation, separate from WT1's selected Python definition generator. Common panels/periodic/receive rules execute natively and saved generated definitions run without Python. Choose an extension against one concrete unmet behavior; no live Python runtime or native ABI selected. | F5, M5, L3i, WT6 |
 | L3i | CAPL-replacement authoring experience: WT1–WT4 use Python as a definition/generation frontend and Rust as the behavior engine. No Python-to-native translator; no user async requirement for basic definitions or panels. Validate the small generated definition and native semantics through one virtual tracer before expanding its vocabulary. | D6, L3a; see WT1–WT6 above. |
