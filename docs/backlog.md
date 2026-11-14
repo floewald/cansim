@@ -39,7 +39,8 @@ now preserves explicit nominal/data rates and resolves immutable selected intent
 into the shared worker. The [native FD configuration](plans/c5-native-fd-configuration.md)
 now retains both rates in the editor, strict DTO and saved setup; the legacy
 Classic connection refuses C5. C5 capture UI/MCP activation remains pending,
-including the physical AI grant-lifetime decision.
+with grant lifetime now selected by [workspace automation settings](architecture/workspace-automation-policy.md)
+rather than a fixed global choice. Saved policy does not restore live access.
 
 Still open: native/UI/MCP C5 provider integration, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,
@@ -837,6 +838,7 @@ use are stable enough to reveal a concrete need.
 | L3b | Later runtime scripting/custom-model extension evaluation, separate from WT1's selected Python definition generator. Common panels/periodic/receive rules execute natively and saved generated definitions run without Python. Choose an extension against one concrete unmet behavior; no live Python runtime or native ABI selected. | F5, M5, L3i, WT6 |
 | L3i | CAPL-replacement authoring experience: WT1–WT4 use Python as a definition/generation frontend and Rust as the behavior engine. No Python-to-native translator; no user async requirement for basic definitions or panels. Validate the small generated definition and native semantics through one virtual tracer before expanding its vocabulary. | D6, L3a; see WT1–WT6 above. |
 | L3c | MCP-style local AI diagnostic and artifact review/preview workflow. | F5, M5 | A model can query typed, bounded Cansim facts—workspace configuration, adapter capabilities, command/audit state, recording health, trace ranges, and diagnostic run summaries—without scraping the GUI or treating console logs as protocol truth. Virtual actions remain separate from explicitly authorized physical actions. |
+| L3k | Workspace-driven ticket reproduction: supported ARXML identities plus explicit scenario stimuli/timing/assertions, virtual-first execution, original-evidence reports and a saved regression test. Human and MCP clients use the same owner and verdict semantics. Workspace-selectable physical capture policy does not authorize scenario TX or external ticket updates. [Workflow and acceptance](plans/ticket-reproduction-workflow.md). | L2 supported importer profile, L3a/L3c/L3i, M2/M4/M5; physical stimulus separately scoped |
 | L3d | Optional embedded AI chat dock, only if external clients prove insufficient. | L3c and an explicit privacy/provider decision |
 | L3e | Diagnostics/UDS deep-lane plan. | M4, M5 |
 | L3f | Optional CAN arbitration/load/timing model with documented assumptions and a concrete latency/load use case. | M6, D3 |
