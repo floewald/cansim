@@ -1,8 +1,8 @@
 # Bounded native BLF interchange
 
 The first BLF reader/writer is available through read-only MCP and the command
-line. Desktop file selection and saving are the immediate **TRACE-BLF-UI**
-follow-up; this slice does not add a BLF button or save files automatically.
+line. Desktop file selection and native saving are available under **Bench → Offline
+trace files**. Export returns bytes until an explicit Save action is confirmed.
 It uses native Rust with no Python runtime. Imported data never starts a session
 or transmits traffic. Capture fidelity stays unknown and Rx/Tx are file labels,
 not acknowledgements or proof of a complete electrical capture.
@@ -72,3 +72,5 @@ sizes around an incomplete compressed stream, extra compressed bytes, an
 oversized decompression result, count/identity/flag mismatches and time overflow.
 Actual selected-CANoe-version acceptance remains a separate joint check.
 Reference layout: [python-can4.6.1 BLF implementation](https://python-can.readthedocs.io/en/v4.6.1/_modules/can/io/blf.html).
+
+Desktop binary selection, inspection and native new-file saving are implemented in [Offline trace files](offline-trace-files.md). These use the same bounded profile as MCP/CLI.

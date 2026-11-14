@@ -1,6 +1,6 @@
 # Inspect and export a small ASC trace
 
-Open **Bench → Offline ASC traces**. Choose an `.asc` file or paste its text,
+Open **Bench → Offline trace files**. Choose an `.asc` file or paste its text,
 then **Inspect ASC**. The table shows original source line, exact nanosecond
 offset, one-based channel, direction label, complete identifier/form, DLC,
 payload and FD flags. Selecting/editing a new source clears the old report;
@@ -28,7 +28,7 @@ recording viewer.
 
 Inspect the **export losses** before choosing **Export frames only — accept
 listed losses**. The native writer returns normalized ASC text in a read-only
-text area. Copy it to a new `.asc` file; this first UI does not save files itself.
+text area. Use **Save new ASC file…** to save it without replacing an existing file.
 MCP and the command-line example return the same generated text and loss report.
 Original source text remains unchanged.
 
@@ -74,3 +74,5 @@ listed metadata losses. UI/native/MCP/CLI compose the same application service
 and Rust ASC adapter. The independent python-can4.6.1 reader verifies the owned
 mixed-frame export; its known zero-length-FD misclassification is excluded from
 that comparison and covered by native tests. No Python is required in production.
+
+Desktop file selection and new-file saving are now available in [Offline trace files](offline-trace-files.md). MCP export still returns text without saving.

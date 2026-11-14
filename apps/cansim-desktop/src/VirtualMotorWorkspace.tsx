@@ -545,7 +545,7 @@ export function VirtualMotorWorkspace({toolbarTarget = null, active = true, area
     <p className="signal-source">This active servo topology is fixed. The separate project and protocol examples below have their own virtual-only setup.</p>
     <div className="virtual-bench-tools" aria-label="More virtual setup tools">
       <p>Explore definitions or prepare separate virtual examples. These tools do not change the active run.</p>
-      <details aria-label="Offline ASC traces"><summary>Offline ASC traces</summary><AscInspector /></details>
+      <details aria-label="Offline trace files"><summary>Offline trace files</summary><AscInspector /></details>
       <details aria-label="Matrix explorer"><summary>Matrix explorer <span role="status">{matrixStatus}</span></summary>
         <MatrixExplorer onStatusChange={setMatrixStatus} />
       </details>
