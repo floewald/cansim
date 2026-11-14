@@ -3,15 +3,15 @@
 ## Autonomous ticket/interchange batch — 2026-11-14
 
 User authorized continued implementation of eligible backlog work without routine
-feedback. PR161 merged at `d95a94d`. Active `codex/local-ticket-timeout` implements
-the [owned timeout tracer](local-ticket-timeout-implementation.md): real virtual
-session, receiver-layer fault, independent deadline assertion, original evidence,
-shared native/UI/MCP report. Focused tests, required review, full core gate, native checks and frontend
-aggregate pass. Ready for integration under standing verified-slice approval.
-Next: finish/integrate this slice, then native ASC import/export with independent
-fixture verification. Continue eligible offline work under the ticket workflow;
-Jira live access, CANoe version acceptance and fresh HIL require external input.
-No hardware mutation or external ticket publication is part of this batch.
+feedback. PR161 and PR162 are integrated; LOCAL-001 shared UI/MCP regression is
+verified. Active `codex/native-asc-interchange` from `fc3e809` implements the
+[bounded ASC profile](native-asc-interchange.md). Plan review and focused red/green parser/composition checks pass, as do
+independent export validation and full frontend build/tests. Full core gate, 133 native tests and strict native lint also pass.
+Code `e19397a` is ready for integration; finish receipt and merge before BLF.
+Next after integration: bounded native BLF profile; then C5 shared UI/MCP and
+scenario batch/report improvements. Jira live access, CANoe version acceptance
+and fresh HIL require external input. No hardware or external ticket publication.
+
 
 
 ## Testable ticket and interoperability priorities — 2026-11-14

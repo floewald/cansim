@@ -942,3 +942,14 @@ provide asynchronous source lifecycle, passive bounded pages and separate finite
 archive jobs. Next acceptance: native provider and equivalent UI/MCP operations
 using this owner, with selected target/fresh nonce and shared registry. No second
 receive engine, automatic physical connection or live-journal claim.
+
+
+### Native trace interchange checkpoint — 2026-11-14
+
+ASC first bounded profile implemented through shared UI/MCP services: 64
+Classic/FD frames, native read/write, source-line provenance and explicit
+metadata-loss receipts. Independent owned fixture and malformed input checks;
+see [profile](user-guide/asc-interchange.md). Pending: large traces, additional
+ASC variants, `.csrs` journal export/loss mapping and native save integration.
+Next eligible interchange slice: native bounded BLF read/write. Actual CANoe
+acceptance requires the selected version and remains a separate joint check.

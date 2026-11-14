@@ -1607,3 +1607,9 @@ pub use virtual_motor_project::{
     MotorProjectBinding, ProjectMotorResult, VirtualMotorProjectDefinition,
     VirtualMotorProjectReport, VirtualMotorProjectRun, bundled_two_motor_project,
 };
+
+mod trace_interchange;
+pub use trace_interchange::{
+    CanTraceCodec, CanTraceExport, ImportedCanTrace, MAX_TRACE_FRAMES, MAX_TRACE_SOURCE_BYTES,
+    ParsedCanTrace, TraceDirection, TraceLoss, TraceRecord, export_can_trace, inspect_can_trace,
+};

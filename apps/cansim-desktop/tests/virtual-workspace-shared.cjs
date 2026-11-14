@@ -65,6 +65,7 @@ function harness({preview = false, toolbar = false, navigation = false, sourceSe
         return require(child);
       }}); return module;
     }
+    if (name === './AscInspector') return {AscInspector:()=>null};
     if (name === './LocalTicket') {
       if (!benchTools) return {LocalTicket:()=>null};
       const module = {};

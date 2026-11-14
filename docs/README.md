@@ -98,3 +98,5 @@ update the relevant architecture, developer, and user-facing documentation in
 the same slice. Generated PDFs may be created under `docs/generated/`; that
 directory is intentionally ignored by Git so that source Markdown remains
 reviewable.
+
+- [Native bounded ASC import/export](user-guide/asc-interchange.md) — offline frames, source identity and explicit export losses.

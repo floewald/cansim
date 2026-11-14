@@ -7,6 +7,13 @@ use serde_json::{Value, json, value::RawValue};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct TraceExport {
+    document: String,
+    accept_metadata_loss: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LocalTicket {
     model: String,
     case: String,
@@ -100,6 +107,20 @@ struct Page {
 
 pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Vec<Value> {
     let mut list = vec![
+        tool(
+            "cansim_asc_inspect",
+            "Inspect inline bounded ASC Classic/FD frames. Hex, absolute microsecond offsets, one trigger block, 64 frames/256 lines/32768 ASCII bytes. Unsupported events refuse; external Rx/Tx labels do not prove acknowledgement or completeness. Returns original line references, source digest and export losses. No files, owner mutation or hardware.",
+            json!({"document":{"type":"string","maxLength":32768}}),
+            &["document"],
+            true,
+        ),
+        tool(
+            "cansim_asc_export",
+            "Return normalized frames-only ASC text from the same bounded input profile; no file write. Preserves frame identities/channels/directions/offsets, replaces date context with nominal epoch and timing/CRC with placeholders. Inspect losses first; accept_metadata_loss must explicitly allow omitted metadata. No replay or transmission.",
+            json!({"document":{"type":"string","maxLength":32768},"accept_metadata_loss":{"type":"boolean"}}),
+            &["document", "accept_metadata_loss"],
+            true,
+        ),
         tool(
             "cansim_capabilities",
             "Read API version, policy, bounds and non-capabilities. No device access or time advance.",
@@ -520,6 +541,23 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if name == "cansim_asc_inspect" {
+            let input: Document = params(Some(raw))?;
+            return Ok(match crate::inspect_asc_json(&input.document) {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
+        if name == "cansim_asc_export" {
+            let input: TraceExport = params(Some(raw))?;
+            return Ok(
+                match crate::export_asc_json(&input.document, input.accept_metadata_loss) {
+                    Ok(value) => result(value),
+                    Err(error) => execution_error(error),
+                },
+            );
+        }
+
         if name == "cansim_arxml_inspect" {
             params::<Empty>(Some(raw))?;
             let info = match &mut self.backend {

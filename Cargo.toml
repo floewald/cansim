@@ -12,6 +12,7 @@ members = [
     "crates/cansim-motor-target-v1",
     "crates/cansim-physical",
     "crates/cansim-recording-local",
+    "crates/cansim-trace-asc",
     "crates/cansim-workspace-local",
     "xtask",
 ]

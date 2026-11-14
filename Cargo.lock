@@ -261,6 +261,7 @@ dependencies = [
  "cansim-core",
  "cansim-motor-target-v1",
  "cansim-recording-local",
+ "cansim-trace-asc",
  "cansim-workspace-local",
  "getrandom 0.4.3",
  "serde",
@@ -355,6 +356,14 @@ version = "0.1.0"
 dependencies = [
  "cansim-core",
  "cansim-physical",
+]
+
+[[package]]
+name = "cansim-trace-asc"
+version = "0.1.0"
+dependencies = [
+ "cansim-application",
+ "cansim-core",
 ]
 
 [[package]]
