@@ -36,7 +36,10 @@ and temporary offline experiment separately, with general decoder repair pending
 
 The [configured C5 receive provider](plans/c5-configured-receive-provider.md)
 now preserves explicit nominal/data rates and resolves immutable selected intent
-into the shared worker; native DTO/storage and UI/MCP activation remain pending.
+into the shared worker. The [native FD configuration](plans/c5-native-fd-configuration.md)
+now retains both rates in the editor, strict DTO and saved setup; the legacy
+Classic connection refuses C5. C5 capture UI/MCP activation remains pending,
+including the physical AI grant-lifetime decision.
 
 Still open: native/UI/MCP C5 provider integration, Rust gateway parity,
 continuous raw-linked FD capture/recording, a third-node passive-observer test,

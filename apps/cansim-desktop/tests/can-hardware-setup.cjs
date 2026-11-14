@@ -93,5 +93,31 @@ const refresh=async(h,value=fixture)=>{const run=click(h,"Refresh CAN bindings")
   assert.match(wrongStore.html(),/Invalid CAN setup revision receipt/);
   const lateDisk=harness();await refresh(lateDisk);const later=click(lateDisk,"Load saved setup (replace current)"),lateReply=lateDisk.pending.shift();lateDisk.unmount();lateReply.resolve({...fixture,revision:"2"});await later;
   assert.doesNotMatch(lateDisk.html(),/Loaded saved setup/);
+  const fdFixture=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/can-hardware-setup-fd.json"),"utf8"));
+  const fdConnect=harness("ConfiguredCanConnection");await refresh(fdConnect,fdFixture);
+  change(fdConnect,"select","Configured CAN channel","C5 FD");
+  assert.equal(fdConnect.node("button","Start configured measurement").props.disabled,true,"FD must not enter guarded Classic route");
+  await click(fdConnect,"Connect configured capture");assert.equal(fdConnect.connections.length,0);
+  assert.match(fdConnect.html(),/C5 capture is not available in this Classic CAN view/);
+  assert.match(fdConnect.html(),/2000000/);
+  const fdEditor=harness();await refresh(fdEditor,fdFixture);await click(fdEditor,"Edit C5 FD");
+  assert.equal(fdEditor.node("input","CAN data bitrate").props.value,"2000000");
+  change(fdEditor,"input","CAN endpoint","updated-c5");
+  const fdSave=click(fdEditor,"Save CAN binding");
+  assert.equal(fdEditor.calls.at(-1).args.binding.dataBitrateBps,2000000);
+  assert.equal(fdEditor.calls.at(-1).args.binding.nominalBitrateBps,500000);
+  fdEditor.pending.shift().resolve({...fdFixture,revision:"2",bindings:[{...fdFixture.bindings[0],endpoint:"updated-c5"}]});await fdSave;
+  const fdLoad=click(fdEditor,"Load saved setup (replace current)");fdEditor.pending.shift().resolve({...fdFixture,revision:"3"});await fdLoad;
+  await click(fdEditor,"Edit C5 FD");assert.equal(fdEditor.node("input","CAN data bitrate").props.value,"2000000");
+  change(fdEditor,"select","CAN provider","esp32-guarded-v2");
+  const classicSave=click(fdEditor,"Save CAN binding");
+  assert.equal(Object.hasOwn(fdEditor.calls.at(-1).args.binding,"dataBitrateBps"),false,"explicit provider change selects Classic without hidden FD rate");
+  fdEditor.pending.shift().resolve({...fdFixture,revision:"4",bindings:[{...fixture.bindings[0],network:"C5 FD"}]});await classicSave;
+  change(fdEditor,"select","CAN provider","esp32-c5-wire3-rx");
+  assert.equal(fdEditor.node("input","CAN data bitrate").props.value,"2000000");
+  for(const dataBitrateBps of [0,"2000000",-1]) {
+    const badFd=harness();await refresh(badFd,{...fdFixture,bindings:[{...fdFixture.bindings[0],dataBitrateBps}]});
+    assert.match(badFd.html(),/Invalid CAN setup snapshot/);
+  }
   console.log("CAN setup UI passed: real DTO, explicit editor/selection, revision/duplicate/error/lifetime guards, unavailable providers and no implicit source operations.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

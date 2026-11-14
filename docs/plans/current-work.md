@@ -1,5 +1,16 @@
 # Current work — compact working document
 
+## Native FD configuration — 2026-11-14
+
+PR158 is merged at `7939bc3`, matching the verified tree. Active
+`codex/c5-native-fd-configuration` follows the
+[native FD configuration plan](c5-native-fd-configuration.md). Preserve both
+rates in native/editor/storage and refuse C5 from the legacy Classic connection.
+Red/green regressions, bounded review, 131 native tests/strict lint and reference
+frontend build/aggregate pass. Integrate, then await the pending AI physical
+grant-lifetime choice before capture UI/MCP activation. No hardware action in
+this slice. C5 remains unavailable from the legacy Classic Connect route.
+
 ## Configured C5 receive provider — 2026-11-14
 
 PR157 is integrated; physical twenty-frame proof and decoder caveat are recorded.
