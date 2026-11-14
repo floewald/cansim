@@ -299,3 +299,16 @@ add_test(NAME h1_gateway_v3_rx_runtime_vectors_consistency
         -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/gateway-rx-runtime-v3.hex
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake
 )
+
+# Finite non-actuating C5 fixture policy, without ESP-IDF or physical access.
+add_executable(c5_telemetry_policy_tests
+    ../c5-fd-reference/telemetry/telemetry.c
+    ../c5-fd-reference/telemetry/tests/policy_test.c)
+target_include_directories(c5_telemetry_policy_tests PRIVATE ../c5-fd-reference/telemetry)
+target_compile_options(c5_telemetry_policy_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+add_test(NAME c5_telemetry_policy_tests COMMAND c5_telemetry_policy_tests)
+add_test(NAME c5_telemetry_payloads_consistency
+    COMMAND ${CMAKE_COMMAND}
+        -DPRODUCER=$<TARGET_FILE:c5_telemetry_policy_tests>
+        -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/../../fixtures/c5-telemetry-payloads.hex
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_startup_vectors.cmake)

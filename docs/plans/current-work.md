@@ -1,5 +1,16 @@
 # Current work — compact working document
 
+## C5 finite ECU telemetry — 2026-11-14
+
+PR153 merged at `5ede414`; synchronized tree matches `8a82f12` (only test-harness
+whitespace after the verified implementation). Active branch
+`codex/c5-finite-ecu-telemetry` follows the
+[finite fixture plan](c5-finite-ecu-telemetry.md). Build an explicitly started
+bounded FD64 ECU source and durable authorization helper: 39 CTests, 19 actual
+SDK fake cases, 10 host tests, four profile tests, pinned cross-build and bounded
+review and final core/docs gates pass. Integrate this verified slice, then shared host
+background/UI/API integration. No new flash or physical action.
+
 ## C5 SDK receive binding — 2026-11-14
 
 PR152 merged at `439612b`; its tree matches reviewed `e07b4c6`.

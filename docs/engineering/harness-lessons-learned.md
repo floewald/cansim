@@ -1057,3 +1057,14 @@ previous boot's record with the next capture, or hide an omitted error event.
 Start at the actual summary, validate ordered record indexes and retained byte
 counts, and retain the original log. Exercise a truncated capture joined to
 the next boot and an omitted interrupting record as near misses.
+
+## 2026-11: Linearize revocation against software admission
+
+A final boolean check before a driver call leaves a check-to-call race: another
+thread or interrupt can revoke between the two. For a finite operation, use one
+atomic gate to order reservation against closure, and preserve closure when
+releasing the reservation. Name the limit precisely: a call reserved first can
+still reach the SDK or bus after revocation. Count software reservations, SDK
+acceptance and completion separately; keep buffers alive through uncertainty.
+Test closure before reservation, after reservation and inside the driver call.
+Never solve this by disabling interrupts around a potentially blocking SDK call.

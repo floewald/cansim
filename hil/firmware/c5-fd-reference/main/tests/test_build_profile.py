@@ -30,5 +30,14 @@ class ReceiveProfileTest(unittest.TestCase):
             module.profile('gateway', None, receive=True, bench=True)
         self.assertEqual(module.profile('gateway', None)['name'], 'gateway')
 
+class TelemetryProfileTest(unittest.TestCase):
+    def test_telemetry_is_separate_ecu_only(self):
+        self.assertEqual(module.profile('ecu', None, telemetry=True)['name'], 'ecu_telemetry')
+        for role in ('gateway', 'monitor'):
+            with self.assertRaises(ValueError): module.profile(role, None, telemetry=True)
+        for flag in ('bench', 'receive'):
+            with self.assertRaises(ValueError): module.profile('ecu', None, telemetry=True, **{flag: True})
+        with self.assertRaises(ValueError): module.profile('ecu', 5, telemetry=True)
+
 if __name__ == '__main__':
     unittest.main()
