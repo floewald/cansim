@@ -1647,3 +1647,9 @@ pub use trace_interchange::{
 
 mod shared_configured_run;
 pub use shared_configured_run::{ConfiguredRunOperation, ConfiguredRunScope, SharedConfiguredRun};
+
+mod configured_scenario;
+pub use configured_scenario::{
+    ScenarioAssertion, ScenarioCheck, ScenarioReport, ScenarioStep, run_configured_scenario,
+    validate_configured_scenario,
+};

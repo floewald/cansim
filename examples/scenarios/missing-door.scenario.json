@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "scenario_id": "door-deadline",
+  "ticket_reference": "LOCAL-DOOR-001",
+  "bench_document": "{\n  \"version\": 2,\n  \"kind\": \"servo-workbench\",\n  \"name\": \"Body CAN bench\",\n  \"network\": \"Body CAN\",\n  \"controller\": \"Controller\",\n  \"ecu\": \"Motor ECU\",\n  \"gateway\": null,\n  \"virtual_cycle_ms\": null,\n  \"placement\": [\n    {\n      \"id\": \"controller\",\n      \"x\": 8,\n      \"y\": 30\n    },\n    {\n      \"id\": \"gateway\",\n      \"x\": 38,\n      \"y\": 30\n    },\n    {\n      \"id\": \"ecu\",\n      \"x\": 72,\n      \"y\": 30\n    },\n    {\n      \"id\": \"door_ecu\",\n      \"x\": 8,\n      \"y\": 74\n    },\n    {\n      \"id\": \"lamp_ecu\",\n      \"x\": 39,\n      \"y\": 74\n    },\n    {\n      \"id\": \"diagnostic_monitor\",\n      \"x\": 72,\n      \"y\": 74\n    }\n  ],\n  \"workspace\": {\n    \"version\": 2,\n    \"profile\": \"motor-target-v1\",\n    \"mode\": \"virtual\",\n    \"name\": \"Servo panel bench\",\n    \"status_period_ms\": 100,\n    \"actions\": [\n      {\n        \"id\": \"low\",\n        \"target_ticks\": 400\n      },\n      {\n        \"id\": \"high\",\n        \"target_ticks\": 600\n      }\n    ],\n    \"panel\": {\n      \"title\": \"Servo controls\",\n      \"widgets\": [\n        {\n          \"kind\": \"button\",\n          \"label\": \"Low preset\",\n          \"action_id\": \"low\"\n        },\n        {\n          \"kind\": \"button\",\n          \"label\": \"High preset\",\n          \"action_id\": \"high\"\n        },\n        {\n          \"kind\": \"value\",\n          \"label\": \"Requested target\",\n          \"source\": \"motor.requested_target_ticks\"\n        },\n        {\n          \"kind\": \"value\",\n          \"label\": \"Reported target\",\n          \"source\": \"motor.reported_target_ticks\"\n        },\n        {\n          \"kind\": \"value\",\n          \"label\": \"ECU-reported model position\",\n          \"source\": \"motor.reported_actual_ticks\"\n        },\n        {\n          \"kind\": \"indicator\",\n          \"label\": \"Status received\",\n          \"source\": \"motor.status_available\"\n        }\n      ]\n    }\n  },\n  \"nodes\": [\n    {\n      \"id\": \"door_ecu\",\n      \"name\": \"Door ECU\",\n      \"message\": {\n        \"can_id\": 769,\n        \"data\": [\n          1\n        ]\n      }\n    },\n    {\n      \"id\": \"lamp_ecu\",\n      \"name\": \"Lamp ECU\",\n      \"message\": {\n        \"can_id\": 770,\n        \"data\": [\n          2,\n          0\n        ]\n      }\n    },\n    {\n      \"id\": \"diagnostic_monitor\",\n      \"name\": \"Diagnostic monitor\",\n      \"message\": null\n    }\n  ]\n}\n",
+  "operations": [
+    {
+      "kind": "advance",
+      "deltaMs": 100
+    }
+  ],
+  "assertions": [
+    {
+      "id": "door-by-100ms",
+      "source": "door_ecu",
+      "can_id": 769,
+      "data": [
+        1
+      ],
+      "from_ms": 0,
+      "to_ms": 100,
+      "expected": 1
+    }
+  ]
+}

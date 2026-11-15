@@ -7,6 +7,7 @@ mod browser_preview;
 mod build_provenance;
 mod capture_workspace;
 mod configured_measurement;
+mod configured_scenario;
 mod connection_diagnostics;
 mod device_inventory;
 mod finite_recordings;
@@ -1609,6 +1610,10 @@ fn main() {
             portable_project::release_portable_project,
             source_folder::inspect_workbench_source_folder,
             source_folder::reveal_workbench_source_folder,
+            configured_scenario::run_configured_scenario,
+            configured_scenario::validate_configured_scenario,
+            configured_scenario::open_configured_scenario,
+            configured_scenario::save_configured_scenario,
             configured_measurement::inspect_configured_workspace,
             configured_measurement::save_configured_recording,
             configured_measurement::list_configured_recordings,

@@ -389,7 +389,12 @@ fn readonly_catalogue_and_strict_selectors_never_admit_engine_control() {
     // connection notification to establish any permission.
     let meta = json!({"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{"virtualControl":true}});
     let listed = request("tools/list", json!({"_meta":meta}));
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 25);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 26);
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    assert!(tools.iter().any(
+        |t| t["name"] == "cansim_scenario_validate" && t["annotations"]["readOnlyHint"] == true
+    ));
+    assert!(!tools.iter().any(|t| t["name"] == "cansim_scenario_run"));
     for name in ["cansim_recording_discover", "cansim_recording_catalog_open"] {
         assert!(
             listed["result"]["tools"]

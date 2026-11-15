@@ -25,15 +25,12 @@ Documentation checks passed for 397 files; four historical snapshots retain
 their original payloads. No runtime or HIL changes. Inspect Git for merge status.
 
 Authorized batch: shared configured run → recording/reopen → authored regression
-scenarios → bounded historical queries. PR173 merged at `543e113`, with shared
-owner, full software gates and targeted review complete. Active second slice:
-`codex/configured-run-recordings` from that main. Acceptance/checkpoint in the
-[existing configured plan](configured-measurement-preparation.md#configured-recording-slice--2026-11-15).
-Code `417d1eb` completes background stopped-run Save, discovery/reopen and shared
-native/MCP access; full software gates and bounded review findings are closed.
-Integrate this slice, synchronize main, then implement authored regression
-scenarios and historical query filters. Continuous capture is separate. Native visual checks await the user;
-no hardware operation is needed.
+scenarios → bounded historical queries. PR173 and PR174 merged; main `018abb3`.
+Active third slice `codex/authored-virtual-scenarios`, with acceptance in the
+[configured plan](configured-measurement-preparation.md#authored-scenario-slice--2026-11-15).
+Next: implement strict scenario validation, application execution/assertions,
+shared UI/CLI/MCP authoring and focused regressions. Native visual acceptance
+remains pending; no hardware work is planned.
 
 ## Preserve these limits
 

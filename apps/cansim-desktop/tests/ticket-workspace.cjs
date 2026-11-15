@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),ts=require('typescript'),React=require('react');
 const host=require('./react-host.cjs').install(),{createRoot}=require('react-dom/client');
 let effects=0;const exp={};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/TicketWorkspace.tsx','utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exp,require(n){if(n==='../JiraTicket')return{JiraTicket:()=>React.createElement('input',{'aria-label':'Draft text',defaultValue:'retained draft'})};if(n==='../LocalTicket')return{LocalTicket:()=>React.createElement('button',{onClick:()=>effects++},'Explicit check')};return require(n);}});
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/reset/TicketWorkspace.tsx','utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exp,require(n){if(n==='./ScenarioEditor')return {ScenarioEditor:()=>React.createElement('textarea',{'aria-label':'Scenario JSON'})};if(n==='../JiraTicket')return{JiraTicket:()=>React.createElement('input',{'aria-label':'Draft text',defaultValue:'retained draft'})};if(n==='../LocalTicket')return{LocalTicket:()=>React.createElement('button',{onClick:()=>effects++},'Explicit check')};return require(n);}});
 const props=n=>n[Object.keys(n).find(k=>k.startsWith('__reactProps'))];const root=createRoot(host.root);
 const button=t=>host.all().find(n=>n.tagName==='BUTTON'&&n.textContent===t);
 (async()=>{
