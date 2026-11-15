@@ -24,6 +24,7 @@ in the executable and contains:
 
 - Offline Jira import/draft, with a complete Cansim-owned example response.
 - Bounded failing/corrected ticket comparisons and a ready example call.
+- Authored scenario validation/export/run with a complete editable recipe.
 - Configured virtual bench validation/execution, with explicit input contracts.
 - Attached configured-run inspect/start/operate/stop and original observation pages.
 - Shared desktop motor recording lifecycle, job polling and reader release.

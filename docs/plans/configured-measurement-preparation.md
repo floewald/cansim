@@ -180,3 +180,46 @@ and real bridge save/reopen are covered. Final gates PASS on code `417d1eb`, bas
 frontend install/build/full suite. Final toolbar guard received build/reset-suite
 recheck. Logs in `target/cansim/configured-archives/`. Native visual acceptance
 and continuous recording remain unproven.
+
+## Authored scenario slice — 2026-11-15
+
+Base `018abb3` after PR174. Outcome: editable/saveable local JSON scenarios with
+frozen configured bench, named scenario/ticket reference, explicit Send/Advance
+steps and frame-count assertions over inclusive virtual-ms windows. Initial
+state is the selected engine's deterministic fresh startup at time zero; arbitrary
+ECU initialization/scripts and wire faults remain unsupported. Missing sends,
+changed configured payloads and delayed stimulus are explicit controller/config
+changes, not rewrites of observations. Run is isolated from the live workspace.
+
+Acceptance: strict whole-document validation before execution; same document
+produces equal original trace/verdict; intentional failed counts, corrected
+stimulus, exact-window boundary and aborted/frame-bound execution respectively
+produce fail/pass/pass/inconclusive. Invalid node/range/duplicate/oversized input
+refuses before any run. At most 256 operations, 32 assertions and 1,024 observed
+frames; incomplete execution preserves its prefix but makes no passing assertion.
+Report includes original sequences/timestamps, scenario/definition/build input
+identities and completed operation count. No arbitrary ticket prose execution.
+
+Native Tickets editor loads/saves create-new JSON files and runs only explicitly;
+CLI and MCP use the same application operation. Native visual acceptance can
+remain pending. AI/API impact covered by strict validate/run tools, bundled
+workflow/example, no file paths in MCP, read-only cannot run. One targeted review
+of assertion windows, completeness and isolation; final core/native/frontend
+gates. Historical filters remain a subsequent slice.
+
+Scenario checkpoint: red-first application/API tests cover missing/corrected
+stimulus, inclusive boundary/late send, wrong bytes, future-window refusal and
+frame-bound inconclusive prefixes. Strict document parsing rejects duplicate and
+unknown keys. Native file helper roundtrip refuses overwrite; editor freezes
+in-flight input, clears stale results, preserves cancelled edits and rejects a
+foreign input digest. Actual attached bridge proves read-only refusal, original
+report parity and owner isolation. Review's escaped-input reply-size finding is
+closed by a maximum-size real-bridge regression; reports retain input hashes
+instead of echoing escaped source. Validate/export retains exact source for
+caller-owned saving. Final gate evidence on code `7297a29`, base `018abb3`:
+`cargo xtask check` passed formatting/lint/application tests, then exposed stale
+AI catalogue count fixtures. Corrected fixtures passed the focused contract and
+remaining workspace all-target/doc tests, automation strict lint, formatting and
+docs checks (`core.log` + `core-resumed.log`). All 157 native tests/strict lint
+and reference clean frontend install/build/full suite passed. Logs are under
+`target/cansim/authored-scenarios/`. Native visual acceptance remains deferred.

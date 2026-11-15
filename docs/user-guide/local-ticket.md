@@ -104,3 +104,61 @@ Losing a client connection does not undo an admitted run. Results are in memory,
 with no active-workspace changes, hardware access or publication. Read-only or
 revoked clients cannot start a comparison. Script exit success still means that
 a report was produced, not that every modeled behavior passed.
+
+## Author your own configured scenario
+
+**Tickets → Scenarios** accepts an editable JSON recipe. Open an existing file,
+or **Load example**, edit, **Validate**, then explicitly **Run scenario**.
+**Save as new file** saves validated JSON without overwriting another file.
+Opening, editing, saving and switching tabs do not execute a run. Editing clears
+old results; an uncertain run reply is never automatically replayed.
+
+The editable [missing-door example](../../examples/scenarios/missing-door.scenario.json)
+expects one `door_ecu` frame by 100 ms but supplies only an Advance, so its
+verdict is **fail**. Append `{"kind":"send","nodeId":"door_ecu"}` to
+`operations` after that Advance: the send at exactly 100 ms passes. Advance
+another millisecond before sending and the assertion fails again. Change the
+configured payload or assertion `data` to test mismatched bytes. This is explicit
+controller stimulus/configuration, not electrical error injection.
+
+The version-1 recipe contains `scenario_id`, an inert `ticket_reference`, exact
+`bench_document` JSON text, `operations` and `assertions`. Initial conditions are
+the configured engine's fresh startup at time zero. Arbitrary ECU initial state,
+CAPL/Python execution and ticket prose compilation are unsupported. Each assertion
+has a unique `id`, exact configured `source`, inclusive `from_ms`/`to_ms`, and
+`expected` frame count. Optional `can_id` and `data` restrict matching Classic
+frames. The window must lie inside the recipe's total explicitly advanced time.
+
+Limits: 32768 UTF-8 document bytes, 256 operations, each Advance at most 1000 ms,
+1–32 assertions, 1024 retained observations. The entire recipe validates before
+execution. A runtime/frame-bound error returns **inconclusive** for all assertions
+and retains the original observed prefix plus the number of completed operations;
+it never proves absence in an unfinished window. Zero matching frames in a
+completed window is an actual count, distinct from incomplete evidence.
+
+CLI and MCP use the same application operation:
+
+```text
+cargo run -p cansim-automation --example configured-scenario -- validate examples/scenarios/missing-door.scenario.json
+cargo run -p cansim-automation --example configured-scenario -- run examples/scenarios/missing-door.scenario.json
+```
+
+The CLI prints JSON; redirect it to a caller-selected file to keep evidence.
+A successful process exit means a report was produced, not that assertions pass.
+MCP uses `cansim_scenario_validate` or `cansim_scenario_run` with `{document}`.
+Validation returns the exact document for client-owned saving/export; native file
+pickers are a convenience, not a requirement for authorship. Run needs virtual
+control, including when attached; it neither advances nor replaces the live owner.
+MCP accepts no file paths. Whole encoded requests must also fit 65536 bytes.
+
+Preserve the recipe file alongside its report. Reports include scenario/definition
+digests, selected-source
+implementation identity, checks and the original trace. To keep maximum reports
+within the API envelope, `observations` are column-labelled arrays:
+`[sequence, time_ns, source_index, can_id, data]`; `sources[source_index]` resolves
+the configured node. No rows are discarded or renumbered. Assertion first/last
+sequence references point into that trace; filter using the recipe to find all
+matches. Time is logical virtual time, not CAN wire timing. The implementation
+identity hashes selected scenario/engine/lock source and dependency lock, not
+all sources, compiler options or executable bytes. Native rendering, arbitrary
+models, continuous capture and physical reproduction remain separate acceptance.

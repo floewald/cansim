@@ -1141,3 +1141,12 @@ for the newly selected file. A bounded API summary is not complete historical
 access; pair omitted-row counts with paging on the exact immutable Open result.
 Configured archive regressions cover failed A→B selection and original rows
 beyond the 128-row summary through the attached bridge.
+
+## Transport bounds include escaped input (2026-11-15)
+
+A maximum-row report test also needs the largest valid escaped input when that
+input is echoed. MCP text plus structured content can duplicate and re-escape
+it. Scenario reports therefore retain input digests, with client-side digest
+verification, while validation/export returns the original document separately.
+The real-bridge regression combines a 32768-byte newline-padded recipe, 32
+assertions, long source identity and 1024 original rows.

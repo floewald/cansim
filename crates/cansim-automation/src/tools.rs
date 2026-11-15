@@ -219,6 +219,13 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             true,
         ),
         tool(
+            "cansim_scenario_validate",
+            "Validate/export an inert authored configured scenario document. Returns exact document and digests for client-owned file saving, no engine, paths, scripts, network or workspace changes. At most 32768 UTF-8 bytes; whole encoded request must fit 65536 bytes.",
+            json!({"document":{"type":"string","maxLength":32768}}),
+            &["document"],
+            true,
+        ),
+        tool(
             "cansim_workspace_validate",
             "Validate inert generated JSON, versions1–3 motor-target-v1 only. Never runs Python, opens files, starts or replaces a run.",
             json!({"document":{"type":"string","maxLength":16384,"description":"Complete generated workspace JSON text, not a file path or Python source."}}),
@@ -310,6 +317,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             tool("cansim_virtual_motor_project_run", "Run an inline validated motor-target-v1 virtual project for exactly 100 ms in a private session. Requires virtual-control permission. Returns the complete frozen topology and bindings with network/source-labelled original observations. One command per motor, one motor per network; no recording, CAN FD behavior, LIN, filesystem or hardware.", json!({"document":{"type":"string","maxLength":49152,"description":"Complete virtual motor project JSON, at most 49152 UTF-8 bytes; encoded request must also fit 65536 bytes.","examples":[include_str!("../../../examples/virtual-project/two-motor-project.json")]}}), &["document"], false),
             tool("cansim_virtual_two_motor_demo", "Run two real target-motor fixtures on separate virtual CAN networks for 100 ms in a private session. Requires virtual-control permission; does not change the current workspace. Returns the frozen topology, bindings, motor positions and original raw observations; no recording, hardware, CAN FD behavior or LIN.", json!({"target_a":{"type":"integer","minimum":0,"maximum":1000},"target_b":{"type":"integer","minimum":0,"maximum":1000}}), &["target_a","target_b"], false),
             tool("cansim_virtual_lin_demo", "Run a finite, isolated logical LIN schedule for 50 ms of virtual time. Requires virtual-control permission and does not change the CAN workspace. Returns separate original header and enhanced-checksum response facts; no LDF, shared CAN clock, recording or hardware.", json!({}), &[], false),
+            tool("cansim_scenario_run", "Run an authored configured scenario once on a fresh isolated virtual engine. Requires virtual control. Explicit Send/Advance operations and inclusive millisecond-window frame-count assertions. Pass/fail/inconclusive; frame-limit errors retain original prefix and are never pass. At most256 operations,32 assertions,1024 original frames. No active workspace changes, hardware, files or arbitrary ticket execution. Lost replies never auto-retry.",json!({"document":{"type":"string","maxLength":32768}}),&["document"],false),
             tool("cansim_local_ticket_compare", "Compare 1–7 unique owned LOCAL-001 cases in selection order, once per baseline/candidate built-in model. Requires virtual control. Independent finite sessions; no active workspace mutation, files, Jira or hardware. Returns both original reports per row; references/clocks are row-and-side local. Inconclusive is never pass. No retries/cancellation; disconnect does not undo admitted work.", json!({"baseline":{"type":"string","enum":["faulty","corrected"]},"candidate":{"type":"string","enum":["faulty","corrected"]},"cases":{"type":"array","minItems":1,"maxItems":7,"uniqueItems":true,"items":{"type":"string","enum":["missing","at_deadline","wrong_bus","extended_id","wrong_form","wrong_length","evidence_gap"]}}}), &["baseline","candidate","cases"], false),
             tool("cansim_local_ticket_run", "Run owned LOCAL-001 in an isolated finite virtual session. Choose a faulty/corrected model and a controlled input case; returns original frames, delivery decisions, freshness checks and pass/fail/inconclusive verdict. Requires virtual control; does not alter the active workspace, access files, publish tickets or touch hardware.", json!({"model":{"type":"string","enum":["faulty","corrected"]},"case":{"type":"string","enum":["missing","at_deadline","wrong_bus","extended_id","wrong_form","wrong_length","evidence_gap"]}}), &["model","case"], false),
             tool("cansim_virtual_fd_arxml_demo", "Run one isolated virtual CAN FD observation and decode it using the owned ARXML example. Requires virtual-control permission; returns original raw identity, flags and bytes plus source-identified interpretation; no current-workspace change, file access, recording, hardware or wire timing.", json!({}), &[], false),
@@ -381,6 +389,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
             && entry["name"] != "cansim_virtual_lin_demo"
             && entry["name"] != "cansim_virtual_fd_arxml_demo"
             && entry["name"] != "cansim_local_ticket_run"
+            && entry["name"] != "cansim_scenario_run"
             && entry["name"] != "cansim_local_ticket_compare"
             && entry["name"] != "cansim_virtual_can_lin_demo"
             && entry["name"] != "cansim_arxml_select"
@@ -1074,6 +1083,18 @@ impl McpServer {
             return Ok(match cansim_application::virtual_lin_demo() {
                 Ok(report) => result(crate::virtual_lin_demo_json(&report)),
                 Err(error) => execution_error(error),
+            });
+        }
+        if matches!(name, "cansim_scenario_validate" | "cansim_scenario_run") {
+            let input: Document = params(Some(raw))?;
+            let response = if name == "cansim_scenario_run" {
+                cansim_workspace_local::run_scenario_json(&input.document)
+            } else {
+                cansim_workspace_local::validate_scenario_json(&input.document)
+            };
+            return Ok(match response {
+                Ok(v) => result(v),
+                Err(e) => execution_error(e),
             });
         }
         if name == "cansim_local_ticket_compare" {

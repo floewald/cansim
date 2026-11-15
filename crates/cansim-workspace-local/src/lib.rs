@@ -230,3 +230,6 @@ mod shared_configured;
 pub use shared_configured::{ConfiguredScopeDto, ConfiguredWorkspace};
 
 mod configured_archive;
+
+mod configured_scenario;
+pub use configured_scenario::{MAX_SCENARIO_BYTES, run_scenario_json, validate_scenario_json};
