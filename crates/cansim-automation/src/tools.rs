@@ -665,7 +665,12 @@ impl McpServer {
         self.require_live()?;
         if matches!(
             name,
-            "cansim_configured_inspect"
+            "cansim_configured_archive_save"
+                | "cansim_configured_archive_list"
+                | "cansim_configured_archive_open"
+                | "cansim_configured_archive_job"
+                | "cansim_configured_archive_page"
+                | "cansim_configured_inspect"
                 | "cansim_configured_start"
                 | "cansim_configured_operate"
                 | "cansim_configured_stop"
@@ -1227,10 +1232,23 @@ impl McpServer {
             let scope = json!({"type":"object","additionalProperties":false,"properties":{"instance":{"type":"string","maxLength":128},"revision":decimal},"required":["instance","revision"]});
             list.push(tool("cansim_configured_inspect", "Inspect the same configured virtual run used by the desktop. Passive; scope plus current session or null. Latest 128 observations/decisions with retained/omitted counts; use page for earlier observations. Does not start, advance or grant access.",json!({}),&[],true));
             list.push(tool("cansim_configured_page", "Read an immutable append-only observation range from the exact current configured run. No time advance. Offset is a zero-based observation index, not journal sequence. Stopped/replaced handles refuse; limit 1..128.",json!({"session_id":{"type":"string"},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":128}}),&["session_id","offset","limit"],true));
+            list.push(tool("cansim_configured_archive_list", "Admit background discovery of at most 128 host-directory configured recordings (scan cap 4096). Candidates are unverified until Open. Poll returned job ID; inspect latest job after a lost reply. No client paths or engine mutation.",json!({}),&[],true));
+            list.push(tool("cansim_configured_archive_open", "Admit background verification/reopen of a host-directory stopped configured recording ID. Poll job; returns frozen definition, original evidence and historical disposition, never a new simulation. Damaged/pending artifacts refuse. Result projection retains latest 128 observations/decisions; use archive_page with this Open job ID for earlier rows.",json!({"recording_id":{"type":"string","pattern":"^[0-9a-f]{64}$"}}),&["recording_id"],true));
+            list.push(tool("cansim_configured_archive_page", "Read original historical observations, decisions or bound signal samples from an exact completed Open job. No file reread or engine access. Zero-based offset, limit 1..128; original sequence/time retained. Expired job receipts refuse: explicitly reopen the recording ID.",json!({"job_id":{"type":"string"},"field":{"enum":["observations","decisions","signal_samples"]},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":128}}),&["job_id","field","offset","limit"],true));
+            list.push(tool("cansim_configured_archive_job", "Passively inspect an exact recording job: running/complete/failed, result/error. At most 16 receipts; latest is also in configured inspect. Admission is not completion. No retries, cancellation, deletion or source mutation.",json!({"job_id":{"type":"string"}}),&["job_id"],true));
             if self.allow_control {
+                list.push(tool("cansim_configured_archive_save", "Admit a background create-new save of the exact stopped configured run and frozen document, using inspected scope/session_id. Poll job. Never overwrites; writer failure preserves source report. Not continuous/crash-time recording. Admitted jobs may finish after access is disabled.",json!({"scope":scope,"session_id":{"type":"string"}}),&["scope","session_id"],false));
                 list.push(tool("cansim_configured_start", "Start the desktop's configured virtual run from inline bench JSON and exact inspected scope. Rejects an occupied owner. No Python/files/hardware. No portable signal binding is installed by this operation. Failed or lost replies require inspect, never automatic retry.",json!({"scope":scope,"document":{"type":"string","maxLength":32768}}),&["scope","document"],false));
                 list.push(tool("cansim_configured_operate", "Send a configured on-demand node or advance explicit virtual time on the exact shared run/revision. Admitted errors consume revision and may retain a partial prefix; inspect after error/lost reply. Does not change the project or grant hardware authority.",json!({"scope":scope,"session_id":{"type":"string"},"operation":{"oneOf":[{"type":"object","properties":{"kind":{"const":"send"},"nodeId":{"type":"string"}},"required":["kind","nodeId"],"additionalProperties":false},{"type":"object","properties":{"kind":{"const":"advance"},"deltaMs":{"type":"integer","minimum":0,"maximum":1000}},"required":["kind","deltaMs"],"additionalProperties":false}]}}),&["scope","session_id","operation"],false));
                 list.push(tool("cansim_configured_stop", "Stop and release the exact shared configured virtual run at inspected revision. Returns its final bounded observations; not a recording save. Does not stop another run or any hardware.",json!({"scope":scope,"session_id":{"type":"string"}}),&["scope","session_id"],false));
+            }
+            for entry in list.iter_mut().filter(|e| {
+                matches!(
+                    e["name"].as_str(),
+                    Some("cansim_configured_archive_list" | "cansim_configured_archive_open")
+                )
+            }) {
+                entry["annotations"]["idempotentHint"] = json!(false);
             }
         }
         if !self.has_capture() {

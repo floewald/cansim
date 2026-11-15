@@ -29,6 +29,7 @@ export interface BoundSignalSample {
 
 export interface ConfiguredScope {instance:string; revision:string}
 export interface ConfiguredReport {
+  session_id: string;
   scope: ConfiguredScope;
   project?: {panel?: {title:string; control_node:string; control_label:string; value_label:string; message:string; signal:string}; arxml_sha256: string; panel_source_sha256: string; signal_samples: BoundSignalSample[]};
   document_sha256: string;
@@ -50,7 +51,7 @@ export interface ConfiguredState {
 }
 
 type Operation = {kind:'send'; nodeId:string} | {kind:'advance'; deltaMs:number};
-type Handle = {sessionId: string; state: ConfiguredReport};
+type Handle = {sessionId: string; active?: boolean; state: ConfiguredReport};
 
 function checkReport(report: ConfiguredReport, digest?: string) {
   if (!/^[0-9a-f]{64}$/.test(report.document_sha256)
@@ -126,7 +127,7 @@ export class ConfiguredSession {
         && (current.sessionId === this.state.sessionId || (!current.state.running && current.state.scope.instance === this.state.report?.scope.instance && current.state.document_sha256 === this.state.report?.document_sha256))
         && current.state.document_sha256 === this.state.report?.document_sha256;
       this.publish({
-        sessionId:current?.state.running ? current.sessionId : null, report:current?.state ?? null,
+        sessionId:current && (current.active ?? current.state.running) ? current.sessionId : null, report:current?.state ?? null,
         ownsDocument, uncertain:recover?false:this.state.uncertain, error:recover?null:this.state.error,
       });
     } catch (error) {

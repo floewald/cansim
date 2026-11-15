@@ -228,3 +228,5 @@ pub use portable_project::{PortableProject, load_portable_project};
 
 mod shared_configured;
 pub use shared_configured::{ConfiguredScopeDto, ConfiguredWorkspace};
+
+mod configured_archive;

@@ -25,15 +25,13 @@ Documentation checks passed for 397 files; four historical snapshots retain
 their original payloads. No runtime or HIL changes. Inspect Git for merge status.
 
 Authorized batch: shared configured run → recording/reopen → authored regression
-scenarios → bounded historical queries. First branch `codex/shared-configured-run`
-from main `a68cd32`. Acceptance and checkpoint live in the existing
-[configured-measurement plan](configured-measurement-preparation.md#authorized-usable-tool-batch--2026-11-15).
-Shared configured owner implemented at `3ef09e6`; core/native/frontend checks
-and targeted review passed. Integrate this slice, then add explicit save/reopen
-of the stopped bounded run with its frozen configuration. Continuous capture
-and crash recovery during a run remain separate. Native visual checks wait for
-user availability; software/API work continues.
-No hardware action is part of this batch.
+scenarios → bounded historical queries. PR173 merged at `543e113`, with shared
+owner, full software gates and targeted review complete. Active second slice:
+`codex/configured-run-recordings` from that main. Acceptance/checkpoint in the
+[existing configured plan](configured-measurement-preparation.md#configured-recording-slice--2026-11-15).
+Implement background stopped-run Save, discovery/reopen and shared native/MCP
+access. Continuous capture is separate. Native visual checks await the user;
+no hardware operation is needed.
 
 ## Preserve these limits
 

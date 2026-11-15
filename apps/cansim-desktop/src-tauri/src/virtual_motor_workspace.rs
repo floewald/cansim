@@ -1164,6 +1164,11 @@ pub(crate) async fn enable_virtual_ai_access(
     tauri::async_runtime::spawn_blocking(move || {
         let settings = crate::recording_settings::resolve_for_start(&app)?;
         owner.bind_storage(settings.effective_directory().join("virtual-motor"))?;
+        configured
+            .0
+            .lock()
+            .map_err(|_| "measurement lock unavailable")?
+            .bind_archive_root(settings.effective_directory().join("configured-runs"))?;
         state.enable(&owner, &configured, mode)
     })
     .await

@@ -27,6 +27,24 @@ struct Stop {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ArchiveJob {
+    job_id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArchiveOpen {
+    recording_id: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArchivePage {
+    job_id: String,
+    field: String,
+    offset: usize,
+    limit: usize,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Page {
     session_id: String,
     offset: usize,
@@ -40,6 +58,11 @@ fn bounded(mut value: Value) -> Value {
         && let Some(state) = current.get_mut("state")
     {
         *state = bounded(state.take());
+    }
+    for key in ["result", "recording_job"] {
+        if let Some(nested) = value.get_mut(key) {
+            *nested = bounded(nested.take());
+        }
     }
     if let Some(state) = value.get_mut("state") {
         *state = bounded(state.take());
@@ -88,6 +111,22 @@ impl McpServer {
                 let _: Empty = params(Some(raw))?;
                 owner.inspect()?
             }
+            "cansim_configured_archive_list" => {
+                let _: Empty = params(Some(raw))?;
+                owner.archive_list()?
+            }
+            "cansim_configured_archive_open" => {
+                let p: ArchiveOpen = params(Some(raw))?;
+                owner.archive_open(&p.recording_id)?
+            }
+            "cansim_configured_archive_page" => {
+                let p: ArchivePage = params(Some(raw))?;
+                owner.archive_page(&p.job_id, &p.field, p.offset, p.limit)?
+            }
+            "cansim_configured_archive_job" => {
+                let p: ArchiveJob = params(Some(raw))?;
+                owner.archive_job(&p.job_id)?
+            }
             "cansim_configured_page" => {
                 let p: Page = params(Some(raw))?;
                 if !(1..=128).contains(&p.limit) {
@@ -106,6 +145,10 @@ impl McpServer {
                 );
             }
             _ if !self.allow_control => return Err("virtual control permission required".into()),
+            "cansim_configured_archive_save" => {
+                let p: Stop = params(Some(raw))?;
+                owner.archive_save(&p.scope, &p.session_id)?
+            }
             "cansim_configured_start" => {
                 let p: Start = params(Some(raw))?;
                 owner.start(&p.scope, &p.document, None)?
