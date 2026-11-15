@@ -175,5 +175,8 @@ signal pages (including rows omitted from MCP's summary). Frame-bound stopped
 engines retain an active owner handle until explicit Stop. Background receipt
 eviction is tested beyond 16 admissions; blocked storage leaves status accessible.
 Storage failure, stale scope, restart, pending/truncated files, read-only denial
-and real bridge save/reopen are covered. Final software gates pending; native
-visual acceptance and continuous recording remain unproven.
+and real bridge save/reopen are covered. Final gates PASS on code `417d1eb`, base `543e113`: 1,055 core tests via
+`cargo xtask check`, 156 native tests and strict lint, reference-runtime clean
+frontend install/build/full suite. Final toolbar guard received build/reset-suite
+recheck. Logs in `target/cansim/configured-archives/`. Native visual acceptance
+and continuous recording remain unproven.

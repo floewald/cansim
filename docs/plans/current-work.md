@@ -29,8 +29,10 @@ scenarios → bounded historical queries. PR173 merged at `543e113`, with shared
 owner, full software gates and targeted review complete. Active second slice:
 `codex/configured-run-recordings` from that main. Acceptance/checkpoint in the
 [existing configured plan](configured-measurement-preparation.md#configured-recording-slice--2026-11-15).
-Implement background stopped-run Save, discovery/reopen and shared native/MCP
-access. Continuous capture is separate. Native visual checks await the user;
+Code `417d1eb` completes background stopped-run Save, discovery/reopen and shared
+native/MCP access; full software gates and bounded review findings are closed.
+Integrate this slice, synchronize main, then implement authored regression
+scenarios and historical query filters. Continuous capture is separate. Native visual checks await the user;
 no hardware operation is needed.
 
 ## Preserve these limits
