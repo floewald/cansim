@@ -986,6 +986,10 @@ but not the document shape, leaving a client without repository access unable
 to construct valid input. Publish a bounded complete example or schema through
 the tool itself, then test retrieving that exact example and sending it through
 the actual validation operation. A guide alone is not tool discoverability.
+The configured-history review reinforced this for query tools: update the user
+reference and bundled workflow together, including exact handle substitution,
+units, pagination and absence semantics. Exercise the bundled example through
+the real bridge after substituting its completed Open ID.
 
 Separate catalog tests also exposed a potential same-clock temporary-root
 collision. Generate test roots with process identity, clock and a per-process

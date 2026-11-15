@@ -100,6 +100,41 @@ limit:128}` and follow `next_offset`/`has_more` for every original row.
 `field` also supports `decisions` and bound `signal_samples`. Offsets are array
 indexes; observation times are original virtual nanoseconds.
 
+For filtered observations, call `cansim_configured_archive_query` after Open is
+complete. Substitute the exact Open job ID (not the latest List/Save job):
+
+```json
+{
+  "job_id": "<completed-open-job-id>",
+  "filter": {
+    "source": "door_ecu",
+    "can_id": 769,
+    "from_ns": "0",
+    "to_ns": "100000000"
+  },
+  "offset": 0,
+  "limit": 128
+}
+```
+
+This selects the Body CAN example's `0x301` door frames during the first 100 ms.
+Every filter is optional; `{}` selects all observations. Filters combine with AND;
+source is exact, CAN ID is standard Classic data, and both time bounds are
+inclusive. Time inputs and returned original sequence/time are unsigned decimal
+strings, preserving u64 precision in JavaScript. Offset counts **matches**;
+reuse the same Open ID/filter and pass `next_offset` while `has_more` is true.
+`matched` counts all retained matches, `retained` counts the snapshot's original
+observations. An empty result proves only no match in that retained snapshot.
+Invalid ranges/limits and offsets beyond matches refuse; expired Open jobs need
+an explicit reopen. Querying never reads the live source, rereads disk or replays
+frames, and requires only read access. Disabling AI access rejects new queries.
+
+In **Recordings → Configured runs**, Open shows the first bounded page. Enter a
+Source, CAN ID (decimal or `0x`), or From/To nanoseconds and choose **Apply filters**.
+Blank fields impose no restriction. **Previous/Next** page the matches. Editing a
+filter clears the old result; a late reply cannot restore another selection.
+There is no automatic retry after a refused query.
+
 One file job runs at a time; 16 terminal receipts are retained. Expired jobs
 refuse: explicitly reopen the recording ID. List/Open require read access; Save
 requires virtual-control access. Disable fences new requests, but admitted

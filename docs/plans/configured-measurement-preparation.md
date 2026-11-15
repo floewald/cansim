@@ -223,3 +223,42 @@ remaining workspace all-target/doc tests, automation strict lint, formatting and
 docs checks (`core.log` + `core-resumed.log`). All 157 native tests/strict lint
 and reference clean frontend install/build/full suite passed. Logs are under
 `target/cansim/authored-scenarios/`. Native visual acceptance remains deferred.
+
+## Historical query slice — 2026-11-15
+
+Base `82c0a99` after PR175; branch `codex/configured-history-queries`.
+Outcome: filter immutable reopened configured observations by exact source,
+standard Classic CAN ID and inclusive virtual nanosecond bounds; page the matching
+rows through native UI and attached MCP. No new recorder, indexing, replay,
+decoding or physical access. The source is the existing maximum 1,024-frame
+configured archive; this is not a large-recording performance claim.
+
+Acceptance: application query preserves original order/sequence/bytes; offset
+counts matches, page limit 1..128; empty result is explicit, invalid bounds or
+out-of-range offset refuse. Decimal-string times at the boundary preserve u64
+precision. Query refers to an exact completed Open job and recording identity;
+foreign/expired/running jobs refuse. Reading never mutates the live engine or
+rereads storage. UI filters invalidate old results and late replies cannot replace
+another recording/filter selection. No matches means no match in retained data,
+not proof of physical silence or recording completeness.
+
+AI/API coverage: same application filter and archive adapter under both native
+command and read-only attached tool. Result includes query, job/recording identity,
+original rows, retained/matched counts and next offset. No retry or source access.
+Actual bridge roundtrip over a real saved/reopened file checks parity, strict
+input, revoked access and unchanged owner. Lowest-layer boundary/paging/precision
+regressions and frontend stale-selection tests precede one targeted review of
+identity, paging and absence semantics. Final core/native/frontend gate; native
+visual walkthrough remains pending. This completes the agreed four-slice batch.
+
+Query checkpoint: red-first application tests verify exact boundaries, filter-
+before-page ordering, empty/invalid cases and u64 precision. Real archive tests
+verify receipt eviction and queries after file removal; attached read-only MCP
+matches the native adapter and leaves an active run unchanged. Frontend model
+and actual component tests cover filter binding, match paging, exact strings,
+late/foreign replies and scoped empty results. One targeted Terra review found
+a missing working AI example; closed by the guide plus executable workflow
+example. Final gates PASS on code `994b369`, base `82c0a99`: 1,064 core tests
+via `cargo xtask check`, 157 native tests and strict lint, reference Node 24.21/
+npm 11.19 clean frontend install/build/full suite. Logs:
+`target/cansim/configured-history/`. Native visual acceptance remains deferred.

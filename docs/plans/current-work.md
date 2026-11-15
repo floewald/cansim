@@ -3,35 +3,35 @@
 Updated 2026-11-15. Inspect Git/worktree state before resuming; this file is not
 hardware permission and does not override another session's uncommitted work.
 
-## Integrated checkpoint
+## Software batch checkpoint
 
-- Main `99ae425`: [PR171](https://github.com/floewald/cansim/pull/171) adds optional
-  Tickets and bundled MCP workflow guidance after
-  [PR170](https://github.com/floewald/cansim/pull/170) made the reworked UI default.
-- Normal navigation is Bench → Tickets (optional) → Run. Jira import/drafts are
-  offline; no account, publication or arbitrary ticket execution is installed.
-- Tested code `499c7c4`: full core check, 156 native tests, native strict lint/build,
-  reference frontend checks and native Jira draft/navigation walkthrough passed.
-  Subsequent feature receipts change docs only. Evidence lives in the
-  [Jira plan](jira-cloud-ticket-foundation.md), not duplicated here.
-- Main is checked out in `cansim-workbench-reset`. The merged Jira branch remains
-  in `cansim-c5-fd-reference`. Do not delete or reset worktrees automatically.
+- [PR170](https://github.com/floewald/cansim/pull/170) made the reworked UI default;
+  [PR171](https://github.com/floewald/cansim/pull/171) added optional Tickets and
+  bundled AI workflows. Navigation remains Bench → Tickets (optional) → Run.
+- [PR172](https://github.com/floewald/cansim/pull/172) consolidated current docs;
+  397 Markdown sources remain, including intentionally preserved history.
+- [PR173](https://github.com/floewald/cansim/pull/173),
+  [PR174](https://github.com/floewald/cansim/pull/174) and
+  [PR175](https://github.com/floewald/cansim/pull/175) merged the shared configured
+  owner, explicit stopped-run archives and authored regression scenarios.
+- Final branch `codex/configured-history-queries` is based on main `82c0a99`.
+  Code `994b369` implements saved-history filters/paging through UI/MCP.
+  Full core gate (1,064 tests), native 157 tests/strict lint and reference frontend
+  clean install/build/full suite passed. Targeted review closed. Exact evidence
+  and boundaries are in the [configured plan](configured-measurement-preparation.md).
 
-## Documentation receipt and next candidate
+The agreed four-slice implementation batch is complete. Inspect the final
+branch's PR and actual Git state: if not integrated, merge only its verified head
+under the standing workflow, then synchronize main. Do not repeat completed
+implementation or gates for a docs-only receipt. Worktree is
+`cansim-workbench-reset`; preserve unrelated worktrees.
 
-[PR172](https://github.com/floewald/cansim/pull/172) consolidates current docs
-from base `99ae425`; see [its acceptance and evidence](documentation-consolidation.md).
-Documentation checks passed for 397 files; four historical snapshots retain
-their original payloads. No runtime or HIL changes. Inspect Git for merge status.
-
-Authorized batch: shared configured run → recording/reopen → authored regression
-scenarios → bounded historical queries. PR173 and PR174 merged; main `018abb3`.
-Active third slice `codex/authored-virtual-scenarios`, with acceptance in the
-[configured plan](configured-measurement-preparation.md#authored-scenario-slice--2026-11-15).
-Authored scenario code `7297a29` is verified with review closed and core/native/
-frontend evidence in that plan. Next: integrate this slice, synchronize main,
-then bounded saved-history filters. Native visual acceptance remains pending;
-no hardware work is planned.
+Next acceptance is the native walkthrough of configured run → Stop/Save → reopen/
+filter and Tickets scenario edit/save/run. This needs an available unlocked Mac;
+automated UI tests do not prove native rendering. No UI direction decision is
+being guessed. C5 physical acceptance, sustained recording performance, broader
+assertions/interchange, installer distribution and live Jira are separate scopes,
+not implicitly authorized by this completed batch.
 
 ## Preserve these limits
 
