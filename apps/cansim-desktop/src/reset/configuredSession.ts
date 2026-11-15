@@ -27,7 +27,9 @@ export interface BoundSignalSample {
   arxml_sha256: string;
 }
 
+export interface ConfiguredScope {instance:string; revision:string}
 export interface ConfiguredReport {
+  scope: ConfiguredScope;
   project?: {panel?: {title:string; control_node:string; control_label:string; value_label:string; message:string; signal:string}; arxml_sha256: string; panel_source_sha256: string; signal_samples: BoundSignalSample[]};
   document_sha256: string;
   network: string;
@@ -64,6 +66,8 @@ export class ConfiguredSession {
   state: ConfiguredState = {
     sessionId: null, report: null, ownsDocument: false, busy: false, uncertain: false, error: null,
   };
+  private epoch = 0;
+  private polling = false;
   private listeners = new Set<()=>void>();
   constructor(private invoke: Invoke) {}
 
@@ -77,9 +81,11 @@ export class ConfiguredSession {
 
   async start(document: string, bindingToken?: string | null) {
     if (this.state.busy || this.state.sessionId || this.state.uncertain) return false;
+    this.epoch++;
     this.publish({busy:true, ownsDocument:false, report:null, error:null});
     try {
-      const result = await this.invoke<Handle>('start_configured_measurement', {document, bindingToken:bindingToken ?? null});
+      const inspected = await this.invoke<{scope:ConfiguredScope}>('inspect_configured_workspace');
+      const result = await this.invoke<Handle>('start_configured_measurement', {scope:inspected.scope, document, bindingToken:bindingToken ?? null});
       checkReport(result.state);
       if (!result.sessionId || !result.state.running) throw Error('Invalid configured run reply');
       this.publish({sessionId:result.sessionId, ownsDocument:true, report:result.state});
@@ -93,9 +99,10 @@ export class ConfiguredSession {
   async operate(operation: Operation) {
     const {sessionId, report, busy, uncertain, ownsDocument} = this.state;
     if (!sessionId || !ownsDocument || !report?.running || busy || uncertain) return;
+    this.epoch++;
     this.publish({busy:true, error:null});
     try {
-      const next = await this.invoke<ConfiguredReport>('operate_configured_measurement', {sessionId, operation});
+      const next = await this.invoke<ConfiguredReport>('operate_configured_measurement', {scope:report.scope, sessionId, operation});
       checkReport(next, report.document_sha256);
       this.publish({report:next});
     } catch (error) {
@@ -103,30 +110,37 @@ export class ConfiguredSession {
     } finally { this.publish({busy:false}); }
   }
 
-  async refresh() {
-    if (this.state.busy) return;
-    this.publish({busy:true});
+  async refresh(recover = true) {
+    if (this.state.busy || this.polling) return;
+    this.polling = true;
+    const epoch = this.epoch;
+    if (recover) this.publish({busy:true});
     try {
       const current = await this.invoke<Handle | null>('current_configured_measurement');
+      if (epoch !== this.epoch) return;
       if (current) checkReport(current.state);
+      // An explicit Stop leaves a useful final report. Passive polls must not
+      // erase it just because the owner no longer has an active measurement.
+      if (!current && !this.state.sessionId && !recover) return;
       const ownsDocument = !!current && this.state.ownsDocument
-        && current.sessionId === this.state.sessionId
+        && (current.sessionId === this.state.sessionId || (!current.state.running && current.state.scope.instance === this.state.report?.scope.instance && current.state.document_sha256 === this.state.report?.document_sha256))
         && current.state.document_sha256 === this.state.report?.document_sha256;
       this.publish({
-        sessionId:current?.sessionId ?? null, report:current?.state ?? null,
-        ownsDocument, uncertain:false, error:null,
+        sessionId:current?.state.running ? current.sessionId : null, report:current?.state ?? null,
+        ownsDocument, uncertain:recover?false:this.state.uncertain, error:recover?null:this.state.error,
       });
     } catch (error) {
-      this.publish({uncertain:true, error:String(error)});
-    } finally { this.publish({busy:false}); }
+      if (epoch === this.epoch) this.publish({uncertain:true, error:String(error)});
+    } finally { this.polling = false; if (recover) this.publish({busy:false}); }
   }
 
   async stop() {
     const {sessionId, report, busy} = this.state;
     if (!sessionId || busy) return;
+    this.epoch++;
     this.publish({busy:true, error:null});
     try {
-      const next = await this.invoke<ConfiguredReport>('stop_configured_measurement', {sessionId});
+      const next = await this.invoke<ConfiguredReport>('stop_configured_measurement', {scope:report?.scope, sessionId});
       checkReport(next, report?.document_sha256);
       this.publish({report:next, sessionId:null, uncertain:false});
     } catch (error) {

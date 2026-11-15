@@ -663,6 +663,19 @@ impl McpServer {
             return Ok(response);
         }
         self.require_live()?;
+        if matches!(
+            name,
+            "cansim_configured_inspect"
+                | "cansim_configured_start"
+                | "cansim_configured_operate"
+                | "cansim_configured_stop"
+                | "cansim_configured_page"
+        ) {
+            return Ok(match self.configured_call(name, raw) {
+                Ok(value) => result(value),
+                Err(error) => execution_error(error),
+            });
+        }
         if name == "cansim_workflow_guide" {
             let _: Empty = params(Some(raw))?;
             return Ok(result(crate::workflow_guide::guide(&allowed_tools)));
@@ -1209,6 +1222,17 @@ impl McpServer {
     }
     pub(crate) fn tool_catalogue(&self) -> Vec<Value> {
         let mut list = catalogue(self.allow_control, self.is_shared(), self.recording_jobs());
+        if self.has_configured() {
+            let decimal = json!({"type":"string","maxLength":20,"pattern":"^[0-9]+$"});
+            let scope = json!({"type":"object","additionalProperties":false,"properties":{"instance":{"type":"string","maxLength":128},"revision":decimal},"required":["instance","revision"]});
+            list.push(tool("cansim_configured_inspect", "Inspect the same configured virtual run used by the desktop. Passive; scope plus current session or null. Latest 128 observations/decisions with retained/omitted counts; use page for earlier observations. Does not start, advance or grant access.",json!({}),&[],true));
+            list.push(tool("cansim_configured_page", "Read an immutable append-only observation range from the exact current configured run. No time advance. Offset is a zero-based observation index, not journal sequence. Stopped/replaced handles refuse; limit 1..128.",json!({"session_id":{"type":"string"},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":128}}),&["session_id","offset","limit"],true));
+            if self.allow_control {
+                list.push(tool("cansim_configured_start", "Start the desktop's configured virtual run from inline bench JSON and exact inspected scope. Rejects an occupied owner. No Python/files/hardware. No portable signal binding is installed by this operation. Failed or lost replies require inspect, never automatic retry.",json!({"scope":scope,"document":{"type":"string","maxLength":32768}}),&["scope","document"],false));
+                list.push(tool("cansim_configured_operate", "Send a configured on-demand node or advance explicit virtual time on the exact shared run/revision. Admitted errors consume revision and may retain a partial prefix; inspect after error/lost reply. Does not change the project or grant hardware authority.",json!({"scope":scope,"session_id":{"type":"string"},"operation":{"oneOf":[{"type":"object","properties":{"kind":{"const":"send"},"nodeId":{"type":"string"}},"required":["kind","nodeId"],"additionalProperties":false},{"type":"object","properties":{"kind":{"const":"advance"},"deltaMs":{"type":"integer","minimum":0,"maximum":1000}},"required":["kind","deltaMs"],"additionalProperties":false}]}}),&["scope","session_id","operation"],false));
+                list.push(tool("cansim_configured_stop", "Stop and release the exact shared configured virtual run at inspected revision. Returns its final bounded observations; not a recording save. Does not stop another run or any hardware.",json!({"scope":scope,"session_id":{"type":"string"}}),&["scope","session_id"],false));
+            }
+        }
         if !self.has_capture() {
             return list;
         }

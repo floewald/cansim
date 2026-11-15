@@ -1609,6 +1609,7 @@ fn main() {
             portable_project::release_portable_project,
             source_folder::inspect_workbench_source_folder,
             source_folder::reveal_workbench_source_folder,
+            configured_measurement::inspect_configured_workspace,
             configured_measurement::start_configured_measurement,
             configured_measurement::operate_configured_measurement,
             configured_measurement::stop_configured_measurement,

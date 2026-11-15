@@ -24,13 +24,12 @@ from base `99ae425`; see [its acceptance and evidence](documentation-consolidati
 Documentation checks passed for 397 files; four historical snapshots retain
 their original payloads. No runtime or HIL changes. Inspect Git for merge status.
 
-Start subsequent work from synchronized main. The recommended next feature
-is the [backlog's first row](../backlog.md#recommended-next-delivery-order):
-shared configured-run recording and AI access to the same live measurement.
-First define a bounded ownership/recording/API slice against
-[configured measurement](configured-measurement-preparation.md) and the
-[packaged AI limitations](../user-guide/packaged-ai-workflows.md).
-This recommendation is not an implemented feature or an approved new contract.
+Authorized batch: shared configured run → recording/reopen → authored regression
+scenarios → bounded historical queries. First branch `codex/shared-configured-run`
+from main `a68cd32`. Acceptance and checkpoint live in the existing
+[configured-measurement plan](configured-measurement-preparation.md#authorized-usable-tool-batch--2026-11-15).
+Native visual checks wait for user availability; software/API work continues.
+No hardware action is part of this batch.
 
 ## Preserve these limits
 

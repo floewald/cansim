@@ -4,6 +4,8 @@
 //! an explicitly attached capture profile exposes finite, host-approved receive
 //! and managed receipt export, never arbitrary device or filesystem access.
 
+mod configured_runtime;
+pub use configured_runtime::ConfiguredOwner;
 mod capture_runtime;
 mod workflow_guide;
 pub use capture_runtime::{
@@ -261,6 +263,7 @@ pub struct McpServer {
     pub(crate) backend: Backend,
     pub(crate) allow_control: bool,
     pub(crate) capture: Option<CaptureApi>,
+    pub(crate) configured: Option<ConfiguredOwner>,
     pub(crate) allow_physical_capture: bool,
     pub(crate) instance: String,
     initialized: bool,
@@ -331,6 +334,7 @@ impl McpServer {
             backend,
             allow_control,
             capture: None,
+            configured: None,
             allow_physical_capture: false,
             instance,
             initialized: false,

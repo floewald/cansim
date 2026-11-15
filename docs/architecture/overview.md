@@ -8,6 +8,19 @@ it must not own capture, timing, or protocol truth.
 
 ## Current implementation boundary
 
+Configured measurements now have one application-owned `SharedConfiguredRun`.
+Native commands and optional attached MCP share the same `ConfiguredWorkspace`
+adapter instance, including frozen portable bindings. Instance/run/revision
+checks serialize mutations; admitted errors consume a revision and preserve
+any original partial prefix. Passive reads do not advance time. The existing
+AI bridge rechecks its lease under the configured owner lock and synchronizes
+Disable there as well as at the motor owner. No lock is held across network I/O.
+One terminal report is retained separately from active authority until the next
+Start; old handles cannot control replacements. MCP returns bounded projections
+and active observation pages. This is not recording or physical authority.
+See [the configured owner acceptance](../plans/configured-measurement-preparation.md#authorized-usable-tool-batch--2026-11-15).
+
+
 The [offline Jira foundation](../user-guide/jira-ticket.md) keeps local ticket
 snapshots and one-shot publication state in the application. An outward
 `cansim-ticket-jira` adapter owns Cloud v3 JSON and fixed request paths through an

@@ -93,3 +93,48 @@ Project → Open project folder… → Use Door example → Open project, then
 Run → Start → Lock → Step → Lock. Inspect original frame #7, the replay
 decision and Project → Configuration source. Software tests, the packaged
 terminal and MCP runs do not establish this visual result or physical HIL.
+
+## Authorized usable-tool batch — 2026-11-15
+
+Base `a68cd32`, first branch `codex/shared-configured-run`. User authorizes the
+four recommended software outcomes through the next real blocker: shared live
+configured owner; recording/reopen; authored regression scenarios; historical
+queries. Integrate independently verified slices before branching the next.
+No hardware operation is needed. Native visual acceptance is deferred until the
+user is available; browserless/native-command/MCP evidence is explicit.
+
+First slice: move configured lifecycle into an application owner, consumed by
+native and optional attached MCP through the exact same adapter instance.
+Preserve portable-project bindings, existing simulation semantics and bounds.
+Every mutation checks instance/run/revision; failed admitted operations consume
+a revision because bounded execution can retain a partial prefix. Reads never
+advance time. Explicit read-only/control grants and revocation apply to the
+configured owner too. No new recording format, source or physical authority.
+
+Acceptance and boundary evidence:
+
+- Application lifecycle: one active run, stable original frames, monotonic
+  revision; stale/foreign selections and duplicate Start refuse without effects.
+- Native/MCP composition: native Start → MCP Send/Advance → native same report;
+  reverse direction, read-only refusal, revoke, replaced identity and concurrent
+  same-revision mutation. Real loopback and stdio forwarding, no fallback owner.
+- UI command client forwards current scope, refreshes externally changed state
+  and retains uncertainty after a lost mutation; automated component evidence.
+- Bounded existing 1,024-frame profile, no wall-time execution or filesystem
+  work while holding the owner lock. Export/recording is the next slice.
+- One adversarial review of CAS/revocation/identity before core, native and
+  affected frontend final gates. No native visual or HIL claim.
+
+AI/API impact: covered by attached configured inspect/start/operate/stop tools,
+strict schemas and embedded workflow guidance. Standalone finite execution stays
+explicitly separate; no tool implicitly enables a bridge or another owner.
+
+Shared-owner checkpoint: application red-first scope/failed-operation regression
+passes. Actual stdio → authenticated bridge → shared adapter tests prove both
+mutation directions, exact raw/scope equality, read-only refusal, competing CAS,
+EOF and Disable preserving the run. Native portable bindings remain frozen.
+Frontend regressions prove scope forwarding, terminal evidence after external
+Stop, explicit uncertainty recovery and rejection of late passive replies.
+One targeted Terra read-only review passed ownership/CAS/revocation; subsequent
+terminal-snapshot follow-up retains no active authority and has focused tests.
+Final gates pending. Recording/scenarios/queries remain the next batch slices.
