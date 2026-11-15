@@ -262,3 +262,34 @@ example. Final gates PASS on code `994b369`, base `82c0a99`: 1,064 core tests
 via `cargo xtask check`, 157 native tests and strict lint, reference Node 24.21/
 npm 11.19 clean frontend install/build/full suite. Logs:
 `target/cansim/configured-history/`. Native visual acceptance remains deferred.
+
+
+## Native batch acceptance — 2026-11-15
+
+Verified the unchanged product tree at main `195e891` (PR176) using an isolated
+`Cansim Batch Acceptance` native wrapper and Vite port 1436, with fresh application
+settings. Native build passed; log:
+`target/cansim/configured-history/native-walkthrough-build.log`. Receipt branch
+`codex/configured-native-acceptance` changes documentation only.
+
+Tickets → Scenarios: the owned missing-door example produced FAIL with zero
+observations. Editing cleared the old verdict. Adding an explicit `door_ecu`
+send before the 100 ms advance produced PASS with one original observation and
+two completed operations. Native Save created a new local JSON file; replacing
+the editor with the example and explicitly reopening that file restored the
+correction without running it. Explicit Run produced the same passing counts.
+
+Configured Body CAN bench: Start, one Lock command, 100 ms Advance, Stop, then
+Save completed. Catalogue refresh and Open of recording prefix `40dc3f86f7f5`
+retained two original observations: sequence 3/source `lock_switch`/ID 0x301/
+`01 00 01 FF E0 BC 92 3D`, and sequence 7/source `door_ecu`/ID 0x302/`02 00`, both
+at virtual time 0. The saved definition remained inspectable. Filtering 0x302
+returned only original sequence 7. Editing the filter cleared prior rows;
+filtering 0x7ff returned an explicit zero-match result with the retained-data
+limitation. Previous/Next were disabled for these small results.
+
+End state: configured run stopped, saved archive open. No physical connection,
+serial command, flash or external account access occurred. This closes the
+previously deferred native walkthrough for the four-slice batch. It does not
+add manual large-page/restart coverage (automated tests cover those), long-run
+performance evidence, accessibility certification or physical acceptance.

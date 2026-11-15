@@ -14,24 +14,26 @@ hardware permission and does not override another session's uncommitted work.
   [PR174](https://github.com/floewald/cansim/pull/174) and
   [PR175](https://github.com/floewald/cansim/pull/175) merged the shared configured
   owner, explicit stopped-run archives and authored regression scenarios.
-- Final branch `codex/configured-history-queries` is based on main `82c0a99`.
-  Code `994b369` implements saved-history filters/paging through UI/MCP.
-  Full core gate (1,064 tests), native 157 tests/strict lint and reference frontend
-  clean install/build/full suite passed. Targeted review closed. Exact evidence
-  and boundaries are in the [configured plan](configured-measurement-preparation.md).
+- [PR176](https://github.com/floewald/cansim/pull/176) merged saved-history
+  filters/paging through UI/MCP at main `195e891`. Full core gate (1,064 tests),
+  native 157 tests/strict lint and reference frontend clean install/build/full
+  suite passed. Targeted review closed.
+- Native acceptance on main `195e891` passed on 2026-11-15: configured Start →
+  send → Stop/Save → reopen/filter, and Tickets scenario fail/edit/pass/save/
+  reopen. Exact observations and limits are in the
+  [configured plan](configured-measurement-preparation.md).
 
-The agreed four-slice implementation batch is complete. Inspect the final
-branch's PR and actual Git state: if not integrated, merge only its verified head
-under the standing workflow, then synchronize main. Do not repeat completed
-implementation or gates for a docs-only receipt. Worktree is
-`cansim-workbench-reset`; preserve unrelated worktrees.
+The agreed four-slice implementation batch and its native walkthrough are
+complete. The documentation receipt branch is `codex/configured-native-acceptance`
+in `cansim-workbench-reset`, based on `195e891`. Inspect its actual integration
+state before resuming; do not repeat completed gates for this docs-only receipt.
+Preserve unrelated worktrees.
 
-Next acceptance is the native walkthrough of configured run → Stop/Save → reopen/
-filter and Tickets scenario edit/save/run. This needs an available unlocked Mac;
-automated UI tests do not prove native rendering. No UI direction decision is
-being guessed. C5 physical acceptance, sustained recording performance, broader
-assertions/interchange, installer distribution and live Jira are separate scopes,
-not implicitly authorized by this completed batch.
+The user narrowed live Jira to server setup and read-only lookup by ticket key,
+showing brief ticket text and signal references. Cloud versus company-hosted
+Jira is still an open choice; see the [Jira plan](jira-cloud-ticket-foundation.md).
+C5 physical native/MCP acceptance, sustained recording performance, broader
+assertions/interchange and installer distribution remain separate scopes.
 
 ## Preserve these limits
 
