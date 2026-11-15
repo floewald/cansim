@@ -123,6 +123,10 @@ impl McpServer {
                 let p: ArchivePage = params(Some(raw))?;
                 owner.archive_page(&p.job_id, &p.field, p.offset, p.limit)?
             }
+            "cansim_configured_archive_query" => {
+                let p: cansim_workspace_local::ConfiguredHistoryQueryDto = params(Some(raw))?;
+                owner.archive_query(&p)?
+            }
             "cansim_configured_archive_job" => {
                 let p: ArchiveJob = params(Some(raw))?;
                 owner.archive_job(&p.job_id)?

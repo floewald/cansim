@@ -175,6 +175,18 @@ pub(crate) fn configured_recording_job(
         .archive_job(&job_id)
 }
 
+#[tauri::command]
+pub(crate) fn query_configured_recording(
+    owner: tauri::State<'_, NativeConfiguredMeasurement>,
+    query: cansim_workspace_local::ConfiguredHistoryQueryDto,
+) -> Result<Value, String> {
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .archive_query(&query)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

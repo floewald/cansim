@@ -1619,6 +1619,7 @@ fn main() {
             configured_measurement::list_configured_recordings,
             configured_measurement::open_configured_recording,
             configured_measurement::configured_recording_job,
+            configured_measurement::query_configured_recording,
             configured_measurement::start_configured_measurement,
             configured_measurement::operate_configured_measurement,
             configured_measurement::stop_configured_measurement,

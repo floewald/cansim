@@ -25,13 +25,11 @@ Documentation checks passed for 397 files; four historical snapshots retain
 their original payloads. No runtime or HIL changes. Inspect Git for merge status.
 
 Authorized batch: shared configured run → recording/reopen → authored regression
-scenarios → bounded historical queries. PR173 and PR174 merged; main `018abb3`.
-Active third slice `codex/authored-virtual-scenarios`, with acceptance in the
-[configured plan](configured-measurement-preparation.md#authored-scenario-slice--2026-11-15).
-Authored scenario code `7297a29` is verified with review closed and core/native/
-frontend evidence in that plan. Next: integrate this slice, synchronize main,
-then bounded saved-history filters. Native visual acceptance remains pending;
-no hardware work is planned.
+scenarios → bounded historical queries. PR173–175 merged; main `82c0a99`.
+Active final slice `codex/configured-history-queries`; acceptance in the
+[configured plan](configured-measurement-preparation.md#historical-query-slice--2026-11-15).
+Next: red-first application filters, immutable archive UI/MCP query, targeted
+review and final gates. Native visual acceptance remains pending; no hardware work.
 
 ## Preserve these limits
 

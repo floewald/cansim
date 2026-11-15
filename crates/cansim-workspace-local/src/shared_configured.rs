@@ -138,6 +138,14 @@ impl ConfiguredWorkspace {
             json!({"job_id":job,"recording_id":snapshot["recording_id"],"field":field,"rows":rows[offset..end],"next_offset":end,"retained":rows.len(),"has_more":end<rows.len(),"historical":true,"clock":"virtual","observation_time_unit":"ns"}),
         )
     }
+    /// Read from the exact verified Open receipt, never a replacement/latest job.
+    pub fn archive_query(&self, query: &crate::ConfiguredHistoryQueryDto) -> Result<Value, String> {
+        let receipt = self.archives.get(&query.job_id)?;
+        if receipt["kind"] != "open" || receipt["phase"] != "complete" {
+            return Err("completed open job required".into());
+        }
+        crate::configured_history::query_snapshot(&receipt["result"], query)
+    }
     pub fn archive_job(&self, id: &str) -> Result<Value, String> {
         self.archives.get(id)
     }

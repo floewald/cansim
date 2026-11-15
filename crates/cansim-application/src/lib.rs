@@ -1653,3 +1653,8 @@ pub use configured_scenario::{
     ScenarioAssertion, ScenarioCheck, ScenarioReport, ScenarioStep, run_configured_scenario,
     validate_configured_scenario,
 };
+
+mod configured_history;
+pub use configured_history::{
+    ConfiguredHistoryFilter, ConfiguredHistoryPage, query_configured_history,
+};

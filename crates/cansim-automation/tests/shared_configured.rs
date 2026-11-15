@@ -302,11 +302,93 @@ fn attached_archive_jobs_save_native_stop_and_reopen_original_evidence() {
         json!({"job_id":"foreign","field":"observations","offset":0,"limit":128}),
     );
     assert_eq!(wrong["isError"], true);
+    let filters = json!({"source":"door_ecu","from_ns":"0","to_ns":"0"});
+    let query = json!({"job_id":open_job,"filter":filters,"offset":0,"limit":128});
+    {
+        let mut o = owner.lock().unwrap();
+        let scope = o.scope();
+        o.start(&scope, DOC, None).unwrap();
+    }
+    let before = owner.lock().unwrap().inspect().unwrap();
+    let filtered = call(
+        &mut client,
+        "cansim_configured_archive_query",
+        query.clone(),
+    );
+    assert_eq!(filtered["isError"], false, "{filtered}");
+    let native = owner
+        .lock()
+        .unwrap()
+        .archive_query(&serde_json::from_value(query.clone()).unwrap())
+        .unwrap();
+    assert_eq!(filtered["structuredContent"], native);
+    assert_eq!(
+        native["rows"][0]["sequence"],
+        stopped["observations"][0]["sequence"]
+            .as_u64()
+            .unwrap()
+            .to_string()
+    );
+    assert_eq!(native["matched"], 141);
+    let guide = call(&mut client, "cansim_workflow_guide", json!({}));
+    let flow = guide["structuredContent"]["workflows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "configured_history")
+        .unwrap();
+    assert_eq!(flow["available"], true);
+    let mut example = flow["example"]["arguments"].clone();
+    example["job_id"] = open_job.clone();
+    let example_report = call(
+        &mut client,
+        flow["example"]["tool"].as_str().unwrap(),
+        example,
+    );
+    assert_eq!(example_report["isError"], false, "{example_report}");
+    assert_eq!(example_report["structuredContent"]["matched"], 141);
+
+    let tail = call(&mut client, "cansim_configured_archive_query", {
+        let mut q = query.clone();
+        q["offset"] = json!(128);
+        q
+    });
+    assert_eq!(
+        tail["structuredContent"]["rows"].as_array().unwrap().len(),
+        13
+    );
+    assert_eq!(tail["structuredContent"]["has_more"], false);
+    for patch in [
+        json!({"filter":{"source":"absent"}}),
+        json!({"filter":{"can_id":2047}}),
+    ] {
+        let mut q = query.clone();
+        q["filter"] = patch["filter"].clone();
+        let empty = call(&mut client, "cansim_configured_archive_query", q);
+        assert_eq!(empty["structuredContent"]["matched"], 0);
+    }
+    for (key, val) in [
+        ("job_id", json!("foreign")),
+        ("limit", json!(129)),
+        ("offset", json!(142)),
+        ("filter", json!({"from_ns":"1","to_ns":"0"})),
+        ("filter", json!({"from_ns":1})),
+        ("filter", json!({"can_id":2048})),
+        ("filter", json!({"extra":true})),
+    ] {
+        let mut invalid = query.clone();
+        invalid[key] = val;
+        assert_eq!(
+            call(&mut client, "cansim_configured_archive_query", invalid)["isError"],
+            true
+        );
+    }
+    assert_eq!(owner.lock().unwrap().inspect().unwrap(), before);
     assert_eq!(opened["document"], DOC);
     assert_eq!(opened["historical"], true);
     assert_eq!(
         owner.lock().unwrap().current().unwrap().unwrap()["state"],
-        stopped
+        before["current"]["state"]
     );
     let invalid = call(
         &mut client,
@@ -315,5 +397,13 @@ fn attached_archive_jobs_save_native_stop_and_reopen_original_evidence() {
     );
     assert_eq!(invalid["isError"], true);
     readonly.close().unwrap();
+    assert!(
+        client
+            .call_tool(
+                "cansim_configured_archive_query",
+                &serde_json::value::to_raw_value(&query).unwrap()
+            )
+            .is_err()
+    );
     std::fs::remove_dir_all(root).unwrap();
 }

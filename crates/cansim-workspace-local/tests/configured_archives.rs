@@ -105,3 +105,43 @@ fn failed_storage_preserves_source_and_stale_save_cannot_target_replacement() {
     assert!(o.archive_save(&scope, id).is_err());
     std::fs::remove_dir_all(parent).unwrap();
 }
+
+#[test]
+fn query_requires_completed_open_and_expired_receipts_cannot_retarget() {
+    use cansim_workspace_local::{ConfiguredHistoryFilterDto, ConfiguredHistoryQueryDto};
+    let root = directory();
+    let mut o = ConfiguredWorkspace::default();
+    o.bind_archive_root(root.clone()).unwrap();
+    let start = o
+        .start(
+            &o.scope(),
+            include_str!("../../../examples/servo-workbench/body-can.bench.json"),
+            None,
+        )
+        .unwrap();
+    let id = start["sessionId"].as_str().unwrap();
+    o.stop(&o.scope(), id).unwrap();
+    let save = o.archive_save(&o.scope(), id).unwrap();
+    let saved = wait(&o, save["id"].as_str().unwrap());
+    let mut q = ConfiguredHistoryQueryDto {
+        job_id: save["id"].as_str().unwrap().into(),
+        filter: ConfiguredHistoryFilterDto::default(),
+        offset: 0,
+        limit: 128,
+    };
+    assert!(o.archive_query(&q).unwrap_err().contains("completed open"));
+    let job = o
+        .archive_open(saved["result"]["recording_id"].as_str().unwrap())
+        .unwrap();
+    wait(&o, job["id"].as_str().unwrap());
+    q.job_id = job["id"].as_str().unwrap().into();
+    assert_eq!(o.archive_query(&q).unwrap()["matched"], 0);
+    // File removal after Open cannot change the verified snapshot being queried.
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(o.archive_query(&q).unwrap()["matched"], 0);
+    for _ in 0..16 {
+        let j = o.archive_list().unwrap();
+        wait(&o, j["id"].as_str().unwrap());
+    }
+    assert!(o.archive_query(&q).is_err());
+}
