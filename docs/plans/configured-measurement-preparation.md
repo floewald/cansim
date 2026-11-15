@@ -142,3 +142,41 @@ Final gates PASS against code `3ef09e6`, base `a68cd32`: full core check, all
 install/build/full frontend suite. Logs: `target/cansim/shared-configured/`.
 The final core gate includes the additional queued-revocation/tail-bounds tests.
 No native visual/HIL claim. Recording/scenarios/queries remain the next slices.
+
+## Configured recording slice — 2026-11-15
+
+Base `543e113` after PR173; branch `codex/configured-run-recordings`. Add an
+explicit background Save for the stopped bounded configured run, catalogue
+discovery after restart, and immutable reopen through shared native/MCP services.
+Reuse the configured original observation/report projection and exact frozen
+bench document; keep this private configured snapshot distinct from motor and
+physical formats. No additional simulation, live durability, continuous intake,
+replay or universal power-loss guarantee. Maximum source remains 1,024 frames.
+
+Acceptance: original frames/decisions/time/definition identity survive real-file
+save/reopen; active/wrong/stale saves refuse; create-new storage never overwrites;
+truncated/corrupt/pending artifacts never claim completion; write failure leaves
+source evidence available. File work runs on a bounded background job, with
+passive progress/results and no storage under the run mutex. One job in flight;
+16 terminal job receipts retained; no lifetime connection limit. Host Settings
+binds the directory, clients receive IDs, never arbitrary paths. Catalogue
+candidates are not verified until Open. Native Save and saved-recording view
+use these services; final visual acceptance remains pending availability.
+
+AI/API: attached tools for save, list/open jobs and job inspection. Saving needs
+virtual-control access and exact terminal scope; immutable list/open requires
+read access. Disable fences new admission; admitted jobs can finish. Lost replies
+require job inspection rather than replay. Deterministic real-file, blocked-writer
+and actual bridge composition regressions precede one bounded review/final gate.
+
+Review findings closed with red-first regressions: failed Open clears the prior
+selection, and completed Open jobs expose bounded original observation/decision/
+signal pages (including rows omitted from MCP's summary). Frame-bound stopped
+engines retain an active owner handle until explicit Stop. Background receipt
+eviction is tested beyond 16 admissions; blocked storage leaves status accessible.
+Storage failure, stale scope, restart, pending/truncated files, read-only denial
+and real bridge save/reopen are covered. Final gates PASS on code `417d1eb`, base `543e113`: 1,055 core tests via
+`cargo xtask check`, 156 native tests and strict lint, reference-runtime clean
+frontend install/build/full suite. Final toolbar guard received build/reset-suite
+recheck. Logs in `target/cansim/configured-archives/`. Native visual acceptance
+and continuous recording remain unproven.

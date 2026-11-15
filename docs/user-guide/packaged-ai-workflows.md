@@ -58,11 +58,12 @@ Stop uses `{scope, session_id}` and releases the active run; a terminal snapshot
 remains visible until replacement. It is not a saved recording.
 
 Inspect returns `current: null` before the first run, or a session and state;
-`state.running` distinguishes active from terminal history. Reports include the
+`current.active` identifies the owned run, even when a frame bound stops its
+engine (`state.running: false`). Explicit Stop releases that owner. Reports include the
 latest 128 observations/decisions plus retained/omitted counts. While the run is
 active, page with `{session_id, offset:0, limit:128}` for original observation
 ranges. Offsets are observation indexes, not journal sequences. Stopped handles
-cannot page or mutate; retain needed evidence before Stop.
+cannot use live paging or mutate; save the terminal run for historical access.
 
 Foreign/stale scope and simultaneous same-revision mutations refuse. An admitted
 error consumes a revision because a bounded operation may retain partial facts.
@@ -79,3 +80,30 @@ argument rejection, and unchanged desktop owner revision. This establishes the
 bundled protocol workflow, not compatibility with every AI client or a signed
 installer on every OS. Distribute the companion, editable example folders and
 matching version information together; live account setup remains separate.
+
+Configured recordings use explicit **Stop → Save recording → Recordings →
+Configured runs**. Save stores the frozen definition and original bounded report;
+it does not make the preceding live run crash-durable. Refresh lists candidates;
+Open verifies them before showing immutable historical observations. The private
+`.cscr` files live under the Settings recording directory's `configured-runs`
+folder. Existing files are never overwritten.
+
+For MCP, call `cansim_configured_archive_save` with the terminal `{scope,
+session_id}`. Poll `cansim_configured_archive_job` with `{job_id}` until
+`complete` or `failed`. Admission alone is not success. After restart, call
+`cansim_configured_archive_list`, poll its job, then open a returned
+`recording_id` with `cansim_configured_archive_open` and poll again.
+Open results include the frozen document and latest 128 projected rows; use
+`cansim_configured_archive_page` with `{job_id, field:"observations", offset:0,
+limit:128}` and follow `next_offset`/`has_more` for every original row.
+`field` also supports `decisions` and bound `signal_samples`. Offsets are array
+indexes; observation times are original virtual nanoseconds.
+
+One file job runs at a time; 16 terminal receipts are retained. Expired jobs
+refuse: explicitly reopen the recording ID. List/Open require read access; Save
+requires virtual-control access. Disable fences new requests, but admitted
+storage work can finish. Lost admission replies require inspecting the latest
+`recording_job`, which may belong to another client; never silently replay Save.
+Corrupt/truncated files and surviving publication markers refuse clean Open.
+The 8 MiB snapshot bound and 1,024-frame source bound remain; file synchronization
+and read-back are not a universal power-loss guarantee.

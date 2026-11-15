@@ -184,3 +184,136 @@ fn readonly_cannot_mutate_and_same_revision_race_has_one_winner() {
     );
     bridge.close().unwrap();
 }
+
+#[test]
+fn attached_archive_jobs_save_native_stop_and_reopen_original_evidence() {
+    let root = std::env::temp_dir().join(format!(
+        "configured-mcp-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let owner = Arc::new(Mutex::new(ConfiguredWorkspace::default()));
+    let (stopped, id, scope) = {
+        let mut o = owner.lock().unwrap();
+        o.bind_archive_root(root.clone()).unwrap();
+        let scope = o.scope();
+        let start = o.start(&scope, DOC, None).unwrap();
+        let id = start["sessionId"].as_str().unwrap().to_owned();
+        let scope = o.scope();
+        o.operate(
+            &scope,
+            &id,
+            ConfiguredOperation::Send {
+                node_id: "door_ecu".into(),
+            },
+        )
+        .unwrap();
+        for _ in 0..140 {
+            let scope = o.scope();
+            o.operate(
+                &scope,
+                &id,
+                ConfiguredOperation::Send {
+                    node_id: "door_ecu".into(),
+                },
+            )
+            .unwrap();
+        }
+        let scope = o.scope();
+        let stopped = o.stop(&scope, &id).unwrap();
+        (stopped, id, o.scope())
+    };
+    let motor = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let mut bridge =
+        DesktopBridge::start_with_configured(motor.clone(), true, owner.clone()).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    fn completed(client: &mut DesktopClient, admitted: Value) -> Value {
+        assert_eq!(admitted["isError"], false, "{admitted}");
+        let id = &admitted["structuredContent"]["id"];
+        for _ in 0..1000 {
+            let r = call(
+                client,
+                "cansim_configured_archive_job",
+                json!({"job_id":id}),
+            );
+            assert_eq!(r["isError"], false, "{r}");
+            if r["structuredContent"]["phase"] != "running" {
+                assert_eq!(r["structuredContent"]["phase"], "complete", "{r}");
+                return r["structuredContent"]["result"].clone();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        panic!("job timeout")
+    }
+    let admitted = call(
+        &mut client,
+        "cansim_configured_archive_save",
+        json!({"scope":scope,"session_id":id}),
+    );
+    let saved = completed(&mut client, admitted);
+    bridge.close().unwrap();
+    let mut readonly = DesktopBridge::start_with_configured(motor, false, owner.clone()).unwrap();
+    let mut client = DesktopClient::connect(&readonly.endpoint(), readonly.token()).unwrap();
+    assert!(
+        client
+            .call_tool(
+                "cansim_configured_archive_save",
+                &serde_json::value::to_raw_value(&json!({"scope":scope,"session_id":id})).unwrap()
+            )
+            .is_err()
+    );
+    let admitted = call(
+        &mut client,
+        "cansim_configured_archive_open",
+        json!({"recording_id":saved["recording_id"]}),
+    );
+    let open_job = admitted["structuredContent"]["id"].clone();
+    let opened = completed(&mut client, admitted);
+    assert_eq!(
+        opened["state"]["observations"].as_array().unwrap().len(),
+        128
+    );
+    let page = call(
+        &mut client,
+        "cansim_configured_archive_page",
+        json!({"job_id":open_job,"field":"observations","offset":0,"limit":128}),
+    );
+    assert_eq!(page["isError"], false, "{page}");
+    assert_eq!(
+        page["structuredContent"]["rows"][0],
+        stopped["observations"][0]
+    );
+    assert_eq!(
+        page["structuredContent"]["retained"],
+        stopped["observations"].as_array().unwrap().len()
+    );
+    let decisions = call(
+        &mut client,
+        "cansim_configured_archive_page",
+        json!({"job_id":open_job,"field":"decisions","offset":0,"limit":128}),
+    );
+    assert_eq!(decisions["isError"], false, "{decisions}");
+    let wrong = call(
+        &mut client,
+        "cansim_configured_archive_page",
+        json!({"job_id":"foreign","field":"observations","offset":0,"limit":128}),
+    );
+    assert_eq!(wrong["isError"], true);
+    assert_eq!(opened["document"], DOC);
+    assert_eq!(opened["historical"], true);
+    assert_eq!(
+        owner.lock().unwrap().current().unwrap().unwrap()["state"],
+        stopped
+    );
+    let invalid = call(
+        &mut client,
+        "cansim_configured_archive_open",
+        json!({"recording_id":saved["recording_id"],"path":"/tmp/other"}),
+    );
+    assert_eq!(invalid["isError"], true);
+    readonly.close().unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+}

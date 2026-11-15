@@ -62,17 +62,22 @@ pub(crate) fn inspect_configured_workspace(
         .inspect()
 }
 #[tauri::command]
-pub(crate) fn start_configured_measurement(
+pub(crate) async fn start_configured_measurement(
+    app: tauri::AppHandle,
     owner: tauri::State<'_, NativeConfiguredMeasurement>,
     scope: ConfiguredScopeDto,
     document: String,
     binding_token: Option<String>,
 ) -> Result<Value, String> {
-    owner
-        .0
-        .lock()
-        .map_err(|_| "measurement lock unavailable")?
-        .start(&scope, &document, binding_token.as_deref())
+    let owner = owner.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        let mut o = owner.0.lock().map_err(|_| "measurement lock unavailable")?;
+        o.bind_archive_root(settings.effective_directory().join("configured-runs"))?;
+        o.start(&scope, &document, binding_token.as_deref())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub(crate) fn operate_configured_measurement(
@@ -120,6 +125,56 @@ pub(crate) fn stop_configured_measurement(
         .map_err(|_| "measurement lock unavailable")?
         .stop(&scope, &session_id)
 }
+#[tauri::command]
+pub(crate) fn save_configured_recording(
+    owner: tauri::State<'_, NativeConfiguredMeasurement>,
+    scope: ConfiguredScopeDto,
+    session_id: String,
+) -> Result<Value, String> {
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .archive_save(&scope, &session_id)
+}
+#[tauri::command]
+pub(crate) async fn list_configured_recordings(
+    app: tauri::AppHandle,
+    owner: tauri::State<'_, NativeConfiguredMeasurement>,
+) -> Result<Value, String> {
+    let owner = owner.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = crate::recording_settings::resolve_for_start(&app)?;
+        let mut o = owner.0.lock().map_err(|_| "measurement lock unavailable")?;
+        o.bind_archive_root(settings.effective_directory().join("configured-runs"))?;
+        o.archive_list()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub(crate) fn open_configured_recording(
+    owner: tauri::State<'_, NativeConfiguredMeasurement>,
+    recording_id: String,
+) -> Result<Value, String> {
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .archive_open(&recording_id)
+}
+#[tauri::command]
+pub(crate) fn configured_recording_job(
+    owner: tauri::State<'_, NativeConfiguredMeasurement>,
+    job_id: String,
+) -> Result<Value, String> {
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .archive_job(&job_id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,6 +337,7 @@ mod parity_tests {
         );
         let mut native = native;
         native.as_object_mut().unwrap().remove("scope");
+        native.as_object_mut().unwrap().remove("session_id");
         assert_eq!(native, expected);
     }
 }

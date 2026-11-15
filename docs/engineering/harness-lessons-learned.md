@@ -1132,3 +1132,12 @@ became uncertain. Keep inert snapshots/DTOs copyable, but make submission owners
 non-cloneable unless every copy shares the same admission and terminal state.
 A compile-fail regression plus the original repeated-submit test closes this
 boundary; it does not claim persistent deduplication across newly prepared drafts.
+
+## Historical selections and API summaries (2026-11-15)
+
+An Open request must clear or explicitly retain the identity of a previously
+displayed artifact: a failed selection must never look like successful evidence
+for the newly selected file. A bounded API summary is not complete historical
+access; pair omitted-row counts with paging on the exact immutable Open result.
+Configured archive regressions cover failed A→B selection and original rows
+beyond the 128-row summary through the attached bridge.

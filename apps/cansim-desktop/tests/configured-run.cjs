@@ -52,5 +52,16 @@ const {ConfiguredSession}=exports_;
  await racing.operate({kind:'advance',deltaMs:100});
  resolvePoll({sessionId:'race',state:report});await pendingPoll;
  assert.equal(racing.state.report.time_ms,100,'late passive reply cannot overwrite local mutation');
+ let stopped=false;
+ const boundedRun=new ConfiguredSession(async command=>{
+   if(command==='inspect_configured_workspace')return {scope:report.scope};
+   if(command==='start_configured_measurement')return {sessionId:'bounded',active:true,state:report};
+   if(command==='current_configured_measurement')return {sessionId:'bounded',active:!stopped,state:{...report,running:false}};
+   if(command==='stop_configured_measurement'){stopped=true;return {...report,running:false};}
+   throw Error(command);
+ });
+ await boundedRun.start('doc');await boundedRun.refresh();
+ assert.equal(boundedRun.state.sessionId,'bounded','frame-limit stop must retain owner handle for explicit release/save');
+ await boundedRun.stop();assert.equal(stopped,true);assert.equal(boundedRun.state.sessionId,null);
  console.log('Configured run: frozen document, serialized send/step/stop and observed frame passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
