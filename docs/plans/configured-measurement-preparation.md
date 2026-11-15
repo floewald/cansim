@@ -137,4 +137,8 @@ Frontend regressions prove scope forwarding, terminal evidence after external
 Stop, explicit uncertainty recovery and rejection of late passive replies.
 One targeted Terra read-only review passed ownership/CAS/revocation; subsequent
 terminal-snapshot follow-up retains no active authority and has focused tests.
-Final gates pending. Recording/scenarios/queries remain the next batch slices.
+Final gates PASS against code `3ef09e6`, base `a68cd32`: full core check, all
+156 native tests and strict native lint, reference Node 24.21/npm 11.19 clean
+install/build/full frontend suite. Logs: `target/cansim/shared-configured/`.
+The final core gate includes the additional queued-revocation/tail-bounds tests.
+No native visual/HIL claim. Recording/scenarios/queries remain the next slices.

@@ -28,7 +28,11 @@ Authorized batch: shared configured run → recording/reopen → authored regres
 scenarios → bounded historical queries. First branch `codex/shared-configured-run`
 from main `a68cd32`. Acceptance and checkpoint live in the existing
 [configured-measurement plan](configured-measurement-preparation.md#authorized-usable-tool-batch--2026-11-15).
-Native visual checks wait for user availability; software/API work continues.
+Shared configured owner implemented at `3ef09e6`; core/native/frontend checks
+and targeted review passed. Integrate this slice, then add explicit save/reopen
+of the stopped bounded run with its frozen configuration. Continuous capture
+and crash recovery during a run remain separate. Native visual checks wait for
+user availability; software/API work continues.
 No hardware action is part of this batch.
 
 ## Preserve these limits
