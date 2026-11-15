@@ -258,4 +258,7 @@ matches the native adapter and leaves an active run unchanged. Frontend model
 and actual component tests cover filter binding, match paging, exact strings,
 late/foreign replies and scoped empty results. One targeted Terra review found
 a missing working AI example; closed by the guide plus executable workflow
-example. Final gates pending; native visual acceptance remains deferred.
+example. Final gates PASS on code `994b369`, base `82c0a99`: 1,064 core tests
+via `cargo xtask check`, 157 native tests and strict lint, reference Node 24.21/
+npm 11.19 clean frontend install/build/full suite. Logs:
+`target/cansim/configured-history/`. Native visual acceptance remains deferred.
