@@ -1,167 +1,129 @@
-//! Session-bound, virtual-only configured-node measurement.
-use cansim_application::ConfiguredNodeMeasurement;
-use cansim_workspace_local::ConfiguredOperation as Operation;
-use cansim_workspace_local::PortableProject;
-use serde_json::{Value, json};
+//! Thin native adapter for the exact configured owner shared with MCP.
+use cansim_workspace_local::{
+    ConfiguredOperation as Operation, ConfiguredScopeDto, ConfiguredWorkspace, PortableProject,
+};
+use serde_json::Value;
 use std::sync::{Arc, Mutex};
-
-#[derive(Default)]
-pub(crate) struct NativeConfiguredMeasurement(Mutex<Owner>);
-#[derive(Default)]
-struct Owner {
-    current: Option<(
-        String,
-        String,
-        ConfiguredNodeMeasurement,
-        Option<Arc<PortableProject>>,
-    )>,
-    bindings: Vec<(String, Arc<PortableProject>)>,
-}
-
+#[derive(Clone, Default)]
+pub(crate) struct NativeConfiguredMeasurement(pub(crate) Arc<Mutex<ConfiguredWorkspace>>);
 impl NativeConfiguredMeasurement {
     pub(crate) fn register_project(&self, project: PortableProject) -> Result<String, String> {
-        let mut owner = self.0.lock().map_err(|_| "measurement lock unavailable")?;
-        if owner.bindings.len() >= 32 {
-            return Err("portable preview limit reached; close an unused preview".into());
-        }
-        let token = uuid::Uuid::new_v4().to_string();
-        owner.bindings.push((token.clone(), Arc::new(project)));
-        Ok(token)
+        self.0
+            .lock()
+            .map_err(|_| "measurement lock unavailable")?
+            .register_project(project)
     }
     pub(crate) fn release_project(&self, token: &str) -> Result<(), String> {
-        let mut owner = self.0.lock().map_err(|_| "measurement lock unavailable")?;
-        owner.bindings.retain(|(id, _)| id != token);
+        self.0
+            .lock()
+            .map_err(|_| "measurement lock unavailable")?
+            .release_project(token);
         Ok(())
     }
     #[cfg(test)]
     fn start(&self, document: &str) -> Result<Value, String> {
         self.start_bound(document, None)
     }
-    fn start_bound(&self, document: &str, binding_token: Option<&str>) -> Result<Value, String> {
-        let bench = cansim_workspace_local::parse_servo_workbench_json(document.as_bytes())?;
-        let measurement = ConfiguredNodeMeasurement::start(&bench)?;
-        let mut owner = self.0.lock().map_err(|_| "measurement lock unavailable")?;
-        if owner.current.is_some() {
-            return Err("measurement already running".into());
-        }
-        let binding = match binding_token {
-            Some(token) => {
-                let project = owner
-                    .bindings
-                    .iter()
-                    .find(|(id, _)| id == token)
-                    .map(|(_, p)| Arc::clone(p))
-                    .ok_or("unknown portable project binding")?;
-                if project.bench != bench {
-                    return Err("portable binding does not match the run bench".into());
-                }
-                Some(project)
-            }
-            None => None,
-        };
-        let id = uuid::Uuid::new_v4().to_string();
-        let digest = cansim_workspace_local::configured_document_sha256(document.as_bytes());
-        let state = report_json(&measurement, &digest, binding.as_deref())?;
-        owner.current = Some((id.clone(), digest, measurement, binding));
-        Ok(json!({"sessionId":id,"state":state}))
+    #[cfg(test)]
+    fn start_bound(&self, document: &str, binding: Option<&str>) -> Result<Value, String> {
+        let mut owner = self.0.lock().unwrap();
+        let scope = owner.scope();
+        owner.start(&scope, document, binding)
     }
-    fn operate(&self, id: &str, operation: Operation) -> Result<Value, String> {
-        let mut owner = self.0.lock().map_err(|_| "measurement lock unavailable")?;
-        let (_, digest, measurement, binding) = owner
-            .current
-            .as_mut()
-            .filter(|(current, _, _, _)| current == id)
-            .ok_or("stale measurement session")?;
-        operation.apply(measurement)?;
-        report_json(measurement, digest, binding.as_deref())
+    #[cfg(test)]
+    fn operate(&self, id: &str, op: Operation) -> Result<Value, String> {
+        let mut owner = self.0.lock().unwrap();
+        let scope = owner.scope();
+        owner.operate(&scope, id, op)
     }
-    fn current(&self) -> Result<Option<Value>, String> {
-        let owner = self.0.lock().map_err(|_| "measurement lock unavailable")?;
-        owner
-            .current
-            .as_ref()
-            .map(|(id, digest, measurement, binding)| {
-                report_json(measurement, digest, binding.as_deref())
-                    .map(|state| json!({"sessionId":id,"state":state}))
-            })
-            .transpose()
-    }
-    fn get(&self, id: &str) -> Result<Value, String> {
-        let owner = self.0.lock().map_err(|_| "measurement lock unavailable")?;
-        let (_, digest, measurement, binding) = owner
-            .current
-            .as_ref()
-            .filter(|(current, _, _, _)| current == id)
-            .ok_or("stale measurement session")?;
-        report_json(measurement, digest, binding.as_deref())
-    }
+    #[cfg(test)]
     fn stop(&self, id: &str) -> Result<Value, String> {
-        let mut owner = self.0.lock().map_err(|_| "measurement lock unavailable")?;
-        if owner
-            .current
-            .as_ref()
-            .is_none_or(|(current, _, _, _)| current != id)
-        {
-            return Err("stale measurement session".into());
-        }
-        let (_, digest, mut measurement, binding) =
-            owner.current.take().expect("session checked above");
-        measurement.stop();
-        report_json(&measurement, &digest, binding.as_deref())
+        let mut owner = self.0.lock().unwrap();
+        let scope = owner.scope();
+        owner.stop(&scope, id)
+    }
+    #[cfg(test)]
+    fn current(&self) -> Result<Option<Value>, String> {
+        self.0.lock().unwrap().current()
+    }
+    #[cfg(test)]
+    fn get(&self, id: &str) -> Result<Value, String> {
+        self.0.lock().unwrap().get(id)
     }
 }
-fn report_json(
-    measurement: &ConfiguredNodeMeasurement,
-    digest: &str,
-    binding: Option<&PortableProject>,
+#[tauri::command]
+pub(crate) fn inspect_configured_workspace(
+    owner: tauri::State<'_, NativeConfiguredMeasurement>,
 ) -> Result<Value, String> {
-    let report = measurement.report();
-    let mut value = cansim_workspace_local::configured_measurement_json(&report, digest);
-    if let Some(project) = binding {
-        value["project"] = json!({"arxml_sha256":project.arxml_sha256,"panel_source_sha256":project.panel_sha256,"panel_definition_sha256":project.panel_definition_sha256,"panel":project.panel,"signal_samples":project.signal_samples(&report)?});
-    }
-    Ok(value)
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .inspect()
 }
 #[tauri::command]
 pub(crate) fn start_configured_measurement(
     owner: tauri::State<'_, NativeConfiguredMeasurement>,
+    scope: ConfiguredScopeDto,
     document: String,
     binding_token: Option<String>,
 ) -> Result<Value, String> {
-    owner.start_bound(&document, binding_token.as_deref())
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .start(&scope, &document, binding_token.as_deref())
 }
 #[tauri::command]
 pub(crate) fn operate_configured_measurement(
     owner: tauri::State<'_, NativeConfiguredMeasurement>,
+    scope: ConfiguredScopeDto,
     session_id: String,
     operation: Operation,
 ) -> Result<Value, String> {
-    owner.operate(&session_id, operation)
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .operate(&scope, &session_id, operation)
 }
 #[tauri::command]
 pub(crate) fn current_configured_measurement(
     owner: tauri::State<'_, NativeConfiguredMeasurement>,
 ) -> Result<Option<Value>, String> {
-    owner.current()
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .current()
 }
 #[tauri::command]
 pub(crate) fn get_configured_measurement(
     owner: tauri::State<'_, NativeConfiguredMeasurement>,
     session_id: String,
 ) -> Result<Value, String> {
-    owner.get(&session_id)
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .get(&session_id)
 }
 #[tauri::command]
 pub(crate) fn stop_configured_measurement(
     owner: tauri::State<'_, NativeConfiguredMeasurement>,
+    scope: ConfiguredScopeDto,
     session_id: String,
 ) -> Result<Value, String> {
-    owner.stop(&session_id)
+    owner
+        .0
+        .lock()
+        .map_err(|_| "measurement lock unavailable")?
+        .stop(&scope, &session_id)
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     const DOCUMENT: &str = include_str!("../../../../examples/servo-workbench/body-can.bench.json");
     #[test]
     fn binding_is_frozen_and_rejects_foreign_bench_and_token() {
@@ -318,6 +280,8 @@ mod parity_tests {
             &report,
             &cansim_workspace_local::configured_document_sha256(doc.as_bytes()),
         );
+        let mut native = native;
+        native.as_object_mut().unwrap().remove("scope");
         assert_eq!(native, expected);
     }
 }

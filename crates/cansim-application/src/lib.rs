@@ -1644,3 +1644,6 @@ pub use trace_interchange::{
     BinaryCanTraceCodec, BinaryCanTraceExport, TraceSource, export_binary_can_trace,
     inspect_binary_can_trace,
 };
+
+mod shared_configured_run;
+pub use shared_configured_run::{ConfiguredRunOperation, ConfiguredRunScope, SharedConfiguredRun};

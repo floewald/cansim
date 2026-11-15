@@ -1106,6 +1106,7 @@ impl NativeVirtualAiAccess {
     fn enable(
         &self,
         owner: &NativeVirtualMotorWorkspace,
+        configured: &crate::configured_measurement::NativeConfiguredMeasurement,
         mode: AiMode,
     ) -> Result<AiAccessSnapshot, String> {
         let executable = automation_binary()?;
@@ -1115,7 +1116,11 @@ impl NativeVirtualAiAccess {
                 "AI access is already enabled; disable it before changing permissions".into(),
             );
         }
-        let bridge = DesktopBridge::start(owner.0.clone(), matches!(mode, AiMode::VirtualControl))?;
+        let bridge = DesktopBridge::start_with_configured(
+            owner.0.clone(),
+            matches!(mode, AiMode::VirtualControl),
+            configured.0.clone(),
+        )?;
         *state = Some(EnabledAiAccess {
             bridge,
             mode,
@@ -1150,14 +1155,16 @@ pub(crate) async fn enable_virtual_ai_access(
     app: tauri::AppHandle,
     state: tauri::State<'_, NativeVirtualAiAccess>,
     owner: tauri::State<'_, NativeVirtualMotorWorkspace>,
+    configured: tauri::State<'_, crate::configured_measurement::NativeConfiguredMeasurement>,
     mode: AiMode,
 ) -> Result<AiAccessSnapshot, String> {
     let state = state.inner().clone();
     let owner = owner.inner().clone();
+    let configured = configured.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let settings = crate::recording_settings::resolve_for_start(&app)?;
         owner.bind_storage(settings.effective_directory().join("virtual-motor"))?;
-        state.enable(&owner, mode)
+        state.enable(&owner, &configured, mode)
     })
     .await
     .map_err(|error| error.to_string())?

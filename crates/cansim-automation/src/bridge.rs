@@ -35,6 +35,8 @@ pub struct BridgeInfo {
     #[serde(default, skip_serializing_if = "is_false")]
     pub capture_available: bool,
     #[serde(default, skip_serializing_if = "is_false")]
+    pub configured_available: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
     pub allow_physical_capture: bool,
 }
 
@@ -205,11 +207,19 @@ pub struct DesktopBridge {
     lease: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
     capture: Option<crate::CaptureApi>,
+    configured: Option<crate::ConfiguredOwner>,
 }
 
 impl DesktopBridge {
     pub fn start(owner: impl Into<DesktopOwner>, allow_control: bool) -> Result<Self, String> {
-        Self::start_inner(owner.into(), allow_control, None)
+        Self::start_inner(owner.into(), allow_control, None, None)
+    }
+    pub fn start_with_configured(
+        owner: impl Into<DesktopOwner>,
+        allow_control: bool,
+        configured: crate::ConfiguredOwner,
+    ) -> Result<Self, String> {
+        Self::start_inner(owner.into(), allow_control, None, Some(configured))
     }
     pub fn start_with_capture(
         owner: impl Into<DesktopOwner>,
@@ -221,12 +231,14 @@ impl DesktopBridge {
             owner.into(),
             allow_control,
             Some((capture.connection()?, allow_physical_capture)),
+            None,
         )
     }
     fn start_inner(
         owner: DesktopOwner,
         allow_control: bool,
         physical: Option<(crate::CaptureApi, bool)>,
+        configured: Option<crate::ConfiguredOwner>,
     ) -> Result<Self, String> {
         let token = random_secret()?;
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
@@ -243,9 +255,11 @@ impl DesktopBridge {
         let (capture, allow_physical_capture) =
             physical.map_or((None, false), |(api, allowed)| (Some(api), allowed));
         facade.capture = capture.clone();
+        facade.configured = configured.clone();
         facade.allow_physical_capture = allow_physical_capture;
         let info = BridgeInfo {
             capture_available: capture.is_some(),
+            configured_available: configured.is_some(),
             allow_physical_capture,
             instance_id: owner.access(&lease, |guard| Ok(guard.instance_id().to_owned()))?,
             allow_control,
@@ -288,6 +302,7 @@ impl DesktopBridge {
             lease,
             worker: Some(worker),
             capture,
+            configured,
         })
     }
 
@@ -303,8 +318,17 @@ impl DesktopBridge {
     pub fn close(&mut self) -> Result<(), String> {
         // Same lock as every shared tool. Requests waiting behind this barrier
         // must recheck lease after obtaining the lock. No network I/O under it.
+        // Synchronize revocation with configured admissions too. No locks are
+        // nested: either owner may finish an already admitted call before close.
+        let configured_poisoned = self.configured.as_ref().is_some_and(|owner| {
+            owner
+                .lock()
+                .map(|_guard| self.lease.store(false, Ordering::Release))
+                .is_err()
+        });
         let physical_poisoned = self.capture.as_ref().is_some_and(|c| c.revoke().is_err());
-        let poisoned = self.owner.revoke(&self.lease).is_err() || physical_poisoned;
+        let poisoned =
+            self.owner.revoke(&self.lease).is_err() || physical_poisoned || configured_poisoned;
         let failed = self
             .worker
             .take()
@@ -409,6 +433,7 @@ impl DesktopClient {
                 allow_control: false,
                 recording_jobs: false,
                 capture_available: false,
+                configured_available: false,
                 allow_physical_capture: false,
             },
             compact_reply: false,
@@ -649,6 +674,7 @@ mod tests {
             allow_control: false,
             recording_jobs: false,
             capture_available: false,
+            configured_available: false,
             allow_physical_capture: false,
         };
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -801,6 +827,7 @@ mod tests {
             allow_control: true,
             recording_jobs: false,
             capture_available: false,
+            configured_available: false,
             allow_physical_capture: false,
         };
         let mut seen: HashSet<String> = (0..MAX_MESSAGES).map(|i| i.to_string()).collect();

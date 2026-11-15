@@ -225,3 +225,6 @@ pub fn parse_motor_workspace_json(bytes: &[u8]) -> Result<MotorWorkspaceDefiniti
 
 mod portable_project;
 pub use portable_project::{PortableProject, load_portable_project};
+
+mod shared_configured;
+pub use shared_configured::{ConfiguredScopeDto, ConfiguredWorkspace};

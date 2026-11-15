@@ -71,9 +71,12 @@ reserved. The normal virtual **Run → Start** freezes the bench definition.
 Press a panel control to send an on-demand message, or use **Step** to advance
 time. A receive-triggered rule publishes its reply on the same virtual bus.
 The trace retains original sequences and timing. Stop ends the measurement.
-This configured-node profile currently has no recording. Its MCP run is an
-isolated finite execution, not control of this live Run view; the shared motor
-recording mode is a separate supported path.
+This configured-node profile currently has no recording. Enabled desktop AI
+access exposes this same run through the attached configured tools; the older
+finite MCP check remains an explicitly isolated route. Passive refresh follows
+external changes without clearing lost-command uncertainty. Use Refresh state
+to recover explicitly; stale commands refuse instead of acting on a new revision.
+See [packaged AI workflows](packaged-ai-workflows.md).
 
 Projects with additional nodes run the configured-node profile. The fixed
 controller and ECU are passive participants in this profile; the physical
