@@ -28,9 +28,10 @@ Authorized batch: shared configured run → recording/reopen → authored regres
 scenarios → bounded historical queries. PR173 and PR174 merged; main `018abb3`.
 Active third slice `codex/authored-virtual-scenarios`, with acceptance in the
 [configured plan](configured-measurement-preparation.md#authored-scenario-slice--2026-11-15).
-Next: implement strict scenario validation, application execution/assertions,
-shared UI/CLI/MCP authoring and focused regressions. Native visual acceptance
-remains pending; no hardware work is planned.
+Authored scenario code `7297a29` is verified with review closed and core/native/
+frontend evidence in that plan. Next: integrate this slice, synchronize main,
+then bounded saved-history filters. Native visual acceptance remains pending;
+no hardware work is planned.
 
 ## Preserve these limits
 

@@ -216,4 +216,10 @@ foreign input digest. Actual attached bridge proves read-only refusal, original
 report parity and owner isolation. Review's escaped-input reply-size finding is
 closed by a maximum-size real-bridge regression; reports retain input hashes
 instead of echoing escaped source. Validate/export retains exact source for
-caller-owned saving. Final gates pending; native visual acceptance deferred.
+caller-owned saving. Final gate evidence on code `7297a29`, base `018abb3`:
+`cargo xtask check` passed formatting/lint/application tests, then exposed stale
+AI catalogue count fixtures. Corrected fixtures passed the focused contract and
+remaining workspace all-target/doc tests, automation strict lint, formatting and
+docs checks (`core.log` + `core-resumed.log`). All 157 native tests/strict lint
+and reference clean frontend install/build/full suite passed. Logs are under
+`target/cansim/authored-scenarios/`. Native visual acceptance remains deferred.
