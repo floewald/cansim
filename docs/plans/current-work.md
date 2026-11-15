@@ -30,14 +30,17 @@ state before resuming; do not repeat completed gates for this docs-only receipt.
 Preserve unrelated worktrees.
 
 The user narrowed live Jira to server setup and read-only lookup by ticket key,
-showing brief ticket text and signal references. Cloud versus company-hosted
-Jira is still an open choice; see the [Jira plan](jira-cloud-ticket-foundation.md).
+showing brief ticket text and signal references. The user chose configurable
+setup because the deployment type is not yet known. Proceed with connection
+profiles without assuming Cloud; actual live server/authentication acceptance
+remains pending. See the [Jira plan](jira-cloud-ticket-foundation.md).
 C5 physical native/MCP acceptance, sustained recording performance, broader
 assertions/interchange and installer distribution remain separate scopes.
 
 ## Preserve these limits
 
-- Live Jira needs site/auth decisions (JIRA2); installer/client registration and
+- Jira setup must remain configurable (JIRA2); live site/auth acceptance,
+  installer/client registration and
   real-user acceptance remain open. `UI-A11Y-TICKETS` tracks native snapshot gaps.
 - C5 native/MCP capture has software acceptance; its physical acceptance and
   continuous capture remain separate. Historical HIL authorization is not fresh.

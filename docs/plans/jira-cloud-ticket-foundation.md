@@ -184,8 +184,24 @@ where possible, distinguishing verified, ambiguous and unmatched names. Ticket
 text stays source material; it does not define executable behavior by itself.
 Expose the same lookup/result through the application API and MCP.
 
-Cloud versus company-hosted Jira and its supported sign-in method remain open;
-a clarification is pending. The current Cloud offline parser/fixture transport
-is not a live connection. Production HTTP, credential storage, settings and
-bounded read/error tests belong to the next implementation slice after that
-choice. No publication or automatic scenario execution is part of this scope.
+The user answered: deployment type is not known yet; keep setup configurable.
+This resolves the design choice without selecting a live server. Plan a saved
+connection profile with server URL, explicit deployment type (Not configured,
+Cloud or company-hosted Data Center), and a compatible sign-in method. Saving
+an incomplete profile must remain possible without connecting. Do not silently
+assume Cloud or advertise Data Center support before its adapter is implemented
+and tested. Credentials stay outside workspace exports and ticket/API results.
+
+The current Cloud offline parser/fixture transport is not a live connection.
+Next implementation should provide configurable profiles and read-only lookup
+through the same UI/MCP application service, with explicit unsupported/incomplete
+configuration results. Account-specific authentication and live acceptance can
+wait until a real server is available; controlled fixtures can cover configuration,
+lookup failures and response handling meanwhile. No publication or automatic
+scenario execution is part of this scope.
+
+Decision receipt: documentation-only update on base `0ddbd24`; no product
+capability change. Acceptance is that the handoff no longer blocks on choosing
+Cloud now, configurable setup remains distinct from implemented server support,
+and the read-only UI/MCP scope stays intact. Validate with the Markdown and diff
+gates; no source, native or hardware behavior changed.
