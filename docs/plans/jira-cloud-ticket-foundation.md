@@ -173,3 +173,19 @@ access and permission boundaries have independent passing protocol evidence.
 All required slice checks are complete. This receipt updates docs only; source
 and dependency tree are unchanged from the tested checkpoint. Ready for normal
 PR merge under the agreed scope. Live Jira JIRA2 still requires site/auth choices.
+
+
+## Next live lookup scope — 2026-11-15
+
+The user selected a small read-only workflow: configure Jira server/account in
+the tool, enter a ticket key, then show a brief title/status/description overview
+and signal references. Match references against the workspace's loaded ARXML/DBC
+where possible, distinguishing verified, ambiguous and unmatched names. Ticket
+text stays source material; it does not define executable behavior by itself.
+Expose the same lookup/result through the application API and MCP.
+
+Cloud versus company-hosted Jira and its supported sign-in method remain open;
+a clarification is pending. The current Cloud offline parser/fixture transport
+is not a live connection. Production HTTP, credential storage, settings and
+bounded read/error tests belong to the next implementation slice after that
+choice. No publication or automatic scenario execution is part of this scope.
