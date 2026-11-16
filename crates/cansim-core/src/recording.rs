@@ -54,6 +54,8 @@ pub enum CanJournalFactSinkAppend<E> {
 pub enum CanJournalFactTapError<E> {
     /// The caller attempted to use the tap with another journal/session.
     SourceChanged,
+    /// The tap's next fact was released before this consumer accepted it.
+    HistoryUnavailable,
     /// The sink definitely rejected the current fact; the tap remains retryable.
     Rejected(E),
     /// The sink may have accepted the current fact; the tap becomes terminal.
@@ -78,7 +80,7 @@ pub enum CanJournalFactTapStartError {
 #[derive(Debug)]
 pub struct CanJournalFactTap {
     source_marker: Arc<()>,
-    next_entry_index: usize,
+    accepted_count: u64,
     terminal_after_indeterminate_append: bool,
 }
 
@@ -91,13 +93,13 @@ impl CanJournalFactTap {
     pub fn for_new_virtual_session(
         journal: &CanJournal,
     ) -> Result<Self, CanJournalFactTapStartError> {
-        if !journal.entries().is_empty() {
+        if journal.appended_count() != 0 {
             return Err(CanJournalFactTapStartError::JournalAlreadyContainsFacts);
         }
 
         Ok(Self {
             source_marker: Arc::clone(journal.source_marker()),
-            next_entry_index: 0,
+            accepted_count: 0,
             terminal_after_indeterminate_append: false,
         })
     }
@@ -119,13 +121,22 @@ impl CanJournalFactTap {
             return Err(CanJournalFactTapError::IndeterminatePreviousAppend);
         }
 
+        let offset = self
+            .accepted_count
+            .checked_sub(journal.released_count())
+            .ok_or(CanJournalFactTapError::HistoryUnavailable)?;
+        let offset =
+            usize::try_from(offset).map_err(|_| CanJournalFactTapError::HistoryUnavailable)?;
         let entries = journal.entries();
+        if offset > entries.len() {
+            return Err(CanJournalFactTapError::HistoryUnavailable);
+        }
         let mut accepted = 0;
 
-        while let Some(entry) = entries.get(self.next_entry_index) {
+        for entry in &entries[offset..] {
             match sink.append(entry) {
                 CanJournalFactSinkAppend::Accepted => {
-                    self.next_entry_index += 1;
+                    self.accepted_count += 1;
                     accepted += 1;
                 }
                 CanJournalFactSinkAppend::Rejected(error) => {
@@ -146,7 +157,7 @@ impl CanJournalFactTap {
     }
 
     fn is_caught_up_with(&self, journal: &CanJournal) -> bool {
-        self.is_bound_to(journal) && self.next_entry_index == journal.entries().len()
+        self.is_bound_to(journal) && self.accepted_count == journal.appended_count()
     }
 }
 
@@ -301,6 +312,8 @@ pub struct VirtualRecordingCoordinator {
     protected: Option<CanJournalEntry>,
     recording_id: RecordingId,
     health: VirtualRecordingHealth,
+    identified_drain_only: bool,
+    accepted_through: Option<u64>,
 }
 
 impl VirtualRecordingCoordinator {
@@ -317,6 +330,8 @@ impl VirtualRecordingCoordinator {
             protected: None,
             recording_id: RecordingId::new(0),
             health: VirtualRecordingHealth::Healthy,
+            identified_drain_only: true,
+            accepted_through: None,
         })
     }
 
@@ -350,7 +365,7 @@ impl VirtualRecordingCoordinator {
             .last()
             .expect("the just-appended recording-start fact must exist")
             .clone();
-        tap.next_entry_index = 1;
+        tap.accepted_count = 1;
 
         Ok(Self {
             tap,
@@ -360,7 +375,32 @@ impl VirtualRecordingCoordinator {
             protected: Some(started),
             recording_id,
             health: VirtualRecordingHealth::Healthy,
+            identified_drain_only: true,
+            accepted_through: None,
         })
+    }
+
+    /// Releases only a completely sink-accepted identified prefix. Acceptance is
+    /// not proof of durable storage; the adapter owns its commit guarantee.
+    pub fn release_accepted_prefix(
+        &mut self,
+        session: &mut VirtualCanSession,
+    ) -> Result<usize, VirtualRecordingCoordinatorError<Infallible>> {
+        if !self.tap.is_bound_to(session.journal()) {
+            return Err(VirtualRecordingCoordinatorError::SourceChanged);
+        }
+        if !self.tap.is_caught_up_with(session.journal()) {
+            return Err(VirtualRecordingCoordinatorError::UnmanagedJournalFactsPresent);
+        }
+        if self.recording_id.value() == 0
+            || !self.identified_drain_only
+            || self.health != VirtualRecordingHealth::Healthy
+            || self.status().pending_fact_count() != 0
+            || self.accepted_through != Some(session.journal().appended_count())
+        {
+            return Err(VirtualRecordingCoordinatorError::RecordingUnfinalized);
+        }
+        Ok(session.release_recorded_journal())
     }
 
     /// Returns the explicit coordinator-local capture state.
@@ -500,6 +540,9 @@ impl VirtualRecordingCoordinator {
         &mut self,
         sink: &mut S,
     ) -> Result<usize, VirtualRecordingCoordinatorError<S::Error>> {
+        if self.recording_id.value() != 0 {
+            self.identified_drain_only = false;
+        }
         if self.health == VirtualRecordingHealth::Indeterminate {
             return Err(VirtualRecordingCoordinatorError::IndeterminatePreviousAppend);
         }
@@ -605,6 +648,12 @@ impl VirtualRecordingCoordinator {
             }
         }
 
+        if self.recording_id.value() != 0
+            && self.identified_drain_only
+            && self.health == VirtualRecordingHealth::Healthy
+        {
+            self.accepted_through = Some(session.journal().appended_count());
+        }
         Ok(accepted)
     }
 
@@ -630,12 +679,8 @@ impl VirtualRecordingCoordinator {
         ) {
             return Err(VirtualRecordingCoordinatorError::RecordingUnfinalized);
         }
-        let last_known = session
-            .journal()
-            .entries()
-            .last()
-            .map(CanJournalEntry::sequence)
-            .expect("an identified recording always has a start fact");
+        let last_known = JournalSequence::from_recorded(session.journal().appended_count())
+            .ok_or(VirtualRecordingCoordinatorError::RecordingUnfinalized)?;
         if first_missing.value() == 0 || first_missing > last_missing || last_missing > last_known {
             return Err(
                 VirtualRecordingCoordinatorError::InvalidPersistenceGapRange {
@@ -712,7 +757,7 @@ impl VirtualRecordingCoordinator {
             .last()
             .expect("the just-appended protected recording fact must exist")
             .clone();
-        self.tap.next_entry_index += 1;
+        self.tap.accepted_count += 1;
         self.protected = Some(entry);
         true
     }
@@ -722,7 +767,14 @@ impl VirtualRecordingCoordinator {
         session: &VirtualCanSession,
         expected: VirtualRecordingPreflight,
     ) -> Result<(), VirtualRecordingCoordinatorError<Infallible>> {
-        let pending_entries = &session.journal().entries()[self.tap.next_entry_index..];
+        let offset = self
+            .tap
+            .accepted_count
+            .checked_sub(session.journal().released_count())
+            .and_then(|offset| usize::try_from(offset).ok())
+            .filter(|offset| *offset <= session.journal().entries().len())
+            .ok_or(VirtualRecordingCoordinatorError::UnmanagedJournalFactsPresent)?;
+        let pending_entries = &session.journal().entries()[offset..];
         let actual = VirtualRecordingPreflight {
             event_count: pending_entries.len(),
             byte_count: pending_entries
@@ -759,6 +811,10 @@ impl VirtualRecordingCoordinator {
                     expected_bytes: expected.byte_count,
                     actual_bytes: actual.byte_count,
                 })
+            }
+            Err(CanJournalFactTapError::HistoryUnavailable) => {
+                self.health = VirtualRecordingHealth::Unclean;
+                Err(VirtualRecordingCoordinatorError::UnmanagedJournalFactsPresent)
             }
             Err(CanJournalFactTapError::SourceChanged) => {
                 Err(VirtualRecordingCoordinatorError::SourceChanged)

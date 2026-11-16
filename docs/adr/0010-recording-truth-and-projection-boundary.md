@@ -61,3 +61,22 @@ public file encoding or a universal power-loss guarantee.
 Revisit when T2 evidence cannot maintain explicit gap/health truth under the
 D3 workload, or when a physical adapter requires capture/timestamp semantics
 the typed journal cannot express.
+
+
+## Explicit accepted-prefix release — 2026-11-16
+
+The identified virtual coordinator can explicitly release its healthy, fully
+sink-accepted retained prefix after checking source identity, cumulative cursor
+and absence of pending/unmanaged facts. Default callers retain their complete
+in-memory history. The journal remains append ordered globally: appended and
+released counts expose the retained suffix without reusing sequences or TX IDs.
+A lagging passive tap reports history unavailable; it cannot silently skip to a
+later prefix or treat an emptied historical journal as a new session.
+
+Sink acceptance alone is not a durability claim. `LocalVirtualRecording` binds
+one writer and exposes `drain_and_release` only after that writer's existing
+write/read-back/file-sync path succeeds. Its finalization compares cumulative
+facts, not retained memory. Rejected or uncertain drains preserve the live
+suffix. This prerequisite does not enable configured continuous capture, bound
+receiver mailboxes or display projections, or make the file-per-fact tracer a
+production store. See the [retention slice](../plans/long-running-recording-foundation.md#configured-recording-prerequisite--bounded-canonical-retention-2026-11-16).

@@ -698,6 +698,7 @@ impl CanJournalEntry {
 pub struct CanJournal {
     entries: Vec<CanJournalEntry>,
     last_sequence: u64,
+    released: u64,
     source_marker: Arc<()>,
 }
 
@@ -708,14 +709,36 @@ impl CanJournal {
         Self {
             entries: Vec::new(),
             last_sequence: 0,
+            released: 0,
             source_marker: Arc::new(()),
         }
     }
 
-    /// Returns the immutable journal history in append order.
+    /// Returns retained facts in append order. An explicit recorder-coordinator
+    /// release removes an accepted prefix; use `released_count` and
+    /// `appended_count` to identify the retained suffix and lifetime total.
     #[must_use]
     pub fn entries(&self) -> &[CanJournalEntry] {
         &self.entries
+    }
+
+    /// Number of facts appended over the entire lifetime, including released facts.
+    #[must_use]
+    pub const fn appended_count(&self) -> u64 {
+        self.last_sequence
+    }
+
+    /// Number of accepted prefix facts released from memory.
+    #[must_use]
+    pub const fn released_count(&self) -> u64 {
+        self.released
+    }
+
+    pub(crate) fn release_retained(&mut self) -> usize {
+        let count = self.entries.len();
+        self.entries.clear();
+        self.released = self.last_sequence;
+        count
     }
 
     /// Returns the private identity used to bind one recording tap to this
