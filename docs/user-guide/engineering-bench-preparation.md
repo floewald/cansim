@@ -57,6 +57,8 @@ python3 Examples/servo-workbench/rehearse.py all --bin-dir 'Cansim Engineering W
 'Cansim Engineering Workbench.app/Contents/MacOS/cansim-cli' run configured-measurement --input Examples/door-project --operations Examples/door-project/lock.operations.json
 ```
 
+Before sharing a kit, run the [pilot readiness check](packaged-ai-workflows.md#check-a-colleagues-local-tool-folder) against its binary folder. Its default checks do not start a simulation.
+
 The first command checks the receiver, replay and missing-ECU timeout, then
 compares the complete CLI and MCP results and checks one FD frame and five
 LIN slots through MCP stdio. It exits

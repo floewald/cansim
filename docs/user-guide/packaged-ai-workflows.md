@@ -151,3 +151,33 @@ FD rows retain exact bytes, frame form, DLC, BRS and ESI through shared runs and
 saved-history queries. Use the current schema rather than inferring frame form
 from payload length. The v4 profile has no physical binding or authored-scenario
 execution. ESI is a simulated frame flag, not measured controller health.
+
+
+## Check a colleague's local tool folder
+
+The pilot readiness checker currently runs on macOS/Linux with Python 3.9+ and
+standard libraries only. Windows process-tree cleanup is not implemented; the
+checker refuses that platform before launching tools.
+It checks the installed CLI and MCP executables from a temporary working folder,
+so success does not depend on being inside this repository. Use the folder
+containing `cansim-cli` and `cansim-automation`:
+
+```sh
+python3 Examples/servo-workbench/pilot_check.py --bin-dir /absolute/path/to/binaries
+```
+
+Default checks are read-only: executable launch, MCP negotiation/discovery,
+capabilities, bundled workflow guide and denied virtual control. The JSON
+receipt includes binary hashes, the MCP server's reported version and a manual
+read-only client configuration. It never registers that configuration or adds
+desktop credentials. Regenerate the command path if you move the installation.
+A matching package version or hash receipt alone does not prove binary source
+provenance, signing, clean-machine operation or support for every AI client.
+
+Add `--virtual` to run the isolated rehearsal and embedded mixed CAN FD example.
+This explicitly permits local virtual execution only; it does not attach to an
+open desktop or grant physical access. Copy the checker, `rehearse.py` and its
+example JSON together. The MCP executable itself requires neither Python nor a
+source checkout; Python is only needed for this optional readiness checker.
+Failure returns nonzero. Preserve its receipt for troubleshooting rather than
+repeating physical Connect to diagnose an installation problem.

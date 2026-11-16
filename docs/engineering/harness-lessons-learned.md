@@ -1181,3 +1181,12 @@ Test preparation and old entry points as well as the new runner. Carry frame
 form and flags through archive/history readers, and test maximum-size rows over
 the actual transport rather than relying on row-count bounds alone. Bundle a
 runnable example with AI guidance so the executable does not need the checkout.
+
+
+## 2026-11-16 — Subprocess deadlines include output owners
+
+A process wait timeout does not bound a tool when a descendant keeps stdout or
+stderr open and reader joins wait forever. Bound the entire process/pipe lifecycle
+and clean up the owned process group. Test a parent that exits before its child,
+not only a direct sleeper. Refuse unsupported platform cleanup explicitly rather
+than claiming portable timeout behavior from a successful local run.
