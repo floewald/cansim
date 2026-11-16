@@ -45,14 +45,15 @@ design runs in another session. Compact controls integrated as
 [PR182](https://github.com/floewald/cansim/pull/182), merge `aab1027`, with frontend
 gate, focused review and native read-only light/dark walkthrough passing.
 
-Current slice: `codex/configured-fd-nodes` in `cansim-workbench-reset`, base
-`aab1027`, implementing the software-only
-[configured FD plan](configured-measurement-preparation.md#configured-can-fd-nodes--2026-11-16).
-Implementation, focused review, full core/native/frontend gates and native
-FD64 edit/run/save/reopen/filter walkthrough passed. Ready for integration;
-then a bounded configured recording measurement probe and
-colleague installation/MCP preparation. Integrate each verified outcome before
-the next; stop for material decisions/platform/physical gates. No HIL in this batch.
+Configured FD nodes integrated as [PR183](https://github.com/floewald/cansim/pull/183),
+merge `4d10032`, with 1074 core tests, 158 native tests/strict lint, reference
+frontend gate, bounded review and native FD64 edit/run/save/reopen acceptance.
+Current slice: `codex/configured-recording-probe`, from synchronized `4d10032`
+in `cansim-workbench-reset`. Implement the hardware-free
+[configured snapshot probe](recording-load-probe.md#configured-snapshot-probe--2026-11-16),
+implementation, targeted review, relevant gates and all six release measurements
+passed; integrate this bounded outcome. Next:
+colleague installation/MCP preparation. No HIL or hardware design in this batch.
 
 Next direction: compact engineering Run controls, then multiple-node FD
 configuration and representative recording work. The user finds Run too verbose

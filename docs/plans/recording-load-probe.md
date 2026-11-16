@@ -118,3 +118,77 @@ Next actual acceptance gate is an operator-assisted bounded
 record/reopen demo on the selected bench, not more UI or a speculative format.
 Index/trust design, larger-load batching and real elapsed-time soak remain open;
 they must not be mistaken for prerequisites already verified by this tool.
+
+
+## Configured snapshot probe — 2026-11-16
+
+Base `4d10032` (PR183), branch `codex/configured-recording-probe`. Next authorized
+software preparation slice: add a runnable headless measurement of the actual
+configured owner → stopped archive → restarted reader boundary. Keep this
+separate from the Classic RX queue/load probe above: their producer and storage
+semantics differ. No production API, UI, hardware, timing or durability change.
+
+The example accepts a new absolute output directory, Classic8 or FD64 profile,
+and 0..1024 requested frames. A deterministic periodic source advances virtual
+time in bounded steps. At 1024, request one more emission and explicitly report
+the expected frame-limit failure, retaining the original prefix; Stop still
+releases the owner. Capture the public bounded live snapshot, save through background jobs,
+reopen using a new owner, and compare every original row through historical
+pages. Query first/middle/tail ranges without changing verification semantics.
+
+Report JSON with workload/build context, actual file size, retained counts,
+source-limit disposition, exact payload/metadata agreement, and measured host
+elapsed generation/stop/save/open/query times. New-path refusal must happen
+before execution. Failure retains artifacts and returns nonzero; never label a
+failed Save as successful. No machine-speed threshold, deletion, automatic
+retry, RSS estimate, physical rate or continuous-recording claim. Job polling
+has a bounded host deadline without claiming it can interrupt filesystem I/O.
+
+TDD: invalid/pre-existing output refusal, small/empty smoke and full FD prefix
+with expected bound/restart/paging checks. One focused review of measurement
+truth and failure classification. Relevant final gate: format, strict lint for
+the affected example/crate, example tests plus existing configured archive
+regressions, docs/diff. Full core/native/frontend just passed for PR183; no
+production implementation changes in this slice justify rerunning them.
+Run release Classic/FD cases at 0, 256 and 1024 only after builds/tests finish;
+record actual host/build/results, not projected throughput. AI/API impact:
+versioned machine-readable probe output is available to terminal agents, and
+uses the same public configured owner/archive seams as native and MCP. No new
+MCP mutation or client-path permission is introduced.
+
+
+### Configured snapshot evidence
+
+Test-first compilation failed with the missing `run_probe` before implementation;
+this was not a runtime failure. Three focused tests pass: invalid/existing-path
+refusal, empty/small profiles and full FD64 limit/prefix/restart verification.
+Six existing archive tests also pass. One targeted Terra review found no P1/P2
+in new-path admission, limit classification or comparison/measurement truth.
+Format and affected-crate all-target strict lint pass; final docs/diff checks
+pass. No production source, native/frontend, wire or hardware changes.
+
+Release measurements on macOS 26.6.2 arm64, Rust 1.96.1, after build/tests finished:
+
+| Profile / frames | Archive bytes | Generate + projection ms | Save + poll ms | Open + poll ms | Three queries ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Classic8 / 0 | 2686 | 0.000 | 8.942 | 3.097 | 0.000 |
+| Classic8 / 256 | 31234 | 0.671 | 9.237 | 3.086 | 0.757 |
+| Classic8 / 1024 | 118046 | 4.085 | 11.792 | 6.442 | 4.642 |
+| FD64 / 0 | 2925 | 0.000 | 6.061 | 3.043 | 0.000 |
+| FD64 / 256 | 102129 | 1.243 | 11.426 | 3.194 | 2.109 |
+| FD64 / 1024 | 400909 | 6.290 | 18.902 | 9.533 | 5.555 |
+
+All six saved/reopened prefixes matched exactly. Both 1024 cases explicitly
+refused emission 1025 and preserved the first 1024 rows. Full FD Stop projection
+took 3.511 ms. Poll timing includes the 2 ms polling interval; these are single
+local observations, not CI performance thresholds. No concurrent agent build/test
+was running during the six measurements. The full live snapshot is obtained
+through `ConfiguredWorkspace::get`; only historical rows use public page/query
+APIs. Empty cases have no query work. File sizes include the frozen definition.
+Evidence: `target/cansim/configured-recording-probe/measurements-20261116-151729/`.
+
+The next continuous-recording change needs an explicit incremental producer,
+queue/loss/durability/rotation policy and interrupted-prefix acceptance. Increasing
+the 1024 constant alone would grow snapshots and would not implement that design.
+This slice completes recording behavior preparation; continuous configured/physical
+recording remains a separate architecture and acceptance decision.

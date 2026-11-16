@@ -52,3 +52,30 @@ rendering and broader protocol/payload workloads remain separate acceptance.
 For the storage-paced correctness demo, see
 [growing RX recording](growing-rx-recording.md). Execution evidence and the next
 decision are in the [load checkpoint](../plans/recording-load-probe.md).
+
+
+## Configured Classic/FD snapshot measurements
+
+A separate `configured-recording-load` example measures configured virtual runs
+and their stopped `.cscr` snapshots. It is not the RX queue/segmented-recording
+probe above. Build once and use fresh absolute destinations:
+
+```sh
+cargo build --locked --release -p cansim-workspace-local --example configured-recording-load
+target/release/examples/configured-recording-load /tmp/cansim-configured-classic-256 classic8 256
+target/release/examples/configured-recording-load /tmp/cansim-configured-fd-1024 fd64 1024
+```
+
+Use a new absolute output directory for every case, select
+`classic8` or `fd64`, and request 0..1024 frames. At the maximum, the probe
+explicitly requests one additional emission and checks the source limit; it
+still stops/releases the owner and saves the retained original prefix.
+
+The JSON receipt distinguishes host elapsed time from deterministic virtual
+time, records the actual archive size and checks all rows after reopening with
+a new owner. First/middle/tail historical query timings describe this bounded
+snapshot implementation, not indexed access or continuous recording throughput.
+Output is suitable for terminal automation; it does not change MCP permissions,
+Settings, hardware, the 1024-frame bound or storage durability. Failed runs keep
+artifacts and return nonzero. Compare optimized builds on an idle host; do not
+turn one measurement into a cross-machine timing guarantee.
