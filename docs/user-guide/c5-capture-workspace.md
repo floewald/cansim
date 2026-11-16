@@ -9,8 +9,9 @@ its own runtime; opening either view grants no hardware access.
 This separate capture workspace uses the same application owner for native and
 AI operations. It is a finite receive workflow, not the Classic servo Connect
 route or a continuous recorder. Software composition tests use actual SDK
-fixture bytes; physical acceptance of this integrated UI/MCP route is pending.
-The earlier commissioning receipt does not prove this new route on hardware.
+fixture bytes. One physical twenty-frame FD64 capture through the shared desktop/
+MCP owner, visible in this Run view, passed with confirmed Stop and strict archive
+reopen. See the [bounded receipt](../plans/capture-workspace-integration.md#shared-desktopmcp-physical-acceptance--2026-11-16); this is not continuous capture or a reliability qualification.
 
 ## Prepare settings without opening a device
 

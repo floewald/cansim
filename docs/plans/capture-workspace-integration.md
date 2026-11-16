@@ -165,3 +165,55 @@ light/dark presentation. No grant, serial open, flash, capture or CAN action
 occurred. This does not establish physical UI/MCP acceptance, continuous
 recording, platform-wide accessibility or resolution of Classic incident #86.
 Build/test logs are under local `target/cansim/c5-workbench-route/`.
+
+## Shared desktop/MCP physical acceptance — 2026-11-16
+
+Receipt-only branch `codex/c5-workbench-physical-acceptance`, base `531631e`
+(PR179). Current operator confirmation named the unchanged isolated C5 gateway
+7250 and ECU 7242, GPIO4/5 to the Clicks, common ground, both termination jumpers,
+STB grounded and no actuator/other node. Both ports were free before the run.
+No flash, explicit reset, analyser acquisition or retry occurred.
+
+The default Run view installed the exact gateway endpoint with one-capture
+policy and explicitly enabled it and its local AI connection. One MCP client
+used the real shared desktop owner: status → Start (15 s maximum lifetime) →
+Capturing → one finite ECU fixture → Stop → collected → export → complete →
+bounded evidence pages. Firmware package hashes and runner sources matched the
+prepared commissioning manifest. The ECU verified its exact ELF/MAC/profile
+before durably authorizing PREP/GO. The observed ECU MAC was `10bda3df5cf8`.
+Gateway identity relies on the confirmed role/bridge mapping and wire3 handshake;
+this run did not independently read its flash image or MAC.
+
+| Boundary | Evidence | Limit |
+| --- | --- | --- |
+| ECU authorization/completion | One audit, twenty exact synthetic 0x512 FD+BRS/DLC15 payloads, twenty controller completions, clean CLOSE | Not actuator behavior or independent wire proof |
+| Shared application/MCP | 20 admitted AdapterBusCapture frames, sequences 0–19, 91 retained records, no first fault, confirmed Stop, archive complete | One finite run, not continuous capture or a soak |
+| Native Run projection | Same 20 frames / 91 records / Stopped / confirmed Stop / complete archive visibly observed | API-started operation; no separate UI-button-start HIL run |
+| Saved archive | Separate strict Rust reader reopened the 8641-byte archive successfully; its original payload projection and MCP pages matched all 1280 audited bytes | Software-intake timestamps; no analyser timing or CRC validation |
+| Offline near misses | Wrong payload/provenance/order, missing frame, unconfirmed Stop and archive projection mismatch all rejected | Checks operate on saved evidence, not new physical faults |
+
+The local orchestration's original final check failed because it expected
+`BusCapture` rather than the contract's `AdapterBusCapture`. Preserve that
+original failure in `summary.json`. The corrected offline verification passed
+against the same capture and separately generated strict-reader output; hardware
+was not repeated. The verifier does not itself invoke the archive reader.
+A bounded independent evidence review found no P1/P2 contradiction and retained
+these qualifications.
+
+Build identities: frontend and rebuilt MCP companion use `531631e`; the isolated
+Cansim Batch Acceptance native backend was built at `195e891`. Backend source
+was unchanged across the intervening docs/default-route changes. This is not a
+newly packaged clean-machine acceptance. Capture access ended revoked, AI sharing
+disabled, source closed and both serial ports unowned. The in-memory receipt and
+archive remain available; boards stayed powered.
+
+Evidence: `~/Documents/Cansim-evidence/c5-workbench-20261116-130002/` contains the
+MCP request/reply log, ECU audit, original checker summary, strict archive-reader
+output, original pages and offline verification. The host-managed archive path
+is recorded there. SHA-256:
+`bd84127200a69b80b365d490862cfb2e5f217d248dc080f5b879b0a6f9b9933d`.
+No credentials or large raw captures are committed. Physical finite capture via
+this shared owner is accepted for this run. Continuous reception, arbitrary
+node simulation/TX, third-node contention, product distribution and Classic
+incident #86 remain open. AI/API impact: existing shared operations exercised;
+no new capability or grant semantics.
