@@ -9,7 +9,9 @@ type Ai={enabled:boolean;config:string|null};
 type Evidence={kind:string;host_time_us:string;frame?:{identifier:number;extended:boolean;frame_form:string;dlc:number;data:number[];fd_flags:unknown};[key:string]:unknown};
 type Page={records:Evidence[];next:{session:string;next:number}};
 const initial:Definition={id:'c5-capture',name:'C5 capture',target:{network:'FD',provider:'esp32-c5-wire3-rx',endpoint:'/dev/REPLACE-ME',channel:0,nominal_bitrate_bps:500000,data_bitrate_bps:2000000},policy:'read_only'};
+function rate(bps:number|null){if(bps===null)return '—';return bps%1000000===0?`${bps/1000000}M`:bps%1000===0?`${bps/1000}k`:`${bps}`;}
 function document(d:Definition){return JSON.stringify({version:1,kind:'physical-capture-workspace',id:d.id,name:d.name,target:d.target,automation:{physical_capture:d.policy}},null,2);}
+function ActionIcon({kind}:{kind:'start'|'stop'|'save'|'refresh'}){return <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5"><path d={{start:'M5 3 L13 8 L5 13 Z',stop:'M4 4 H12 V12 H4 Z',save:'M3 2 H11 L13 4 V14 H3 Z M5 2 V6 H11 V2 M5 14 V9 H11 V14',refresh:'M13 6 A5 5 0 1 0 13 10 M13 3 V6 H10'}[kind]}/></svg>;}
 /** Presentation of the one native owner. Mount, polling and navigation are passive. */
 export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus)=>void}={}){
  const [state,setState]=useState<Snapshot|null>(null),[draft,setDraft]=useState(initial),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState('');
@@ -52,9 +54,30 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
  }
  const attempt=state?.attempt,editing=busy||!!attempt,blocked=busy||uncertain;
  return <section className="matrix-explorer" aria-label="C5 capture workspace">
-  <h3>C5 receive workspace</h3><p>Finite CAN FD capture · channel 0 · 500 kbit/s nominal / 2 Mbit/s data. No application transmission.</p>
+  <h3>Capture</h3><p>Receive only · finite capture</p>
+  <div className="capture-actions" aria-label="Capture actions">
+  <button disabled={busy} onClick={()=>void refresh(false,true)}><ActionIcon kind="refresh"/> Refresh</button>
+  <label>Limit (s) <input aria-label="Maximum source lifetime in seconds" type="number" min={1} max={30} value={lifetime} disabled={busy||!!attempt||!state?.definition} onChange={e=>setLifetime(Number(e.target.value))}/></label>
+   <button disabled={blocked||!state?.definition||state.grant!=='enabled'||!!attempt||!!state.fault||!Number.isInteger(lifetime)||lifetime<1||lifetime>30} onClick={()=>void operation('start',{scope:state!.scope,target:state!.definition!.target,attempt:state!.next_attempt,lifetime_ms:lifetime*1000})}><ActionIcon kind="start"/> Start</button>
+   <button disabled={blocked||!state?.definition||!attempt||attempt.source.closed||!['enabled','consumed'].includes(state.grant)||!!state.fault} onClick={()=>void operation('stop',attemptArgs())}><ActionIcon kind="stop"/> Stop</button>
+  <button disabled={busy||!attempt||!attempt.collected||!!attempt.export} onClick={()=>void operation('export',attemptArgs())}><ActionIcon kind="save"/> Save</button></div>
+  <p>Use Stop before expiry. The limit requests connection closure; device Stop still needs confirmation.</p>
+  {error&&<p role="alert">Capture: {error}</p>}{uncertain&&<p role="alert">Refresh before another control action; the last reply may be uncertain.</p>}{notice&&<p role="status">{notice}</p>}
+  {state?.definition&&<>
+   <p className="capture-target"><strong>{(attempt?.definition??state.definition).name}</strong> · {(attempt?.definition??state.definition).target.endpoint} · CAN FD · Channel {(attempt?.definition??state.definition).target.channel} · {rate((attempt?.definition??state.definition).target.nominal_bitrate_bps)} / {rate((attempt?.definition??state.definition).target.data_bitrate_bps)} bit/s</p>
+   <div className="capture-status" role="status"><span>Access: <strong>{state.grant}</strong></span>{attempt&&<><span>{attempt.source.phase??'Opening'} · {attempt.source.frames} frames · {attempt.source.closed?'source closed':'source open'}</span><span>Device Stop: {attempt.stop_confirmed?'confirmed':'not confirmed'}</span>{attempt.export&&<span>Archive: {attempt.export.state}{attempt.export.error?` · ${attempt.export.error}`:''}</span>}</>}</div>
+   {!attempt&&<div className="capture-enable"><span>Before Enable, check this isolated bench, shared ground, termination and actuator state for the displayed target.</span> <button disabled={blocked||!!state.fault||state.definition.policy==='read_only'||state.grant==='enabled'} onClick={()=>void mutation('enable_capture_workspace',{scope:state.scope,document:document(state.definition!),benchReady:true})}>Enable capture</button></div>}
+  </>}
+  {state?.fault&&<p role="alert">Retained fault, attempt {state.fault.attempt}: {state.fault.message}</p>}
+  {state?.fault&&!attempt&&<button disabled={blocked} onClick={()=>void mutation('review_capture_fault',{scope:state.scope,attempt:state.fault!.attempt})}>Review fault — keep disabled</button>}
+  {attempt&&<section aria-label="Retained capture">
+   {attempt.source.first_fault&&<p role="alert">Source fault: {attempt.source.first_fault}</p>}
+   <button disabled={busy} onClick={()=>void perform<Page>('capture_workspace_operation',{operation:'cansim_capture_page',arguments:JSON.stringify({...attemptArgs(),cursor:page?.next??null,limit:32})},setPage)}>Read next evidence page</button>
+   {page&&<><p>{page.records.length} original/classified records · next offset {page.next.next}</p><table><thead><tr><th>Host time (µs)</th><th>CAN ID</th><th>Admission</th><th>Form / DLC</th><th>Payload</th></tr></thead><tbody>{page.records.filter(r=>r.frame).map((r,i)=><tr key={i}><td>{r.host_time_us}</td><td>{r.frame!.extended?'Extended':'Standard'} 0x{r.frame!.identifier.toString(16)}</td><td>{r.admitted===true?"Admitted":"Rejected / concerned"}</td><td>{r.frame!.frame_form} / {r.frame!.dlc}</td><td>{r.frame!.data.map(b=>b.toString(16).padStart(2,'0')).join(' ')}</td></tr>)}</tbody></table><details><summary>Original records and classifications</summary><pre>{JSON.stringify(page.records,null,2)}</pre></details></>}
+  </section>}
   <details open={!state?.definition}><summary>Workspace settings</summary>
    <label>Open capture workspace <input type="file" accept=".json" disabled={editing} onChange={e=>{void load(e.target.files?.[0]);e.target.value='';}}/></label>
+   <p>Provider: {draft.target.provider}</p>
    <label>Workspace ID <input aria-label="Capture workspace ID" value={draft.id} disabled={editing} onChange={e=>updateDraft({...draft,id:e.target.value})}/></label>
    <label>Name <input aria-label="Capture workspace name" value={draft.name} disabled={editing} onChange={e=>updateDraft({...draft,name:e.target.value})}/></label>
    <label>Gateway endpoint <input aria-label="Capture gateway endpoint" value={draft.target.endpoint} disabled={editing} onChange={e=>updateDraft({...draft,target:{...draft.target,endpoint:e.target.value}})}/></label>
@@ -63,33 +86,14 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
    <button disabled={busy} onClick={()=>void perform<{outcome:string;path?:string}>('save_capture_workspace_definition',{document:document(draft)},v=>setNotice(v.outcome==='saved'?`Workspace saved: ${v.path}`:'Save cancelled; no workspace file saved.'))}>Save new workspace…</button>
    <p>Files save the policy, never live permission. Stop and release a retained capture before applying different settings.</p>
   </details>
-  <button disabled={busy} onClick={()=>void refresh(false,true)}>Refresh capture</button>
-  {error&&<p role="alert">Capture: {error}</p>}{uncertain&&<p role="alert">Refresh before another control action; the last reply may be uncertain.</p>}{notice&&<p role="status">{notice}</p>}
-  {state?.definition&&<>
-   <p><strong>{state.definition.name}</strong> · {state.definition.target.endpoint} · {state.definition.target.provider} · channel {state.definition.target.channel} · {state.definition.target.nominal_bitrate_bps} / {state.definition.target.data_bitrate_bps} bit/s</p>
-   <p role="status">Capture access: <strong>{state.grant}</strong></p>
-   <p>Enable only after checking this isolated bench, shared ground, termination and actuator state. The next button confirms that review for the displayed target.</p>
-   <button disabled={blocked||!!attempt||!!state.fault||state.definition.policy==='read_only'||state.grant==='enabled'} onClick={()=>void mutation('enable_capture_workspace',{scope:state.scope,document:document(state.definition!),benchReady:true})}>Bench ready — enable capture</button>
-   <button disabled={busy||!['enabled','consumed'].includes(state.grant)} onClick={()=>void mutation('disable_capture_workspace',{scope:state.scope})}>Disable capture access</button>
-   <label>Maximum source lifetime (seconds) <input type="number" min={1} max={30} value={lifetime} disabled={busy||!!attempt} onChange={e=>setLifetime(Number(e.target.value))}/></label>
-   <button disabled={blocked||state.grant!=='enabled'||!!attempt||!!state.fault||!Number.isInteger(lifetime)||lifetime<1||lifetime>30} onClick={()=>void operation('start',{scope:state.scope,target:state.definition!.target,attempt:state.next_attempt,lifetime_ms:lifetime*1000})}>Start capture</button>
-   <button disabled={blocked||!attempt||attempt.source.closed||!['enabled','consumed'].includes(state.grant)||!!state.fault} onClick={()=>void operation('stop',attemptArgs())}>Stop capture</button>
-   <p>Request Stop before the lifetime expires. Expiry closes host resources and does not prove device Stop.</p>
-  </>}
-  {state?.fault&&<p role="alert">Retained fault, attempt {state.fault.attempt}: {state.fault.message}</p>}
-  {state?.fault&&!attempt&&<button disabled={blocked} onClick={()=>void mutation('review_capture_fault',{scope:state.scope,attempt:state.fault!.attempt})}>Review fault — keep disabled</button>}
-  {attempt&&<section aria-label="Retained capture">
-   <h4>Capture {attempt.attempt} · {attempt.definition.target.endpoint}</h4>
-   <p>{attempt.source.phase??'Opening'} · {attempt.source.frames} frames · {attempt.source.records} evidence records · {attempt.source.closed?'source closed':'source open'}</p>
-   <p>Device Stop: {attempt.stop_confirmed?'confirmed':'not confirmed'}{attempt.source.reason?` · ${attempt.source.reason}`:''}</p>
+  <details><summary>Diagnostics and access</summary>
+   {state?.definition&&<button disabled={busy||!['enabled','consumed'].includes(state.grant)} onClick={()=>void mutation('disable_capture_workspace',{scope:state.scope})}>Disable capture access</button>}
+   {attempt&&<><p>Capture {attempt.attempt} · {attempt.source.records} evidence records{attempt.source.reason?` · ${attempt.source.reason}`:''}{attempt.archive_path?` · ${attempt.archive_path}`:''}</p>
    {!attempt.source.closed&&<button disabled={busy} onClick={()=>void mutation('close_capture_source',{attempt:attempt.attempt})}>Close source resources</button>}
-   <button disabled={busy||!attempt.collected||!!attempt.export} onClick={()=>void operation('export',attemptArgs())}>Save capture archive</button>
-   <button disabled={busy||!attempt.collected||attempt.export?.state==='writing'} onClick={()=>void operation('release',attemptArgs())}>Release in-memory receipt</button>
-   {attempt.export&&<p role="status">Archive: {attempt.export.state}{attempt.export.error?` · ${attempt.export.error}`:''}{attempt.archive_path?` · ${attempt.archive_path}`:''}</p>}
-   <p>Release removes this in-memory evidence only. Save it first if needed; saved files and retained faults remain.</p>
-   <button disabled={busy} onClick={()=>void perform<Page>('capture_workspace_operation',{operation:'cansim_capture_page',arguments:JSON.stringify({...attemptArgs(),cursor:page?.next??null,limit:32})},setPage)}>Read next evidence page</button>
-   {page&&<><p>{page.records.length} original/classified records · next offset {page.next.next}</p><table><thead><tr><th>Host time (µs)</th><th>CAN ID</th><th>Admission</th><th>Form / DLC</th><th>Payload</th></tr></thead><tbody>{page.records.filter(r=>r.frame).map((r,i)=><tr key={i}><td>{r.host_time_us}</td><td>{r.frame!.extended?'Extended':'Standard'} 0x{r.frame!.identifier.toString(16)}</td><td>{r.admitted===true?"Admitted":"Rejected / concerned"}</td><td>{r.frame!.frame_form} / {r.frame!.dlc}</td><td>{r.frame!.data.map(b=>b.toString(16).padStart(2,'0')).join(' ')}</td></tr>)}</tbody></table><details><summary>Original records and classifications</summary><pre>{JSON.stringify(page.records,null,2)}</pre></details></>}
-  </section>}
+   <p>Release removes the in-memory receipt; saved files and retained faults remain. Close source resources is separate from device Stop.</p>
+   <button disabled={busy||!attempt.collected||attempt.export?.state==='writing'} onClick={()=>void operation('release',attemptArgs())}>Release in-memory receipt</button></>}
+  </details>
+  <details><summary>? Help</summary><p>Request Stop before the lifetime expires. Expiry closes host resources and does not prove device Stop.</p><p>Capture is finite and receive only; it does not transmit application frames.</p></details>
   <details><summary>AI connection for this capture workspace</summary><p>Any MCP client can inspect this owner. Capture actions additionally need the current operator grant and the generated launch flag. AI cannot enable access or clear a fault.</p>
    <button disabled={busy} onClick={()=>void perform<Ai>(ai.enabled?'disable_capture_ai_access':'enable_capture_ai_access',{},setAi)}>{ai.enabled?'Disable capture AI connection':'Share capture with AI'}</button>
    {ai.config&&<label>Private MCP client configuration<textarea aria-label="Capture MCP configuration" readOnly rows={9} value={ai.config}/></label>}

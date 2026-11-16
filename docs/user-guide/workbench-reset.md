@@ -89,7 +89,7 @@ tests.
 
 ## Finite CAN FD capture
 
-Choose **Run → CAN FD capture** for the existing finite C5 receive workspace.
+Choose **Run → Finite capture** for the existing finite C5 receive workspace.
 Its settings, source status, evidence pages and archive controls belong to a
 separate owner from the motor/configured run. Navigation preserves its draft
 and pending or uncertain operation. An active capture or attention state remains

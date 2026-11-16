@@ -26,16 +26,16 @@ const click=async t=>React.act(async()=>{assert.ok(button(t),`missing ${t}`);pro
  const endpoint=byLabel('Capture gateway endpoint');await React.act(async()=>{props(endpoint).onChange({target:{value:'/draft/endpoint'}});await flush();});
  await click('Apply capture settings');assert.match(host.root.textContent,/Refresh before/);
  await click('Bench');assert.ok(button('View C5 capture'));await click('Tickets');await click('View C5 capture');
- assert.equal(props(byLabel('Capture gateway endpoint')).value,'/draft/endpoint');assert.match(host.root.textContent,/Refresh before/);assert.ok(props(button('Start capture')).disabled);
+ assert.equal(props(byLabel('Capture gateway endpoint')).value,'/draft/endpoint');assert.match(host.root.textContent,/Refresh before/);assert.ok(props(button(' Start')).disabled);
  // API-admitted capture appears while hidden; passive polling must not acknowledge the lost reply.
  await click('Bench');snapshot={...native,grant:'consumed',attempt:{attempt:'1',definition:native.definition,source:{phase:'Running',frames:'2',records:2,closed:false,first_fault:null,reason:null},collected:false,stop_confirmed:false,export:null}};
  await React.act(async()=>{poll();await flush();});assert.match(host.root.textContent,/C5 capture · Outcome needs review/);assert.ok(button('View C5 capture'));
  await click('View C5 capture');assert.match(host.root.textContent,/Running · 2 frames/);assert.match(host.root.textContent,/Refresh before/);assert.equal(props(byLabel('Capture gateway endpoint')).value,'/draft/endpoint');
  assert.deepEqual(calls.map(c=>c.command),['get_capture_workspace','get_capture_ai_access','get_capture_workspace','get_capture_workspace','configure_capture_workspace','get_capture_workspace']);
  // A pending Start remains discoverable outside C5 until its uncertain reply is reviewed.
- snapshot={...native,definition:{...native.definition,policy:'one_capture_per_approval'},grant:'enabled'};await click('Refresh capture');assert.equal(props(button('Start capture')).disabled,false);
- await click('Start capture');assert.ok(rejectStart);await click('Bench');assert.match(host.root.textContent,/Capture request pending/);assert.ok(button('View C5 capture'));
+ snapshot={...native,definition:{...native.definition,policy:'one_capture_per_approval'},grant:'enabled'};await click(' Refresh');assert.equal(props(button(' Start')).disabled,false);
+ await click(' Start');assert.ok(rejectStart);await click('Bench');assert.match(host.root.textContent,/Capture request pending/);assert.ok(button('View C5 capture'));
  const beforePoll=calls.length;await React.act(async()=>{poll();await flush();});assert.equal(calls.length,beforePoll);assert.match(host.root.textContent,/Capture request pending/);
- await React.act(async()=>{rejectStart(Error('Start reply lost'));await flush();});assert.match(host.root.textContent,/Outcome needs review/);await click('View C5 capture');assert.match(host.root.textContent,/Refresh before/);assert.ok(props(button('Start capture')).disabled);
+ await React.act(async()=>{rejectStart(Error('Start reply lost'));await flush();});assert.match(host.root.textContent,/Outcome needs review/);await click('View C5 capture');assert.match(host.root.textContent,/Refresh before/);assert.ok(props(button(' Start')).disabled);
  await React.act(async()=>root.unmount());console.log('C5 route: passive discovery, retained draft and uncertainty across navigation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

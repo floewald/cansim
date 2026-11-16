@@ -1162,3 +1162,11 @@ it. Scenario reports therefore retain input digests, with client-side digest
 verification, while validation/export returns the original document separately.
 The real-bridge regression combines a 32768-byte newline-padded recipe, 32
 assertions, long source identity and 1024 original rows.
+
+## 2026-11-16 — Compact controls must retain operational limits
+
+Moving explanation behind Help initially hid that expiry requests host closure
+and does not confirm device Stop. The focused review caught this before merge.
+Keep that short operational constraint beside the duration and Stop controls;
+regress its presence outside collapsed details. Secondary explanations can
+collapse without making the primary lifecycle misleading.

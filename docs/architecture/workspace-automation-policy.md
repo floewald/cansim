@@ -18,7 +18,7 @@ TX/control workflows need equivalent UI/API access and their own scoped grants.
 
 ## Saved workspace settings
 
-The default settings surface is **Run → CAN FD capture**. The legacy shell
+The default settings surface is **Run → Finite capture**. The legacy shell
 retains **Bench → Physical C5 capture workspace** over the same component and
 application commands. Each native process still owns its own runtime. It offers:
 

@@ -217,3 +217,38 @@ this shared owner is accepted for this run. Continuous reception, arbitrary
 node simulation/TX, third-node contention, product distribution and Classic
 incident #86 remain open. AI/API impact: existing shared operations exercised;
 no new capability or grant semantics.
+
+## Compact capture controls — 2026-11-16
+
+Base `3b34421`; branch `codex/compact-capture-workflow`. User authorized a
+software batch: compact Run workflow, multiple-node FD configuration, recording
+preparation and colleague distribution preparation. Hardware enclosure work
+belongs to a separate session; LIN and new physical activity are out of scope.
+
+First outcome: reduce Run's routine prose with short labelled icon controls,
+central lifecycle actions and keyboard-accessible contextual help. Run choices
+name implemented workflows (Virtual, Physical control, Finite capture), not
+Classic versus FD; actual protocol/rates stay visible in channel/target context.
+Do not relabel finite capture as continuous monitoring or imply general active
+simulation. Existing owners, commands, grants and API schemas are unchanged.
+
+Acceptance: primary Start/Stop/Save/Refresh and finite duration are discoverable;
+target, access, pending/uncertain replies, source fault and Stop confirmation stay
+visible; long explanation and secondary diagnostics collapse by default; help
+works with keyboard through labelled disclosures (delayed hover is deferred). Navigation retains the existing
+owner/draft/evidence. No disclosure, tooltip or mount performs a hardware action.
+Verify actual components, one focused authority/visibility review, reference
+frontend clean install/build/full suite, docs/diff, and native read-only visual
+checks in light/dark with the retained or owned fixture. No extra HIL run.
+AI/API impact: presentation-only; existing shared operations remain covered.
+
+Verification: reference Node 24.21.0 / npm 11.19.0 clean install, build and full
+frontend suite passed. Focused capture/reset regressions passed, including the
+red-to-green check that expiry/Stop semantics remain outside disclosures. One
+bounded independent review found that visibility gap; it was corrected and the
+review closed. Native read-only walkthrough checked the actual Finite capture
+route, applying a placeholder target with Read-only policy, collapsed settings,
+disabled hardware actions, and light/dark layouts. A separate read-only fixture
+of the actual component displayed previously saved FD64 evidence, pagination
+and keyboard-opened help. The fixture is not another hardware run. No backend,
+protocol, grant or MCP command changed. The isolated app remains unconnected.
