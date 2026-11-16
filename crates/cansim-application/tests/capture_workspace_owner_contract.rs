@@ -203,3 +203,80 @@ fn connection_revocation_does_not_revoke_local_grant_or_allow_redelegation() {
     assert_eq!(local.snapshot().unwrap().grant, CaptureGrantState::Enabled);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 }
+
+fn recording_options() -> RxSessionV3RecordingOptions {
+    RxSessionV3RecordingOptions {
+        path: std::env::temp_dir().join("never-created-workspace-contract.csr3"),
+        source: cansim_physical::session_v3_recording::RxSessionV3ArchiveSource {
+            origin:
+                cansim_physical::session_v3_recording::RxSessionV3ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        max_bytes: 1024 * 1024,
+        run_id: [1; 16],
+    }
+}
+
+#[test]
+fn recorded_admission_keeps_authority_and_bounds_and_consumes_failed_dispatch() {
+    let (host, calls) = make_host();
+    let client = host.client();
+    let installed = host
+        .install(
+            client.snapshot().unwrap().scope,
+            Some(definition(PhysicalCapturePolicy::OneCapturePerApproval)),
+        )
+        .unwrap();
+    assert!(
+        client
+            .start_recorded(request(&installed), recording_options())
+            .is_err()
+    );
+    let enabled = enable(&host);
+    let mut invalid = recording_options();
+    invalid.max_bytes = 0;
+    assert!(client.start_recorded(request(&enabled), invalid).is_err());
+    let mut too_long = request(&enabled);
+    too_long.lifetime = Duration::from_secs(86401);
+    assert!(
+        client
+            .start_recorded(too_long, recording_options())
+            .is_err()
+    );
+    assert_eq!(client.snapshot().unwrap().next_attempt, 1);
+    let remote = client.connection().unwrap();
+    remote.revoke().unwrap();
+    assert!(
+        remote
+            .start_recorded(request(&enabled), recording_options())
+            .is_err()
+    );
+    let mut sustained = request(&enabled);
+    sustained.lifetime = Duration::from_secs(30);
+    let mut unsupported_duration = request(&enabled);
+    unsupported_duration.lifetime = Duration::from_secs(31);
+    assert!(
+        client
+            .start_recorded(unsupported_duration, recording_options())
+            .unwrap_err()
+            .contains("provider limit")
+    );
+    assert_eq!(client.snapshot().unwrap().next_attempt, 1);
+    // A legacy provider must refuse, never fall back to finite mode.
+    assert!(
+        client
+            .start_recorded(sustained, recording_options())
+            .unwrap_err()
+            .contains("recorded")
+    );
+    let failed = client.snapshot().unwrap();
+    assert_eq!(failed.next_attempt, 2);
+    assert_eq!(failed.grant, CaptureGrantState::Faulted);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(
+        client
+            .start_recorded(request(&enabled), recording_options())
+            .is_err()
+    );
+}

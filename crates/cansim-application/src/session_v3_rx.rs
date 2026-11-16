@@ -142,6 +142,20 @@ impl<P: RxSessionV3Port, C: FnMut() -> u64> RxSessionV3Owner<P, C> {
     pub fn records(&self) -> &[RxSessionV3Record] {
         &self.records
     }
+    // Called only between completed I/O operations, when Write outcomes are settled.
+    pub(crate) fn drain_completed_batch(&mut self) -> Vec<RxSessionV3Record> {
+        self.raw_bytes = 0;
+        std::mem::take(&mut self.records)
+    }
+    pub(crate) fn summary(&self) -> RxSessionV3Summary {
+        RxSessionV3Summary {
+            state: self.state,
+            selected_profile: self.config.profile,
+            stop_confirmed: self.state == RxSessionV3State::Stopped && self.first_fault.is_none(),
+            frames: self.frames,
+            first_fault: self.first_fault.clone(),
+        }
+    }
     pub fn first_fault(&self) -> Option<&str> {
         self.first_fault.as_deref()
     }

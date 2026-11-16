@@ -71,6 +71,35 @@ const snapshot={...native,definition:{...native.definition,policy:'one_capture_p
  await React.act(async()=>{calls.at(-1).resolve({...snapshot,grant:'enabled'});await flush();});
  assert.doesNotMatch(host.root.textContent,/Refresh before/);
 
+ // Recorded mode is an explicit operation with a budget; storage failure is not a source fault.
+ assert.match(host.root.textContent,/Provider limit: 30 s/);
+ const mode=labelled('Capture recording mode');assert.ok(mode,'recorded mode must be available');
+ await React.act(async()=>{props(mode).onChange({target:{value:'recorded'}});await flush();});
+ await React.act(async()=>{props(labelled('Maximum source lifetime in seconds')).onChange({target:{value:'20'}});await flush();});
+ await click(' Start');assert.equal(calls.at(-1).args.operation,'cansim_capture_start_recorded');
+ const recordedArgs=JSON.parse(calls.at(-1).args.arguments);assert.equal(recordedArgs.lifetime_ms,20000);assert.equal(recordedArgs.max_bytes,64*1024*1024);assert.equal(recordedArgs.path,undefined);
+ const recording={submitted:'100',acknowledged:'90',accepting:false,finished:false,closed:true,first_failure:'disk unavailable',limit_reached:false};
+ const running={...snapshot,grant:'consumed',attempt:{attempt:'2',definition:snapshot.definition,source:{phase:'Capturing',frames:'50',records:1000,first_record:744,closed:false,first_fault:null,reason:null},recording,collected:false,stop_confirmed:false,export:null}};
+ await React.act(async()=>{calls.at(-1).resolve(running);await flush();});
+ assert.match(host.root.textContent,/disk unavailable/);assert.match(host.root.textContent,/90.*100/);assert.ok(props(button(' Save')).disabled,'recorded mode is already writing; finite export unavailable');assert.equal(props(button(' Stop')).disabled,false,'recording failure does not inhibit source Stop');
+ await click('Read next evidence page');await React.act(async()=>{calls.at(-1).resolve({records:[],next:{session:'2',next:776}});await flush();});
+ const count=calls.length;await click('Latest retained evidence');assert.equal(calls.length,count+1);assert.equal(JSON.parse(calls.at(-1).args.arguments).cursor,null,'reset is explicit, not silent gap skipping');
+ await React.act(async()=>{calls.at(-1).resolve({records:[],next:{session:'2',next:1000}});await flush();});
+ await click(' Refresh');await React.act(async()=>{calls.at(-1).resolve({...running,attempt:{...running.attempt,source:{...running.attempt.source,closed:true,phase:'Stopped'},collected:true,stop_confirmed:true,recording:{...recording,closed:false,first_failure:null}}});await flush();});
+ assert.ok(props(button('Release in-memory receipt')).disabled,'storage finalization retains its observable result');
+ await click(' Refresh');await React.act(async()=>{calls.at(-1).resolve(running);await flush();});
+ await click('Refresh recordings');assert.equal(calls.at(-1).args.operation,'cansim_capture_recordings');
+ assert.equal(props(button(' Stop')).disabled,false,'file query must not disable live Stop');
+ await React.act(async()=>{calls.at(-1).resolve({job_id:'j1',state:'running'});await flush();});
+ await React.act(async()=>{poll();await flush();});
+ assert.equal(calls.at(-1).args.operation,'cansim_capture_recording_job');
+ await React.act(async()=>{calls.at(-1).resolve({job_id:'j1',state:'complete',result:{recordings:[{recording_id:'abc',name:'capture-1-2.csr3',verified:false}],truncated:false}});await flush();});
+ await click('capture-1-2.csr3');assert.equal(calls.at(-1).args.operation,'cansim_capture_recording_page');assert.equal(JSON.parse(calls.at(-1).args.arguments).start,0);
+ await React.act(async()=>{calls.at(-1).resolve({job_id:'j2',state:'complete',result:{recording_id:'abc',historical:true,source:{origin:'SyntheticCFixture',adapter:1,channel:0},recovery:'incomplete',verified_records:'9000',start_record:'0',next_record:'32',summary:null,records:[{kind:'read',host_time_us:'1',bytes:[1,2,3]}]}});await flush();});
+ assert.match(host.root.textContent,/Historical · incomplete · 9000 verified records/);assert.match(host.root.textContent,/not established by this file/);assert.match(host.root.textContent,/Synthetic fixture/);
+ await click('Next saved page');assert.equal(JSON.parse(calls.at(-1).args.arguments).start,32);
+ await React.act(async()=>{calls.at(-1).resolve({job_id:'j3',state:'failed',error:'recording changed; list again'});await flush();});
+ assert.match(host.root.textContent,/recording changed; list again/);assert.equal(props(button(' Stop')).disabled,false);
  await React.act(async()=>root.unmount());
  console.log('Capture UI: passive mount, explicit review, duplicate refusal, uncertainty and fault controls passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

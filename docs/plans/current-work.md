@@ -67,20 +67,27 @@ failure-policy choice; it is not a blocker for physical work. Existing physical
 policy already separates optional recording failure from source/control health.
 
 Current branch: `codex/c5-continuous-recording`, from synchronized `a80fadb` in
-`cansim-workbench-reset`. Initial inspection only; no runtime edits or HIL action.
-Current C5 product capture is finite (at most 30 seconds, 8192 records and bounded
-original I/O evidence); one shared UI/MCP twenty-frame HIL receipt exists. It
-cannot yet be called a sustained physical monitor or active multi-node simulator.
+`cansim-workbench-reset`. The software slice implements incremental physical
+recording, a bounded live window and saved-history browsing through native UI
+and MCP. Source health and recording status remain independent. A fresh authorized HIL attempt stopped at Discover with no received bytes; no
+ECU burst was sent. The failed source recording is finalized and preserved.
+Both ports are free, native access remains faulted and AI sharing is off.
+Software checks passed (1,105 core tests, 158 native tests, strict lint and
+reference frontend gate); physical happy-path acceptance remains blocked.
+Keep this branch unmerged pending the diagnostic decision; do not retry/reset.
 
-Next bounded outcome: continuous physical C5 receive/recording through the same
-application owner, UI and MCP. Prepare an explicit incremental retention/writer
-plan and failure tests using actual C-produced wire3 fixtures. Preserve original
-FD bytes/flags, distinct source/storage outcomes, first faults and Stop semantics.
-Do not merely increase the finite limits. Keep finite compatibility and no
-protocol fallback or automatic reconnect. Then verify a named bounded sustained
-capture on the current two-node bench after fresh operator preflight. No rewiring
-is expected for this two-node receive/recording work, but actual bench ownership,
-roles/ports, wiring and actuator state must be confirmed before physical actions.
+Integration inspection found the production receive firmware has a hard-coded
+30-second capture deadline. C5 admission and UI/API status now enforce that
+limit before file creation or port opening. The generic worker’s longer-duration
+fixture tests do not prove continuous C5 support. This is an incremental-recording
+software foundation, not sustained hardware acceptance. The plan and current
+verification receipt are in [C5 background receive](c5-background-receive.md#incremental-physical-recording--2026-11-16).
+
+Next physical outcome: explicitly negotiate a bounded capture duration with new
+firmware, refuse unsupported older images, then verify a named sustained run.
+Do not just increase a firmware constant or host timer. Follow with scoped
+physical transmission. Neither step is a new virtual product feature. Existing
+physical policy separates optional recording failure from source/control health.
 
 Following priorities: scoped physical transmission/control with audit; a third
 physical node requires additional hardware. LIN waits for resoldering; Vector

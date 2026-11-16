@@ -3,7 +3,7 @@ use crate::{
     BackgroundRxSessionV3Owner, CanChannelBinding, CaptureWorkspaceDefinition,
     ConnectionReservationRegistry, PhysicalCapturePolicy, RxSessionV3CloseReason,
     RxSessionV3Closed, RxSessionV3ExportJob, RxSessionV3ExportStatus, RxSessionV3LiveCursor,
-    RxSessionV3LivePage, RxSessionV3LiveSnapshot, RxSessionV3Receipt,
+    RxSessionV3LivePage, RxSessionV3LiveSnapshot, RxSessionV3Receipt, RxSessionV3RecordingOptions,
 };
 use cansim_physical::session_v3_recording::RxSessionV3ArchiveSource;
 use std::{
@@ -16,6 +16,11 @@ use std::{
 };
 
 static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
+fn s_limit(provider: &dyn CaptureSourceProvider) -> Duration {
+    provider
+        .recorded_lifetime_limit()
+        .min(Duration::from_secs(86400))
+}
 /// Trusted host composition only. This method may validate/reserve/spawn, but
 /// must perform no I/O or joins: its background factory owns all source I/O.
 pub trait CaptureSourceProvider: Send + Sync {
@@ -25,6 +30,20 @@ pub trait CaptureSourceProvider: Send + Sync {
         registry: &ConnectionReservationRegistry,
         lifetime: Duration,
     ) -> Result<BackgroundRxSessionV3Owner, String>;
+    /// Implemented firmware bound, not an operator grant or generic worker capacity.
+    fn recorded_lifetime_limit(&self) -> Duration {
+        Duration::from_secs(30)
+    }
+    /// Explicit opt-in; unsupported providers must not fall back to finite capture.
+    fn start_recorded(
+        &self,
+        _target: &CanChannelBinding,
+        _registry: &ConnectionReservationRegistry,
+        _lifetime: Duration,
+        _recording: RxSessionV3RecordingOptions,
+    ) -> Result<BackgroundRxSessionV3Owner, String> {
+        Err("provider does not support recorded capture".into())
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CaptureScope {
@@ -59,6 +78,7 @@ pub struct CaptureAttemptSnapshot {
 }
 #[derive(Clone, Debug)]
 pub struct CaptureWorkspaceSnapshot {
+    pub recorded_lifetime_limit: Duration,
     pub scope: CaptureScope,
     pub definition: Option<CaptureWorkspaceDefinition>,
     pub grant: CaptureGrantState,
@@ -144,6 +164,9 @@ impl State {
             a.closed.as_ref().and_then(|c| {
                 if c.error.is_none()
                     && (c.reason == RxSessionV3CloseReason::StopBeforeCapture
+                        || c.summary
+                            .as_ref()
+                            .is_some_and(|r| r.stop_confirmed && r.first_fault.is_none())
                         || c.receipt
                             .as_ref()
                             .is_some_and(|r| r.stop_confirmed && r.first_fault.is_none()))
@@ -176,11 +199,10 @@ impl State {
                     definition: a.definition.clone(),
                     source: a.worker.handle().snapshot()?,
                     collected: a.closed.is_some(),
-                    stop_confirmed: a
-                        .closed
-                        .as_ref()
-                        .and_then(|c| c.receipt.as_ref())
-                        .is_some_and(|r| r.stop_confirmed),
+                    stop_confirmed: a.closed.as_ref().is_some_and(|c| {
+                        c.summary.as_ref().is_some_and(|r| r.stop_confirmed)
+                            || c.receipt.as_ref().is_some_and(|r| r.stop_confirmed)
+                    }),
                     export: a
                         .export
                         .as_ref()
@@ -190,6 +212,7 @@ impl State {
             })
             .transpose()?;
         Ok(CaptureWorkspaceSnapshot {
+            recorded_lifetime_limit: s_limit(self.provider.as_ref()),
             scope: self.scope,
             definition: self.definition.clone(),
             grant: self.grant,
@@ -384,6 +407,22 @@ impl CaptureWorkspaceClient {
         self.lock()?.snapshot()
     }
     pub fn start(&self, request: CaptureStartRequest) -> Result<CaptureWorkspaceSnapshot, String> {
+        self.start_mode(request, None)
+    }
+    /// Paths/provenance are supplied by trusted host composition, never remote arguments.
+    pub fn start_recorded(
+        &self,
+        request: CaptureStartRequest,
+        recording: RxSessionV3RecordingOptions,
+    ) -> Result<CaptureWorkspaceSnapshot, String> {
+        recording.validate()?;
+        self.start_mode(request, Some(recording))
+    }
+    fn start_mode(
+        &self,
+        request: CaptureStartRequest,
+        recording: Option<RxSessionV3RecordingOptions>,
+    ) -> Result<CaptureWorkspaceSnapshot, String> {
         let mut s = self.lock()?;
         s.refresh()?;
         s.exact(request.scope)?;
@@ -400,9 +439,22 @@ impl CaptureWorkspaceClient {
         if s.attempt.is_some() {
             return Err("release the collected capture before starting another".into());
         }
-        if request.lifetime < Duration::from_millis(1) || request.lifetime > Duration::from_secs(30)
+        let maximum = if recording.is_some() {
+            s_limit(s.provider.as_ref())
+        } else {
+            Duration::from_secs(30)
+        };
+        if request.lifetime < Duration::from_millis(1) || request.lifetime > maximum {
+            return Err(format!(
+                "capture lifetime exceeds provider limit: 1..{} ms",
+                maximum.as_millis()
+            ));
+        }
+        if recording
+            .as_ref()
+            .is_some_and(|r| r.source.channel != definition.target().channel())
         {
-            return Err("capture lifetime must be 1 ms..30 s".into());
+            return Err("recording channel differs from reviewed target".into());
         }
         let next = s
             .next_attempt
@@ -415,10 +467,18 @@ impl CaptureWorkspaceClient {
         // Admission, dispatch and handle installation are one serialized step.
         // The trusted provider only schedules; actual open/read/write occurs in
         // its worker. Replacement cannot miss a not-yet-installed worker handle.
-        match s
-            .provider
-            .start(definition.target(), &s.registry, request.lifetime)
-        {
+        let started = match recording {
+            Some(recording) => s.provider.start_recorded(
+                definition.target(),
+                &s.registry,
+                request.lifetime,
+                recording,
+            ),
+            None => s
+                .provider
+                .start(definition.target(), &s.registry, request.lifetime),
+        };
+        match started {
             Ok(worker) => {
                 s.attempt = Some(Attempt {
                     ordinal: request.attempt,
@@ -509,6 +569,15 @@ impl CaptureWorkspaceClient {
         let a = s.attempt_mut(attempt)?;
         if a.closed.is_none() {
             return Err("capture is not collected; release refused".into());
+        }
+        if a.worker
+            .handle()
+            .snapshot()?
+            .recording
+            .as_ref()
+            .is_some_and(|r| !r.closed)
+        {
+            return Err("capture recording finalization pending; release refused".into());
         }
         if a.export
             .as_ref()

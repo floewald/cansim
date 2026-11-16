@@ -3,6 +3,7 @@ use crate::open_session_v3_rx_explicit;
 use cansim_application::{
     BackgroundRxSessionV3Owner, CanChannelBinding, CanHardwareSetup, CanSetupError,
     CanSetupProvider, ConnectionReservationRegistry, RxSessionV3Config, RxSessionV3Port,
+    RxSessionV3RecordingOptions,
 };
 use cansim_physical::gateway_capabilities_v3::GatewayCapabilitiesV3;
 use std::{
@@ -12,6 +13,13 @@ use std::{
 };
 
 pub const C5_RECEIVE_SETUP_PROVIDER: &str = "esp32-c5-wire3-rx";
+// Current C5 firmware closes capture after 30 seconds; longer durations need a negotiated protocol.
+fn check_recorded_lifetime(lifetime: Duration) -> Result<(), String> {
+    if lifetime > Duration::from_secs(30) {
+        return Err("C5 firmware capture lifetime must not exceed 30 seconds".into());
+    }
+    Ok(())
+}
 /// Fixed implemented backend limits. A matching binding is not observed firmware.
 pub struct C5ReceiveSetupProvider;
 impl CanSetupProvider for C5ReceiveSetupProvider {
@@ -66,6 +74,24 @@ impl C5ReceiveSelection {
         registry: &ConnectionReservationRegistry,
         lifetime: Duration,
     ) -> Result<BackgroundRxSessionV3Owner, String> {
+        self.start_mode(registry, lifetime, None)
+    }
+    pub fn start_recorded(
+        &self,
+        registry: &ConnectionReservationRegistry,
+        lifetime: Duration,
+        recording: RxSessionV3RecordingOptions,
+    ) -> Result<BackgroundRxSessionV3Owner, String> {
+        check_recorded_lifetime(lifetime)?;
+        recording.validate()?;
+        self.start_mode(registry, lifetime, Some(recording))
+    }
+    fn start_mode(
+        &self,
+        registry: &ConnectionReservationRegistry,
+        lifetime: Duration,
+        recording: Option<RxSessionV3RecordingOptions>,
+    ) -> Result<BackgroundRxSessionV3Owner, String> {
         let mut nonce = [0; 16];
         for part in nonce.chunks_exact_mut(8) {
             let mut hash = RandomState::new().build_hasher();
@@ -76,10 +102,11 @@ impl C5ReceiveSelection {
             nonce[0] = 1;
         }
         let started = Instant::now();
-        self.start_with(
+        self.start_mode_with(
             registry,
             nonce,
             lifetime,
+            recording,
             |endpoint| open_session_v3_rx_explicit(&endpoint),
             move || u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
         )
@@ -94,6 +121,41 @@ impl C5ReceiveSelection {
         registry: &ConnectionReservationRegistry,
         nonce: [u8; 16],
         lifetime: Duration,
+        factory: impl FnOnce(String) -> Result<P, String> + Send + 'static,
+        clock: C,
+    ) -> Result<BackgroundRxSessionV3Owner, String>
+    where
+        P: RxSessionV3Port + Send + 'static,
+        C: FnMut() -> u64 + Send + 'static,
+    {
+        self.start_mode_with(registry, nonce, lifetime, None, factory, clock)
+    }
+    /// Injectable physical boundary for recorded-mode contract tests.
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_recorded_with<P, C>(
+        &self,
+        registry: &ConnectionReservationRegistry,
+        nonce: [u8; 16],
+        lifetime: Duration,
+        recording: RxSessionV3RecordingOptions,
+        factory: impl FnOnce(String) -> Result<P, String> + Send + 'static,
+        clock: C,
+    ) -> Result<BackgroundRxSessionV3Owner, String>
+    where
+        P: RxSessionV3Port + Send + 'static,
+        C: FnMut() -> u64 + Send + 'static,
+    {
+        check_recorded_lifetime(lifetime)?;
+        recording.validate()?;
+        self.start_mode_with(registry, nonce, lifetime, Some(recording), factory, clock)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn start_mode_with<P, C>(
+        &self,
+        registry: &ConnectionReservationRegistry,
+        nonce: [u8; 16],
+        lifetime: Duration,
+        recording: Option<RxSessionV3RecordingOptions>,
         factory: impl FnOnce(String) -> Result<P, String> + Send + 'static,
         clock: C,
     ) -> Result<BackgroundRxSessionV3Owner, String>
@@ -118,13 +180,23 @@ impl C5ReceiveSelection {
             262144,
         )?;
         let endpoint = self.binding.endpoint().to_owned();
-        BackgroundRxSessionV3Owner::start(
-            registry,
-            config,
-            lifetime,
-            move || factory(endpoint),
-            clock,
-        )
+        match recording {
+            Some(recording) => BackgroundRxSessionV3Owner::start_recorded(
+                registry,
+                config,
+                lifetime,
+                recording,
+                move || factory(endpoint),
+                clock,
+            ),
+            None => BackgroundRxSessionV3Owner::start(
+                registry,
+                config,
+                lifetime,
+                move || factory(endpoint),
+                clock,
+            ),
+        }
     }
 }
 
@@ -145,5 +217,21 @@ impl cansim_application::CaptureSourceProvider for C5CaptureSourceProvider {
         C5ReceiveSelection::resolve(&setup, setup.revision(), target.network())
             .map_err(|e| e.to_string())?
             .start(registry, lifetime)
+    }
+    fn start_recorded(
+        &self,
+        target: &CanChannelBinding,
+        registry: &ConnectionReservationRegistry,
+        lifetime: Duration,
+        recording: RxSessionV3RecordingOptions,
+    ) -> Result<BackgroundRxSessionV3Owner, String> {
+        check_recorded_lifetime(lifetime)?;
+        let mut setup = CanHardwareSetup::default();
+        setup
+            .set(0, target.clone(), &[&C5ReceiveSetupProvider])
+            .map_err(|e| e.to_string())?;
+        C5ReceiveSelection::resolve(&setup, setup.revision(), target.network())
+            .map_err(|e| e.to_string())?
+            .start_recorded(registry, lifetime, recording)
     }
 }

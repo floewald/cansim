@@ -4,7 +4,8 @@ export type CaptureViewStatus={ready:boolean;endpoint:string|null;sourceOpen:boo
 type Scope={instance:string;revision:string;grant_epoch:string};
 type Target={network:string;provider:string;endpoint:string;channel:number;nominal_bitrate_bps:number;data_bitrate_bps:number|null};
 type Definition={id:string;name:string;target:Target;policy:string};
-type Snapshot={scope:Scope;definition:Definition|null;grant:string;next_attempt:string;fault:{attempt:string;message:string}|null;attempt:{attempt:string;definition:Definition;source:{phase:string|null;frames:string;records:number;closed:boolean;first_fault:string|null;reason:string|null};collected:boolean;stop_confirmed:boolean;export:{state:string;error?:string}|null;archive_path?:string}|null};
+type Recording={submitted:string;acknowledged:string;accepting:boolean;finished:boolean;closed:boolean;first_failure:string|null;limit_reached:boolean};
+type Snapshot={limits?:{recorded_lifetime_ms:[number,number]};scope:Scope;definition:Definition|null;grant:string;next_attempt:string;fault:{attempt:string;message:string}|null;attempt:{attempt:string;definition:Definition;source:{phase:string|null;frames:string;records:number;first_record?:number;closed:boolean;first_fault:string|null;reason:string|null};recording?:Recording|null;collected:boolean;stop_confirmed:boolean;export:{state:string;error?:string}|null;archive_path?:string}|null};
 type Ai={enabled:boolean;config:string|null};
 type Evidence={kind:string;host_time_us:string;frame?:{identifier:number;extended:boolean;frame_form:string;dlc:number;data:number[];fd_flags:unknown};[key:string]:unknown};
 type Page={records:Evidence[];next:{session:string;next:number}};
@@ -16,6 +17,7 @@ function ActionIcon({kind}:{kind:'start'|'stop'|'save'|'refresh'}){return <svg a
 export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus)=>void}={}){
  const [state,setState]=useState<Snapshot|null>(null),[draft,setDraft]=useState(initial),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState('');
  const [ai,setAi]=useState<Ai>({enabled:false,config:null}),[lifetime,setLifetime]=useState(30),[page,setPage]=useState<Page|null>(null);
+ const [mode,setMode]=useState('finite'),[budgetMiB,setBudgetMiB]=useState(64);
  const draftEdited=useRef(false);
  const pending=useRef(false),polling=useRef(false),epoch=useRef(0),alive=useRef(true),latest=useRef<Snapshot|null>(null);
  function accept(next:Snapshot,acknowledge=true){if(latest.current?.attempt?.attempt!==next.attempt?.attempt)setPage(null);latest.current=next;setState(next);if(acknowledge)setUncertain(false);}
@@ -30,9 +32,9 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
  // passive reads so navigation never hides an externally admitted source.
  useEffect(()=>{const timer=setInterval(()=>void refresh(),500);return()=>clearInterval(timer);},[]);
  useEffect(()=>{onStatus?.({ready:state!==null,endpoint:state?.attempt?.definition.target.endpoint??state?.definition?.target.endpoint??null,
-  sourceOpen:!!state?.attempt&&!state.attempt.source.closed,attention:busy||uncertain||!!error||!!state?.fault,
+  sourceOpen:!!state?.attempt&&!state.attempt.source.closed,attention:busy||uncertain||!!error||!!state?.fault||!!state?.attempt?.recording?.first_failure||!!state?.attempt?.recording?.limit_reached,
   label:busy?'Capture request pending':uncertain?'Outcome needs review':state?.fault?'Capture fault':state?.attempt?(state.attempt.source.phase??'Opening'):state?'No capture':'Reading capture state',
-  frames:state?.attempt?.source.frames??null,archive:state?.attempt?.export?.state??null,stopConfirmed:state?.attempt?.stop_confirmed??false});
+  frames:state?.attempt?.source.frames??null,archive:state?.attempt?.recording?(state.attempt.recording.finished?'complete':state.attempt.recording.closed?'incomplete':'recording'):state?.attempt?.export?.state??null,stopConfirmed:state?.attempt?.stop_confirmed??false});
  },[state,busy,uncertain,error,onStatus]);
  async function perform<T>(command:string,args:Record<string,unknown>,apply:(value:T)=>void){
   if(pending.current)return;pending.current=true;setBusy(true);setError(null);setNotice('');const ticket=++epoch.current;
@@ -52,16 +54,21 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
   catch(e){if(alive.current&&ticket===epoch.current)setError(String(e));}
   finally{pending.current=false;if(alive.current&&ticket===epoch.current)setBusy(false);}
  }
- const attempt=state?.attempt,editing=busy||!!attempt,blocked=busy||uncertain;
+ const attempt=state?.attempt,editing=busy||!!attempt,blocked=busy||uncertain,recording=attempt?.recording;
+ const maximum=mode==='recorded'?(state?.limits?.recorded_lifetime_ms[1]??30000)/1000:30;
+ const validBudget=Number.isInteger(budgetMiB)&&budgetMiB>=1&&budgetMiB<=4096;
+ function readPage(cursor:Page['next']|null){return perform<Page>('capture_workspace_operation',{operation:'cansim_capture_page',arguments:JSON.stringify({...attemptArgs(),cursor,limit:32})},setPage);}
  return <section className="matrix-explorer" aria-label="C5 capture workspace">
-  <h3>Capture</h3><p>Receive only · finite capture</p>
+  <h3>Capture</h3><p>Receive only · {recording?'recorded capture':'CAN FD'}</p>
   <div className="capture-actions" aria-label="Capture actions">
   <button disabled={busy} onClick={()=>void refresh(false,true)}><ActionIcon kind="refresh"/> Refresh</button>
-  <label>Limit (s) <input aria-label="Maximum source lifetime in seconds" type="number" min={1} max={30} value={lifetime} disabled={busy||!!attempt||!state?.definition} onChange={e=>setLifetime(Number(e.target.value))}/></label>
-   <button disabled={blocked||!state?.definition||state.grant!=='enabled'||!!attempt||!!state.fault||!Number.isInteger(lifetime)||lifetime<1||lifetime>30} onClick={()=>void operation('start',{scope:state!.scope,target:state!.definition!.target,attempt:state!.next_attempt,lifetime_ms:lifetime*1000})}><ActionIcon kind="start"/> Start</button>
+  <label>Mode <select aria-label="Capture recording mode" value={mode} disabled={editing} onChange={e=>{setMode(e.target.value);if(e.target.value==='finite')setLifetime(Math.min(lifetime,30));}}><option value="finite">Short capture</option><option value="recorded">Recorded capture</option></select></label>
+  {mode==='recorded'&&<label>Recording (MiB) <input aria-label="Recording budget in MiB" type="number" min={1} max={4096} value={budgetMiB} disabled={editing} onChange={e=>setBudgetMiB(Number(e.target.value))}/></label>}
+  <label>Limit (s) <input aria-label="Maximum source lifetime in seconds" type="number" min={1} max={maximum} value={lifetime} disabled={busy||!!attempt||!state?.definition} onChange={e=>setLifetime(Number(e.target.value))}/></label>
+   <button disabled={blocked||!state?.definition||state.grant!=='enabled'||!!attempt||!!state.fault||!Number.isInteger(lifetime)||lifetime<1||lifetime>maximum||(mode==='recorded'&&!validBudget)} onClick={()=>void operation(mode==='recorded'?'start_recorded':'start',{scope:state!.scope,target:state!.definition!.target,attempt:state!.next_attempt,lifetime_ms:lifetime*1000,...(mode==='recorded'?{max_bytes:budgetMiB*1024*1024}:{})})}><ActionIcon kind="start"/> Start</button>
    <button disabled={blocked||!state?.definition||!attempt||attempt.source.closed||!['enabled','consumed'].includes(state.grant)||!!state.fault} onClick={()=>void operation('stop',attemptArgs())}><ActionIcon kind="stop"/> Stop</button>
-  <button disabled={busy||!attempt||!attempt.collected||!!attempt.export} onClick={()=>void operation('export',attemptArgs())}><ActionIcon kind="save"/> Save</button></div>
-  <p>Use Stop before expiry. The limit requests connection closure; device Stop still needs confirmation.</p>
+  <button disabled={busy||!attempt||!attempt.collected||!!attempt.export||!!recording} onClick={()=>void operation('export',attemptArgs())}><ActionIcon kind="save"/> Save</button></div>
+  <p>Use Stop before expiry. The limit requests connection closure; device Stop still needs confirmation. Provider limit: {maximum} s.</p>
   {error&&<p role="alert">Capture: {error}</p>}{uncertain&&<p role="alert">Refresh before another control action; the last reply may be uncertain.</p>}{notice&&<p role="status">{notice}</p>}
   {state?.definition&&<>
    <p className="capture-target"><strong>{(attempt?.definition??state.definition).name}</strong> · {(attempt?.definition??state.definition).target.endpoint} · CAN FD · Channel {(attempt?.definition??state.definition).target.channel} · {rate((attempt?.definition??state.definition).target.nominal_bitrate_bps)} / {rate((attempt?.definition??state.definition).target.data_bitrate_bps)} bit/s</p>
@@ -71,8 +78,10 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
   {state?.fault&&<p role="alert">Retained fault, attempt {state.fault.attempt}: {state.fault.message}</p>}
   {state?.fault&&!attempt&&<button disabled={blocked} onClick={()=>void mutation('review_capture_fault',{scope:state.scope,attempt:state.fault!.attempt})}>Review fault — keep disabled</button>}
   {attempt&&<section aria-label="Retained capture">
+   {recording&&<div role={recording.first_failure||recording.limit_reached?'alert':'status'}>Recording: {recording.finished?'saved':recording.closed?'incomplete':recording.accepting?'writing':'finishing'} · {recording.acknowledged} / {recording.submitted} records written{recording.limit_reached?' · budget reached; reception continues':''}{recording.first_failure?` · ${recording.first_failure}`:''}</div>}
    {attempt.source.first_fault&&<p role="alert">Source fault: {attempt.source.first_fault}</p>}
-   <button disabled={busy} onClick={()=>void perform<Page>('capture_workspace_operation',{operation:'cansim_capture_page',arguments:JSON.stringify({...attemptArgs(),cursor:page?.next??null,limit:32})},setPage)}>Read next evidence page</button>
+   <button disabled={busy} onClick={()=>void readPage(page?.next??null)}>Read next evidence page</button>
+   {recording&&<><span> Live history from record {attempt.source.first_record??0}. </span><button disabled={busy} onClick={()=>void readPage(null)}>Latest retained evidence</button></>}
    {page&&<><p>{page.records.length} original/classified records · next offset {page.next.next}</p><table><thead><tr><th>Host time (µs)</th><th>CAN ID</th><th>Admission</th><th>Form / DLC</th><th>Payload</th></tr></thead><tbody>{page.records.filter(r=>r.frame).map((r,i)=><tr key={i}><td>{r.host_time_us}</td><td>{r.frame!.extended?'Extended':'Standard'} 0x{r.frame!.identifier.toString(16)}</td><td>{r.admitted===true?"Admitted":"Rejected / concerned"}</td><td>{r.frame!.frame_form} / {r.frame!.dlc}</td><td>{r.frame!.data.map(b=>b.toString(16).padStart(2,'0')).join(' ')}</td></tr>)}</tbody></table><details><summary>Original records and classifications</summary><pre>{JSON.stringify(page.records,null,2)}</pre></details></>}
   </section>}
   <details open={!state?.definition}><summary>Workspace settings</summary>
@@ -91,12 +100,35 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
    {attempt&&<><p>Capture {attempt.attempt} · {attempt.source.records} evidence records{attempt.source.reason?` · ${attempt.source.reason}`:''}{attempt.archive_path?` · ${attempt.archive_path}`:''}</p>
    {!attempt.source.closed&&<button disabled={busy} onClick={()=>void mutation('close_capture_source',{attempt:attempt.attempt})}>Close source resources</button>}
    <p>Release removes the in-memory receipt; saved files and retained faults remain. Close source resources is separate from device Stop.</p>
-   <button disabled={busy||!attempt.collected||attempt.export?.state==='writing'} onClick={()=>void operation('release',attemptArgs())}>Release in-memory receipt</button></>}
+   <button disabled={busy||!attempt.collected||attempt.export?.state==='writing'||(!!recording&&!recording.closed)} onClick={()=>void operation('release',attemptArgs())}>Release in-memory receipt</button></>}
   </details>
-  <details><summary>? Help</summary><p>Request Stop before the lifetime expires. Expiry closes host resources and does not prove device Stop.</p><p>Capture is finite and receive only; it does not transmit application frames.</p></details>
+  <details><summary>Saved recordings</summary><CaptureRecordings/></details>
+  <details><summary>? Help</summary><p>Request Stop before the lifetime expires. Expiry closes host resources and does not prove device Stop.</p><p>Short capture retains a finite receipt for Save. Recorded capture writes automatically up to its storage budget and keeps recent live evidence. A recording failure does not stop reception. Written counters mean accepted file writes; only saved means final verification and sync completed. Capture never transmits application frames.</p></details>
   <details><summary>AI connection for this capture workspace</summary><p>Any MCP client can inspect this owner. Capture actions additionally need the current operator grant and the generated launch flag. AI cannot enable access or clear a fault.</p>
    <button disabled={busy} onClick={()=>void perform<Ai>(ai.enabled?'disable_capture_ai_access':'enable_capture_ai_access',{},setAi)}>{ai.enabled?'Disable capture AI connection':'Share capture with AI'}</button>
    {ai.config&&<label>Private MCP client configuration<textarea aria-label="Capture MCP configuration" readOnly rows={9} value={ai.config}/></label>}
   </details>
+ </section>;
+}
+
+type RecordingCandidate={recording_id:string;name:string;verified:false};
+type SavedPage={recording_id:string;historical:true;source:{origin:string;adapter:number;channel:number};recovery:string;verified_records:string;start_record:string;next_record:string|null;summary:{state:string;stop_confirmed:boolean;frames:string;first_fault:string|null}|null;records:Evidence[]};
+type RecordingJob={job_id:string;state:'running'|'complete'|'failed';error?:string|null;result?:{recordings?:RecordingCandidate[];truncated?:boolean}&Partial<SavedPage>};
+/** Historical file work has its own busy state; it cannot disable live Stop. */
+function CaptureRecordings(){
+ const [job,setJob]=useState<RecordingJob|null>(null),[candidates,setCandidates]=useState<RecordingCandidate[]>([]),[saved,setSaved]=useState<SavedPage|null>(null),[error,setError]=useState<string|null>(null),[pending,setPending]=useState(false),[truncated,setTruncated]=useState(false);
+ const alive=useRef(true),polling=useRef(false),admitting=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ function accept(next:RecordingJob){setJob(next);if(next.state==='failed')setError(next.error??'Saved recording query failed');if(next.state==='complete'&&next.result){if(next.result.recordings){setCandidates(next.result.recordings);setTruncated(!!next.result.truncated);}else if(next.result.historical){setSaved(next.result as SavedPage);}}}
+ async function call(operation:string,args:Record<string,unknown>){if(admitting.current)return;admitting.current=true;setPending(true);setError(null);try{const next=await invoke<RecordingJob>('capture_workspace_operation',{operation,arguments:JSON.stringify(args)});if(alive.current)accept(next);}catch(e){if(alive.current)setError(String(e));}finally{admitting.current=false;if(alive.current)setPending(false);}}
+ useEffect(()=>{if(job?.state!=='running')return;const id=job.job_id;let active=true;const timer=setInterval(()=>{if(polling.current)return;polling.current=true;void invoke<RecordingJob>('capture_workspace_operation',{operation:'cansim_capture_recording_job',arguments:JSON.stringify({job_id:id})}).then(next=>{if(active&&alive.current)accept(next);}).catch(e=>{if(active&&alive.current)setError(String(e));}).finally(()=>{polling.current=false;});},500);return()=>{active=false;clearInterval(timer);};},[job?.job_id,job?.state]);
+ async function inspectLatest(){try{const s=await invoke<{recording_job:RecordingJob|null}>('get_capture_workspace');if(alive.current&&s.recording_job){setError(null);accept(s.recording_job);}}catch(e){if(alive.current)setError(String(e));}}
+ const busy=pending||job?.state==='running';
+ return <section aria-label="Saved C5 recordings"><button disabled={busy} onClick={()=>void call('cansim_capture_recordings',{})}>Refresh recordings</button> <button disabled={pending} onClick={()=>void inspectLatest()}>Inspect saved query</button>
+ {job?.state==='running'&&<p role="status">Reading saved evidence…</p>}{error&&<p role="alert">{error} Inspect saved query before repeating a request.</p>}{truncated&&<p>Catalogue scan limit reached; this list is incomplete.</p>}
+ {candidates.length>0&&<ul>{candidates.map(c=><li key={c.recording_id}><button disabled={busy} onClick={()=>void call('cansim_capture_recording_page',{recording_id:c.recording_id,start:0,limit:32})}>{c.name}</button> · unverified until read</li>)}</ul>}
+ {saved&&<><p>Historical · {saved.recovery} · {saved.verified_records} verified records · Device Stop: {saved.summary?.stop_confirmed?'confirmed in saved receipt':'not established by this file'}</p>
+ <p>{saved.source?.origin==='SyntheticCFixture'?'Synthetic fixture':saved.source?.origin==='LiveEsp32Gateway'?'Recorded gateway source':'Unknown provenance'} · Records from {saved.start_record}; file evidence does not describe a current connection.</p><details><summary>Original records</summary><pre>{JSON.stringify(saved.records,null,2)}</pre></details>
+ <button disabled={busy||saved.next_record===null} onClick={()=>void call('cansim_capture_recording_page',{recording_id:saved.recording_id,start:Number(saved.next_record),limit:32})}>Next saved page</button></>}
  </section>;
 }

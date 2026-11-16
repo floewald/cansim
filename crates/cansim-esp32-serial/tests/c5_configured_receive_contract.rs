@@ -243,3 +243,119 @@ fn selected_endpoint_reaches_real_worker_and_sdk_fixture_archives_unchanged() {
     assert_eq!(open_rx_session_v3_archive(&path).unwrap().receipt, *receipt);
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn recorded_c5_lifetime_above_firmware_limit_refuses_before_file_or_factory() {
+    use cansim_esp32_serial::C5CaptureSourceProvider;
+    use cansim_physical::session_v3_recording::{
+        RxSessionV3ArchiveOrigin, RxSessionV3ArchiveSource,
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let path = std::env::temp_dir().join(format!(
+        "c5-limit-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let options = RxSessionV3RecordingOptions {
+        path: path.clone(),
+        source: RxSessionV3ArchiveSource {
+            origin: RxSessionV3ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        max_bytes: 4096,
+        run_id: [8; 16],
+    };
+    let reg = ConnectionReservationRegistry::new(1).unwrap();
+    let selected = selection();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let too_long = Duration::from_millis(30_001);
+    let result = selected.start_recorded_with(
+        &reg,
+        [1; 16],
+        too_long,
+        options.clone(),
+        move |_| {
+            seen.fetch_add(1, Ordering::SeqCst);
+            Err::<Fixture, _>("unexpected open".into())
+        },
+        || 0,
+    );
+    assert!(result.is_err());
+    assert!(
+        selected
+            .start_recorded(&reg, too_long, options.clone())
+            .is_err()
+    );
+    assert!(
+        C5CaptureSourceProvider
+            .start_recorded(selected.binding(), &reg, too_long, options)
+            .is_err()
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert!(!path.exists());
+    assert!(
+        reg.claim(ConnectionReservationTarget::ExclusiveFallback, "still free")
+            .is_ok()
+    );
+}
+
+#[test]
+fn recorded_c5_accepts_exactly_thirty_seconds_for_injected_source() {
+    use cansim_physical::session_v3_recording::{
+        RxSessionV3ArchiveOrigin, RxSessionV3ArchiveSource,
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let path = std::env::temp_dir().join(format!(
+        "c5-limit-valid-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let options = RxSessionV3RecordingOptions {
+        path: path.clone(),
+        source: RxSessionV3ArchiveSource {
+            origin: RxSessionV3ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        max_bytes: 4096,
+        run_id: [9; 16],
+    };
+    let reg = ConnectionReservationRegistry::new(1).unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let mut owner = selection()
+        .start_recorded_with(
+            &reg,
+            [1; 16],
+            Duration::from_secs(30),
+            options,
+            move |_| {
+                seen.fetch_add(1, Ordering::SeqCst);
+                Err::<Fixture, _>("expected synthetic refusal".into())
+            },
+            || 0,
+        )
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !owner.handle().snapshot().unwrap().closed {
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(owner.collect().unwrap().unwrap().error.is_some());
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !owner.handle().snapshot().unwrap().recording.unwrap().closed {
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_file(path.with_extension("pending")).unwrap();
+}

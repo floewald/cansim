@@ -97,6 +97,7 @@ must explicitly distinguish a synthetic fixture from a live gateway.
 portable-C Ready/FD64 bytes and fake I/O/time, including save/reopen equality.
 The [background service](gateway-background-receive-v3.md) now supplies passive
 status/pages, cooperative Stop/shutdown and independent finite archive jobs.
-No desktop or MCP operation exposes a C5 connection yet. The named next gap is
-the native provider/tool/UI composition; both must use this same application
-boundary and physical authority. SDK images remain separately deployed.
+The native provider and MCP now expose this same boundary through the
+[capture workspace](capture-workspace-owner.md), including an explicitly selected
+incremental recorded extension. Finite receipt semantics above remain unchanged.
+SDK images remain separately deployed.
