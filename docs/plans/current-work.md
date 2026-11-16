@@ -48,16 +48,36 @@ gate, focused review and native read-only light/dark walkthrough passing.
 Configured FD nodes integrated as [PR183](https://github.com/floewald/cansim/pull/183),
 merge `4d10032`, with 1074 core tests, 158 native tests/strict lint, reference
 frontend gate, bounded review and native FD64 edit/run/save/reopen acceptance.
-Current slice: `codex/configured-recording-probe`, from synchronized `4d10032`
-in `cansim-workbench-reset`. Implement the hardware-free
-[configured snapshot probe](recording-load-probe.md#configured-snapshot-probe--2026-11-16),
-implementation, targeted review, relevant gates and all six release measurements
-passed; integrate this bounded outcome. Next:
-colleague installation/MCP preparation. No HIL or hardware design in this batch.
+Recording preparation integrated as [PR184](https://github.com/floewald/cansim/pull/184),
+merge `13690f7`: all six Classic8/FD64 snapshot measurements preserve exact rows,
+including both explicit 1024-frame limits. Full FD archive 400909 bytes; measured
+save/open 18.902/9.533 ms on this Mac, not continuous throughput.
+Final batch slice: `codex/pilot-readiness-check` from synchronized `13690f7`, in
+`cansim-workbench-reset`. The bounded
+[pilot readiness checker](automation-and-ai-exploration.md#accepted-pilot-readiness-preparation--2026-11-16)
+is verified: eight focused tests, actual relocated release tools (default and
+virtual), and focused review closure. Final integration completes the agreed
+four-part batch. On resume, check its GitHub merge and synchronize main rather
+than restarting this implementation. No HIL in this batch.
+Remaining gates after this preparation: continuous recording policy, distribution
+platform/signing/clean-machine acceptance, company artifacts/accounts and
+physical multi-node tests. Do not silently choose those larger scopes.
 
-Next direction: compact engineering Run controls, then multiple-node FD
-configuration and representative recording work. The user finds Run too verbose
-and requests short icon/label controls, contextual help and centralized tooling.
+Next priorities after this batch, weighted by product value and dependencies:
+
+1. Continuous configured recording: high value, software preparation possible;
+   define incremental queue/loss/durability/rotation behavior before implementation.
+   The measured 1024-frame snapshot is not a continuous recorder.
+2. Colleague distribution: high value; choose supported platforms and signing,
+   then build a reproducible app kit and perform clean-machine/client acceptance.
+   The readiness checker is preparation, not an installer.
+3. Physical multi-node CAN FD: medium/high value, requires another wired node and
+   fresh HIL preflight; virtual multi-node behavior is already implemented.
+4. LIN physical acceptance and Vector integration: pending resoldered Click and
+   Windows/exact interface/SDK access respectively. Continue independent software
+   contracts only within a selected bounded slice.
+
+Keep Run controls compact with short labels, contextual help and centralized tooling.
 Classic/FD belongs in channel configuration; do not imply the current finite C5
 owner already supports continuous Monitor or active node simulation. LIN is
 explicitly out of scope until the user resolders the Click. Colleague pilots
