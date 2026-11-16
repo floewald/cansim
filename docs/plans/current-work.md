@@ -55,34 +55,38 @@ save/open 18.902/9.533 ms on this Mac, not continuous throughput.
 Pilot readiness integrated as [PR185](https://github.com/floewald/cansim/pull/185),
 merge `0f94060`. The prior four-part preparation batch is complete.
 
-User authorized the next software work without HIL changes. Current branch
-`codex/bounded-virtual-journal` from synchronized `0f94060` in
-`cansim-workbench-reset`: implement the
-[canonical retention prerequisite](long-running-recording-foundation.md#configured-recording-prerequisite--bounded-canonical-retention-2026-11-16)
-for continuous recording. Core coordinator plus actual synced local writer and
-reader; keep default finite UI/MCP behavior. Implementation complete: 1086-test core gate plus format/lint/docs and bounded
-review passed. Integrate the verified branch, then synchronize main. On resume,
-check actual GitHub state before repeating this work. No hardware access or
-claimed continuous capture yet. Continuous configured recording awaits the
-user's storage-failure/budget policy: pause the virtual run or continue simulation
-with recording marked incomplete. Both are software-only.
-Remaining gates after this preparation: continuous recording policy, distribution
-platform/signing/clean-machine acceptance, company artifacts/accounts and
-physical multi-node tests. Do not silently choose those larger scopes.
+[PR186](https://github.com/floewald/cansim/pull/186) merged the canonical
+journal retention prerequisite at `a80fadb`; 1086 core tests and bounded review
+passed. This does not enable continuous configured capture.
 
-Next priorities after this batch, weighted by product value and dependencies:
+## Current priority — physical CAN FD
 
-1. Continuous configured recording: high value, software preparation possible;
-   define incremental queue/loss/durability/rotation behavior before implementation.
-   The measured 1024-frame snapshot is not a continuous recorder.
-2. Colleague distribution: high value; choose supported platforms and signing,
-   then build a reproducible app kit and perform clean-machine/client acceptance.
-   The readiness checker is preparation, not an installer.
-3. Physical multi-node CAN FD: medium/high value, requires another wired node and
-   fresh HIL preflight; virtual multi-node behavior is already implemented.
-4. LIN physical acceptance and Vector integration: pending resoldered Click and
-   Windows/exact interface/SDK access respectively. Continue independent software
-   contracts only within a selected bounded slice.
+The user clarified that getting the hardware workflow running is the priority,
+not further virtual product features. Defer the unanswered virtual recording
+failure-policy choice; it is not a blocker for physical work. Existing physical
+policy already separates optional recording failure from source/control health.
+
+Current branch: `codex/c5-continuous-recording`, from synchronized `a80fadb` in
+`cansim-workbench-reset`. Initial inspection only; no runtime edits or HIL action.
+Current C5 product capture is finite (at most 30 seconds, 8192 records and bounded
+original I/O evidence); one shared UI/MCP twenty-frame HIL receipt exists. It
+cannot yet be called a sustained physical monitor or active multi-node simulator.
+
+Next bounded outcome: continuous physical C5 receive/recording through the same
+application owner, UI and MCP. Prepare an explicit incremental retention/writer
+plan and failure tests using actual C-produced wire3 fixtures. Preserve original
+FD bytes/flags, distinct source/storage outcomes, first faults and Stop semantics.
+Do not merely increase the finite limits. Keep finite compatibility and no
+protocol fallback or automatic reconnect. Then verify a named bounded sustained
+capture on the current two-node bench after fresh operator preflight. No rewiring
+is expected for this two-node receive/recording work, but actual bench ownership,
+roles/ports, wiring and actuator state must be confirmed before physical actions.
+
+Following priorities: scoped physical transmission/control with audit; a third
+physical node requires additional hardware. LIN waits for resoldering; Vector
+waits for Windows/exact interface access. Hardware enclosure design stays in the
+separate HW-KIT1 session. Virtual tests remain verification tools for physical
+software, not the next user-facing product priority.
 
 Keep Run controls compact with short labels, contextual help and centralized tooling.
 Classic/FD belongs in channel configuration; do not imply the current finite C5

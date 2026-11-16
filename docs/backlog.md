@@ -8,10 +8,12 @@ This is the current work queue, not a second implementation history. Use the
 
 ## Recommended next delivery order
 
-The user prioritizes autonomously testable behavior before work requiring
-hardware, company artifacts or accounts. The order below consolidates the
-latest recommendation; it does not authorize every item or choose a new
-architecture. Write the bounded slice plan before implementation.
+Latest user priority: make the physical CAN FD workflow useful on the existing
+gateway/ECU bench. Continuous C5 receive/recording is next, followed by scoped
+physical transmission. Further virtual-only product features are deferred;
+software fixtures remain essential regression evidence for the physical path.
+The catalogue below preserves the earlier preparation order, not current priority
+or permission for hardware actions. See the [handoff](plans/current-work.md).
 
 | Order / existing anchors | Remaining outcome | Smallest useful acceptance | Dependency |
 | --- | --- | --- | --- |
