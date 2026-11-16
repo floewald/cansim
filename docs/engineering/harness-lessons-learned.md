@@ -1170,3 +1170,14 @@ and does not confirm device Stop. The focused review caught this before merge.
 Keep that short operational constraint beside the duration and Stop controls;
 regress its presence outside collapsed details. Secondary explanations can
 collapse without making the primary lifecycle misleading.
+
+
+## 2026-11-16 — A new frame profile needs every preparation boundary
+
+The attached bridge FD test exposed a preparation helper still deriving the
+legacy motor workspace from a v4 configured bench. Keep execution profiles
+explicit: validation can succeed while a different execution route must refuse.
+Test preparation and old entry points as well as the new runner. Carry frame
+form and flags through archive/history readers, and test maximum-size rows over
+the actual transport rather than relying on row-count bounds alone. Bundle a
+runnable example with AI guidance so the executable does not need the checkout.

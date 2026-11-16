@@ -128,3 +128,120 @@ fn frame_limit_preserves_completed_receipts_and_stops_periodic_work() {
     assert!(run.advance_ms(1).is_err());
     assert_eq!(run.report(), stopped);
 }
+
+#[test]
+fn fd_nodes_preserve_flags_and_match_only_the_selected_frame_form() {
+    let mut doc: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../examples/servo-workbench/body-can.bench.json"
+    ))
+    .unwrap();
+    doc["version"] = 4.into();
+    doc["can_mode"] = "fd".into();
+    doc["nodes"][0]["behavior"] = serde_json::json!({"kind":"on_demand"});
+    doc["nodes"][0]["message"]["data"] = serde_json::json!([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    doc["nodes"][0]["message"]["fd"] =
+        serde_json::json!({"bit_rate_switch":true,"error_state_indicator":false});
+    doc["nodes"][1]["behavior"] = serde_json::json!({"kind":"receive_fd","trigger_can_id":769});
+    doc["nodes"][2]["behavior"] = serde_json::json!({"kind":"receive","trigger_can_id":769});
+    doc["nodes"][2]["message"] = serde_json::json!({"can_id":771,"data":[1]});
+    let parse = |d: &serde_json::Value| parse_servo_workbench_json(d.to_string().as_bytes());
+    let bench = parse(&doc).unwrap();
+    let serialized = cansim_workspace_local::serialize_servo_workbench_json(&bench).unwrap();
+    assert_eq!(parse_servo_workbench_json(&serialized).unwrap(), bench);
+    let mut run = ConfiguredNodeMeasurement::start(&bench).unwrap();
+    run.send(&bench.spec().nodes[0].id).unwrap();
+    let report = run.report();
+    assert_eq!(report.observations.len(), 2);
+    assert_eq!(report.observations[0].dlc(), 9);
+    assert!(
+        report.observations[0]
+            .frame()
+            .unwrap()
+            .fd_flags()
+            .unwrap()
+            .bit_rate_switch()
+    );
+    assert_eq!(report.observations[0].data.len(), 12);
+    doc["nodes"][0]["message"]["data"] = serde_json::json!([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    assert!(parse(&doc).is_err());
+    doc["nodes"][0]["message"]["data"] = serde_json::json!(vec![0; 12]);
+    doc["can_mode"] = "classic".into();
+    assert!(parse(&doc).is_err());
+}
+
+#[test]
+fn fd_version_boundaries_and_exact_lengths_are_strict() {
+    let mut doc: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../examples/servo-workbench/body-can.bench.json"
+    ))
+    .unwrap();
+    doc["version"] = 4.into();
+    doc["can_mode"] = "fd".into();
+    for n in doc["nodes"].as_array_mut().unwrap() {
+        n["behavior"] = if n["message"].is_null() {
+            serde_json::json!({"kind":"monitor"})
+        } else {
+            serde_json::json!({"kind":"on_demand"})
+        };
+    }
+    doc["nodes"][0]["message"]["fd"] =
+        serde_json::json!({"bit_rate_switch":false,"error_state_indicator":true});
+    doc["nodes"][0]["message"]["data"] = serde_json::json!(vec![42; 64]);
+    let parse = |d: &serde_json::Value| parse_servo_workbench_json(d.to_string().as_bytes());
+    let bench = parse(&doc).unwrap();
+    assert!(bench.virtual_workspace().is_err());
+    assert!(bench.check_network().is_err());
+    assert!(cansim_application::validate_configured_scenario(&bench, &[], &[]).is_err());
+    let mut run = ConfiguredNodeMeasurement::start(&bench).unwrap();
+    run.send(&bench.spec().nodes[0].id).unwrap();
+    let obs = &run.report().observations[0];
+    assert_eq!(obs.dlc(), 15);
+    assert_eq!(obs.data, vec![42; 64]);
+    assert_eq!(
+        obs.fd.unwrap().error_state_indicator(),
+        cansim_core::ErrorStateIndicator::ErrorPassive
+    );
+    for invalid in [9, 10, 11, 13, 65] {
+        doc["nodes"][0]["message"]["data"] = serde_json::json!(vec![0; invalid]);
+        assert!(parse(&doc).is_err(), "accepted {invalid} bytes");
+    }
+    doc["nodes"][0]["message"]["data"] = serde_json::json!([0]);
+    doc["virtual_cycle_ms"] = 5.into();
+    assert!(parse(&doc).is_err());
+    doc["virtual_cycle_ms"] = serde_json::Value::Null;
+    doc["gateway"] =
+        serde_json::json!({"provider":"x","endpoint":"x","channel":0,"nominal_bitrate_bps":500000});
+    assert!(parse(&doc).is_err());
+    doc["gateway"] = serde_json::Value::Null;
+    doc["version"] = 3.into();
+    assert!(parse(&doc).is_err());
+    doc.as_object_mut().unwrap().remove("can_mode");
+    assert!(parse(&doc).is_err());
+    doc["nodes"][0]["message"]["fd"] = serde_json::Value::Null;
+    assert!(parse(&doc).is_err());
+}
+
+#[test]
+fn authenticated_receiver_does_not_accept_fd_request_or_reply() {
+    let mut doc: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../examples/servo-workbench/body-can-authenticated.bench.json"
+    ))
+    .unwrap();
+    doc["version"] = 4.into();
+    doc["can_mode"] = "fd".into();
+    let parse = |d: &serde_json::Value| parse_servo_workbench_json(d.to_string().as_bytes());
+    doc["nodes"][1]["message"]["fd"] =
+        serde_json::json!({"bit_rate_switch":false,"error_state_indicator":false});
+    assert!(parse(&doc).is_err());
+    doc["nodes"][1]["message"]
+        .as_object_mut()
+        .unwrap()
+        .remove("fd");
+    doc["nodes"][0]["message"]["fd"] =
+        serde_json::json!({"bit_rate_switch":false,"error_state_indicator":false});
+    let bench = parse(&doc).unwrap();
+    let mut run = ConfiguredNodeMeasurement::start(&bench).unwrap();
+    run.send("lock_switch").unwrap();
+    assert_eq!(run.report().observations.len(), 1);
+    assert!(run.report().decisions.is_empty());
+}

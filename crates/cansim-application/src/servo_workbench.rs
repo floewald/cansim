@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use crate::{
     CanChannelBinding, MotorWorkspaceCyclicCommand, MotorWorkspaceDefinition, MotorWorkspaceSignal,
 };
-use cansim_core::{CanFrame, CanIdentifier};
+use cansim_core::{CanFdFlags, CanFrame, CanIdentifier};
 use cansim_motor_target_v1::{MOTOR_COMMAND_ID, MOTOR_HEARTBEAT_ID, MOTOR_STATUS_CLASSIC_ID};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,15 +14,26 @@ pub struct BenchPlacement {
     pub y: u8,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServoWorkbenchCanMode {
+    Classic,
+    Fd,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServoWorkbenchMessage {
     pub can_id: u16,
     pub data: Vec<u8>,
+    pub fd: Option<CanFdFlags>,
 }
 impl ServoWorkbenchMessage {
     pub(super) fn frame(&self) -> Result<CanFrame, String> {
         let id = CanIdentifier::standard(u32::from(self.can_id)).map_err(|e| e.to_string())?;
-        CanFrame::classic_data(id, &self.data).map_err(|e| e.to_string())
+        match self.fd {
+            Some(flags) => CanFrame::fd_data(id, &self.data, flags),
+            None => CanFrame::classic_data(id, &self.data),
+        }
+        .map_err(|e| e.to_string())
     }
 }
 
@@ -32,6 +43,7 @@ pub enum ServoNodeBehavior {
     OnDemand,
     Periodic { period_ms: u64 },
     Receive { trigger_can_id: u16 },
+    ReceiveFd { trigger_can_id: u16 },
     AuthenticatedReceive { trigger_can_id: u16 },
 }
 
@@ -46,6 +58,7 @@ pub struct ServoWorkbenchNode {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServoWorkbenchSpec {
     pub version: u32,
+    pub can_mode: ServoWorkbenchCanMode,
     pub name: String,
     pub network: String,
     pub controller: String,
@@ -79,8 +92,14 @@ fn validate_nodes_and_placement(spec: &ServoWorkbenchSpec) -> Result<(), String>
         1 if !spec.nodes.is_empty() => {
             return Err("version 1 bench cannot contain additional nodes".into());
         }
-        1..=3 => (),
-        _ => return Err("expected version 1, 2 or 3 servo-workbench".into()),
+        1..=4 => (),
+        _ => return Err("expected version 1, 2, 3 or 4 servo-workbench".into()),
+    }
+    if spec.version < 4 && spec.can_mode != ServoWorkbenchCanMode::Classic {
+        return Err("legacy bench requires Classic mode".into());
+    }
+    if spec.version == 4 && (spec.gateway.is_some() || spec.virtual_cycle_ms.is_some()) {
+        return Err("version 4 is virtual configured nodes only".into());
     }
     if spec.nodes.len() > 8 {
         return Err("bench supports up to eight additional nodes".into());
@@ -114,6 +133,12 @@ fn validate_nodes_and_placement(spec: &ServoWorkbenchSpec) -> Result<(), String>
                 Some(_),
             ) => (),
             (
+                ServoNodeBehavior::ReceiveFd {
+                    trigger_can_id: 0..=0x7ff,
+                },
+                Some(_),
+            ) if spec.version == 4 && spec.can_mode == ServoWorkbenchCanMode::Fd => (),
+            (
                 ServoNodeBehavior::AuthenticatedReceive {
                     trigger_can_id: 0x301,
                 },
@@ -135,6 +160,19 @@ fn validate_nodes_and_placement(spec: &ServoWorkbenchSpec) -> Result<(), String>
             return Err("legacy bench cannot specify timed or triggered behavior".into());
         }
         if let Some(message) = &node.message {
+            if message.fd.is_some()
+                && (spec.version != 4
+                    || spec.can_mode != ServoWorkbenchCanMode::Fd
+                    || matches!(
+                        node.behavior,
+                        ServoNodeBehavior::AuthenticatedReceive { .. }
+                    ))
+            {
+                return Err(
+                    "FD message requires version 4 FD mode and cannot be an authenticated reply"
+                        .into(),
+                );
+            }
             message
                 .frame()
                 .map_err(|e| format!("bench node {} message: {e}", node.id))?;
@@ -183,7 +221,7 @@ impl ServoWorkbenchDefinition {
         }
         validate_nodes_and_placement(&spec)?;
         let result = Self(spec);
-        result.virtual_workspace()?;
+        result.motor_workspace()?;
         Ok(result)
     }
     #[must_use]
@@ -210,6 +248,13 @@ impl ServoWorkbenchDefinition {
     /// Derive the motor fixture input. Additional nodes run under the configured measurement profile.
     /// This never opens an owner or port.
     pub fn virtual_workspace(&self) -> Result<MotorWorkspaceDefinition, String> {
+        if self.0.version == 4 {
+            return Err("version 4 requires the configured-node measurement".into());
+        }
+        self.motor_workspace()
+    }
+
+    fn motor_workspace(&self) -> Result<MotorWorkspaceDefinition, String> {
         let mut spec = self.0.workspace.spec().clone();
         spec.name = self.0.name.clone();
         if let Some(period_ms) = self.0.virtual_cycle_ms {

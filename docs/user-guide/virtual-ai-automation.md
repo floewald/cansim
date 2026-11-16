@@ -21,8 +21,8 @@ cargo build -p cansim-automation
 In the default workbench, open **Project → Settings** for AI access.
 The legacy shell places these controls under **Bench → AI access and workspace
 setup**. Leave read-only access selected initially, and explicitly enable it.
-The attachment shares the motor-workspace owner; configured-node MCP runs are
-still isolated from the live configured Run view. Show/copy the client configuration only when ready to put it in
+The attachment shares the desktop motor and configured-node owners. The finite
+`cansim_configured_measurement_run` tool starts a separate configured run. Show/copy the client configuration only when ready to put it in
 your MCP client's settings. The config contains an absolute executable path,
 `--desktop-endpoint 127.0.0.1:PORT`, and `CANSIM_DESKTOP_TOKEN` in its environment.
 It is a temporary credential: treat the copied configuration as a secret. It is
@@ -189,7 +189,8 @@ for parser verification; the servo model does not emit it.
 This is a deliberately restricted first importer, not general K-matrix or
 AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
 frames and explicitly tagged 16-byte CAN FD data frames, with unsigned
-little-endian signals. The servo workspace itself emits Classic frames only.
+little-endian signals. The motor servo fixture emits Classic frames; configured
+v4 virtual nodes can also emit FD frames.
 The profile accepts the
 restricted `TEXTTABLE` labels described below for matrix exploration, but this
 trace displays raw values and, when the selected definition supplies one for
@@ -730,6 +731,23 @@ each advance is at most 1000 ms. Operations are capped at 1024, the document at
 32768 bytes, and the complete MCP request at 65536 bytes. A result whose
 encoded tool response exceeds 120000 bytes is refused; reduce traffic rather
 than assuming a truncated report. Invalid operations fail explicitly.
+
+For a mixed-frame example, submit the contents of
+[mixed-fd.bench.json](../../examples/servo-workbench/mixed-fd.bench.json) and
+operations such as `[{"kind":"send","nodeId":"fd_publisher"},{"kind":"advance","deltaMs":100}]`.
+A v4 document declares `can_mode` as `classic` or `fd`; versions 1–3 remain
+Classic. Standard identifiers and exact FD payload lengths 0–8, 12, 16, 20,
+24, 32, 48 and 64 are supported. An FD message's `fd` object carries boolean
+`bit_rate_switch` and `error_state_indicator` (true means error-passive); ESI
+is simulated, not a physical-controller measurement. Classic and FD receive
+triggers match their respective frame forms.
+
+FD-mode reports use `cansim-configured-node-measurement-v2`; each observation
+adds `frame_form`, `dlc` and `fd_flags` to the original fields. A Classic row
+has null flags; an FD row has both booleans. Classic reports retain the v1
+shape. Saved configured recordings and historical queries preserve the same
+identity and payload. Authored scenarios currently refuse all v4 benches,
+including v4 Classic, until the scenario result and assertions support them.
 
 This tool uses the same configured-node engine and report as the desktop and
 CLI. It starts and stops a separate finite virtual session, does not mutate an

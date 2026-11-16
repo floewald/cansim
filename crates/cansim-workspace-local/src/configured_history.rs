@@ -1,7 +1,5 @@
 //! Strict host-neutral query DTOs; nanoseconds cross JSON as decimal strings.
-use cansim_application::{
-    ConfiguredHistoryFilter, ConfiguredNodeObservation, query_configured_history,
-};
+use cansim_application::{ConfiguredHistoryFilter, query_configured_history};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -23,14 +21,6 @@ pub struct ConfiguredHistoryQueryDto {
     pub filter: ConfiguredHistoryFilterDto,
     pub offset: usize,
     pub limit: usize,
-}
-#[derive(Deserialize)]
-struct Observation {
-    sequence: u64,
-    time_ns: u64,
-    source: String,
-    can_id: u16,
-    data: Vec<u8>,
 }
 fn time(value: &Option<String>) -> Result<Option<u64>, String> {
     value
@@ -56,23 +46,25 @@ pub(crate) fn query_snapshot(
     let raw = snapshot["state"]["observations"]
         .as_array()
         .ok_or("missing original observations")?;
+    let versioned = snapshot["state"]["format"] == "cansim-configured-node-measurement-v2";
     let rows: Vec<_> = raw
         .iter()
-        .map(|v| {
-            let o: Observation = serde_json::from_value(v.clone()).map_err(|e| e.to_string())?;
-            Ok(ConfiguredNodeObservation {
-                sequence: o.sequence,
-                time_ns: o.time_ns,
-                source: o.source,
-                can_id: o.can_id,
-                data: o.data,
-            })
-        })
-        .collect::<Result<_, String>>()?;
+        .map(|v| crate::configured_measurement::observation_from_json(v, versioned))
+        .collect::<Result<_, _>>()?;
     let page = query_configured_history(&rows, &filter, query.offset, query.limit)?;
     // Strings prevent JavaScript clients from rounding original u64 references.
+    let projected: Vec<_> = page
+        .rows
+        .iter()
+        .map(|o| {
+            let mut row = crate::configured_measurement::observation_json(o, versioned);
+            row["sequence"] = json!(o.sequence.to_string());
+            row["time_ns"] = json!(o.time_ns.to_string());
+            row
+        })
+        .collect();
     Ok(
-        json!({"query":query,"job_id":query.job_id,"recording_id":snapshot["recording_id"],"document_sha256":snapshot["state"]["document_sha256"],"historical":true,"clock":"virtual","time_unit":"ns","frame_profile":"standard_classic_data","retained":rows.len(),"matched":page.matched,"next_offset":page.next_offset,"has_more":page.has_more,"rows":page.rows.iter().map(|o|json!({"sequence":o.sequence.to_string(),"time_ns":o.time_ns.to_string(),"source":o.source,"can_id":o.can_id,"data":o.data})).collect::<Vec<_>>()}),
+        json!({"query":query,"job_id":query.job_id,"recording_id":snapshot["recording_id"],"document_sha256":snapshot["state"]["document_sha256"],"historical":true,"clock":"virtual","time_unit":"ns","frame_profile":if versioned {"standard_classic_and_fd_data"} else {"standard_classic_data"},"retained":rows.len(),"matched":page.matched,"next_offset":page.next_offset,"has_more":page.has_more,"rows":projected}),
     )
 }
 #[cfg(test)]

@@ -55,5 +55,7 @@ const {ConfiguredArchives}=exports_;
  assert.ok(JSON.stringify(tree).includes('No matching observations in this saved snapshot'));
  assert.equal(elements.find(n=>n.type==='button'&&n.props.children==='Next').props.disabled,true);
  assert.equal(elements.find(n=>n.type==='button'&&n.props.children==='Previous').props.disabled,true);
+ result.rows=[{sequence:'1',time_ns:'0',source:'fd-node',can_id:768,data:Array(12).fill(171),frame_form:'fd_data',dlc:9,fd_flags:{bit_rate_switch:true,error_state_indicator:false}}];result.matched=1;result.next_offset=1;
+ await a.queryHistory();tree=View();assert.ok(JSON.stringify(tree).includes('FD · DLC 9 · BRS on · ESI off'));assert.ok(JSON.stringify(tree).includes(Array(12).fill('ab').join(' ')));
  console.log('Configured browser: actual filter controls, empty-result scope and bounded navigation passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

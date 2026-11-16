@@ -21,6 +21,14 @@ and active observation pages. This is not recording or physical authority.
 See [the configured owner acceptance](../plans/configured-measurement-preparation.md#authorized-usable-tool-batch--2026-11-15).
 
 
+Version 4 configured benches add an explicit Classic/FD network mode, exact
+standard-ID FD payloads and separate FD receive triggers. The canonical bus
+retains frame form and flags through versioned reports, stopped-run archives,
+historical queries and portable decoding. Versions 1–3 remain Classic-compatible;
+v4 refuses legacy motor execution, physical bindings and authored scenarios.
+See the [configured FD boundary](../plans/configured-measurement-preparation.md#configured-can-fd-nodes--2026-11-16).
+
+
 The [offline Jira foundation](../user-guide/jira-ticket.md) keeps local ticket
 snapshots and one-shot publication state in the application. An outward
 `cansim-ticket-jira` adapter owns Cloud v3 JSON and fixed request paths through an

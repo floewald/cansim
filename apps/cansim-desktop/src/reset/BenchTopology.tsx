@@ -73,13 +73,13 @@ export function BenchTopology({project,store,selected,onSelect,disabled,onGatewa
   return <svg role="group" viewBox="0 0 1000 600" aria-label="Bench network topology">
     <defs><clipPath id="bench-label-clip"><rect x="7" y="48" width="166" height="28"/></clipPath><pattern id="bench-grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="var(--border)"/></pattern></defs>
     <rect width="1000" height="600" fill="url(#bench-grid)" onClick={()=>onSelect(null)}/>
-    <path className="bench-usb" d={`M${controller.x+180} ${controller.y+56} C${controller.x+235} ${controller.y+56},${gateway.x-55} ${gateway.y+56},${gateway.x} ${gateway.y+56}`}/>
+    {project.version!==4&&<path className="bench-usb" d={`M${controller.x+180} ${controller.y+56} C${controller.x+235} ${controller.y+56},${gateway.x-55} ${gateway.y+56},${gateway.x} ${gateway.y+56}`}/>}
     {project.nodes?.length?<g aria-label={project.network}>
       <path className="bench-can" d={`M28 ${busY} H972`}/>
-      {positions.filter(p=>p.id!=='gateway'||project.gateway).map(p=>{
+      {positions.filter(p=>project.version===4?!!project.nodes.find(n=>n.id===p.id):p.id!=='gateway'||project.gateway).map(p=>{
         const {x,y}=coords(p);return <path key={p.id} className="bench-can-drop" d={`M${x+90} ${y+56} V${busY}`}/>;
       })}
     </g>:<path className="bench-can" d={`M${gateway.x+180} ${gateway.y+56} C${gateway.x+235} ${gateway.y+56},${ecu.x-55} ${ecu.y+56},${ecu.x} ${ecu.y+56}`}/>}
-    {positions.map(tile)}
+    {positions.filter(p=>project.version!==4||project.nodes.some(n=>n.id===p.id)).map(tile)}
   </svg>;
 }

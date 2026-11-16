@@ -52,6 +52,12 @@ fn parse(
     {
         return Err("invalid scenario version/identity/ticket reference".into());
     }
+    // The bounded v1 scenario reply cannot retain a maximum FD trace safely.
+    // Defer all v4 scenarios until its result and assertions are versioned.
+    let bench_json: Value = serde_json::from_str(&d.bench_document).map_err(|e| e.to_string())?;
+    if bench_json["version"] == 4 {
+        return Err("configured scenarios do not yet support v4 FD benches".into());
+    }
     let bench = parse_servo_workbench_json(d.bench_document.as_bytes())?;
     let steps = d
         .operations

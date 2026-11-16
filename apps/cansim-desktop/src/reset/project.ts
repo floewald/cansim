@@ -1,9 +1,9 @@
 export type Widget = {kind:'target_input';label:string;input_id:string;minimum:number;maximum:number;step:number;initial:number} | {kind:'gauge';label:string;source:string;minimum:number;maximum:number} | {kind:'button';label:string;action_id:string} | {kind:'value'|'indicator';label:string;source:string};
 export interface Gateway {provider:string;endpoint:string;channel:number;nominal_bitrate_bps:number;}
-export type NodeBehavior = {kind:"on_demand"}|{kind:"periodic";period_ms:number}|{kind:"receive";trigger_can_id:number}|{kind:"monitor"}|{kind:"authenticated_receive";trigger_can_id:number};
-export interface BenchNode {id:string;name:string;message:{can_id:number;data:number[]}|null;behavior?:NodeBehavior;}
+export type NodeBehavior = {kind:"on_demand"}|{kind:"periodic";period_ms:number}|{kind:"receive"|"receive_fd";trigger_can_id:number}|{kind:"monitor"}|{kind:"authenticated_receive";trigger_can_id:number};
+export interface BenchNode {id:string;name:string;message:{can_id:number;data:number[];fd?:{bit_rate_switch:boolean;error_state_indicator:boolean}}|null;behavior?:NodeBehavior;}
 export interface Placement {id:string;x:number;y:number;}
-export type BenchProject = ({version:1;nodes?:never} | {version:2|3;nodes:BenchNode[]}) & {
+export type BenchProject = ({version:1;nodes?:never} | {version:2|3;nodes:BenchNode[];can_mode?:never} | {version:4;nodes:BenchNode[];can_mode:'classic'|'fd'}) & {
   kind:'servo-workbench';name:string;network:string;controller:string;ecu:string;gateway:Gateway|null;virtual_cycle_ms:number|null;
   placement:Placement[];
   workspace:{version:2;profile:'motor-target-v1';mode:'virtual';name:string;status_period_ms:number;actions:{id:string;target_ticks:number}[];panel:{title:string;widgets:Widget[]}};

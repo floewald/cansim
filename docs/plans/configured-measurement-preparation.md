@@ -293,3 +293,66 @@ serial command, flash or external account access occurred. This closes the
 previously deferred native walkthrough for the four-slice batch. It does not
 add manual large-page/restart coverage (automated tests cover those), long-run
 performance evidence, accessibility certification or physical acceptance.
+
+## Configured CAN FD nodes — 2026-11-16
+
+Base `aab1027` (compact controls PR182); branch `codex/configured-fd-nodes`.
+Software-only next slice in the authorized batch. Add explicit v4 Classic/FD
+network configuration and standard-ID FD data publishers to the existing
+configured virtual owner. Keep v1–3 input and recordings compatible.
+
+Acceptance: mixed Classic/FD64 configured nodes publish on demand and periodically
+through the canonical virtual bus; original sequences, timestamps, exact payload,
+DLC, BRS and ESI survive UI/MCP projection, Stop/Save/reopen and historical query.
+Exact legal FD lengths only, no padding or truncation. FD on a Classic network,
+legacy documents with FD fields, unsupported ID/form and incompatible physical
+bindings fail before execution. Classic receive triggers cannot react to FD
+with the same numeric ID; explicit FD receive triggers are separate. The public
+authenticated fixture remains Classic-only. Existing frame/time/operation bounds,
+shared revision guards and read-only/revoked access remain unchanged.
+
+Bench supplies network/frame controls; Run keeps the existing virtual lifecycle.
+Legacy and FD archives remain versioned and strictly checked, and portable
+decoding reconstructs the actual frame form rather than reinterpreting bytes.
+Authored scenarios explicitly refuse v4 benches, including v4 Classic; a later
+slice must version scenario results and assertions before accepting them. Core/schema, real-file and actual attached-MCP regressions plus
+frontend component coverage precede one focused frame-fidelity/compatibility
+review, core/native/frontend gates and a native virtual walkthrough.
+
+Non-goals: extended identifiers in this configured profile, remote frames, wire
+arbitration, physical simulation/TX, another gateway, HIL, LIN or hardware design.
+CAN FD hardware is not required for this virtual slice. It does not resolve the
+Classic handshake incident or establish continuous physical capture reliability.
+AI/API impact: existing shared operations accept the versioned definition and
+return faithful FD rows; embedded guide and examples explain the new schema.
+
+
+Acceptance checkpoint: the actual attached MCP regression first exposed the
+legacy motor preparation path rejecting v4; preparation now explicitly returns
+`configured_virtual_nodes` with no motor virtual document. Red then green is
+preserved in `target/cansim/configured-fd-red.log` and `configured-fd-mcp.log`.
+The later large-run bridge regression passes 1,000 FD64 frames through bounded
+128-row replies, preserves every byte/flag/time/sequence and refuses limit 129.
+Real-file save/reopen, rehashed malformed archives, Classic near misses and
+portable ARXML FD16 decoding are covered. One bounded Terra review found no
+P1/P2 issue in schema, fidelity, persistence or execution boundaries.
+
+Native acceptance used the isolated Batch Acceptance wrapper on port 1436:
+author a node in Bench, switch network to FD, edit its form and paste all 64
+bytes 00..3f with BRS on/ESI off, Start, Send, Step 100 ms, Stop, Save, Refresh,
+Open and filter 0x500. Both live and reopened rows show original sequence 3,
+time zero, DLC 15 and all 64 bytes. Saved recording prefix `e6714080a5ed`.
+Physical selection/gateway binding remains unsupported. No hardware was opened.
+The first automated typing action entered a truncated string; validation refused
+it and pasting the complete string succeeded. This was an input automation issue,
+not silently truncated stored data. The archive table wraps large payloads; a
+compact expandable row is a future presentation improvement, not data loss.
+
+
+Final gates pass: `cargo xtask check` (including actual packaged FD workflow),
+158 native tests and strict native lint, reference Node 24.21.0/npm 11.19 clean
+install/build/full frontend suite. The late embedded example also passed its
+four focused workflow tests and refreshed automation lint/format/docs checks.
+Logs are under `target/cansim/configured-fd/`. Native/virtual evidence above does
+not establish physical node execution, continuous capture or general ARXML FD
+coverage (the current ARXML FD profile remains 16 bytes).

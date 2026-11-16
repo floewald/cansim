@@ -175,8 +175,8 @@ mod servo_workbench;
 pub use servo_demo_preflight::{ServoDemoPreflight, ServoDemoPreflightSpec};
 pub use servo_panel_draft::{ServoPanelDraft, build_servo_panel};
 pub use servo_workbench::{
-    BenchPlacement, ServoNodeBehavior, ServoWorkbenchDefinition, ServoWorkbenchMessage,
-    ServoWorkbenchNode, ServoWorkbenchSpec,
+    BenchPlacement, ServoNodeBehavior, ServoWorkbenchCanMode, ServoWorkbenchDefinition,
+    ServoWorkbenchMessage, ServoWorkbenchNode, ServoWorkbenchSpec,
 };
 mod interactive_motor_workspace;
 pub use guarded_workspace_actions::GuardedWorkspaceActions;

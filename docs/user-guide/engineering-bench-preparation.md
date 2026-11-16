@@ -17,9 +17,9 @@ on a virtual network. Both ESPs can stay unplugged.
 3. Choose **Step · 100 ms**, then press Lock again. The second raw request has
    the same counter and tag. Its receiver decision identifies the repeated
    counter and the first accepted frame. There is one Door ECU reply in total.
-4. Choose **Stop**. This configured run keeps its trace in memory. The
-   terminal workflow below produces a JSON report you can retain. Servo
-   projects use the existing motor Run and recording controls.
+4. Choose **Stop**. Save the configured recording to reopen its original
+   trace later. The terminal workflow below also produces a JSON report you can
+   retain. Servo projects use the existing motor Run and recording controls.
 
 The public HMAC-SHA256 fixture verifies ID 0x301, a one-byte Lock/Unlock
 command and a two-byte big-endian counter using a five-byte tag. A valid
@@ -30,6 +30,21 @@ public key; it implements neither an AUTOSAR SecOC profile nor access to an
 OEM ECU. The configured reply bytes are independent evidence from that receiver
 decision. See the [portable project guide](portable-door-project.md) to edit
 the Python panel and regenerate its inert definition.
+
+## Try mixed virtual CAN FD
+
+The source checkout includes [mixed-fd.bench.json](../../examples/servo-workbench/mixed-fd.bench.json):
+a v4 bench with `can_mode: "fd"`, a 64-byte FD publisher, a periodic Classic
+publisher and an FD-triggered responder. Submit it through the configured MCP
+workflow below; the executable workflow guide also embeds this example. In the
+UI, add a node first, choose Bench properties → Network mode → CAN FD, then edit
+each node’s frame format, payload and flags. Start a virtual run, send an
+on-demand publisher and step time to observe periodic traffic. Stop and save
+the run to retain their original payloads, DLC and flags. Standard IDs and exact
+FD lengths 0–8, 12, 16, 20, 24, 32, 48 and 64 bytes are supported; ESI is a
+simulated flag. A Classic network refuses FD messages. Version 4 benches are
+not supported by authored scenarios yet. This workflow does not transmit on a
+physical bus.
 
 ## Terminal, VS Code and AI
 
@@ -96,5 +111,7 @@ verifies a fresh header within its reply window. The current passive UART
 reader reports candidates. Its event stream alone cannot establish break
 duration or loss-free wire traffic. Keep the original capture, source role,
 clock, image hash, actual pin/rate mapping and any loss indicators. The Mac
-app has no live CAN FD or LIN provider in this build. No physical operation is
-part of the commands above.
+configured virtual run does not use a physical CAN FD or LIN provider. The
+separate [finite C5 capture](c5-capture-workspace.md) is receive-only and has its
+own approval and operating procedure. No physical operation is part of the
+commands above.

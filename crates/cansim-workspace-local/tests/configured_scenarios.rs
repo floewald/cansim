@@ -28,3 +28,19 @@ fn authored_document_roundtrip_strict_parse_and_corrected_stimulus() {
     assert!(validate_scenario_json(&corrected.to_string()).is_err());
     assert!(validate_scenario_json(&" ".repeat(32769)).is_err());
 }
+
+#[test]
+fn v4_benches_are_explicitly_deferred() {
+    let mut scenario: serde_json::Value = serde_json::from_str(DOC).unwrap();
+    let mut bench: serde_json::Value =
+        serde_json::from_str(scenario["bench_document"].as_str().unwrap()).unwrap();
+    bench["version"] = 4.into();
+    bench["can_mode"] = "fd".into();
+    scenario["bench_document"] = bench.to_string().into();
+    assert!(
+        validate_scenario_json(&scenario.to_string())
+            .unwrap_err()
+            .contains("do not yet support v4")
+    );
+    assert!(run_scenario_json(&scenario.to_string()).is_err());
+}

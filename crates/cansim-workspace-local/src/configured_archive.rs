@@ -41,8 +41,20 @@ fn checked_id(id: &str) -> Result<(), String> {
 fn validate(s: &Snapshot) -> Result<(), String> {
     let bench = parse_servo_workbench_json(s.document.as_bytes())?;
     let state = &s.state;
-    if state["format"] != "cansim-configured-node-measurement-v1"
-        || state["mode"] != "virtual"
+    let versioned = match state["format"].as_str() {
+        Some("cansim-configured-node-measurement-v1")
+            if bench.spec().can_mode == cansim_application::ServoWorkbenchCanMode::Classic =>
+        {
+            false
+        }
+        Some("cansim-configured-node-measurement-v2")
+            if bench.spec().can_mode == cansim_application::ServoWorkbenchCanMode::Fd =>
+        {
+            true
+        }
+        _ => return Err("configured archive version/mode mismatch".into()),
+    };
+    if state["mode"] != "virtual"
         || state["hardware_access"] != false
         || state["running"] != false
         || state["clock"] != "virtual"
@@ -60,16 +72,16 @@ fn validate(s: &Snapshot) -> Result<(), String> {
     let mut prior = 0;
     let mut time = 0;
     for row in rows {
-        let sequence = row["sequence"].as_u64().ok_or("invalid sequence")?;
-        let at = row["time_ns"].as_u64().ok_or("invalid virtual time")?;
-        let id = row["can_id"].as_u64().ok_or("invalid CAN identifier")?;
-        let bytes = row["data"].as_array().ok_or("invalid CAN data")?;
+        let observation = crate::configured_measurement::observation_from_json(row, versioned)?;
+        let sequence = observation.sequence;
+        let at = observation.time_ns;
         if sequence <= prior
             || at < time
-            || id > 0x7ff
-            || bytes.len() > 8
-            || bytes.iter().any(|b| b.as_u64().is_none_or(|n| n > 255))
-            || !bench.spec().nodes.iter().any(|n| row["source"] == n.id)
+            || !bench
+                .spec()
+                .nodes
+                .iter()
+                .any(|n| observation.source == n.id)
         {
             return Err("invalid original observation".into());
         }
@@ -113,7 +125,12 @@ pub(crate) fn save(
     let id = recording_id(&snapshot.session_id);
     let payload = serde_json::to_string(&snapshot).map_err(|e| e.to_string())?;
     let envelope = Envelope {
-        format: "cansim-configured-archive-v1".into(),
+        format: if snapshot.state["format"] == "cansim-configured-node-measurement-v2" {
+            "cansim-configured-archive-v2"
+        } else {
+            "cansim-configured-archive-v1"
+        }
+        .into(),
         sha256: configured_document_sha256(payload.as_bytes()),
         payload,
     };
@@ -167,13 +184,20 @@ fn read_snapshot(path: &Path) -> Result<Snapshot, String> {
         return Err("configured artifact grew beyond limit".into());
     }
     let envelope: Envelope = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-    if envelope.format != "cansim-configured-archive-v1"
-        || envelope.sha256 != configured_document_sha256(envelope.payload.as_bytes())
+    if !matches!(
+        envelope.format.as_str(),
+        "cansim-configured-archive-v1" | "cansim-configured-archive-v2"
+    ) || envelope.sha256 != configured_document_sha256(envelope.payload.as_bytes())
     {
         return Err("configured archive integrity failure".into());
     }
     let snapshot: Snapshot = serde_json::from_str(&envelope.payload).map_err(|e| e.to_string())?;
     validate(&snapshot)?;
+    if (envelope.format == "cansim-configured-archive-v2")
+        != (snapshot.state["format"] == "cansim-configured-node-measurement-v2")
+    {
+        return Err("configured archive envelope/version mismatch".into());
+    }
     Ok(snapshot)
 }
 pub(crate) fn open(root: &Path, id: &str) -> Result<Value, String> {

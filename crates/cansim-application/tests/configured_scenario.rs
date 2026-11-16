@@ -3,6 +3,7 @@ fn bench() -> cansim_application::ServoWorkbenchDefinition {
     use cansim_application::*;
     ServoWorkbenchDefinition::validate(ServoWorkbenchSpec {
         version: 2,
+        can_mode: cansim_application::ServoWorkbenchCanMode::Classic,
         name: "Test".into(),
         network: "Body".into(),
         controller: "Host".into(),
@@ -24,6 +25,7 @@ fn bench() -> cansim_application::ServoWorkbenchDefinition {
             message: Some(ServoWorkbenchMessage {
                 can_id: 769,
                 data: vec![1],
+                fd: None,
             }),
         }],
         workspace: build_servo_panel(&ServoPanelDraft {

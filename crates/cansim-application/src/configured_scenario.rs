@@ -41,6 +41,9 @@ pub fn validate_configured_scenario(
     steps: &[ScenarioStep],
     checks: &[ScenarioAssertion],
 ) -> Result<(), String> {
+    if bench.spec().version == 4 {
+        return Err("version 4 configured-node scenarios are not supported".into());
+    }
     if steps.len() > 256 || checks.is_empty() || checks.len() > 32 {
         return Err("scenario needs at most 256 operations and 1..32 assertions".into());
     }

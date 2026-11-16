@@ -16,6 +16,7 @@ fn rows() -> Vec<ConfiguredNodeObservation> {
             source: source.into(),
             can_id,
             data: vec![sequence as u8],
+            fd: None,
         },
     )
     .collect()
