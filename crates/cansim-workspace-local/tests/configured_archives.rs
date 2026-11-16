@@ -145,3 +145,110 @@ fn query_requires_completed_open_and_expired_receipts_cannot_retarget() {
     }
     assert!(o.archive_query(&q).is_err());
 }
+
+#[test]
+fn fd64_and_classic_round_trip_through_file_and_filtered_history() {
+    use cansim_workspace_local::{ConfiguredHistoryFilterDto, ConfiguredHistoryQueryDto};
+    use serde_json::json;
+    let mut doc: Value = serde_json::from_str(include_str!(
+        "../../../examples/servo-workbench/body-can.bench.json"
+    ))
+    .unwrap();
+    doc["version"] = json!(4);
+    doc["can_mode"] = json!("fd");
+    doc["nodes"][0]["behavior"] = json!({"kind":"on_demand"});
+    doc["nodes"][0]["message"]["data"] = json!((0..64).collect::<Vec<_>>());
+    doc["nodes"][0]["message"]["fd"] = json!({"bit_rate_switch":true,"error_state_indicator":true});
+    doc["nodes"][1]["behavior"] = json!({"kind":"receive_fd","trigger_can_id":769});
+    doc["nodes"][2]["behavior"] = json!({"kind":"monitor"});
+    let document = doc.to_string();
+    let root = directory();
+    let mut owner = ConfiguredWorkspace::default();
+    owner.bind_archive_root(root.clone()).unwrap();
+    let started = owner.start(&owner.scope(), &document, None).unwrap();
+    let session = started["sessionId"].as_str().unwrap();
+    owner
+        .operate(
+            &owner.scope(),
+            session,
+            ConfiguredOperation::Send {
+                node_id: "door_ecu".into(),
+            },
+        )
+        .unwrap();
+    let report = owner.stop(&owner.scope(), session).unwrap();
+    assert_eq!(report["format"], "cansim-configured-node-measurement-v2");
+    assert_eq!(report["observations"][0]["dlc"], 15);
+    assert_eq!(
+        report["observations"][0]["data"].as_array().unwrap().len(),
+        64
+    );
+    assert_eq!(
+        report["observations"][0]["fd_flags"]["error_state_indicator"],
+        true
+    );
+    assert_eq!(report["observations"][1]["frame_form"], "classic_data");
+    let save = owner.archive_save(&owner.scope(), session).unwrap();
+    let saved = wait(&owner, save["id"].as_str().unwrap());
+    assert_eq!(saved["phase"], "complete", "{saved}");
+    let open = owner
+        .archive_open(saved["result"]["recording_id"].as_str().unwrap())
+        .unwrap();
+    let opened = wait(&owner, open["id"].as_str().unwrap());
+    assert_eq!(opened["phase"], "complete", "{opened}");
+    assert_eq!(
+        opened["result"]["state"]["observations"],
+        report["observations"]
+    );
+    let q = ConfiguredHistoryQueryDto {
+        job_id: open["id"].as_str().unwrap().into(),
+        filter: ConfiguredHistoryFilterDto {
+            source: Some("door_ecu".into()),
+            can_id: Some(769),
+            ..Default::default()
+        },
+        offset: 0,
+        limit: 10,
+    };
+    let page = owner.archive_query(&q).unwrap();
+    assert_eq!(page["matched"], 1);
+    assert_eq!(page["frame_profile"], "standard_classic_and_fd_data");
+    assert_eq!(page["rows"][0]["data"], report["observations"][0]["data"]);
+    assert_eq!(
+        page["rows"][0]["fd_flags"],
+        report["observations"][0]["fd_flags"]
+    );
+    assert_eq!(page["rows"][0]["dlc"], 15);
+    // Recompute the envelope checksum so rejection exercises semantic validation.
+    let file = root.join(format!(
+        "{}.cscr",
+        saved["result"]["recording_id"].as_str().unwrap()
+    ));
+    let original: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    for invalid in ["dlc", "flags", "length"] {
+        let mut envelope = original.clone();
+        let mut payload: Value =
+            serde_json::from_str(envelope["payload"].as_str().unwrap()).unwrap();
+        let row = &mut payload["state"]["observations"][0];
+        match invalid {
+            "dlc" => row["dlc"] = json!(14),
+            "flags" => row["fd_flags"]["bit_rate_switch"] = json!("true"),
+            _ => row["data"] = json!(vec![0; 9]),
+        }
+        let payload = payload.to_string();
+        envelope["sha256"] = json!(cansim_workspace_local::configured_document_sha256(
+            payload.as_bytes()
+        ));
+        envelope["payload"] = json!(payload);
+        std::fs::write(&file, envelope.to_string()).unwrap();
+        let reopened = owner
+            .archive_open(saved["result"]["recording_id"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(
+            wait(&owner, reopened["id"].as_str().unwrap())["phase"],
+            "failed",
+            "{invalid}"
+        );
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}

@@ -22,6 +22,18 @@ fn moved_project_decodes_original_reply_and_rejects_changed_source() {
     run.send("lock_switch").unwrap();
     let samples = project.signal_samples(&run.report()).unwrap();
     assert_eq!(samples.len(), 1);
+    // An FD observation of the same ID and length must not decode as Classic.
+    let mut fd_report = run.report();
+    let source = fd_report
+        .observations
+        .iter_mut()
+        .find(|o| o.source == "door_ecu")
+        .unwrap();
+    source.fd = Some(cansim_core::CanFdFlags::new(
+        true,
+        cansim_core::ErrorStateIndicator::ErrorActive,
+    ));
+    assert!(project.signal_samples(&fd_report).unwrap().is_empty());
     assert_eq!(samples[0]["signal"], "LockState");
     assert_eq!(samples[0]["raw_value"], "2");
     assert_eq!(samples[0]["data"], serde_json::json!([2, 0]));
@@ -180,5 +192,63 @@ fn explicit_python_generation_changes_validated_panel_without_executing_on_load(
             .unwrap_err()
             .contains("on-demand sender")
     );
+    std::fs::remove_dir_all(target).unwrap();
+}
+
+#[test]
+fn fd_binding_decodes_only_canonical_fd_observation() {
+    use serde_json::json;
+    let original =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/door-project");
+    let target = std::env::temp_dir().join(format!("cansim-portable-fd-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).unwrap();
+    for name in [
+        "project.json",
+        "bench.json",
+        "door.arxml",
+        "panel.py",
+        "panel.json",
+    ] {
+        std::fs::copy(original.join(name), target.join(name)).unwrap();
+    }
+    let mut bench: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(target.join("bench.json")).unwrap()).unwrap();
+    bench["version"] = json!(4);
+    bench["can_mode"] = json!("fd");
+    bench["nodes"][1]["behavior"] = json!({"kind":"on_demand"});
+    bench["nodes"][1]["message"]["data"] = json!([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    bench["nodes"][1]["message"]["fd"] =
+        json!({"bit_rate_switch":true,"error_state_indicator":true});
+    std::fs::write(target.join("bench.json"), bench.to_string()).unwrap();
+    let xml = std::fs::read_to_string(target.join("door.arxml")).unwrap().replace("<IDENTIFIER>770</IDENTIFIER>", "<IDENTIFIER>770</IDENTIFIER><CAN-FRAME-RX-BEHAVIOR>CAN-FD</CAN-FRAME-RX-BEHAVIOR><CAN-FRAME-TX-BEHAVIOR>CAN-FD</CAN-FRAME-TX-BEHAVIOR>");
+    let xml = xml
+        .replace(
+            "<FRAME-LENGTH>2</FRAME-LENGTH>",
+            "<FRAME-LENGTH>16</FRAME-LENGTH>",
+        )
+        .replace("<LENGTH>2</LENGTH>", "<LENGTH>16</LENGTH>");
+    std::fs::write(target.join("door.arxml"), xml).unwrap();
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(target.join("project.json")).unwrap()).unwrap();
+    for (key, file) in [("bench", "bench.json"), ("arxml", "door.arxml")] {
+        manifest[key]["sha256"] = json!(cansim_workspace_local::configured_document_sha256(
+            &std::fs::read(target.join(file)).unwrap()
+        ));
+    }
+    std::fs::write(target.join("project.json"), manifest.to_string()).unwrap();
+    let project = load_portable_project(&target).unwrap();
+    let mut run = ConfiguredNodeMeasurement::start(&project.bench).unwrap();
+    run.send("door_ecu").unwrap();
+    let report = run.report();
+    let samples = project.signal_samples(&report).unwrap();
+    assert_eq!(samples.len(), 1);
+    assert_eq!(samples[0]["raw_value"], "2");
+    assert_eq!(samples[0]["frame_form"], "fd_data");
+    assert_eq!(samples[0]["fd_flags"]["error_state_indicator"], true);
+    let mut wrong = report;
+    wrong.observations[0].fd = None;
+    wrong.observations[0].data.truncate(8);
+    assert!(project.signal_samples(&wrong).unwrap().is_empty());
     std::fs::remove_dir_all(target).unwrap();
 }

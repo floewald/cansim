@@ -1,9 +1,10 @@
 //! Bounded Cansim-owned bench data. Direct nested parsing preserves duplicate keys.
 use crate::{parse_motor_workspace_json, serialize_motor_panel_workspace_json};
 use cansim_application::{
-    BenchPlacement, CanChannelBinding, ServoNodeBehavior, ServoWorkbenchDefinition,
-    ServoWorkbenchMessage, ServoWorkbenchNode, ServoWorkbenchSpec,
+    BenchPlacement, CanChannelBinding, ServoNodeBehavior, ServoWorkbenchCanMode,
+    ServoWorkbenchDefinition, ServoWorkbenchMessage, ServoWorkbenchNode, ServoWorkbenchSpec,
 };
+use cansim_core::{CanFdFlags, ErrorStateIndicator};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -24,6 +25,12 @@ pub fn prepare_servo_workbench_json(
 #[serde(deny_unknown_fields)]
 struct Document {
     version: u32,
+    #[serde(
+        default,
+        deserialize_with = "present_mode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    can_mode: Option<String>,
     kind: String,
     name: String,
     network: String,
@@ -68,6 +75,7 @@ enum Behavior {
     OnDemand,
     Periodic { period_ms: u64 },
     Receive { trigger_can_id: u16 },
+    ReceiveFd { trigger_can_id: u16 },
     AuthenticatedReceive { trigger_can_id: u16 },
 }
 #[derive(Deserialize, Serialize)]
@@ -75,6 +83,24 @@ enum Behavior {
 struct Message {
     can_id: u16,
     data: Vec<u8>,
+    #[serde(
+        default,
+        deserialize_with = "present_fd",
+        skip_serializing_if = "Option::is_none"
+    )]
+    fd: Option<FdFlags>,
+}
+fn present_mode<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
+}
+fn present_fd<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<FdFlags>, D::Error> {
+    FdFlags::deserialize(d).map(Some)
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct FdFlags {
+    bit_rate_switch: bool,
+    error_state_indicator: bool,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -101,23 +127,32 @@ pub fn parse_servo_workbench_json(bytes: &[u8]) -> Result<ServoWorkbenchDefiniti
     if d.kind != "servo-workbench" {
         return Err("expected servo-workbench".into());
     }
+    let can_mode = match (d.version, d.can_mode.as_deref()) {
+        (1..=3, None) => ServoWorkbenchCanMode::Classic,
+        (4, Some("classic")) => ServoWorkbenchCanMode::Classic,
+        (4, Some("fd")) => ServoWorkbenchCanMode::Fd,
+        _ => return Err("invalid can_mode for bench version".into()),
+    };
     let nodes = match (d.version, d.nodes) {
         (1, None) => Vec::new(),
-        (2 | 3, Some(nodes)) => nodes
+        (2..=4, Some(nodes)) => nodes
             .into_iter()
             .map(|node| {
                 let behavior = match (d.version, node.behavior, node.message.is_some()) {
                     (2, None, true) => Ok(ServoNodeBehavior::OnDemand),
                     (2, None, false) => Ok(ServoNodeBehavior::Monitor),
-                    (3, Some(Behavior::Monitor), _) => Ok(ServoNodeBehavior::Monitor),
-                    (3, Some(Behavior::OnDemand), _) => Ok(ServoNodeBehavior::OnDemand),
-                    (3, Some(Behavior::Periodic { period_ms }), _) => {
+                    (3 | 4, Some(Behavior::Monitor), _) => Ok(ServoNodeBehavior::Monitor),
+                    (3 | 4, Some(Behavior::OnDemand), _) => Ok(ServoNodeBehavior::OnDemand),
+                    (3 | 4, Some(Behavior::Periodic { period_ms }), _) => {
                         Ok(ServoNodeBehavior::Periodic { period_ms })
                     }
-                    (3, Some(Behavior::Receive { trigger_can_id }), _) => {
+                    (3 | 4, Some(Behavior::Receive { trigger_can_id }), _) => {
                         Ok(ServoNodeBehavior::Receive { trigger_can_id })
                     }
-                    (3, Some(Behavior::AuthenticatedReceive { trigger_can_id }), _) => {
+                    (4, Some(Behavior::ReceiveFd { trigger_can_id }), _) => {
+                        Ok(ServoNodeBehavior::ReceiveFd { trigger_can_id })
+                    }
+                    (3 | 4, Some(Behavior::AuthenticatedReceive { trigger_can_id }), _) => {
                         Ok(ServoNodeBehavior::AuthenticatedReceive { trigger_can_id })
                     }
                     _ => Err("invalid node behavior for bench version".to_string()),
@@ -129,13 +164,23 @@ pub fn parse_servo_workbench_json(bytes: &[u8]) -> Result<ServoWorkbenchDefiniti
                     message: node.message.map(|m| ServoWorkbenchMessage {
                         can_id: m.can_id,
                         data: m.data,
+                        fd: m.fd.map(|f| {
+                            CanFdFlags::new(
+                                f.bit_rate_switch,
+                                if f.error_state_indicator {
+                                    ErrorStateIndicator::ErrorPassive
+                                } else {
+                                    ErrorStateIndicator::ErrorActive
+                                },
+                            )
+                        }),
                     }),
                 })
             })
             .collect::<Result<Vec<_>, String>>()?,
         (1, _) => return Err("version 1 bench cannot contain a nodes field".into()),
-        (2 | 3, _) => return Err("version 2 or 3 bench requires a nodes array".into()),
-        _ => return Err("expected version 1, 2 or 3 servo-workbench".into()),
+        (2..=4, _) => return Err("version 2 or 3 bench requires a nodes array".into()),
+        _ => return Err("expected version 1, 2, 3 or 4 servo-workbench".into()),
     };
     let gateway = d
         .gateway
@@ -152,6 +197,7 @@ pub fn parse_servo_workbench_json(bytes: &[u8]) -> Result<ServoWorkbenchDefiniti
         .transpose()?;
     ServoWorkbenchDefinition::validate(ServoWorkbenchSpec {
         version: d.version,
+        can_mode,
         nodes,
         name: d.name,
         network: d.network,
@@ -178,13 +224,20 @@ pub fn serialize_servo_workbench_json(bench: &ServoWorkbenchDefinition) -> Resul
         .map_err(|e| e.to_string())?;
     let d = Document {
         version: s.version,
+        can_mode: (s.version == 4).then(|| {
+            match s.can_mode {
+                ServoWorkbenchCanMode::Classic => "classic",
+                ServoWorkbenchCanMode::Fd => "fd",
+            }
+            .to_string()
+        }),
         nodes: (s.version >= 2).then(|| {
             s.nodes
                 .iter()
                 .map(|n| Node {
                     id: n.id.clone(),
                     name: n.name.clone(),
-                    behavior: (s.version == 3).then_some(match n.behavior {
+                    behavior: (s.version >= 3).then_some(match n.behavior {
                         ServoNodeBehavior::Monitor => Behavior::Monitor,
                         ServoNodeBehavior::OnDemand => Behavior::OnDemand,
                         ServoNodeBehavior::Periodic { period_ms } => {
@@ -193,6 +246,9 @@ pub fn serialize_servo_workbench_json(bench: &ServoWorkbenchDefinition) -> Resul
                         ServoNodeBehavior::Receive { trigger_can_id } => {
                             Behavior::Receive { trigger_can_id }
                         }
+                        ServoNodeBehavior::ReceiveFd { trigger_can_id } => {
+                            Behavior::ReceiveFd { trigger_can_id }
+                        }
                         ServoNodeBehavior::AuthenticatedReceive { trigger_can_id } => {
                             Behavior::AuthenticatedReceive { trigger_can_id }
                         }
@@ -200,6 +256,11 @@ pub fn serialize_servo_workbench_json(bench: &ServoWorkbenchDefinition) -> Resul
                     message: n.message.as_ref().map(|m| Message {
                         can_id: m.can_id,
                         data: m.data.clone(),
+                        fd: m.fd.map(|f| FdFlags {
+                            bit_rate_switch: f.bit_rate_switch(),
+                            error_state_indicator: f.error_state_indicator()
+                                == ErrorStateIndicator::ErrorPassive,
+                        }),
                     }),
                 })
                 .collect()

@@ -119,7 +119,7 @@ complete. Substitute the exact Open job ID (not the latest List/Save job):
 
 This selects the Body CAN example's `0x301` door frames during the first 100 ms.
 Every filter is optional; `{}` selects all observations. Filters combine with AND;
-source is exact, CAN ID is standard Classic data, and both time bounds are
+source is exact, CAN ID is standard Classic/FD data, and both time bounds are
 inclusive. Time inputs and returned original sequence/time are unsigned decimal
 strings, preserving u64 precision in JavaScript. Offset counts **matches**;
 reuse the same Open ID/filter and pass `next_offset` while `has_more` is true.
@@ -143,3 +143,11 @@ storage work can finish. Lost admission replies require inspecting the latest
 Corrupt/truncated files and surviving publication markers refuse clean Open.
 The 8 MiB snapshot bound and 1,024-frame source bound remain; file synchronization
 and read-back are not a universal power-loss guarantee.
+
+
+The configured bench workflow includes an embedded mixed Classic/FD example,
+usable without a repository checkout. Version 4 explicitly sets `can_mode`;
+FD rows retain exact bytes, frame form, DLC, BRS and ESI through shared runs and
+saved-history queries. Use the current schema rather than inferring frame form
+from payload length. The v4 profile has no physical binding or authored-scenario
+execution. ESI is a simulated frame flag, not measured controller health.

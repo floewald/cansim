@@ -6,6 +6,9 @@ export interface ConfiguredObservation {
   source: string;
   can_id: number;
   data: number[];
+  frame_form?: 'classic_data'|'fd_data';
+  dlc?: number;
+  fd_flags?: {bit_rate_switch:boolean;error_state_indicator:boolean}|null;
 }
 
 export interface ConfiguredDecision {

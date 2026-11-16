@@ -14,3 +14,8 @@ console.log('Configured views: named button and receiver result on actual trace 
 
 context.configured.report.project={panel:{title:'Customer panel',control_node:'lock_switch',control_label:'Lock now',value_label:'Door state'},signal_samples:[{signal:'LockState',source:'door_ecu',label:'Locked',sequence:7}]};
 const panel=all(exports_.runComponents.controls());assert.ok(panel.some(n=>n.props.children==='Customer panel'));panel.find(n=>n.props.children==='Lock now').props.onClick();assert.equal(sent[1].nodeId,'lock_switch');panel.find(n=>n.props.children==='Locked').props.onClick();assert.equal(selected,'7');
+
+context.configured.report.observations=[{sequence:4,time_ns:0,source:'lock_switch',can_id:769,data:Array(12).fill(0xAB),frame_form:'fd_data',dlc:9,fd_flags:{bit_rate_switch:true,error_state_indicator:false}}];
+const fdTrace=all(exports_.runComponents.signals());
+assert.ok(fdTrace.some(n=>typeof n.props.children==='string'&&n.props.children.includes('FD · DLC 9 · BRS on · ESI off')),'FD metadata is visible');
+assert.ok(fdTrace.some(n=>n.props.children===Array(12).fill('AB').join(' ')),'complete FD payload is visible');

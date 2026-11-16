@@ -3,6 +3,7 @@ import type {ConfiguredDecision} from './configuredSession';
 import type {RunContext} from './RunViews';
 
 const hex = (data: number[]) => data.map(b => b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+export const frameDetails = (o:{frame_form?:string;dlc?:number;fd_flags?:{bit_rate_switch:boolean;error_state_indicator:boolean}|null;data:number[]}) => o.frame_form==='fd_data'?`FD · DLC ${o.dlc} · BRS ${o.fd_flags?.bit_rate_switch?'on':'off'} · ESI ${o.fd_flags?.error_state_indicator?'on':'off'}`:`Classic · DLC ${o.dlc??o.data.length}`;
 const identifier = (id:number) => '0x'+id.toString(16).toUpperCase();
 
 export function configuredControls(c: RunContext) {
@@ -43,12 +44,12 @@ export function configuredTrace(c: RunContext) {
   }
   return <section className="reset-nodes" aria-label="Virtual CAN trace"><h3>CAN trace</h3>
     {report?.observations.length ?
-      <table className="configured-trace"><thead><tr><th>Frame</th><th>Time</th><th>Source</th><th>CAN ID</th><th>Data</th><th>Receiver result</th></tr></thead>
+      <table className="configured-trace"><thead><tr><th>Frame</th><th>Time</th><th>Source</th><th>CAN ID</th><th>Form</th><th>Data</th><th>Receiver result</th></tr></thead>
         <tbody>{report.observations.map(o=><tr key={o.sequence} data-selected={c.selected===String(o.sequence)}>
           <td><button className="reset-link" aria-pressed={c.selected===String(o.sequence)} onClick={()=>c.select(String(o.sequence))}>#{o.sequence}</button></td>
           <td>{o.time_ns / 1e6} ms</td>
           <td>{c.project?.nodes?.find(n=>n.id===o.source)?.name ?? o.source}</td>
-          <td>{identifier(o.can_id)}</td><td><code>{hex(o.data)}</code></td>
+          <td>{identifier(o.can_id)}</td><td>{frameDetails(o)}</td><td><code>{hex(o.data)}</code></td>
           <td>{byInput.get(o.sequence)?.map(d=><span className={'receiver-verdict '+(d.verdict==='accepted'?'':'rejected')} key={d.node_id}>{decisionText(c,d)}</span>)}</td>
         </tr>)}</tbody></table> : <p>{report?'Send a message or step the clock to see traffic.':'Start the configured bench to see its traffic.'}</p>}
   </section>;
@@ -57,7 +58,7 @@ export function configuredTrace(c: RunContext) {
 export function configuredNodes(c: RunContext) {
   const report = c.configured.report;
   return <section className="reset-nodes" aria-label="Latest node values">
-    <div className="node-network"><strong>{report?.network ?? c.project?.network}</strong><span>Classic CAN · virtual</span></div>
+    <div className="node-network"><strong>{report?.network ?? c.project?.network}</strong><span>{(c.project?.version===4&&c.project.can_mode==='fd')||report?.observations.some(o=>o.frame_form==='fd_data')?'CAN FD':'Classic CAN'} · virtual</span></div>
     {c.project?.nodes?.map(node => {
       const latest = report?.observations.filter(o=>o.source===node.id).at(-1);
       const sample = report?.project?.signal_samples.filter(s=>s.source===node.id).at(-1);
@@ -65,7 +66,7 @@ export function configuredNodes(c: RunContext) {
       return <details className="node-entry" key={node.id}><summary>
         <strong>{node.name}</strong><span>{(node.behavior?.kind ?? (node.message?'on_demand':'monitor')).replaceAll('_',' ')}</span></summary>
         <p>{count === undefined ? 'Waiting for Start' : count+' frames received'}</p>
-        {latest && <p><button className="reset-link" onClick={()=>c.select(String(latest.sequence))}>#{latest.sequence} · {identifier(latest.can_id)} · {hex(latest.data)}</button></p>}
+        {latest && <p><button className="reset-link" onClick={()=>c.select(String(latest.sequence))}>#{latest.sequence} · {identifier(latest.can_id)} · {frameDetails(latest)} · {hex(latest.data)}</button></p>}
         {sample && <p><button className="reset-link" onClick={()=>c.select(String(sample.sequence))}>{sample.message}.{sample.signal} · {sample.label ?? sample.raw_value}</button></p>}
       </details>;
     })}

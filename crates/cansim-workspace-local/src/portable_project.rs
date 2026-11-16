@@ -1,6 +1,5 @@
 //! Explicit local folder import. File identity is checked before installing a binding.
 use cansim_application::{ConfiguredNodeReport, ServoWorkbenchDefinition};
-use cansim_core::{CanFrame, CanIdentifier};
 use cansim_definition::{
     FrameDecodeOutcome,
     arxml::{ArxmlDefinition, import_arxml},
@@ -186,7 +185,12 @@ pub fn load_portable_project(folder: &Path) -> Result<PortableProject, String> {
         .ok_or("project signal source has no frame")?;
     if u32::from(message.can_id) != matches[0].identifier()
         || message.data.len() != usize::from(matches[0].payload_length())
-        || matches[0].frame_form() != cansim_core::CanFrameForm::ClassicData
+        || matches[0].frame_form()
+            != if message.fd.is_some() {
+                cansim_core::CanFrameForm::FdData
+            } else {
+                cansim_core::CanFrameForm::ClassicData
+            }
     {
         return Err(
             "project signal definition does not match source frame ID, form and length".into(),
@@ -217,8 +221,7 @@ impl PortableProject {
             .iter()
             .filter(|o| o.source == self.source)
         {
-            let id = CanIdentifier::standard(o.can_id.into()).map_err(|e| e.to_string())?;
-            let frame = CanFrame::classic_data(id, &o.data).map_err(|e| e.to_string())?;
+            let frame = o.frame()?;
             if let FrameDecodeOutcome::Decoded(decoded) = self.definition.decode(&frame) {
                 if decoded.message_name() != self.message {
                     continue;
@@ -228,9 +231,16 @@ impl PortableProject {
                     .iter()
                     .filter(|s| s.signal_name() == self.signal)
                 {
-                    result.push(json!({"message":self.message,"signal":self.signal,"raw_value":sample.raw_value().to_string(),
+                    let mut value = json!({"message":self.message,"signal":self.signal,"raw_value":sample.raw_value().to_string(),
                         "label":sample.enum_label(),"sequence":o.sequence,"time_ns":o.time_ns,"source":o.source,
-                        "can_id":o.can_id,"data":o.data,"arxml_sha256":self.arxml_sha256}));
+                        "can_id":o.can_id,"data":o.data,"arxml_sha256":self.arxml_sha256});
+                    if o.fd.is_some() {
+                        let row = crate::configured_measurement::observation_json(o, true);
+                        for key in ["frame_form", "dlc", "fd_flags"] {
+                            value[key] = row[key].clone();
+                        }
+                    }
+                    result.push(value);
                 }
             }
         }

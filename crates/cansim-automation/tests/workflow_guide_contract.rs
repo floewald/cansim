@@ -155,3 +155,50 @@ fn readonly_client_guide_cannot_inherit_writable_host_availability() {
     assert_eq!(owner.lock().unwrap().revision(), 0);
     bridge.close().unwrap();
 }
+
+#[test]
+fn packaged_configured_bench_example_executes_mixed_fd_without_checkout() {
+    let owner = Arc::new(Mutex::new(SharedVirtualWorkspace::default()));
+    let mut bridge = DesktopBridge::start(owner.clone(), true).unwrap();
+    let mut client = DesktopClient::connect(&bridge.endpoint(), bridge.token()).unwrap();
+    let guide = client
+        .call_tool(
+            "cansim_workflow_guide",
+            &RawValue::from_string("{}".into()).unwrap(),
+        )
+        .unwrap();
+    let flow = guide["structuredContent"]["workflows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "configured_bench")
+        .unwrap();
+    let example = &flow["example"];
+    assert_eq!(example["tool"], "cansim_configured_measurement_run");
+    let report = client
+        .call_tool(
+            example["tool"].as_str().unwrap(),
+            &RawValue::from_string(example["arguments"].to_string()).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(report["isError"], false, "{report}");
+    let state = &report["structuredContent"];
+    assert_eq!(state["mode"], "virtual");
+    assert_eq!(state["hardware_access"], false);
+    let frames = state["observations"].as_array().unwrap();
+    assert_eq!(frames[0]["source"], "fd_publisher");
+    assert_eq!(frames[0]["data"], json!((0u8..64).collect::<Vec<_>>()));
+    assert_eq!(frames[0]["frame_form"], "fd_data");
+    assert_eq!(frames[0]["dlc"], 15);
+    assert_eq!(
+        frames[0]["fd_flags"],
+        json!({"bit_rate_switch":true,"error_state_indicator":false})
+    );
+    assert!(
+        frames
+            .iter()
+            .any(|frame| frame["frame_form"] == "classic_data" && frame["time_ns"] == 100_000_000)
+    );
+    assert_eq!(owner.lock().unwrap().revision(), 0);
+    bridge.close().unwrap();
+}

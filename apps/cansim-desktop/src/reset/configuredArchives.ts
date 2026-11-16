@@ -4,7 +4,7 @@ export interface ArchiveResult {recording_id?:string;document?:string;session_id
 export interface ArchiveJob {id:string;kind:string;phase:'running'|'complete'|'failed';result:ArchiveResult|null;error:string|null}
 export interface HistoryDraft {source:string;canId:string;fromNs:string;toNs:string}
 export interface HistoryQuery {job_id:string;filter:{source?:string;can_id?:number;from_ns?:string;to_ns?:string};offset:number;limit:number}
-export interface HistoryPage {query:HistoryQuery;job_id:string;recording_id:string;rows:{sequence:string;time_ns:string;source:string;can_id:number;data:number[]}[];retained:number;matched:number;next_offset:number;has_more:boolean}
+export interface HistoryPage {query:HistoryQuery;job_id:string;recording_id:string;rows:{sequence:string;time_ns:string;source:string;can_id:number;data:number[];frame_form?:'classic_data'|'fd_data';dlc?:number;fd_flags?:{bit_rate_switch:boolean;error_state_indicator:boolean}|null}[];retained:number;matched:number;next_offset:number;has_more:boolean}
 const emptyHistory=():HistoryDraft=>({source:'',canId:'',fromNs:'',toNs:''});
 function historyQuery(job_id:string,draft:HistoryDraft,offset:number):HistoryQuery {
  const filter:HistoryQuery['filter']={};

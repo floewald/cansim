@@ -41,15 +41,18 @@ AI sharing off, source closed and ports free; this is not fresh HIL permission.
 ## Active software batch
 
 The user authorized continuing priorities 1–4 on 2026-11-16 while hardware
-design runs in another session. First slice: `codex/compact-capture-workflow`
-in `cansim-workbench-reset`, base `3b34421`, verified the compact capture
-controls in the existing [capture plan](capture-workspace-integration.md#compact-capture-controls--2026-11-16).
-Frontend gate, focused review and native read-only light/dark walkthrough pass;
-integration is next. No hardware action in this slice.
-Next eligible slices: multiple-node FD configuration/virtual regressions,
-recording behavior preparation, and colleague installation/MCP preparation.
-Integrate each verified outcome before the next; stop for actual product choices,
-missing platform/tool access or physical acceptance, not implementation order.
+design runs in another session. Compact controls integrated as
+[PR182](https://github.com/floewald/cansim/pull/182), merge `aab1027`, with frontend
+gate, focused review and native read-only light/dark walkthrough passing.
+
+Current slice: `codex/configured-fd-nodes` in `cansim-workbench-reset`, base
+`aab1027`, implementing the software-only
+[configured FD plan](configured-measurement-preparation.md#configured-can-fd-nodes--2026-11-16).
+Implementation, focused review, full core/native/frontend gates and native
+FD64 edit/run/save/reopen/filter walkthrough passed. Ready for integration;
+then a bounded configured recording measurement probe and
+colleague installation/MCP preparation. Integrate each verified outcome before
+the next; stop for material decisions/platform/physical gates. No HIL in this batch.
 
 Next direction: compact engineering Run controls, then multiple-node FD
 configuration and representative recording work. The user finds Run too verbose

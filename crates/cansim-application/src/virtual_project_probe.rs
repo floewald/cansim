@@ -211,6 +211,9 @@ impl ServoWorkbenchDefinition {
     /// Exchange only configured one-shot messages on a fresh logical bus. The
     /// panel, periodic servo fixture and physical gateway never execute here.
     pub fn check_network(&self) -> Result<ServoWorkbenchNetworkReport, String> {
+        if self.spec().version == 4 {
+            return Err("version 4 requires the configured-node measurement".into());
+        }
         const NETWORK_ID: &str = "bench-can";
         let spec = self.spec();
         if spec.version >= 3 {

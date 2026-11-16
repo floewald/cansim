@@ -1,9 +1,11 @@
 //! Bounded configured-node profile on the canonical virtual CAN transport.
 use crate::virtual_lock::VirtualLockReceiver;
-use crate::{ServoNodeBehavior, ServoWorkbenchDefinition};
+use crate::{
+    ServoNodeBehavior, ServoWorkbenchCanMode, ServoWorkbenchDefinition, ServoWorkbenchMessage,
+};
 use cansim_core::{
-    CanEndpointId, CanJournalPayload, CanObservationProvenance, VirtualActorId, VirtualCanSession,
-    VirtualInstant, VirtualTransmitResult,
+    CanEndpointId, CanFdFlags, CanFrame, CanFrameForm, CanJournalPayload, CanObservationProvenance,
+    VirtualActorId, VirtualCanSession, VirtualInstant, VirtualTransmitResult,
 };
 use std::collections::VecDeque;
 
@@ -16,6 +18,22 @@ pub struct ConfiguredNodeObservation {
     pub source: String,
     pub can_id: u16,
     pub data: Vec<u8>,
+    pub fd: Option<CanFdFlags>,
+}
+impl ConfiguredNodeObservation {
+    pub fn frame(&self) -> Result<CanFrame, String> {
+        ServoWorkbenchMessage {
+            can_id: self.can_id,
+            data: self.data.clone(),
+            fd: self.fd,
+        }
+        .frame()
+    }
+    pub fn dlc(&self) -> u8 {
+        self.frame()
+            .expect("validated observation")
+            .data_length_code()
+    }
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfiguredNodeReceiver {
@@ -33,6 +51,7 @@ pub struct ConfiguredNodeDecision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfiguredNodeReport {
     pub network: String,
+    pub can_mode: ServoWorkbenchCanMode,
     pub running: bool,
     pub time_ms: u64,
     pub observations: Vec<ConfiguredNodeObservation>,
@@ -89,6 +108,7 @@ impl ConfiguredNodeMeasurement {
             .chain(self.definition.spec().nodes.iter().map(|n| n.id.clone()));
         ConfiguredNodeReport {
             network: self.definition.spec().network.clone(),
+            can_mode: self.definition.spec().can_mode,
             running: self.running,
             time_ms: self.session.now().as_nanos() / 1_000_000,
             observations: self.observations.clone(),
@@ -204,6 +224,7 @@ impl ConfiguredNodeMeasurement {
                 source: node.id.clone(),
                 can_id: frame.identifier().raw() as u16,
                 data: frame.payload().unwrap_or_default().to_vec(),
+                fd: frame.fd_flags(),
             });
             // Drain each real mailbox after every emission so bounded runs do not retain duplicates.
             for j in 0..self.received.len() {
@@ -219,12 +240,20 @@ impl ConfiguredNodeMeasurement {
                 }
                 match target.behavior {
                     ServoNodeBehavior::Receive { trigger_can_id }
-                        if u32::from(trigger_can_id) == frame.identifier().raw() =>
+                        if frame.form() == CanFrameForm::ClassicData
+                            && u32::from(trigger_can_id) == frame.identifier().raw() =>
+                    {
+                        pending.push_back(j)
+                    }
+                    ServoNodeBehavior::ReceiveFd { trigger_can_id }
+                        if frame.form() == CanFrameForm::FdData
+                            && u32::from(trigger_can_id) == frame.identifier().raw() =>
                     {
                         pending.push_back(j)
                     }
                     ServoNodeBehavior::AuthenticatedReceive { trigger_can_id }
-                        if u32::from(trigger_can_id) == frame.identifier().raw() =>
+                        if frame.form() == CanFrameForm::ClassicData
+                            && u32::from(trigger_can_id) == frame.identifier().raw() =>
                     {
                         let decision = self.locks[j].inspect(&frame, sequence);
                         if decision.verdict.accepted() {

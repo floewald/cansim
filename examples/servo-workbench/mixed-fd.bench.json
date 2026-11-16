@@ -1,0 +1,223 @@
+{
+  "version": 4,
+  "kind": "servo-workbench",
+  "name": "Mixed CAN FD bench",
+  "network": "Bench CAN FD",
+  "controller": "Controller",
+  "ecu": "Motor ECU",
+  "gateway": null,
+  "virtual_cycle_ms": null,
+  "placement": [
+    {
+      "id": "controller",
+      "x": 8,
+      "y": 30
+    },
+    {
+      "id": "gateway",
+      "x": 38,
+      "y": 30
+    },
+    {
+      "id": "ecu",
+      "x": 72,
+      "y": 30
+    },
+    {
+      "id": "fd_publisher",
+      "x": 8,
+      "y": 74
+    },
+    {
+      "id": "classic_publisher",
+      "x": 39,
+      "y": 74
+    },
+    {
+      "id": "fd_responder",
+      "x": 70,
+      "y": 74
+    }
+  ],
+  "workspace": {
+    "version": 2,
+    "profile": "motor-target-v1",
+    "mode": "virtual",
+    "name": "Servo panel bench",
+    "status_period_ms": 100,
+    "actions": [
+      {
+        "id": "low",
+        "target_ticks": 400
+      },
+      {
+        "id": "high",
+        "target_ticks": 600
+      }
+    ],
+    "panel": {
+      "title": "Servo controls",
+      "widgets": [
+        {
+          "kind": "button",
+          "label": "Low preset",
+          "action_id": "low"
+        },
+        {
+          "kind": "button",
+          "label": "High preset",
+          "action_id": "high"
+        },
+        {
+          "kind": "value",
+          "label": "Requested target",
+          "source": "motor.requested_target_ticks"
+        },
+        {
+          "kind": "value",
+          "label": "Reported target",
+          "source": "motor.reported_target_ticks"
+        },
+        {
+          "kind": "value",
+          "label": "ECU-reported model position",
+          "source": "motor.reported_actual_ticks"
+        },
+        {
+          "kind": "indicator",
+          "label": "Status received",
+          "source": "motor.status_available"
+        }
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "fd_publisher",
+      "name": "FD publisher",
+      "message": {
+        "can_id": 1280,
+        "data": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63
+        ],
+        "fd": {
+          "bit_rate_switch": true,
+          "error_state_indicator": false
+        }
+      },
+      "behavior": {
+        "kind": "on_demand"
+      }
+    },
+    {
+      "id": "classic_publisher",
+      "name": "Classic publisher",
+      "message": {
+        "can_id": 1281,
+        "data": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "behavior": {
+        "kind": "periodic",
+        "period_ms": 100
+      }
+    },
+    {
+      "id": "fd_responder",
+      "name": "FD responder",
+      "message": {
+        "can_id": 1282,
+        "data": [
+          170,
+          170,
+          170,
+          170,
+          170,
+          170,
+          170,
+          170,
+          170,
+          170,
+          170,
+          170
+        ],
+        "fd": {
+          "bit_rate_switch": false,
+          "error_state_indicator": true
+        }
+      },
+      "behavior": {
+        "kind": "receive_fd",
+        "trigger_can_id": 1280
+      }
+    }
+  ],
+  "can_mode": "fd"
+}

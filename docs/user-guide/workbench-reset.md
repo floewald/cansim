@@ -65,14 +65,18 @@ Tickets, and a ticket is not required for Start or recording. See
 ## Add a CAN node and run the bench
 
 Choose **Bench → Add node**, name its participant and select **On demand**,
-**Periodic**, **Respond to CAN ID**, or **Listen only**. Each publisher owns
-one standard Classic CAN ID and up to eight data bytes. IDs 0x100–0x102 are
-reserved. The normal virtual **Run → Start** freezes the bench definition.
+**Periodic**, **Respond to CAN ID**, or **Listen only**. Choose Classic or FD
+for the virtual network, and a Classic or FD data frame for each publisher.
+Only standard IDs are supported; IDs 0x100–0x102 are reserved. Classic payloads
+contain up to eight bytes. FD payloads use exactly 0–8, 12, 16, 20, 24, 32,
+48 or 64 bytes; Cansim does not pad them. An FD responder matches an FD
+trigger, while a Classic responder matches a Classic trigger. BRS and ESI are
+simulated frame flags, not a physical controller state. The normal virtual **Run → Start** freezes the bench definition.
 Press a panel control to send an on-demand message, or use **Step** to advance
 time. A receive-triggered rule publishes its reply on the same virtual bus.
 The trace retains original sequences and timing. Stop ends the measurement.
-This configured-node profile currently has no recording. Enabled desktop AI
-access exposes this same run through the attached configured tools; the older
+After Stop, save and reopen a configured recording to inspect its original
+frames. Enabled desktop AI access exposes this same run through the attached configured tools; the older
 finite MCP check remains an explicitly isolated route. Passive refresh follows
 external changes without clearing lost-command uncertainty. Use Refresh state
 to recover explicitly; stale commands refuse instead of acting on a new revision.
@@ -85,7 +89,11 @@ the servo fixture. Projects saved in the earlier v2 format also support
 the one-shot network check on Bench. See the
 [engineering bench walkthrough](engineering-bench-preparation.md) for the
 Door project, named signal, Python panel, security receiver and terminal
-tests.
+tests. The [mixed FD example](../../examples/servo-workbench/mixed-fd.bench.json)
+contains Classic and FD publishers and an FD responder. Version 4 documents
+specify `can_mode` as `classic` or `fd`; earlier versions remain Classic.
+Version 4 benches are currently refused by authored scenarios. These configured
+nodes are virtual only and do not send to physical hardware.
 
 ## Finite CAN FD capture
 

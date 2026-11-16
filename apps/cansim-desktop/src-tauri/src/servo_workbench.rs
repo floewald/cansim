@@ -31,12 +31,16 @@ pub(crate) fn prepare_servo_workbench(
         document.as_bytes(),
         workspace_document.as_deref().map(str::as_bytes),
     )?;
-    let physical_issue = match &bench.spec().gateway {
-        None => Some("Add a gateway before physical operation.".into()),
-        Some(binding) => cansim_esp32_serial::Esp32GuardedSetupProvider
-            .validate_intent(binding)
-            .err()
-            .map(|e| e.to_string()),
+    let physical_issue = if bench.spec().version == 4 {
+        Some("Configured CAN/FD nodes run virtually; physical simulation is not supported.".into())
+    } else {
+        match &bench.spec().gateway {
+            None => Some("Add a gateway before physical operation.".into()),
+            Some(binding) => cansim_esp32_serial::Esp32GuardedSetupProvider
+                .validate_intent(binding)
+                .err()
+                .map(|e| e.to_string()),
+        }
     };
     Ok(Prepared {
         document: String::from_utf8(serialize_servo_workbench_json(&bench)?)
@@ -187,6 +191,22 @@ pub(crate) async fn open_servo_workbench(
 mod tests {
     use super::*;
     const EXAMPLE: &str = include_str!("../../../../examples/servo-workbench/servo.bench.json");
+    #[test]
+    fn fd_preparation_preserves_definition_and_refuses_legacy_execution() {
+        const FD: &str = include_str!("../../../../examples/servo-workbench/mixed-fd.bench.json");
+        let prepared = prepare(FD).unwrap();
+        let actual: serde_json::Value = serde_json::from_str(&prepared.document).unwrap();
+        let expected: serde_json::Value = serde_json::from_str(FD).unwrap();
+        assert_eq!(actual, expected);
+        assert!(
+            prepared
+                .physical_issue
+                .unwrap()
+                .contains("physical simulation is not supported")
+        );
+        assert!(check_servo_bench_network(prepared.document).is_err());
+    }
+
     #[test]
     fn saved_node_project_reopens_and_checks_its_own_virtual_network() {
         const BODY_CAN: &str =

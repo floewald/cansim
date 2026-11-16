@@ -15,6 +15,7 @@ fn bench() -> ServoWorkbenchSpec {
     }
     ServoWorkbenchSpec {
         version: 2,
+        can_mode: cansim_application::ServoWorkbenchCanMode::Classic,
         name: "Door bench".into(),
         network: "Body CAN A".into(),
         controller: "Controller".into(),
@@ -29,6 +30,7 @@ fn bench() -> ServoWorkbenchSpec {
                 message: Some(ServoWorkbenchMessage {
                     can_id: 0x201,
                     data: vec![3, 0x80],
+                    fd: None,
                 }),
             },
             ServoWorkbenchNode {
@@ -44,6 +46,7 @@ fn bench() -> ServoWorkbenchSpec {
                 message: Some(ServoWorkbenchMessage {
                     can_id: 0x7ff,
                     data: vec![],
+                    fd: None,
                 }),
             },
         ],
