@@ -53,7 +53,7 @@ protocol semantics or authority do.
 | Change future recording destination/size limits | [Recording storage settings](user-guide/recording-storage.md). Bound at guarded-v2 Connect; no change to active writers or command audit. |
 | Record/reopen the finite RX-v2 software demo | [RX-v2 recording commands](user-guide/session-v2-recording.md). Post-close archive or incremental synthetic stream, not hardware integration. |
 | Record beyond the finite RX journal limit | [Growing RX software demo](user-guide/growing-rx-recording.md): real application intake/worker/store, paced synthetic peer, explicit byte policy and bounded reopen; not native/HIL acceptance. |
-| Measure recording load without hardware | [Recording load probe](user-guide/recording-load-probe.md): disk-independent bounded bursts, delayed writer, independent source/storage results and full-prefix scan timings. |
+| Measure recording load without hardware | [Recording load probe](user-guide/recording-load-probe.md): disk-independent RX bursts/delayed writer plus bounded configured Classic/FD snapshot measurements; distinguish source, storage and host timing. |
 | Design a workbench workflow or visual direction | [Workbench design practice](engineering/workbench-design.md): task-first concepts, light/dark review, state clarity, and AI/API boundaries. The [offline concept](design/workbench-concept.html) is a synthetic proposal. |
 | Contribute or review a change | [Developer getting started](development/getting-started.md), then the [local quality gate](development/local-quality-gate.md). |
 | Choose the right engineering or HIL workflow | [Workflows and rules](engineering/workflows-and-rules.md), then the detailed [engineering harness](engineering/harness.md). |
