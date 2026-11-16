@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {invoke} from './desktopBridge';
+export type CaptureViewStatus={ready:boolean;endpoint:string|null;sourceOpen:boolean;attention:boolean;label:string;frames:string|null;archive:string|null;stopConfirmed:boolean};
 type Scope={instance:string;revision:string;grant_epoch:string};
 type Target={network:string;provider:string;endpoint:string;channel:number;nominal_bitrate_bps:number;data_bitrate_bps:number|null};
 type Definition={id:string;name:string;target:Target;policy:string};
@@ -10,7 +11,7 @@ type Page={records:Evidence[];next:{session:string;next:number}};
 const initial:Definition={id:'c5-capture',name:'C5 capture',target:{network:'FD',provider:'esp32-c5-wire3-rx',endpoint:'/dev/REPLACE-ME',channel:0,nominal_bitrate_bps:500000,data_bitrate_bps:2000000},policy:'read_only'};
 function document(d:Definition){return JSON.stringify({version:1,kind:'physical-capture-workspace',id:d.id,name:d.name,target:d.target,automation:{physical_capture:d.policy}},null,2);}
 /** Presentation of the one native owner. Mount, polling and navigation are passive. */
-export function CaptureWorkspace(){
+export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus)=>void}={}){
  const [state,setState]=useState<Snapshot|null>(null),[draft,setDraft]=useState(initial),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState('');
  const [ai,setAi]=useState<Ai>({enabled:false,config:null}),[lifetime,setLifetime]=useState(30),[page,setPage]=useState<Page|null>(null);
  const draftEdited=useRef(false);
@@ -18,12 +19,19 @@ export function CaptureWorkspace(){
  function accept(next:Snapshot,acknowledge=true){if(latest.current?.attempt?.attempt!==next.attempt?.attempt)setPage(null);latest.current=next;setState(next);if(acknowledge)setUncertain(false);}
  async function refresh(hydrate=false,acknowledge=false){
   if(polling.current||pending.current)return;polling.current=true;const ticket=epoch.current;
-  try{const next=await invoke<Snapshot>('get_capture_workspace');if(alive.current&&ticket===epoch.current){accept(next,acknowledge);if(hydrate&&next.definition&&!draftEdited.current)setDraft(next.definition);}}
+  try{const next=await invoke<Snapshot>('get_capture_workspace');if(alive.current&&ticket===epoch.current){accept(next,acknowledge);if(acknowledge)setError(null);if(hydrate&&next.definition&&!draftEdited.current)setDraft(next.definition);}}
   catch(e){if(alive.current&&ticket===epoch.current){setError(String(e));setUncertain(true);}}
   finally{polling.current=false;}
  }
  useEffect(()=>{alive.current=true;void refresh(true);void invoke<Ai>('get_capture_ai_access').then(v=>{if(alive.current)setAi(v);}).catch(e=>{if(alive.current)setError(String(e));});return()=>{alive.current=false;epoch.current++;};},[]);
- useEffect(()=>{if(!state?.attempt||state.attempt.collected&&state.attempt.export?.state!=='writing')return;const timer=setInterval(()=>void refresh(),500);return()=>clearInterval(timer);},[state?.attempt?.attempt,state?.attempt?.collected,state?.attempt?.export?.state]);
+ // The shared MCP owner can start while this view is idle or hidden. Continue
+ // passive reads so navigation never hides an externally admitted source.
+ useEffect(()=>{const timer=setInterval(()=>void refresh(),500);return()=>clearInterval(timer);},[]);
+ useEffect(()=>{onStatus?.({ready:state!==null,endpoint:state?.attempt?.definition.target.endpoint??state?.definition?.target.endpoint??null,
+  sourceOpen:!!state?.attempt&&!state.attempt.source.closed,attention:busy||uncertain||!!error||!!state?.fault,
+  label:busy?'Capture request pending':uncertain?'Outcome needs review':state?.fault?'Capture fault':state?.attempt?(state.attempt.source.phase??'Opening'):state?'No capture':'Reading capture state',
+  frames:state?.attempt?.source.frames??null,archive:state?.attempt?.export?.state??null,stopConfirmed:state?.attempt?.stop_confirmed??false});
+ },[state,busy,uncertain,error,onStatus]);
  async function perform<T>(command:string,args:Record<string,unknown>,apply:(value:T)=>void){
   if(pending.current)return;pending.current=true;setBusy(true);setError(null);setNotice('');const ticket=++epoch.current;
   try{const value=await invoke<T>(command,args);if(alive.current&&ticket===epoch.current)apply(value);}

@@ -34,9 +34,11 @@ and the [earlier investigation](plans/virtual-workspace-accessibility-diagnosis.
 
 ### UI-TOOLS — finish the default-shell routes
 
-C5 finite capture settings/controls and offline ASC/BLF file inspection currently
-live in the explicit legacy shell. Their backends are implemented; migration
-into the new workbench remains UI/application-composition work. Keep the same
+C5 finite capture is now available under Run → CAN FD capture in the default
+workbench, with native read-only acceptance; physical UI/MCP acceptance remains
+pending. Offline ASC/BLF file inspection still lives in the explicit legacy
+shell. Its backend is implemented; migration remains UI/application-composition
+work. Keep the same
 owner, permissions and evidence when exposing them; do not duplicate the engine
 or present an isolated run as the active measurement. Test the native route and
 AI parity in the same selected slice.

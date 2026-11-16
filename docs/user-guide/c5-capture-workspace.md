@@ -1,10 +1,10 @@
 # Finite C5 capture from the desktop and MCP
 
-**UI route:** this guide describes the explicit legacy tool shell, launched with
-`npm run tauri -- dev --config tauri.legacy.conf.json` from `apps/cansim-desktop`.
-For the default Bench → Tickets → Run UI, use the
-[engineering workbench guide](workbench-reset.md). Each native process has its
-own runtime; opening this shell grants no hardware access.
+**UI route:** in the default workbench, choose **Run → CAN FD capture**.
+This view has separate capture settings and status; its Capture menu does not
+save the motor project. The optional legacy shell still exposes the same
+component under Bench → Physical C5 capture workspace. Each native process has
+its own runtime; opening either view grants no hardware access.
 
 This separate capture workspace uses the same application owner for native and
 AI operations. It is a finite receive workflow, not the Classic servo Connect
@@ -14,7 +14,7 @@ The earlier commissioning receipt does not prove this new route on hardware.
 
 ## Prepare settings without opening a device
 
-In **Bench**, expand **Physical C5 capture workspace**. Loading the view only
+In **Run → CAN FD capture**, expand the capture settings. Loading the view only
 reads state. Enter the workspace identity, display name and reviewed endpoint,
 or load the [owned example](../../examples/capture-workspace/c5-receive.json).
 The example's `/dev/REPLACE-ME` is deliberately not a device choice. This profile
@@ -69,7 +69,11 @@ access disabled and does not reset hardware or prove recovery.
 Disabling workspace access prevents new admission. **Close source resources**
 is the operator's separate cooperative cleanup action, not confirmed Stop.
 Replacing settings revokes access and requests resource closure while preserving
-the old attempt's identity. Switching panes does not replace the owner.
+the old attempt's identity. Switching panes does not replace the owner. Drafts and uncertain replies survive
+visits to Bench/Tickets. Passive polling discovers captures started through the
+shared API; it never starts one or clears uncertainty. While a request is pending,
+a source is open or attention is needed, the other views show a return link to
+C5 capture. Source closure and confirmed Stop remain separate facts.
 
 ## Attach an AI client to the same capture owner
 

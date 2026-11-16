@@ -50,7 +50,7 @@ serial handles or a live run. Versions are in the app-local `servo-workbenches`
 folder, with at most 128 saved versions in this trial. Existing files are never
 overwritten. An invalid/incomplete file is reported instead of silently skipped.
 
-The top **Project** menu is available from every workspace: New from motor
+Outside the separate CAN FD capture view, the top **Project** menu offers: New from motor
 example, Open, Save version, Configuration source, Saved recordings and Settings.
 Bench, Tickets and Run are working areas, not substitutes for file/project operations.
 
@@ -86,6 +86,18 @@ the one-shot network check on Bench. See the
 [engineering bench walkthrough](engineering-bench-preparation.md) for the
 Door project, named signal, Python panel, security receiver and terminal
 tests.
+
+## Finite CAN FD capture
+
+Choose **Run → CAN FD capture** for the existing finite C5 receive workspace.
+Its settings, source status, evidence pages and archive controls belong to a
+separate owner from the motor/configured run. Navigation preserves its draft
+and pending or uncertain operation. An active capture or attention state remains
+visible with a return link from the other views. Selecting this mode only reads
+state; physical approval and Start remain explicit. See the
+[C5 capture guide](c5-capture-workspace.md) for UI and shared MCP use.
+Continuous recording, live C5 charts and physical acceptance of this route
+remain pending.
 
 ## Show the Python configuration
 
