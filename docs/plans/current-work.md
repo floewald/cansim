@@ -45,7 +45,10 @@ Classic/FD belongs in channel configuration; do not imply the current finite C5
 owner already supports continuous Monitor or active node simulation. LIN is
 explicitly out of scope until the user resolders the Click. Colleague pilots
 should use virtual workspaces or preassembled enclosed hardware, not loose
-jumpers; no adapter/backend purchase has been selected.
+jumpers; no adapter/backend purchase has been selected. The modular enclosed
+C5/Click carrier concept is tracked as [HW-KIT1](../backlog.md#hw-kit1--modular-enclosed-interface-for-colleague-pilots)
+for a separate hardware-design session. FreeCAD is available; KiCad installation
+is possible. Do not start PCB/enclosure design or alter the HIL in this UI track.
 
 The user narrowed live Jira to server setup and read-only lookup by ticket key,
 showing brief ticket text and signal references. The user chose configurable
