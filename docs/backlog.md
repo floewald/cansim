@@ -1,6 +1,6 @@
 # Cansim backlog
 
-Updated 2026-11-16 against merged main `531631e` (PR179).
+Updated 2026-11-16 against merged main `3ec4d0c` (PR180).
 This is the current work queue, not a second implementation history. Use the
 [capability map](product/capability-and-decision-map.md) for what works now,
 [handoff](plans/current-work.md) to resume, and
@@ -42,6 +42,45 @@ work. Keep the same
 owner, permissions and evidence when exposing them; do not duplicate the engine
 or present an isolated run as the active measurement. Test the native route and
 AI parity in the same selected slice.
+
+### HW-KIT1 — modular enclosed interface for colleague pilots
+
+Deferred to a separate hardware-design session at the user's request. Design an
+inexpensive Cansim-owned interface with a base/carrier and replaceable bus
+modules, inspired by the modular role of a CANcase, without assuming Vector
+piggyback pinout, SDK or mechanical compatibility. First prototype should assess
+reuse of the existing ESP32-C5 board and assembled CAN FD Click; future LIN
+modules are a design provision, not current implementation or HIL scope.
+
+Colleagues should receive an assembled enclosure with labelled USB/bus
+connectors, mechanically retained boards and fixed internal connections, with
+no breadboard wiring or routine internal jumper adjustment. Define termination
+handling explicitly (for example an accessible labelled switch or supplied
+terminators); do not hard-wire every future bus node as an endpoint. Module
+replacement is power-off unless a later design explicitly proves hot-plug use.
+
+In the separate session, verify exact board/Click revisions and schematics,
+controller versus transceiver roles, available channels/pins, module connector
+keying, power/standby defaults, protection/isolation needs and recovery/programming
+access. Agree pilot quantity, unit-cost target, connector preference and whether
+the kit is limited to an isolated training bench before selecting parts. A Click
+alone is not a complete USB gateway; current firmware/provider compatibility
+must be checked for the assembled design.
+
+Deliver editable KiCad schematic/PCB, BOM with sourced cost estimates and
+assembly options, FreeCAD enclosure with STEP/STL exports, assembly/pinout notes,
+and a staged electrical/firmware/host acceptance plan. FreeCAD is available;
+KiCad may be installed by the user. Start with a requirements/block diagram and
+carrier-versus-custom-board comparison, then a reviewable first-channel design.
+ERC/DRC and mechanical checks precede fabrication; measured prototype acceptance
+precedes colleague delivery. Manufacturing orders, purchases, installations and
+physical tests require their own authorization. No full vehicle qualification,
+production readiness or solution to Classic incident #86 is implied.
+
+AI/API impact: preserve the shared provider model and explicit hardware authority;
+expose actual module/channel capabilities and device identity to both UI and API.
+Module discovery, extra channels and LIN transport may require separate firmware
+and host work; modular hardware does not implement these capabilities by itself.
 
 ## Tracks needing joint input
 
