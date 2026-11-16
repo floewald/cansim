@@ -117,3 +117,51 @@ controls/status rendered legibly. No hardware grant, Start, AI access enable or
 serial action occurred. This closes the earlier Mac-lock blocker; live data
 layout, other platforms and physical integration remain unproven. All required
 software and native acceptance is complete; integrate this bounded slice next.
+
+
+## Default workbench route — 2026-11-16
+
+Base `779a272`; branch `codex/c5-workbench-route`. Outcome: expose the existing
+finite C5 workspace under Run → CAN FD capture in the default workbench, with
+its own target/status/evidence and persistent navigation state. Reuse the same
+native commands and shared MCP owner; no firmware, protocol, new grant, physical
+TX, continuous intake or change to configured/motor recording semantics.
+
+Acceptance: selecting the mode and visiting Bench/Tickets performs passive reads
+only; returning preserves draft, pending/uncertain controls and evidence. A
+capture started through the shared API becomes visible through passive polling.
+The selected C5 view must never display the servo project's controls, charts or
+hardware-disconnected claim as its own state. A visible capture status/return
+route remains outside that view while a source is open or needs attention.
+Explicit operator approval, Start/Stop, source closure, archive and fault outcomes
+retain existing semantics. The view follows the current light/dark theme.
+
+Use actual React component regressions with native-produced snapshot fixtures,
+including an externally started attempt and a lost reply across navigation;
+reuse existing capture authority/API tests unchanged. AI/API impact: covered by
+the existing shared operations; this route does not add an alternative owner.
+One targeted review covers hidden ongoing source/uncertainty or misattributed
+project status. Final reference frontend clean install/build/aggregate, docs/diff
+and an inert native walkthrough. Physical acceptance follows separately when
+ECU power and current preflight are ready; gateway/analyser presence alone does
+not authorize a capture or flash. LIN and second-channel support remain later
+separate slices.
+
+### Route verification receipt
+
+The reference Node 24.21.0 / npm 11.19.0 clean install, `npm run build` and
+`npm run test:frontend` passed on this branch. The initial idle-poll regression
+failed before the fix. Actual-component tests cover navigation, shared API
+admission discovery, draft retention, lost replies and passive-only mount.
+Focused review found and closed unrelated project-error leakage and a pending
+request hidden by navigation; both have regression coverage, including a delayed
+Start followed by a lost reply. No backend or firmware code changed.
+
+Native read-only acceptance passed in the isolated Cansim Batch Acceptance
+process using this branch's frontend and the unchanged native backend from
+`195e891`: Run mode selection, retained draft across Tickets, apply of read-only
+`/dev/REPLACE-ME`, disabled access/Enable/Start/Stop, capture-only menu and legible
+light/dark presentation. No grant, serial open, flash, capture or CAN action
+occurred. This does not establish physical UI/MCP acceptance, continuous
+recording, platform-wide accessibility or resolution of Classic incident #86.
+Build/test logs are under local `target/cansim/c5-workbench-route/`.

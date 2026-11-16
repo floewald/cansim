@@ -345,3 +345,25 @@ details[open]>summary>.node-expander::before {content:'−';}
 .ticket-workspace pre, .ticket-workspace code { overflow-wrap: anywhere; white-space: pre-wrap; }
 .ticket-workspace [role="alert"] { color: var(--danger, #b42318); }
 .ticket-workspace section[aria-label="Prepared Jira draft"] { margin-top: 16px; border-top: 1px solid var(--border); }
+
+
+/* The C5 owner stays mounted across navigation; only presentation is hidden. */
+.capture-workarea { flex: 1; min-height: 0; overflow: auto; padding: 18px 24px; background: var(--surface); }
+.capture-workarea[hidden] { display: none; }
+.capture-workarea > section { max-width: 1180px; margin: 0 auto; }
+.capture-workarea h3 { font-size: 18px; margin: 0 0 10px; }
+.capture-workarea h4 { font-size: 14px; }
+.capture-workarea p { line-height: 1.5; overflow-wrap: anywhere; }
+.capture-workarea label { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; max-width: 620px; }
+.capture-workarea button, .capture-workarea input, .capture-workarea select, .capture-workarea textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 7px 10px; }
+.capture-workarea button { margin: 4px 8px 4px 0; cursor: pointer; }
+.capture-workarea button:hover:not(:disabled) { background: var(--header); }
+.capture-workarea button:disabled { opacity: .5; cursor: default; }
+.capture-workarea :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.capture-workarea details { padding: 10px 0; border-block: 1px solid var(--border); }
+.capture-workarea summary { cursor: pointer; font-weight: 600; }
+.capture-workarea table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.capture-workarea th, .capture-workarea td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.capture-workarea th { background: var(--header); }
+.capture-workarea pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.capture-workarea [role=alert] { color: var(--fault); }

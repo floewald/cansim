@@ -12,6 +12,7 @@ const snapshot={...native,definition:{...native.definition,policy:'one_capture_p
  await React.act(async()=>{root.render(React.createElement(out.CaptureWorkspace));await flush();});
  assert.deepEqual(calls.map(c=>c.command).sort(),['get_capture_ai_access','get_capture_workspace']);
  await React.act(async()=>{calls.find(c=>c.command==='get_capture_workspace').resolve(native);calls.find(c=>c.command==='get_capture_ai_access').resolve({enabled:false,config:null});await flush();});
+ assert.equal(typeof poll,'function','passive polling discovers a capture started by MCP even while initially idle');
  assert.ok(props(button('Start capture')).disabled);
  assert.ok(props(button('Bench ready — enable capture')).disabled,'native read-only policy refuses enable');
  await React.act(async()=>{const select=host.all().find(n=>n.tagName==='SELECT'&&props(n)['aria-label']==='Physical capture policy');props(select).onChange({target:{value:'one_capture_per_approval'}});await flush();});

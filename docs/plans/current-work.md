@@ -1,6 +1,6 @@
 # Current work
 
-Updated 2026-11-15. Inspect Git/worktree state before resuming; this file is not
+Updated 2026-11-16. Inspect Git/worktree state before resuming; this file is not
 hardware permission and does not override another session's uncommitted work.
 
 ## Software batch checkpoint
@@ -24,10 +24,21 @@ hardware permission and does not override another session's uncommitted work.
   [configured plan](configured-measurement-preparation.md).
 
 The agreed four-slice implementation batch and its native walkthrough are
-complete. The documentation receipt branch is `codex/configured-native-acceptance`
-in `cansim-workbench-reset`, based on `195e891`. Inspect its actual integration
-state before resuming; do not repeat completed gates for this docs-only receipt.
-Preserve unrelated worktrees.
+complete, including receipt PR177. PR178 records configurable Jira setup.
+
+The next bounded slice is `codex/c5-workbench-route` in
+`cansim-workbench-reset`, based on main `779a272`: existing finite C5 capture is
+exposed under default Run → CAN FD capture, sharing the existing UI/MCP owner.
+Read-only native navigation, draft retention, disabled access and light/dark
+presentation passed. Focused review closed unrelated-project-error and hidden
+pending-request findings with regressions. The integration receipt is in the
+[capture plan](capture-workspace-integration.md#default-workbench-route--2026-11-16).
+Inspect Git for final integration state before resuming. Preserve unrelated trees.
+
+Next is physical acceptance of that finite route, requiring ECU power and fresh
+bench/ownership preflight. The user has connected gateway and analyser only;
+this is not capture authorization. No hardware action occurred in this slice.
+LIN active operation and second-channel support are later separate outcomes.
 
 The user narrowed live Jira to server setup and read-only lookup by ticket key,
 showing brief ticket text and signal references. The user chose configurable

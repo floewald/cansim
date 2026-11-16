@@ -1,5 +1,13 @@
 # Harness lessons learned
 
+## 2026-11: Keep pending operations visible across workspace navigation
+
+A source may already be opening while its Start reply is pending. Project that
+pending state into the persistent navigation status before a receipt exists,
+and retain uncertainty after a lost reply. Test with a deferred actual component
+command while navigating away and back. Attribute errors and recovery controls
+to their owner: an unrelated motor-project error must not appear as a C5 fault.
+
 ## 2026-11: Guard late project replies across measurement transitions
 
 A desktop Open can be pending while an attached virtual client starts and
