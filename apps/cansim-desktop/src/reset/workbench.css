@@ -367,3 +367,12 @@ details[open]>summary>.node-expander::before {content:'−';}
 .capture-workarea th { background: var(--header); }
 .capture-workarea pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .capture-workarea [role=alert] { color: var(--fault); }
+
+/* Capture commands wrap together while status and authority remain readable. */
+.matrix-explorer .capture-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; margin: 0.75rem 0; }
+.matrix-explorer .capture-actions button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.matrix-explorer .capture-actions label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.matrix-explorer .capture-actions input[type="number"] { width: 4.5rem; }
+.matrix-explorer .capture-target { margin: 0.5rem 0; }
+.matrix-explorer .capture-status { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.5rem 0; }
+.matrix-explorer .capture-enable { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }

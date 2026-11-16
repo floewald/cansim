@@ -1,6 +1,6 @@
 # Finite C5 capture from the desktop and MCP
 
-**UI route:** in the default workbench, choose **Run → CAN FD capture**.
+**UI route:** in the default workbench, choose **Run → Finite capture**.
 This view has separate capture settings and status; its Capture menu does not
 save the motor project. The optional legacy shell still exposes the same
 component under Bench → Physical C5 capture workspace. Each native process has
@@ -13,9 +13,16 @@ fixture bytes. One physical twenty-frame FD64 capture through the shared desktop
 MCP owner, visible in this Run view, passed with confirmed Stop and strict archive
 reopen. See the [bounded receipt](../plans/capture-workspace-integration.md#shared-desktopmcp-physical-acceptance--2026-11-16); this is not continuous capture or a reliability qualification.
 
+The action strip keeps Refresh, Limit, Start, Stop and Save together. Target,
+channel format/rates, access state and capture outcome stay visible. Workspace
+settings, diagnostics/access and AI connection details expand on demand; **? Help**
+provides keyboard-accessible explanations. Faults and uncertain replies remain
+visible even when those sections are closed. Enable still explicitly confirms
+the adjacent bench review; changing the layout does not grant permission.
+
 ## Prepare settings without opening a device
 
-In **Run → CAN FD capture**, expand the capture settings. Loading the view only
+In **Run → Finite capture**, expand the capture settings. Loading the view only
 reads state. Enter the workspace identity, display name and reviewed endpoint,
 or load the [owned example](../../examples/capture-workspace/c5-receive.json).
 The example's `/dev/REPLACE-ME` is deliberately not a device choice. This profile
@@ -34,11 +41,11 @@ Loading it later does not restore approval. See the
 Before physical use, follow the [bench procedure](../../hil/README.md) and review
 the exact provider, endpoint, channel, both rates and current bench state. A
 matching port name alone is not device identity. With a non-read-only policy,
-**Bench ready — enable capture** grants access to that reviewed definition.
-It does not open the port. **Start capture** is a separate operation.
+**Enable capture** grants access to that reviewed definition.
+It does not open the port. **Start** is a separate operation.
 
 The maximum lifetime is 1–30,000 ms from scheduling, including opening and
-handshake. Request **Stop capture** while capturing, before that limit expires.
+handshake. Request **Stop** while capturing, before that limit expires.
 The limit closes resources without inventing a confirmed device Stop. Blocking
 OS I/O may outlive cooperative cancellation; this is not an emergency stop.
 Receive operation may ACK CAN traffic; it is not electrically silent listening.
@@ -51,7 +58,7 @@ frames with admission concerns are labelled rejected/concerned, not accepted.
 Device microseconds describe software observation, not wire time. Host
 microseconds are a separate clock; do not subtract the two as latency.
 
-After source collection, **Save capture archive** starts one background export.
+After source collection, **Save** starts one background export.
 Poll its status; only `complete` establishes that writer's successful receipt.
 The destination is host-managed application data under `capture-recordings`,
 with a random run directory and create-new `.csrx` file. It uses the existing
@@ -60,7 +67,8 @@ a source fault or unconfirmed Stop; successful storage does not make capture
 healthy. The snapshot's path identifies the attempted destination even on failure.
 No automatic retry, overwrite or partial-file deletion occurs.
 
-One attempt stays in memory until **Release in-memory receipt** after collection
+Under **Diagnostics and access**, one attempt stays in memory until
+**Release in-memory receipt** after collection
 and any export job finish. Release removes that in-memory receipt, not saved
 files or a fault latch. Export first if you need it. A new attempt requires
 release; one-capture policy also needs a new operator approval. After a fault,

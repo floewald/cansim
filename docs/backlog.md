@@ -34,7 +34,7 @@ and the [earlier investigation](plans/virtual-workspace-accessibility-diagnosis.
 
 ### UI-TOOLS — finish the default-shell routes
 
-C5 finite capture is now available under Run → CAN FD capture in the default
+C5 finite capture is now available under Run → Finite capture in the default
 workbench, with native read-only acceptance and one physical shared-owner
 twenty-frame capture/Stop/archive/reopen receipt. Offline ASC/BLF file inspection still lives in the explicit legacy
 shell. Its backend is implemented; migration remains UI/application-composition

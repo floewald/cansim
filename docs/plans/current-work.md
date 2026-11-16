@@ -34,9 +34,22 @@ The UI showed the same receipt. No flash/reset/analyser run or repeated burst.
 The original checker enum mismatch was corrected offline; its failure remains
 preserved. Exact identities, evidence and limits are in the
 [capture receipt](capture-workspace-integration.md#shared-desktopmcp-physical-acceptance--2026-11-16).
-Receipt branch: `codex/c5-workbench-physical-acceptance`; inspect Git integration
-before resuming. No product code changed. Access is revoked, AI sharing off,
-source closed and ports free; the powered bench is not permission for another run.
+Receipt merged in [PR180](https://github.com/floewald/cansim/pull/180).
+PR181 added HW-KIT1; neither changed product code. Capture access was revoked,
+AI sharing off, source closed and ports free; this is not fresh HIL permission.
+
+## Active software batch
+
+The user authorized continuing priorities 1–4 on 2026-11-16 while hardware
+design runs in another session. First slice: `codex/compact-capture-workflow`
+in `cansim-workbench-reset`, base `3b34421`, verified the compact capture
+controls in the existing [capture plan](capture-workspace-integration.md#compact-capture-controls--2026-11-16).
+Frontend gate, focused review and native read-only light/dark walkthrough pass;
+integration is next. No hardware action in this slice.
+Next eligible slices: multiple-node FD configuration/virtual regressions,
+recording behavior preparation, and colleague installation/MCP preparation.
+Integrate each verified outcome before the next; stop for actual product choices,
+missing platform/tool access or physical acceptance, not implementation order.
 
 Next direction: compact engineering Run controls, then multiple-node FD
 configuration and representative recording work. The user finds Run too verbose
