@@ -26,26 +26,33 @@ hardware permission and does not override another session's uncommitted work.
 The agreed four-slice implementation batch and its native walkthrough are
 complete, including receipt PR177. PR178 records configurable Jira setup.
 
-The next bounded slice is `codex/c5-workbench-route` in
-`cansim-workbench-reset`, based on main `779a272`: existing finite C5 capture is
-exposed under default Run → CAN FD capture, sharing the existing UI/MCP owner.
-Read-only native navigation, draft retention, disabled access and light/dark
-presentation passed. Focused review closed unrelated-project-error and hidden
-pending-request findings with regressions. The integration receipt is in the
-[capture plan](capture-workspace-integration.md#default-workbench-route--2026-11-16).
-Inspect Git for final integration state before resuming. Preserve unrelated trees.
+[PR179](https://github.com/floewald/cansim/pull/179) merged the default
+Run → CAN FD capture route at `531631e`. On 2026-11-16, a fresh operator-confirmed
+bench run passed through the shared native/MCP owner: twenty FD64 frames,
+confirmed Stop, archive export and strict reopen, all 1280 payload bytes exact.
+The UI showed the same receipt. No flash/reset/analyser run or repeated burst.
+The original checker enum mismatch was corrected offline; its failure remains
+preserved. Exact identities, evidence and limits are in the
+[capture receipt](capture-workspace-integration.md#shared-desktopmcp-physical-acceptance--2026-11-16).
+Receipt branch: `codex/c5-workbench-physical-acceptance`; inspect Git integration
+before resuming. No product code changed. Access is revoked, AI sharing off,
+source closed and ports free; the powered bench is not permission for another run.
 
-Next is physical acceptance of that finite route, requiring ECU power and fresh
-bench/ownership preflight. The user has connected gateway and analyser only;
-this is not capture authorization. No hardware action occurred in this slice.
-LIN active operation and second-channel support are later separate outcomes.
+Next direction: compact engineering Run controls, then multiple-node FD
+configuration and representative recording work. The user finds Run too verbose
+and requests short icon/label controls, contextual help and centralized tooling.
+Classic/FD belongs in channel configuration; do not imply the current finite C5
+owner already supports continuous Monitor or active node simulation. LIN is
+explicitly out of scope until the user resolders the Click. Colleague pilots
+should use virtual workspaces or preassembled enclosed hardware, not loose
+jumpers; no adapter/backend purchase has been selected.
 
 The user narrowed live Jira to server setup and read-only lookup by ticket key,
 showing brief ticket text and signal references. The user chose configurable
 setup because the deployment type is not yet known. Proceed with connection
 profiles without assuming Cloud; actual live server/authentication acceptance
 remains pending. See the [Jira plan](jira-cloud-ticket-foundation.md).
-C5 physical native/MCP acceptance, sustained recording performance, broader
+Broader C5 physical acceptance, sustained recording performance, broader
 assertions/interchange and installer distribution remain separate scopes.
 
 ## Preserve these limits
@@ -53,8 +60,9 @@ assertions/interchange and installer distribution remain separate scopes.
 - Jira setup must remain configurable (JIRA2); live site/auth acceptance,
   installer/client registration and
   real-user acceptance remain open. `UI-A11Y-TICKETS` tracks native snapshot gaps.
-- C5 native/MCP capture has software acceptance; its physical acceptance and
-  continuous capture remain separate. Historical HIL authorization is not fresh.
+- C5 native/MCP finite capture has one bounded physical receipt; continuous
+  capture and broader reliability remain unproven. Historical HIL authorization
+  is not fresh.
 - Classic incident #86 remains unresolved. No reset, flash, serial open, actuator
   action or diagnostic campaign follows from this handoff.
 - Preserve the primary worktree's user HIL/PulseView changes and all unrelated

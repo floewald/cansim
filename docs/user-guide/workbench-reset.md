@@ -96,8 +96,8 @@ and pending or uncertain operation. An active capture or attention state remains
 visible with a return link from the other views. Selecting this mode only reads
 state; physical approval and Start remain explicit. See the
 [C5 capture guide](c5-capture-workspace.md) for UI and shared MCP use.
-Continuous recording, live C5 charts and physical acceptance of this route
-remain pending.
+One bounded physical shared-owner capture has passed. Continuous recording,
+live C5 charts and broader physical acceptance remain pending.
 
 ## Show the Python configuration
 
