@@ -162,6 +162,22 @@ impl LocalVirtualRecording {
             .map_err(LocalRecordingError::DrainCoordinator)
     }
 
+    /// Syncs pending facts, then explicitly releases the accepted live prefix.
+    ///
+    /// Unlike `drain`, this opts out of whole-history live inspection. Readers
+    /// must use the stored artifact for released facts; global sequence numbers
+    /// and transport state are unchanged. A failed drain releases nothing.
+    /// This synchronous tracer is not a production continuous recording worker.
+    pub fn drain_and_release(
+        &mut self,
+        session: &mut VirtualCanSession,
+    ) -> Result<usize, LocalRecordingError> {
+        self.drain(session)?;
+        self.coordinator
+            .release_accepted_prefix(session)
+            .map_err(LocalRecordingError::ReleaseCoordinator)
+    }
+
     /// Writes a terminal manifest only for a healthy, caught-up attempt.
     ///
     /// The resulting value is a local `file-sync-all-succeeded` report, not a
@@ -185,7 +201,9 @@ impl LocalVirtualRecording {
                 count: status.pending_fact_count(),
             });
         }
-        if self.writer.fact_count != session.journal().entries().len() as u64 {
+        // Released facts remain part of the canonical lifetime horizon. Their
+        // absence from the live Vec must neither block nor fabricate completion.
+        if self.writer.fact_count != session.journal().appended_count() {
             return Err(LocalRecordingFinalizeError::UnmanagedFacts);
         }
         let final_sequence = self
@@ -273,6 +291,8 @@ pub enum LocalRecordingError {
     Finalized,
     /// The inward coordinator rejected a source operation before writer use.
     TransmitCoordinator(VirtualRecordingCoordinatorError<std::convert::Infallible>),
+    /// The accepted live prefix could not safely be released.
+    ReleaseCoordinator(VirtualRecordingCoordinatorError<std::convert::Infallible>),
     /// The inward coordinator rejected a writer result while draining.
     DrainCoordinator(VirtualRecordingCoordinatorError<LocalWriterError>),
 }
@@ -284,6 +304,9 @@ impl fmt::Display for LocalRecordingError {
             Self::TransmitCoordinator(error) => {
                 write!(formatter, "managed transmit failed: {error:?}")
             }
+            Self::ReleaseCoordinator(error) => {
+                write!(formatter, "local recording release failed: {error:?}")
+            }
             Self::DrainCoordinator(error) => {
                 write!(formatter, "local recording drain failed: {error:?}")
             }
@@ -294,7 +317,10 @@ impl fmt::Display for LocalRecordingError {
 impl Error for LocalRecordingError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Finalized | Self::TransmitCoordinator(_) | Self::DrainCoordinator(_) => None,
+            Self::Finalized
+            | Self::TransmitCoordinator(_)
+            | Self::DrainCoordinator(_)
+            | Self::ReleaseCoordinator(_) => None,
         }
     }
 }
@@ -2040,6 +2066,122 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn released_synced_history_finalizes_and_reopens_original_typed_facts() {
+        let directory = unique_directory("released-history");
+        let mut source = session();
+        let mut recorder = recording(&mut source, directory.clone());
+        let mut expected = Vec::new();
+        for cycle in 0..20 {
+            if cycle > 0 {
+                source
+                    .advance_to(cansim_core::VirtualInstant::from_nanos(cycle * 1_000_000))
+                    .unwrap();
+                recorder
+                    .transmit(
+                        &mut source,
+                        ENDPOINT,
+                        SENDER,
+                        if cycle % 2 == 0 { fd() } else { classic() },
+                    )
+                    .unwrap();
+            }
+            expected.extend(source.journal().entries().iter().map(|entry| {
+                RecordedCanJournalFact::from_validated_storage(
+                    entry.sequence(),
+                    entry.at(),
+                    entry.payload().clone(),
+                )
+            }));
+            let count = source.journal().entries().len();
+            assert_eq!(recorder.drain_and_release(&mut source).unwrap(), count);
+            assert!(source.journal().entries().is_empty());
+            assert_eq!(source.journal().appended_count(), expected.len() as u64);
+        }
+        recorder.finalize(&mut source).unwrap();
+        let reader = LocalRecordingReader::open(&directory).unwrap();
+        assert_eq!(
+            reader.disposition(),
+            LocalRecordingDisposition::Finalized {
+                final_sequence: expected.len() as u64,
+                fact_count: expected.len() as u64
+            }
+        );
+        assert_eq!(reader.page_from(1, 256).unwrap().facts(), expected);
+        // A released live Vec cannot hide corruption from the independent reader.
+        fs::remove_file(
+            directory
+                .join(CHUNKS_DIRECTORY)
+                .join(format!("{:020}.chunk", 6)),
+        )
+        .unwrap();
+        assert!(matches!(
+            recover(&directory).unwrap(),
+            LocalRecordingRecovery::RecoverableUncleanPrefix { fact_count: 5, .. }
+        ));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn drain_and_release_failure_preserves_pending_history_and_unclean_prefix() {
+        for uncertain in [false, true] {
+            let directory = unique_directory("release-failure");
+            let mut source = session();
+            let mut recorder = recording(&mut source, directory.clone());
+            recorder.drain_and_release(&mut source).unwrap();
+            recorder
+                .transmit(&mut source, ENDPOINT, SENDER, fd())
+                .unwrap();
+            let before = source.journal().entries().to_vec();
+            if uncertain {
+                // A create-new collision exercises the actual writer failure path.
+                fs::write(
+                    directory
+                        .join(CHUNKS_DIRECTORY)
+                        .join(format!("{:020}.chunk", 2)),
+                    b"interrupted",
+                )
+                .unwrap();
+            } else {
+                recorder.reject_next_append_for_test();
+            }
+            assert!(recorder.drain_and_release(&mut source).is_err());
+            assert_eq!(&source.journal().entries()[..before.len()], before);
+            assert_eq!(source.journal().released_count(), 1);
+            assert!(recorder.finalize(&mut source).is_err());
+            assert!(!directory.join(MANIFEST_NAME).exists());
+            assert!(matches!(
+                recover(&directory).unwrap(),
+                LocalRecordingRecovery::RecoverableUncleanPrefix { fact_count: 1, .. }
+            ));
+            fs::remove_dir_all(directory).unwrap();
+        }
+    }
+
+    #[test]
+    fn released_recording_refuses_unmanaged_tail_and_post_finalize_release() {
+        let directory = unique_directory("release-unmanaged");
+        let mut source = session();
+        let mut recorder = recording(&mut source, directory.clone());
+        recorder.drain_and_release(&mut source).unwrap();
+        source.transmit(ENDPOINT, SENDER, classic()).unwrap();
+        assert!(recorder.drain_and_release(&mut source).is_err());
+        assert_eq!(source.journal().entries().len(), 4);
+        assert!(recorder.finalize(&mut source).is_err());
+        fs::remove_dir_all(directory).unwrap();
+
+        let directory = unique_directory("release-finalized");
+        let mut source = session();
+        let mut recorder = recording(&mut source, directory.clone());
+        recorder.drain_and_release(&mut source).unwrap();
+        recorder.finalize(&mut source).unwrap();
+        assert!(matches!(
+            recorder.drain_and_release(&mut source),
+            Err(LocalRecordingError::Finalized)
+        ));
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

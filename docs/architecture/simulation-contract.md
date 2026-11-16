@@ -17,7 +17,11 @@ recording-health facts. A private local adapter can persist a small managed
 virtual attempt and recover its finalization state or verified contiguous
 prefix; its application-owned inspection path returns bounded immutable typed
 historical facts. It does not re-run a fixture, mutate a session, or transmit.
-There is still no replay-as-simulation or generic fault engine. The owned
+The recorder now has an explicit accepted-prefix release seam: global journal
+sequences remain stable while retained memory can be released after a successful
+identified drain. Default finite callers retain all history; receiver mailboxes,
+configured observations and decisions are not bounded by this seam. It does not
+yet enable continuous configured capture. There is still no replay-as-simulation or generic fault engine. The owned
 [LOCAL-001 tracer](../plans/local-ticket-timeout-implementation.md) adds a finite
 receiver-layer suppression example using this same virtual session scheduler;
 its explicit fault/delivery evidence does not alter original bus observations. A receive-only ESP32 serial

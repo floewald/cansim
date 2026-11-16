@@ -184,3 +184,66 @@ not implied. Panel authoring does not block long-running monitor/recording work.
 Confirm the user-selected L1a boundary and current Git/integration state. Review
 the proposed storage contract, then write the first failing multi-segment test.
 Do not change finite caps, gateway firmware, UI or hardware as a shortcut.
+
+
+## Configured recording prerequisite — bounded canonical retention (2026-11-16)
+
+The user authorized continuing software work without HIL changes after PR185.
+Base `0f94060`, branch `codex/bounded-virtual-journal`. First deliver the inward
+retention prerequisite and its real local-writer composition. This is not yet
+continuous configured capture: observations/decisions, worker byte policy and
+UI/MCP integration remain explicit follow-ups rather than raising MAX_FRAMES.
+
+The existing canonical journal allocates global sequences independently of its
+retained Vec, but recording cursors and finalization compare retained indexes.
+Add an explicit identified-coordinator release operation after healthy, caught-up,
+zero-pending sink acceptance. Release changes retained memory only: no sequence
+reuse, clock movement, TX-ID change, mailbox drain or synthetic bus/loss fact.
+Expose appended/released counts. Old callers retain all facts by default.
+A lagging passive tap must return history unavailable; an empty retained journal
+with prior history is not a new session. Wrong-source, unmanaged, failed,
+indeterminate, degraded or pending state must not release evidence.
+
+The local writer exposes this as an explicit drain-and-release operation only
+after its existing write/read-back/file-sync path succeeds. Finalization uses
+the cumulative append horizon, not retained Vec length. Keep storage layout,
+finite callers and writer-failure semantics unchanged. No arbitrary public
+journal pruning, extra recorder threads, new dependencies, retries or HIL.
+File-per-fact storage remains a tracer and is not a production continuous store.
+
+| Claim / boundary | Evidence and near miss | Non-claim |
+| --- | --- | --- |
+| Coordinator → canonical retention | Many mixed Classic/FD cycles exceed 1024 while retained facts remain bounded; stable sequences, TX IDs and time | Configured source growth, RSS or throughput |
+| Tap → released journal | Lagging tap refuses, new tap cannot start after release; caught-up cursor continues | Multiple independently retained consumers |
+| Writer → release → reader | Actual synced facts release, finalize with cumulative count, reopen exact typed facts | Universal crash/power-loss durability |
+| Failure preserves evidence | Pending, rejection/uncertainty, foreign source and unmanaged mutation refuse release/finalization as appropriate | Hardware source behavior |
+
+TDD, one bounded review of premature release and false finalization, targeted
+core/real-file tests and final `cargo xtask check`. AI/API impact: no new product
+capability in this prerequisite; current UI/MCP retain existing finite semantics.
+Named gap: R2L configured streaming needs bounded observations/decisions, explicit
+storage byte policy and shared operation/status API before claiming continuous
+capture. No new user control is hidden behind an internal-only implementation.
+
+
+Implementation evidence: the core regression sends 1200 mixed Classic/FD frames
+and transfers 4801 complete typed facts while the live journal returns to empty
+after each accepted batch. Secondary caught-up/stale tap, pending/unmanaged/
+foreign/legacy/failure and backpressure-recovery cases are covered. Local
+real-file composition first failed at runtime with `UnmanagedFacts` because
+finalization counted the retained Vec; after using the lifetime horizon it
+reopens every original fact exactly. Writer rejection/uncertainty preserves the
+suffix and prevents finalization; missing persisted chunks recover only the
+verified unclean prefix. All 21 focused core recording tests and 50 local-store
+unit tests pass. Bounded review passed with no P1/P2 finding in premature-release, cursor or
+finalization risks. Final `cargo xtask report core` passed: 1086 tests, format/lint and 397
+Markdown files; 537390 ms. Receipt:
+`target/cansim/validation/1794840124656171000-82203-0/`. The sampled source diff
+was unchanged during the gate; only this receipt/handoff text followed. No
+native/frontend/HIL gate was selected because their surfaces and default paths
+are unchanged.
+
+Before enabling continuous configured runs, the user is choosing whether storage
+failure/budget exhaustion pauses virtual execution or stops recording while
+execution continues. This choice affects the source/saved-evidence relationship;
+there is no HIL dependency. Implement no dependent behavior until answered.

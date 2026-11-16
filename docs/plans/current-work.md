@@ -52,13 +52,20 @@ Recording preparation integrated as [PR184](https://github.com/floewald/cansim/p
 merge `13690f7`: all six Classic8/FD64 snapshot measurements preserve exact rows,
 including both explicit 1024-frame limits. Full FD archive 400909 bytes; measured
 save/open 18.902/9.533 ms on this Mac, not continuous throughput.
-Final batch slice: `codex/pilot-readiness-check` from synchronized `13690f7`, in
-`cansim-workbench-reset`. The bounded
-[pilot readiness checker](automation-and-ai-exploration.md#accepted-pilot-readiness-preparation--2026-11-16)
-is verified: eight focused tests, actual relocated release tools (default and
-virtual), and focused review closure. Final integration completes the agreed
-four-part batch. On resume, check its GitHub merge and synchronize main rather
-than restarting this implementation. No HIL in this batch.
+Pilot readiness integrated as [PR185](https://github.com/floewald/cansim/pull/185),
+merge `0f94060`. The prior four-part preparation batch is complete.
+
+User authorized the next software work without HIL changes. Current branch
+`codex/bounded-virtual-journal` from synchronized `0f94060` in
+`cansim-workbench-reset`: implement the
+[canonical retention prerequisite](long-running-recording-foundation.md#configured-recording-prerequisite--bounded-canonical-retention-2026-11-16)
+for continuous recording. Core coordinator plus actual synced local writer and
+reader; keep default finite UI/MCP behavior. Implementation complete: 1086-test core gate plus format/lint/docs and bounded
+review passed. Integrate the verified branch, then synchronize main. On resume,
+check actual GitHub state before repeating this work. No hardware access or
+claimed continuous capture yet. Continuous configured recording awaits the
+user's storage-failure/budget policy: pause the virtual run or continue simulation
+with recording marked incomplete. Both are software-only.
 Remaining gates after this preparation: continuous recording policy, distribution
 platform/signing/clean-machine acceptance, company artifacts/accounts and
 physical multi-node tests. Do not silently choose those larger scopes.

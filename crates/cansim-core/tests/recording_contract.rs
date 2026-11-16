@@ -665,3 +665,262 @@ impl CanJournalFactSink for CollectingSink {
 enum TestSinkError {
     InjectedFailure,
 }
+
+#[test]
+fn accepted_prefix_release_preserves_global_identity_and_rejects_stale_taps() {
+    let mut session = ready_session();
+    let mut stale = CanJournalFactTap::for_new_virtual_session(session.journal()).unwrap();
+    let mut recorder = VirtualRecordingCoordinator::start_new_virtual_session(
+        &mut session,
+        RecordingId::new(42),
+        VirtualRecordingCapacity::new(8, 4096).unwrap(),
+    )
+    .unwrap();
+    let mut sink = CollectingSink::default();
+    assert!(recorder.release_accepted_prefix(&mut session).is_err());
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    assert_eq!(recorder.release_accepted_prefix(&mut session).unwrap(), 1);
+    assert_eq!(session.journal().released_count(), 1);
+    assert_eq!(session.journal().appended_count(), 1);
+    assert!(matches!(
+        CanJournalFactTap::for_new_virtual_session(session.journal()),
+        Err(CanJournalFactTapStartError::JournalAlreadyContainsFacts)
+    ));
+    assert_eq!(
+        stale.pump_into(session.journal(), &mut CollectingSink::default()),
+        Err(CanJournalFactTapError::HistoryUnavailable)
+    );
+    for i in 0..1200 {
+        let frame = if i % 2 == 0 {
+            classic_frame()
+        } else {
+            fd_64_byte_frame()
+        };
+        let result = recorder
+            .transmit(&mut session, ENDPOINT, SENDER, frame)
+            .unwrap();
+        assert_eq!(result.tx_id().value(), i + 1);
+        assert_eq!(session.journal().entries().len(), 4);
+        recorder
+            .drain_into_recording(&mut session, &mut sink)
+            .unwrap();
+        assert_eq!(recorder.release_accepted_prefix(&mut session).unwrap(), 4);
+        assert!(session.journal().entries().is_empty());
+    }
+    assert_eq!(session.journal().appended_count(), 4801);
+    assert_eq!(session.journal().released_count(), 4801);
+    assert_eq!(sink.entries.len(), 4801);
+    for (index, entry) in sink.entries.iter().enumerate() {
+        assert_eq!(entry.sequence().value(), index as u64 + 1);
+    }
+    assert_eq!(session.received_by(ENDPOINT, RECEIVER).unwrap().len(), 1200);
+}
+
+#[test]
+fn prefix_release_refuses_unmanaged_pending_and_failed_recordings() {
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::start_new_virtual_session(
+        &mut session,
+        RecordingId::new(55),
+        VirtualRecordingCapacity::new(8, 4096).unwrap(),
+    )
+    .unwrap();
+    let mut sink = CollectingSink::default();
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    recorder
+        .transmit(&mut session, ENDPOINT, SENDER, classic_frame())
+        .unwrap();
+    assert!(recorder.release_accepted_prefix(&mut session).is_err());
+    assert_eq!(session.journal().released_count(), 0);
+    let mut rejecting = CollectingSink {
+        indeterminate_once_on_call: Some(1),
+        ..Default::default()
+    };
+    assert!(
+        recorder
+            .drain_into_recording(&mut session, &mut rejecting)
+            .is_err()
+    );
+    assert!(recorder.release_accepted_prefix(&mut session).is_err());
+    assert_eq!(session.journal().released_count(), 0);
+    assert!(!session.journal().entries().is_empty());
+    let mut legacy_session = ready_session();
+    let mut legacy = VirtualRecordingCoordinator::for_new_virtual_session(
+        legacy_session.journal(),
+        VirtualRecordingCapacity::new(8, 4096).unwrap(),
+    )
+    .unwrap();
+    legacy
+        .transmit(&mut legacy_session, ENDPOINT, SENDER, classic_frame())
+        .unwrap();
+    legacy.drain_into(&mut sink).unwrap();
+    assert!(legacy.release_accepted_prefix(&mut legacy_session).is_err());
+}
+
+#[test]
+fn prefix_release_never_accepts_wrong_session_unmanaged_or_legacy_drain() {
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::start_new_virtual_session(
+        &mut session,
+        RecordingId::new(56),
+        VirtualRecordingCapacity::new(8, 4096).unwrap(),
+    )
+    .unwrap();
+    let mut sink = CollectingSink::default();
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    let mut other = ready_session();
+    assert!(matches!(
+        recorder.release_accepted_prefix(&mut other),
+        Err(VirtualRecordingCoordinatorError::SourceChanged)
+    ));
+    session.transmit(ENDPOINT, SENDER, classic_frame()).unwrap();
+    assert!(matches!(
+        recorder.release_accepted_prefix(&mut session),
+        Err(VirtualRecordingCoordinatorError::UnmanagedJournalFactsPresent)
+    ));
+    assert_eq!(session.journal().released_count(), 0);
+
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::start_new_virtual_session(
+        &mut session,
+        RecordingId::new(57),
+        VirtualRecordingCapacity::new(8, 4096).unwrap(),
+    )
+    .unwrap();
+    recorder.drain_into(&mut sink).unwrap();
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    assert!(recorder.release_accepted_prefix(&mut session).is_err());
+    assert_eq!(session.journal().released_count(), 0);
+}
+
+#[test]
+fn release_keeps_degraded_health_fact_and_empty_journal_gap_is_safe() {
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::start_new_virtual_session(
+        &mut session,
+        RecordingId::new(58),
+        VirtualRecordingCapacity::new(8, 4096).unwrap(),
+    )
+    .unwrap();
+    let mut sink = CollectingSink::default();
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    recorder.release_accepted_prefix(&mut session).unwrap();
+    let first = cansim_core::JournalSequence::from_recorded(1).unwrap();
+    recorder
+        .report_confirmed_persistence_gap(&mut session, first, first)
+        .unwrap();
+    assert_eq!(recorder.health(), VirtualRecordingHealth::Degraded);
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    assert!(recorder.release_accepted_prefix(&mut session).is_err());
+    assert_eq!(session.journal().released_count(), 1);
+    assert_eq!(session.journal().entries().len(), 1);
+}
+
+#[test]
+fn caught_up_secondary_tap_survives_each_release() {
+    let mut session = ready_session();
+    let mut secondary = CanJournalFactTap::for_new_virtual_session(session.journal()).unwrap();
+    let mut recorder = VirtualRecordingCoordinator::start_new_virtual_session(
+        &mut session,
+        RecordingId::new(59),
+        VirtualRecordingCapacity::new(8, 4096).unwrap(),
+    )
+    .unwrap();
+    let mut durable = CollectingSink::default();
+    let mut other = CollectingSink::default();
+    recorder
+        .drain_into_recording(&mut session, &mut durable)
+        .unwrap();
+    assert_eq!(
+        secondary.pump_into(session.journal(), &mut other).unwrap(),
+        1
+    );
+    recorder.release_accepted_prefix(&mut session).unwrap();
+    for i in 0..5 {
+        recorder
+            .transmit(
+                &mut session,
+                ENDPOINT,
+                SENDER,
+                if i % 2 == 0 {
+                    classic_frame()
+                } else {
+                    fd_64_byte_frame()
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            secondary.pump_into(session.journal(), &mut other).unwrap(),
+            4
+        );
+        recorder
+            .drain_into_recording(&mut session, &mut durable)
+            .unwrap();
+        recorder.release_accepted_prefix(&mut session).unwrap();
+        assert_eq!(
+            secondary.pump_into(session.journal(), &mut other).unwrap(),
+            0
+        );
+    }
+    assert_eq!(other.entries, durable.entries);
+    for (index, fact) in other.entries.iter().enumerate() {
+        assert_eq!(fact.sequence().value(), index as u64 + 1);
+    }
+}
+
+#[test]
+fn backpressure_blocks_release_until_transition_recovers_and_is_accepted() {
+    let mut session = ready_session();
+    let mut recorder = VirtualRecordingCoordinator::start_new_virtual_session(
+        &mut session,
+        RecordingId::new(60),
+        VirtualRecordingCapacity::new(4, 260).unwrap(),
+    )
+    .unwrap();
+    let mut sink = CollectingSink::default();
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    recorder
+        .transmit(&mut session, ENDPOINT, SENDER, classic_frame())
+        .unwrap();
+    assert!(matches!(
+        recorder.transmit(&mut session, ENDPOINT, SENDER, classic_frame()),
+        Err(VirtualRecordingCoordinatorError::Backpressured { .. })
+    ));
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    let before = session.journal().entries().to_vec();
+    assert!(recorder.release_accepted_prefix(&mut session).is_err());
+    assert_eq!(session.journal().entries(), before);
+    assert_eq!(session.journal().released_count(), 0);
+    recorder
+        .transmit(&mut session, ENDPOINT, SENDER, classic_frame())
+        .unwrap();
+    assert_eq!(recorder.health(), VirtualRecordingHealth::Healthy);
+    assert!(recorder.release_accepted_prefix(&mut session).is_err());
+    recorder
+        .drain_into_recording(&mut session, &mut sink)
+        .unwrap();
+    assert_eq!(
+        recorder.release_accepted_prefix(&mut session).unwrap(),
+        sink.entries.len()
+    );
+    assert_eq!(
+        session.journal().released_count(),
+        sink.entries.len() as u64
+    );
+}

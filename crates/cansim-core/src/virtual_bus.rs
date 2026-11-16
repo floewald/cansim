@@ -192,6 +192,10 @@ impl VirtualCanSession {
         &self.journal
     }
 
+    pub(crate) fn release_recorded_journal(&mut self) -> usize {
+        self.journal.release_retained()
+    }
+
     pub(crate) fn recording_preflight_for_transmit(
         &self,
         endpoint: CanEndpointId,
