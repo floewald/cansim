@@ -162,7 +162,7 @@ MCP mutation or client-path permission is introduced.
 Test-first compilation failed with the missing `run_probe` before implementation;
 this was not a runtime failure. Three focused tests pass: invalid/existing-path
 refusal, empty/small profiles and full FD64 limit/prefix/restart verification.
-Six existing archive tests also pass. One targeted Terra review found no P1/P2
+Four existing archive tests also pass. One targeted Terra review found no P1/P2
 in new-path admission, limit classification or comparison/measurement truth.
 Format and affected-crate all-target strict lint pass; final docs/diff checks
 pass. No production source, native/frontend, wire or hardware changes.
