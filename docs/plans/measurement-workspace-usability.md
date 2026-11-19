@@ -102,3 +102,58 @@ authorized bench run; preserve the parked gateway issue. Two seconds bounds the
 capture-completion wait only, not a blocked OS I/O/storage join. Full docking,
 window detachment, representative load/soak, continuous serial diagnostics and
 MCP are not implemented by this slice.
+
+## Proposed follow-up — one Run workspace across sources
+
+2026-11-19. This follow-up concerns the current desktop Run shell. Today its
+selector mixes where measurements come from (Virtual, Physical) with an
+operation (Capture). In the C5 route the shell hides the docked working area,
+substitutes a dedicated capture page and changes the command bar and footer.
+An engineer who learned where to inspect a frame on one source has to learn
+another layout on the next one.
+
+**First workflow.** Open a configured bench, start a measurement, find one CAN
+ID, inspect its original bytes, stop and reopen the recording. Repeat with the
+same pane arrangement on the virtual source and on C5 receive-only. Include
+one interrupted run in which the engineer identifies what was saved and what
+recovery action is available.
+
+| Order | Deliverable | Acceptance | Dependency |
+| --- | --- | --- | --- |
+| 1 | Two populated views of the same Run screen, one with a simulated source and one with gateway 7250. Show a fault variation. Compare a compact fixed command strip with a shallow task ribbon. | In a short walkthrough an engineer can point to the target, Start/Stop, trace, recording outcome and next fault action without coaching. Record the first hesitation. | Offline fixtures and one design review. |
+| 2 | Put virtual and C5 measurement commands and status in the same shell. Show source, channel, rates and receive/control scope at the point of action. Keep the existing source owners and operator grants. | Start/Stop stay in the same place. The selected source receives exactly one intended command. Selecting or arranging a view never opens a port, grants access or sends a command. An active run stays bound to its original source. | Component and native fixture tests. |
+| 3 | Present both sources in the same docked trace and frame inspector. Keep pane placement and column choices across sources. Clear selections and cursors when their recording or run changes. | A selected row shows the exact bytes, clock and origin from its own run. Unsupported signal decoding is explicit. Saved and live evidence stay distinguishable after release or failure. | Offline tests using recorded or synthetic fixtures. |
+| 4 | Repeat the workflow on the isolated C5 bench. Then extend the shell to existing guarded physical control. Offer ticket linking from a recording or test result and retain a discoverable entry for standalone ticket work. | An operator finds the frame and reopens the saved evidence. Control actions appear for a capable reviewed target and keep their existing authority checks. Ticket lookup stays optional throughout measurement. | C5 bench for live acceptance. Separate compatible control bench for live TX verification. |
+
+Use the existing [measurement policy](../architecture/measurement-run-policy.md)
+and [workbench design practice](../engineering/workbench-design.md). The source
+answers where the data comes from. The measurement policy answers which actions
+are allowed. Recording has its own state and outcome. Preserve each available
+backend's storage and Stop semantics while bringing their presentation together.
+Verified grant/attempt identity and MCP operations continue to belong to the
+shared owners. Keep the current HIL investigation independent of the design
+review. These steps are proposed work, with no runtime or hardware change here.
+
+### Retrospective on the split Run view
+
+PR179 exposed C5 receive and its existing session owner in the default
+workbench. Its acceptance focused on correct target, authority, fault visibility
+and passive navigation. PR182 compacted controls within that route. Both are
+valuable engineering outcomes. The route tests also explicitly check for
+different menus and absent controls when entering C5 capture. They can all
+pass while an engineer loses the trace layout they just learned.
+
+The clearest user observation came during fault recovery. The operator released
+a saved receipt and still needed directions to find fault review and enable.
+The old footer also reported an unsaved archive after release. Explaining each
+step and adding disclosures helped document the implementation, but left the
+operator to reconstruct the sequence. The footer and recovery controls were
+corrected in November. Their repair leaves the cross-source navigation question
+open.
+
+For the concept review, give the same engineer the same frame-finding task on
+two sources in succession. Before giving hints, record their first action on
+the second source, any controls they search for again, and whether they can say
+what was saved after a fault. The designer owns the walkthrough and revisions.
+The operator supplies the task and shows where they hesitate. Carry forward
+session ownership and evidence regressions when implementing the chosen shell.
