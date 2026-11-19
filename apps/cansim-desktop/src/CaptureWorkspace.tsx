@@ -58,8 +58,12 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
  const maximum=mode==='recorded'?(state?.limits?.recorded_lifetime_ms[1]??30000)/1000:30;
  const validBudget=Number.isInteger(budgetMiB)&&budgetMiB>=1&&budgetMiB<=4096;
  function readPage(cursor:Page['next']|null){return perform<Page>('capture_workspace_operation',{operation:'cansim_capture_page',arguments:JSON.stringify({...attemptArgs(),cursor,limit:32})},setPage);}
- return <section className="matrix-explorer" aria-label="C5 capture workspace">
-  <h3>Capture</h3><p>Receive only · {recording?'recorded capture':'CAN FD'}</p>
+ const selected=attempt?.definition??state?.definition;
+ const releaseReceipt=attempt&&<button disabled={busy||!attempt.collected||attempt.export?.state==='writing'||(!!recording&&!recording.closed)} onClick={()=>void operation('release',attemptArgs())}>Release in-memory receipt</button>;
+ return <section className="matrix-explorer c5-workspace" aria-label="C5 capture workspace">
+  <header className="c5-heading"><h3>{selected?.name??'CAN FD capture'}</h3>
+   {selected&&<p className="capture-target">{selected.target.endpoint} · CAN FD · Channel {selected.target.channel} · {rate(selected.target.nominal_bitrate_bps)} / {rate(selected.target.data_bitrate_bps)} bit/s</p>}
+  </header>
   <div className="capture-actions" aria-label="Capture actions">
   <button disabled={busy} onClick={()=>void refresh(false,true)}><ActionIcon kind="refresh"/> Refresh</button>
   <label>Mode <select aria-label="Capture recording mode" value={mode} disabled={editing} onChange={e=>{setMode(e.target.value);if(e.target.value==='finite')setLifetime(Math.min(lifetime,30));}}><option value="finite">Short capture</option><option value="recorded">Recorded capture</option></select></label>
@@ -68,22 +72,33 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
    <button disabled={blocked||!state?.definition||state.grant!=='enabled'||!!attempt||!!state.fault||!Number.isInteger(lifetime)||lifetime<1||lifetime>maximum||(mode==='recorded'&&!validBudget)} onClick={()=>void operation(mode==='recorded'?'start_recorded':'start',{scope:state!.scope,target:state!.definition!.target,attempt:state!.next_attempt,lifetime_ms:lifetime*1000,...(mode==='recorded'?{max_bytes:budgetMiB*1024*1024}:{})})}><ActionIcon kind="start"/> Start</button>
    <button disabled={blocked||!state?.definition||!attempt||attempt.source.closed||!['enabled','consumed'].includes(state.grant)||!!state.fault} onClick={()=>void operation('stop',attemptArgs())}><ActionIcon kind="stop"/> Stop</button>
   <button disabled={busy||!attempt||!attempt.collected||!!attempt.export||!!recording} onClick={()=>void operation('export',attemptArgs())}><ActionIcon kind="save"/> Save</button></div>
-  <p>Use Stop before expiry. The limit requests connection closure; device Stop still needs confirmation. Provider limit: {maximum} s.</p>
+  <div className="c5-columns"><div className="c5-measurement">
+  <p className="c5-limit">Use Stop before expiry. Device Stop requires confirmation. Provider limit: {maximum} s.</p>
   {error&&<p role="alert">Capture: {error}</p>}{uncertain&&<p role="alert">Refresh before another control action; the last reply may be uncertain.</p>}{notice&&<p role="status">{notice}</p>}
   {state?.definition&&<>
-   <p className="capture-target"><strong>{(attempt?.definition??state.definition).name}</strong> · {(attempt?.definition??state.definition).target.endpoint} · CAN FD · Channel {(attempt?.definition??state.definition).target.channel} · {rate((attempt?.definition??state.definition).target.nominal_bitrate_bps)} / {rate((attempt?.definition??state.definition).target.data_bitrate_bps)} bit/s</p>
    <div className="capture-status" role="status"><span>Access: <strong>{state.grant}</strong></span>{attempt&&<><span>{attempt.source.phase??'Opening'} · {attempt.source.frames} frames · {attempt.source.closed?'source closed':'source open'}</span><span>Device Stop: {attempt.stop_confirmed?'confirmed':'not confirmed'}</span>{attempt.export&&<span>Archive: {attempt.export.state}{attempt.export.error?` · ${attempt.export.error}`:''}</span>}</>}</div>
-   {!attempt&&<div className="capture-enable"><span>Before Enable, check this isolated bench, shared ground, termination and actuator state for the displayed target.</span> <button disabled={blocked||!!state.fault||state.definition.policy==='read_only'||state.grant==='enabled'} onClick={()=>void mutation('enable_capture_workspace',{scope:state.scope,document:document(state.definition!),benchReady:true})}>Enable capture</button></div>}
+   {!attempt&&!state.fault&&state.grant!=='enabled'&&<div className="capture-enable"><span>Before Enable, check this isolated bench, shared ground, termination and actuator state for the displayed target.</span> <button disabled={blocked||!!state.fault||state.definition.policy==='read_only'||state.grant==='enabled'} onClick={()=>void mutation('enable_capture_workspace',{scope:state.scope,document:document(state.definition!),benchReady:true})}>Enable capture</button></div>}
   </>}
-  {state?.fault&&<p role="alert">Retained fault, attempt {state.fault.attempt}: {state.fault.message}</p>}
-  {state?.fault&&!attempt&&<button disabled={blocked} onClick={()=>void mutation('review_capture_fault',{scope:state.scope,attempt:state.fault!.attempt})}>Review fault — keep disabled</button>}
+  {state?.fault&&<section className="c5-recovery" aria-label="Capture recovery">
+   <p role="alert"><strong>Attempt {state.fault.attempt} failed</strong> · {state.fault.message}</p>
+   {attempt?releaseReceipt:<button disabled={blocked} onClick={()=>void mutation('review_capture_fault',{scope:state.scope,attempt:state.fault!.attempt})}>Review fault — keep disabled</button>}
+  </section>}
+
   {attempt&&<section aria-label="Retained capture">
    {recording&&<div role={recording.first_failure||recording.limit_reached?'alert':'status'}>Recording: {recording.finished?'saved':recording.closed?'incomplete':recording.accepting?'writing':'finishing'} · {recording.acknowledged} / {recording.submitted} records written{recording.limit_reached?' · budget reached; reception continues':''}{recording.first_failure?` · ${recording.first_failure}`:''}</div>}
-   {attempt.source.first_fault&&<p role="alert">Source fault: {attempt.source.first_fault}</p>}
+   {attempt.source.first_fault&&attempt.source.first_fault!==state?.fault?.message&&<p role="alert">Source fault: {attempt.source.first_fault}</p>}
    <button disabled={busy} onClick={()=>void readPage(page?.next??null)}>Read next evidence page</button>
    {recording&&<><span> Live history from record {attempt.source.first_record??0}. </span><button disabled={busy} onClick={()=>void readPage(null)}>Latest retained evidence</button></>}
-   {page&&<><p>{page.records.length} original/classified records · next offset {page.next.next}</p><table><thead><tr><th>Host time (µs)</th><th>CAN ID</th><th>Admission</th><th>Form / DLC</th><th>Payload</th></tr></thead><tbody>{page.records.filter(r=>r.frame).map((r,i)=><tr key={i}><td>{r.host_time_us}</td><td>{r.frame!.extended?'Extended':'Standard'} 0x{r.frame!.identifier.toString(16)}</td><td>{r.admitted===true?"Admitted":"Rejected / concerned"}</td><td>{r.frame!.frame_form} / {r.frame!.dlc}</td><td>{r.frame!.data.map(b=>b.toString(16).padStart(2,'0')).join(' ')}</td></tr>)}</tbody></table><details><summary>Original records and classifications</summary><pre>{JSON.stringify(page.records,null,2)}</pre></details></>}
   </section>}
+  <section className="c5-trace" aria-label="CAN frame trace">
+   <header><h4>CAN frames</h4>{page&&<span>{page.records.length} evidence records · next offset {page.next.next}</span>}</header>
+   <table><thead><tr><th>Host time (µs)</th><th>CAN ID</th><th>Admission</th><th>Form / DLC</th><th>Payload</th></tr></thead>
+    <tbody>{page?.records.map((r,i)=>r.frame&&<tr key={i}><td>{r.host_time_us}</td><td>{r.frame.extended?'Extended':'Standard'} 0x{r.frame.identifier.toString(16).toUpperCase()}</td><td>{r.admitted===true?'Admitted':'Rejected / concerned'}</td><td>{r.frame.frame_form} / {r.frame.dlc}</td><td>{r.frame.data.map(b=>b.toString(16).padStart(2,'0')).join(' ')}</td></tr>)}
+     {!page?.records.some(r=>r.frame)&&<tr><td colSpan={5} className="c5-empty">{page?'No CAN frames on this page.':attempt?'Read an evidence page to inspect frames.':'No capture selected.'}</td></tr>}
+    </tbody></table>
+   {page&&<details><summary>Original records and classifications</summary><pre>{JSON.stringify(page.records,null,2)}</pre></details>}
+  </section>
+  </div><aside className="c5-inspector" aria-label="Capture inspector">
   <details open={!state?.definition}><summary>Workspace settings</summary>
    <label>Open capture workspace <input type="file" accept=".json" disabled={editing} onChange={e=>{void load(e.target.files?.[0]);e.target.value='';}}/></label>
    <p>Provider: {draft.target.provider}</p>
@@ -100,7 +115,7 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
    {attempt&&<><p>Capture {attempt.attempt} · {attempt.source.records} evidence records{attempt.source.reason?` · ${attempt.source.reason}`:''}{attempt.archive_path?` · ${attempt.archive_path}`:''}</p>
    {!attempt.source.closed&&<button disabled={busy} onClick={()=>void mutation('close_capture_source',{attempt:attempt.attempt})}>Close source resources</button>}
    <p>Release removes the in-memory receipt; saved files and retained faults remain. Close source resources is separate from device Stop.</p>
-   <button disabled={busy||!attempt.collected||attempt.export?.state==='writing'||(!!recording&&!recording.closed)} onClick={()=>void operation('release',attemptArgs())}>Release in-memory receipt</button></>}
+   {!state?.fault&&releaseReceipt}</>}
   </details>
   <details><summary>Saved recordings</summary><CaptureRecordings/></details>
   <details><summary>? Help</summary><p>Request Stop before the lifetime expires. Expiry closes host resources and does not prove device Stop.</p><p>Short capture retains a finite receipt for Save. Recorded capture writes automatically up to its storage budget and keeps recent live evidence. A recording failure does not stop reception. Written counters mean accepted file writes; only saved means final verification and sync completed. Capture never transmits application frames.</p></details>
@@ -108,6 +123,7 @@ export function CaptureWorkspace({onStatus}:{onStatus?:(status:CaptureViewStatus
    <button disabled={busy} onClick={()=>void perform<Ai>(ai.enabled?'disable_capture_ai_access':'enable_capture_ai_access',{},setAi)}>{ai.enabled?'Disable capture AI connection':'Share capture with AI'}</button>
    {ai.config&&<label>Private MCP client configuration<textarea aria-label="Capture MCP configuration" readOnly rows={9} value={ai.config}/></label>}
   </details>
+  </aside></div>
  </section>;
 }
 

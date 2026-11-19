@@ -180,7 +180,15 @@ impl<P: RxSessionV3Port, C: FnMut() -> u64> RxSessionV3Owner<P, C> {
             .dispatched
             .is_some_and(|start| now.saturating_sub(start) >= self.config.reply_us)
         {
-            self.fail("capture-control reply deadline expired; device boundary unconfirmed");
+            let exchange = match self.state {
+                RxSessionV3State::Discovering => "Discover / DiscoveryReport",
+                RxSessionV3State::AwaitingReady => "Start / Ready",
+                RxSessionV3State::Stopping => "Stop / Stopped",
+                _ => "Capture control",
+            };
+            self.fail(format!(
+                "{exchange}: reply deadline expired; device boundary unconfirmed"
+            ));
             true
         } else {
             false

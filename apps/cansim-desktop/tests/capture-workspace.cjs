@@ -43,6 +43,8 @@ const snapshot={...native,definition:{...native.definition,policy:'one_capture_p
  const fault={attempt:'1',message:'source failure'};
  await React.act(async()=>{calls.at(-1).resolve({...snapshot,grant:'faulted',fault});await flush();});
  assert.ok(props(button(' Start')).disabled);assert.match(host.root.textContent,/source failure/);
+ assert.ok(labelled('Capture recovery'),'fault and next operator action share a region');
+ assert.ok(!button('Enable capture'),'review precedes a new grant');
  await click('Review fault — keep disabled');assert.equal(calls.at(-1).command,'review_capture_fault');
  await React.act(async()=>{calls.at(-1).resolve(snapshot);await flush();});
  assert.ok(props(button(' Start')).disabled);

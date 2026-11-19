@@ -178,3 +178,45 @@ access remains faulted, AI sharing off, and no retry or fault clearing occurred.
 Physical happy-path acceptance is blocked. Keep this branch unmerged pending
 the bounded diagnostic decision or explicit acceptance of the software-only
 foundation; do not claim continuous hardware or infer a firmware root cause.
+
+### Gateway UART comparison on 2026-11-19
+
+One standalone Discover used the product serial opener on gateway 7250 after
+the bench was powered again. ECU 7242 was present and no actuator was connected.
+A six-second, 2 MHz analyser capture observed gateway TX (CH1) and RX (CH2)
+against shared ground. All 16 request bytes and all 50 reply bytes matched the
+host observations. The correlated DiscoveryReport indicated Idle, epoch zero,
+500 kbit/s nominal and 2 Mbit/s data. The host read completed about 9.8 ms
+after its write returned. Evidence is local in
+`~/Documents/Cansim-evidence/c5-uart-discover-20261119-YL0uDk/`.
+The helper issued only Discover. This establishes a good exchange for comparison.
+The Nov 16 timeout still has no simultaneous UART trace.
+
+Wire3 timeout receipts now identify the exchange (Discover/DiscoveryReport,
+Start/Ready or Stop/Stopped). The existing first-fault path carries this text
+to native status, MCP and the saved summary. Original receipts keep their
+historical text. The owner regression checks each pending exchange immediately
+before and at the deadline, first-fault reporting, and the write count after
+another poll.
+
+A local memory-port replay fed the 50 bytes decoded from gateway TX through
+the real receive owner at all 51 possible two-part split positions. Each
+accepted the report and produced one Start in memory. A silent port with the
+same Discover request matched the failed attempt’s host-side symptom with
+one write. Replay used synthetic timing. It tests fragmentation of this
+specific valid report and cannot locate the missing Nov 16 reply. Reproducer
+and result are local in `~/Documents/Cansim-evidence/c5-offline-discover-20261119-xOhnVp/`.
+
+The next physical comparison is one native recorded receive session on 7250
+with the same two UART probes. The prior recording is saved. The workbench
+requires operator fault review and a fresh capture grant before Start.
+
+The operator released the saved attempt and reported that the recovery controls
+looked scattered among instructions. The capture screen now groups the fault
+and its next action above the CAN frame table. Settings, recording history and
+diagnostics share a side inspector. A released receipt no longer causes the
+footer to report an unsaved archive or a device Stop verdict. Permission and
+hardware operations still use the same owner. The browser check used the
+production component with a synthetic fault in light and dark themes. Native
+visual acceptance of the revised layout and the new paired hardware run are
+pending. Core and frontend gates passed.

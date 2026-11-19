@@ -1,6 +1,6 @@
 # Current work
 
-Updated 2026-11-16. Inspect Git/worktree state before resuming; this file is not
+Updated 2026-11-19. Inspect Git/worktree state before resuming; this file is not
 hardware permission and does not override another session's uncommitted work.
 
 ## Software batch checkpoint
@@ -74,7 +74,12 @@ ECU burst was sent. The failed source recording is finalized and preserved.
 Both ports are free, native access remains faulted and AI sharing is off.
 Software checks passed (1,105 core tests, 158 native tests, strict lint and
 reference frontend gate); physical happy-path acceptance remains blocked.
-Keep this branch unmerged pending the diagnostic decision; do not retry/reset.
+Keep this branch unmerged pending physical acceptance or a scope decision.
+
+On Nov 19 a standalone Discover matched the analyser byte-for-byte at the gateway
+pins in both directions. Wire3 now names the timed-out exchange in new receipts.
+One native recorded session with paired UART evidence is pending operator review
+of the retained fault and a new grant. See the [UART comparison](c5-background-receive.md#gateway-uart-comparison-on-2026-11-19).
 
 Integration inspection found the production receive firmware has a hard-coded
 30-second capture deadline. C5 admission and UI/API status now enforce that
