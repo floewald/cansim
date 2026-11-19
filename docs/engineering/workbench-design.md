@@ -23,6 +23,27 @@ reachable when focus changes. Visibility/layout changes must not silently
 change capture, connection, session ownership or permissions. Avoid relying on
 triangles, color, hover or memory as the only explanation of an action/state.
 
+## Review a workflow as a CANoe replacement
+
+Use the linked workbench as the design reference. Give measurement commands a
+stable home. Give trace, charts and test results the working area. When an
+engineer selects a frame, the inspector should identify its channel, timestamp
+and original bytes. When a chart can be correlated to that frame, keep the
+selection and time context as the engineer moves between views. These are
+design targets for the workflows that support them.
+
+For a capture release candidate, hand a colleague a configured workspace and
+the task “Record this channel, find a frame, stop, and reopen the
+recording.” Then show an interrupted run and ask “What was saved, and what can
+you do next?” Watch where they look first. Record the exact point where they
+need coaching or misread the evidence. That observation gives the next design
+change a testable purpose.
+
+Keep the target and active fault visible during recovery. Put the next valid
+action beside the fault. Use short action labels and consistent units and
+column alignment. Move protocol explanations to contextual help that works
+with keyboard focus as well as a pointer.
+
 ## Explore, render, learn
 
 When the structure is open, compare a small number of meaningfully different
