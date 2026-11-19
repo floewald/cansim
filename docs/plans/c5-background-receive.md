@@ -220,3 +220,23 @@ hardware operations still use the same owner. The browser check used the
 production component with a synthetic fault in light and dark themes. Native
 visual acceptance of the revised layout and the new paired hardware run are
 pending. Core and frontend gates passed.
+
+### Paired native Connect on 2026-11-19
+
+One operator grant on gateway 7250 was consumed by native Run → Capture.
+Recorded mode used a 1 MiB budget and a 30 s lifetime. The host sent
+Discover and Start and obtained DiscoveryReport and Ready. Gateway RX matched
+all 64 host request bytes across these exchanges. Gateway TX matched all 140
+host reply bytes, including a Ready split across two host reads. First
+Discover write to completed report read took about 8.5 ms on the host clock.
+Stop was requested from Capturing and confirmed. The reopened 959-byte
+recording was finalized with 11 verified records, zero frames and no first
+fault. No ECU burst was requested. Both ESP serial ports were free afterward.
+
+The 2 MHz analyser supplied 33,239,040 of 40,000,000 requested samples and
+logged USB transfer errors. Its trace ends before Stop. The Stop exchange has
+host evidence only. Originals and byte comparison are local in
+`~/Documents/Cansim-evidence/c5-native-uart-20261119-Fbun1q/`. This is a
+successful startup comparison using the existing native backend and revised
+Run UI. The intermittent Nov 16 timeout remains unexplained. Recorded-mode
+acceptance with real FD payloads remains open.

@@ -78,8 +78,9 @@ Keep this branch unmerged pending physical acceptance or a scope decision.
 
 On Nov 19 a standalone Discover matched the analyser byte-for-byte at the gateway
 pins in both directions. Wire3 now names the timed-out exchange in new receipts.
-One native recorded session with paired UART evidence is pending operator review
-of the retained fault and a new grant. See the [UART comparison](c5-background-receive.md#gateway-uart-comparison-on-2026-11-19).
+One native recorded session subsequently reached Capturing and confirmed Stop.
+Discover and Start matched at the pins in both directions. The analyser ended
+early, before Stop. Recorded-mode acceptance with FD traffic remains open. See the [UART comparison](c5-background-receive.md#gateway-uart-comparison-on-2026-11-19).
 
 Integration inspection found the production receive firmware has a hard-coded
 30-second capture deadline. C5 admission and UI/API status now enforce that
