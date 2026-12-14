@@ -268,7 +268,7 @@ pub(crate) fn catalogue(control: bool, shared: bool, recording_jobs: bool) -> Ve
         ),
         tool(
             "cansim_arxml_matrix_inspect",
-            "Inspect definitions in bounded inline ARXML independently of any run. Returns the source digest, one channel, message IDs and expected frame forms, raw signal encodings, supported TEXTTABLE labels and exact LINEAR coefficients and optional unit. Raw ranges are representable encoding ranges, not declared valid values or live samples; unlisted values are not automatically invalid. Profile supports Classic and explicitly tagged 16-byte CAN FD only; general conversions, other FD lengths and LIN are rejected. No filesystem access, source storage or control.",
+            "Inspect definitions in bounded inline ARXML independently of any run. Returns the source digest, one channel, message IDs and expected frame forms, raw signal encodings, supported TEXTTABLE labels and exact LINEAR coefficients and optional unit. Raw ranges describe representable encodings. Unlisted values can still be valid. The CAN profile accepts Classic data and explicitly tagged CAN FD data of 1–8, 12, 16, 20, 24, 32, 48 or 64 bytes. Signal positions are absolute frame bit offsets (up to 511). LIN and general conversions remain unsupported. No filesystem access, source storage or control.",
             json!({"document":{"type":"string","maxLength":32768,"description":"Complete ARXML text, not a path; maximum 32768 UTF-8 bytes. The encoded MCP request also must fit 65536 bytes.","examples":[include_str!("../../../examples/arxml/virtual-servo.arxml")]}}),
             &["document"],
             true,

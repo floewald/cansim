@@ -61,9 +61,10 @@ For the C5 controller facts and official listen-only semantics see the
 bit 48 in each message. `SequenceLow` and `SequenceHigh` expose the two
 halves of the 32-bit correlation value. Reserved bytes, one-shot admission
 and reply matching are enforced by the [C core](core/c5_fd.c). The matrix
-is passive source data. Use the wide-length Rust Matrix explorer or read-only
-MCP from `codex/arxml-fd-matrix` at `e48ae61`. The older 16-byte-only
-importer on this branch's main base rejects this 12-byte fixture.
+is passive source data. The [matrix explorer](../../../docs/user-guide/motor-workspace.md#explore-the-servo-matrix)
+in the legacy desktop shell and the read-only
+[MCP inspector](../../../docs/user-guide/virtual-ai-automation.md) on `main`
+can inspect both 12-byte messages offline.
 
 ## Cross-build the inactive images
 

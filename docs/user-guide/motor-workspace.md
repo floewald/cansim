@@ -309,8 +309,8 @@ the same run and revision checks.
 
 ### Explore the servo matrix
 
-In Bench, expand **Matrix explorer** to inspect the bundled servo definition before
-any run is opened or started. Choose **Open bundled servo matrix**, search for
+In the legacy desktop shell, open **Bench** and expand **Matrix explorer**
+to inspect the bundled servo definition before opening a run. Choose **Open bundled servo matrix**, search for
 a message, signal or CAN ID such as `0x101`, and select a signal to inspect
 its frame, bit layout and supported named values. Search for a name such as
 `Enable command`, or use the separate raw-value field to find an exact value
@@ -327,8 +327,10 @@ raw model ticks divided by 10 give percent of simulated model stroke; this is
 not a physical shaft measurement or a declared valid range. Other conversion
 forms, declared ranges and ECU ownership remain unsupported. It is limited to
 one CAN channel, 16 messages, 16 signals and a 32,768-byte source. It accepts
-Classic data frames and an explicitly declared 16-byte FD subset; unsupported
-content is rejected. This is not general industrial ARXML, CAN FD or LIN compatibility.
+Classic data frames and explicitly tagged CAN FD data at exact lengths of
+1–8, 12, 16, 20, 24, 32, 48 or 64 bytes. Choose the local
+[wide FD matrix](../../examples/arxml/wide-fd-matrix.arxml) and select
+`TailValue` to inspect a 16-bit signal beginning at frame bit 496.
 Observed values belong to a separate trace. The [AI guide](virtual-ai-automation.md)
 describes the equivalent read-only operation.
 
@@ -352,7 +354,8 @@ See the [AI guide](virtual-ai-automation.md) for the read-only operation.
 
 ### Try the virtual CAN FD matrix and trace
 
-In Bench, expand **Matrix explorer**, choose **Open bundled CAN FD matrix** and select
+In the legacy desktop shell, open **Bench** and expand **Matrix explorer**.
+Choose **Open bundled CAN FD matrix** and select
 `ProbeValue` in message `ProbeFrame` (`0x321`). Its definition uses a 16-byte
 FD frame and places the unsigned signal at bit 80. In Bench, expand **Isolated
 protocol examples**. **Virtual CAN FD ARXML example** runs a separate virtual

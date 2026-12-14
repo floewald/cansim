@@ -237,7 +237,7 @@ impl ExactPhysicalValue {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignalDefinition {
     name: String,
-    start_bit: u8,
+    start_bit: u16,
     bit_length: u8,
     declared_minimum: u64,
     declared_maximum: u64,
@@ -255,7 +255,7 @@ impl SignalDefinition {
 
     /// Returns the bit offset in the full CAN frame, not within a PDU.
     #[must_use]
-    pub const fn start_bit(&self) -> u8 {
+    pub const fn start_bit(&self) -> u16 {
         self.start_bit
     }
 
@@ -668,7 +668,7 @@ fn parse_signal(record: &str, payload_length: u8) -> Result<SignalDefinition, St
 
     Ok(SignalDefinition {
         name: name.to_owned(),
-        start_bit,
+        start_bit: u16::from(start_bit),
         bit_length,
         declared_minimum,
         declared_maximum,
@@ -812,7 +812,7 @@ fn fields_overlap(first: &SignalDefinition, second: &SignalDefinition) -> bool {
     first_start < second_end && second_start < first_end
 }
 
-fn extract_intel_unsigned(payload: &[u8], start_bit: u8, bit_length: u8) -> u64 {
+fn extract_intel_unsigned(payload: &[u8], start_bit: u16, bit_length: u8) -> u64 {
     let mut value = 0_u64;
     for offset in 0..usize::from(bit_length) {
         let bit_index = usize::from(start_bit) + offset;

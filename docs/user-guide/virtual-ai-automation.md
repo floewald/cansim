@@ -188,9 +188,9 @@ for parser verification; the servo model does not emit it.
 
 This is a deliberately restricted first importer, not general K-matrix or
 AUTOSAR compatibility: one referenced CAN channel, standard Classic CAN data
-frames and explicitly tagged 16-byte CAN FD data frames, with unsigned
-little-endian signals. The motor servo fixture emits Classic frames; configured
-v4 virtual nodes can also emit FD frames.
+frames and explicitly tagged CAN FD data frames (1–8, 12, 16, 20, 24, 32,
+48 or 64 bytes), with unsigned little-endian signals. The motor servo fixture
+emits Classic frames. Configured v4 virtual nodes can also emit FD frames.
 The profile accepts the
 restricted `TEXTTABLE` labels described below for matrix exploration, but this
 trace displays raw values and, when the selected definition supplies one for
@@ -322,10 +322,15 @@ unsigned points each, at most 64 projected entries and 2048 label bytes across
 the matrix, and plain labels of 1–64 UTF-8 bytes. The complete
 encoded request must also fit the 65536-byte MCP limit. Unsupported constructs
 (including unsupported units/conversions, other value-table categories or ranges, declared
-valid ranges, ECU ownership, FD formats other than the explicit 16-byte profile,
-LIN and cross-file references) are rejected; they are not silently
-reported as absent from arbitrary ARXML files. Errors are returned without
-altering a run. Matrix inspection returns definitions, not live samples.
+valid ranges, ECU ownership, invalid CAN FD wire lengths,
+LIN and cross-file references) cause a rejection. Errors leave the run unchanged.
+Matrix inspection returns definitions independently of live samples.
+
+Pass the contents of the [wide FD example](../../examples/arxml/wide-fd-matrix.arxml)
+as `document` to `cansim_arxml_matrix_inspect`. The message has
+`payload_length` 64 and `frame_form` `fd_data`. The 16-bit `TailValue` starts
+at `start_bit` 496. These offsets are absolute within the frame and can
+reach 511. Keep the entire integer when reading the result.
 
 ## Standalone mode: start read-only
 

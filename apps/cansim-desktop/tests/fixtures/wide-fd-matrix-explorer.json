@@ -1,0 +1,33 @@
+{
+  "channel": {
+    "messages": [
+      {
+        "frameForm": "fd_data",
+        "identifier": 801,
+        "name": "Telemetry",
+        "payloadLength": 64,
+        "signals": [
+          {
+            "bitLength": 16,
+            "conversion": {
+              "denominator": "10",
+              "factorNumerator": "1",
+              "offsetNumerator": "0",
+              "unit": "probe units"
+            },
+            "encoding": "unsigned-little-endian",
+            "name": "TailValue",
+            "namedValues": [],
+            "rawMaximum": 65535,
+            "rawMinimum": 0,
+            "startBit": 496
+          }
+        ]
+      }
+    ],
+    "name": "VirtualFD",
+    "path": "/Clusters/WideFdExample/VirtualFD"
+  },
+  "profile": "cansim-arxml-can-v1",
+  "sourceDigest": "056d4b15b0976ba1900edd426dbf13adc5d5ce3572b8128340d92fc6df80709b"
+}

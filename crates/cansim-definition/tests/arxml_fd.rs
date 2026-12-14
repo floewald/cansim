@@ -181,3 +181,96 @@ fn fd_pdu_offset_and_signal_overlap_are_validated_in_full_frame_coordinates() {
             .contains("overlapping")
     );
 }
+
+fn fd_layout(
+    frame_bytes: usize,
+    pdu_offset: usize,
+    pdu_bytes: usize,
+    start: usize,
+    bits: usize,
+) -> String {
+    FD.replace(
+        "<FRAME-LENGTH>16</FRAME-LENGTH>",
+        &format!("<FRAME-LENGTH>{frame_bytes}</FRAME-LENGTH>"),
+    )
+    .replace(
+        "ProbePdu</SHORT-NAME><LENGTH>16",
+        &format!("ProbePdu</SHORT-NAME><LENGTH>{pdu_bytes}"),
+    )
+    .replace(
+        "ProbeValue</SHORT-NAME><LENGTH>16",
+        &format!("ProbeValue</SHORT-NAME><LENGTH>{bits}"),
+    )
+    .replace(
+        "<START-POSITION>0</START-POSITION>",
+        &format!("<START-POSITION>{pdu_offset}</START-POSITION>"),
+    )
+    .replace(
+        "<START-POSITION>80</START-POSITION>",
+        &format!("<START-POSITION>{start}</START-POSITION>"),
+    )
+}
+
+#[test]
+fn exact_fd_wire_lengths_decode_the_final_bit_without_aliasing_an_earlier_byte() {
+    let id = CanIdentifier::standard(0x321).unwrap();
+    let flags = CanFdFlags::new(false, ErrorStateIndicator::ErrorActive);
+    for size in [1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64] {
+        // A one-byte PDU at the end of each frame makes the offset addition explicit.
+        let xml = fd_layout(size, (size - 1) * 8, 1, 7, 1);
+        let matrix = import_arxml(&xml).unwrap_or_else(|e| panic!("{size} bytes: {e}"));
+        let mut bytes = vec![0; size];
+        bytes[size - 1] = 0x80;
+        let frame = CanFrame::fd_data(id, &bytes, flags).unwrap();
+        let FrameDecodeOutcome::Decoded(decoded) = matrix.decode(&frame) else {
+            panic!("expected {size}-byte FD data")
+        };
+        assert_eq!(decoded.samples()[0].raw_value(), 1, "{size} bytes");
+        assert_eq!(
+            usize::from(matrix.channels()[0].messages()[0].signals()[0].start_bit()),
+            8 * size - 1
+        );
+        if size <= 8 {
+            assert!(matches!(
+                matrix
+                    .decode(&CanFrame::classic_data(id, &bytes).unwrap())
+                    .structural_rejection(),
+                Some(StructuralRejection::WrongFrameForm { .. })
+            ));
+        }
+    }
+}
+
+#[test]
+fn invalid_wire_lengths_and_out_of_pdu_signals_still_fail() {
+    for size in [0, 9, 11, 13, 17, 33, 63, 65] {
+        assert!(
+            import_arxml(&fd_layout(size, 0, 1, 0, 1)).is_err(),
+            "{size} bytes"
+        );
+    }
+    // Bit 511 is in a 64-byte frame; a two-bit signal starting there is not.
+    assert!(import_arxml(&fd_layout(64, 504, 1, 7, 2)).is_err());
+}
+
+#[test]
+fn wide_example_decodes_the_last_two_bytes_of_the_original_frame() {
+    let source = include_str!("../../../examples/arxml/wide-fd-matrix.arxml");
+    let matrix = import_arxml(source).unwrap();
+    let mut bytes = [0u8; 64];
+    // A position narrowed to u8 would select bytes 30-31 instead.
+    bytes[30..32].copy_from_slice(&[0xaa, 0xbb]);
+    bytes[62..].copy_from_slice(&677u16.to_le_bytes());
+    let frame = CanFrame::fd_data(
+        CanIdentifier::standard(0x321).unwrap(),
+        &bytes,
+        CanFdFlags::new(true, ErrorStateIndicator::ErrorActive),
+    )
+    .unwrap();
+    let FrameDecodeOutcome::Decoded(decoded) = matrix.decode(&frame) else {
+        panic!("wide example should match")
+    };
+    let sample = &decoded.samples()[0];
+    assert_eq!(sample.raw_value(), 677);
+    assert_eq!(sample.physical_value().unwrap().display(), "67.7");
+}

@@ -55,7 +55,7 @@ pub struct ArxmlMatrixMessage {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArxmlMatrixSignal {
     pub name: String,
-    pub start_bit: u8,
+    pub start_bit: u16,
     pub bit_length: u8,
     pub encoding: String,
     pub raw_minimum: u64,

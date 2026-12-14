@@ -6,13 +6,15 @@ const {createRoot} = require('react-dom/client');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/matrix-explorer.json'), 'utf8'));
 const fdFixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/fd-matrix-explorer.json'), 'utf8'));
 const source = fs.readFileSync(path.join(__dirname, '../src/MatrixExplorer.tsx'), 'utf8');
+const wideSource = fs.readFileSync(path.join(__dirname, '../../../examples/arxml/wide-fd-matrix.arxml'), 'utf8');
+const wideFixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/wide-fd-matrix-explorer.json'), 'utf8'));
 const compiled = ts.transpileModule(source, {compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 let resolveLate, rejectLate; const late = new Promise(resolve => { resolveLate = resolve; });
 const lateFailure = new Promise((resolve, reject) => { rejectLate = reject; });
 let calls = [];
 const out = {};
 vm.runInNewContext(compiled, {exports:out, TextDecoder, require(name) {
-  if (name === './desktopBridge') return {invoke: (command, args) => { calls.push([command, args]); if (command === 'inspect_virtual_fd_example_matrix') return Promise.resolve(fdFixture); if (args.source === 'slow') return late; if (args.source === 'slowFailure') return lateFailure; if (args.source === 'invalid') return Promise.reject(Error('unsupported scaling')); return Promise.resolve(fixture); }};
+  if (name === './desktopBridge') return {invoke: (command, args) => { calls.push([command, args]); if (command === 'inspect_virtual_fd_example_matrix') return Promise.resolve(fdFixture); if (args.source === wideSource) return Promise.resolve(wideFixture); if (args.source === 'slow') return late; if (args.source === 'slowFailure') return lateFailure; if (args.source === 'invalid') return Promise.reject(Error('unsupported scaling')); return Promise.resolve(fixture); }};
   return require(name);
 }});
 const root = createRoot(host.root);
@@ -79,6 +81,14 @@ const file = text => ({name:`${text}.arxml`, size:text.length, arrayBuffer:async
   assert.ok(host.root.textContent.includes('80 / 16 bits'));
   await React.act(async () => {props(button('Open bundled servo matrix')).onClick(); await flush();});
   const picker = input('Choose local ARXML matrix');
+  await React.act(async () => {
+    props(picker).onChange({currentTarget:{files:[{...file(wideSource),name:'wide-fd-matrix.arxml'}],value:'x'}});
+    await flush();
+  });
+  await React.act(async () => {props(button('TailValue')).onClick();});
+  assert.ok(host.root.textContent.includes('64 bytes'));
+  assert.ok(host.root.textContent.includes('496 / 16 bits'));
+  await React.act(async () => {props(button('Open bundled servo matrix')).onClick(); await flush();});
   await React.act(async () => {props(picker).onChange({currentTarget:{files:[file('invalid')], value:'x'}}); await flush();});
   assert.ok(host.root.textContent.includes('unsupported scaling'));
   assert.ok(host.root.textContent.includes('ServoCommand'), 'failed import preserves previous valid definition');

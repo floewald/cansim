@@ -92,6 +92,18 @@ fn read_only_bridge_inspects_inline_matrix_without_changing_owner() {
         serde_json::from_str::<Value>(reply["content"][0]["text"].as_str().unwrap()).unwrap(),
         *result
     );
+    let wide_xml = include_str!("../../../examples/arxml/wide-fd-matrix.arxml");
+    let wide_reply = client
+        .call_tool(
+            "cansim_arxml_matrix_inspect",
+            &raw(json!({"document":wide_xml})),
+        )
+        .unwrap();
+    assert_eq!(wide_reply["isError"], false, "{wide_reply}");
+    let wide_message = &wide_reply["structuredContent"]["channel"]["messages"][0];
+    assert_eq!(wide_message["payload_length"], 64);
+    assert_eq!(wide_message["frame_form"], "fd_data");
+    assert_eq!(wide_message["signals"][0]["start_bit"], 496);
     let malformed = client
         .call_tool(
             "cansim_arxml_matrix_inspect",

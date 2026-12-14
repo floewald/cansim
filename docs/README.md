@@ -26,6 +26,7 @@ protocol semantics or authority do.
 
 | If you want to… | Start here |
 | --- | --- |
+| Inspect CAN FD definitions in ARXML | [Wide FD matrix](plans/wide-fd-matrix.md), [desktop explorer](user-guide/motor-workspace.md#explore-the-servo-matrix) and [read-only MCP inspection](user-guide/virtual-ai-automation.md). |
 | Extend the C5 CAN FD receive wire | [Wire 3.0 contract](architecture/gateway-packet-v3.md) and [codec slice](plans/c5-fd-wire-v3.md): offline C/Rust composition; the [finite receive owner](architecture/gateway-receive-owner-v3.md) and [portable receive runtime](architecture/gateway-receive-runtime-v3.md) adds source/recording seams, no product or hardware activation. |
 | Run finite C5 capture without blocking clients | [Shared background operations](architecture/gateway-background-receive-v3.md) and [slice plan](plans/c5-background-receive.md): cooperative source lifecycle and independent archive jobs; shared native/MCP composition through the capture workspace. |
 | Capture/reopen a finite C5 commissioning receipt | [Commissioning command](user-guide/c5-wire3-commissioning.md): offline demo and strict historical JSON; physical execution requires separate current HIL preflight. |
