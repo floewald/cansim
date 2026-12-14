@@ -49,6 +49,8 @@ checkout modes pass and the edited-file and missing-project cases fail closed.
   `tauri/custom-protocol`. PE inspection showed the GUI desktop and two
   console programs need the matching runtime files. Keep `libunwind.dll`
   and `WebView2Loader.dll` with this cross-build.
+- No Windows hardware was available for native testing. The Windows build
+  was cross-compiled on macOS.
 - Native Windows startup, MSVC compilation, WebView2 rendering, Python on
   Windows, serial devices, and a real MCP client session are still open.
   Follow the [Windows smoke test](../development/getting-started.md#windows-x64-development-and-virtual-smoke-test)
