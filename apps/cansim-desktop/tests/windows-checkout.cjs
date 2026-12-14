@@ -13,6 +13,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, door, "project.json"
 const inputs = [manifest.bench, manifest.arxml, manifest.panel_source, manifest.panel];
 const files = [
   ...inputs.map(input => door + input.path),
+  "examples/arxml/wide-fd-matrix.arxml",
   "Cargo.lock",
   "crates/cansim-application/src/local_ticket.rs",
   "crates/cansim-trace-asc/tests/fixtures/python-can-4.6.1.asc",
@@ -31,10 +32,19 @@ try {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(path.join(root, file), dest);
   }
-  git("-c", "core.autocrlf=false", "add", "--", ".gitattributes", ...files);
+  // An ARXML digest covers the original bytes, including the source line endings.
+  const sources = new Map([
+    ["examples/arxml/imported.arxml", Buffer.from("<AUTOSAR>\r\n</AUTOSAR>\r\n")],
+    ["imported.arxml", Buffer.from("<AUTOSAR>\n</AUTOSAR>\n")],
+  ]);
+  for (const [file, bytes] of sources) fs.writeFileSync(path.join(temp, file), bytes);
+  git("-c", "core.autocrlf=false", "add", "--", ".gitattributes", ...files, ...sources.keys());
   for (const mode of ["true", "false"]) {
     git("-c", "core.autocrlf=" + mode, "checkout-index", "--all", "--prefix=" + mode + "/");
     const read = file => fs.readFileSync(path.join(temp, mode, file));
+    for (const [file, bytes] of sources) {
+      assert.deepEqual(read(file), bytes, `Checkout changed ${file} with core.autocrlf=${mode}`);
+    }
     for (const input of inputs) {
       assert.equal(createHash("sha256").update(read(door + input.path)).digest("hex"),
         input.sha256, `Door manifest mismatch for ${input.path} with core.autocrlf=${mode}`);
@@ -47,4 +57,4 @@ try {
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
-console.log("Door project, fingerprint inputs and trace fixtures survived both Git checkout modes.");
+console.log("Door project, ARXML, fingerprint inputs and trace fixtures survived both Git checkout modes.");

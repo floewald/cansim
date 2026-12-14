@@ -1,5 +1,8 @@
 # Virtual CAN FD ARXML-to-trace tracer
 
+The [later importer extension](wide-fd-matrix.md) adds other
+FD wire lengths. The executable tracer below still uses its 16-byte fixture.
+
 Branch `codex/virtual-fd-arxml-trace` from synchronized main `7294778`
 (PR136). The user authorized a software batch toward a colleague's CAN FD and
 LIN setup; the immediate physical servo demo and usable UI remain priorities.

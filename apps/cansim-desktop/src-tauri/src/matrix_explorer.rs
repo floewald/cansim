@@ -51,6 +51,21 @@ pub(crate) async fn inspect_virtual_fd_example_matrix() -> Result<serde_json::Va
 #[cfg(test)]
 mod tests {
     #[test]
+    fn wide_fd_file_keeps_absolute_signal_position_in_the_desktop_projection() {
+        let source = include_str!("../../../../examples/arxml/wide-fd-matrix.arxml");
+        let matrix = super::inspect_source(Some(source)).unwrap();
+        let expected: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/wide-fd-matrix-explorer.json"
+        ))
+        .unwrap();
+        assert_eq!(matrix, expected);
+        let message = &matrix["channel"]["messages"][0];
+        assert_eq!(message["payloadLength"], 64);
+        assert_eq!(message["frameForm"], "fd_data");
+        assert_eq!(message["signals"][0]["startBit"], 496);
+    }
+
+    #[test]
     fn bundled_matrix_is_the_frontend_contract_fixture() {
         let actual = super::inspect_source(None).unwrap();
         let expected: serde_json::Value =

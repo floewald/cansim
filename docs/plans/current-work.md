@@ -3,12 +3,21 @@
 Updated 2026-12-14. Inspect Git/worktree state before resuming; this file is not
 hardware permission and does not override another session's uncommitted work.
 
+## Wide CAN FD matrix
+
+The [recovered ARXML importer](wide-fd-matrix.md) accepts explicitly tagged
+CAN FD data through 64 bytes. The legacy desktop explorer and the read-only
+MCP inspector share frame offsets through bit 511. The bundled FD tracer
+still uses the 16-byte example. Physical capture and driver scope are unchanged.
+
 ## Windows workbench
 
 [PR187](https://github.com/floewald/cansim/pull/187) merged at `13a90b8` as
 a software foundation. Recorded C5 payloads and sustained HIL remain open.
-The [Windows x64 branch](windows-workbench.md) starts at that merge.
-Next, follow the [native Windows checks](../development/getting-started.md#windows-x64-development-and-virtual-smoke-test).
+[PR188](https://github.com/floewald/cansim/pull/188) merged the
+[Windows x64 cross-build](windows-workbench.md) at `b28baec`. No Windows
+hardware was available for native testing. When a machine is available,
+follow the [native Windows checks](../development/getting-started.md#windows-x64-development-and-virtual-smoke-test).
 The earlier HIL handoff below remains historical evidence.
 
 ## Software batch checkpoint

@@ -2,7 +2,7 @@
 use crate::{
     DefinitionBundle, FrameDecodeOutcome, LinearConversion, MessageDefinition, SignalDefinition,
 };
-use cansim_core::{CanFrame, CanFrameForm};
+use cansim_core::{CanFrame, CanFrameForm, FdDataLength};
 use quick_xml::{Reader, events::Event};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -760,8 +760,9 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
         }
         let form = trigger_form(trigger)?;
         let length = frame.number("FRAME-LENGTH")?;
-        if (form == CanFrameForm::ClassicData && length > 8)
-            || (form == CanFrameForm::FdData && length != 16)
+        if length == 0
+            || (form == CanFrameForm::ClassicData && length > 8)
+            || (form == CanFrameForm::FdData && FdDataLength::from_payload_length(length).is_err())
         {
             return err("invalid frame length for supported form");
         }
@@ -914,7 +915,8 @@ pub fn import_arxml(source: &str) -> Result<ArxmlDefinition, ArxmlImportError> {
             }
             let s = SignalDefinition {
                 name: signal_name,
-                start_bit: (pdu_start + start) as u8,
+                // PDU and signal bounds above guarantee a frame position in 0..512.
+                start_bit: (pdu_start + start) as u16,
                 bit_length: bits as u8,
                 declared_minimum: 0,
                 declared_maximum: (1u64 << bits) - 1,

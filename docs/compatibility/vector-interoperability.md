@@ -11,7 +11,7 @@ not a current capability or an assumption that all project files are binary.
 | --- | --- | --- |
 | DBC | Bounded import exists; export follow-up | Publish supported decoding/writing semantics separately. |
 | ASC | Bounded native import/export implemented | [First profile](../user-guide/asc-interchange.md): 64 Classic/FD frames, exact offsets, original source references and explicit frames-only export losses. Full variants, large traces and CANoe acceptance pending. |
-| ARXML | Bounded import implemented; export/extension follow-up | Existing reference validation, scaling/units, named values and limited FD profile; no arbitrary AUTOSAR claim. |
+| ARXML | Bounded import implemented; export/extension follow-up | Reference validation, scaling/units, named values and [explicit FD data up to 64 bytes](../plans/wide-fd-matrix.md). General AUTOSAR support remains open. |
 | BLF | Bounded native read/write and MCP/CLI implemented | [One-container profile](../user-guide/blf-interchange.md): objects1/100, plain/zlib, exact offsets and explicit losses. UI opening/new-file save implemented; additional objects and multi-container files pending. |
 | MF4 | Native read/write follow-up | ASAM standardized binary measurement format; select bus/signal profile and metadata. |
 | LDF | Later | Add only when a concrete LIN need exists. |
