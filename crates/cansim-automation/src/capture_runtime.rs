@@ -1,4 +1,4 @@
-//! Shared native/MCP DTOs and finite capture operations. Never holds host approval.
+//! Shared native/MCP DTOs and physical capture operations. Never holds host approval.
 use cansim_application::*;
 use cansim_physical::{
     gateway_capture_admission_v3::CaptureAdmissionKindV3,
@@ -14,6 +14,7 @@ pub struct CaptureApi {
     client: CaptureWorkspaceClient,
     archive_directory: PathBuf,
     origin: RxSessionV3ArchiveOrigin,
+    recordings: crate::CaptureRecordingJobs,
     #[cfg(test)]
     pub(crate) before_start: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
 }
@@ -97,6 +98,15 @@ struct Start {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct RecordedStart {
+    scope: CaptureScopeDto,
+    target: CaptureTargetDto,
+    attempt: String,
+    lifetime_ms: u64,
+    max_bytes: u64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Attempt {
     scope: CaptureScopeDto,
     attempt: String,
@@ -133,10 +143,11 @@ pub fn capture_snapshot_json(s: &CaptureWorkspaceSnapshot) -> Value {
         "next_attempt":s.next_attempt.to_string(),
         "fault":s.fault.as_ref().map(|f|json!({"attempt":f.attempt.to_string(),"scope":CaptureScopeDto::from(f.scope),"definition":capture_definition_json(&f.definition),"message":f.message})),
         "attempt":s.attempt.as_ref().map(|a|json!({"attempt":a.attempt.to_string(),"scope":CaptureScopeDto::from(a.scope),"definition":capture_definition_json(&a.definition),
-            "source":{"session":a.source.session.to_string(),"phase":a.source.phase.map(|v|format!("{v:?}")),"frames":a.source.frames.to_string(),"records":a.source.records,"closed":a.source.closed,"first_fault":a.source.first_fault,"reason":a.source.reason.map(|v|format!("{v:?}"))},
+            "source":{"session":a.source.session.to_string(),"phase":a.source.phase.map(|v|format!("{v:?}")),"frames":a.source.frames.to_string(),"records":a.source.records,"first_record":a.source.first_record,"closed":a.source.closed,"first_fault":a.source.first_fault,"reason":a.source.reason.map(|v|format!("{v:?}"))},
+            "recording":a.source.recording.as_ref().map(|r|json!({"submitted":r.submitted.to_string(),"acknowledged":r.acknowledged.to_string(),"accepting":r.accepting,"finished":r.finished,"closed":r.closed,"first_failure":r.first_failure,"limit_reached":r.limit_reached})),
             "collected":a.collected,"stop_confirmed":a.stop_confirmed,"export":a.export.as_ref().map(|e|match e {RxSessionV3ExportStatus::Writing=>json!({"state":"writing"}),RxSessionV3ExportStatus::Complete=>json!({"state":"complete"}),RxSessionV3ExportStatus::Failed(e)=>json!({"state":"failed","error":e})})})),
-        "limits":{"lifetime_ms":[1,30000],"retained_attempts":1,"page_records":32},
-        "authority":"Finite capture only; no application TX, reset, flash or automatic retry. A request or resource close is not confirmed device Stop."})
+        "limits":{"lifetime_ms":[1,30000],"recorded_lifetime_ms":[1,s.recorded_lifetime_limit.as_millis() as u64],"recording_bytes":[4096,4294967296u64],"retained_attempts":1,"page_records":32},
+        "authority":"Receive capture only; no application TX, reset, flash or automatic retry. A request or resource close is not confirmed device Stop."})
 }
 pub(crate) fn record_json(r: &RxSessionV3Record) -> Value {
     match r {
@@ -197,6 +208,7 @@ impl CaptureApi {
         let id = nonce.iter().map(|b| format!("{b:02x}")).collect::<String>();
         Ok(Self {
             client,
+            recordings: crate::CaptureRecordingJobs::new(root.clone())?,
             archive_directory: root.join(id),
             origin,
             #[cfg(test)]
@@ -215,16 +227,24 @@ impl CaptureApi {
     pub fn snapshot(&self) -> Result<Value, String> {
         let s = self.client.snapshot()?;
         let mut value = capture_snapshot_json(&s);
-        if let Some(a) = s.attempt
-            && a.export.is_some()
-        {
-            value["attempt"]["archive_path"] = json!(self.path(a.scope.instance, a.attempt));
+        value["recording_job"] = json!(self.recordings.latest()?);
+        if let Some(a) = s.attempt {
+            if a.source.recording.is_some() {
+                value["attempt"]["archive_path"] =
+                    json!(self.stream_path(a.scope.instance, a.attempt));
+            } else if a.export.is_some() {
+                value["attempt"]["archive_path"] = json!(self.path(a.scope.instance, a.attempt));
+            }
         }
         Ok(value)
     }
     fn path(&self, instance: u64, attempt: u64) -> PathBuf {
         self.archive_directory
             .join(format!("capture-{instance}-{attempt}.csrx"))
+    }
+    fn stream_path(&self, instance: u64, attempt: u64) -> PathBuf {
+        self.archive_directory
+            .join(format!("capture-{instance}-{attempt}.csr3"))
     }
     fn exact(&self, scope: &CaptureScopeDto) -> Result<(), String> {
         if self.client.snapshot()?.scope != scope.scope()? {
@@ -238,6 +258,33 @@ impl CaptureApi {
                 parse::<crate::Empty>(raw)?;
                 self.snapshot()
             }
+            "cansim_capture_recordings" => {
+                parse::<crate::Empty>(raw)?;
+                self.client.snapshot()?;
+                self.recordings.list()
+            }
+            "cansim_capture_recording_page" => {
+                #[derive(Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Query {
+                    recording_id: String,
+                    start: u64,
+                    limit: usize,
+                }
+                let q: Query = parse(raw)?;
+                self.client.snapshot()?;
+                self.recordings.page(&q.recording_id, q.start, q.limit)
+            }
+            "cansim_capture_recording_job" => {
+                #[derive(Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Query {
+                    job_id: String,
+                }
+                let q: Query = parse(raw)?;
+                self.client.snapshot()?;
+                self.recordings.job(&q.job_id)
+            }
             "cansim_capture_start" => {
                 let v: Start = parse(raw)?;
                 #[cfg(test)]
@@ -250,6 +297,39 @@ impl CaptureApi {
                     attempt: number(&v.attempt)?,
                     lifetime: Duration::from_millis(v.lifetime_ms),
                 })?;
+                self.snapshot()
+            }
+            "cansim_capture_start_recorded" => {
+                let v: RecordedStart = parse(raw)?;
+                let scope = v.scope.scope()?;
+                let attempt = number(&v.attempt)?;
+                let target = v.target.binding()?;
+                let mut run_id = [0; 16];
+                getrandom::fill(&mut run_id)
+                    .map_err(|_| "capture recording identity unavailable")?;
+                let recording = RxSessionV3RecordingOptions {
+                    path: self.stream_path(scope.instance, attempt),
+                    source: RxSessionV3ArchiveSource {
+                        origin: self.origin,
+                        adapter: 1,
+                        channel: target.channel(),
+                    },
+                    max_bytes: v.max_bytes,
+                    run_id,
+                };
+                #[cfg(test)]
+                if let Some(gate) = &self.before_start {
+                    gate();
+                }
+                self.client.start_recorded(
+                    CaptureStartRequest {
+                        scope,
+                        target,
+                        attempt,
+                        lifetime: Duration::from_millis(v.lifetime_ms),
+                    },
+                    recording,
+                )?;
                 self.snapshot()
             }
             "cansim_capture_page" => {

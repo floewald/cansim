@@ -1,6 +1,6 @@
 # Current work
 
-Updated 2026-11-16. Inspect Git/worktree state before resuming; this file is not
+Updated 2026-11-19. Inspect Git/worktree state before resuming; this file is not
 hardware permission and does not override another session's uncommitted work.
 
 ## Software batch checkpoint
@@ -55,34 +55,51 @@ save/open 18.902/9.533 ms on this Mac, not continuous throughput.
 Pilot readiness integrated as [PR185](https://github.com/floewald/cansim/pull/185),
 merge `0f94060`. The prior four-part preparation batch is complete.
 
-User authorized the next software work without HIL changes. Current branch
-`codex/bounded-virtual-journal` from synchronized `0f94060` in
-`cansim-workbench-reset`: implement the
-[canonical retention prerequisite](long-running-recording-foundation.md#configured-recording-prerequisite--bounded-canonical-retention-2026-11-16)
-for continuous recording. Core coordinator plus actual synced local writer and
-reader; keep default finite UI/MCP behavior. Implementation complete: 1086-test core gate plus format/lint/docs and bounded
-review passed. Integrate the verified branch, then synchronize main. On resume,
-check actual GitHub state before repeating this work. No hardware access or
-claimed continuous capture yet. Continuous configured recording awaits the
-user's storage-failure/budget policy: pause the virtual run or continue simulation
-with recording marked incomplete. Both are software-only.
-Remaining gates after this preparation: continuous recording policy, distribution
-platform/signing/clean-machine acceptance, company artifacts/accounts and
-physical multi-node tests. Do not silently choose those larger scopes.
+[PR186](https://github.com/floewald/cansim/pull/186) merged the canonical
+journal retention prerequisite at `a80fadb`; 1086 core tests and bounded review
+passed. This does not enable continuous configured capture.
 
-Next priorities after this batch, weighted by product value and dependencies:
+## Current priority — physical CAN FD
 
-1. Continuous configured recording: high value, software preparation possible;
-   define incremental queue/loss/durability/rotation behavior before implementation.
-   The measured 1024-frame snapshot is not a continuous recorder.
-2. Colleague distribution: high value; choose supported platforms and signing,
-   then build a reproducible app kit and perform clean-machine/client acceptance.
-   The readiness checker is preparation, not an installer.
-3. Physical multi-node CAN FD: medium/high value, requires another wired node and
-   fresh HIL preflight; virtual multi-node behavior is already implemented.
-4. LIN physical acceptance and Vector integration: pending resoldered Click and
-   Windows/exact interface/SDK access respectively. Continue independent software
-   contracts only within a selected bounded slice.
+The user clarified that getting the hardware workflow running is the priority,
+not further virtual product features. Defer the unanswered virtual recording
+failure-policy choice; it is not a blocker for physical work. Existing physical
+policy already separates optional recording failure from source/control health.
+
+Current branch: `codex/c5-continuous-recording`, from synchronized `a80fadb` in
+`cansim-workbench-reset`. The software slice implements incremental physical
+recording, a bounded live window and saved-history browsing through native UI
+and MCP. Source health and recording status remain independent. A fresh authorized HIL attempt stopped at Discover with no received bytes; no
+ECU burst was sent. The failed source recording is finalized and preserved.
+Both ports are free, native access remains faulted and AI sharing is off.
+Software checks passed (1,105 core tests, 158 native tests, strict lint and
+reference frontend gate); physical happy-path acceptance remains blocked.
+Keep this branch unmerged pending physical acceptance or a scope decision.
+
+On Nov 19 a standalone Discover matched the analyser byte-for-byte at the gateway
+pins in both directions. Wire3 now names the timed-out exchange in new receipts.
+One native recorded session subsequently reached Capturing and confirmed Stop.
+Discover and Start matched at the pins in both directions. The analyser ended
+early, before Stop. Recorded-mode acceptance with FD traffic remains open. See the [UART comparison](c5-background-receive.md#gateway-uart-comparison-on-2026-11-19).
+
+Integration inspection found the production receive firmware has a hard-coded
+30-second capture deadline. C5 admission and UI/API status now enforce that
+limit before file creation or port opening. The generic worker’s longer-duration
+fixture tests do not prove continuous C5 support. This is an incremental-recording
+software foundation, not sustained hardware acceptance. The plan and current
+verification receipt are in [C5 background receive](c5-background-receive.md#incremental-physical-recording--2026-11-16).
+
+Next physical outcome: explicitly negotiate a bounded capture duration with new
+firmware, refuse unsupported older images, then verify a named sustained run.
+Do not just increase a firmware constant or host timer. Follow with scoped
+physical transmission. Neither step is a new virtual product feature. Existing
+physical policy separates optional recording failure from source/control health.
+
+Following priorities: scoped physical transmission/control with audit; a third
+physical node requires additional hardware. LIN waits for resoldering; Vector
+waits for Windows/exact interface access. Hardware enclosure design stays in the
+separate HW-KIT1 session. Virtual tests remain verification tools for physical
+software, not the next user-facing product priority.
 
 Keep Run controls compact with short labels, contextual help and centralized tooling.
 Classic/FD belongs in channel configuration; do not imply the current finite C5

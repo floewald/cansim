@@ -1,7 +1,7 @@
 {
   "api_version": 1,
   "attempt": null,
-  "authority": "Finite capture only; no application TX, reset, flash or automatic retry. A request or resource close is not confirmed device Stop.",
+  "authority": "Receive capture only; no application TX, reset, flash or automatic retry. A request or resource close is not confirmed device Stop.",
   "definition": {
     "id": "c5-receive-example",
     "name": "C5 receive workspace",
@@ -23,9 +23,18 @@
       30000
     ],
     "page_records": 32,
+    "recorded_lifetime_ms": [
+      1,
+      30000
+    ],
+    "recording_bytes": [
+      4096,
+      4294967296
+    ],
     "retained_attempts": 1
   },
   "next_attempt": "1",
+  "recording_job": null,
   "scope": {
     "grant_epoch": "1",
     "instance": "1",

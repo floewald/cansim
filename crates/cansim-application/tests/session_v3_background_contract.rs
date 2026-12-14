@@ -589,3 +589,221 @@ fn cancellation_during_stop_write_prevents_the_next_read() {
         );
     }
 }
+
+#[test]
+fn recorded_owner_reports_storage_separately_and_rejects_reused_path_without_opening_source() {
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let path = std::env::temp_dir().join(format!(
+        "wire3-stream-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::write(&path, b"existing").unwrap();
+    let opens = Arc::new(AtomicUsize::new(0));
+    let seen = opens.clone();
+    let options = RxSessionV3RecordingOptions {
+        path: path.clone(),
+        source: cansim_physical::session_v3_recording::RxSessionV3ArchiveSource {
+            origin:
+                cansim_physical::session_v3_recording::RxSessionV3ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        max_bytes: 4096,
+        run_id: [1; 16],
+    };
+    let mut worker = BackgroundRxSessionV3Owner::start_recorded(
+        &registry,
+        config(),
+        Duration::from_secs(5),
+        options,
+        move || {
+            seen.fetch_add(1, Ordering::SeqCst);
+            Err::<Port, _>("should not open".into())
+        },
+        || 10,
+    )
+    .unwrap();
+    until(|| worker.handle().snapshot().unwrap().closed);
+    let closed = worker.collect().unwrap().unwrap();
+    assert!(closed.error.is_some());
+    assert_eq!(opens.load(Ordering::SeqCst), 0);
+    assert_eq!(std::fs::read(&path).unwrap(), b"existing");
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn recorded_source_rolls_live_history_and_storage_limit_does_not_stop_source() {
+    struct Bootstrap;
+    impl RxSessionV3Port for Bootstrap {
+        fn write_frame(&mut self, _: &[u8]) -> Result<(), String> {
+            panic!("settling must not dispatch")
+        }
+        fn read(&mut self, b: &mut [u8]) -> Result<usize, String> {
+            b.fill(0);
+            Ok(b.len())
+        }
+    }
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let cfg = RxSessionV3Config::new(
+        [0x11; 16],
+        GatewayCapabilitiesV3 {
+            nominal_bitrate_bps: 500000,
+            supports_classic_can: true,
+            supports_can_fd: true,
+            data_bitrate_bps: Some(2000000),
+        },
+        5_000_000,
+        1_500_000,
+        8192,
+        262144,
+    )
+    .unwrap();
+    let path = std::env::temp_dir().join(format!(
+        "wire3-roll-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let options = RxSessionV3RecordingOptions {
+        path: path.clone(),
+        source: cansim_physical::session_v3_recording::RxSessionV3ArchiveSource {
+            origin:
+                cansim_physical::session_v3_recording::RxSessionV3ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        max_bytes: 4096,
+        run_id: [1; 16],
+    };
+    let mut owner = BackgroundRxSessionV3Owner::start_recorded(
+        &registry,
+        cfg,
+        Duration::from_secs(20),
+        options,
+        || Ok(Bootstrap),
+        || 0,
+    )
+    .unwrap();
+    let handle = owner.handle();
+    let deadline = Instant::now() + Duration::from_secs(18);
+    while handle.snapshot().unwrap().first_record == 0 {
+        assert!(Instant::now() < deadline, "rolling deadline");
+        thread::sleep(Duration::from_millis(2));
+    }
+    let s = handle.snapshot().unwrap();
+    assert!(s.records > 8192);
+    assert!(s.first_record > 0);
+    assert!(!s.closed);
+    assert!(
+        handle
+            .page(
+                Some(RxSessionV3LiveCursor {
+                    session: s.session,
+                    next: 0
+                }),
+                1
+            )
+            .unwrap_err()
+            .contains("history unavailable")
+    );
+    let page = handle.page(None, 256).unwrap();
+    assert!(page.next.next >= s.first_record);
+    assert!(page.records.iter().any(|r| matches!(r.as_ref(), RxSessionV3Record::Read { bytes,.. } if bytes.iter().all(|b| *b == 0))));
+    until(|| handle.snapshot().unwrap().recording.unwrap().closed);
+    assert!(
+        !handle.snapshot().unwrap().closed,
+        "storage exhaustion must not stop source"
+    );
+    handle.request_shutdown();
+    until(|| handle.snapshot().unwrap().closed);
+    let closed = owner.collect().unwrap().unwrap();
+    assert!(closed.receipt.is_none());
+    assert!(closed.summary.is_some());
+    assert!(
+        registry
+            .claim(
+                ConnectionReservationTarget::ExclusiveFallback,
+                "after close"
+            )
+            .is_ok()
+    );
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("pending"));
+}
+
+#[test]
+fn recorded_fixture_stops_releases_port_and_reopens_exact_batch() {
+    use cansim_recording_local::{RxSessionV3StreamRecovery, read_rx_v3_stream_page};
+    let registry = ConnectionReservationRegistry::new(1).unwrap();
+    let path = std::env::temp_dir().join(format!(
+        "wire3-ok-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let options = RxSessionV3RecordingOptions {
+        path: path.clone(),
+        source: cansim_physical::session_v3_recording::RxSessionV3ArchiveSource {
+            origin:
+                cansim_physical::session_v3_recording::RxSessionV3ArchiveOrigin::SyntheticCFixture,
+            adapter: 1,
+            channel: 0,
+        },
+        max_bytes: 1_000_000,
+        run_id: [2; 16],
+    };
+    let io = Arc::new(Mutex::new(Io::default()));
+    let drops = Arc::new(AtomicUsize::new(0));
+    let mut owner = BackgroundRxSessionV3Owner::start_recorded(
+        &registry,
+        config(),
+        Duration::from_secs(10),
+        options,
+        {
+            let io = io.clone();
+            let drops = drops.clone();
+            move || Ok(Port { io, drops })
+        },
+        || 10,
+    )
+    .unwrap();
+    let handle = owner.handle();
+    until(|| handle.snapshot().unwrap().phase == Some(RxSessionV3State::Capturing));
+    handle.request_stop();
+    until(|| handle.snapshot().unwrap().closed);
+    let closed = owner.collect().unwrap().unwrap();
+    assert!(closed.receipt.is_none());
+    let summary = closed.summary.unwrap();
+    assert!(summary.stop_confirmed);
+    assert_eq!(drops.load(Ordering::SeqCst), 1);
+    assert!(
+        registry
+            .claim(ConnectionReservationTarget::ExclusiveFallback, "after stop")
+            .is_ok()
+    );
+    until(|| handle.snapshot().unwrap().recording.unwrap().closed);
+    let status = handle.snapshot().unwrap().recording.unwrap();
+    assert!(status.finished, "{status:?}");
+    assert_eq!(status.submitted, status.acknowledged);
+    let live = handle
+        .page(None, 256)
+        .unwrap()
+        .records
+        .into_iter()
+        .map(|r| (*r).clone())
+        .collect::<Vec<_>>();
+    let saved = read_rx_v3_stream_page(&path, 0, 256).unwrap();
+    assert_eq!(saved.recovery, RxSessionV3StreamRecovery::Finalized);
+    assert_eq!(saved.summary, Some(summary));
+    assert_eq!(saved.records, live);
+    assert!(saved.records.iter().any(|r| matches!(r, RxSessionV3Record::Read {bytes,..} if bytes.windows(fixture("sdk_frame0").len()).any(|b| b == fixture("sdk_frame0")))));
+    std::fs::remove_file(path).unwrap();
+}

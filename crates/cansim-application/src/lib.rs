@@ -130,11 +130,13 @@ pub use session_v2_recorder_worker::{
     RxSessionV2RecordingSink,
 };
 mod session_v2_rx;
+mod session_v3_recorder_worker;
+pub use session_v3_recorder_worker::RxSessionV3RecorderSnapshot;
 mod session_v3_background;
 pub use session_v3_background::{
     BackgroundRxSessionV3Owner, RxSessionV3CloseReason, RxSessionV3Closed, RxSessionV3ExportJob,
     RxSessionV3ExportStatus, RxSessionV3LiveCursor, RxSessionV3LiveHandle, RxSessionV3LivePage,
-    RxSessionV3LiveSnapshot,
+    RxSessionV3LiveSnapshot, RxSessionV3RecordingOptions,
 };
 mod session_v3_recording;
 mod session_v3_rx;
@@ -156,7 +158,7 @@ pub use session_v2_rx::{
 pub use session_v3_recording::{open_rx_session_v3_archive, save_rx_session_v3_archive};
 pub use session_v3_rx::{
     RxSessionV3Config, RxSessionV3Owner, RxSessionV3Port, RxSessionV3Receipt, RxSessionV3Record,
-    RxSessionV3State, RxSessionV3WriteOutcome,
+    RxSessionV3State, RxSessionV3Summary, RxSessionV3WriteOutcome,
 };
 mod can_hardware_setup;
 mod device_discovery;

@@ -542,3 +542,6 @@ pub use trace_interchange::{export_asc_json, inspect_asc_json};
 
 mod blf_interchange;
 pub use blf_interchange::{export_blf_json, inspect_blf_json};
+
+mod capture_recording_jobs;
+pub use capture_recording_jobs::CaptureRecordingJobs;

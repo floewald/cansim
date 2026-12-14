@@ -930,6 +930,8 @@ impl McpServer {
                 ]);
                 capabilities["limits"]["capture_page_records"] = json!(32);
                 capabilities["limits"]["capture_lifetime_ms"] = json!([1, 30000]);
+                capabilities["limits"]["recorded_capture_lifetime_ms"] = json!([1, 30000]);
+                capabilities["limits"]["capture_recording_bytes"] = json!([4096, 4294967296u64]);
             }
             return Ok(result(capabilities));
         }
@@ -1280,11 +1282,15 @@ impl McpServer {
         let decimal = json!({"type":"string","maxLength":20,"pattern":"^[0-9]+$"});
         let scope = json!({"type":"object","additionalProperties":false,"properties":{"instance":decimal,"revision":decimal,"grant_epoch":decimal},"required":["instance","revision","grant_epoch"]});
         let attempt = json!({"scope":scope,"attempt":decimal});
-        list.push(tool("cansim_capture_status","Inspect the exact shared finite capture workspace, reviewed target, grant, retained attempt, source fault, Stop confirmation and independent archive job. No source opening or permission change.",json!({}),&[],true));
-        list.push(tool("cansim_capture_page","Read at most32 original/classified records from the retained attempt. Full admitted CAN/FD identity is separate from raw bytes, diagnostic and unadmitted data. Host/device software clocks are not wire time. No port open.",json!({"scope":scope,"attempt":decimal,"cursor":{"type":["object","null"],"properties":{"session":decimal,"next":{"type":"integer","minimum":0}},"required":["session","next"],"additionalProperties":false},"limit":{"type":"integer","minimum":1,"maximum":32}}),&["scope","attempt","limit"],true));
+        list.push(tool("cansim_capture_status","Inspect the exact shared capture workspace, reviewed target, grant, retained attempt, source fault, Stop confirmation independent recording counters/failure/finalization, live first_record offset and archive job. No source opening or permission change.",json!({}),&[],true));
+        list.push(tool("cansim_capture_page","Read at most32 original/classified records from the retained attempt. Recorded mode retains a rolling window; null starts at first_record. Stale cursors explicitly refuse; inspect status and deliberately restart paging if accepting that gap. Full admitted CAN/FD identity is separate from raw bytes, diagnostic and unadmitted data. Host/device software clocks are not wire time. No port open.",json!({"scope":scope,"attempt":decimal,"cursor":{"type":["object","null"],"properties":{"session":decimal,"next":{"type":"integer","minimum":0}},"required":["session","next"],"additionalProperties":false},"limit":{"type":"integer","minimum":1,"maximum":32}}),&["scope","attempt","limit"],true));
+        list.push(tool("cansim_capture_recordings","Start background discovery of up to 128 unverified incremental C5 recordings in the host recording directory (4096 entries scanned). Returns job_id; poll recording_job. Available without physical-control permission; never opens a device. One storage query at a time; inspect recording_job in capture_status after lost reply. No client path.",json!({}),&[],true));
+        list.push(tool("cansim_capture_recording_page","Start background verification and read at most32 original records from a listed recording_id at zero-based start. Poll job; result reports verified prefix, recovery and terminal summary separately. Damaged/incomplete recordings never prove Stop. No source access or arbitrary path; earlier live-evicted rows may be available here.",json!({"recording_id":{"type":"string","pattern":"^[0-9a-f]{64}$"},"start":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":32}}),&["recording_id","start","limit"],true));
+        list.push(tool("cansim_capture_recording_job","Inspect a background C5 file query by job_id; running/complete/failed, result/error. Latest is also in capture_status. Last 16 jobs retained. No source mutation, retry or cancellation.",json!({"job_id":{"type":"string"}}),&["job_id"],true));
         if self.allow_physical_capture {
             let target = json!({"type":"object","additionalProperties":false,"properties":{"network":{"type":"string","maxLength":64},"provider":{"type":"string","maxLength":64},"endpoint":{"type":"string","maxLength":256},"channel":{"type":"integer","minimum":0,"maximum":255},"nominal_bitrate_bps":{"type":"integer","minimum":1},"data_bitrate_bps":{"type":["integer","null"],"minimum":1}},"required":["network","provider","endpoint","channel","nominal_bitrate_bps"]});
             list.push(tool("cansim_capture_start","Request one finite physical receive attempt only under an existing operator grant. Exact scope/target/next ordinal required. Single-use grant is consumed before scheduling; failure is not refunded. Maximum lifetime is a hard resource bound, not automatic confirmed Stop. No application TX/reset/retry. Inspect after uncertain reply.",json!({"scope":scope,"target":target,"attempt":decimal,"lifetime_ms":{"type":"integer","minimum":1,"maximum":30000}}),&["scope","target","attempt","lifetime_ms"],false));
+            list.push(tool("cansim_capture_start_recorded","Start physical reception with a rolling live history and incremental recording in the host directory. Same exact target, operator grant and next attempt as finite Start. Duration must fit the provider limit returned by capture status (currently 30 seconds for C5). Storage creation precedes port opening; inspect status for completion/failure. Recording budget/backpressure/failure closes recording, not reception. Request Stop before lifetime expiry; no automatic reconnect, application TX or reset. No client path.",json!({"scope":scope,"target":target,"attempt":decimal,"lifetime_ms":{"type":"integer","minimum":1,"maximum":86400000},"max_bytes":{"type":"integer","minimum":4096,"maximum":4294967296u64}}),&["scope","target","attempt","lifetime_ms","max_bytes"],false));
             for (name, description) in [
                 (
                     "cansim_capture_stop",
@@ -1296,7 +1302,7 @@ impl McpServer {
                 ),
                 (
                     "cansim_capture_release",
-                    "Explicitly release the exact collected in-memory receipt. Pending source/export refuses. Saved files and fault latch remain; this does not enable the next capture.",
+                    "Explicitly release the exact collected in-memory receipt. Pending source/export/recording finalization refuses. Saved files and fault latch remain; this does not enable the next capture.",
                 ),
             ] {
                 list.push(tool(
@@ -1309,6 +1315,12 @@ impl McpServer {
             }
         }
         for entry in &mut list {
+            if matches!(
+                entry["name"].as_str(),
+                Some("cansim_capture_recordings" | "cansim_capture_recording_page")
+            ) {
+                entry["annotations"]["idempotentHint"] = json!(false);
+            }
             if entry["name"].as_str().is_some_and(|n| {
                 n.starts_with("cansim_capture_") && n != "cansim_capture_workspace_inspect"
             }) {

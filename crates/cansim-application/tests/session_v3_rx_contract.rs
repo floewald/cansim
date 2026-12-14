@@ -270,6 +270,46 @@ fn partial_current_evidence_across_stop_is_still_drained() {
     assert!(owner.close().stop_confirmed);
 }
 #[test]
+fn timeout_receipt_identifies_the_control_exchange_without_retrying() {
+    use RxSessionV3State::{AwaitingReady, Discovering, Stopping};
+
+    for (phase, exchange) in [
+        (Discovering, "Discover / DiscoveryReport"),
+        (AwaitingReady, "Start / Ready"),
+        (Stopping, "Stop / Stopped"),
+    ] {
+        let io = Rc::new(RefCell::new(Io::default()));
+        let clock = Rc::new(Cell::new(0));
+        let mut owner = make(io.clone(), clock.clone(), config());
+        match phase {
+            Discovering => owner.poll(),
+            AwaitingReady => discover(&mut owner, &io),
+            Stopping => {
+                activate(&mut owner, &io);
+                owner.request_stop();
+            }
+            _ => unreachable!(),
+        }
+        let writes = io.borrow().writes.len();
+        clock.set(1_499_999);
+        owner.poll();
+        assert_eq!(owner.state(), phase);
+        clock.set(1_500_000);
+        owner.poll();
+        owner.poll();
+        let receipt = owner.close();
+        assert_eq!(receipt.state, RxSessionV3State::Failed);
+        assert_eq!(
+            receipt.first_fault,
+            Some(format!(
+                "{exchange}: reply deadline expired; device boundary unconfirmed"
+            ))
+        );
+        assert!(!receipt.stop_confirmed);
+        assert_eq!(io.borrow().writes.len(), writes);
+    }
+}
+#[test]
 fn late_reply_and_clock_regression_retain_original_read_without_admission() {
     for end in [1_500_000, 9] {
         let io = Rc::new(RefCell::new(Io::default()));

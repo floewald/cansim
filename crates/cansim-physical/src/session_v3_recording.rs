@@ -73,3 +73,13 @@ pub struct RxSessionV3Archive {
     pub source: RxSessionV3ArchiveSource,
     pub receipt: RxSessionV3Receipt,
 }
+
+/// Compact source-owned terminal facts; no record buffer or storage assertion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RxSessionV3Summary {
+    pub state: RxSessionV3State,
+    pub selected_profile: crate::gateway_capabilities_v3::GatewayCapabilitiesV3,
+    pub stop_confirmed: bool,
+    pub frames: u64,
+    pub first_fault: Option<String>,
+}

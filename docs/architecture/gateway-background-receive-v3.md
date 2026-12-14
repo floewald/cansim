@@ -108,3 +108,31 @@ both providers but does not activate C5 capture. The legacy native Connect
 resolver still accepts only guarded-v2, and its UI refuses C5 explicitly. Public
 C5 UI/MCP capture must add explicit physical scope rather than reusing virtual
 control permission or routing FD into the Classic owner.
+
+
+## Recorded extension
+
+The original finite API and CSRXV301 archive remain unchanged. Explicit
+`start_recorded` instead drains completed owner batches into a bounded (256-record)
+writer queue and retains at most 8192 live records with absolute cursors. No disk
+I/O holds a source/view/workspace lock. The generic owner’s maximum explicit lifetime is 24 hours; the production C5
+provider restricts it to its current firmware limit of 30 seconds. Lifetime
+expiry still closes resources without automatic protocol Stop or reconnection.
+The source keeps its existing bounded per-operation parsing and original-byte
+limits. Draining occurs only between completed operations, never midway through
+a write whose outcome could still change.
+
+A dedicated writer produces CSRXV3S1 incremental files with ordered checked
+entries and a source-bound compact terminal commitment. Recording failure or
+budget exhaustion seals an incomplete prefix and leaves reception independent.
+Source close releases port ownership before asynchronous writer finalization.
+Status distinguishes submitted, acknowledged file writes, finalization, failure
+and budget exhaustion; acknowledgement is not per-record durable sync. Live
+cursors older than `first_record` fail explicitly. Null starts at the oldest
+retained offset. Complete history is in the file, if recording stayed healthy;
+a rolling suffix never becomes a complete finite receipt.
+
+The strict reader uses bounded memory and verifies the whole prefix before
+returning a bounded page. Its time is proportional to file size: hosts must run
+historical file queries in background jobs, not under the workspace lock. The native/MCP saved browser uses bounded background catalogue/page jobs
+separate from the live page API and source authority.

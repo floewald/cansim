@@ -54,6 +54,11 @@ fn physical_flag_and_virtual_control_never_invent_host_capability_or_workspace_g
             .get("error")
             .is_some()
     );
+    assert!(
+        rpc(&mut flags, 20, "cansim_capture_start_recorded", json!({}))
+            .get("error")
+            .is_some()
+    );
     legacy.close().unwrap();
     // A client opt-in cannot widen an attached host's read-only capture scope.
     let mut passive =
@@ -70,6 +75,11 @@ fn physical_flag_and_virtual_control_never_invent_host_capability_or_workspace_g
             .get("error")
             .is_some()
     );
+    assert!(
+        rpc(&mut widened, 30, "cansim_capture_start_recorded", json!({}))
+            .get("error")
+            .is_some()
+    );
     passive.close().unwrap();
     let mut bridge = DesktopBridge::start_with_capture(virtual_owner, false, api, true).unwrap();
     let mut readonly = McpServer::attach(&bridge.endpoint(), bridge.token(), true).unwrap();
@@ -79,6 +89,16 @@ fn physical_flag_and_virtual_control_never_invent_host_capability_or_workspace_g
         rpc(&mut readonly, 3, "cansim_capture_start", json!({}))
             .get("error")
             .is_some()
+    );
+    assert!(
+        rpc(
+            &mut readonly,
+            30,
+            "cansim_capture_start_recorded",
+            json!({})
+        )
+        .get("error")
+        .is_some()
     );
     let mut physical =
         McpServer::attach_with_capture(&bridge.endpoint(), bridge.token(), false, true).unwrap();
@@ -93,6 +113,12 @@ fn physical_flag_and_virtual_control_never_invent_host_capability_or_workspace_g
         .unwrap();
     let snap = cansim_automation::capture_snapshot_json(&loaded);
     let start = json!({"scope":snap["scope"],"target":snap["definition"]["target"],"attempt":snap["next_attempt"],"lifetime_ms":1000});
+    let mut recorded = start.clone();
+    recorded["max_bytes"] = json!(4096);
+    assert_eq!(
+        rpc(&mut physical, 20, "cansim_capture_start_recorded", recorded)["result"]["isError"],
+        true
+    );
     assert_eq!(
         rpc(&mut physical, 2, "cansim_capture_start", start)["result"]["isError"],
         true

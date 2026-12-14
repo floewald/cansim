@@ -8,10 +8,14 @@ This is the current work queue, not a second implementation history. Use the
 
 ## Recommended next delivery order
 
-The user prioritizes autonomously testable behavior before work requiring
-hardware, company artifacts or accounts. The order below consolidates the
-latest recommendation; it does not authorize every item or choose a new
-architecture. Write the bounded slice plan before implementation.
+Latest user priority: make the physical CAN FD workflow useful on the existing
+gateway/ECU bench. Incremental C5 recording and saved-history browsing are implemented in the current
+software slice, limited to 30 seconds by production firmware. Negotiated longer
+C5 capture duration is next, followed by scoped
+physical transmission. Further virtual-only product features are deferred;
+software fixtures remain essential regression evidence for the physical path.
+The catalogue below preserves the earlier preparation order, not current priority
+or permission for hardware actions. See the [handoff](plans/current-work.md).
 
 | Order / existing anchors | Remaining outcome | Smallest useful acceptance | Dependency |
 | --- | --- | --- | --- |
@@ -86,7 +90,7 @@ and host work; modular hardware does not implement these capabilities by itself.
 
 | Track | What is already known | What is still needed |
 | --- | --- | --- |
-| C5 FD | One audited request/reply, finite commissioning receipt and one physical shared native/MCP twenty-frame capture with exact archived payloads. | Continuous recording, third-node observation and any active-run authority. See [capture integration](plans/capture-workspace-integration.md). |
+| C5 FD | One audited request/reply, finite commissioning receipt and one physical shared native/MCP twenty-frame capture with exact archived payloads. | Incremental recording software is prepared with HIL pending; negotiated capture beyond the firmware’s 30-second limit, third-node observation and active-run authority remain open. See [capture integration](plans/capture-workspace-integration.md). |
 | Classic gateway incident #86 | Diagnostics and synthetic regressions are retained; intermittent handshake/CAN/watchdog symptoms remain unresolved. | A separately agreed evidence-producing experiment and current bench state. Do not infer an Espressif cause or closure from clean C5 runs. See [investigation](plans/native-handshake-diagnostics.md). |
 | Vector Windows | User can later provide a multi-slot interface with CAN/LIN piggybacks; exact model is not verified. | Device/driver/licence/OS inventory, receive-only provider first, separately scoped TX. No macOS support assumption. |
 | Company matrices / CANoe | Bounded ARXML/DBC and ASC/BLF profiles exist. | Representative inputs, exact CANoe version and real roundtrip acceptance. No general project or CAPL execution compatibility. |

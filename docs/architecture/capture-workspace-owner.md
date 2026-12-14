@@ -31,7 +31,9 @@ definition, current scope and bench confirmation. Read-only refuses enable.
 The confirmation argument is host-only; it is not a client permission token.
 
 Start also requires the full target, next monotonic attempt ordinal and finite
-1 ms..30 s lifetime. Wrong/stale/duplicate requests refuse before dispatch.
+1 ms..30 s lifetime for finite capture. Recorded capture accepts 1 ms..24 h and
+a validated byte budget; its path/provenance come from trusted host composition.
+Both modes use identical grant, target, ordinal and revocation checks. Wrong/stale/duplicate requests refuse before dispatch.
 One-use approval is consumed at admission, before provider scheduling. Scheduling
 or opening failure latches fault; it does not replenish approval. Until-revoked
 still requires each explicit Start. Scope/ordinal counters are correlation and
@@ -47,7 +49,7 @@ blocked I/O can outlive the requested lifetime; no thread kill or reset occurs.
 
 Snapshot/receipt refresh passively observes faults and collects only a finished
 thread. One in-memory attempt is retained until explicit release. Release refuses
-while source collection or export is pending; it never deletes exported files.
+while source collection, export or incremental recording finalization is pending; it never deletes exported files.
 A new Start refuses until release, preventing silent evidence eviction and the
 old permanent retained-attempt limit. Source, close reason, Stop confirmation
 and archive result remain separate. Export cannot restore source health.
@@ -72,3 +74,19 @@ checked before any source can open. Actual bridge tests additionally cover nativ
 parity, export/reopen, physical flag intersection and deterministic queued Start
 revocation. These software tests do not establish physical device identity,
 wiring or reliability. See the integration receipt for native-rendering evidence.
+
+
+## Incremental recorded mode
+
+The recorded provider schedules file setup before serial opening, outside the
+workspace mutex. Live pages retain a rolling window with global indices and an
+explicit unavailable-history refusal. Closed source state uses a compact summary;
+it never exports that suffix as a complete finite receipt. Recording counters,
+limits/failure and finalization remain separate from source health. Optional
+recording failure does not latch a source fault or block deliberate Stop. File
+setup failure prevents opening and is reported as a failed attempt. See the
+[incremental slice](../plans/c5-background-receive.md#incremental-physical-recording--2026-11-16)
+for software and pending HIL acceptance.
+
+Provider lifetime limits are exposed in status and checked before admission.
+The production C5 provider remains capped at 30 seconds by its firmware.
