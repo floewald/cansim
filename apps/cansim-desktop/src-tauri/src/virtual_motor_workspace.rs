@@ -1869,7 +1869,7 @@ mod tests {
         let path = directory.join("workspace.json");
         let examples =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
-        let generated = Command::new("python3")
+        let generated = Command::new(crate::PYTHON)
             .arg(examples.join("generate.py"))
             .arg("--workspace")
             .arg(examples.join("cyclic"))
@@ -1940,7 +1940,7 @@ mod tests {
         let path = temp.join("workspace.json");
         let examples =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
-        let generated = Command::new("python3")
+        let generated = Command::new(crate::PYTHON)
             .arg(examples.join("generate.py"))
             .arg("--workspace")
             .arg(examples.join("servo"))
@@ -2384,7 +2384,7 @@ mod tests {
         fs::write(temp.join("config/workspace.py"), "low = TargetAction(id='low', target_ticks=400)\nhigh = TargetAction(id='custom-high', target_ticks=550)\nworkspace = MotorWorkspace(name='Python import bench', status_period_ms=50, actions=(low, high))\n").unwrap();
         fs::write(temp.join("panels/main.py"), "panel = Panel(title='Python controls')\npanel.button('Move from Python', action=actions['custom-high'])\npanel.value('Position', source=motor.reported_actual_ticks)\n").unwrap();
         let path = temp.join("generated.json");
-        let generated = Command::new("python3")
+        let generated = Command::new(crate::PYTHON)
             .arg(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
                     .join("../../../examples/motor-workspace/generate.py"),
@@ -2671,7 +2671,7 @@ mod tests {
         let path = temp.join("bench.json");
         let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../examples/motor-workspace/define.py");
-        let result = Command::new("python3")
+        let result = Command::new(crate::PYTHON)
             .arg(script)
             .arg("--output")
             .arg(&path)

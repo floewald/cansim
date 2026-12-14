@@ -31,6 +31,59 @@ cargo run --quiet --locked -p cansim-cli -- demo motor-v1 --trace
 It proves no physical hardware behavior. F6a's Rust-core harness is settled by
 [ADR 0006](../adr/0006-rust-core-bootstrap-and-local-quality-gate.md).
 
+## Windows x64 development and virtual smoke test
+
+Use Git for Windows and a short local checkout path such as `C:\src\cansim`.
+Install the Visual Studio **Desktop development with C++** workload and Windows
+SDK, WebView2 Runtime, and Rustup with the `x86_64-pc-windows-msvc` host.
+See [Tauri's Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows).
+Use the [reference Node and npm versions](#frontend-runtime-and-validation).
+The tests also call Python 3 as `python` on Windows and `python3` elsewhere.
+Opening the Door example does not run Python.
+
+Run these commands from the repository root in PowerShell. Stop if a command
+fails. Use `npm.cmd` to invoke npm directly without changing script policy.
+
+```powershell
+python --version
+node --version
+npm.cmd --version
+rustup show active-toolchain
+cargo xtask check
+npm.cmd --prefix apps/cansim-desktop ci
+npm.cmd --prefix apps/cansim-desktop run build
+npm.cmd --prefix apps/cansim-desktop run test:frontend
+cargo test --locked -p cansim-desktop
+cargo clippy --locked -p cansim-desktop --all-targets -- -D warnings
+cargo build --locked --release --features tauri/custom-protocol -p cansim-cli -p cansim-automation -p cansim-desktop
+```
+
+With the default Cargo output directory, copy the editable examples beside
+the release executable. Use a fresh destination to avoid overwriting edits.
+
+```powershell
+$kit = Join-Path $PWD 'target\release'
+if (Test-Path "$kit\Examples") { throw 'Keep existing edits. Choose a fresh kit directory.' }
+Copy-Item -Recurse .\examples "$kit\Examples"
+& "$kit\cansim-cli.exe" demo motor-v1
+& "$kit\cansim-cli.exe" run configured-measurement --input "$kit\Examples\door-project" --operations "$kit\Examples\door-project\lock.operations.json"
+& "$kit\cansim-desktop.exe"
+```
+
+Expect 11 virtual frame observations and a separate Door result with
+`LockState` raw value `2`. Confirm that the desktop opens Bench, previews the
+[Door project](../user-guide/portable-door-project.md) and can run it virtually.
+Move the kit to a path with spaces and repeat. Keep the three executables,
+their required runtime DLLs and `Examples` together. An installed WebView2
+Runtime is still needed. Development builds without a sibling `Examples`
+directory use the checkout. Release builds on Windows use the kit.
+
+Git attributes preserve the bytes used by project hashes and source
+fingerprints. If an older checkout has CRLF conversions, test in a fresh clone
+before modifying anything. Keep local work and the original manifest intact.
+See the [Windows workbench plan](../plans/windows-workbench.md) for evidence
+and pending native checks.
+
 ## Read-only device candidates
 
 From the repository root:

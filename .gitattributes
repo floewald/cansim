@@ -1,2 +1,10 @@
+# Keep hashed example bytes, embedded implementation fingerprints and test
+# fixtures stable even with Git for Windows' automatic CRLF checkout enabled.
+examples/** text=auto eol=lf
+*.rs text eol=lf
+Cargo.lock text eol=lf
+**/tests/fixtures/*.json text eol=lf
+*.blf -text
+
 # Preserve the independent writer's exact bytes, including empty-payload trailing spaces.
 crates/cansim-trace-asc/tests/fixtures/python-can-4.6.1.asc -text whitespace=-blank-at-eol

@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod portable_project;
+
+#[cfg(test)]
+const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
 
 mod browser_preview;
 #[cfg(test)]
@@ -1554,6 +1558,20 @@ fn desktop_live_h2_gateway_fact(
         _ => {}
     }
     fact
+}
+
+// Release kits keep editable examples alongside the Windows executable.
+// Only a development build with no kit directory can use the source checkout.
+// An incomplete or inaccessible kit must report its own error.
+fn windows_kit_examples(executable: &std::path::Path) -> Option<PathBuf> {
+    if !executable.extension()?.eq_ignore_ascii_case("exe") {
+        return None;
+    }
+    let examples = executable.parent()?.join("Examples");
+    if cfg!(debug_assertions) && matches!(examples.try_exists(), Ok(false)) {
+        return None;
+    }
+    Some(examples)
 }
 
 fn main() {

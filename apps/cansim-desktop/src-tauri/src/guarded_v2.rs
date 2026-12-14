@@ -2301,7 +2301,7 @@ mod tests {
         let path = directory.join(format!("{example}-panel.json"));
         let examples =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/motor-workspace");
-        let result = std::process::Command::new("python3")
+        let result = std::process::Command::new(crate::PYTHON)
             .arg(examples.join("generate.py"))
             .arg("--workspace")
             .arg(examples.join(example))
@@ -2380,7 +2380,7 @@ mod tests {
                 .is_err()
         );
         let safe_path = dir.join("servo-actions.json");
-        let generated = std::process::Command::new("python3")
+        let generated = std::process::Command::new(crate::PYTHON)
             .arg(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
                     .join("../../../examples/motor-workspace/define_servo.py"),
@@ -2388,7 +2388,7 @@ mod tests {
             .arg("--output")
             .arg(&safe_path)
             .output()
-            .expect("explicit Python generation check requires python3");
+            .expect("explicit generation check requires Python 3");
         assert!(
             generated.status.success(),
             "{}",

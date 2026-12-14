@@ -1,7 +1,15 @@
 # Current work
 
-Updated 2026-11-19. Inspect Git/worktree state before resuming; this file is not
+Updated 2026-12-14. Inspect Git/worktree state before resuming; this file is not
 hardware permission and does not override another session's uncommitted work.
+
+## Windows workbench
+
+[PR187](https://github.com/floewald/cansim/pull/187) merged at `13a90b8` as
+a software foundation. Recorded C5 payloads and sustained HIL remain open.
+The [Windows x64 branch](windows-workbench.md) starts at that merge.
+Next, follow the [native Windows checks](../development/getting-started.md#windows-x64-development-and-virtual-smoke-test).
+The earlier HIL handoff below remains historical evidence.
 
 ## Software batch checkpoint
 
@@ -59,22 +67,21 @@ merge `0f94060`. The prior four-part preparation batch is complete.
 journal retention prerequisite at `a80fadb`; 1086 core tests and bounded review
 passed. This does not enable continuous configured capture.
 
-## Current priority — physical CAN FD
+## Physical CAN FD handoff
 
 The user clarified that getting the hardware workflow running is the priority,
 not further virtual product features. Defer the unanswered virtual recording
 failure-policy choice; it is not a blocker for physical work. Existing physical
 policy already separates optional recording failure from source/control health.
 
-Current branch: `codex/c5-continuous-recording`, from synchronized `a80fadb` in
-`cansim-workbench-reset`. The software slice implements incremental physical
+PR187 started from synchronized `a80fadb`. The software slice implements incremental physical
 recording, a bounded live window and saved-history browsing through native UI
 and MCP. Source health and recording status remain independent. A fresh authorized HIL attempt stopped at Discover with no received bytes; no
 ECU burst was sent. The failed source recording is finalized and preserved.
 Both ports are free, native access remains faulted and AI sharing is off.
 Software checks passed (1,105 core tests, 158 native tests, strict lint and
 reference frontend gate); physical happy-path acceptance remains blocked.
-Keep this branch unmerged pending physical acceptance or a scope decision.
+Software integration left that hardware check pending.
 
 On Nov 19 a standalone Discover matched the analyser byte-for-byte at the gateway
 pins in both directions. Wire3 now names the timed-out exchange in new receipts.

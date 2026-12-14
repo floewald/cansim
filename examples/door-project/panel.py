@@ -15,6 +15,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    with open(args.output, "x", encoding="utf-8") as output:
+    with open(args.output, "x", encoding="utf-8", newline="\n") as output:
         json.dump(PANEL, output, indent=2)
         output.write("\n")
