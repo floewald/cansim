@@ -8,6 +8,12 @@ another location and run from a terminal (build the CLI first with
 target/debug/cansim-cli run configured-measurement --input examples/door-project --operations examples/door-project/lock.operations.json
 ```
 
+On Windows, keep the full `Examples` folder next to `cansim-desktop.exe` in
+a release kit. See the [PowerShell walkthrough](../development/getting-started.md#windows-x64-development-and-virtual-smoke-test).
+For panel edits, run `python panel.py --output panel-new.json` and inspect the
+output with `Get-FileHash panel.py,panel-new.json -Algorithm SHA256`. Keep LF
+line endings when editing hashed files. The generator writes LF on every OS.
+
 `project.json` names the bench, owned ARXML, generated panel JSON, and Python panel source with
 relative paths and SHA-256 for the exact bytes. Missing, changed, invalid or
 escaping references fail the entire load. Update the manifest digest after an

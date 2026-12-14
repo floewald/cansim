@@ -208,5 +208,5 @@ class MotorWorkspace:
         encoded = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
         if len(encoded.encode("utf-8")) > 16_384:
             raise ValueError("workspace document exceeds 16384 bytes")
-        with output.open("x", encoding="utf-8") as destination:
+        with output.open("x", encoding="utf-8", newline="\n") as destination:
             destination.write(encoded)

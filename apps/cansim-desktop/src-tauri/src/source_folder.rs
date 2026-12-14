@@ -37,13 +37,17 @@ pub(crate) async fn inspect_workbench_source_folder(
     path: Option<String>,
 ) -> Result<SourceFolder, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let path = path.map_or_else(
-            || {
-                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../../examples/motor-workspace/rich-servo")
-            },
-            PathBuf::from,
-        );
+        let path = match path {
+            Some(path) => PathBuf::from(path),
+            None => {
+                let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+                crate::windows_kit_examples(&executable)
+                    .unwrap_or_else(|| {
+                        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../examples")
+                    })
+                    .join("motor-workspace/rich-servo")
+            }
+        };
         Ok(SourceFolder {
             path: inspect(&path)?.to_string_lossy().into_owned(),
         })

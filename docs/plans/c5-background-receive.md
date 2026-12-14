@@ -175,9 +175,10 @@ access remains faulted, AI sharing off, and no retry or fault clearing occurred.
 | Host loses an actual response | Not established; no independent UART capture | Compare analyser response with host original bytes |
 | Espressif firmware/electrical fault, or same Classic incident | Unknown; this timeout does not assign root cause | Only investigate after locating the UART boundary |
 
-Physical happy-path acceptance is blocked. Keep this branch unmerged pending
-the bounded diagnostic decision or explicit acceptance of the software-only
-foundation; do not claim continuous hardware or infer a firmware root cause.
+The physical happy path remained open. On 2026-12-14,
+[PR187](https://github.com/floewald/cansim/pull/187) merged at `13a90b8` as
+a software foundation. This leaves real FD payload acceptance, continuous
+hardware operation and the cause of the earlier timeout unresolved.
 
 ### Gateway UART comparison on 2026-11-19
 

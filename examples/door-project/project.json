@@ -10,7 +10,7 @@
   },
   "panel_source": {
     "path": "panel.py",
-    "sha256": "99d296295aae401f55139d212437c65c392a9c4f799516c261b588e3ecc5f76f"
+    "sha256": "04d8f40c9ccd665a4b8c26a6257d6103fd5a904fb55a9c95f0659eb0b99fac74"
   },
   "signal": {
     "message": "Door",

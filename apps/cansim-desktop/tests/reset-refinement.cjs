@@ -28,7 +28,7 @@ try {
   fs.writeFileSync(path.join(dir,'config/workspace.py'),source.config);
   fs.writeFileSync(path.join(dir,'panels/main.py'),source.panel);
   const output=path.join(dir,'result.json');
-  const run=spawnSync('python3',['../../examples/motor-workspace/generate.py','--workspace',dir,'--output',output],{encoding:'utf8'});
+  const run=spawnSync(process.platform === 'win32' ? 'python' : 'python3',['../../examples/motor-workspace/generate.py','--workspace',dir,'--output',output],{encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);
   const actual=JSON.parse(fs.readFileSync(output));
   assert.equal(actual.name,draft.name);assert.deepEqual(actual.panel,draft.workspace.panel);

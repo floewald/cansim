@@ -7,6 +7,8 @@ hardware necessary for normal development.
 
 ## Quick start
 
+For Windows x64, see the [PowerShell setup and virtual smoke test](docs/development/getting-started.md#windows-x64-development-and-virtual-smoke-test).
+
 Cansim includes a Tauri/React engineering workbench, deterministic virtual CAN
 models, Python-generated panels, supported recording profiles, bounded ARXML/DBC
 and ASC/BLF handling, local ticket regressions and an MCP automation companion.

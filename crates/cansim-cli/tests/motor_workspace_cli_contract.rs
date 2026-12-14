@@ -4,6 +4,8 @@ use std::{
     process::{Command, Output},
 };
 
+const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
+
 struct Directory(PathBuf);
 impl Directory {
     fn new() -> Self {
@@ -82,7 +84,7 @@ fn real_python_example_produces_native_input_and_refuses_to_overwrite_it() {
     let path = temp.0.join("workspace.json");
     let script =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/motor-workspace/define.py");
-    let generated = Command::new("python3")
+    let generated = Command::new(PYTHON)
         .arg(&script)
         .arg("--output")
         .arg(&path)
@@ -95,7 +97,7 @@ fn real_python_example_produces_native_input_and_refuses_to_overwrite_it() {
         String::from_utf8_lossy(&generated.stderr)
     );
     let original = std::fs::read(&path).unwrap();
-    let refused = Command::new("python3")
+    let refused = Command::new(PYTHON)
         .arg(&script)
         .arg("--output")
         .arg(&path)
@@ -122,7 +124,7 @@ fn split_python_panel_workspace_generates_valid_native_input_without_runtime_pyt
     let temp = Directory::new();
     let path = temp.0.join("workspace.json");
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/motor-workspace");
-    let authoring = Command::new("python3")
+    let authoring = Command::new(PYTHON)
         .args(["-m", "unittest", "discover", "-s"])
         .arg(&examples)
         .args(["-p", "test_definitions.py"])
@@ -133,7 +135,7 @@ fn split_python_panel_workspace_generates_valid_native_input_without_runtime_pyt
         "{}",
         String::from_utf8_lossy(&authoring.stderr)
     );
-    let result = Command::new("python3")
+    let result = Command::new(PYTHON)
         .arg(examples.join("generate.py"))
         .arg("--workspace")
         .arg(examples.join("servo"))
@@ -164,7 +166,7 @@ fn cyclic_python_generator_native_validation_and_finite_execution_compose() {
     let temp = Directory::new();
     let path = temp.0.join("cyclic.json");
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/motor-workspace");
-    let generated = Command::new("python3")
+    let generated = Command::new(PYTHON)
         .arg(examples.join("generate.py"))
         .arg("--workspace")
         .arg(examples.join("cyclic"))

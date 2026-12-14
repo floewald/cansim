@@ -3,6 +3,9 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 fn example_folder(executable: &Path) -> PathBuf {
+    if let Some(examples) = crate::windows_kit_examples(executable) {
+        return examples.join("door-project");
+    }
     if let Some(bundle) = executable
         .ancestors()
         .find(|path| path.extension().is_some_and(|ext| ext == "app"))
@@ -59,6 +62,32 @@ pub(crate) fn release_portable_project(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn windows_kit_uses_its_own_examples_even_when_incomplete() {
+        let temp = tempfile::tempdir().unwrap();
+        let kit = temp.path().join("Moved kit ü");
+        let examples = kit.join("Examples");
+        let app = kit.join("Cansim.EXE");
+        std::fs::create_dir_all(&examples).unwrap();
+        // An incomplete kit must not silently open the builder's project.
+        let door = examples.join("door-project");
+        assert_eq!(example_folder(&app), door);
+        assert!(cansim_workspace_local::load_portable_project(&door).is_err());
+        std::fs::create_dir(&door).unwrap();
+        let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/door-project");
+        for file in [
+            "project.json",
+            "bench.json",
+            "door.arxml",
+            "panel.py",
+            "panel.json",
+        ] {
+            std::fs::copy(original.join(file), door.join(file)).unwrap();
+        }
+        let project = cansim_workspace_local::load_portable_project(&example_folder(&app)).unwrap();
+        assert_eq!(project.panel.signal, "LockState");
+        assert_ne!(example_folder(&kit.join("cansim-desktop")), door);
+    }
     #[test]
     fn example_uses_editable_folder_beside_moved_bundle() {
         let app = Path::new("/tmp/Moved Kit/Workbench.app/Contents/MacOS/cansim-desktop");

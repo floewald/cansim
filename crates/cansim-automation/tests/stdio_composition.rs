@@ -6,6 +6,8 @@ use std::{
     time::Duration,
 };
 
+const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
+
 struct Peer {
     child: Child,
     input: Option<ChildStdin>,
@@ -143,7 +145,7 @@ fn generated_cyclic_workspace_through_real_stdio_preserves_raw_linked_evidence()
     ));
     std::fs::create_dir(&directory).unwrap();
     let generated = directory.join("workspace.json");
-    let status = Command::new("python3")
+    let status = Command::new(PYTHON)
         .arg(root.join("examples/motor-workspace/generate.py"))
         .arg("--workspace")
         .arg(root.join("examples/motor-workspace/cyclic"))

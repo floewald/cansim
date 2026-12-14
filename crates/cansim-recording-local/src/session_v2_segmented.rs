@@ -319,7 +319,7 @@ impl RxSessionV2SegmentedWriter {
         };
         let usage = validate_start(header)?;
         let directory = directory.as_ref().to_owned();
-        let mut dir = fs::DirBuilder::new();
+        let dir = &mut fs::DirBuilder::new();
         #[cfg(unix)]
         {
             use std::os::unix::fs::DirBuilderExt;
